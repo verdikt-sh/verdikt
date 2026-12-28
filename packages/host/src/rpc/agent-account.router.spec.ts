@@ -86,9 +86,15 @@ describe("agentAccount over the host router", () => {
   it("lists the terminal's own account, which Personal starts with", async () => {
     const { overview } = await client.agentAccount.overview();
 
-    expect(overview.accounts).toMatchObject([{ id: "own", own: true }]);
+    expect(overview.accounts).toMatchObject([
+      { id: "own", own: true, provider: "claude" },
+      { id: "own-codex", own: true, provider: "codex" },
+      { id: "own-grok", own: true, provider: "grok" },
+    ]);
     expect(overview.spaces).toMatchObject([
-      { spaceId: "personal", accountId: "own" },
+      { spaceId: "personal", provider: "claude", accountId: "own" },
+      { spaceId: "personal", provider: "codex", accountId: "own-codex" },
+      { spaceId: "personal", provider: "grok", accountId: "own-grok" },
     ]);
     expect(overview.sessions).toEqual([]);
   });
@@ -97,7 +103,11 @@ describe("agentAccount over the host router", () => {
     const before = await client.agentAccount.overview();
     const after = await client.agentAccount.overview({ readsSignIns: true });
 
-    expect(before.overview.accounts).toMatchObject([{ state: "unknown" }]);
+    expect(before.overview.accounts).toMatchObject([
+      { state: "unknown" },
+      { state: "unknown" },
+      { state: "unknown" },
+    ]);
     expect(after.overview.accounts[0]?.state).not.toBe("unknown");
   });
 
@@ -109,7 +119,7 @@ describe("agentAccount over the host router", () => {
 
     expect(first).toMatchObject({
       done: false,
-      value: { overview: { accounts: [{ id: "own" }] } },
+      value: { overview: { accounts: [{ id: "own" }, {}, {}] } },
     });
   });
 

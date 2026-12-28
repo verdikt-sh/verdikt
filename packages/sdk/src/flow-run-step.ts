@@ -148,7 +148,7 @@ export const approvalSuspensionSchema = z.strictObject({
   notify: notifySchema.nullable(),
 });
 
-export const agentNameSchema = z.enum(["claude", "codex"]);
+export const agentNameSchema = z.string();
 
 export const runItemSchema = z.strictObject({
   index: z.number().int().nonnegative(),
@@ -226,6 +226,7 @@ export const mergeAgentSchema = z.strictObject({
   review: z.boolean(),
   paths: z.array(z.string()),
   hunks: z.number().int().nonnegative(),
+  runsOnce: z.boolean(),
 });
 
 export const stepAgentSchema = z.strictObject({
@@ -242,6 +243,7 @@ export const runMergeSchema = z.strictObject({
     .enum(["conflict", "git", "markers", "agent", "documents", "choice"])
     .nullable(),
   resolve: z.strictObject({
+    agent: agentNameSchema.nullable(),
     model: z.string(),
     effort: z.string(),
     always: z.boolean(),

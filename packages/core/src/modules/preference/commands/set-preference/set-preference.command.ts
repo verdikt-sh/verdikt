@@ -1,5 +1,6 @@
 import { Command } from "@nestjs/cqrs";
 import type {
+  AgentChoices,
   DarkTheme,
   Effort,
   LightTheme,
@@ -20,6 +21,9 @@ interface SettableValues {
   effort: Effort;
   permissionMode: PermissionMode;
   fastMode: boolean;
+  agent: string | null;
+  defaultAgent: string | null;
+  agentChoices: AgentChoices;
   notifyReplyFinished: boolean;
   notifyNeedsYou: boolean;
   notifyFlows: boolean;

@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
+import { PROJECT_SKILLS_FOLDER } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import {
   SKILL_DISK_PORT,
@@ -16,7 +17,6 @@ import type {
   SkillFolderRead,
 } from "@repo/core/modules/skill/domain/skill/skill-version.types";
 import {
-  PROJECT_SKILLS,
   SKILL_FILE,
   SkillFilesService,
 } from "@repo/core/modules/skill/services/skill-files/skill-files.service";
@@ -112,7 +112,7 @@ export class SkillChangeService {
       changes: await this.changesOf(at, compared),
       folders: [
         ...new Set([
-          PROJECT_SKILLS,
+          PROJECT_SKILLS_FOLDER,
           ...compared.flatMap(({ folders }) => folders),
         ]),
       ],
@@ -125,7 +125,7 @@ export class SkillChangeService {
   ): Promise<ReadonlyMap<string, PlacedSkillFile[]> | null> {
     const read = await this.repos.baseFiles({
       ...at,
-      folder: PROJECT_SKILLS,
+      folder: PROJECT_SKILLS_FOLDER,
       keep: (path) => folders.has(path.slice(0, path.indexOf("/"))),
       maxBytes: 0,
     });
@@ -167,7 +167,10 @@ export class SkillChangeService {
         .map(({ folder }) => folder)
         .filter((folder) => folder !== null)
         .map((folder) =>
-          this.disk.sourceOf({ root, path: `${PROJECT_SKILLS}/${folder}` }),
+          this.disk.sourceOf({
+            root,
+            path: `${PROJECT_SKILLS_FOLDER}/${folder}`,
+          }),
         ),
     );
     const linked = places.flatMap(({ before }) =>
@@ -200,7 +203,7 @@ export class SkillChangeService {
     }
     const now = await this.folderOnDisk({
       root,
-      path: join(root, PROJECT_SKILLS, folder),
+      path: join(root, PROJECT_SKILLS_FOLDER, folder),
       known,
       ignored,
     });
@@ -237,7 +240,7 @@ export class SkillChangeService {
         gone: differences.gone.filter((_, at) => stillThere[at] !== true),
       },
       ownFolders: new Set([
-        `${PROJECT_SKILLS}/${folder}`,
+        `${PROJECT_SKILLS_FOLDER}/${folder}`,
         ...there.files
           .filter(({ path }) => path === SKILL_FILE)
           .map((file) => folderOf(file)),

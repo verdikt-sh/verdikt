@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/client";
 import type {
-  ClaudeModels,
+  AgentModels,
   FlowDetail,
   FlowList,
   FlowSummary,
@@ -22,13 +22,14 @@ import {
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { CLAUDE, AGENTS } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { flowTrust, startTool, startTools } from "~/__tests__/tools";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
+import { agentModelsQuery, agentsQuery } from "~/lib/agent-queries";
 import {
-  claudeModelsQuery,
   flowListQuery,
   preferencesQuery,
   repoListQuery,
@@ -36,6 +37,7 @@ import {
   taskListQuery,
 } from "~/lib/host-queries";
 import { validateNewTaskSearch } from "~/lib/new-task-search";
+import { AT_DEFAULT } from "~/lib/start-ask";
 
 const host = vi.hoisted(() => ({
   listTasks: vi.fn<() => Promise<unknown>>(),
@@ -45,7 +47,7 @@ const host = vi.hoisted(() => ({
   getPreferences: vi.fn<() => Promise<unknown>>(),
   setPreference: vi.fn<(input: unknown) => Promise<unknown>>(),
   listSkills: vi.fn<(input: unknown) => Promise<unknown>>(),
-  findClaudeCode: vi.fn<() => Promise<unknown>>(),
+  findClaudeCode: vi.fn<(input?: { agent: string }) => Promise<unknown>>(),
   listModels: vi.fn<() => Promise<unknown>>(),
   prepare: vi.fn<(input: unknown) => Promise<unknown>>(),
   trust: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -69,8 +71,8 @@ vi.mock("~/lib/host", async () => {
       set: (input: unknown) => host.setPreference(input),
     },
     skill: { list: (input: unknown) => host.listSkills(input) },
-    claudeCode: {
-      find: () => host.findClaudeCode(),
+    agentProvider: {
+      find: (input: { agent: string }) => host.findClaudeCode(input),
       models: () => host.listModels(),
     },
     flow: {
@@ -114,13 +116,16 @@ const PREFERENCES: Preferences = {
   effort: "high",
   permissionMode: "own",
   fastMode: false,
+  agent: null,
+  defaultAgent: null,
+  agentChoices: {},
   notifyReplyFinished: true,
   notifyNeedsYou: true,
   notifyFlows: true,
   notifyComments: true,
   notifyStorage: true,
   notificationSound: true,
-  reportWriter: "claude",
+  reportWriter: "agent",
   reportPostsWithGh: true,
   reportAttachesActions: true,
   shortcuts: {},
@@ -135,9 +140,9 @@ const ALIAS = {
   version: null,
   older: false,
   resolvedModel: null,
-} as const satisfies Partial<ClaudeModels["models"][number]>;
-const MODELS: ClaudeModels = {
-  source: "aliases",
+} as const satisfies Partial<AgentModels["models"][number]>;
+const MODELS: AgentModels = {
+  complete: false,
   hooksOff: false,
   models: [
     {
@@ -182,6 +187,7 @@ beforeEach(() => {
     flow: null,
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     flowTrusts: [],
@@ -215,13 +221,14 @@ const SKILLS: SkillList = {
     { name: "tdd", description: null, level: "project" },
   ],
   outranked: [],
+  folders: { project: [], personal: [] },
 };
 
 type Opening = {
   repos?: RepoList | null;
   preferences?: Preferences | null;
   skills?: SkillList | null;
-  models?: ClaudeModels | null;
+  models?: AgentModels | null;
   flows?: FlowList | null;
   draft?: "kept" | "emptied";
   search?: string;
@@ -246,10 +253,14 @@ async function openNewTask({
     queryClient.setQueryData(preferencesQuery().queryKey, preferences);
   }
   if (skills !== null) {
-    queryClient.setQueryData(skillListQuery(PLATFORM.id).queryKey, skills);
+    queryClient.setQueryData(
+      skillListQuery(PLATFORM.id, { ...AT_DEFAULT, agent: CLAUDE.id }).queryKey,
+      skills,
+    );
   }
+  queryClient.setQueryData(agentsQuery().queryKey, { agents: AGENTS });
   if (models !== null) {
-    queryClient.setQueryData(claudeModelsQuery().queryKey, models);
+    queryClient.setQueryData(agentModelsQuery(CLAUDE.id).queryKey, models);
   }
   if (flows !== null) {
     queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, flows);
@@ -445,7 +456,9 @@ const CHECKED_DETAIL: FlowDetail = {
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   label: "platform",
   path: ".verdikt/flows/checked.yaml",
+  modelsAsked: [],
   defaults: { model: null, effort: null, permissions: null, trustTools: false },
+  agents: ["claude"],
   problemDetail: null,
   localChanges: null,
   steps: [],
@@ -524,6 +537,7 @@ it("asks once about the scripts of a flow, then approves them, creates the task 
   host.prepare.mockResolvedValue({
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     flowTrusts: [],
@@ -588,6 +602,7 @@ it.each([
     host.prepare.mockResolvedValue({
       refused: null,
       missing: [],
+      missingAgents: [],
       secrets: [],
       tools: null,
       flowTrusts: [],
@@ -632,6 +647,7 @@ const ASKS_LAUNCH = {
   flow: null,
   refused: null,
   missing: [],
+  missingAgents: [],
   secrets: [],
   tools: null,
   flowTrusts: [],
@@ -881,6 +897,7 @@ it("creates nothing and gives the prompt back when the question of a flow is can
   host.prepare.mockResolvedValue({
     refused: null,
     missing: ["jq"],
+    missingAgents: [],
     secrets: [],
     tools: null,
     flowTrusts: [],
@@ -914,6 +931,7 @@ it("opens the sign-in page of an MCP server a flow uses, then creates the task o
     .mockResolvedValueOnce({
       refused: null,
       missing: [],
+      missingAgents: [],
       secrets: [],
       tools: null,
       flowTrusts: [],
@@ -923,6 +941,7 @@ it("opens the sign-in page of an MCP server a flow uses, then creates the task o
     .mockResolvedValueOnce({
       refused: null,
       missing: [],
+      missingAgents: [],
       secrets: [],
       tools: null,
       flowTrusts: [],
@@ -973,6 +992,7 @@ it("gives the prompt back when the screen is left while a server signs in", asyn
   const checkOf = (signedIn: boolean) => ({
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     flowTrusts: [],
@@ -1013,6 +1033,7 @@ it("opens no sign-in page once the screen was left", async () => {
   host.prepare.mockResolvedValue({
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     flowTrusts: [],
@@ -1054,6 +1075,7 @@ it("says a flow could not be launched even once the screen was left while it was
   host.prepare.mockResolvedValue({
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     flowTrusts: [],
@@ -1082,7 +1104,7 @@ it("says it needs Claude Code in place of its form when Claude Code is missing, 
 
   expect(
     await screen.findByText(
-      "Needs Claude Code, which is not installed on this device.",
+      "Needs a coding agent, and none is installed on this device.",
     ),
   ).toBeInTheDocument();
   expect(prompt).not.toBeInTheDocument();
@@ -1090,6 +1112,54 @@ it("says it needs Claude Code in place of its form when Claude Code is missing, 
     screen.queryByRole("heading", { name: "What are we working on?" }),
   ).not.toBeInTheDocument();
   pressConfirm();
+  expect(host.create).not.toHaveBeenCalled();
+});
+
+it("starts a prompt with Codex when it is alone, and a flow that misses Claude Code names it", async () => {
+  host.findClaudeCode.mockImplementation((input) =>
+    Promise.resolve({
+      installation:
+        input?.agent === "codex"
+          ? { path: "/usr/local/bin/codex", version: "0.150.0" }
+          : null,
+    }),
+  );
+  host.prepare.mockResolvedValue({
+    flow: "checked",
+    refused: null,
+    missing: [],
+    missingAgents: [
+      {
+        id: "claude",
+        label: "Claude Code",
+        installCommand: "curl -fsSL https://claude.ai/install.sh | bash",
+      },
+    ],
+    secrets: [],
+    tools: null,
+    flowTrusts: [],
+    signIns: [],
+    questions: [],
+  });
+  const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
+  fireEvent.change(prompt, { target: { value: "Fix the logout" } });
+
+  await screen.findByRole("button", { name: "Permissions: Default" });
+  expect(launchButton()).toBeEnabled();
+  expect(
+    screen.queryByRole("button", { name: /^Agent:/u }),
+  ).not.toBeInTheDocument();
+
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  expect(launchButton()).toBeEnabled();
+  fireEvent.click(launchButton());
+
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("needs an agent that is not installed");
+  expect(dialog).toHaveTextContent("Claude Code");
+  expect(dialog).toHaveTextContent(
+    "curl -fsSL https://claude.ai/install.sh | bash",
+  );
   expect(host.create).not.toHaveBeenCalled();
 });
 
@@ -1153,6 +1223,7 @@ it("launches with ⌘↵: the task is at the top of the list at once with its fi
     askToolsOf: [],
     session: {
       id: expect.stringMatching(UUID_V7),
+      agent: "claude",
       model: "opus",
       effort: "high",
       permissionMode: "own",
@@ -1176,6 +1247,7 @@ it("launches with ⌘↵: the task is at the top of the list at once with its fi
           state: "on",
           lastActiveAt: expect.any(String),
           conversationMissing: false,
+          agent: "claude",
         },
       ],
       repoName: "platform",
@@ -1222,6 +1294,7 @@ it.each([
         expect.objectContaining({
           session: {
             id: expect.stringMatching(UUID_V7),
+            agent: "claude",
             model,
             effort: "low",
             permissionMode: "ask",
@@ -1242,7 +1315,7 @@ it("holds a prompt longer than 100 000 characters back, and says why", async () 
   fireEvent.click(launchButton());
 
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "This prompt is too long to start Claude Code with. Keep it under 100,000 characters, or put the rest in a file.",
+    "This prompt is too long to start an agent with. Keep it under 100,000 characters, or put the rest in a file.",
   );
   expect(host.create).not.toHaveBeenCalled();
 });
@@ -1706,6 +1779,7 @@ it("lists the skills of the chosen repo from what is loaded, without asking the 
   ]);
   expect(host.listSkills).toHaveBeenCalledWith({
     repoId: PLATFORM.id,
+    agent: "claude",
     startRef: null,
     taskId: null,
   });
@@ -1885,4 +1959,190 @@ it("creates nothing when the question about the flow is cancelled", async () => 
   });
   expect(host.create).not.toHaveBeenCalled();
   expect(host.trust).not.toHaveBeenCalled();
+});
+
+const CODEX_MODELS: AgentModels = {
+  complete: true,
+  hooksOff: false,
+  models: [
+    {
+      value: "default",
+      displayName: "Default",
+      description: null,
+      effortLevels: ["low", "medium", "high"],
+      supportsFastMode: false,
+      isDefault: true,
+      disabled: false,
+      version: null,
+      older: false,
+      resolvedModel: null,
+    },
+  ],
+};
+
+function findBothAgents(): void {
+  host.findClaudeCode.mockImplementation((input) =>
+    Promise.resolve({
+      installation: { path: `/bin/${input?.agent ?? ""}`, version: "1.0.0" },
+    }),
+  );
+}
+
+it("offers the agents once two are installed, and keeps the choices of each apart", async () => {
+  findBothAgents();
+  host.create.mockReturnValue(new Promise(() => undefined));
+  host.listModels.mockResolvedValue(CODEX_MODELS);
+  const { prompt } = await openNewTask({
+    preferences: { ...PREFERENCES, model: "opus", effort: "high" },
+  });
+  fireEvent.change(prompt, { target: { value: "Fix the login" } });
+
+  await screen.findByRole("button", { name: "Agent: Claude Code" });
+  openMenu("Agent: Claude Code");
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Codex" }));
+  await vi.waitFor(() => {
+    expect(host.setPreference).toHaveBeenCalledWith({
+      name: "agent",
+      value: "codex",
+    });
+  });
+
+  await screen.findByRole("button", { name: "Agent: Codex" });
+  await screen.findByRole("button", { name: "Model: Default" });
+  openMenu("Permissions: Default");
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: /^Ask/u }));
+  await vi.waitFor(() => {
+    expect(host.setPreference).toHaveBeenCalledWith({
+      name: "agentChoices",
+      value: {
+        codex: {
+          model: "default",
+          effort: null,
+          permissionMode: "ask",
+          fastMode: false,
+        },
+      },
+    });
+  });
+
+  pressConfirm();
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        session: {
+          id: expect.stringMatching(UUID_V7),
+          agent: "codex",
+          model: "default",
+          effort: "high",
+          permissionMode: "ask",
+          fastMode: false,
+        },
+      }),
+    );
+  });
+});
+
+it("runs a flow with the agent of the flows whatever the chosen agent, and says so", async () => {
+  findBothAgents();
+  const { prompt } = await openNewTask({
+    preferences: { ...PREFERENCES, agent: "codex" },
+    flows: { flows: [CHECKED] },
+  });
+  await screen.findByRole("button", { name: "Agent: Codex" });
+
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+
+  expect(
+    await screen.findByText(
+      "This flow runs with Claude Code. Its steps can name another agent.",
+    ),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: /^Agent:/u }),
+  ).not.toBeInTheDocument();
+});
+
+it("proposes the default agent when the one picked last is gone", async () => {
+  host.create.mockReturnValue(new Promise(() => undefined));
+  host.findClaudeCode.mockImplementation((input) =>
+    Promise.resolve({
+      installation:
+        input?.agent === "claude"
+          ? { path: "/bin/claude", version: "2.4.1" }
+          : null,
+    }),
+  );
+  const { prompt } = await openNewTask({
+    preferences: { ...PREFERENCES, agent: "codex" },
+  });
+  fireEvent.change(prompt, { target: { value: "Fix the login" } });
+
+  await vi.waitFor(() => {
+    expect(launchButton()).toBeEnabled();
+  });
+  expect(screen.queryByText(/^Needs Codex/u)).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /^Agent:/u }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(launchButton());
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        session: expect.objectContaining({ agent: CLAUDE.id }),
+      }),
+    );
+  });
+});
+
+it("never hands a slash prompt to another agent while the flows are not read", async () => {
+  findBothAgents();
+  const { prompt } = await openNewTask({
+    preferences: { ...PREFERENCES, agent: "codex" },
+  });
+  await screen.findByRole("button", { name: "Agent: Codex" });
+
+  fireEvent.change(prompt, { target: { value: "/review the login" } });
+  pressConfirm();
+
+  expect(screen.getByRole("button", { name: "Agent: Codex" })).toBeVisible();
+  expect(host.create).not.toHaveBeenCalled();
+});
+
+it("lists the skills of the chosen agent with its own sign, and turns the calls already typed into it", async () => {
+  findBothAgents();
+  host.listModels.mockResolvedValue(CODEX_MODELS);
+  host.listSkills.mockResolvedValue({
+    skills: [
+      { name: "tdd", description: null, level: "project" },
+      { name: "polish", description: "Of Codex.", level: "personal" },
+    ],
+    outranked: [],
+    folders: { project: [], personal: [] },
+  });
+  const { prompt } = await openNewTask();
+  fireEvent.change(prompt, { target: { value: "Fix it with /tdd in /tmp" } });
+
+  await screen.findByRole("button", { name: "Agent: Claude Code" });
+  openMenu("Agent: Claude Code");
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Codex" }));
+
+  await screen.findByRole("button", { name: "Agent: Codex" });
+  expect(prompt).toHaveValue("Fix it with $tdd in /tmp");
+  await vi.waitFor(() => {
+    expect(host.listSkills).toHaveBeenCalledWith({
+      repoId: PLATFORM.id,
+      agent: "codex",
+      startRef: null,
+      taskId: null,
+    });
+  });
+  act(() => {
+    prompt.focus();
+  });
+  fireEvent.change(prompt, { target: { value: "Then /" } });
+  await screen.findByRole("listbox", { name: "Skills" });
+  expect(skillNames()).toEqual(["$tdd", "$polishOf Codex."]);
+  fireEvent.click(screen.getByRole("option", { name: /polish/u }));
+  expect(prompt).toHaveValue("Then $polish ");
 });

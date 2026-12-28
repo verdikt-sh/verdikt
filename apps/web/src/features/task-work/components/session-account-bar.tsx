@@ -7,6 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { RotateCw } from "lucide-react";
 
 import { useChooseSessionAccount } from "~/api/agent-account.mutations";
+import { useAgentNames } from "~/api/agent.queries";
 import { Banner } from "~/components/ui/banner";
 import { Button } from "~/components/ui/button";
 import { WarningDot } from "~/components/ui/warning-dot";
@@ -30,7 +31,11 @@ type AccountChoiceBarProps = {
   replying: boolean;
 };
 
-type NotChosenBarProps = { space: Space; onChoose: () => void };
+type NotChosenBarProps = {
+  agent: string;
+  space: Space;
+  onChoose: () => void;
+};
 
 const PREVIOUS = "the previous account";
 
@@ -61,9 +66,10 @@ function failureTitle(
 }
 
 export function SignedOutBar({ account }: { account: AgentAccount }) {
-  const { signIn, onBegin, onCancel, onCopyLink } = useSignInAccount(
-    account.id,
-  );
+  const { signIn, onBegin, onCancel, onCopyLink } = useSignInAccount({
+    key: account.id,
+    agent: account.provider,
+  });
   if (signIn === null && account.state === "signed-in") {
     return <WakingBar />;
   }
@@ -115,9 +121,10 @@ export function SignedOutBar({ account }: { account: AgentAccount }) {
   );
 }
 
-export function NotChosenBar({ space, onChoose }: NotChosenBarProps) {
+export function NotChosenBar({ agent, space, onChoose }: NotChosenBarProps) {
   const { text, detail } = messageOf("ACCOUNT.SESSION_NOT_CHOSEN", {
     space: useSpaceName(space),
+    agent: useAgentNames()(agent),
   });
   return (
     <Banner

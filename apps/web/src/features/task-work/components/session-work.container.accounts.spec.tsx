@@ -58,7 +58,7 @@ vi.mock("~/lib/host", async () => {
     task: { restoreRun: () => Promise.resolve({ run: null, next: 0 }) },
     flow: { run: () => Promise.resolve(null) },
     session: { turn: (input: unknown) => host.turnSession(input) },
-    claudeCode: {
+    agentProvider: {
       find: () =>
         Promise.resolve({
           installation: { path: "/usr/local/bin/claude", version: "2.4.1" },
@@ -97,6 +97,7 @@ const SESSION: Session = {
   state: "on",
   lastActiveAt: "2026-11-16T10:00:00.000Z",
   conversationMissing: false,
+  agent: "claude",
 };
 
 const TASK: Task = {
@@ -443,4 +444,23 @@ it("warns that switching interrupts the reply under way", async () => {
   expect(
     await screen.findByText("Switching interrupts its reply."),
   ).toBeInTheDocument();
+});
+
+it("resumes a session of an agent without accounts at once, and names no account", async () => {
+  await openSession(
+    overviewOf({
+      spaces: { personal: HOME_ACCOUNT.id, [NORTHWIND_ID]: null },
+    }),
+    { state: "off", agent: "codex" },
+  );
+
+  await userEvent.click(await screen.findByRole("button", { name: "Resume" }));
+
+  await waitFor(() => {
+    expect(host.turnSession).toHaveBeenCalledOnce();
+  });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: /account:/u }),
+  ).not.toBeInTheDocument();
 });

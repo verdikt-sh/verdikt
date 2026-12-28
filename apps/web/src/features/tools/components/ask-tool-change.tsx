@@ -1,17 +1,18 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { AskClaudeButton } from "~/components/ask-claude-button";
+import { AskAgentButton } from "~/components/ask-agent-button";
 import { Stage } from "~/components/ui/stage";
 import { Textarea } from "~/components/ui/textarea";
 import { useStartToolConversation } from "~/features/tools/hooks/use-start-tool-conversation";
 import { useClose } from "~/hooks/use-close";
 import { useConfirm } from "~/hooks/use-confirm";
+import { MESSAGES } from "~/lib/messages";
 import { type ListedTool, toolSearchOf } from "~/lib/tool-ref";
 
 export function AskToolChange({ listed }: { listed: ListedTool }) {
   const { tool, repoId } = listed;
-  const { ready, blocked, start } = useStartToolConversation();
+  const { ready, writing, start } = useStartToolConversation();
   const navigate = useNavigate();
   const [request, setRequest] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
@@ -40,6 +41,15 @@ export function AskToolChange({ listed }: { listed: ListedTool }) {
   useEffect(() => {
     field.current?.focus();
   }, []);
+  if (writing.none) {
+    return (
+      <Stage>
+        <p className="px-6 text-center text-note-muted">
+          {MESSAGES["AGENTS.NONE_WRITES"].text}
+        </p>
+      </Stage>
+    );
+  }
   return (
     <Stage>
       <form
@@ -62,13 +72,13 @@ export function AskToolChange({ listed }: { listed: ListedTool }) {
             setRequest(event.target.value);
           }}
         />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-note-muted">
-            {tool.level === "personal"
-              ? "Edits the script in ~/.verdikt/."
-              : "Edits the script in your checkout. Nothing is pushed."}
-          </p>
-          <AskClaudeButton ready={asking} blocked={blocked} />
+        <p className="text-note-muted">
+          {tool.level === "personal"
+            ? "Edits the script in ~/.verdikt/."
+            : "Edits the script in your checkout. Nothing is pushed."}
+        </p>
+        <div className="flex justify-end">
+          <AskAgentButton writing={writing} ready={asking} />
         </div>
       </form>
     </Stage>

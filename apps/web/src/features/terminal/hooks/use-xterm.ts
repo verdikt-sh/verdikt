@@ -104,10 +104,12 @@ export function useXterm(
   const latestPaths = useRef(paths);
   const keymap = useKeymap();
   const latestKeymap = useRef(keymap);
+  const latestShiftEnter = useRef(shiftEnter);
   const visible = usePageVisibility();
   useLayoutEffect(() => {
     latestPaths.current = paths;
     latestKeymap.current = keymap;
+    latestShiftEnter.current = shiftEnter;
   });
   const drawn = useEffectEvent(() => {
     onDrawn?.();
@@ -132,7 +134,7 @@ export function useXterm(
           setPendingPaste({ shown, paste });
         },
         pathLinks: () => latestPaths.current,
-        shiftEnter: () => shiftEnter,
+        shiftEnter: () => latestShiftEnter.current,
         keymap: () => latestKeymap.current,
       },
     );
@@ -172,7 +174,7 @@ export function useXterm(
       setPendingPaste(undefined);
       setFindResults(NO_RESULTS);
     };
-  }, [handle, container, keep, surface, shiftEnter]);
+  }, [handle, container, keep, surface]);
   useEffect(() => {
     if (handle !== undefined && container !== null) {
       handle.setVisible(visible);

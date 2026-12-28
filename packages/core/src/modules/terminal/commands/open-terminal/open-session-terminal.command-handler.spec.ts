@@ -63,7 +63,7 @@ describe("OpenTerminalCommandHandler, over the life of a session", () => {
     return bed.commands.execute(
       new OpenTerminalCommand({
         terminalId,
-        program: "claude",
+        program: "agent",
         taskId: null,
         sessionId: SESSION,
         cwd: null,

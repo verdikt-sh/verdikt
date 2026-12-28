@@ -1,17 +1,26 @@
+import { AGENT_OPTION } from "./agent-provider.commands.js";
 import type { CommandsOf } from "./command-card.js";
 import type { taskContract } from "./task.contract.js";
 
-export const SESSION_CHOICE_OPTIONS = {
+const SESSION_CHOICE_OPTIONS = {
   model: {
     value: "model",
     help: "The model it runs on, one of verdikt agent models",
   },
-  effort: { value: "effort", help: "low, medium, high, xhigh or max" },
+  effort: {
+    value: "effort",
+    help: "low, medium, high, xhigh, max, or another level the model has",
+  },
   permission: {
     value: "mode",
     help: "own, ask, accept-edits, auto or full-access",
   },
   fast: { help: "Turn fast mode on" },
+} as const;
+
+export const SESSION_START_OPTIONS = {
+  agent: AGENT_OPTION,
+  ...SESSION_CHOICE_OPTIONS,
 } as const;
 
 export const START_TOOL_OPTIONS = {
@@ -87,7 +96,7 @@ export const taskCommands = {
         value: "organization",
         help: "The organization that sees it, that of your task by default; personal for none",
       },
-      ...SESSION_CHOICE_OPTIONS,
+      ...SESSION_START_OPTIONS,
     },
     takes: ["wait"],
     effect: "act",

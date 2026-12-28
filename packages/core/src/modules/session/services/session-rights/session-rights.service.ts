@@ -64,7 +64,7 @@ export class SessionRightsService implements SessionModes {
     const { id, taskId, agent, permissionMode, status, state, markedUnread } =
       session;
     const lock = await locks.lockOf(taskId);
-    const confines = this.agents.confinesOf(agent, permissionMode);
+    const confines = this.agents.confinesOf(session);
     const live = this.hooks.permissionModeOf(id) ?? permissionMode;
     const isRaised = this.isWider(live, permissionMode);
     return {

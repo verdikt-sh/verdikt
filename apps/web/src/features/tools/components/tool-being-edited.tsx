@@ -17,6 +17,7 @@ import { ToolProblem } from "~/features/tools/components/tool-problem";
 import { ToolResult } from "~/features/tools/components/tool-result";
 import { ToolScriptCard } from "~/features/tools/components/tool-script-card";
 import { useToolRun } from "~/features/tools/hooks/use-tool-run";
+import { useConversationAgentName } from "~/hooks/use-conversation-agent-name";
 import { useConversationStatus } from "~/hooks/use-conversation-status";
 import { useShownToolDetail } from "~/hooks/use-shown-tool-detail";
 import { MESSAGES } from "~/lib/messages";
@@ -93,9 +94,11 @@ function Tryout({
 function Checked({
   listed,
   working,
+  agentName,
 }: {
   listed: ListedTool | null;
   working: boolean;
+  agentName: string;
 }) {
   if (working) {
     return (
@@ -103,8 +106,8 @@ function Checked({
         <UploadingSpinner className="size-3.5 text-muted-foreground" />
         <span className="truncate text-note-muted">
           {listed === null
-            ? "Claude is writing the tool…"
-            : "Claude is at work…"}
+            ? `${agentName} is writing the tool…`
+            : `${agentName} is at work…`}
         </span>
       </p>
     );
@@ -165,6 +168,7 @@ export function ToolBeingEdited({
 }) {
   const [view, setView] = useState<View>("run");
   const working = useConversationStatus(conversation) === "working";
+  const agentName = useConversationAgentName(conversation);
   const conversationId = conversation?.task.id ?? null;
   const detail = useShownToolDetail(listed);
   const problem = listed?.tool.problem ?? null;
@@ -215,7 +219,11 @@ export function ToolBeingEdited({
             </>
           )}
         </div>
-        <Checked listed={listed} working={working} />
+        <Checked
+          listed={listed}
+          working={working}
+          agentName={agentName ?? "The agent"}
+        />
       </div>
       {body()}
     </section>

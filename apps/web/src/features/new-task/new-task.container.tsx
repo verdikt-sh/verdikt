@@ -2,9 +2,8 @@ import type { Effort, LaunchFrom } from "@repo/sdk";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 
-import { useAgentLaunchBlock } from "~/api/claude-code.queries";
+import { useAnyAgentLaunchBlock } from "~/api/agent.queries";
 import { useCreateTask } from "~/api/task.mutations";
-import { AccountLabel } from "~/components/app-shell/account-label";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle } from "~/components/app-shell/page";
 import { FlowChoice } from "~/features/new-task/components/flow-choice";
@@ -16,10 +15,8 @@ import {
 } from "~/features/new-task/components/launch-breadcrumb";
 import { LaunchFrame } from "~/features/new-task/components/launch-frame";
 import { NewTaskUnavailable } from "~/features/new-task/components/new-task-unavailable";
-import {
-  type ChosenEffort,
-  PromptForm,
-} from "~/features/new-task/components/prompt-form";
+import { PromptForm } from "~/features/new-task/components/prompt-form";
+import type { ChosenEffort } from "~/features/new-task/hooks/use-agent-choice";
 import { useFlowStartAsk } from "~/features/new-task/hooks/use-flow-start-ask";
 import { useFlowSummary } from "~/features/new-task/hooks/use-flow-summary";
 import { useLaunchedFlow } from "~/features/new-task/hooks/use-launched-flow";
@@ -28,7 +25,6 @@ import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { useDraftActions } from "~/features/new-task/stores/draft";
 import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
 import { useClose } from "~/hooks/use-close";
-import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useNewTaskLabelActions } from "~/hooks/use-new-task-labels";
 import type { FlowView } from "~/lib/flow-view-storage";
 import {
@@ -40,6 +36,7 @@ import type { NewTask } from "~/lib/task-cache";
 
 type Started = {
   start: NewTask;
+  agents: readonly string[];
   onSent: () => void;
   onRefused: () => void;
   back: Partial<NewTaskSearch>;
@@ -54,15 +51,9 @@ type Launch = {
 const ignored = (): void => undefined;
 
 export function NewTaskContainer() {
-  const agentLaunchBlock = useAgentLaunchBlock();
-  const { current } = useShownSpace();
+  const agentLaunchBlock = useAnyAgentLaunchBlock();
   return agentLaunchBlock === null ? (
-    <>
-      <HeaderPortal slot="actions">
-        <AccountLabel space={current} />
-      </HeaderPortal>
-      <NewTaskScreen />
-    </>
+    <NewTaskScreen />
   ) : (
     <>
       <HeaderPortal slot="title">
@@ -80,9 +71,10 @@ function useLaunch(): Launch {
   return {
     starting,
     dialog,
-    launch: ({ start, onSent, onRefused, back }) => {
+    launch: ({ start, agents, onSent, onRefused, back }) => {
       arrive({
         space: start.orgId,
+        agents,
         at: { taskId: start.id, sessionId: start.session.id },
         flowWaitsOn: "task-page",
         asks: {
@@ -90,6 +82,8 @@ function useLaunch(): Launch {
           prompt: start.prompt,
           inputs: start.inputs,
           from: start.from,
+          agent: start.session.agent,
+          stepsAgent: start.stepsAgent,
           startRef: start.startRef,
           taskId: null,
           model: start.session.model,
@@ -184,10 +178,11 @@ function ChoiceScreen({
             search: { flow: opened.id, from: opened.from, repo: opened.repo },
           });
         }}
-        onLaunch={(start, { id, from: launchedFrom, repo }) => {
+        onLaunch={(start, { id, from: launchedFrom, repo, agents }) => {
           const labelled = labels.read(id);
           launch({
             start,
+            agents,
             onSent: () => {
               labels.clearUnlessChanged(id, labelled);
             },
@@ -247,11 +242,12 @@ function FlowFormScreen({
         back={back}
         shown={shown}
         starting={starting}
-        onLaunch={(start) => {
+        onLaunch={(start, agents) => {
           const launched = fills.read(id);
           const labelled = labels.read(id);
           launch({
             start,
+            agents,
             onSent: () => {
               fills.clearUnlessChanged(id, launched);
               labels.clearUnlessChanged(id, labelled);
@@ -290,11 +286,12 @@ function PromptScreen({
         back={back}
         chosenEffort={chosenEffort}
         starting={starting}
-        onLaunch={(start) => {
+        onLaunch={(start, agents) => {
           draft.clear();
           labels.clear(NO_FLOW);
           launch({
             start,
+            agents,
             onSent: ignored,
             onRefused: () => {
               draft.restore(start.prompt);

@@ -1,10 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { readList } from "@repo/core/libs/async/read-list";
-import { hookFactsOf } from "@repo/core/modules/session/adapters/hook-receiver/hook-body.mapper";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   SESSION_DB,
   type SessionDb,
 } from "@repo/core/modules/session/database/session.tables";
+import { AGENT_BEFORE_NAMES } from "@repo/core/modules/session/domain/session/agent.catalog";
 import {
   type ChangedConversation,
   REPLY_EVENTS,
@@ -19,6 +20,7 @@ export class EarlierConversationService {
   public constructor(
     @Inject(SESSION_DB) private readonly db: SessionDb,
     private readonly homes: ConversationHomeService,
+    private readonly agents: AgentProviderService,
   ) {}
 
   public async repliedSince(since: Date): Promise<ChangedConversation[]> {
@@ -27,12 +29,17 @@ export class EarlierConversationService {
       .innerJoin("session", "session.id", "session_event.session_id")
       .select(({ fn }) => [
         "session.task_id",
+        "session.agent",
         "session_event.conversation_id",
         fn.max("session_event.id").as("event_id"),
       ])
       .where("session.started", "=", true)
       .where("session.updated_at", ">=", since)
-      .where("session_event.event", "in", REPLY_EVENTS)
+      .where(
+        "session_event.event",
+        "in",
+        this.agents.eventNamesOf(REPLY_EVENTS),
+      )
       .whereRef(
         "session_event.conversation_id",
         "!=",
@@ -54,30 +61,38 @@ export class EarlierConversationService {
         )
       ).map((row) => [row.id, this.#mapper.toDomain(row)]),
     );
-    const replied = last.flatMap(({ task_id, conversation_id, event_id }) => {
-      const event = events.get(event_id) ?? null;
-      return event === null || conversation_id === null
-        ? []
-        : [
-            {
-              sessionId: event.sessionId,
-              taskId: task_id,
-              conversationId: conversation_id,
-              conversationFile: hookFactsOf(event.payload).conversationFile,
-              changedAt: event.createdAt,
-            },
-          ];
-    });
-    const kept = await this.homes.keptFilesOf(
-      replied.flatMap(({ conversationId, conversationFile }) =>
-        conversationFile === null
+    const replied = last.flatMap(
+      ({ task_id, agent: named, conversation_id, event_id }) => {
+        const event = events.get(event_id) ?? null;
+        const agent = named ?? AGENT_BEFORE_NAMES;
+        return event === null || conversation_id === null
           ? []
-          : [{ conversationId, file: conversationFile }],
+          : [
+              {
+                agent,
+                file:
+                  this.agents
+                    .find(agent)
+                    ?.sessions?.status?.read(event.event, event.payload).facts
+                    .conversationFile ?? null,
+                conversation: {
+                  sessionId: event.sessionId,
+                  taskId: task_id,
+                  conversationId: conversation_id,
+                  changedAt: event.createdAt,
+                },
+              },
+            ];
+      },
+    );
+    const kept = await this.homes.keptFilesOf(
+      replied.flatMap(({ agent, file, conversation: { conversationId } }) =>
+        file === null ? [] : [{ agent, conversationId, file }],
       ),
     );
-    return replied.map((conversation) => ({
+    return replied.map(({ file, conversation }) => ({
       ...conversation,
-      conversationFile: kept.get(conversation.conversationFile ?? "") ?? null,
+      conversationFile: kept.get(file ?? "") ?? null,
     }));
   }
 }

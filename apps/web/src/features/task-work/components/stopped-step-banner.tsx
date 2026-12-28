@@ -9,6 +9,7 @@ import { useToolStepMayHaveRun } from "~/features/task-work/api/tool-step.querie
 import { useRerunAction } from "~/features/task-work/hooks/use-rerun-action";
 import { useGoOnTo } from "~/hooks/use-go-on-to";
 import { useLeaveOut } from "~/hooks/use-leave-out";
+import { useSessionFailure } from "~/hooks/use-session-failure";
 import { formatCount, formatNames } from "~/lib/format";
 import { messageText } from "~/lib/message-text";
 import { notifyFailure } from "~/lib/notify";
@@ -21,7 +22,7 @@ function skipLabel({ to, stepIndex, answers }: SkipTarget): string {
 
 function retryText(
   run: FlowRun,
-  mayHaveActed: boolean,
+  { mayHaveActed, failure }: { mayHaveActed: boolean; failure: string | null },
 ): Pick<React.ComponentProps<typeof Banner>, "fit" | "note" | "detail"> {
   if (run.conflict !== null) {
     return {
@@ -30,7 +31,7 @@ function retryText(
     };
   }
   if (run.stop?.kind === "failed") {
-    return {};
+    return failure === null ? {} : { fit: "wrap", note: failure };
   }
   const acted = mayHaveActed
     ? messageText("FLOW_STEP.MAY_HAVE_ACTED")
@@ -122,6 +123,7 @@ export function StoppedStepBanner({
     { isTool: kind === "tool" },
   );
   const mayHaveActed = scriptMayHaveRun || toolMayHaveRun;
+  const failure = useSessionFailure(run);
   const step = formatCount(run.stepIndex + 1);
   const targets = run.skipTo ?? [];
   const skipTo = (to: string | null) => {
@@ -196,7 +198,7 @@ export function StoppedStepBanner({
           interrupted ? "FLOW_STEP.STEP_INTERRUPTED" : "FLOW_STEP.FAILED",
           { step },
         )}
-        {...retryText(run, mayHaveActed)}
+        {...retryText(run, { mayHaveActed, failure })}
         actions={[
           ...(run.continues ? [continueAction] : []),
           { ...rerunAction, label: "Retry" },

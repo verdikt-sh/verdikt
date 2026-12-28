@@ -222,7 +222,7 @@ function openTerminalOf(
   return client.terminal
     .open({
       terminalId,
-      program: "claude",
+      program: "agent",
       cols: 80,
       rows: 24,
       cwd: null,
@@ -263,12 +263,17 @@ describe("the model list a native host reads from claude", () => {
       useScenario(SCENARIO);
       const { client } = await startHost();
 
-      await expect(client.claudeCode.models()).resolves.toMatchObject({
-        source: "aliases",
+      await expect(
+        client.agentProvider.models({ agent: "claude" }),
+      ).resolves.toMatchObject({
+        complete: false,
       });
-      const fresh = await client.claudeCode.models({ fresh: true });
+      const fresh = await client.agentProvider.models({
+        agent: "claude",
+        fresh: true,
+      });
 
-      expect(fresh.source).toBe("claude-code");
+      expect(fresh.complete).toBe(true);
       expect(fresh.models.map((model) => model.value)).toEqual([
         "fable",
         "opus",
@@ -337,14 +342,17 @@ describe("the model list a native host reads from claude", () => {
     async () => {
       useScenario(SCENARIO);
       const first = await startHost();
-      const fresh = await first.client.claudeCode.models({ fresh: true });
+      const fresh = await first.client.agentProvider.models({
+        agent: "claude",
+        fresh: true,
+      });
       await stopHost(first);
 
       const { client } = await startHost();
 
-      await expect(client.claudeCode.models({ fresh: false })).resolves.toEqual(
-        fresh,
-      );
+      await expect(
+        client.agentProvider.models({ agent: "claude", fresh: false }),
+      ).resolves.toEqual(fresh);
       expect(probeStartsIn(stateFile)).toHaveLength(1);
     },
     TEST_TIMEOUT_MS,
@@ -355,14 +363,17 @@ describe("the model list a native host reads from claude", () => {
     async () => {
       useScenario(SCENARIO);
       const first = await startHost();
-      await first.client.claudeCode.models({ fresh: true });
+      await first.client.agentProvider.models({ agent: "claude", fresh: true });
       await stopHost(first);
       useScenario(null);
 
       const { client } = await startHost();
-      const fresh = await client.claudeCode.models({ fresh: true });
+      const fresh = await client.agentProvider.models({
+        agent: "claude",
+        fresh: true,
+      });
 
-      expect(fresh.source).toBe("aliases");
+      expect(fresh.complete).toBe(false);
       expect(fresh.models.map((model) => model.value)).toEqual([
         "fable",
         "opus",
@@ -380,17 +391,17 @@ describe("the model list a native host reads from claude", () => {
     async () => {
       useScenario(SCENARIO);
       const host = await startHost();
-      await host.client.claudeCode.models({ fresh: true });
+      await host.client.agentProvider.models({ agent: "claude", fresh: true });
       const gone = "0190a3c2-7b1e-7c00-9000-000000000001";
       const disabled = "0190a3c2-7b1e-7c00-9000-000000000002";
       await sessionOf(host, { id: gone, model: "claude-sonnet-4-5" });
       await sessionOf(host, { id: disabled, model: "claude-sonnet-4-6" });
 
       await expect(openTerminalOf(host, gone)).rejects.toMatchObject({
-        code: "CLAUDE_CODE.MODEL_NOT_LISTED",
+        code: "AGENT.MODEL_NOT_LISTED",
       });
       await expect(openTerminalOf(host, disabled)).rejects.toMatchObject({
-        code: "CLAUDE_CODE.MODEL_NOT_LISTED",
+        code: "AGENT.MODEL_NOT_LISTED",
       });
       expect(await readdir(directory)).not.toContain("claude-starts.log");
       await vi.waitFor(
@@ -416,7 +427,10 @@ describe("the model list a native host reads from claude", () => {
     async ({ ownSettings, theme, hooksOff }) => {
       useScenario({ ...SCENARIO, ownSettings });
       const host = await startHost();
-      const fresh = await host.client.claudeCode.models({ fresh: true });
+      const fresh = await host.client.agentProvider.models({
+        agent: "claude",
+        fresh: true,
+      });
       const id = "0190a3c2-7b1e-7c00-9000-000000000005";
       await sessionOf(host, { id, model: "opus" });
 
@@ -436,7 +450,7 @@ describe("the model list a native host reads from claude", () => {
     async () => {
       useScenario(SCENARIO);
       const host = await startHost();
-      await host.client.claudeCode.models({ fresh: true });
+      await host.client.agentProvider.models({ agent: "claude", fresh: true });
       const opus = "0190a3c2-7b1e-7c00-9000-000000000003";
       const legacy = "0190a3c2-7b1e-7c00-9000-000000000004";
       await sessionOf(host, { id: opus, model: "opus[1m]" });
@@ -530,7 +544,7 @@ describe("the short title a native host asks claude for", () => {
       useScenario(SCENARIO);
       const host = await startHost();
       const id = "0190a3c2-7b1e-7c00-9000-000000000006";
-      await host.client.claudeCode.models({ fresh: true });
+      await host.client.agentProvider.models({ agent: "claude", fresh: true });
 
       await sessionOf(host, { id, model: "opus" });
 

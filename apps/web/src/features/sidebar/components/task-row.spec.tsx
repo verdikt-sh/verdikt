@@ -71,6 +71,7 @@ function session(status: Session["status"]): Session {
     state: "on",
     lastActiveAt: "2026-11-16T10:00:00.000Z",
     conversationMissing: false,
+    agent: "claude",
   };
 }
 
@@ -341,7 +342,12 @@ it("counts a session that needs you in the task's pill, from the listed status u
 
   act(() => {
     store.apply([
-      { sessionId: SESSION_ID, status: "working", markedUnread: false },
+      {
+        sessionId: SESSION_ID,
+        status: "working",
+        markedUnread: false,
+        silent: false,
+      },
     ]);
   });
   expect(row).not.toHaveAttribute("data-needs-you");
@@ -351,7 +357,12 @@ it("counts a session that needs you in the task's pill, from the listed status u
 
   act(() => {
     store.apply([
-      { sessionId: SESSION_ID, status: "needs-input", markedUnread: false },
+      {
+        sessionId: SESSION_ID,
+        status: "needs-input",
+        markedUnread: false,
+        silent: false,
+      },
     ]);
   });
   expect(row).toHaveAttribute("data-needs-you", "true");
@@ -404,7 +415,12 @@ it("leaves a failed session out of the pill, and marks the task red with its own
 
   act(() => {
     store.apply([
-      { sessionId: SESSION_ID, status: "failed", markedUnread: false },
+      {
+        sessionId: SESSION_ID,
+        status: "failed",
+        markedUnread: false,
+        silent: false,
+      },
     ]);
   });
 
@@ -496,7 +512,9 @@ it("counts a session its flow went past only when it asks for something or the u
   const { result } = renderHook(() => hooks.useSessionStatusActions());
   const says = (status: Session["status"], markedUnread: boolean): void => {
     act(() => {
-      result.current.apply([{ sessionId: SESSION_ID, status, markedUnread }]);
+      result.current.apply([
+        { sessionId: SESSION_ID, status, markedUnread, silent: false },
+      ]);
     });
   };
 

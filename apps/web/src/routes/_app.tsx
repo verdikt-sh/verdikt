@@ -21,12 +21,13 @@ import { ToolQuestionContainer } from "~/features/tools/tool-question.container"
 import { ToolsUsedContainer } from "~/features/tools/tools-used.container";
 import { useRememberAppScreen } from "~/hooks/use-remember-app-screen";
 import { useRememberLastPlace } from "~/hooks/use-remember-last-place";
+import { agentModelsQuery, loadDefaultAgent } from "~/lib/agent-queries";
+import { playedAgents } from "~/lib/agents";
 import { automationListQuery } from "~/lib/automation-queries";
 import { chosenRepoOf } from "~/lib/chosen-repo";
 import { guardFirstLaunch } from "~/lib/first-launch";
 import {
   branchListQuery,
-  claudeModelsQuery,
   flowGroupsQuery,
   flowListQuery,
   launchScriptQuery,
@@ -134,21 +135,33 @@ export const Route = createFileRoute("/_app")({
         context.queryClient.query(automationListQuery(shown)),
       )
       .catch(() => null);
-    void context.queryClient.query(claudeModelsQuery()).catch(() => null);
+    const defaultAgent = loadDefaultAgent(context.queryClient);
+    void defaultAgent
+      .then((agent) => context.queryClient.query(agentModelsQuery(agent)))
+      .catch(() => null);
     void context.queryClient.query(flowGroupsQuery()).catch(() => null);
     void context.queryClient.query(toolGroupsQuery()).catch(() => null);
     void Promise.all([
       context.queryClient.query(repoListQuery()),
       context.queryClient.query(preferencesQuery()),
+      defaultAgent,
     ])
-      .then(([list, preferences]) => {
+      .then(([list, preferences, byDefault]) => {
+        if (preferences.agent !== null) {
+          void context.queryClient
+            .query(agentModelsQuery(preferences.agent))
+            .catch(() => null);
+        }
         const repo = chosenRepoOf(list.repos, preferences.lastRepo);
         return repo === null
           ? null
           : Promise.all([
               context.queryClient.query(branchListQuery(repo.id)),
-              context.queryClient.query(
-                skillListQuery(repo.id, startAskOf(repo)),
+              ...playedAgents([null, preferences.agent], byDefault).map(
+                (agent) =>
+                  context.queryClient.query(
+                    skillListQuery(repo.id, { ...startAskOf(repo), agent }),
+                  ),
               ),
               context.queryClient.query(
                 flowListQuery(repo.id, startAskOf(repo)),

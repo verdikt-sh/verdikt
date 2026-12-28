@@ -2,15 +2,16 @@ import type { FlowDetail } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { AskClaudeButton } from "~/components/ask-claude-button";
+import { AskAgentButton } from "~/components/ask-agent-button";
 import { Stage } from "~/components/ui/stage";
 import { Textarea } from "~/components/ui/textarea";
 import { useStartFlowConversation } from "~/features/flows/hooks/use-start-flow-conversation";
 import { useClose } from "~/hooks/use-close";
 import { useConfirm } from "~/hooks/use-confirm";
+import { MESSAGES } from "~/lib/messages";
 
 export function AskChange({ flow }: { flow: FlowDetail }) {
-  const { ready, blocked, start } = useStartFlowConversation(flow.id);
+  const { ready, writing, start } = useStartFlowConversation(flow.id);
   const navigate = useNavigate();
   const [request, setRequest] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
@@ -30,6 +31,15 @@ export function AskChange({ flow }: { flow: FlowDetail }) {
   useEffect(() => {
     field.current?.focus();
   }, []);
+  if (writing.none) {
+    return (
+      <Stage>
+        <p className="px-6 text-center text-note-muted">
+          {MESSAGES["AGENTS.NONE_WRITES"].text}
+        </p>
+      </Stage>
+    );
+  }
   return (
     <Stage>
       <form
@@ -52,13 +62,13 @@ export function AskChange({ flow }: { flow: FlowDetail }) {
             setRequest(event.target.value);
           }}
         />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-note-muted">
-            {flow.level === "personal"
-              ? "Edits the files in ~/.verdikt/."
-              : "Edits the files in your checkout. Nothing is pushed."}
-          </p>
-          <AskClaudeButton ready={asking} blocked={blocked} />
+        <p className="text-note-muted">
+          {flow.level === "personal"
+            ? "Edits the files in ~/.verdikt/."
+            : "Edits the files in your checkout. Nothing is pushed."}
+        </p>
+        <div className="flex justify-end">
+          <AskAgentButton writing={writing} ready={asking} />
         </div>
       </form>
     </Stage>

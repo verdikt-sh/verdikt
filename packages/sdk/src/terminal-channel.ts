@@ -9,7 +9,7 @@ export const TERMINAL_PORT_FRAME = "verdikt:terminal-port";
 export const MAX_INPUT_CHARS = 65_536;
 
 const RESUME_HINT =
-  /^Resume this session with:\s*claude (?:--resume|-r) (?:"[^"]*"|\S+)$/u;
+  /^Resume this session with:\s*\S+ (?:--resume|-r) (?:"[^"]*"|\S+)$/u;
 
 type ScreenLine = {
   isWrapped: boolean;

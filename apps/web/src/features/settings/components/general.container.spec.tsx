@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/client";
 import type { CommandInstall, Preferences } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { preferencesShowing } from "~/__tests__/server-state";
@@ -11,6 +11,7 @@ import { GeneralContainer } from "~/features/settings/general.container";
 const host = vi.hoisted(() => ({
   get: vi.fn<() => Promise<Preferences>>(),
   set: vi.fn<(choice: unknown) => Promise<null>>(),
+  writer: vi.fn<() => Promise<{ agent: string | null }>>(),
   install: vi.fn<() => Promise<CommandInstall>>(),
 }));
 
@@ -37,6 +38,7 @@ vi.mock("~/lib/host", async () => {
         }),
     },
     preference: { get: host.get, set: host.set },
+    problemReport: { writer: host.writer },
     commandInstall: {
       get: () => Promise.resolve(NOT_INSTALLED),
       install: host.install,
@@ -47,6 +49,7 @@ vi.mock("~/lib/host", async () => {
 
 beforeEach(() => {
   host.get.mockReset().mockResolvedValue(preferencesShowing(null));
+  host.writer.mockReset().mockResolvedValue({ agent: "claude" });
   host.set.mockReset().mockResolvedValue(null);
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -59,6 +62,7 @@ async function shown() {
     </QueryClientProvider>,
   );
   await screen.findByRole("region", { name: "Problem reports" });
+  await screen.findByRole("switch", { name: "Attach your last actions" });
 }
 
 async function saved(): Promise<unknown> {
@@ -68,10 +72,10 @@ async function saved(): Promise<unknown> {
   return host.set.mock.lastCall?.[0];
 }
 
-it("starts with Claude writing, gh posting and the actions attached", async () => {
+it("starts with the agent that can write writing, gh posting and the actions attached", async () => {
   await shown();
 
-  expect(screen.getByRole("radio", { name: "Claude" })).toBeChecked();
+  expect(await screen.findByRole("radio", { name: "Claude" })).toBeChecked();
   expect(
     screen.getByRole("switch", { name: "Post with the GitHub CLI" }),
   ).toBeChecked();
@@ -90,7 +94,7 @@ it("shows what was chosen before", async () => {
   });
   await shown();
 
-  expect(screen.getByRole("radio", { name: "Me" })).toBeChecked();
+  expect(await screen.findByRole("radio", { name: "Me" })).toBeChecked();
   expect(
     screen.getByRole("switch", { name: "Post with the GitHub CLI" }),
   ).not.toBeChecked();
@@ -101,7 +105,7 @@ it("shows what was chosen before", async () => {
 
 it("saves who writes the issue", async () => {
   await shown();
-  fireEvent.click(screen.getByRole("radio", { name: "Me" }));
+  fireEvent.click(await screen.findByRole("radio", { name: "Me" }));
 
   expect(await saved()).toEqual({ name: "reportWriter", value: "as-is" });
 });
@@ -169,4 +173,16 @@ it("says why the command was not installed, and offers it again", async () => {
     await screen.findByText("Verdikt cannot write in this folder."),
   ).toBeInTheDocument();
   expect(await screen.findByRole("button", { name: "Install" })).toBeEnabled();
+});
+
+it("offers no choice of who writes the issue when no installed agent can", async () => {
+  host.writer.mockResolvedValue({ agent: null });
+  await shown();
+  await waitFor(() => {
+    expect(host.writer).toHaveBeenCalled();
+  });
+
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  expect(screen.queryByText("Who writes the issue")).not.toBeInTheDocument();
+  expect(screen.getAllByRole("switch")).toHaveLength(2);
 });

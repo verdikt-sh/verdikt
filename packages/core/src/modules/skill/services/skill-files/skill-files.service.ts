@@ -1,6 +1,11 @@
-import { join } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
+import {
+  AgentProviderService,
+  PROJECT_SKILLS_FOLDER,
+  SKILL_FILES_AGENT,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   RepoService,
   type RepoStartInput,
@@ -13,11 +18,8 @@ import {
 } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
 import type { SkillFile } from "@repo/core/modules/skill/domain/skill/skill.types";
 
-const CLAUDE_FOLDER = ".claude";
-
 export const SKILLS_FOLDER = "skills";
 export const SKILL_FILE = "SKILL.md";
-export const PROJECT_SKILLS = `${CLAUDE_FOLDER}/${SKILLS_FOLDER}`;
 
 export interface ProjectSkillsInput {
   root: string;
@@ -35,6 +37,7 @@ export class SkillFilesService {
     @Inject(SKILL_DISK_PORT) private readonly disk: SkillDiskPort,
     private readonly repos: RepoService,
     private readonly shellEnvironment: ShellEnvironmentService,
+    private readonly agents: AgentProviderService,
   ) {}
 
   public async configFolder(): Promise<string> {
@@ -43,7 +46,17 @@ export class SkillFilesService {
   }
 
   public async personalFolder(): Promise<string> {
-    return join(await this.configFolder(), SKILLS_FOLDER);
+    const source = this.agents.get(SKILL_FILES_AGENT).sessions?.skills?.source;
+    return source?.from === "folders"
+      ? source.personal(this.disk.home())
+      : join(await this.configFolder(), SKILLS_FOLDER);
+  }
+
+  public personalPlace(folder: string): string {
+    const inHome = relative(this.disk.home(), folder);
+    return inHome.startsWith("..") || isAbsolute(inHome)
+      ? folder
+      : join("~", inHome);
   }
 
   public async personal(): Promise<SkillFile[]> {
@@ -60,12 +73,12 @@ export class SkillFilesService {
         : await this.repos.baseFiles({
             root,
             commit,
-            folder: PROJECT_SKILLS,
+            folder: PROJECT_SKILLS_FOLDER,
             keep: isSkillFile,
             maxBytes: SKILL_FILE_MAX_BYTES,
           });
     return atBase === null
-      ? this.disk.files(join(root, PROJECT_SKILLS))
+      ? this.disk.files(join(root, PROJECT_SKILLS_FOLDER))
       : atBase.map(({ path, text }) => ({
           folder: path.slice(0, path.indexOf("/")),
           text,

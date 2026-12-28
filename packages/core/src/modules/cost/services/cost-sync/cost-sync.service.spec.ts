@@ -131,7 +131,8 @@ function readsReply({ bed }: ConnectedMac, sessionId: string): Promise<void> {
     ...conversation,
     sessionId,
     taskId: documentTaskId(2),
-    agent: "claude" as const,
+    agent: "claude",
+    stepIndex: null,
     startedAt: at,
     lastActiveAt: at,
   };

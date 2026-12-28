@@ -8,9 +8,10 @@ import { LoadingIndicator } from "~/components/loading-indicator";
 import { buttonVariants } from "~/components/ui/button";
 import { Stage } from "~/components/ui/stage";
 import { UploadingSpinner } from "~/components/uploading-spinner";
-import { FixWithClaude } from "~/features/flows/components/fix-with-claude";
+import { FixWithAgent } from "~/features/flows/components/fix-with-agent";
 import { FlowChangeGraph } from "~/features/flows/components/flow-change-graph";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
+import { useConversationAgentName } from "~/hooks/use-conversation-agent-name";
 import { useConversationStatus } from "~/hooks/use-conversation-status";
 import { cn } from "~/lib/cn";
 import {
@@ -45,11 +46,13 @@ function useLastSound(
 
 function Bar({
   working,
+  agentName,
   purpose,
   line,
   flowId,
 }: {
   working: boolean;
+  agentName: string;
   purpose: FlowConversation["purpose"] | null;
   line: string | null;
   flowId: string | null;
@@ -61,8 +64,8 @@ function Bar({
           <UploadingSpinner className="size-3.5 text-muted-foreground" />
           <span className="truncate text-note-muted">
             {purpose === "new"
-              ? "Claude is writing the flow…"
-              : "Claude is changing the flow…"}
+              ? `${agentName} is writing the flow…`
+              : `${agentName} is changing the flow…`}
           </span>
         </p>
       ) : (
@@ -123,7 +126,7 @@ function Problem({
         <FlowProblem
           problem={problem}
           stepsShown={stepsShown}
-          fix={working ? null : <FixWithClaude flowId={flow.id} />}
+          fix={working ? null : <FixWithAgent flowId={flow.id} />}
         />
       </div>
       {stepsShown && (
@@ -152,6 +155,7 @@ export function FlowBeingEdited({
   conversation,
 }: FlowBeingEditedProps) {
   const working = useConversationStatus(conversation) === "working";
+  const agentName = useConversationAgentName(conversation);
   const { changes } = useFlowChanges({
     id: flowId,
     taskId: conversation?.task.id ?? null,
@@ -196,6 +200,7 @@ export function FlowBeingEdited({
       {(working || loading || flow !== null) && (
         <Bar
           working={working}
+          agentName={agentName ?? "The agent"}
           purpose={conversation?.purpose ?? null}
           line={
             flow === null || problem !== null ? null : (shown?.line ?? null)

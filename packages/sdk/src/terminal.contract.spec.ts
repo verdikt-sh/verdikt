@@ -31,7 +31,7 @@ describe("openTerminalInputSchema", () => {
     expect(
       openTerminalInputSchema.parse({
         ...OPEN,
-        program: "claude",
+        program: "agent",
         cwd: null,
         sessionId,
       }).sessionId,

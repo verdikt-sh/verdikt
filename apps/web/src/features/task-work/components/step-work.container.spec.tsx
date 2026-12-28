@@ -230,6 +230,7 @@ function withSession(): Task {
         state: "off",
         lastActiveAt: "2026-12-18T10:53:00.000Z",
         conversationMissing: false,
+        agent: "claude",
       },
     ],
   };
@@ -1405,7 +1406,12 @@ it("shows the join block of a merge step that joins every part, from the merge i
               ],
               next: { id: "tests", does: "scripts/check.sh" },
               failure: null,
-              resolve: { model: "sonnet", effort: "medium", always: false },
+              resolve: {
+                agent: null,
+                model: "sonnet",
+                effort: "medium",
+                always: false,
+              },
               agent: null,
             },
           },

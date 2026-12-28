@@ -11,6 +11,7 @@ import {
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import { HeaderSlotProvider } from "~/components/app-shell/header-slot";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { TaskViewContainer } from "~/features/task-view/task-view.container";
@@ -60,7 +61,10 @@ vi.mock("~/lib/host", async () => {
       worktreePresence: (input: TaskInput) => host.worktreePresence(input),
     },
     session: { restore: never },
-    claudeCode: { find: () => host.find() },
+    agentProvider: {
+      list: () => Promise.resolve({ agents: AGENTS }),
+      find: () => host.find(),
+    },
     comment: {
       countOpen: () => Promise.resolve({ counts: [] }),
       listUnread: () => new Promise(() => undefined),
@@ -102,7 +106,7 @@ vi.mock("~/lib/host", async () => {
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const PATH = "/Users/me/Verdikt/worktrees/platform/fix-the-login";
 const SHOWN = "~/Verdikt/worktrees/platform/fix-the-login";
-const BLOCKED = "Needs Claude Code, which is not installed on this device.";
+const BLOCKED = "Needs a coding agent, and none is installed on this device.";
 
 const TASK: Task = {
   id: TASK_ID,
@@ -124,6 +128,7 @@ const IDLE_SESSION: Session = {
   markedUnread: false,
   state: "on",
   conversationMissing: false,
+  agent: "claude",
   lastActiveAt: "2026-11-16T11:55:00.000Z",
 };
 

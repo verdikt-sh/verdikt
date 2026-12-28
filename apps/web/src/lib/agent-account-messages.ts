@@ -34,7 +34,7 @@ export const AGENT_ACCOUNT_MESSAGES = {
     detail: "Nothing is lost.",
   },
   "ACCOUNT.SESSION_NOT_CHOSEN": {
-    text: "{space} has no Claude account yet, so this session didn't start.",
+    text: "{space} has no {agent} account yet, so this session didn't start.",
     detail: "Nothing is lost.",
   },
   "ACCOUNT.SESSION_SIGNING_IN": {
@@ -58,6 +58,9 @@ export const AGENT_ACCOUNT_EXCEPTION_MESSAGES = {
   "AGENT_ACCOUNT.NOT_FOUND": {
     text: "This account is no longer in the list.",
   },
+  "AGENT_ACCOUNT.NOT_OFFERED": {
+    text: "Verdikt cannot keep several accounts of this agent.",
+  },
   "AGENT_ACCOUNT.OWN": {
     text: "Your terminal uses this account, so it can't be removed from here.",
   },
@@ -68,6 +71,6 @@ export const AGENT_ACCOUNT_EXCEPTION_MESSAGES = {
     text: "This sign-in is over. Start it again.",
   },
   "AGENT_ACCOUNT.SIGN_OUT_FAILED": {
-    text: "The account could not be signed out, so it was not removed.",
+    text: "The account could not be signed out, so it was not removed. Check that its agent is installed, then try again.",
   },
 } as const satisfies Record<string, Message>;

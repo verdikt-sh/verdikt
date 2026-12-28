@@ -77,6 +77,12 @@ ${items}  - choose: \${{ steps.try.outputs }}
 `;
 }
 
+interface ShippedOptions {
+  end?: "success" | "failed";
+  from?: "base" | "local";
+  stepsAgent?: string | null;
+}
+
 describe("FlowRunAgainService", () => {
   let bed: FlowBed;
   let flows: FlowService;
@@ -113,11 +119,13 @@ describe("FlowRunAgainService", () => {
     await bed.module.close();
   });
 
-  async function shipped(
-    end: "success" | "failed" = "success",
-    from: "base" | "local" = "base",
-  ): Promise<string> {
+  async function shipped({
+    end = "success",
+    from = "base",
+    stepsAgent = null,
+  }: ShippedOptions = {}): Promise<string> {
     await createFlowTask(bed, {
+      stepsAgent,
       startRef: null,
       inputs: null,
       from,
@@ -154,6 +162,24 @@ describe("FlowRunAgainService", () => {
     });
     return runId;
   }
+
+  it("keeps the steps' agent of the earlier run, here and in a new task", async () => {
+    const runId = await shipped({ stepsAgent: "codex" });
+    const again = bed.module.get(FlowRunAgainService);
+
+    expect(
+      await again.startOf({ runId, from: "base", ab: null }),
+    ).toMatchObject({
+      stepsAgent: "codex",
+    });
+    const view = await bed.module
+      .get(QueryBus)
+      .execute(new GetRunAgainQuery({ runId, from: "base" }));
+    expect(view.newTask).toMatchObject({
+      stepsAgent: "codex",
+      agents: [],
+    });
+  });
 
   it("refuses a run again while nothing changed", async () => {
     const runId = await shipped();
@@ -354,7 +380,7 @@ describe("FlowRunAgainService", () => {
   });
 
   it("keeps the script the task changed, whatever the flow now runs", async () => {
-    const runId = await shipped("failed");
+    const runId = await shipped({ end: "failed" });
     await bed.commands.execute(new StopRunCommand({ runId }));
     await putOnBranch(bed, {
       taskId: TASK_ID,
@@ -387,7 +413,7 @@ describe("FlowRunAgainService", () => {
   });
 
   it("says what is wrong with the local copy it compares with, rather than that the flow is gone", async () => {
-    const runId = await shipped("success", "local");
+    const runId = await shipped({ from: "local" });
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "shipped", text: "name: shipped\n" },
     ]);
@@ -551,7 +577,7 @@ describe("FlowRunAgainService", () => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "shipped", text: `${SHIPPED}# mine\n` },
     ]);
-    const local = await shipped("success", "local");
+    const local = await shipped({ from: "local" });
 
     const compared = async (from: "base" | "local" | null) => {
       const view = await bed.queries.execute(

@@ -174,7 +174,7 @@ function newHost(): FakeHost {
 
 async function open(host: FakeHost): Promise<TerminalHandle> {
   return openTerminal(connectTo(serveFakeHost(host)), {
-    program: "claude",
+    program: "agent",
     cols: 80,
     rows: 24,
     cwd: null,
@@ -272,7 +272,7 @@ describe("openTerminal", () => {
 
     await open(host);
     await openTerminal(connection, {
-      program: "claude",
+      program: "agent",
       cols: 80,
       rows: 24,
       cwd: null,
@@ -501,7 +501,7 @@ describe("openTerminal", () => {
             return Promise.reject(new Error("no host"));
           },
         },
-        { program: "claude", cols: 80, rows: 24, cwd: null },
+        { program: "agent", cols: 80, rows: 24, cwd: null },
       ),
     ).rejects.toThrow("no host");
 

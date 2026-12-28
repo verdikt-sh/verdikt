@@ -45,6 +45,7 @@ function myTask(id: string): Task {
         state: "on",
         lastActiveAt: "2026-11-25T11:00:00.000Z",
         conversationMissing: false,
+        agent: "claude",
       },
     ],
     repoName: "platform",

@@ -127,7 +127,7 @@ export class TerminalService {
     const terminalId = randomUUID();
     const terminal = TerminalAggregate.openDetached({
       id: terminalId,
-      program: "claude",
+      program: "agent",
       at: this.clock.now(),
     });
     const entry = this.terminals.opened(terminal, sessionId);
@@ -140,7 +140,7 @@ export class TerminalService {
       await this.startEntry(entry, {
         input: {
           terminalId,
-          program: "claude",
+          program: "agent",
           sessionId,
           taskId: null,
           cwd: null,

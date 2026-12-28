@@ -9,6 +9,7 @@ import type {
 } from "@repo/core/modules/codex/adapters/codex/codex.port";
 import { FakeCodexAdapter } from "@repo/core/modules/codex/adapters/codex/fake-codex.adapter";
 import { NodeCodexAdapter } from "@repo/core/modules/codex/adapters/codex/node-codex.adapter";
+import { bootRealProcessService } from "@repo/core/test-utils/process-testing";
 import { afterEach, describe, expect, it } from "vitest";
 
 interface Machine {
@@ -19,6 +20,7 @@ interface Machine {
     message: string;
   }) => Promise<void>;
   schemaOf: (sessionId: string, files: CodexFiles) => Promise<string | null>;
+  prints: (script: string) => Promise<string>;
   close: () => Promise<void>;
 }
 
@@ -35,11 +37,22 @@ async function readIfThere(path: string): Promise<string | null> {
 
 async function realMachine(): Promise<Machine> {
   const root = await mkdtemp(join(tmpdir(), "verdikt-codex-"));
+  const bed = await bootRealProcessService();
   return {
-    port: new NodeCodexAdapter({ folder: join(root, "codex") }),
+    port: new NodeCodexAdapter(bed.service, { folder: join(root, "codex") }),
+    prints: async (printed) => {
+      const executable = join(root, "codex-program");
+      await writeFile(executable, `#!/bin/sh\necho "${printed}"\n`, {
+        mode: 0o755,
+      });
+      return executable;
+    },
     codexCloses: ({ files, message }) => writeFile(files.messageFile, message),
     schemaOf: (_sessionId, { schemaFile }) => readIfThere(schemaFile),
-    close: () => rm(root, { recursive: true, force: true }),
+    close: async () => {
+      await bed.close();
+      await rm(root, { recursive: true, force: true });
+    },
   };
 }
 
@@ -47,6 +60,10 @@ function fakeMachine(): Promise<Machine> {
   const port = new FakeCodexAdapter();
   return Promise.resolve({
     port,
+    prints: (printed) => {
+      port.answersVersion(printed);
+      return Promise.resolve("/fake/bin/codex");
+    },
     codexCloses: ({ sessionId, message }) => {
       port.closesWith(sessionId, message);
       return Promise.resolve();
@@ -142,5 +159,15 @@ describe.each(MACHINES)("CodexPort contract ($name)", ({ open }) => {
 
     expect(await machine.schemaOf("session-1", first)).toBeNull();
     expect(await machine.port.closingMessage("session-2")).toBeNull();
+  });
+
+  it("gives what the program prints as its version", async () => {
+    const machine = await opened();
+    const executable = await machine.prints("codex-cli 0.154.0");
+
+    await expect(
+      machine.port.printedVersion(executable, { timeoutMs: 5000 }),
+    ).resolves.toBe("codex-cli 0.154.0");
+    await expect(machine.port.stamp(executable)).resolves.not.toBeNull();
   });
 });

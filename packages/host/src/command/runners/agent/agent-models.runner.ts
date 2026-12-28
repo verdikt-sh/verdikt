@@ -1,3 +1,4 @@
+import { agentNamed } from "@repo/host/command/agent-names";
 import {
   type CommandPlan,
   type CommandRunner,
@@ -8,10 +9,11 @@ import { table } from "@repo/host/command/command-text";
 
 export class AgentModelsRunner implements CommandRunner<"agent models"> {
   public async plan({
-    options: { fresh },
+    options: { agent, fresh },
     at: { host },
   }: RunnerInput<"agent models">): Promise<CommandPlan> {
-    const read = await host.claudeCode.models({ fresh });
+    const { id } = await agentNamed(host, agent);
+    const read = await host.agentProvider.models({ agent: id, fresh });
     return show(
       read,
       table(

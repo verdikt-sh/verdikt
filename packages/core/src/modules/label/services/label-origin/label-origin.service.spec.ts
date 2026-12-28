@@ -128,6 +128,7 @@ describe("the labels a flow and an agent write", () => {
       taskId: TASK_ID,
       id,
       prompt: `/client-report ${client}`,
+      agent: null,
       model: "opus",
       effort: "high",
       permissionMode: "ask",

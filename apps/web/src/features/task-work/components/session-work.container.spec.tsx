@@ -81,7 +81,7 @@ vi.mock("~/lib/host", async () => {
       turn: (input: unknown) => host.turnSession(input),
       restore: () => new Promise(() => undefined),
     },
-    claudeCode: { find: () => host.find(), models: () => host.models() },
+    agentProvider: { find: () => host.find(), models: () => host.models() },
     openIn: {
       list: () =>
         Promise.resolve({
@@ -187,6 +187,7 @@ function session(state: Session["state"] = "on"): Session {
     state,
     lastActiveAt: "2026-11-16T10:00:00.000Z",
     conversationMissing: false,
+    agent: "claude",
   };
 }
 
@@ -246,7 +247,7 @@ beforeEach(() => {
   });
   host.models.mockResolvedValue({
     models: [],
-    source: "claude-code",
+    complete: true,
     hooksOff: false,
   });
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
@@ -338,7 +339,7 @@ function openSessionRoute(list: TaskList | null, sessionId = SESSION_ID) {
 it("marks in the header a session whose Claude Code has its hooks off, and says in full on focus why it has no status and what brings it back", async () => {
   host.models.mockResolvedValue({
     models: [],
-    source: "claude-code",
+    complete: true,
     hooksOff: true,
   });
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
@@ -374,7 +375,7 @@ it("says nothing about the status while the hooks are on", async () => {
 it("keeps quiet about hooks for a session that is off", async () => {
   host.models.mockResolvedValue({
     models: [],
-    source: "claude-code",
+    complete: true,
     hooksOff: true,
   });
   openSession({
@@ -420,7 +421,7 @@ it("heads the session with no On or Off of its task and no branch, unlike the ta
 
   const banner = await screen.findByRole("banner");
   await within(banner).findByRole("heading", { name: "Write the tests" });
-  expect(banner).toHaveTextContent(/^Fix the login\/Write the tests$/u);
+  expect(banner).toHaveTextContent(/^Fix the login\/Write the testsClaude$/u);
   expect(within(banner).queryByText(/^(?:On|Off)$/u)).not.toBeInTheDocument();
   expect(banner).not.toHaveTextContent("ada/fix-the-login");
 });
@@ -761,7 +762,7 @@ it("bars a session the host refused to resume with the cause, Retry and Start ne
   fireEvent.click(await resumeButton());
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "This session's Claude Code is still running.",
+    "This session's agent is still running.",
   );
   expect(screen.getByText("The session terminal")).toBeInTheDocument();
   expect(
@@ -811,6 +812,27 @@ it("greys Resume out when Claude Code is missing, and resumes nothing", async ()
   });
   fireEvent.click(button);
 
+  expect(host.turnSession).not.toHaveBeenCalled();
+});
+
+it("keeps the last screen of a session whose agent this version does not have, says so, and offers a new one", async () => {
+  openSession({
+    tasks: [task({ sessions: [{ ...session("off"), agent: "gone" }] })],
+    flowConversations: [],
+    toolConversations: [],
+  });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This version of Verdikt does not have the agent of this session.",
+  );
+  expect(screen.getByRole("region", { name: "Session" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Retry" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  expect(
+    screen.getByRole("link", { name: "Start new conversation" }),
+  ).toBeInTheDocument();
   expect(host.turnSession).not.toHaveBeenCalled();
 });
 

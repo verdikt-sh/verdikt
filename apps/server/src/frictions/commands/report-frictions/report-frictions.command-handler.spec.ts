@@ -66,6 +66,8 @@ function friction(id: string, sentence: string): ReportedFrictionProps {
     repoRemote: null,
     model: "claude-opus-4-1",
     claudeCodeVersion: "2.1.120",
+    agent: "claude",
+    agentVersion: "2.1.120",
   };
 }
 

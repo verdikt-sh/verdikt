@@ -15,6 +15,7 @@ import type {
   ResolvePolicy,
   SnapshotMergeStep,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
+import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import type {
   FlowRunChooseStepView,
   FlowRunMergeStepView,
@@ -23,6 +24,7 @@ import type {
   StepJoin,
   SubStepView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
+import type { AgentName } from "@repo/core/modules/session/session.service";
 
 interface MergeAgentRead extends MergeAgentState {
   seq: number;
@@ -39,6 +41,18 @@ interface MergeViewInput {
 
 @Injectable()
 export class FlowRunMergeViewService {
+  public constructor(private readonly agents: StepAgentDomainService) {}
+
+  public resolvingAgentOf(
+    run: FlowRunAggregate,
+    step: StepRunEntity,
+  ): AgentName | null {
+    const policy = this.resolvePolicyOf(run, step.seq);
+    return step.resolveTarget() === null || policy === null
+      ? null
+      : this.agents.agentOf(policy.agent);
+  }
+
   public joinViewOf(
     step: SnapshotChooseStep | SnapshotMergeStep,
     { status, round }: { status: StepStatus; round: number },
@@ -156,6 +170,7 @@ export class FlowRunMergeViewService {
           next: next === null ? null : { id: next.id, does: doesOf(next) },
           failure: phase === "held" ? (step.merge?.failure ?? held) : null,
           resolve: {
+            agent: this.agents.agentOf(policy.agent),
             model: policy.model,
             effort: policy.effort,
             always: policy.always,
@@ -169,6 +184,7 @@ export class FlowRunMergeViewService {
                   review: agent.review,
                   paths: agent.paths,
                   hunks: agent.hunks,
+                  runsOnce: this.agents.runsOnce(policy.agent),
                 },
         };
   }

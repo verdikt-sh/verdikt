@@ -82,8 +82,6 @@ async function isRunnableFile(path: string): Promise<boolean> {
 }
 
 export class NodeClaudeCodeAdapter implements ClaudeCodePort {
-  public readonly label = "Claude";
-
   public constructor(
     private readonly processes: Pick<
       ProcessService,

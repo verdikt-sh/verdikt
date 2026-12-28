@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/client";
 import type {
-  ClaudeModels,
+  AgentModels,
   OpenInList,
   Preferences,
   RepoList,
@@ -48,6 +48,7 @@ vi.mock("~/lib/notify", async () => {
   const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
   return {
     notifyFailure: failureNoticeOn(host.notify),
+    notifySaveRefused: host.notify,
   };
 });
 
@@ -62,7 +63,7 @@ vi.mock("~/lib/host", async () => {
     task: { writeTool: (input) => host.writeTool(input) as never },
     repo: { list: () => host.repos() },
     preference: { get: () => Promise.resolve(PREFERENCES) },
-    claudeCode: { models: () => Promise.resolve(MODELS) },
+    agentProvider: { models: () => Promise.resolve(MODELS) },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
   });
 });
@@ -90,21 +91,24 @@ const PREFERENCES: Preferences = {
   effort: "high",
   permissionMode: "own",
   fastMode: false,
+  agent: null,
+  defaultAgent: null,
+  agentChoices: {},
   notifyReplyFinished: true,
   notifyNeedsYou: true,
   notifyFlows: true,
   notifyComments: true,
   notifyStorage: true,
   notificationSound: true,
-  reportWriter: "claude",
+  reportWriter: "agent",
   reportPostsWithGh: true,
   reportAttachesActions: true,
   shortcuts: {},
   currentOrganisation: null,
 };
 
-const MODELS: ClaudeModels = {
-  source: "aliases",
+const MODELS: AgentModels = {
+  complete: false,
   hooksOff: false,
   models: [
     {

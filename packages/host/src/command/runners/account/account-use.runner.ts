@@ -80,7 +80,7 @@ export class AccountUseRunner implements CommandRunner<"account use"> {
     word: string,
   ): Promise<CommandPlan> {
     const asked = runningOf(options.running);
-    const [{ id: accountId, title }, { overview, accounts }, space] =
+    const [{ id: accountId, title, account }, { overview, accounts }, space] =
       await Promise.all([
         new AgentAccounts(at).named(words.account),
         new AgentAccounts(at).read(),
@@ -98,8 +98,10 @@ export class AccountUseRunner implements CommandRunner<"account use"> {
     }
     const running = asked ?? "keep";
     const before =
-      overview.spaces.find(({ spaceId }) => spaceId === space.id)?.accountId ??
-      null;
+      overview.spaces.find(
+        ({ spaceId, provider }) =>
+          spaceId === space.id && provider === account.provider,
+      )?.accountId ?? null;
     const undo =
       before === null || before === accountId
         ? ""

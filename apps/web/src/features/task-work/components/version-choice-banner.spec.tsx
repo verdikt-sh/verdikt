@@ -61,6 +61,7 @@ const AGENT = {
   review: false,
   paths: ["a.md"],
   hunks: 1,
+  runsOnce: false,
 };
 
 function heldOn(
@@ -81,7 +82,7 @@ function heldOn(
     ],
     next: null,
     failure: "choice",
-    resolve: { model: "sonnet", effort: "medium", always: false },
+    resolve: { agent: null, model: "sonnet", effort: "medium", always: false },
     agent: null,
     ...more,
   };

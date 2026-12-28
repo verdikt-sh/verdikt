@@ -1,9 +1,9 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
-import type { CostPlace } from "@repo/core/modules/cost/domain/cost-place/cost-place.types";
 import type {
   ReplyTokens,
   TokenCounts,
-} from "@repo/core/modules/cost/domain/token-reading/token-reading.types";
+} from "@repo/core/modules/agent-provider/domain/agent/agent-cost.types";
+import type { CostPlace } from "@repo/core/modules/cost/domain/cost-place/cost-place.types";
 
 const SLOT_MS = 15 * 60 * 1000;
 

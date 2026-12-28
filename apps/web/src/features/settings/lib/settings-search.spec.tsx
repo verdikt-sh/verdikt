@@ -10,6 +10,7 @@ const SETTINGS = searchableSettings({
   organization: "Northwind",
   inOrganisation: true,
   severalAccounts: true,
+  absent: [],
 });
 
 function titles(query: string): string[] {
@@ -21,7 +22,7 @@ it.each([
   ["comments", "Comments"],
   ["effort", "Default effort"],
   ["version", "Updates"],
-  ["bug claude", "Who writes the issue"],
+  ["bug agent", "Who writes the issue"],
   ["new task", "New task"],
   ["theme", "Light theme"],
   ["nord", "Dark theme"],
@@ -36,11 +37,24 @@ it.each([
 });
 
 it("puts a title that matches before a setting that only means the same", () => {
-  const found = titles("claude");
+  const found = titles("effort");
 
-  expect(found[0]).toBe("Claude Code");
+  expect(found[0]).toBe("Default effort");
   expect(found).toContain("Agents");
 });
+
+it.each(["claude", "codex", "grok"])(
+  "finds the settings of each agent by the name %s",
+  (agent) => {
+    expect(titles(agent)).toEqual(
+      expect.arrayContaining([
+        "Default effort",
+        "Who writes the issue",
+        "Agents on this device",
+      ]),
+    );
+  },
+);
 
 it("leaves out what only an organization can tell when there is none", () => {
   const alone = searchableSettings({
@@ -48,6 +62,7 @@ it("leaves out what only an organization can tell when there is none", () => {
     organization: "Connect…",
     inOrganisation: false,
     severalAccounts: false,
+    absent: [],
   }).map(({ title }) => title);
 
   expect(alone).toContain("Needs you");
@@ -56,7 +71,7 @@ it("leaves out what only an organization can tell when there is none", () => {
 });
 
 it("finds the account of each space only when there are several accounts", () => {
-  expect(titles("claude accounts")[0]).toBe("Claude accounts");
+  expect(titles("claude accounts")[0]).toBe("Agent accounts");
   expect(titles("account of each space")[0]).toBe("Account of each space");
   expect(
     searchableSettings({
@@ -64,6 +79,7 @@ it("finds the account of each space only when there are several accounts", () =>
       organization: "Northwind",
       inOrganisation: true,
       severalAccounts: false,
+      absent: [],
     }).map(({ title }) => title),
   ).not.toContain("Account of each space");
 });
@@ -78,6 +94,7 @@ function titlesOn(platform: string): string[] {
     organization: "Northwind",
     inOrganisation: true,
     severalAccounts: true,
+    absent: [],
   }).map(({ title }) => title);
 }
 
@@ -85,4 +102,20 @@ it("leaves out the shortcuts the platform does not have", () => {
   expect(titlesOn("linux")).toContain("Paste in the terminal");
   expect(titlesOn("darwin")).not.toContain("Paste in the terminal");
   expect(titlesOn("darwin")).toContain("Command menu");
+});
+
+it("leaves out a setting its page does not show", () => {
+  const scope = {
+    platform: "darwin",
+    organization: "Northwind",
+    inOrganisation: true,
+    severalAccounts: true,
+  };
+  const all = searchableSettings({ ...scope, absent: [] });
+  const writer = all.find(({ title }) => title === "Who writes the issue");
+
+  expect(writer).toBeDefined();
+  expect(
+    searchableSettings({ ...scope, absent: [writer?.id ?? ""] }),
+  ).not.toContain(writer);
 });

@@ -12,12 +12,13 @@ import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import { fakeClaude } from "./fake-claude.js";
+import { codexRuns, fakeCodex } from "./fake-codex.js";
 import { git } from "./git-repo.js";
 import { withApp } from "./launch-app.js";
 import { addGitRepository, openNewTask, prompt } from "./new-task-screen.js";
 import { repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
 import { reopenApp } from "./server-screen.js";
-import { sessionTerminal } from "./session-screen.js";
+import { claudeStarts, sessionTerminal } from "./session-screen.js";
 import { comeBackToTheApp } from "./session-status-screen.js";
 import { expectTerminalText } from "./terminal-screen.js";
 
@@ -60,6 +61,11 @@ const TEXT_AND_BINARY = {
   design: "echo design > guide.md\nprintf '\\0design' > icon.png",
 };
 
+const TEXT_ONLY = {
+  docs: "echo docs > guide.md",
+  design: "echo design > guide.md",
+};
+
 type Parts = typeof ONE_FILE;
 
 const scratch: ScriptRepo[] = [];
@@ -93,6 +99,7 @@ function repoWithFiles(): ScriptRepo {
 function homeWithFlow(
   platform: ScriptRepo,
   parts: Parts,
+  flow = FLOW,
 ): ReturnType<typeof prepareTestHome> {
   const home = prepareTestHome();
   scratch.push({
@@ -104,7 +111,7 @@ function homeWithFlow(
   const verdikt = join(home.home, ".verdikt");
   mkdirSync(join(verdikt, "flows"), { recursive: true });
   mkdirSync(join(verdikt, "scripts"), { recursive: true });
-  writeFileSync(join(verdikt, "flows", "parts.yaml"), FLOW);
+  writeFileSync(join(verdikt, "flows", "parts.yaml"), flow);
   for (const [script, body] of [
     ["part.sh", partScript(parts)],
     ["check.sh", CHECK],
@@ -315,5 +322,40 @@ test("a flow stopped before the choice names the file, and puts the files back a
       expect(textIn(platform, "logo.svg")).toBe(FILES["logo.svg"]);
     },
     { home: homeWithFlow(platform, ONE_FILE) },
+  );
+});
+
+test("the agent a merge step names resolves its conflict, and the flow goes on", async () => {
+  const platform = repoWithFiles();
+  const claude = fakeClaude();
+  const codex = fakeCodex(
+    { reply: "I kept both.\n<verdikt-step-done/>" },
+    { shell: "echo both > guide.md" },
+  );
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      await startFlow(page);
+
+      await expect.poll(() => codexRuns().length).toBe(1);
+      expect(codexRuns()[0]?.args[0]).toBe("exec");
+      await comeBackToTheApp(page);
+      await expect(
+        page.getByRole("treeitem", { name: /^check/u }),
+      ).toBeVisible();
+      expect(textIn(platform, "guide.md")).toBe("both\n");
+      expect(claudeStarts()).toHaveLength(0);
+    },
+    {
+      env: { ...claude, PATH: [codex, claude.PATH ?? ""].join(":") },
+      home: homeWithFlow(
+        platform,
+        TEXT_ONLY,
+        FLOW.replace("merge: all", "merge: all\n    resolve: { agent: codex }"),
+      ),
+    },
   );
 });

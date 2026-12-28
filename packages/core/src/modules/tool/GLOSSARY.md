@@ -55,11 +55,11 @@ _Avoid_: error, warning, invalid tool
 ### Writing a tool
 
 **Tool conversation**:
-A conversation with Claude that writes or changes one tool, in the main checkout of its repo or in `~/.verdikt` for a personal tool, with its request and its session. It is a [Flow conversation](../flow/GLOSSARY.md) but for what it writes: kept in the same table, always Personal, in no list of tasks (ADR-0259).
+A conversation with an agent that writes or changes one tool, in the main checkout of its repo or in `~/.verdikt` for a personal tool, with its request and its session. It is a [Flow conversation](../flow/GLOSSARY.md) but for what it writes: kept in the same table, always Personal, in no list of tasks (ADR-0259).
 _Avoid_: tool session, tool chat, edit session
 
 **Tool guide**:
-The text that says how a tool is written, and when to use the **Tool command** for it: Claude is told it in each **Tool conversation**, and the user reads it on New tool.
+The text that says how a tool is written, and when to use the **Tool command** for it: the agent is told it in each **Tool conversation**, and the user reads it on New tool.
 _Avoid_: documentation, instructions, template
 
 ### Trust

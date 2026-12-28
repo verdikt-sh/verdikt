@@ -50,7 +50,9 @@ export interface StepTerminalBed extends FlowBed {
 }
 
 export function modelNotListed(): Error {
-  return new ClaudeModelNotListedException("the model is not listed");
+  return new ClaudeModelNotListedException("the model is not listed", {
+    metadata: { agent: "Claude Code" },
+  });
 }
 
 export async function bootStepTerminals({

@@ -13,6 +13,7 @@ import {
   arrayMisuses,
   blockingCalls,
   qualityLimits,
+  namedAgent,
   strayComment,
   type Sample,
 } from "./rule-fixtures-kit.mts";
@@ -73,6 +74,7 @@ function moduleCode(home: string): Sample[] {
     ...blockingCalls(inner),
     ...qualityLimits(inner),
     strayComment(inner),
+    namedAgent(inner),
     {
       guards: "a service starts a process outside the process module",
       path: `${inner}/lint-fixture-spawn.service.ts`,
@@ -282,6 +284,17 @@ function moduleLayout(home: string, modules: string): Sample[] {
         "export const lintFixtureLogger = new FakeLoggerAdapter();",
       ),
       fires: ["verdikt-core/imports-only-public-api"],
+      silent: [],
+    },
+    {
+      guards: "a module reaches the module of one coding agent",
+      path: `${home}/services/lint-fixture-agent/lint-fixture-agent.service.ts`,
+      source: lines(
+        `import { CodexService } from "@repo/core/modules/codex/codex.service";`,
+        "",
+        "export const lintFixtureAgent = CodexService;",
+      ),
+      fires: ["verdikt-core/agent-stays-in-its-folder"],
       silent: [],
     },
     {

@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/client";
 import type {
-  ClaudeModels,
+  AgentModels,
   FlowDetail,
   FlowSummary,
   MemberTaskView,
@@ -32,6 +32,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CLAUDE } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import {
   HeaderSlot,
@@ -41,8 +42,8 @@ import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewSessionContainer } from "~/features/new-task/new-session.container";
 import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
+import { agentModelsQuery } from "~/lib/agent-queries";
 import {
-  claudeModelsQuery,
   flowListQuery,
   preferencesQuery,
   repoListQuery,
@@ -103,7 +104,7 @@ vi.mock("~/lib/host", async () => {
       set: (input: unknown) => host.setPreference(input),
     },
     skill: { list: (input: unknown) => host.listSkills(input) },
-    claudeCode: {
+    agentProvider: {
       find: () => host.findClaudeCode(),
       models: () => host.listModels(),
     },
@@ -145,20 +146,23 @@ const PREFERENCES: Preferences = {
   effort: "high",
   permissionMode: "own",
   fastMode: false,
+  agent: null,
+  defaultAgent: null,
+  agentChoices: {},
   notifyReplyFinished: true,
   notifyNeedsYou: true,
   notifyFlows: true,
   notifyComments: true,
   notifyStorage: true,
   notificationSound: true,
-  reportWriter: "claude",
+  reportWriter: "agent",
   reportPostsWithGh: true,
   reportAttachesActions: true,
   shortcuts: {},
   currentOrganisation: null,
 };
-const MODELS: ClaudeModels = {
-  source: "aliases",
+const MODELS: AgentModels = {
+  complete: false,
   hooksOff: false,
   models: [
     {
@@ -193,6 +197,7 @@ const SKILLS: SkillList = {
     { name: "tdd", description: null, level: "project" },
   ],
   outranked: [],
+  folders: { project: [], personal: [] },
 };
 const CHECKED: FlowSummary = {
   id: "project:/code/widget:checked",
@@ -241,6 +246,7 @@ function task({
         state: "off",
         lastActiveAt: "2026-11-16T10:00:00.000Z",
         conversationMissing: false,
+        agent: "claude",
       },
     ],
     repoName: "widget",
@@ -272,6 +278,7 @@ beforeEach(() => {
     flow: null,
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],
@@ -288,7 +295,7 @@ afterEach(() => {
 type Opening = {
   state?: Task["state"];
   preferences?: Preferences;
-  models?: ClaudeModels | null;
+  models?: AgentModels | null;
   at?: string;
   flows?: FlowSummary[] | null;
   runs?: TaskRun[];
@@ -326,10 +333,13 @@ async function openNewSession({
   });
   queryClient.setQueryData(preferencesQuery().queryKey, preferences);
   if (models !== null) {
-    queryClient.setQueryData(claudeModelsQuery().queryKey, models);
+    queryClient.setQueryData(agentModelsQuery(CLAUDE.id).queryKey, models);
   }
   const start = { startRef: null, taskId: at === TASK_ID ? at : null };
-  queryClient.setQueryData(skillListQuery(WIDGET.id, start).queryKey, SKILLS);
+  queryClient.setQueryData(
+    skillListQuery(WIDGET.id, { ...start, agent: CLAUDE.id }).queryKey,
+    SKILLS,
+  );
   if (flows !== null) {
     queryClient.setQueryData(flowListQuery(WIDGET.id, start).queryKey, {
       flows,
@@ -495,7 +505,7 @@ it("says that launching turns a task that is off back on", async () => {
     { selector: "p" },
   );
   expect(note).toHaveTextContent(
-    "This task is off. Launching turns it back on: launch, then Claude.",
+    "This task is off. Launching turns it back on: launch, then the agent.",
   );
   expect(
     within(note).getByText("launch", { selector: "p > span" }),
@@ -524,6 +534,7 @@ it("launches with ⌘↵: the session is first under its task at once, the draft
     inputs: null,
     prompt: "Add a test\nfor the expiry",
     from: "base",
+    agent: "claude",
     model: "opus",
     effort: "max",
     permissionMode: "ask",
@@ -561,8 +572,8 @@ it.each([
   },
 );
 
-const LISTED: ClaudeModels = {
-  source: "claude-code",
+const LISTED: AgentModels = {
+  complete: true,
   hooksOff: false,
   models: [
     {
@@ -661,7 +672,7 @@ it("refuses a kept model Claude Code no longer offers: says why, and Launch and 
   fireEvent.change(prompt, { target: { value: "Add a test" } });
 
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "Claude Code no longer offers this session's model. Start a new session with another model.",
+    "The agent of this session no longer offers its model. Start a new session with another model.",
   );
   expect(
     screen.getByRole("button", { name: "Model: claude-opus-4-1" }),
@@ -764,7 +775,7 @@ it("holds a prompt longer than 100 000 characters back, and says why", async () 
   pressConfirm();
 
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "This prompt is too long to start Claude Code with.",
+    "This prompt is too long to start an agent with.",
   );
   expect(host.createSession).not.toHaveBeenCalled();
 });
@@ -775,7 +786,7 @@ it("says it needs Claude Code in place of its form when Claude Code is missing, 
 
   expect(
     await screen.findByText(
-      "Needs Claude Code, which is not installed on this device.",
+      "Needs a coding agent, and none is installed on this device.",
     ),
   ).toBeInTheDocument();
   expect(prompt).not.toBeInTheDocument();
@@ -794,6 +805,7 @@ it("lists the skills of the task's repo from what is loaded, without asking the 
   ).toEqual(["/code-reviewReview a branch.", "/tdd"]);
   expect(host.listSkills).toHaveBeenCalledWith({
     repoId: WIDGET.id,
+    agent: "claude",
     startRef: null,
     taskId: TASK_ID,
   });
@@ -853,6 +865,7 @@ it("asks the host about a flow before it adds it, and opens its first script ste
     flow: "checked",
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],
@@ -909,6 +922,7 @@ it.each([
     host.prepare.mockResolvedValue({
       refused: null,
       missing: [],
+      missingAgents: [],
       secrets: [],
       tools: null,
       signIns: [],
@@ -975,6 +989,7 @@ const CHECKED_DETAIL: FlowDetail = {
   localChanges: null,
   label: "widget",
   path: ".verdikt/flows/checked.yaml",
+  modelsAsked: [],
   defaults: {
     model: null,
     effort: null,
@@ -983,6 +998,7 @@ const CHECKED_DETAIL: FlowDetail = {
   },
   inputs: [],
   steps: [],
+  agents: ["claude"],
   problemDetail: null,
 };
 
@@ -1067,9 +1083,9 @@ it("says a session of a task without a worktree runs in the checkout", async () 
 });
 
 const ON_MEMBER_TASK =
-  "Runs on your machine, in your own worktree. Claude can read Sam's documents.";
+  "Runs on your machine, in your own worktree. The agent can read Sam's documents.";
 
-it("offers no repository in the task of a member I already run in, and says what Claude can read there", async () => {
+it("offers no repository in the task of a member I already run in, and says what The agent can read there", async () => {
   await openNewSession({
     pickedUp: { memberName: "Sam Rivera", memberTaskState: "on" },
   });
@@ -1168,6 +1184,7 @@ it("asks about launch.sh before it makes a worktree for the task of a member, an
     flow: null,
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],

@@ -10,6 +10,7 @@ export function toWriteToolCommand(input: WriteToolInput): WriteToolCommand {
     request: input.request,
     session: {
       id: input.session.id,
+      agent: input.session.agent ?? null,
       model: input.session.model,
       effort: input.session.effort,
       permissionMode: input.session.permissionMode,

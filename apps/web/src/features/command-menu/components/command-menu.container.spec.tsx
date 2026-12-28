@@ -54,6 +54,7 @@ const TASK: Task = {
     state: "on",
     lastActiveAt: "2026-11-01T09:00:00.000Z",
     conversationMissing: false,
+    agent: "claude",
   })),
   repoName: "platform",
   branch: null,
@@ -67,7 +68,7 @@ const TASK: Task = {
 };
 
 const ROW_CONTEXT: RowContext = {
-  agentLaunchBlock: null,
+  agentLaunchBlocks: { any: null, of: () => null },
   shownSessionId: null,
   statusOf: (listed) => listed.status,
   unreadCommentsOf: () => 0,

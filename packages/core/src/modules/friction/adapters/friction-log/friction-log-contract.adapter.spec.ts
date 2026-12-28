@@ -22,7 +22,8 @@ const FRICTION: Friction = {
   owner: "0190a3c2-7b1e-7c00-8000-0000000000bb",
   repo: { name: "verdikt", remote: "github.com/verdikt-sh/verdikt" },
   model: "opus",
-  claudeCodeVersion: "2.4.1",
+  agent: "claude",
+  agentVersion: "2.4.1",
 };
 
 const OTHER: Friction = {
@@ -31,7 +32,8 @@ const OTHER: Friction = {
   sentence: "The lint doc does not say which rule failed — j'ai cherché",
   orgId: "0190a3c2-7b1e-7c00-8000-0000000000aa",
   repo: { name: "verdikt", remote: null },
-  claudeCodeVersion: null,
+  agent: "codex",
+  agentVersion: "0.150.0",
 };
 
 interface Log {
@@ -113,6 +115,23 @@ describe.each([
     expect(first.entries.map((entry) => entry.friction)).toEqual([FRICTION]);
     expect(second.entries.map((entry) => entry.friction)).toEqual([OTHER]);
     expect(third).toEqual({ entries: [], end: second.end, newer: false });
+  });
+
+  it("reads a line written before agents had a name as one of Claude Code", async () => {
+    log = await open();
+    const { reportedAt, agent, agentVersion, ...rest } = FRICTION;
+    const value = {
+      ...rest,
+      reportedAt: reportedAt.toISOString(),
+      claudeCodeVersion: agentVersion,
+    };
+    await log.appendRaw(`${JSON.stringify({ v: 1, value })}\n`);
+
+    const { entries } = await log.port.readFrom(0, 10);
+
+    expect(entries.map((entry) => entry.friction)).toEqual([
+      { ...rest, reportedAt, agent, agentVersion },
+    ]);
   });
 
   it("gives an unreadable line as no friction, so a reader can step over it", async () => {

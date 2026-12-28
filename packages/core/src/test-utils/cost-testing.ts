@@ -1,10 +1,12 @@
 import type { INestApplicationContext } from "@nestjs/common";
-import { ClaudeTokenSourceAdapter } from "@repo/core/modules/cost/adapters/token-source/claude-token-source.adapter";
-import type { InMemoryTokenSourceAdapter } from "@repo/core/modules/cost/adapters/token-source/in-memory-token-source.adapter";
-import {
-  TOKEN_SOURCES,
-  type TokenSourcePort,
-} from "@repo/core/modules/cost/adapters/token-source/token-source.port";
+import type {
+  AgentTokenSource,
+  ReplyTokens,
+  TokenReading,
+} from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import { ClaudeTokenSourceAdapter } from "@repo/core/modules/claude-code/adapters/token-source/claude-token-source.adapter";
+import { CLAUDE_TOKEN_SOURCE } from "@repo/core/modules/claude-code/adapters/token-source/claude-token-source.port";
+import { InMemoryClaudeTokenSourceAdapter } from "@repo/core/modules/claude-code/adapters/token-source/in-memory-claude-token-source.adapter";
 import {
   COST_ENTRY_REPOSITORY,
   type CostEntryRepositoryPort,
@@ -12,10 +14,6 @@ import {
 import { CostEntryAggregate } from "@repo/core/modules/cost/domain/cost-entry/cost-entry.aggregate";
 import type { CostGap } from "@repo/core/modules/cost/domain/cost-gap/cost-gap.types";
 import type { CostPlace } from "@repo/core/modules/cost/domain/cost-place/cost-place.types";
-import type {
-  ReplyTokens,
-  TokenReading,
-} from "@repo/core/modules/cost/domain/token-reading/token-reading.types";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -27,7 +25,6 @@ import {
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
-import type { HookEvent } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import type { AgentName } from "@repo/core/modules/session/session.service";
 import {
@@ -48,6 +45,7 @@ interface CostSessionInput {
   conversationFile: string | null;
   startedAt: Date;
   agent?: AgentName;
+  stepIndex?: number | null;
 }
 
 export function fakeLogging(): {
@@ -61,7 +59,7 @@ export function fakeLogging(): {
 export interface HeardEventInput {
   id: string;
   conversationId: string;
-  event: HookEvent;
+  event: string;
   at: Date;
   file?: string;
 }
@@ -80,8 +78,21 @@ export function claudeTokenSource(
   });
 }
 
+export function readsClaudeFrom(
+  source: AgentTokenSource = claudeTokenSource(),
+): {
+  provide: symbol;
+  useValue: AgentTokenSource;
+} {
+  return { provide: CLAUDE_TOKEN_SOURCE, useValue: source };
+}
+
+export function inMemoryTokenSource(): InMemoryClaudeTokenSourceAdapter {
+  return new InMemoryClaudeTokenSourceAdapter();
+}
+
 export async function readingsOf(
-  source: TokenSourcePort,
+  source: AgentTokenSource,
   { file, cursor = null }: ReadInput,
 ): Promise<TokenReading[]> {
   const readings: TokenReading[] = [];
@@ -92,7 +103,7 @@ export async function readingsOf(
 }
 
 export async function readAll(
-  source: TokenSourcePort,
+  source: AgentTokenSource,
   input: ReadInput,
 ): Promise<TokenReading> {
   const readings = await readingsOf(source, input);
@@ -118,6 +129,7 @@ export async function startCostSession(
     conversationFile,
     startedAt,
     agent = "claude",
+    stepIndex = null,
   }: CostSessionInput,
 ): Promise<void> {
   const session = SessionAggregate.create({
@@ -136,14 +148,12 @@ export async function startCostSession(
     session.locate(conversationFile, startedAt);
   }
   await sessionRows(module).save(session);
-  if (agent !== "claude") {
-    await module
-      .get<symbol, SessionDb>(SESSION_DB, { strict: false })
-      .updateTable("session")
-      .set({ agent })
-      .where("id", "=", id)
-      .execute();
-  }
+  await module
+    .get<symbol, SessionDb>(SESSION_DB, { strict: false })
+    .updateTable("session")
+    .set({ agent, step_index: stepIndex })
+    .where("id", "=", id)
+    .execute();
 }
 
 export function hearsSession(
@@ -360,10 +370,10 @@ export function claudeReplied(
   { file, reply }: { file: string; reply: ReplyTokens },
 ): void {
   module
-    .get<symbol, { claude: InMemoryTokenSourceAdapter }>(TOKEN_SOURCES, {
+    .get<symbol, InMemoryClaudeTokenSourceAdapter>(CLAUDE_TOKEN_SOURCE, {
       strict: false,
     })
-    .claude.write(file, reply);
+    .write(file, reply);
 }
 
 export function claudeReplyLine(reply: ReplyTokens): string {

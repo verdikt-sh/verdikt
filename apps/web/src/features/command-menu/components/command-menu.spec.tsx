@@ -21,15 +21,13 @@ import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { settleWithoutAct } from "~/__tests__/settle-without-act";
 import { CommandMenu } from "~/features/command-menu/components/command-menu";
 import { useSessionStatusActions } from "~/hooks/use-session-statuses";
-import {
-  claudeCodeQuery,
-  openInQuery,
-  taskListQuery,
-} from "~/lib/host-queries";
+import { agentQuery, agentsQuery } from "~/lib/agent-queries";
+import { openInQuery, taskListQuery } from "~/lib/host-queries";
 import { onPageAsk } from "~/lib/problem-report-ask";
 import type { Place } from "~/lib/recent-places";
 
@@ -104,7 +102,10 @@ vi.mock("~/lib/host", async () => {
       openTask: () => new Promise(() => undefined),
     },
     repo: { list: () => new Promise(() => undefined) },
-    claudeCode: { find: () => host.find() },
+    agentProvider: {
+      list: () => Promise.resolve({ agents: AGENTS }),
+      find: () => host.find(),
+    },
     team: {
       pickUp: () => new Promise(() => undefined),
       putDown: () => new Promise(() => undefined),
@@ -158,6 +159,7 @@ function session([id, title]: [string, string]): Session {
     state: "on",
     lastActiveAt: "2026-11-01T09:00:00.000Z",
     conversationMissing: false,
+    agent: "claude",
   };
 }
 
@@ -278,10 +280,14 @@ async function mountMenu({
     });
   }
   queryClient.setQueryData(openInQuery().queryKey, OPEN_IN);
-  queryClient.setQueryData(claudeCodeQuery().queryKey, {
+  queryClient.setQueryData(agentsQuery().queryKey, { agents: AGENTS });
+  queryClient.setQueryData(agentQuery("codex").queryKey, {
+    installation: null,
+  });
+  queryClient.setQueryData(agentQuery("claude").queryKey, {
     installation: agentMissing
       ? null
-      : { agent: "Claude", path: "/usr/local/bin/claude", version: "2.1.0" },
+      : { path: "/usr/local/bin/claude", version: "2.1.0" },
   });
   localStorage.setItem("verdikt:recent-places", JSON.stringify(recent));
   const rootRoute = createRootRoute({
@@ -791,7 +797,7 @@ it("offers Create and the actions of the session's task, named after it, after G
   ]);
 });
 
-it("greys New task and New session with Needs Claude Code when the agent is missing, and runs neither", async () => {
+it("greys New task and New session with Needs a coding agent when the agent is missing, and runs neither", async () => {
   const { field, onOpenChange, pathname } = await renderMenu({
     tasks: TASKS,
     onScreen: { taskId: "t1", sessionId: "s1" },
@@ -799,8 +805,8 @@ it("greys New task and New session with Needs Claude Code when the agent is miss
   });
 
   expect(groupRows("Create")).toEqual([
-    "New taskNeeds Claude Code",
-    "New sessionin Rate limiting on the public APINeeds Claude Code",
+    "New taskNeeds a coding agent",
+    "New sessionin Rate limiting on the public APINeeds a coding agent",
   ]);
   expect(
     within(screen.getByRole("group", { name: "Create" }))
@@ -846,7 +852,9 @@ it.each([
   async ({ markedUnread, disabled }) => {
     const statuses = renderHook(() => useSessionStatusActions()).result.current;
     act(() => {
-      statuses.replace([{ sessionId: "s1", status: "working", markedUnread }]);
+      statuses.replace([
+        { sessionId: "s1", status: "working", markedUnread, silent: false },
+      ]);
     });
 
     await renderMenu({

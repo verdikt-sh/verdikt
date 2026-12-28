@@ -2,14 +2,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { CodexTokenSourceAdapter } from "@repo/core/modules/cost/adapters/token-source/codex-token-source.adapter";
-import { TOKEN_SOURCES } from "@repo/core/modules/cost/adapters/token-source/token-source.port";
 import { CoreCostModule } from "@repo/core/modules/cost/cost.module";
 import {
   COST_DB,
   type CostDb,
 } from "@repo/core/modules/cost/database/cost.tables";
 import { CostCatchUpService } from "@repo/core/modules/cost/services/cost-catch-up/cost-catch-up.service";
+import { ownConversationsIn } from "@repo/core/test-utils/agent-account-testing";
 import {
   codexInstructionLine,
   codexLine,
@@ -17,10 +16,11 @@ import {
   codexRecordLine,
   codexRolloutIn,
   codexTokenSource,
+  readsCodexFrom,
   writeRollout,
 } from "@repo/core/test-utils/codex-rollout-testing";
 import {
-  claudeTokenSource,
+  readsClaudeFrom,
   startCostSession,
 } from "@repo/core/test-utils/cost-testing";
 import { bootFlows, type FlowBed } from "@repo/core/test-utils/flow-testing";
@@ -39,19 +39,18 @@ function record(id: string, thread: string): string {
 describe("ConversationFileService", () => {
   let bed: FlowBed;
   let home: string;
-  let codex: CodexTokenSourceAdapter;
+  let codex: ReturnType<typeof codexTokenSource>;
   let catchUp: CostCatchUpService;
 
   beforeEach(async () => {
     home = await mkdtemp(join(tmpdir(), "verdikt-conversation-file-"));
-    codex = codexTokenSource({ CODEX_HOME: home });
+    codex = codexTokenSource();
     bed = await bootFlows({
       imports: [CoreCostModule],
       overrides: [
-        {
-          provide: TOKEN_SOURCES,
-          useValue: { claude: claudeTokenSource(), codex },
-        },
+        readsClaudeFrom(),
+        readsCodexFrom(codex),
+        ownConversationsIn({ codex: join(home, "sessions") }),
       ],
     });
     bed.clock.set(NOW);
@@ -76,6 +75,7 @@ describe("ConversationFileService", () => {
       conversationFile: null,
       startedAt: START,
       agent: "codex",
+      stepIndex: 0,
     });
   }
 

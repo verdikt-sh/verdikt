@@ -1,6 +1,7 @@
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { InMemoryTranscriptAdapter } from "@repo/core/modules/session/adapters/transcript/in-memory-transcript.adapter";
 import { SessionLastReplyService } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.service";
+import { CLAUDE_CONVERSATION } from "@repo/core/test-utils/agent-testing";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -36,7 +37,11 @@ describe("SessionLastReplyService", () => {
 
   it("waits for a reply its conversation does not have yet", async () => {
     transcript.append(FILE, said("user", "Count"));
-    replies.ended(SESSION, { file: FILE, text: "Three." });
+    replies.ended(SESSION, {
+      file: FILE,
+      text: "Three.",
+      conversation: CLAUDE_CONVERSATION,
+    });
 
     await expect(isWritten()).resolves.toBe(false);
     const written = replies.written(SESSION);
@@ -49,7 +54,11 @@ describe("SessionLastReplyService", () => {
     transcript.append(FILE, said("user", "Count"));
     transcript.append(FILE, said("assistant", "Done."));
     transcript.append(FILE, said("user", "Again"));
-    replies.ended(SESSION, { file: FILE, text: "Done." });
+    replies.ended(SESSION, {
+      file: FILE,
+      text: "Done.",
+      conversation: CLAUDE_CONVERSATION,
+    });
 
     await expect(isWritten()).resolves.toBe(false);
   });
@@ -57,7 +66,11 @@ describe("SessionLastReplyService", () => {
   it("waits for nothing once the reply is there, with no reply, or in a conversation it cannot read", async () => {
     await expect(isWritten()).resolves.toBe(true);
 
-    replies.ended(SESSION, { file: FILE, text: "Three." });
+    replies.ended(SESSION, {
+      file: FILE,
+      text: "Three.",
+      conversation: CLAUDE_CONVERSATION,
+    });
     transcript.append(FILE, '{"type":"event_msg"}\n');
     await expect(isWritten()).resolves.toBe(true);
 
@@ -69,7 +82,11 @@ describe("SessionLastReplyService", () => {
   it("waits for nothing when the user typed a command after the reply was written", async () => {
     transcript.append(FILE, said("user", "Count"));
     transcript.append(FILE, said("assistant", "Three."));
-    replies.ended(SESSION, { file: FILE, text: "Three." });
+    replies.ended(SESSION, {
+      file: FILE,
+      text: "Three.",
+      conversation: CLAUDE_CONVERSATION,
+    });
     await expect(isWritten()).resolves.toBe(true);
 
     transcript.append(
@@ -83,18 +100,30 @@ describe("SessionLastReplyService", () => {
   it("waits for the same words said again by the next reply", async () => {
     transcript.append(FILE, said("user", "Count"));
     transcript.append(FILE, said("assistant", "Done."));
-    replies.ended(SESSION, { file: FILE, text: "Done." });
+    replies.ended(SESSION, {
+      file: FILE,
+      text: "Done.",
+      conversation: CLAUDE_CONVERSATION,
+    });
     await expect(isWritten()).resolves.toBe(true);
 
     replies.forget(SESSION);
-    replies.ended(SESSION, { file: FILE, text: "Done." });
+    replies.ended(SESSION, {
+      file: FILE,
+      text: "Done.",
+      conversation: CLAUDE_CONVERSATION,
+    });
 
     await expect(isWritten()).resolves.toBe(false);
   });
 
   it("waits no more once the session works again", async () => {
     transcript.append(FILE, said("user", "Count"));
-    replies.ended(SESSION, { file: FILE, text: "Three." });
+    replies.ended(SESSION, {
+      file: FILE,
+      text: "Three.",
+      conversation: CLAUDE_CONVERSATION,
+    });
     const written = replies.written(SESSION);
 
     replies.forget(SESSION);

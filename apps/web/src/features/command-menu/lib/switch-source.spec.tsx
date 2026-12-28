@@ -32,7 +32,7 @@ function contextIn(current: string | null): MenuContext {
     onScreen: null,
     recent: [],
     rowContext: {
-      agentLaunchBlock: null,
+      agentLaunchBlocks: { any: null, of: () => null },
       shownSessionId: null,
       statusOf: (listed) => listed.status,
       unreadCommentsOf: NO_UNREAD_COMMENTS,

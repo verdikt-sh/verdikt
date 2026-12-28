@@ -35,6 +35,7 @@ export const flowStepSchema = z.strictObject({
   takesLaunchText: z.boolean(),
   description: z.string().nullable(),
   transition: transitionSchema,
+  agent: agentNameSchema.nullable(),
   model: z.string().nullable(),
   effort: effortSchema.nullable(),
   problem: z.string().nullable(),

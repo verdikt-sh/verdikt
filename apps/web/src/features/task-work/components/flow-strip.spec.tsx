@@ -47,6 +47,7 @@ const NOTHING_ASKED: PreparedStart = {
   flow: "ship",
   refused: null,
   missing: [],
+  missingAgents: [],
   secrets: [],
   tools: null,
   signIns: [],
@@ -1924,6 +1925,29 @@ async function openFlowActions(): Promise<void> {
   const trigger = await screen.findByRole("button", { name: "Flow actions" });
   fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
 }
+
+it("says beside Retry why an agent could not play its step", async () => {
+  const why = "Grok goes on from a conversation only in a folder you trust.";
+  const run = loopRun({ status: "waiting", stop: { kind: "failed" } });
+  host.runStep.mockResolvedValue({ run, seq: run.seq, taskId: TASK_ID });
+  host.stepsOfRun.mockResolvedValue({
+    ...RESEARCH_ROUNDS,
+    steps: RESEARCH_ROUNDS.steps.map((step) => ({
+      ...step,
+      stepRuns: step.stepRuns.map((stepRun) =>
+        stepRun.seq === run.seq
+          ? { ...stepRun, status: "failed", keepFailure: why }
+          : stepRun,
+      ),
+    })),
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: run.seq });
+
+  await vi.waitFor(() => {
+    expect(screen.getByRole("alert")).toHaveTextContent(why);
+  });
+  expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+});
 
 it("stops the flow on a failed step, retries it, or skips it to the step below", async () => {
   host.runStep.mockResolvedValue({
@@ -3926,7 +3950,12 @@ it("offers no Next step while a file of the merge waits for a person to choose i
               ],
               next: null,
               failure: "choice",
-              resolve: { model: "sonnet", effort: "medium", always: false },
+              resolve: {
+                agent: null,
+                model: "sonnet",
+                effort: "medium",
+                always: false,
+              },
               agent: null,
             },
             sub: null,

@@ -9,7 +9,7 @@ Friction is what an agent says slowed it down in a repository, a tool, a doc or 
 ## Language
 
 **Friction**:
-One sentence an agent reports about what slowed it down, with the task, session, repository, model and Claude Code version it was reported from.
+One sentence an agent reports about what slowed it down, with the task, session, repository, model, agent and agent version it was reported from.
 _Avoid_: complaint, feedback, issue
 
 **Friction log**:

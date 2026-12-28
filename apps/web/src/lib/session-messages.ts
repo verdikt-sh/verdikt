@@ -4,32 +4,52 @@ import type { Message } from "~/lib/page-messages";
 
 type SessionExceptionCode = Extract<
   ExceptionCode,
-  `SESSION.${string}` | `CLAUDE_CODE.${string}` | `CODEX.${string}`
+  `SESSION.${string}` | `AGENT.${string}`
 >;
 
 export const SESSION_EXCEPTION_MESSAGES = {
-  "CLAUDE_CODE.MISSING": {
-    text: "Needs Claude Code, which is not installed on this device.",
+  "AGENT.NOT_SET_UP": {
+    text: "This version of Verdikt does not have the agent of this session.",
+    detail: "Update Verdikt, or start a new session with another agent.",
   },
-  "CLAUDE_CODE.MODEL_NOT_LISTED": {
-    text: "Claude Code no longer offers this session's model.",
+  "AGENT.MISSING": {
+    text: "The agent of this session is not installed on this device.",
+  },
+  "AGENT.WITHOUT_COMMAND": {
+    text: "This agent cannot write a flow or a tool: it does not run the verdikt command in a session.",
+  },
+  "AGENT.CANNOT_LOCK": {
+    text: "This agent cannot work on a task picked up from someone else.",
+    detail:
+      "It would be able to write in their task folder. Start the session with another agent.",
+  },
+  "AGENT.CANNOT_PLAY_STEP": {
+    text: "The agent of this session cannot play this step.",
+    detail: "The step says why in its flow.",
+  },
+  "AGENT.SKILLS_UNREAD": {
+    text: "The agent did not give its list of skills.",
+  },
+  "AGENT.WITHOUT_SESSIONS": {
+    text: "This agent only plays the steps of a flow.",
+    detail: "Start the session with another agent.",
+  },
+  "AGENT.MODEL_NOT_LISTED": {
+    text: "The agent of this session no longer offers its model.",
     detail: "Start a new session with another model.",
-  },
-  "CODEX.MISSING": {
-    text: "Needs Codex, which is not installed on this device.",
   },
   "SESSION.OFF": {
     text: "This session is off. Its conversation is kept.",
   },
   "SESSION.RUNS_ONCE": {
-    text: "A Codex step runs once.",
+    text: "This step runs once.",
     detail: "Retry the step to run it again.",
   },
   "SESSION.SKILL_FILE_MISSING": {
     text: "The skill of this step has no SKILL.md to read.",
   },
   "SESSION.ALREADY_RUNNING": {
-    text: "This session's Claude Code is still running.",
+    text: "This session's agent is still running.",
   },
   "SESSION.WAITING_FOR_INPUT": {
     text: "This session waits for an answer to what its screen asks.",
@@ -42,7 +62,7 @@ export const SESSION_EXCEPTION_MESSAGES = {
   "SESSION.CONVERSATION_NOT_FOUND": {
     text: "Conversation not found",
     detail:
-      "“{title}” cannot resume: Claude Code no longer has this conversation, and Verdikt has no copy of it to put back. The worktree, the branch and the documents of the task are untouched.",
+      "“{title}” cannot resume: {agent} no longer has this conversation, and Verdikt has no copy of it to put back. The worktree, the branch and the documents of the task are untouched.",
   },
   "SESSION.CONVERSATION_OUTDATED": {
     text: "Only your organisation's server can still have this conversation. Update Verdikt and that server to continue it.",

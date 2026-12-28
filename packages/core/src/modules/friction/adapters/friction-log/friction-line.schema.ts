@@ -12,6 +12,8 @@ export const frictionLineSchema = z.object({
   repo: z.object({ name: z.string(), remote: z.string().nullable() }),
   model: z.string().min(1).nullable(),
   claudeCodeVersion: z.string().nullable(),
+  agent: z.string().min(1).optional(),
+  agentVersion: z.string().nullable().optional(),
 });
 
 export type FrictionLine = z.infer<typeof frictionLineSchema>;

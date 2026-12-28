@@ -3,12 +3,22 @@ import type {
   ListedSkillLevel,
   LocalCopy,
   Skill,
+  SkillFolders,
 } from "@repo/sdk";
 
 import { isLocalDraft } from "~/lib/flow-launch-from";
 import { matching } from "~/lib/name-matching";
 
-export type SkillToken = { start: number; end: number; typed: string };
+export type FlowStart = "none" | "flow" | "looking" | "unread";
+
+export type SkillToken = {
+  sign: string;
+  start: number;
+  end: number;
+  typed: string;
+};
+
+export type SkillCalling = { sign: string; folders: SkillFolders };
 
 export type PromptEdit = { text: string; caret: number };
 
@@ -25,6 +35,7 @@ export type MenuFlow = Pick<
 export type MenuRow =
   | {
       kind: "flow";
+      call: string;
       name: string;
       description: string | null;
       stepCount: number;
@@ -33,6 +44,7 @@ export type MenuRow =
     }
   | {
       kind: "skill";
+      call: string;
       name: string;
       description: string | null;
       level: ListedSkillLevel;
@@ -43,6 +55,11 @@ export type MenuSection = {
   rows: { row: MenuRow; index: number }[];
 };
 
+export type KnownCalls = {
+  anywhere: ReadonlyMap<string, string>;
+  leading: ReadonlyMap<string, string>;
+};
+
 export type Segment =
   | { kind: "text"; text: string }
   | { kind: "skill"; text: string; name: string }
@@ -50,20 +67,25 @@ export type Segment =
 
 export const SKILL_PREFIX = "/";
 
-const TOKEN_BEFORE_CARET = new RegExp(`(?:^|\\s)${SKILL_PREFIX}(\\S*)$`, "u");
+const TOKEN_BEFORE_CARET = /(?:^|\s)(\S)(\S*)$/u;
 const WORD_AFTER_CARET = /^\S*/u;
 const WORD = /\S+/gu;
 const LEADING_TOKEN = new RegExp(`^${SKILL_PREFIX}(\\S+)`, "u");
 
-export function tokenAt(text: string, caret: number): SkillToken | null {
+export function tokenAt(
+  text: string,
+  { caret, sign = SKILL_PREFIX }: { caret: number; sign?: string },
+): SkillToken | null {
   const before = TOKEN_BEFORE_CARET.exec(text.slice(0, caret));
-  if (before === null) {
+  const typedSign = before?.[1] ?? "";
+  if (before === null || (typedSign !== SKILL_PREFIX && typedSign !== sign)) {
     return null;
   }
-  const typed = before[1] ?? "";
+  const typed = before[2] ?? "";
   const after = WORD_AFTER_CARET.exec(text.slice(caret))?.[0] ?? "";
   return {
-    start: caret - typed.length - SKILL_PREFIX.length,
+    sign: typedSign,
+    start: caret - typed.length - typedSign.length,
     end: caret + after.length,
     typed,
   };
@@ -73,23 +95,30 @@ export function menuOf({
   flows,
   skills,
   token,
+  sign = SKILL_PREFIX,
 }: {
   flows: readonly MenuFlow[];
   skills: readonly Skill[];
   token: SkillToken | null;
+  sign?: string;
 }): MenuRow[] {
   if (token === null) {
     return [];
   }
   const launchable =
-    token.start === 0 ? flows.filter((flow) => flow.launchable) : [];
-  const flowNames = new Set(launchable.map((flow) => flow.name));
-  const offered = skills.filter((skill) => !flowNames.has(skill.name));
+    token.start === 0 && token.sign === SKILL_PREFIX
+      ? flows.filter((flow) => flow.launchable)
+      : [];
+  const flowCalls = new Set(
+    launchable.map(({ name }) => `${SKILL_PREFIX}${name}`),
+  );
+  const offered = skills.filter(({ name }) => !flowCalls.has(`${sign}${name}`));
   const levels = new Set(offered.map((skill) => skill.level));
   return [
     ...matching(launchable, token.typed).map(
       ({ name, description, stepCount, local, deletedLocally }): MenuRow => ({
         kind: "flow",
+        call: `${SKILL_PREFIX}${name}`,
         name,
         description,
         stepCount,
@@ -103,6 +132,7 @@ export function menuOf({
         token.typed,
       ).map(({ name, description }): MenuRow => ({
         kind: "skill",
+        call: `${sign}${name}`,
         name,
         description,
         level,
@@ -141,6 +171,23 @@ export function localDraftOf(
   return flow !== null && isLocalDraft(flow) ? flow.name : null;
 }
 
+export function flowStartOf(
+  prompt: string,
+  flows: {
+    flows: readonly Pick<FlowSummary, "name">[];
+    listed: boolean;
+    failed: boolean;
+  },
+): FlowStart {
+  if (!mayStartAFlow(prompt, flows)) {
+    return "none";
+  }
+  if (flows.listed) {
+    return "flow";
+  }
+  return flows.failed ? "unread" : "looking";
+}
+
 export function mayStartAFlow(
   prompt: string,
   {
@@ -154,19 +201,55 @@ export function mayStartAFlow(
   );
 }
 
-function skillOf(word: string, names: ReadonlySet<string>): string | null {
-  const name = word.slice(SKILL_PREFIX.length);
-  return word.startsWith(SKILL_PREFIX) && names.has(name) ? name : null;
+export function callsOf({
+  flows,
+  skills,
+  sign = SKILL_PREFIX,
+}: {
+  flows: readonly MenuFlow[];
+  skills: readonly Skill[];
+  sign?: string;
+}): KnownCalls {
+  const skillCalls = skills.map(({ name }): [string, string] => [
+    `${sign}${name}`,
+    name,
+  ]);
+  const flowCalls = flows
+    .filter((flow) => flow.launchable)
+    .map(({ name }): [string, string] => [`${SKILL_PREFIX}${name}`, name]);
+  const anywhere = new Map([...skillCalls, ...flowCalls]);
+  return {
+    anywhere,
+    leading: new Map([
+      ...anywhere,
+      ...skills.map(({ name }): [string, string] => [
+        `${SKILL_PREFIX}${name}`,
+        name,
+      ]),
+    ]),
+  };
+}
+
+export function recalled(
+  text: string,
+  { skills, from, to }: { skills: readonly Skill[]; from: string; to: string },
+): string {
+  const calls = new Map(
+    skills.map(({ name }) => [`${from}${name}`, `${to}${name}`]),
+  );
+  return text.replace(WORD, (word) => calls.get(word) ?? word);
 }
 
 export function segmentsOf(
   text: string,
-  { names, token }: { names: ReadonlySet<string>; token: SkillToken | null },
+  { calls, token }: { calls: KnownCalls; token: SkillToken | null },
 ): Segment[] {
   const segments: Segment[] = [];
+  const first = text.search(/\S/u);
   let at = 0;
   for (const word of text.matchAll(WORD)) {
-    const name = skillOf(word[0], names);
+    const known = word.index === first ? calls.leading : calls.anywhere;
+    const name = known.get(word[0]) ?? null;
     let segment: Segment | null = null;
     if (token?.start === word.index) {
       segment = { kind: "token", text: word[0], name };
@@ -190,9 +273,9 @@ export function segmentsOf(
 
 export function withSkill(
   text: string,
-  { token, name }: { token: SkillToken; name: string },
+  { token, call }: { token: SkillToken; call: string },
 ): PromptEdit {
-  const inserted = `${SKILL_PREFIX}${name} `;
+  const inserted = `${call} `;
   const rest = text.slice(token.end);
   return {
     text: `${text.slice(0, token.start)}${inserted}${rest.startsWith(" ") ? rest.slice(1) : rest}`,

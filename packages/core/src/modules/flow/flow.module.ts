@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { CoreAgentProviderModule } from "@repo/core/modules/agent-provider/agent-provider.module";
 import { CoreCheckpointModule } from "@repo/core/modules/checkpoint/checkpoint.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
@@ -57,6 +58,7 @@ import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services
 import { InputReachDomainService } from "@repo/core/modules/flow/domain/services/input-reach/input-reach.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { KeptVariantDomainService } from "@repo/core/modules/flow/domain/services/kept-variant/kept-variant.domain-service";
+import { LaunchAgentDomainService } from "@repo/core/modules/flow/domain/services/launch-agent/launch-agent.domain-service";
 import { LaunchAskDomainService } from "@repo/core/modules/flow/domain/services/launch-ask/launch-ask.domain-service";
 import { LaunchNoteDomainService } from "@repo/core/modules/flow/domain/services/launch-note/launch-note.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
@@ -197,6 +199,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CoreFileWatcherModule,
     CoreSkillModule,
     CoreSessionModule,
+    CoreAgentProviderModule,
     CoreOpenInModule,
     CoreTrustModule,
     CoreToolModule,
@@ -248,6 +251,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FrozenStepDomainService,
     FlowExpansionDomainService,
     FlowSkillPickDomainService,
+    LaunchAgentDomainService,
     SnapshotStepsDomainService,
     ItemOverrideDomainService,
     VariantStepDomainService,

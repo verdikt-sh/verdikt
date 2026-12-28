@@ -10,6 +10,7 @@ import {
 } from "@playwright/test";
 
 import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
+import { fakeClaude } from "./fake-claude.js";
 import { git, installSlowGit } from "./git-repo.js";
 import { type LaunchOptions, withApp } from "./launch-app.js";
 import { prompt, scanBothThemes } from "./new-task-screen.js";
@@ -330,9 +331,10 @@ for (const [index, { moment, argument }] of CLOSINGS.entries()) {
       armed: false,
     });
     const userData = test.info().outputPath("user-data");
+    const claude = fakeClaude();
     const options: LaunchOptions = {
       home,
-      env: { PATH: `${slow.bin}:${process.env.PATH ?? ""}` },
+      env: { ...claude, PATH: `${slow.bin}:${claude.PATH ?? ""}` },
     };
     const { task, left } = await withApp(
       userData,

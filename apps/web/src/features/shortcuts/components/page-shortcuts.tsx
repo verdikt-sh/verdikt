@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent } from "react";
 
-import { useAgentLaunchBlock } from "~/api/claude-code.queries";
+import { useAnyAgentLaunchBlock } from "~/api/agent.queries";
 import { useReadTaskList } from "~/api/task-list.queries";
 import { useOpenInDefault } from "~/hooks/use-open-in-task";
 import { useOwnTaskId } from "~/hooks/use-task-on-screen";
@@ -21,7 +21,7 @@ export function PageShortcuts({ takeEarly }: PageShortcutsProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const readTaskList = useReadTaskList();
-  const agentLaunchBlock = useAgentLaunchBlock();
+  const agentLaunchBlock = useAnyAgentLaunchBlock();
   const taskId = useOwnTaskId();
   const openDefault = useOpenInDefault();
 

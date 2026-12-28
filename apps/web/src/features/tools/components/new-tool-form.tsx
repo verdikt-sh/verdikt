@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 import { useCreateToolFile } from "~/api/tool.mutations";
 import { useToolGroups } from "~/api/tool.queries";
-import { AskClaudeButton } from "~/components/ask-claude-button";
+import { AskAgentButton } from "~/components/ask-agent-button";
 import { Button } from "~/components/ui/button";
 import { Card, CardTitle } from "~/components/ui/card";
 import { Textarea } from "~/components/ui/textarea";
@@ -25,20 +25,25 @@ export type NewToolDraft = { typed: string; request: string };
 
 export const EMPTY_TOOL_DRAFT: NewToolDraft = { typed: "", request: "" };
 
-function whereWritten(level: ToolLevel, repo: Repo | null): string {
+function whereWritten(
+  agentName: string,
+  { level, repo }: { level: ToolLevel; repo: Repo | null },
+): string {
   return level === "personal" || repo === null
-    ? "Claude writes the script in ~/.verdikt/tools/, so you have it in all your repositories. Then Verdikt checks it. Nothing is pushed."
-    : `Claude writes the script in your checkout of ${repo.name}, on the branch it is on. Then Verdikt checks it. Nothing is pushed.`;
+    ? `${agentName} writes the script in ~/.verdikt/tools/, so you have it in all your repositories. Then Verdikt checks it. Nothing is pushed.`
+    : `${agentName} writes the script in your checkout of ${repo.name}, on the branch it is on. Then Verdikt checks it. Nothing is pushed.`;
 }
 
 function WriteItYourself({
   repoId,
   name,
   lock: { inFlight, begin, end },
+  alone,
 }: {
   repoId: string | null;
   name: string | null;
   lock: ReturnType<typeof useInFlight>;
+  alone: boolean;
 }) {
   const navigate = useNavigate();
   const editor = useDefaultEditorName();
@@ -76,7 +81,9 @@ function WriteItYourself({
   };
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-note-muted">Or write it yourself:</span>
+      <span className="text-note-muted">
+        {alone ? "Write it yourself:" : "Or write it yourself:"}
+      </span>
       <Button
         variant="outline"
         size="sm"
@@ -106,6 +113,7 @@ export function NewToolForm({
   const navigate = useNavigate();
   const { groups } = useToolGroups();
   const conversation = useStartToolConversation();
+  const { writing } = conversation;
   const repoId = repo?.id ?? null;
   const here =
     groups === null
@@ -117,7 +125,7 @@ export function NewToolForm({
   const name = typed.trim() === "" || problem !== null ? null : typed.trim();
   const ready = conversation.ready && name !== null && request.trim() !== "";
 
-  const askClaude = (): void => {
+  const askAgent = (): void => {
     if (ready) {
       conversation.start({
         repoId,
@@ -127,7 +135,7 @@ export function NewToolForm({
       });
     }
   };
-  useConfirm(askClaude, true);
+  useConfirm(askAgent, true);
   useClose(() => {
     if (typed === "" && request === "") {
       void navigate({ to: "/flows/tools" });
@@ -146,33 +154,46 @@ export function NewToolForm({
           }}
         />
       </div>
-      <Card edge="border" size="sm">
-        <form
-          aria-label="Describe this tool"
-          className="flex flex-col gap-3 px-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            askClaude();
-          }}
-        >
-          <CardTitle>Describe this tool</CardTitle>
-          <Textarea
-            aria-label="What the tool should do"
-            text="body"
-            placeholder="e.g. add a client to our project through our API. The key is MY_API_KEY, in .env. It writes data, so ask me before each run."
-            value={request}
-            onChange={(event) => {
-              onDraft({ request: event.target.value });
+      {!writing.none && (
+        <Card edge="border" size="sm">
+          <form
+            aria-label="Describe this tool"
+            className="flex flex-col gap-3 px-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              askAgent();
             }}
-          />
-          <p className="text-note-muted">{whereWritten(level, repo)}</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <AskClaudeButton ready={ready} blocked={conversation.blocked} />
-            <ToldDialog />
-          </div>
-        </form>
-      </Card>
-      <WriteItYourself repoId={repoId} name={name} lock={conversation.lock} />
+          >
+            <CardTitle>Describe this tool</CardTitle>
+            <Textarea
+              aria-label="What the tool should do"
+              text="body"
+              placeholder="e.g. add a client to our project through our API. The key is MY_API_KEY, in .env. It writes data, so ask me before each run."
+              value={request}
+              onChange={(event) => {
+                onDraft({ request: event.target.value });
+              }}
+            />
+            {writing.agent !== null && (
+              <p className="text-note-muted">
+                {whereWritten(writing.agent.shortLabel, { level, repo })}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <AskAgentButton writing={writing} ready={ready} />
+              {writing.agent !== null && (
+                <ToldDialog agentName={writing.agent.shortLabel} />
+              )}
+            </div>
+          </form>
+        </Card>
+      )}
+      <WriteItYourself
+        repoId={repoId}
+        name={name}
+        lock={conversation.lock}
+        alone={writing.none}
+      />
     </>
   );
 }

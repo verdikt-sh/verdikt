@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/client";
 import type {
-  ClaudeModels,
+  AgentModels,
   FlowDetail,
   FlowSummary,
   Preferences,
@@ -24,13 +24,14 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { CLAUDE } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
+import { agentModelsQuery } from "~/lib/agent-queries";
 import {
-  claudeModelsQuery,
   flowListQuery,
   flowQuery,
   preferencesQuery,
@@ -56,7 +57,7 @@ vi.mock("~/lib/host", async () => {
     preference: { get: () => host.pending(), set: () => host.pending() },
     skill: { list: () => host.pending() },
     script: { step: () => Promise.resolve(null) },
-    claudeCode: { find: () => host.pending(), models: () => host.pending() },
+    agentProvider: { find: () => host.pending(), models: () => host.pending() },
     flow: {
       list: () => host.pending(),
       groups: () => host.pending(),
@@ -87,20 +88,23 @@ const PREFERENCES: Preferences = {
   effort: "high",
   permissionMode: "own",
   fastMode: false,
+  agent: null,
+  defaultAgent: null,
+  agentChoices: {},
   notifyReplyFinished: true,
   notifyNeedsYou: true,
   notifyFlows: true,
   notifyComments: true,
   notifyStorage: true,
   notificationSound: true,
-  reportWriter: "claude",
+  reportWriter: "agent",
   reportPostsWithGh: true,
   reportAttachesActions: true,
   shortcuts: {},
   currentOrganisation: null,
 };
-const MODELS: ClaudeModels = {
-  source: "claude-code",
+const MODELS: AgentModels = {
+  complete: true,
   hooksOff: false,
   models: [
     {
@@ -159,7 +163,9 @@ const SHIP: FlowDetail = {
   source: null,
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
+  modelsAsked: [],
   defaults: { model: null, effort: null, permissions: null, trustTools: false },
+  agents: ["claude"],
   problemDetail: null,
   notReadyIn: [],
   localChanges: null,
@@ -177,6 +183,7 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       takesLaunchText: false,
+      agent: null,
       with: null,
       arguments: null,
       tools: [],
@@ -195,6 +202,7 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       takesLaunchText: false,
+      agent: null,
       with: null,
       arguments: null,
       tools: [],
@@ -207,6 +215,7 @@ const ASKS_NOTHING = {
   flow: "ship",
   refused: null,
   missing: [],
+  missingAgents: [],
   secrets: [],
   tools: null,
   signIns: [],
@@ -267,8 +276,9 @@ function openNewTask({
   queryClient.setQueryData(skillListQuery(PLATFORM.id).queryKey, {
     skills: [],
     outranked: [],
+    folders: { project: [], personal: [] },
   });
-  queryClient.setQueryData(claudeModelsQuery().queryKey, MODELS);
+  queryClient.setQueryData(agentModelsQuery(CLAUDE.id).queryKey, MODELS);
   queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, {
     flows: [
       { ...SHIP_SUMMARY, launchAsk: detail.launchAsk, inputs: detail.inputs },

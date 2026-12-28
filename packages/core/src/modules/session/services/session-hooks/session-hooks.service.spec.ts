@@ -748,6 +748,7 @@ describe("SessionHooksService, with the real receiver", () => {
         sessionId: SESSION,
         conversationId: CONVERSATION,
         skill: "zebra-note",
+        level: null,
         caller: "person",
         stepIndex: null,
         model: "opus",
@@ -1156,7 +1157,8 @@ describe("SessionHooksService, with the real receiver", () => {
           sentence: "pnpm test:one ignores the file filter",
           reportedAt: bed.clock.now(),
           model: "opus",
-          claudeCodeVersion: "2.4.1",
+          agent: "claude",
+          agentVersion: "2.4.1",
         },
       ]);
     });

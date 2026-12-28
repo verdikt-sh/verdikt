@@ -13,5 +13,6 @@ export interface Friction {
   owner: string;
   repo: FrictionRepo;
   model: string | null;
-  claudeCodeVersion: string | null;
+  agent: string;
+  agentVersion: string | null;
 }

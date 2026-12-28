@@ -96,6 +96,7 @@ describe("TaskCreationService, with no page", () => {
         labels: [],
         withoutTools: [],
         askToolsOf: [],
+        stepsAgent: null,
         session: firstSessionOf(id),
         ...props,
       },
@@ -113,10 +114,10 @@ describe("TaskCreationService, with no page", () => {
 
     const { offered, ...choice } = await bed.module
       .get(TaskService)
-      .startChoice();
+      .startChoice(null);
     const created = await create(FIRST, {
       title: GIVEN_TITLE,
-      session: { id: firstSessionIdOf(FIRST), ...choice },
+      session: { id: firstSessionIdOf(FIRST), agent: null, ...choice },
     });
 
     expect(offered).toBe(true);

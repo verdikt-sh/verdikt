@@ -1,9 +1,7 @@
-import type { Effort } from "@repo/sdk";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { useClaudeModels } from "~/api/claude-code.queries";
-import { useSavePreference } from "~/api/preference.mutations";
-import { useSkills } from "~/api/skill.queries";
+import { useAgentsNamed } from "~/api/agent.queries";
+import { AgentMenus } from "~/components/agent-menus/agent-menus";
 import { DraftLabels } from "~/components/app-shell/draft-labels";
 import { ErrorLine } from "~/components/error-line";
 import { PromptField } from "~/components/flow-fields/prompt-field";
@@ -11,6 +9,7 @@ import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import { PaneHeader } from "~/features/new-task/components/flow-pane-header";
 import { FlowVersion } from "~/features/new-task/components/flow-version";
+import { LaunchAccount } from "~/features/new-task/components/launch-account";
 import {
   type BackToList,
   FillHeader,
@@ -18,49 +17,42 @@ import {
 import { LaunchPane } from "~/features/new-task/components/launch-frame";
 import { LaunchScriptRow } from "~/features/new-task/components/launch-script-row";
 import { NewTaskNote } from "~/features/new-task/components/new-task-note";
-import { PreferenceMenus } from "~/features/new-task/components/preference-menus";
 import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
+import {
+  type ChosenEffort,
+  useAgentChoice,
+} from "~/features/new-task/hooks/use-agent-choice";
 import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
 import { useFlowVersion } from "~/features/new-task/hooks/use-flow-version";
+import { usePromptSkills } from "~/features/new-task/hooks/use-prompt-skills";
 import { useStartBranch } from "~/features/new-task/hooks/use-start-branch";
 import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
-import {
-  placeholderOf,
-  PREFERENCES_LOAD,
-  PROMPT_PLACEHOLDER,
-  retryOf,
-} from "~/features/new-task/lib/composer";
+import { PROMPT_PLACEHOLDER } from "~/features/new-task/lib/composer";
 import { branchGoneOf } from "~/features/new-task/lib/start-branch-problem";
 import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
 import { useConfirm } from "~/hooks/use-confirm";
 import { useConnectRepo } from "~/hooks/use-connect-repo";
 import { useNewTaskLabels } from "~/hooks/use-new-task-labels";
-import { startChoiceOf, withEffort } from "~/lib/choices";
 import { pathOfFile } from "~/lib/dropped-file";
 import { MESSAGES } from "~/lib/messages";
 import { newTaskOf } from "~/lib/new-task";
 import { NO_FLOW, NO_FLOW_NAME, PLAIN_SESSION } from "~/lib/new-task-search";
-import { notify, notifySaveRefused } from "~/lib/notify";
+import { notify } from "~/lib/notify";
 import { isTooLong } from "~/lib/prompt-limit";
-import { flowNamedIn, localDraftOf } from "~/lib/skill-tokens";
+import { flowNamedIn, localDraftOf, flowStartOf } from "~/lib/skill-tokens";
 import { startAskOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
-
-export type ChosenEffort = {
-  effort: Effort | null;
-  onEffort: (effort: Effort) => void;
-};
 
 type PromptFormProps = {
   back: BackToList;
   chosenEffort: ChosenEffort;
   starting: boolean;
-  onLaunch: (start: NewTask) => void;
+  onLaunch: (start: NewTask, agents: readonly string[]) => void;
 };
 
 export function PromptForm({
   back,
-  chosenEffort: { effort, onEffort },
+  chosenEffort,
   starting,
   onLaunch,
 }: PromptFormProps) {
@@ -75,21 +67,24 @@ export function PromptForm({
   const start = startAskOf(repo);
   const startBranch = useStartBranch(repo);
   const gone = branchGoneOf(repo, flows);
-  const models = useClaudeModels();
+  const { skills, calling, chosen } = usePromptSkills(
+    useAgentChoice(chosenEffort, {
+      needs: "sessions",
+      flowStart: flowStartOf(prompt, flows),
+    }),
+    { repoId: repo?.id ?? null, start, prompt, onPrompt: draft.change },
+  );
+  const agentsNamed = useAgentsNamed();
+  const { choice, problem } = chosen;
   const chooseRepo = useChooseRepo();
   const addRepository = useConnectRepo(({ id }) => {
     chooseRepo(id);
   });
-  const choose = useSavePreference(notifySaveRefused);
-  const skills = useSkills(repo?.id ?? null, start);
   const version = useFlowVersion(prompt, { flows: flows.flows, start });
+  const agents = agentsNamed(version.flow?.agents ?? [chosen.id]);
   const localDraft = localDraftOf(prompt, flows.flows);
   const onCheckout = flowNamedIn(prompt, flows.flows)?.onCheckout ?? false;
   const tooLong = isTooLong(prompt);
-  const choice = startChoiceOf(
-    withEffort(preferences.data, effort),
-    models.data,
-  );
   useEffect(() => {
     field.current?.focus();
   }, []);
@@ -100,6 +95,7 @@ export function PromptForm({
       tooLong ||
       repo === null ||
       gone !== null ||
+      problem !== null ||
       choice?.offered !== true
     ) {
       setTried(true);
@@ -116,14 +112,21 @@ export function PromptForm({
           flow: version.flow,
           labels: [...labels],
         },
-        { repo, choice, orgId: preferences.data?.currentOrganisation ?? null },
+        {
+          repo,
+          choice,
+          orgId: preferences.data?.currentOrganisation ?? null,
+          agent: chosen.id,
+        },
       ),
+      agents,
     );
   };
   useConfirm(launch, true);
 
   return (
     <>
+      <LaunchAccount agents={agents} />
       <LaunchPane
         label="Your prompt"
         header={<FillHeader title="Your prompt" back={back} />}
@@ -142,7 +145,9 @@ export function PromptForm({
             <Button
               size="sm"
               aria-busy={starting ? true : undefined}
-              disabled={prompt.trim() === "" || gone !== null}
+              disabled={
+                prompt.trim() === "" || gone !== null || problem !== null
+              }
               onClick={launch}
             >
               Launch
@@ -167,6 +172,7 @@ export function PromptForm({
               onChange={draft.change}
               skills={skills.skills}
               flows={flows.flows}
+              calling={calling}
               onListOpen={() => {
                 skills.reread();
                 flows.reread();
@@ -210,6 +216,8 @@ export function PromptForm({
         }
         footer={
           <NewTaskNote
+            problem={problem}
+            flowNote={chosen.flowNote}
             notOffered={choice?.offered === false}
             tooLong={tooLong}
             onCheckout={onCheckout}
@@ -218,17 +226,7 @@ export function PromptForm({
         }
       >
         <div className="flex flex-col divide-y px-4 py-1">
-          <PreferenceMenus
-            layout="rows"
-            preferences={preferences.data ?? null}
-            effort={effort}
-            onEffort={onEffort}
-            models={models.data?.models}
-            placeholder={placeholderOf(preferences, PREFERENCES_LOAD)}
-            extras={retryOf(preferences, PREFERENCES_LOAD.failed)}
-            modelExtras={retryOf(models, "MODELS.NOT_LOADED")}
-            onChoose={choose}
-          />
+          <AgentMenus layout="rows" chosen={chosen} />
           <LaunchScriptRow
             start={startBranch}
             onCheckout={onCheckout}

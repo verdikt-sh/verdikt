@@ -66,8 +66,9 @@ Options:
   - `--without-tools`: Leave out the tools you have not trusted yet
   - `--ask-for-tools`: Have the flow ask for its tools instead of trusting them
   - `--organization <organization>`: The organization that sees it, that of your task by default; personal for none
+  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the default agent
   - `--model <model>`: The model it runs on, one of verdikt agent models
-  - `--effort <effort>`: low, medium, high, xhigh or max
+  - `--effort <effort>`: low, medium, high, xhigh, max, or another level the model has
   - `--permission <mode>`: own, ask, accept-edits, auto or full-access
   - `--fast`: Turn fast mode on
   - `--wait`: Wait for the end, up to --timeout <90s, 30m>
@@ -138,8 +139,9 @@ verdikt task show 7f3a
 Options:
 
 - `verdikt session new <prompt>`
+  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the default agent
   - `--model <model>`: The model it runs on, one of verdikt agent models
-  - `--effort <effort>`: low, medium, high, xhigh or max
+  - `--effort <effort>`: low, medium, high, xhigh, max, or another level the model has
   - `--permission <mode>`: own, ask, accept-edits, auto or full-access
   - `--fast`: Turn fast mode on
   - `--input <name=value>`: An input of the flow the prompt starts with, once per input
@@ -308,7 +310,7 @@ Options:
 
 - `verdikt flow change <flow> <request>`
   - `--model <model>`: The model it runs on, one of verdikt agent models
-  - `--effort <effort>`: low, medium, high, xhigh or max
+  - `--effort <effort>`: low, medium, high, xhigh, max, or another level the model has
   - `--permission <mode>`: own, ask, accept-edits, auto or full-access
   - `--fast`: Turn fast mode on
 - `verdikt flow write <name> <request>`
@@ -316,7 +318,7 @@ Options:
   - `--personal`: Write a personal flow instead of a project one
   - `--from <flow>`: The flow it starts from
   - `--model <model>`: The model it runs on, one of verdikt agent models
-  - `--effort <effort>`: low, medium, high, xhigh or max
+  - `--effort <effort>`: low, medium, high, xhigh, max, or another level the model has
   - `--permission <mode>`: own, ask, accept-edits, auto or full-access
   - `--fast`: Turn fast mode on
 - `verdikt flow test <flow> <step>`
@@ -406,14 +408,14 @@ Options:
   - `--repo <repo>`: The repo of a project tool
   - `--personal`: Write a personal tool instead of a project one
   - `--model <model>`: The model it runs on, one of verdikt agent models
-  - `--effort <effort>`: low, medium, high, xhigh or max
+  - `--effort <effort>`: low, medium, high, xhigh, max, or another level the model has
   - `--permission <mode>`: own, ask, accept-edits, auto or full-access
   - `--fast`: Turn fast mode on
 - `verdikt tool change <tool> <request>`
   - `--repo <repo>`: The repo the tool is of
   - `--personal`: Your personal tool of that name
   - `--model <model>`: The model it runs on, one of verdikt agent models
-  - `--effort <effort>`: low, medium, high, xhigh or max
+  - `--effort <effort>`: low, medium, high, xhigh, max, or another level the model has
   - `--permission <mode>`: own, ask, accept-edits, auto or full-access
   - `--fast`: Turn fast mode on
 - `verdikt tool list [folder...]`
@@ -495,7 +497,7 @@ verdikt tool check videos/resize
 | `step logs <step>`                                  | Print what the script of a step wrote                                | Reads               |                    |
 | `step refresh <step> <output>`                      | Ask again for the state of an output, such as a pull request         | Acts, may ask first |                    |
 | `step show <step>`                                  | Print a step of a run: its state, outputs and what it waits for      | Reads               |                    |
-| `step phases <step>`                                | List the phases of a step that plays a workflow of Claude Code       | Reads               |                    |
+| `step phases <step>`                                | List the phases of a step that plays a workflow                      | Reads               |                    |
 | `step enter <step> <output> <value>`                | Give by hand an output a step did not produce                        | Asks first          |                    |
 | `step rerun <step>`                                 | Play the last step again: it failed, or its result is not right      | Acts, may ask first |                    |
 | `step round <step>`                                 | Allow one more round to a loop that reached its limit                | Asks first          |                    |
@@ -862,6 +864,7 @@ Options:
   - `--pick`: Choose the folder in the app instead
 - `verdikt skill list`
   - `--repo <repo>`: The repo, the one of the task by default
+  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the default agent
   - `--task <task>`: The task, your own or the one of this folder when left out
 
 Examples:
@@ -890,8 +893,10 @@ verdikt skill list --repo storefront
 Options:
 
 - `verdikt agent models`
+  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the default agent
   - `--fresh`: Ask the agent again instead of what it last said
 - `verdikt account add`
+  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the default agent
   - `--wait`: Wait for the end, up to --timeout <90s, 30m>
 - `verdikt account sign-in <account>`
   - `--code <code>`: The code the browser showed, for the sign-in that runs
@@ -908,8 +913,10 @@ Examples:
 ```sh
 verdikt agent list
 verdikt agent models
+verdikt agent models --agent codex
 verdikt account list
 verdikt account add --wait
+verdikt account add --agent codex
 verdikt account sign-in ada@example.com --wait
 verdikt account remove ada@example.com
 verdikt account use ada@example.com personal
@@ -1152,6 +1159,11 @@ verdikt storage status
 | `shortcut set <id> <keys>`      | Give a shortcut other keys, or none                             | Acts                |      |
 | `shortcut reset [id]`           | Give a shortcut its first keys back, or all of them             | Acts                |      |
 
+Options:
+
+- `verdikt preference set <name> <value>`
+  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the default agent
+
 Examples:
 
 ```sh
@@ -1268,7 +1280,7 @@ Options:
   - `--title <title>`: The title, written for you by default
   - `--feature`: A proposal rather than a problem
   - `--diagnostics`: Attach the diagnostics
-  - `--as-is`: Publish your own words, not what Claude writes from them
+  - `--as-is`: Publish your own words, not what an agent writes from them
   - `--browser`: Print the address of the filled form instead
   - `--session <session>`: The session, your own when left out
   - `--yes`: Do it without the y/N question, for a script. An agent is asked all the same
@@ -1377,6 +1389,7 @@ verdikt completion fish > ~/.config/fish/completions/verdikt.fish
 | `session.view`                    | Says which session the window shows, which drives its unread marks                                              |
 | `repo.taskStart`                  | Says which branch the New task dialog starts from when it opens beside a task; a command names it with --branch |
 | `sync.announcement`               | Counts what a first sync would send, which nothing asks for today                                               |
+| `agentProvider.signIn`            | Fills the line of an agent in the settings, beside the command that signs it in                                 |
 | `serverUpdate.acknowledge`        | it closes the notice of an update that ended in the sidebar                                                     |
 | `script.stepTest`                 | Reads a test already played, for a screen opened again; `flow test` prints its own as it plays                  |
 | `comment.countOpen`               | Counts the open comments of each document for a badge; `comment list` reads them                                |

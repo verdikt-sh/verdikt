@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { budgetSchema } from "./flow-run-step.js";
 import {
+  agentIdSchema,
   effortSchema,
   modelSchema,
   permissionModeSchema,
@@ -138,6 +139,17 @@ export const withoutToolsSchema = z.array(toolNameSchema).default([]);
 
 export const askToolsOfSchema = z.array(z.string().min(1)).default([]);
 
+export const startQuestionSchema = z.strictObject({
+  role: z.enum(["launch", "flow"]),
+  level: flowLevelSchema,
+  root: z.string(),
+  script: z.string(),
+  reason: z.enum(["new", "changed"]),
+  fingerprint: z.string(),
+  content: z.string(),
+  diff: scriptDiffSchema.nullable(),
+});
+
 export const startFlowTrustSchema = z.strictObject({
   flow: z.string(),
   level: flowLevelSchema,
@@ -162,22 +174,13 @@ export const filledInputsSchema = z
   .nullable()
   .default(null);
 
-export const startQuestionSchema = z.strictObject({
-  role: z.enum(["launch", "flow"]),
-  level: flowLevelSchema,
-  root: z.string(),
-  script: z.string(),
-  reason: z.enum(["new", "changed"]),
-  fingerprint: z.string(),
-  content: z.string(),
-  diff: scriptDiffSchema.nullable(),
-});
-
 export const prepareFlowInputSchema = z.object({
   repoId: z.uuid().nullable(),
   prompt: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
   inputs: filledInputsSchema,
   from: launchFromSchema,
+  agent: agentIdSchema.optional(),
+  stepsAgent: agentIdSchema.nullish(),
   model: modelSchema,
   effort: effortSchema,
   permissionMode: permissionModeSchema,
@@ -278,6 +281,8 @@ const againInNewTaskSchema = z.strictObject({
     permissionMode: permissionModeSchema,
     fastMode: z.boolean(),
   }),
+  stepsAgent: agentIdSchema.nullable(),
+  agents: z.array(z.string()),
   onCheckout: z.boolean(),
   secrets: z.array(z.string()),
 });

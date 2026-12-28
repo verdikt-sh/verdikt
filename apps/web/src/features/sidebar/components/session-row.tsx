@@ -2,10 +2,11 @@ import { TASK_TITLE_LENGTH } from "@repo/sdk/task-title";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 
+import { useAgentMark } from "~/api/agent.queries";
 import { StatusGlyph } from "~/components/status-glyph";
 import { Input } from "~/components/ui/input";
-import { RowAgent } from "~/features/sidebar/components/row-agent";
-import { namedWithAgent, type TreeRow } from "~/features/sidebar/lib/tree-rows";
+import { RowMark, useRowName } from "~/features/sidebar/components/row-agent";
+import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { useRenameField } from "~/hooks/use-rename-field";
 import { useSessionStatus } from "~/hooks/use-session-statuses";
 import { SESSION_STATUS_LOOK } from "~/lib/session-status";
@@ -45,7 +46,8 @@ export function SessionRow({
   const status = useSessionStatus(row.session);
   const emphasis = SESSION_STATUS_LOOK[status].title;
   const off = state === "off";
-  const name = namedWithAgent(row);
+  const name = useRowName(row);
+  const mark = useAgentMark(row.agent ?? row.session.agent);
   return (
     <div
       id={`row-${row.key}`}
@@ -107,7 +109,7 @@ export function SessionRow({
           >
             {row.label}
           </Link>
-          <RowAgent agent={row.agent} />
+          <RowMark mark={mark} />
         </span>
       )}
     </div>

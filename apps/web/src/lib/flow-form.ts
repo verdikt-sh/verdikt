@@ -23,6 +23,8 @@ export type StartLike = {
   choice: StartPreferences;
   space: Space;
   secrets: readonly string[];
+  stepsAgent: string | null;
+  agents: readonly string[];
 };
 
 export type FlowFill = {

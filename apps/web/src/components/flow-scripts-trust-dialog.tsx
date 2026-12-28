@@ -75,8 +75,17 @@ const SECRET_CHIPS = {
   }
 >;
 
+type MissingOf = {
+  agents: StartCheck["missingAgents"];
+  commands: readonly string[];
+};
+
 function flowLabel(flow: string | null): string {
   return flow === null ? "This flow" : `/${flow}`;
+}
+
+function isLacking({ missing, missingAgents }: StartCheck): boolean {
+  return missing.length + missingAgents.length > 0;
 }
 
 function readsNoSecret(check: StartCheck): boolean {
@@ -103,9 +112,15 @@ function whyToolsAsked(tools: number, branch: string | null): string {
 }
 
 function titleOf(check: StartCheck, about: About): string {
-  const { flow, refused, missing, questions } = check;
+  const { flow, refused, missing, missingAgents, questions } = check;
   if (refused !== null) {
     return MESSAGES["FLOW_START.REFUSED"].text;
+  }
+  if (missingAgents.length > 0) {
+    const who = flow === null ? "This session" : flowLabel(flow);
+    return missingAgents.length === 1
+      ? `${who} needs an agent that is not installed`
+      : `${who} needs agents that are not installed`;
   }
   if (missing.length > 0) {
     return missing.length === 1
@@ -162,6 +177,9 @@ function whyFlowsAsked({ flowTrusts, questions }: StartCheck): string {
 function descriptionOf(check: StartCheck, about: About): string {
   if (check.refused !== null) {
     return MESSAGES["FLOW_START.REFUSED"].detail;
+  }
+  if (check.missingAgents.length > 0 && check.missing.length === 0) {
+    return MESSAGES["FLOW_START.AGENT_MISSING"].detail;
   }
   if (check.missing.length > 0) {
     return MESSAGES["FLOW_START.MISSING"].detail;
@@ -288,6 +306,26 @@ function SettledPresses() {
   return null;
 }
 
+function MissingAgents({ agents }: Pick<MissingOf, "agents">) {
+  return (
+    <ul aria-label="Missing agents" className="flex flex-col gap-2">
+      {agents.map(({ id, label, installCommand }) => (
+        <li key={id}>
+          <span className="text-item-title">{label}</span>
+          {installCommand !== null && (
+            <span
+              title={installCommand}
+              className="block truncate font-mono text-command"
+            >
+              {installCommand}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function MissingCommands({ commands }: { commands: readonly string[] }) {
   return (
     <ul aria-label="Missing commands" className="flex flex-col gap-1">
@@ -297,6 +335,15 @@ function MissingCommands({ commands }: { commands: readonly string[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function MissingRows({ agents, commands }: MissingOf) {
+  return (
+    <>
+      {agents.length > 0 && <MissingAgents agents={agents} />}
+      {commands.length > 0 && <MissingCommands commands={commands} />}
+    </>
   );
 }
 
@@ -347,7 +394,7 @@ export function FlowScriptsTrustDialog({
   const first = useRef<HTMLInputElement>(null);
   const lacking = lackingSecretsOf(check);
   const closed =
-    check.refused !== null || check.missing.length > 0 || readsNoSecret(check);
+    check.refused !== null || isLacking(check) || readsNoSecret(check);
   const asked = closed ? [] : lacking;
   const entry = useSecretEntry(asked);
   const unsigned = unsignedServersOf(check).length > 0;
@@ -414,8 +461,8 @@ export function FlowScriptsTrustDialog({
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-5">
         {check.refused !== null ? (
           <p className="font-mono text-command">{check.refused}</p>
-        ) : check.missing.length > 0 ? (
-          <MissingCommands commands={check.missing} />
+        ) : isLacking(check) ? (
+          <MissingRows agents={check.missingAgents} commands={check.missing} />
         ) : closed ? (
           <SecretRows secrets={check.secrets} onAdd={onCancel} />
         ) : asked.length > 0 ? (

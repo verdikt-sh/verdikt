@@ -6,6 +6,7 @@ import {
   DARK_THEMES,
   LIGHT_THEMES,
 } from "@repo/core/libs/themes/theme-ids.gen";
+import { keepsOwnPreferences } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 import { z } from "zod";
 
 const themeModeSchema = z.enum(["system", "light", "dark"]);
@@ -78,7 +79,15 @@ const modelSchema = z
 
 export type Model = z.infer<typeof modelSchema>;
 
-const effortSchema = z.enum(["low", "medium", "high", "xhigh", "max"]);
+const effortSchema = z.enum([
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+  "ultra",
+  "persistent",
+]);
 
 export type Effort = z.infer<typeof effortSchema>;
 
@@ -92,7 +101,34 @@ const permissionModeSchema = z.enum([
 
 export type PermissionMode = z.infer<typeof permissionModeSchema>;
 
-const reportWriterSchema = z.enum(["claude", "as-is"]);
+const AGENT_ID_MAX_LENGTH = 64;
+
+const agentIdSchema = z
+  .string()
+  .max(AGENT_ID_MAX_LENGTH)
+  .regex(/^[a-z][a-z0-9-]*$/u);
+
+const agentChoicesSchema = z
+  .record(
+    agentIdSchema,
+    z.strictObject({
+      model: modelSchema,
+      effort: effortSchema.catch("high").nullable(),
+      permissionMode: permissionModeSchema,
+      fastMode: z.boolean(),
+    }),
+  )
+  .refine((choices) => !Object.keys(choices).some(keepsOwnPreferences));
+
+export type AgentChoices = z.infer<typeof agentChoicesSchema>;
+
+const reportWriterSchema = z.enum(["agent", "as-is"]);
+
+const REPORT_WRITER_JSON = versionedJson(
+  z.enum(["claude", "as-is"]),
+).nextVersion(reportWriterSchema, (writer) =>
+  writer === "claude" ? "agent" : writer,
+);
 
 export type ReportWriter = z.infer<typeof reportWriterSchema>;
 
@@ -148,6 +184,9 @@ export interface PreferenceValues {
   effort: Effort;
   permissionMode: PermissionMode;
   fastMode: boolean;
+  agent: string | null;
+  defaultAgent: string | null;
+  agentChoices: AgentChoices;
   notifyReplyFinished: boolean;
   notifyNeedsYou: boolean;
   notifyFlows: boolean;
@@ -165,14 +204,11 @@ export interface PreferenceValues {
 export type PreferenceName = keyof PreferenceValues;
 
 export class PreferenceDefinition<Value> {
-  private readonly codec: VersionedJson<Value>;
-
   public constructor(
     private readonly schema: z.ZodType<Value>,
     public readonly defaultValue: Value,
-  ) {
-    this.codec = versionedJson(schema);
-  }
+    private readonly codec: VersionedJson<Value> = versionedJson(schema),
+  ) {}
 
   public read(value: unknown): Value {
     return this.schema.parse(value);
@@ -217,13 +253,20 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   effort: new PreferenceDefinition(effortSchema, "high"),
   permissionMode: new PreferenceDefinition(permissionModeSchema, "own"),
   fastMode: new PreferenceDefinition(z.boolean(), false),
+  agent: new PreferenceDefinition(agentIdSchema.nullable(), null),
+  defaultAgent: new PreferenceDefinition(agentIdSchema.nullable(), null),
+  agentChoices: new PreferenceDefinition(agentChoicesSchema, {}),
   notifyReplyFinished: new PreferenceDefinition(z.boolean(), true),
   notifyNeedsYou: new PreferenceDefinition(z.boolean(), true),
   notifyFlows: new PreferenceDefinition(z.boolean(), true),
   notifyComments: new PreferenceDefinition(z.boolean(), true),
   notifyStorage: new PreferenceDefinition(z.boolean(), true),
   notificationSound: new PreferenceDefinition(z.boolean(), true),
-  reportWriter: new PreferenceDefinition(reportWriterSchema, "claude"),
+  reportWriter: new PreferenceDefinition(
+    reportWriterSchema,
+    "agent",
+    REPORT_WRITER_JSON,
+  ),
   reportPostsWithGh: new PreferenceDefinition(z.boolean(), true),
   reportAttachesActions: new PreferenceDefinition(z.boolean(), true),
   loadSharing: new PreferenceDefinition(loadSharingSchema, null),

@@ -17,7 +17,7 @@ import { useNotSent } from "~/hooks/use-not-sent";
 import { useTasksWaitingOnYou } from "~/hooks/use-session-statuses";
 import { useShownSyncing } from "~/hooks/use-shown-syncing";
 import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
-import { accountTextOf, hasSeveralAccounts } from "~/lib/agent-accounts";
+import { accountsTextOf } from "~/lib/agent-accounts";
 import type { Space } from "~/lib/in-space";
 import { askProblemReport } from "~/lib/problem-report-ask";
 import { NOTHING_NOT_SENT, notSentTotal } from "~/lib/unsent-item";
@@ -89,8 +89,7 @@ function SoloFooter() {
 
 function ConnectedFooter({ space, connections }: ConnectedFooterProps) {
   const { overview } = useAgentAccounts();
-  const accountIn = (of: Space): string | null =>
-    hasSeveralAccounts(overview) ? accountTextOf(overview, of) : null;
+  const accountIn = (of: Space): string | null => accountsTextOf(overview, of);
   const unread = useUnreadSpaces();
   const leaving = useLeaving();
   const status = useSyncStatus(footerStatus).data ?? null;

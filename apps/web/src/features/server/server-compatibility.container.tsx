@@ -7,11 +7,11 @@ import {
 } from "~/api/server-update.queries";
 import { BannerPortal } from "~/components/app-shell/banner-slot";
 import { ServerUpdateQuestion } from "~/components/server-update-question";
-import { useWindowFocus } from "~/features/server/hooks/use-window-focus";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useServerCheck } from "~/hooks/use-server-check";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { useUpdateServer } from "~/hooks/use-update-server";
+import { useWindowFocus } from "~/hooks/use-window-focus";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { hasEnded, isUpdating } from "~/lib/server-update-state";
 

@@ -139,10 +139,10 @@ export class SkillStepDomainService {
   private sessionReason(check: SessionCheck): string | null {
     const { step, session, index, steps, before } = check;
     const at = `Step ${String(index + 1)} has session: ${session}`;
-    const agent = this.agents.agentOf(step.agent);
-    if (!this.agents.has(agent, "resume")) {
+    const { agent } = step;
+    if (agent !== null && !this.agents.has(agent, "resume")) {
       const label = this.agents.labelOf(agent);
-      return `${at}, but ${label} can't go on from a conversation yet; only ${this.agents.labelsWith("resume")} does.`;
+      return `${at}, but ${label} can't go on from a conversation. Agents that can: ${this.agents.labelsWith("resume")}.`;
     }
     if (index === 0) {
       return `${at}, but no step runs before it to go on from.`;
@@ -161,27 +161,35 @@ export class SkillStepDomainService {
     at: string,
     { step: played, index, steps, before }: SessionCheck,
   ): string | null {
-    const agent = this.agents.agentOf(played.agent);
+    const { agent } = played;
+    if (agent === null) {
+      return null;
+    }
     for (const earlier of before) {
       const step = steps[earlier];
-      const other = runsInSession(step)
-        ? this.agents.agentOf(step.agent)
-        : agent;
-      if (other !== agent) {
+      const other = runsInSession(step) ? step.agent : null;
+      if (other !== null && other !== agent) {
         return `${at}, but step ${String(earlier + 1)} runs with ${this.agents.labelOf(other)} and step ${String(index + 1)} with ${this.agents.labelOf(agent)}.`;
       }
     }
     return null;
   }
 
-  private mcpAgentProblem({ step, index }: SkillStepCheck): string | null {
-    const agent = this.agents.agentOf(step.agent);
+  public mcpAgentProblem({
+    step,
+    index,
+  }: Pick<SkillStepCheck, "step" | "index">): string | null {
+    const { agent } = step;
     const [server] = step.mcp;
-    if (server === undefined || this.agents.has(agent, "mcp")) {
+    if (
+      server === undefined ||
+      agent === null ||
+      this.agents.has(agent, "mcp")
+    ) {
       return null;
     }
     const label = this.agents.labelOf(agent);
-    return `Step ${index + 1} gives ${label} the MCP server ${server}, but ${label} can't use MCP servers yet; only ${this.agents.labelsWith("mcp")} does.`;
+    return `Step ${index + 1} gives ${label} the MCP server ${server}, but ${label} can't use MCP servers. Agents that can: ${this.agents.labelsWith("mcp")}.`;
   }
 
   private serverProblem({

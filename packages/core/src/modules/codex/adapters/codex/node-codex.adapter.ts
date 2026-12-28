@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { isMissing } from "@repo/core/libs/fs/fs-errors";
@@ -6,15 +6,44 @@ import type {
   CodexFiles,
   CodexPort,
 } from "@repo/core/modules/codex/adapters/codex/codex.port";
+import type { ProcessService } from "@repo/core/modules/process/process.service";
 
 export interface NodeCodexOptions {
   folder: string;
 }
 
 export class NodeCodexAdapter implements CodexPort {
-  public readonly label = "Codex";
+  public constructor(
+    private readonly processes: ProcessService,
+    private readonly options: NodeCodexOptions,
+  ) {}
 
-  public constructor(private readonly options: NodeCodexOptions) {}
+  public async stamp(executable: string): Promise<string | null> {
+    try {
+      const { dev, ino, size, mtimeMs } = await stat(executable);
+      return [dev, ino, size, mtimeMs].join(":");
+    } catch {
+      return null;
+    }
+  }
+
+  public async printedVersion(
+    executable: string,
+    { timeoutMs }: { timeoutMs: number },
+  ): Promise<string | null> {
+    try {
+      const { exit, output } = await this.processes.readOutput({
+        owner: { kind: "agent", id: "codex-version" },
+        command: executable,
+        args: ["--version"],
+        cwd: "/",
+        timeoutMs,
+      });
+      return exit.code === 0 ? output.trim() : null;
+    } catch {
+      return null;
+    }
+  }
 
   public async writeSchema(
     sessionId: string,

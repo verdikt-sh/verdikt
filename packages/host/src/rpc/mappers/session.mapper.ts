@@ -59,6 +59,8 @@ export function toAddSessionCommand(
     from: input.from,
     withoutTools: input.withoutTools,
     askToolsOf: input.askToolsOf,
+    stepsAgent: input.stepsAgent ?? null,
+    agent: input.agent ?? null,
     model: input.model,
     effort: input.effort,
     permissionMode: input.permissionMode,
@@ -75,6 +77,7 @@ export function toSession(session: CreateSessionResponseDto): Session {
     state: session.state,
     lastActiveAt: session.lastActiveAt.toISOString(),
     conversationMissing: session.conversationMissing,
+    agent: session.agent,
   };
 }
 

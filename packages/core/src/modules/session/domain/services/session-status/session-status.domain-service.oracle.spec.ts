@@ -1,3 +1,4 @@
+import type { AgentEvent } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import { SessionStatusDomainService } from "@repo/core/modules/session/domain/services/session-status/session-status.domain-service";
 import type {
   HookFacts,
@@ -36,12 +37,12 @@ type Action =
   | { kind: "elicitation"; agentId: string | null }
   | {
       kind: "tool-ends";
-      event: "PostToolUse" | "PostToolUseFailure";
+      event: "tool-ended" | "tool-failed";
       toolUseId: string | null;
       agentId: string | null;
       interrupted: boolean;
     }
-  | { kind: "notification"; type: string | null; viewed: boolean }
+  | { kind: "notification"; notice: "asks" | "waits" | null; viewed: boolean }
   | { kind: "agent-stops"; agentId: string | null }
   | { kind: "stop"; viewed: boolean }
   | { kind: "stop-failure" }
@@ -79,9 +80,9 @@ const LAWS: Law[] = [
   {
     id: "a-request-waits-on-the-user",
     statement:
-      "a permission request, paired with the last tool in flight of the same agent, name and input, and an elicitation add one request to those pending",
+      "a permission request, paired with the last tool in flight of the same agent, name and input, or with the last one of the same agent when it names no tool, and an elicitation add one request to those pending",
     authority:
-      'ADR-0167 "A permission request is paired with the last tool of the same agent, name and input"; ADR-0054 "a permission request, a question, an elicitation [...] makes it need input"',
+      'ADR-0167 "A permission request is paired with the last tool of the same agent, name and input"; ADR-0328 "ties a request that names no tool to the last one started"; ADR-0054 "a permission request, a question, an elicitation [...] makes it need input"',
   },
   {
     id: "a-tool-that-ends-clears-its-request",
@@ -93,9 +94,9 @@ const LAWS: Law[] = [
   {
     id: "a-notification-speaks-only-while-working",
     statement:
-      "only while the session works, an asking notification makes it need input and idle_prompt ends its reply; any other notification changes nothing",
+      "only while the session works, a notification that asks makes it need input and one that waits ends its reply; any other notification changes nothing",
     authority:
-      'ADR-0054 "a permission notification while working, makes it need input", "`idle_prompt` ends a working reply the same way [...] and never makes a session need input"; session-status spec "auth_success changes nothing"',
+      'ADR-0054 "a permission notification while working, makes it need input", "`idle_prompt` ends a working reply the same way [...] and never makes a session need input"; session-status spec "that neither asks nor waits changes nothing"',
   },
   {
     id: "a-subagent-that-stops-waits-no-more",
@@ -116,7 +117,7 @@ const LAWS: Law[] = [
     statement:
       "a SessionEnd or the end of the process takes a busy session to idle and keeps unread and failed; the process fails the session when it ends on a code other than 0, a signal or an error, unless Verdikt asked for it or SessionEnd came first since the last prompt or start",
     authority:
-      'ADR-0054 "A process that ends never leaves a session working [...] unless a turn off or Verdikt asked for that end or `SessionEnd` came first; any end takes it out of working and needing input"; session-status spec "SessionEnd", "the end of the process"',
+      'ADR-0054 "A process that ends never leaves a session working [...] unless a turn off or Verdikt asked for that end or `SessionEnd` came first; any end takes it out of working and needing input"; session-status spec "session-ended", "the end of the process"',
   },
   {
     id: "a-start-keeps-only-unread",
@@ -167,13 +168,6 @@ const LIMITS = [
 ].join(" ");
 
 const QUESTION = "AskUserQuestion";
-const ASKING = [
-  "permission_prompt",
-  "elicitation_dialog",
-  "elicitation_url_dialog",
-  "agent_needs_input",
-];
-
 const agentId = fc.constantFrom(null, "sub-a", "sub-b");
 
 const toolLook = fc.record({
@@ -196,7 +190,7 @@ type Draft =
   | { kind: "permission"; look: Omit<Tool, "toolUseId">; of: ToolRef }
   | {
       kind: "tool-ends";
-      event: "PostToolUse" | "PostToolUseFailure";
+      event: "tool-ended" | "tool-failed";
       of: ToolRef;
       interrupted: boolean;
     };
@@ -247,7 +241,7 @@ const draft: fc.Arbitrary<Draft> = fc.oneof(
     weight: 5,
     arbitrary: fc.record({
       kind: fc.constant("tool-ends" as const),
-      event: fc.constantFrom("PostToolUse", "PostToolUseFailure"),
+      event: fc.constantFrom("tool-ended", "tool-failed"),
       of: toolRef,
       interrupted: fc.integer({ min: 0, max: 4 }).map((roll) => roll === 0),
     }),
@@ -256,7 +250,7 @@ const draft: fc.Arbitrary<Draft> = fc.oneof(
     weight: 3,
     arbitrary: fc.record({
       kind: fc.constant("notification" as const),
-      type: fc.constantFrom(...ASKING, "idle_prompt", "auth_success", null),
+      notice: fc.constantFrom("asks" as const, "waits" as const, null),
       viewed: fc.boolean(),
     }),
   },
@@ -391,8 +385,9 @@ function pairOf(
   const matches = inFlight.filter(
     (tool) =>
       tool.agentId === wanted.agentId &&
-      tool.toolName === wanted.toolName &&
-      tool.toolInputDigest === wanted.toolInputDigest,
+      (wanted.toolName === null ||
+        (tool.toolName === wanted.toolName &&
+          tool.toolInputDigest === wanted.toolInputDigest)),
   );
   return matches.at(-1)?.toolUseId ?? null;
 }
@@ -476,11 +471,11 @@ const MODEL: Handlers<Action, ModelSession, void> = {
       session.states.push("a notification while not working");
       return;
     }
-    if (action.type !== null && ASKING.includes(action.type)) {
+    if (action.notice === "asks") {
       session.waiting.push({ toolUseId: null, agentId: null });
     }
-    if (action.type === "idle_prompt") {
-      session.states.push("idle_prompt ends a reply");
+    if (action.notice === "waits") {
+      session.states.push("a notice that it waits ends a reply");
       comeToRest(session, action.viewed ? "idle" : "unread");
     }
   },
@@ -620,16 +615,19 @@ const NO_FACTS: HookFacts = {
   permissionMode: null,
   conversationId: null,
   conversationFile: null,
+  conversationCleared: false,
   toolUseId: null,
   toolName: null,
   toolInputDigest: null,
   agentId: null,
-  notificationType: null,
+  asksUser: false,
+  waitsForUser: false,
   interrupted: false,
   writtenFile: null,
   lastAssistantMessage: null,
   promptId: null,
   skillCall: null,
+  typedSkills: [],
   switchedModel: null,
   effortLevel: null,
   workflowRunId: null,
@@ -638,18 +636,22 @@ const NO_FACTS: HookFacts = {
 };
 
 function report(
-  event: string,
+  event: AgentEvent,
   { viewed = false, ...facts }: Partial<HookFacts> & { viewed?: boolean } = {},
 ): StatusChange {
   return { kind: "report", event, facts: { ...NO_FACTS, ...facts }, viewed };
 }
 
 const CHANGE: Handlers<Action, null, StatusChange> = {
-  prompt: () => report("UserPromptSubmit"),
-  "tool-starts": (_, { tool }) => report("PreToolUse", tool),
-  permission: (_, { tool }) => report("PermissionRequest", tool),
+  prompt: () => report("prompt-submitted"),
+  "tool-starts": (_, { tool }) =>
+    report("tool-started", {
+      ...tool,
+      asksUser: tool.toolName === QUESTION,
+    }),
+  permission: (_, { tool }) => report("permission-asked", tool),
   elicitation: (_, action) =>
-    report("Elicitation", { agentId: action.agentId }),
+    report("answer-asked", { agentId: action.agentId }),
   "tool-ends": (_, action) =>
     report(action.event, {
       toolUseId: action.toolUseId,
@@ -657,16 +659,17 @@ const CHANGE: Handlers<Action, null, StatusChange> = {
       interrupted: action.interrupted,
     }),
   notification: (_, action) =>
-    report("Notification", {
-      notificationType: action.type,
+    report("notified", {
+      asksUser: action.notice === "asks",
+      waitsForUser: action.notice === "waits",
       viewed: action.viewed,
     }),
   "agent-stops": (_, action) =>
-    report("SubagentStop", { agentId: action.agentId }),
-  stop: (_, action) => report("Stop", { viewed: action.viewed }),
-  "stop-failure": () => report("StopFailure"),
-  "session-end": () => report("SessionEnd"),
-  "unknown-report": () => report("CwdChanged"),
+    report("subagent-ended", { agentId: action.agentId }),
+  stop: (_, action) => report("reply-ended", { viewed: action.viewed }),
+  "stop-failure": () => report("reply-failed"),
+  "session-end": () => report("session-ended"),
+  "unknown-report": () => report("model-switched"),
   started: () => ({ kind: "started" }),
   exited: (_, action) => ({
     kind: "exited",
@@ -705,7 +708,7 @@ function driverWith(rule: SessionStatusDomainService): Driver<History> {
 
 class ClearsEveryAgentsRequests extends SessionStatusDomainService {
   public override next(live: LiveStatus, change: StatusChange): LiveStatus {
-    return change.kind === "report" && change.event === "PreToolUse"
+    return change.kind === "report" && change.event === "tool-started"
       ? super.next({ ...live, pending: [] }, change)
       : super.next(live, change);
   }
@@ -720,7 +723,7 @@ class ForgetsTheAnnouncedEnd extends SessionStatusDomainService {
 class PairsWithTheFirstTool extends SessionStatusDomainService {
   public override next(live: LiveStatus, change: StatusChange): LiveStatus {
     const tools: readonly ToolInFlight[] = live.tools.toReversed();
-    return change.kind === "report" && change.event === "PermissionRequest"
+    return change.kind === "report" && change.event === "permission-asked"
       ? { ...super.next({ ...live, tools }, change), tools: live.tools }
       : super.next(live, change);
   }
@@ -772,14 +775,14 @@ const ORACLE: Oracle<History> = {
         { kind: "permission", tool: BASH },
         {
           kind: "tool-ends",
-          event: "PostToolUse",
+          event: "tool-ended",
           toolUseId: "tool-0",
           agentId: null,
           interrupted: false,
         },
         {
           kind: "tool-ends",
-          event: "PostToolUse",
+          event: "tool-ended",
           toolUseId: "tool-1",
           agentId: null,
           interrupted: false,
@@ -793,7 +796,7 @@ const ORACLE: Oracle<History> = {
         { kind: "tool-starts", tool: { ...BASH, toolUseId: "tool-0" } },
         {
           kind: "tool-ends",
-          event: "PostToolUse",
+          event: "tool-ended",
           toolUseId: null,
           agentId: null,
           interrupted: false,
@@ -811,7 +814,7 @@ const ORACLE: Oracle<History> = {
         },
         {
           kind: "tool-ends",
-          event: "PostToolUse",
+          event: "tool-ended",
           toolUseId: "tool-1",
           agentId: null,
           interrupted: false,
@@ -876,7 +879,7 @@ const ORACLE: Oracle<History> = {
       "a tool ends and answers the last request",
       "a tool ends while a request still waits",
       "a notification while not working",
-      "idle_prompt ends a reply",
+      "a notice that it waits ends a reply",
       "a subagent stops with its requests",
       "a failed end asked for",
       "a failed end after SessionEnd",
@@ -963,46 +966,46 @@ exhaustiveSuite<History, History["stored"], Draft>(ORACLE, {
     "an elicitation of a subagent": { kind: "elicitation", agentId: "sub-a" },
     "the first tool ends": {
       kind: "tool-ends",
-      event: "PostToolUse",
+      event: "tool-ended",
       of: FIRST_TOOL,
       interrupted: false,
     },
     "the second tool fails": {
       kind: "tool-ends",
-      event: "PostToolUseFailure",
+      event: "tool-failed",
       of: SECOND_TOOL,
       interrupted: false,
     },
     "an unreadable tool ends": {
       kind: "tool-ends",
-      event: "PostToolUse",
+      event: "tool-ended",
       of: NO_TOOL,
       interrupted: false,
     },
     "the first tool is interrupted": {
       kind: "tool-ends",
-      event: "PostToolUseFailure",
+      event: "tool-failed",
       of: FIRST_TOOL,
       interrupted: true,
     },
     "a notification that asks": {
       kind: "notification",
-      type: "permission_prompt",
+      notice: "asks",
       viewed: true,
     },
     "a notification of idle": {
       kind: "notification",
-      type: "idle_prompt",
+      notice: "waits",
       viewed: false,
     },
     "a notification of idle, viewed": {
       kind: "notification",
-      type: "idle_prompt",
+      notice: "waits",
       viewed: true,
     },
     "another notification": {
       kind: "notification",
-      type: "auth_success",
+      notice: null,
       viewed: true,
     },
     "a subagent stops": { kind: "agent-stops", agentId: "sub-a" },

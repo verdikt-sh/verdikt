@@ -240,6 +240,7 @@ it("passes the first session's choices into the command, and its sessions out wi
     askToolsOf: [],
     session: {
       id: "0190a3c2-7b1e-7c00-9000-000000000001",
+      agent: "codex",
       model: "sonnet",
       effort: "xhigh",
       permissionMode: "ask",
@@ -261,6 +262,7 @@ it("passes the first session's choices into the command, and its sessions out wi
   ]);
   expect(toCreateTaskCommand(input).props.session).toStrictEqual({
     id: "0190a3c2-7b1e-7c00-9000-000000000001",
+    agent: "codex",
     model: "sonnet",
     effort: "xhigh",
     permissionMode: "ask",
@@ -282,6 +284,7 @@ it("passes the first session's choices into the command, and its sessions out wi
           state: "off",
           lastActiveAt: new Date("2026-11-16T10:00:00.000Z"),
           conversationMissing: true,
+          agent: "codex",
         },
       ],
       repoName: "platform",
@@ -303,6 +306,7 @@ it("passes the first session's choices into the command, and its sessions out wi
       state: "off",
       lastActiveAt: "2026-11-16T10:00:00.000Z",
       conversationMissing: true,
+      agent: "codex",
     },
   ]);
 });

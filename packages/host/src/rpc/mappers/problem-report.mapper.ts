@@ -9,6 +9,8 @@ import { GatherDiagnosticsQuery } from "@repo/core/modules/problem-report/querie
 import type { GatherDiagnosticsResponseDto } from "@repo/core/modules/problem-report/queries/gather-diagnostics/gather-diagnostics.response.dto";
 import { ReadTrackerQuery } from "@repo/core/modules/problem-report/queries/read-tracker/read-tracker.query";
 import type { ReadTrackerResponseDto } from "@repo/core/modules/problem-report/queries/read-tracker/read-tracker.response.dto";
+import { ReadWriterQuery } from "@repo/core/modules/problem-report/queries/read-writer/read-writer.query";
+import type { ReadWriterResponseDto } from "@repo/core/modules/problem-report/queries/read-writer/read-writer.response.dto";
 import type {
   CreatedIssue,
   Diagnostics,
@@ -19,6 +21,7 @@ import type {
   ReportDraft,
   ReportDraftInput,
   ReportTracker,
+  ReportWriterAgent,
 } from "@repo/sdk";
 
 export function toGatherDiagnosticsQuery(
@@ -51,6 +54,7 @@ export function toReportDraft(draft: DraftReportResponseDto): ReportDraft {
   return {
     title: draft.title,
     type: draft.type,
+    writer: draft.writer,
     sections: draft.sections.map(toRenderedSection),
     marker: draft.marker,
     writingHeadings: draft.writingHeadings,
@@ -80,10 +84,21 @@ export function toReportTracker(
   return { signedIn: tracker.signedIn };
 }
 
+export function toReadWriterQuery(): ReadWriterQuery {
+  return new ReadWriterQuery();
+}
+
+export function toReportWriterAgent({
+  agent,
+}: ReadWriterResponseDto): ReportWriterAgent {
+  return { agent };
+}
+
 export function toCreateIssueCommand(report: Report): CreateIssueCommand {
   return new CreateIssueCommand({
     title: report.title,
     type: report.type,
+    writer: report.writer,
     sections: report.sections,
   });
 }
@@ -96,6 +111,7 @@ export function toBuildBrowserUrlQuery(report: Report): BuildBrowserUrlQuery {
   return new BuildBrowserUrlQuery({
     title: report.title,
     type: report.type,
+    writer: report.writer,
     sections: report.sections,
   });
 }

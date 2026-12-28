@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
+import type { ReplyTokens } from "@repo/core/modules/agent-provider/domain/agent/agent-cost.types";
 import type { ConversationHold } from "@repo/core/modules/cost/domain/conversation-hold/conversation-hold.types";
 import type { CostSpace } from "@repo/core/modules/cost/domain/cost-place/cost-place.types";
-import type { ReplyTokens } from "@repo/core/modules/cost/domain/token-reading/token-reading.types";
 
 export const COUNTED_BACK_MS = 30 * 24 * 60 * 60 * 1000;
 

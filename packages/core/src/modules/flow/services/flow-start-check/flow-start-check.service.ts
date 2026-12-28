@@ -1,10 +1,15 @@
 import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import {
+  AgentProviderService,
+  type MissingAgent,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
+import {
   type FoundSecret,
   FlowSecretService,
 } from "@repo/core/modules/flow-secret/flow-secret.service";
 import {
+  FlowAgentsMissingException,
   FlowCommandsMissingException,
   FlowInputsRefusedException,
   FlowScriptGoneException,
@@ -20,14 +25,13 @@ import type {
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { LaunchTools } from "@repo/core/modules/flow/domain/flow/launch-tools.types";
-import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import type { ShownFlowTrust } from "@repo/core/modules/flow/domain/flow/tool-trust.types";
 import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
 import {
   AskedScriptsDomainService,
   type ReceivingScript,
 } from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
-import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
+import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import {
   type StartFlowTrust,
   FlowToolTrustService,
@@ -79,6 +83,7 @@ export interface StartSignInInput {
 type RemoteServer = Extract<McpServer, { kind: "remote" }>;
 
 export interface TaskStartInput {
+  agent: string | null;
   launchScript: FrozenScript | null;
   tools: LaunchTools | null;
 }
@@ -93,6 +98,7 @@ export interface StartCheck {
   flow: string | null;
   refused: string | null;
   missing: string[];
+  missingAgents: MissingAgent[];
   questions: StartQuestion[];
   secrets: StartSecret[];
   signIns: StartSignIn[];
@@ -136,12 +142,14 @@ export class FlowStartCheckService {
     private readonly asked: AskedScriptsDomainService,
     private readonly flowSecrets: FlowSecretService,
     private readonly mcp: McpServerService,
-    private readonly agents: StepAgentDomainService,
+    private readonly overrides: ItemOverrideDomainService,
+    private readonly providers: AgentProviderService,
     private readonly startTools: StartToolsService,
     private readonly toolTrusts: FlowToolTrustService,
   ) {}
 
   public async prepareTask({
+    agent,
     launchScript,
     tools,
   }: TaskStartInput): Promise<PreparedStart> {
@@ -150,6 +158,9 @@ export class FlowStartCheckService {
       permissionMode: null,
       refused: null,
       missing: [],
+      missingAgents: await this.providers.missing([
+        agent ?? (await this.providers.defaultAgent()),
+      ]),
       questions: this.withRoles(
         await this.questionsOf(
           this.asked.unique(
@@ -169,33 +180,35 @@ export class FlowStartCheckService {
 
   public async prepare(launch: FlowLaunch): Promise<PreparedStart> {
     this.refuseUnread(launch.unread);
-    const [missing, questions, secrets, signIns, tools] = await Promise.all([
-      this.shell.missing([
-        ...launch.requires,
-        ...this.playedOf(launch).flatMap((step) =>
-          step.kind === "flow" ? step.flow.requires : [],
+    const [missing, missingAgents, questions, secrets, signIns, tools] =
+      await Promise.all([
+        this.shell.missing([
+          ...launch.requires,
+          ...this.playedOf(launch).flatMap((step) =>
+            step.kind === "flow" ? step.flow.requires : [],
+          ),
+        ]),
+        this.providers.missing(this.overrides.agentsOf(launch.flow)),
+        this.questionsOf(this.askedOf(launch)),
+        this.flowSecrets.lookup({
+          flow: launch.flow.name,
+          names: this.secretsOf(launch),
+        }),
+        Promise.all(
+          this.remotesOf(launch).map(async ({ name, url }) => ({
+            server: name,
+            url,
+            signedIn: await this.mcp.signedIn(url),
+          })),
         ),
-        ...this.agentsOf(launch),
-      ]),
-      this.questionsOf(this.askedOf(launch)),
-      this.flowSecrets.lookup({
-        flow: launch.flow.name,
-        names: this.secretsOf(launch),
-      }),
-      Promise.all(
-        this.remotesOf(launch).map(async ({ name, url }) => ({
-          server: name,
-          url,
-          signedIn: await this.mcp.signedIn(url),
-        })),
-      ),
-      this.startTools.askedAt(launch),
-    ]);
+        this.startTools.askedAt(launch),
+      ]);
     return {
       flow: launch.flow.name,
       permissionMode: launch.permissionMode,
       refused: launch.refused,
       missing,
+      missingAgents,
       questions: this.withRoles(questions, launch.launchScript),
       secrets,
       signIns,
@@ -255,6 +268,7 @@ export class FlowStartCheckService {
       flow,
       refused: null,
       missing: [],
+      missingAgents: [],
       questions,
       secrets: found,
       signIns: [],
@@ -319,7 +333,7 @@ export class FlowStartCheckService {
     if (launch.refused !== null) {
       throw new FlowInputsRefusedException(launch.refused);
     }
-    const { missing, questions, secrets, signIns, tools } =
+    const { missing, missingAgents, questions, secrets, signIns, tools } =
       await this.prepare(launch);
     if (questions.length > 0) {
       throw new FlowScriptsNotTrustedException(
@@ -336,6 +350,12 @@ export class FlowStartCheckService {
       throw new FlowScriptsNotTrustedException(
         "a tool of the flow is not approved",
         { metadata: { scripts: untrusted.map(({ script }) => script) } },
+      );
+    }
+    if (missingAgents.length > 0) {
+      throw new FlowAgentsMissingException(
+        "an agent a step of the flow names is not installed",
+        { metadata: { agents: missingAgents.map(({ label }) => label) } },
       );
     }
     if (missing.length > 0) {
@@ -394,12 +414,6 @@ export class FlowStartCheckService {
   private playedOf(launch: FlowLaunch): SnapshotStep[] {
     return launch.flow.steps.flatMap((step) =>
       step.kind === "flow" ? [step, ...step.flow.steps] : [step],
-    );
-  }
-
-  private agentsOf(launch: FlowLaunch): string[] {
-    return this.playedOf(launch).flatMap((step) =>
-      runsInSession(step) ? (this.agents.otherThanTask(step.agent) ?? []) : [],
     );
   }
 

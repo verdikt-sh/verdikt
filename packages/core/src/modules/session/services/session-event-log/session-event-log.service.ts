@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { readList } from "@repo/core/libs/async/read-list";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -24,7 +25,6 @@ import {
   PROCESS_EXIT_N,
   type SessionEventMoment,
 } from "@repo/core/modules/session/domain/session-event/session-event.types";
-import { AGENTS } from "@repo/core/modules/session/domain/session/agent.catalog";
 import {
   type HeardConversation,
   REPLY_END_EVENT,
@@ -94,6 +94,7 @@ export class SessionEventLogService
     @Inject(SESSION_EVENT_LOG_LIMITS)
     private readonly limits: SessionEventLogLimits,
     @Inject(SESSION_DB) private readonly db: SessionDb,
+    private readonly agents: AgentProviderService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-event-log" });
@@ -185,8 +186,10 @@ export class SessionEventLogService
   public async lastRepliesOf(
     conversations: readonly SessionConversationPlace[],
   ): Promise<HeardConversation[]> {
+    const names = this.agents.eventNamesOf(REPLY_EVENTS);
+    const endNames = this.agents.eventNamesOf([REPLY_END_EVENT]);
     const waiting = [...this.batch, ...this.buffer]
-      .filter(({ event }) => REPLY_EVENTS.some((reply) => reply === event))
+      .filter(({ event }) => names.includes(event))
       .map(({ sessionId, conversationId, event, createdAt }) => ({
         sessionId,
         conversationId,
@@ -204,7 +207,7 @@ export class SessionEventLogService
               .selectFrom("session_event")
               .select(({ fn }) => fn.max("id").as("id"))
               .where("session_id", "in", asked)
-              .where("event", "in", REPLY_EVENTS)
+              .where("event", "in", names)
               .groupBy(["session_id", "conversation_id", "event"]),
           )
           .execute(),
@@ -229,9 +232,7 @@ export class SessionEventLogService
       return {
         place,
         lastReplyAt: lastOf(inIt),
-        lastEndAt: lastOf(
-          inIt.filter(({ event }) => event === REPLY_END_EVENT),
-        ),
+        lastEndAt: lastOf(inIt.filter(({ event }) => endNames.includes(event))),
       };
     });
     const heardSince = await this.heardSince(
@@ -240,9 +241,8 @@ export class SessionEventLogService
       ),
     );
     return heard.map(({ place, lastReplyAt, lastEndAt }) => {
-      const { sessionId, conversationId, agent, startedAt } = place;
-      const isWhollyHeard =
-        AGENTS[agent].capabilities.includes("hooks") && startedAt >= heardSince;
+      const { sessionId, conversationId, startedAt } = place;
+      const isWhollyHeard = this.isHeard(place) && startedAt >= heardSince;
       return {
         sessionId,
         conversationId,
@@ -266,6 +266,15 @@ export class SessionEventLogService
       body: exit,
       bytes: null,
     });
+  }
+
+  private isHeard({ agent, stepIndex }: SessionConversationPlace): boolean {
+    const provider = this.agents.find(agent);
+    return (
+      provider !== null &&
+      !this.agents.runsUnattended(provider, stepIndex) &&
+      (provider.sessions?.status ?? null) !== null
+    );
   }
 
   private async heardSince(startedAt: readonly Date[]): Promise<Date> {

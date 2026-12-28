@@ -1,8 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import {
-  AGENTS,
-  isAgentName,
-} from "@repo/core/modules/session/domain/session/agent.catalog";
+  AGENT_DESCRIPTIONS,
+  agentDescriptionOf,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 
 const DELETED_TASK = "Deleted task";
 const WEEKDAY_NAME = new Intl.DateTimeFormat("en-GB", {
@@ -19,13 +19,6 @@ const MONTH_NAME = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   timeZone: "UTC",
 });
-const CLAUDE_MODEL =
-  /^claude-(?<family>[a-z]+)-(?<major>\d+)(?:-(?<minor>\d{1,2}))?(?:-20\d{6})?$/u;
-const GPT_MODEL = /^gpt-(?<version>[\d.]+)(?:-(?<family>[a-z]+))?$/u;
-
-function capitalised(word: string): string {
-  return `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`;
-}
 
 @Injectable()
 export class CostWordingDomainService {
@@ -34,24 +27,17 @@ export class CostWordingDomainService {
   }
 
   public agent(agent: string): string {
-    return isAgentName(agent) ? AGENTS[agent].label : agent;
+    return agentDescriptionOf(agent)?.shortLabel ?? agent;
   }
 
   public model(model: string): string {
-    const claude = CLAUDE_MODEL.exec(model)?.groups ?? null;
-    if (claude !== null) {
-      const version = [claude.major, claude.minor]
-        .filter((part) => part !== undefined)
-        .join(".");
-      return `${capitalised(claude.family ?? "")} ${version}`;
+    for (const { modelNameOf } of AGENT_DESCRIPTIONS) {
+      const name = modelNameOf(model);
+      if (name !== null) {
+        return name;
+      }
     }
-    const gpt = GPT_MODEL.exec(model)?.groups ?? null;
-    if (gpt === null) {
-      return model;
-    }
-    const family =
-      gpt.family === undefined ? "" : ` ${capitalised(gpt.family)}`;
-    return `GPT-${gpt.version ?? ""}${family}`;
+    return model;
   }
 
   public day(date: string): string {

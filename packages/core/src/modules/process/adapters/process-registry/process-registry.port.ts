@@ -12,6 +12,7 @@ export interface ProcessOwner {
     | "terminal"
     | "open-in"
     | "claude-code"
+    | "agent"
     | "server"
     | "git"
     | "worktree-files"
@@ -27,7 +28,8 @@ export interface ProcessOwner {
     | "mcp-server"
     | "variant-clone"
     | "lane-worktree"
-    | "claude-account";
+    | "claude-account"
+    | "agent-account";
   id: string;
 }
 

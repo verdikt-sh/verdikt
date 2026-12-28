@@ -144,9 +144,7 @@ function detailOf(
         ),
       ];
     case "resume":
-      return sessionTitle === null
-        ? null
-        : [code("claude --resume"), prose(` · ${sessionTitle}`)];
+      return sessionTitle === null ? null : [prose(sessionTitle)];
   }
 }
 

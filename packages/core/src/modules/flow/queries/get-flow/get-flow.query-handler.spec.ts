@@ -26,6 +26,72 @@ describe("GetFlowQuery", () => {
     );
   }
 
+  it.each([
+    ["  - skill: research\n", [null]],
+    ["  - run: ./scripts/a.sh\n", []],
+    ["  - skill: research\n    agent: codex\n", ["codex"]],
+    [
+      "  - skill: research\n    agent: grok\n  - merge: all\n    resolve: { agent: codex }\n",
+      ["grok", "codex"],
+    ],
+    [
+      '  - skill: research\n    foreach: \'[{ "label": "a", "agent": "codex" }]\'\n',
+      [null],
+    ],
+    ["  - flow: ship\n", [null, "codex"]],
+  ])(
+    "tells the agents the steps name, null for those that name none, in %j",
+    async (steps, agents) => {
+      bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+        { name: "played", text: `version: 2\nsteps:\n${steps}` },
+        {
+          name: "ship",
+          text: `${SHIP}  - skill: research\n    agent: codex\n`,
+        },
+      ]);
+
+      const flow = await detailOf(`project:${FLOW_BED_ROOT}:played`);
+
+      expect(flow?.agents).toEqual(agents);
+    },
+  );
+
+  it.each([
+    [
+      "  - skill: research\n  - skill: plan\n    model: sonnet\n",
+      ["opus", "sonnet"],
+    ],
+    ["  - skill: research\n    agent: claude\n    model: haiku\n", []],
+    ["  - run: ./scripts/a.sh\n", []],
+    [
+      "  - skill: research\n    agent: codex\n  - merge: all\n    resolve: { model: haiku }\n",
+      ["haiku"],
+    ],
+    [
+      '  - skill: research\n    foreach: \'[{ "label": "a", "model": "sonnet" }, { "label": "b", "agent": "claude", "model": "haiku" }]\'\n',
+      ["sonnet"],
+    ],
+    ["  - flow: ship\n", ["gpt-5.5"]],
+  ])(
+    "tells the models asked beside no agent, in %j",
+    async (steps, modelsAsked) => {
+      bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+        {
+          name: "played",
+          text: `version: 2\nmodel: opus\nsteps:\n${steps}`,
+        },
+        {
+          name: "ship",
+          text: "version: 2\nmodel: gpt-5.5\nsteps:\n  - skill: research\n",
+        },
+      ]);
+
+      const flow = await detailOf(`project:${FLOW_BED_ROOT}:played`);
+
+      expect(flow?.modelsAsked).toEqual(modelsAsked);
+    },
+  );
+
   it("shows the problem of a flow whose file is not valid, with its line and the lines around it, in place of its steps", async () => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "typo", text: "effort: high\nstpes:\n  - skill: research\n" },
@@ -258,6 +324,37 @@ describe("GetFlowQuery", () => {
     expect(flow?.steps.map(({ skill, args }) => [skill, args])).toEqual([
       ["rpi", "scope $ARGUMENTS"],
       ["review", null],
+    ]);
+  });
+
+  it("names the agent a step names, with the model written on the step", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "agents",
+        text: [
+          "model: opus",
+          "steps:",
+          "  - skill: research",
+          "  - skill: plan",
+          "    agent: claude",
+          "  - skill: review",
+          "    agent: codex",
+          "  - workflow: audit",
+          "    model: haiku",
+          "",
+        ].join("\n"),
+      },
+    ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:agents`);
+
+    expect(
+      flow?.steps.map(({ skill, agent, model }) => [skill, agent, model]),
+    ).toEqual([
+      ["research", null, null],
+      ["plan", "claude", null],
+      ["review", "codex", null],
+      ["audit", null, "haiku"],
     ]);
   });
 

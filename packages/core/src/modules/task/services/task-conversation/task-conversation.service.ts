@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   FLOW_FORMAT,
   FlowService,
@@ -28,12 +29,22 @@ export class TaskConversationService {
     private readonly creation: TaskCreationService,
     private readonly flows: FlowService,
     private readonly tools: ToolService,
+    private readonly agents: AgentProviderService,
   ) {}
+
+  private async canWrite({
+    session,
+  }: Pick<ChangeFlowProps, "session">): Promise<void> {
+    this.agents.requireCommand(
+      session.agent ?? (await this.agents.defaultAgent()),
+    );
+  }
 
   public async changeFlow({
     flowId,
     ...props
   }: ChangeFlowProps): Promise<FlowConversationTaskResponseDto> {
+    await this.canWrite(props);
     return this.flowConversation(
       await this.flows.changeTargetOf(flowId),
       props,
@@ -47,6 +58,7 @@ export class TaskConversationService {
     from,
     ...props
   }: NewFlowProps): Promise<FlowConversationTaskResponseDto> {
+    await this.canWrite(props);
     return this.flowConversation(
       await this.flows.newTargetOf({ repoId, level, name, from }),
       props,
@@ -81,6 +93,7 @@ export class TaskConversationService {
     purpose,
     ...props
   }: WriteToolProps): Promise<CreateTaskResponseDto> {
+    await this.canWrite(props);
     const ref = { repoId, name };
     const target = await (purpose === "new"
       ? this.tools.newTargetOf(ref)

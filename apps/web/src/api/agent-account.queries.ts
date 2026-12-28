@@ -1,3 +1,4 @@
+import type { Agent } from "@repo/sdk";
 import type {
   AgentAccountOverview,
   AgentAccountOverviewSnapshot,
@@ -9,8 +10,15 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useEffectEvent } from "react";
 
+import { useAgentCan, useInstalledAgents } from "~/api/agent.queries";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
-import { agentAccountsQuery } from "~/lib/agent-accounts-query";
+import { useWindowFocus } from "~/hooks/use-window-focus";
+import { accountsOfAgent, hasSeveralAccounts } from "~/lib/agent-accounts";
+import {
+  accountSignInsReadQuery,
+  agentAccountsQuery,
+} from "~/lib/agent-accounts-query";
+import { agentCan } from "~/lib/agents";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
 
@@ -73,4 +81,53 @@ export function useAgentAccounts(): {
     overview: data?.overview ?? null,
     failed: isError && data === undefined,
   };
+}
+
+export function useAccountsOfAgent(): (
+  agent: string,
+) => AgentAccountOverview | null {
+  const { overview } = useAgentAccounts();
+  const agentHas = useAgentCan();
+  return (agent) =>
+    overview === null || !agentHas(agent, "accounts")
+      ? null
+      : accountsOfAgent(overview, agent);
+}
+
+export function useAccountsSaySignIn(): (agent: Agent) => boolean {
+  const { overview, failed } = useAgentAccounts();
+  return (agent) => {
+    if (failed || !agentCan(agent, "accounts")) {
+      return false;
+    }
+    return (
+      overview === null ||
+      overview.accounts.some(
+        ({ provider, own, state }) =>
+          provider === agent.id && own && state !== "unknown",
+      )
+    );
+  };
+}
+
+export function useSignedOutAccountsReadAgain(): void {
+  const queryClient = useQueryClient();
+  const { overview } = useAgentAccounts();
+  useWindowFocus(() => {
+    if (overview?.accounts.some(({ state }) => state === "signed-out")) {
+      void queryClient
+        .query({ ...accountSignInsReadQuery(), staleTime: 0 })
+        .catch(() => null);
+    }
+  });
+}
+
+export function useAgentsWithAccounts(): readonly Agent[] {
+  const accountsOf = useAccountsOfAgent();
+  const { found, missing, unread } = useInstalledAgents();
+  return [
+    ...found,
+    ...unread,
+    ...missing.filter(({ id }) => hasSeveralAccounts(accountsOf(id))),
+  ].filter((agent) => agentCan(agent, "accounts"));
 }

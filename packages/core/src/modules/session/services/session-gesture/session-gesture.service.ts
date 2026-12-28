@@ -26,12 +26,13 @@ export class SessionGestureService {
   public of(sessionId: string): SessionGestures {
     return {
       friction: async (text) => {
-        const { taskId, model } = await this.writer.found(sessionId);
+        const { taskId, model, agent } = await this.writer.found(sessionId);
         return this.frictions.report({
           taskId,
           sessionId,
           model,
-          claudeCodeVersion: null,
+          agent,
+          agentVersion: null,
           text,
         });
       },

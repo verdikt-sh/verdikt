@@ -1,11 +1,11 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { eventLoopTurn } from "@repo/core/libs/async/event-loop-turn";
-import { ClockService } from "@repo/core/modules/clock/clock.service";
+import type { AgentTokenSource } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import {
+  AgentProviderService,
   TOKEN_SOURCE_LINES_AT_ONCE,
-  TOKEN_SOURCES,
-  type TokenSources,
-} from "@repo/core/modules/cost/adapters/token-source/token-source.port";
+} from "@repo/core/modules/agent-provider/agent-provider.service";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { ConversationHold } from "@repo/core/modules/cost/domain/conversation-hold/conversation-hold.types";
 import { ConversationFileService } from "@repo/core/modules/cost/services/conversation-file/conversation-file.service";
 import type {
@@ -85,7 +85,7 @@ export class ConversationReadingService {
   private readonly logger: LoggerPort;
 
   public constructor(
-    @Inject(TOKEN_SOURCES) private readonly sources: TokenSources,
+    private readonly agents: AgentProviderService,
     private readonly sessions: SessionService,
     private readonly files: ConversationFileService,
     private readonly records: CostRecordService,
@@ -113,9 +113,13 @@ export class ConversationReadingService {
     const batch: Batch = { waiting: [], refused: new Set() };
     const ended: EndedReading[] = [];
     for (const conversation of conversations) {
+      const source = this.agents.costOf(conversation.agent)?.tokens ?? null;
+      if (source === null) {
+        continue;
+      }
       const position =
         positions.get(conversation.conversationFile ?? "") ?? null;
-      const end = await this.readOne(conversation, { position, batch });
+      const end = await this.readOne(conversation, { source, position, batch });
       if (this.queue.isClosed()) {
         break;
       }
@@ -136,10 +140,17 @@ export class ConversationReadingService {
 
   private async readOne(
     conversation: CostConversation,
-    { position, batch }: { position: ReadPosition | null; batch: Batch },
+    {
+      source,
+      position,
+      batch,
+    }: {
+      source: AgentTokenSource;
+      position: ReadPosition | null;
+      batch: Batch;
+    },
   ): Promise<EndedReading> {
     const { conversationFile, agent } = conversation;
-    const source = this.sources[agent];
     const readAt = position?.settledAt ?? null;
     const nothingTold = {
       conversation,
@@ -147,7 +158,7 @@ export class ConversationReadingService {
       readAt,
       lastToldAt: null,
     };
-    if (source === null || conversationFile === null) {
+    if (conversationFile === null) {
       return { ...nothingTold, untold: "agent-reports-nothing" };
     }
     let cursor = position?.cursor ?? null;

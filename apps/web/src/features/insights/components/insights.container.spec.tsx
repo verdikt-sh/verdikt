@@ -1193,6 +1193,27 @@ it("says which of the skills and the flows has nothing", async () => {
   expect(await screen.findByText("No skill use matches")).toBeInTheDocument();
 });
 
+it("shows no zero for the calls of the agent, which not every agent tells", async () => {
+  host.skills.mockResolvedValue({
+    flows: [],
+    skills: SKILLS.skills.map((row) => ({ ...row, byFlow: 0, byAgent: 0 })),
+  });
+  open(NORTHWIND, "/insights?tab=skills");
+
+  await screen.findByText(/A dash means no agent told/u);
+  expect(rowsOf(screen.getByRole("table")).slice(1)).toEqual([
+    [
+      "acme:reviewOrg1,000 by a person · 0 by a flow",
+      "1,200",
+      "6",
+      "1,000",
+      "0",
+      "–",
+    ],
+    ["tddRepo42 by a person · 0 by a flow", "100", "2", "42", "0", "–"],
+  ]);
+});
+
 it("leaves out of the overview the storage a server does not know yet, and the disk it cannot read", async () => {
   host.overview.mockResolvedValue({
     ...OVERVIEW,

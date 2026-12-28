@@ -1,4 +1,5 @@
 import type { agentAccountContract } from "./agent-account.contract.js";
+import { AGENT_OPTION } from "./agent-provider.commands.js";
 import type { CommandsOf } from "./command-card.js";
 
 export const agentAccountCommands = {
@@ -16,13 +17,20 @@ export const agentAccountCommands = {
   add: {
     command: "account add",
     help: "Add an agent account by signing in to it in the browser",
-    also: ["second account", "another claude account"],
+    also: [
+      "second account",
+      "another claude account",
+      "another codex account",
+      "another grok account",
+    ],
+    options: { agent: AGENT_OPTION },
     takes: ["wait"],
     effect: "act",
     asksWhen: ["leaves-sandbox"],
     question: "sign in, in the browser, to another agent account",
     done: "Opened the sign-in of a new account",
     example: "verdikt account add --wait",
+    examples: ["verdikt account add --agent codex"],
   },
   signIn: {
     command: "account sign-in <account>",

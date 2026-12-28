@@ -4,6 +4,7 @@ import type {
   ItemValue,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import { hasConfirm } from "@repo/core/modules/flow/domain/flow/tool-step.types";
 import type { Budget } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
@@ -21,6 +22,7 @@ import { VariantStepDomainService } from "@repo/core/modules/flow/domain/service
 import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
 import type { FlowStepResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type { FlowInputResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
+import type { AgentName } from "@repo/core/modules/session/session.service";
 
 const NOTHING_GIVEN: WrittenValues = { with: null, arguments: null };
 
@@ -32,6 +34,7 @@ function stepOf({
   descriptions,
   takesLaunchText,
   written,
+  agent,
 }: {
   step: Step;
   index: number;
@@ -40,6 +43,7 @@ function stepOf({
   descriptions: ReadonlyMap<string, string | null>;
   takesLaunchText: boolean;
   written: WrittenValues;
+  agent: AgentName | null;
 }): FlowStepResponseDto {
   const placed = {
     id: order.idAt(index),
@@ -48,6 +52,7 @@ function stepOf({
     problem,
     place: step.place,
     takesLaunchText,
+    agent,
     ...written,
     tools: step.kind === "skill" ? step.tools : [],
     confirm: hasConfirm(step) && step.confirm,
@@ -74,9 +79,14 @@ function stepOf({
           step.kind === "workflow"
             ? "goes-on"
             : "waits",
-        model: null,
-        effort: null,
+        model: step.kind === "workflow" ? step.model : null,
+        effort: step.kind === "workflow" ? step.effort : null,
       };
+}
+
+function agentIn(step: Step): AgentName | null {
+  if (step.kind === "merge") return step.resolve.agent;
+  return runsInSession(step) ? step.agent : null;
 }
 
 function argsOf(step: Step): string | null {
@@ -120,6 +130,7 @@ export class FlowDetailService {
           step.kind === "tool"
             ? this.toolSteps.writtenOf(step.given)
             : NOTHING_GIVEN,
+        agent: agentIn(step),
       }),
     );
   }

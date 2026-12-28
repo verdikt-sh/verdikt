@@ -1,4 +1,5 @@
 import type {
+  FlowRun,
   Session,
   SessionState,
   SessionStatus,
@@ -6,9 +7,10 @@ import type {
 } from "@repo/sdk";
 import type { TerminalHandle } from "@repo/sdk/terminal-channel";
 import { CircleCheck } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
-import { useAgentLaunchBlock } from "~/api/claude-code.queries";
+import { useAgentLaunchBlock, useNewLineKeys } from "~/api/agent.queries";
+import { useFlowRun } from "~/api/flow.queries";
 import { useSessionCreating, useSessionTurning } from "~/api/session.mutations";
 import { useTaskList, useTaskListRereadWhile } from "~/api/task.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -32,6 +34,7 @@ import {
 } from "~/features/terminal/stores/terminal";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
 import { type OpenPath, useOpenPath } from "~/hooks/use-open-path";
+import { useSessionFailure } from "~/hooks/use-session-failure";
 import {
   endWaking,
   endWakingAtLatest,
@@ -39,19 +42,26 @@ import {
   useSessionWokenAt,
 } from "~/hooks/use-session-waking";
 import { openHostTerminal } from "~/lib/host";
+import { retryOffered } from "~/lib/run-control";
 import { everyTask } from "~/lib/task-cache";
 
 const LABEL = "Session";
 
-const CLAUDE_CODE_NEW_LINE = "\u001B\r";
-
 const FIRST_GRID: TerminalSize = { cols: 80, rows: 24 };
 
-function claudeOf(sessionId: string): () => Promise<TerminalHandle> {
+type NotOpenedProps = {
+  ending: TerminalEnding;
+  sessionId: string;
+  taskId: string | null;
+  disabledReason: string | null;
+  onRetry: () => void;
+};
+
+function agentTerminalOf(sessionId: string): () => Promise<TerminalHandle> {
   return async () => {
     try {
       return await openHostTerminal({
-        program: "claude",
+        program: "agent",
         sessionId,
         taskId: null,
         cwd: null,
@@ -84,7 +94,7 @@ function useRetryOnceRunning(
     const before = refusedAt.current;
     refusedAt.current = status;
     if (before !== undefined && before !== status) {
-      void actions.open(sessionId, claudeOf(sessionId));
+      void actions.open(sessionId, agentTerminalOf(sessionId));
     }
   }, [actions, sessionId, status, refused]);
 }
@@ -102,7 +112,7 @@ function useOpenedOnceForgotten(
     } else if (hadEnded.current) {
       hadEnded.current = false;
       if (on) {
-        void actions.openIfNone(sessionId, claudeOf(sessionId));
+        void actions.openIfNone(sessionId, agentTerminalOf(sessionId));
       }
     }
   }, [actions, sessionId, on, ended]);
@@ -155,13 +165,21 @@ function useTerminalOfThisWake(sessionId: string): {
 function useSessionShown(
   taskId: string,
   sessionId: string,
-): { session: Session | undefined; reportedTaskId: string | null } {
+): {
+  session: Session | undefined;
+  agent: string | null;
+  reportedTaskId: string | null;
+} {
   const { data: list } = useTaskList();
   const session = (list === undefined ? [] : everyTask(list))
     .find((task) => task.id === taskId)
     ?.sessions.find((one) => one.id === sessionId);
   const listed = list?.tasks.some(({ id }) => id === taskId) ?? false;
-  return { session, reportedTaskId: listed ? taskId : null };
+  return {
+    session,
+    agent: session?.agent ?? null,
+    reportedTaskId: listed ? taskId : null,
+  };
 }
 
 export function SessionTerminalContainer({
@@ -171,7 +189,7 @@ export function SessionTerminalContainer({
   taskId: string;
   sessionId: string;
 }) {
-  const { session, reportedTaskId } = useSessionShown(taskId, sessionId);
+  const { session, agent, reportedTaskId } = useSessionShown(taskId, sessionId);
   const state: SessionState | undefined = session?.state;
   const paths = useOpenPath(taskId);
   const { shownId, waking, formerEnding } = useTerminalOfThisWake(sessionId);
@@ -182,7 +200,7 @@ export function SessionTerminalContainer({
   const turning = useSessionTurning(sessionId);
   const creating = useSessionCreating(sessionId);
   useWakingUntilDrawn(sessionId, { waking, shownId, formerEnding });
-  const agentLaunchBlock = useAgentLaunchBlock();
+  const agentLaunchBlock = useAgentLaunchBlock(agent);
   const seenOff = useRef(false);
 
   useEffect(() => {
@@ -198,9 +216,9 @@ export function SessionTerminalContainer({
     }
     if (seenOff.current) {
       seenOff.current = false;
-      void actions.open(sessionId, claudeOf(sessionId));
+      void actions.open(sessionId, agentTerminalOf(sessionId));
     } else {
-      void actions.openIfNone(sessionId, claudeOf(sessionId));
+      void actions.openIfNone(sessionId, agentTerminalOf(sessionId));
     }
   }, [actions, sessionId, state, restoring, turning, creating, formerEnding]);
 
@@ -229,6 +247,7 @@ export function SessionTerminalContainer({
     return (
       <ShownSession
         sessionId={sessionId}
+        agent={agent}
         terminalId={shownId}
         paths={paths}
         waking={waking}
@@ -252,7 +271,7 @@ export function SessionTerminalContainer({
         taskId={reportedTaskId}
         disabledReason={agentLaunchBlock}
         onRetry={() => {
-          void actions.open(sessionId, claudeOf(sessionId));
+          void actions.open(sessionId, agentTerminalOf(sessionId));
         }}
       />
     );
@@ -262,15 +281,18 @@ export function SessionTerminalContainer({
 
 function ShownSession({
   sessionId,
+  agent,
   terminalId,
   paths,
   waking,
 }: {
   sessionId: string;
+  agent: string | null;
   terminalId: string;
   paths: OpenPath;
   waking: boolean;
 }) {
+  const newLineKeys = useNewLineKeys(agent);
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <LoadedTerminalView
@@ -279,7 +301,7 @@ function ShownSession({
         keep={sessionId}
         surface="page"
         paths={paths}
-        shiftEnter={CLAUDE_CODE_NEW_LINE}
+        shiftEnter={newLineKeys}
         onDrawn={() => {
           endWaking(sessionId);
         }}
@@ -295,13 +317,8 @@ function NotOpened({
   taskId,
   disabledReason,
   onRetry,
-}: {
-  ending: TerminalEnding;
-  sessionId: string;
-  taskId: string | null;
-  disabledReason: string | null;
-  onRetry: () => void;
-}) {
+}: NotOpenedProps) {
+  const run = useFlowRun(sessionId);
   if (ending.kind === "refused" && ending.code === "SESSION.RUNS_ONCE") {
     return <RanOnceScreen sessionId={sessionId} cause={endingText(ending)} />;
   }
@@ -316,19 +333,36 @@ function NotOpened({
       />
     );
   }
+  const bar = (
+    <SessionFailedBar
+      cause={endingText(ending)}
+      taskId={taskId}
+      retry="Resume session"
+      disabledReason={disabledReason}
+      retrying={false}
+      onRetry={onRetry}
+    />
+  );
   return (
     <>
       <KeptScreen place={sessionId} />
-      <SessionFailedBar
-        cause={endingText(ending)}
-        taskId={taskId}
-        retry="Resume session"
-        disabledReason={disabledReason}
-        retrying={false}
-        onRetry={onRetry}
-      />
+      {run !== null && retryOffered(run) ? (
+        <UnlessToldAbove run={run}>{bar}</UnlessToldAbove>
+      ) : (
+        bar
+      )}
     </>
   );
+}
+
+function UnlessToldAbove({
+  run,
+  children,
+}: {
+  run: FlowRun;
+  children: ReactNode;
+}) {
+  return useSessionFailure(run) === null ? children : null;
 }
 
 function NotTrusted({

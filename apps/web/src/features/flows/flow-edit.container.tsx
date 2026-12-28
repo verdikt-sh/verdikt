@@ -14,18 +14,18 @@ import { AskChange } from "~/features/flows/components/ask-change";
 import { FlowBeingEdited } from "~/features/flows/components/flow-being-edited";
 import { FlowsBreadcrumb } from "~/features/flows/components/flows-breadcrumb";
 import { useArchiveFlowConversation } from "~/hooks/use-archive-flow-conversation";
+import { useConversationAgentName } from "~/hooks/use-conversation-agent-name";
 import { openSessionAgain } from "~/hooks/use-session-statuses";
 import {
   NEW_CONVERSATION,
   useShownConversationId,
   useShownFlowConversation,
 } from "~/hooks/use-shown-flow-conversation";
+import { useWritingAgent } from "~/hooks/use-writing-agent";
 import { MESSAGES } from "~/lib/messages";
 import { askWake } from "~/lib/session-wake";
 
 type FirstOrLastProps = { flowId: string; children: ReactNode };
-
-const EDIT_WITH_CLAUDE = "Edit with Claude";
 
 function NewConversation({ flowId }: { flowId: string }) {
   return (
@@ -45,9 +45,10 @@ function EditActions({ flow }: { flow: FlowDetail | null }) {
   const conversation = useShownFlowConversation();
   const conversationId = useShownConversationId();
   const archive = useArchiveFlowConversation();
+  const { none } = useWritingAgent();
   return (
     <HeaderPortal slot="actions">
-      {conversationId !== null && flow !== null && (
+      {conversationId !== null && flow !== null && !none && (
         <NewConversation flowId={flow.id} />
       )}
       {conversation !== null && (
@@ -155,10 +156,12 @@ export function FlowEditContainer({
   const { flow, loading, failed } = useFlow(flowId);
   const conversationId = useShownConversationId();
   const shown = useShownFlowConversation();
+  const agentName = useConversationAgentName(shown);
+  const editWithAgent = agentName === null ? "Edit" : `Edit with ${agentName}`;
   const name = flow?.name ?? shown?.flowName ?? null;
   return (
     <main
-      aria-label={EDIT_WITH_CLAUDE}
+      aria-label={editWithAgent}
       className="@container flex h-full min-h-0 min-w-0 flex-1 bg-background"
     >
       <HeaderPortal slot="title">
@@ -168,7 +171,7 @@ export function FlowEditContainer({
               ? null
               : { name, flowId: shown?.written === false ? null : flowId }
           }
-          here={EDIT_WITH_CLAUDE}
+          here={editWithAgent}
         />
       </HeaderPortal>
       <EditActions flow={flow} />

@@ -1,8 +1,12 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { CodexTokenSourceAdapter } from "@repo/core/modules/cost/adapters/token-source/codex-token-source.adapter";
-import type { ReplyTokens } from "@repo/core/modules/cost/domain/token-reading/token-reading.types";
+import type {
+  AgentTokenSource,
+  ReplyTokens,
+} from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import { CodexTokenSourceAdapter } from "@repo/core/modules/codex/adapters/token-source/codex-token-source.adapter";
+import { CODEX_TOKEN_SOURCE } from "@repo/core/modules/codex/adapters/token-source/codex-token-source.port";
 
 const TIER_OF_SPEED: Readonly<Record<string, string | null>> = {
   standard: null,
@@ -18,13 +22,15 @@ interface RolloutPlaceInput {
   day?: string;
 }
 
-export function codexTokenSource(
-  env: Record<string, string>,
-): CodexTokenSourceAdapter {
-  return new CodexTokenSourceAdapter({
-    whenUsable: () => Promise.resolve(),
-    agentEnvironment: (extra) => ({ ...env, ...extra }),
-  });
+export function codexTokenSource(): CodexTokenSourceAdapter {
+  return new CodexTokenSourceAdapter();
+}
+
+export function readsCodexFrom(source: AgentTokenSource): {
+  provide: symbol;
+  useValue: AgentTokenSource;
+} {
+  return { provide: CODEX_TOKEN_SOURCE, useValue: source };
 }
 
 export function codexRolloutIn(
@@ -67,14 +73,14 @@ export function codexMetaLine(given: Record<string, unknown> = {}): string {
   });
 }
 
-export function codexInstructionLine(sessionId: string): string {
+export function codexInstructionLine(sessionId: string, speed = ""): string {
   return codexLine("response_item", {
     type: "message",
     role: "developer",
     content: [
       {
         type: "input_text",
-        text: `Work in this worktree.\n\nVerdikt session: ${sessionId}\n\nMore.`,
+        text: `Work in this worktree.\n\n${speed}\n\nVerdikt session: ${sessionId}\n\nMore.`,
       },
     ],
   });

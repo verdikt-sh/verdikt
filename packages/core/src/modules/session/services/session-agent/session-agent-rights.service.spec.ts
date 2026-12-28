@@ -1,14 +1,13 @@
 import { ofType } from "@nestjs/cqrs";
+import type { AgentPermissionMode } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import { AGENT_DESCRIPTIONS } from "@repo/core/modules/agent-provider/agent-provider.service";
 import type { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { CreateSessionCommand } from "@repo/core/modules/session/commands/create-session/create-session.command";
-import {
-  AGENT_NAMES,
-  AGENTS,
-} from "@repo/core/modules/session/domain/session/agent.catalog";
 import { FrictionReportedEvent } from "@repo/core/modules/session/domain/session/friction-reported.event";
 import { SessionAgentService } from "@repo/core/modules/session/services/session-agent/session-agent.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { startingSession } from "@repo/core/test-utils/agent-start-testing";
 import {
   bootTaskCreation,
   type TaskCreationBed,
@@ -30,6 +29,7 @@ describe("SessionAgentService, who an agent is", () => {
         id: SESSION,
         taskId: TASK,
         prompt: "Write the tests",
+        agent: null,
         model: "opus",
         effort: "high",
         permissionMode: "accept-edits",
@@ -42,20 +42,45 @@ describe("SessionAgentService, who an agent is", () => {
     await bed.module.close();
   });
 
-  it.each(AGENT_NAMES)("takes the label of %s from its adapter", (agent) => {
-    expect(bed.module.get(SessionAgentService).labelOf(agent)).toBe(
-      AGENTS[agent].label,
-    );
-  });
+  it.each(AGENT_DESCRIPTIONS)(
+    "takes the label of $id from its description",
+    ({ id, shortLabel }) => {
+      expect(bed.module.get(SessionAgentService).labelOf(id)).toBe(shortLabel);
+    },
+  );
 
-  it("confines a Codex session to its sandbox, unless it has full access", () => {
-    const agents = bed.module.get(SessionAgentService);
-    expect(agents.confinesOf("codex", "own")).toEqual({
-      permissionMode: "auto",
-    });
-    expect(agents.confinesOf("codex", "full-access")).toBeNull();
-    expect(agents.confinesOf("claude", "ask")).toBeNull();
-  });
+  it.each<{
+    agent: string;
+    permissionMode: AgentPermissionMode;
+    confined: AgentPermissionMode | null;
+  }>([
+    { agent: "codex", permissionMode: "own", confined: "auto" },
+    { agent: "codex", permissionMode: "full-access", confined: null },
+    { agent: "claude", permissionMode: "ask", confined: null },
+  ])(
+    "confines a $agent step in the mode $permissionMode to $confined",
+    ({ agent, permissionMode, confined }) => {
+      const step = startingSession(new Date(), { permissionMode });
+      step.prepareStep(
+        {
+          seq: 1,
+          title: null,
+          prompt: "/review",
+          model: "default",
+          effort: "high",
+          instruction: null,
+          conversation: { kind: "new" },
+          environment: {},
+          agent,
+        },
+        new Date(),
+      );
+
+      expect(bed.module.get(SessionAgentService).confinesOf(step)).toEqual(
+        confined === null ? null : { permissionMode: confined },
+      );
+    },
+  );
 
   it("holds the narrower of the mode it started with and the one it reports", async () => {
     await sessions.startOf(SESSION);
@@ -121,6 +146,8 @@ describe("SessionAgentService, who an agent is", () => {
         sessionId: SESSION,
         sentence: "slow",
         model: "opus",
+        agent: "claude",
+        agentVersion: null,
       }),
     ]);
   });

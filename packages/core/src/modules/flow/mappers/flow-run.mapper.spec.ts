@@ -173,6 +173,14 @@ describe("FlowRunMapper", () => {
     new FlowReferenceDomainService(),
   );
 
+  it("reads as high an effort a newer version wrote", () => {
+    const run = mapper.toDomain(
+      storedWith(savedWith([{ ...BUILD, effort: "boundless" }])),
+    );
+
+    expect(run.snapshot.steps).toEqual([{ ...BUILD, effort: "high" }]);
+  });
+
   it("names the same run statuses and flow levels as the columns the database checks", () => {
     expect(RUN_STATUSES).toEqual(STORED_RUN_STATUSES);
     expect(FLOW_LEVELS).toEqual(FLOW_RUN_LEVELS);
@@ -197,7 +205,6 @@ describe("FlowRunMapper", () => {
           new StepIdDomainService(),
           new VariantStepDomainService(),
           new FlowJoinDomainService(),
-          new StepAgentDomainService(),
           new SubFlowDomainService(new FlowReferenceDomainService()),
           new FrozenStepDomainService(),
           new WorkflowStepDomainService(
@@ -718,6 +725,7 @@ describe("FlowRunMapper", () => {
           },
         ],
         launch: {
+          agent: null,
           permissionMode: "accept-edits",
           fastMode: true,
           model: null,

@@ -20,6 +20,17 @@ export function spaceIdOf(space: Space): string {
   return space ?? PERSONAL_SPACE_ID;
 }
 
+export function accountsOfAgent(
+  { accounts, spaces, ...overview }: AgentAccountOverview,
+  agent: string,
+): AgentAccountOverview {
+  return {
+    ...overview,
+    accounts: accounts.filter(({ provider }) => provider === agent),
+    spaces: spaces.filter(({ provider }) => provider === agent),
+  };
+}
+
 export function listedAccounts({
   accounts,
 }: AgentAccountOverview): AgentAccount[] {
@@ -30,6 +41,18 @@ export function hasSeveralAccounts(
   overview: AgentAccountOverview | null,
 ): overview is AgentAccountOverview {
   return overview !== null && listedAccounts(overview).length > 1;
+}
+
+export function severalAccountsByAgent(
+  overview: AgentAccountOverview | null,
+): AgentAccountOverview[] {
+  if (overview === null) {
+    return [];
+  }
+  const agents = new Set(overview.accounts.map(({ provider }) => provider));
+  return [...agents]
+    .map((agent) => accountsOfAgent(overview, agent))
+    .filter(hasSeveralAccounts);
 }
 
 export function accountById(
@@ -97,10 +120,13 @@ export function signInFailureText({
   return messageOf(code, { email: email ?? unnamed }).text;
 }
 
-export function accountTextOf(
-  overview: AgentAccountOverview,
+export function accountsTextOf(
+  overview: AgentAccountOverview | null,
   space: Space,
-): string {
-  const account = accountOfSpace(overview, space);
-  return account === null ? NO_ACCOUNT_YET : accountName(account);
+): string | null {
+  const names = severalAccountsByAgent(overview).map((ofAgent) => {
+    const account = accountOfSpace(ofAgent, space);
+    return account === null ? NO_ACCOUNT_YET : accountName(account);
+  });
+  return names.length === 0 ? null : [...new Set(names)].join(" · ");
 }

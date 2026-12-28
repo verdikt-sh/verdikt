@@ -32,6 +32,7 @@ const NOTHING: PreparedStart = {
   permissionMode: null,
   refused: null,
   missing: [],
+  missingAgents: [],
   secrets: [],
   signIns: [],
   questions: [],

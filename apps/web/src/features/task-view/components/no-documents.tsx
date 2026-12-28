@@ -9,7 +9,7 @@ export function NoDocuments() {
       />
       <p className="mt-2 text-item-title">No documents yet</p>
       <p className="mt-1 text-row-muted">
-        Claude writes its plans and reviews to{" "}
+        Your agents write their plans and reviews to{" "}
         <code className="font-mono text-command">.verdikt/tasks/</code>. They
         show up here.
       </p>

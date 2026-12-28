@@ -4,12 +4,17 @@ import { expect, it } from "vitest";
 import {
   account,
   HOME_ACCOUNT,
+  CODEX_HOME_ACCOUNT,
+  CODEX_WORK_ACCOUNT,
   overviewOf,
+  withCodex,
   WORK_ACCOUNT,
 } from "~/__tests__/agent-accounts";
 import { NORTHWIND_ID } from "~/__tests__/server-state";
 import {
   accountName,
+  accountsOfAgent,
+  accountsTextOf,
   accountOfSpace,
   hasAccountToChoose,
   hasSeveralAccounts,
@@ -101,4 +106,48 @@ it("counts the sessions running on an account, not those that wait for it", () =
   });
 
   expect(runningOn(overview, WORK_ACCOUNT.id)).toBe(1);
+});
+
+it("keeps the accounts and the spaces of one agent", () => {
+  const theirs = account({ id: "theirs", provider: "codex" });
+  const overview = overviewOf({ accounts: [HOME_ACCOUNT, theirs] });
+
+  expect(accountsOfAgent(overview, "codex")).toMatchObject({
+    accounts: [theirs],
+    spaces: [],
+  });
+  expect(accountsOfAgent(overview, "claude")).toMatchObject({
+    accounts: [HOME_ACCOUNT],
+    spaces: overview.spaces,
+  });
+});
+
+it("names the accounts of a space once each, of the agents that have several", () => {
+  const spaces = { personal: HOME_ACCOUNT.id, [NORTHWIND_ID]: WORK_ACCOUNT.id };
+  const single = { ...overviewOf({ accounts: [HOME_ACCOUNT] }) };
+
+  expect(accountsTextOf(null, null)).toBeNull();
+  expect(
+    accountsTextOf(withCodex(single, { accounts: [CODEX_HOME_ACCOUNT] }), null),
+  ).toBeNull();
+  expect(
+    accountsTextOf(
+      withCodex(overviewOf({ spaces }), {
+        spaces: { [NORTHWIND_ID]: CODEX_WORK_ACCOUNT.id },
+      }),
+      NORTHWIND_ID,
+    ),
+  ).toBe("robin@acme.example.com · robin@codex.example.com");
+  expect(
+    accountsTextOf(
+      withCodex(overviewOf({ spaces }), {
+        spaces: { [NORTHWIND_ID]: CODEX_WORK_ACCOUNT.id },
+        accounts: [
+          CODEX_HOME_ACCOUNT,
+          { ...CODEX_WORK_ACCOUNT, email: WORK_ACCOUNT.email },
+        ],
+      }),
+      NORTHWIND_ID,
+    ),
+  ).toBe("robin@acme.example.com");
 });

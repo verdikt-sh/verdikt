@@ -16,12 +16,12 @@ import {
 } from "@tanstack/react-query";
 
 import { endWaking, startWaking } from "~/hooks/use-session-waking";
+import { agentModelsQuery } from "~/lib/agent-queries";
 import { invalidateArchived } from "~/lib/archived-queries";
 import { orpc } from "~/lib/host";
 import {
   archivedQuery,
   cancelRestoreReads,
-  claudeModelsQuery,
   taskListQuery,
 } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
@@ -109,8 +109,13 @@ function reverted(
     : withSession;
 }
 
-function readHooksAgain(queryClient: QueryClient): void {
-  const models = claudeModelsQuery();
+function readHooksAgain(queryClient: QueryClient, turn: SessionTurn): void {
+  const list = queryClient.getQueryData(taskListQuery().queryKey);
+  const session = list === undefined ? undefined : sessionOf(list, turn);
+  if (session === undefined) {
+    return;
+  }
+  const models = agentModelsQuery(session.agent);
   if (queryClient.getQueryData(models.queryKey)?.hooksOff === true) {
     void queryClient.query({ ...models, staleTime: 0 }).catch(() => null);
   }
@@ -146,7 +151,7 @@ export function useTurnSession() {
         endWaking(turn.sessionId);
         throw error;
       }
-      readHooksAgain(queryClient);
+      readHooksAgain(queryClient, turn);
       return null;
     },
   });

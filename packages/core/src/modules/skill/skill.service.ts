@@ -2,6 +2,10 @@ import { join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  AgentProviderService,
+  PROJECT_SKILLS_FOLDER,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
+import {
   RepoService,
   type StartRefAsk,
 } from "@repo/core/modules/repo/repo.service";
@@ -29,13 +33,13 @@ import type {
   SkillLevel,
   ListedSkillLevel,
 } from "@repo/core/modules/skill/domain/skill/skill.types";
+import { AgentSkillService } from "@repo/core/modules/skill/services/agent-skill/agent-skill.service";
 import { KeptSkillService } from "@repo/core/modules/skill/services/kept-skill/kept-skill.service";
 import {
   type ChangedSkillsInput,
   SkillChangeService,
 } from "@repo/core/modules/skill/services/skill-change/skill-change.service";
 import {
-  PROJECT_SKILLS,
   type ProjectSkillsInput,
   SKILL_FILE,
   SkillFilesService,
@@ -65,6 +69,18 @@ export { SKILL_LEVELS } from "@repo/core/modules/skill/domain/skill/skill.types"
 
 const NAMESPACE_SEPARATOR = ":";
 
+export interface OfferedSkillsAsk {
+  agent: string | null;
+  repoId: string;
+  start: StartRefAsk;
+}
+
+const NO_SKILL: OfferedSkills = {
+  skills: [],
+  outranked: [],
+  folders: { project: [], personal: [] },
+};
+
 export interface SkillPlace {
   path: string;
   repoId: string;
@@ -83,6 +99,8 @@ export class SkillService {
     private readonly levels: SkillLevelDomainService,
     @Inject(CLAUDE_PLUGINS_PORT)
     private readonly claudePlugins: ClaudePluginsPort,
+    private readonly agents: AgentProviderService,
+    private readonly agentSkills: AgentSkillService,
   ) {}
 
   public async levelOf(
@@ -107,20 +125,47 @@ export class SkillService {
     });
   }
 
+  public async offeredBy({
+    agent,
+    repoId,
+    start,
+  }: OfferedSkillsAsk): Promise<OfferedSkills> {
+    if (agent === null) {
+      return this.list(repoId, start);
+    }
+    const source = this.agents.get(agent).sessions?.skills?.source ?? null;
+    if (source === null) {
+      return NO_SKILL;
+    }
+    if (source.from === "folders") {
+      return this.list(repoId, start);
+    }
+    const { root } = await this.repos.get(repoId);
+    return this.agentSkills.offered((folder) => source.list(folder), {
+      root,
+      start,
+    });
+  }
+
   public async list(
     repoId: string,
     start: StartRefAsk = { startRef: null, taskId: null },
   ): Promise<OfferedSkills> {
     const { root } = await this.repos.get(repoId);
     const ref = await this.repos.startRefOf({ root }, start);
-    const [project, personal] = await Promise.all([
+    const [project, personal, personalFolder] = await Promise.all([
       this.files.projectAtStart({ root, ref }),
       this.files.personal(),
+      this.files.personalFolder(),
     ]);
     const sources = { project, personal };
     return {
       skills: this.catalog.listed(sources),
       outranked: this.catalog.outranked(sources),
+      folders: {
+        project: [PROJECT_SKILLS_FOLDER],
+        personal: [this.files.personalPlace(personalFolder)],
+      },
     };
   }
 
@@ -139,7 +184,7 @@ export class SkillService {
     workTree: string | null,
   ): Promise<string | null> {
     const roots: Record<ListedSkillLevel, string | null> = {
-      project: workTree === null ? null : join(workTree, PROJECT_SKILLS),
+      project: workTree === null ? null : join(workTree, PROJECT_SKILLS_FOLDER),
       personal: await this.files.personalFolder(),
     };
     const filesAt = async (root: string | null): Promise<SkillFile[]> =>

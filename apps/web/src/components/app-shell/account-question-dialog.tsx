@@ -10,11 +10,12 @@ import {
   RadioGroupItem,
   RadioGroupMark,
 } from "~/components/ui/radio-group";
-import { NEW_ACCOUNT } from "~/hooks/use-account-sign-ins";
+import { newAccountKeyOf } from "~/hooks/use-account-sign-ins";
 import { useSignInAccount } from "~/hooks/use-sign-in-account";
 import { accountName, listedAccounts, planOf } from "~/lib/agent-accounts";
 
 type AccountQuestionDialogProps = {
+  agent: { id: string; name: string };
   overview: AgentAccountOverview;
   space: string;
   confirmLabel: string;
@@ -25,6 +26,7 @@ type AccountQuestionDialogProps = {
 };
 
 export function AccountQuestionDialog({
+  agent,
   overview,
   space,
   confirmLabel,
@@ -37,7 +39,7 @@ export function AccountQuestionDialog({
   const first = useRef<HTMLButtonElement>(null);
   const id = useId();
   const { signIn: adding, ...addition } = useSignInAccount(
-    NEW_ACCOUNT,
+    { key: newAccountKeyOf(agent.id), agent: agent.id },
     setPicked,
   );
   const accounts = listedAccounts(overview);
@@ -50,7 +52,7 @@ export function AccountQuestionDialog({
   };
   return (
     <ConfirmDialog
-      title={`Which Claude account for ${space}?`}
+      title={`Which ${agent.name} account for ${space}?`}
       description={`Every session in ${space} starts with it. You can change it in Settings.`}
       confirmLabel={confirmLabel}
       variant="default"
@@ -70,7 +72,7 @@ export function AccountQuestionDialog({
     >
       <RadioGroup
         layout="list"
-        aria-label="Claude account"
+        aria-label={`${agent.name} account`}
         value={picked ?? ""}
         onValueChange={setPicked}
       >

@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 
-import { useClaudeCode } from "~/api/claude-code.queries";
+import { useAgentLookups } from "~/api/agent.queries";
 import { useSetPreference } from "~/api/preference.mutations";
 import { BannerSlot } from "~/components/app-shell/banner-slot";
 import { PageHeader } from "~/components/app-shell/page";
@@ -13,7 +13,7 @@ import { notify } from "~/lib/notify";
 
 export function FirstLaunchContainer() {
   const navigate = useNavigate();
-  const claudeCode = useClaudeCode({ checkOnMount: true });
+  const agents = useAgentLookups({ checkOnMount: true });
   const setPreference = useSetPreference();
 
   const enter = (): void => {
@@ -22,10 +22,13 @@ export function FirstLaunchContainer() {
     );
   };
 
-  useConfirm(() => {
-    enter();
-    void navigate({ to: "/" });
-  }, claudeCode.lookup.status === "found");
+  useConfirm(
+    () => {
+      enter();
+      void navigate({ to: "/" });
+    },
+    agents.some(({ lookup }) => lookup.status === "found"),
+  );
 
   return (
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background">
@@ -40,11 +43,15 @@ export function FirstLaunchContainer() {
             <PageHeader
               scale="welcome"
               title="Welcome to Verdikt"
-              description="Verdikt runs Claude Code on this device, one worktree per task. No account needed to start."
+              description="Verdikt runs your coding agents on this device, one worktree per task. No account needed to start."
             />
             <FirstLaunchCard
-              lookup={claudeCode.lookup}
-              onCheckAgain={claudeCode.checkAgain}
+              agents={agents}
+              onCheckAgain={() => {
+                for (const { checkAgain } of agents) {
+                  checkAgain();
+                }
+              }}
               onCopied={() => {
                 notify("INSTALL_COMMAND.COPIED");
               }}

@@ -100,7 +100,7 @@ function linesOf(versions: DiagnosticsVersions): string[] {
     `Verdikt: ${versions.app} (${versions.channel})`,
     `Operating system: ${versions.os}`,
     `Machine: ${versions.machine}`,
-    `Claude Code: ${versions.claudeCode}`,
+    ...versions.agents.map(({ label, version }) => `${label}: ${version}`),
     `Server: ${versions.server}`,
   ];
 }

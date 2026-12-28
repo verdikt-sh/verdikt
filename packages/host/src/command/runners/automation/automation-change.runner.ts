@@ -109,6 +109,7 @@ export class AutomationChangeRunner implements CommandRunner<"automation change"
       repo,
       launchText,
       inputs,
+      agent: detail.agent,
     });
     const secrets = await secretInputsOf(at, { repo, flowName: flow.name });
     const input = {

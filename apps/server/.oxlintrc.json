@@ -33,6 +33,7 @@
     }
   },
   "rules": {
+    "verdikt-core/agent-stays-in-its-folder": "error",
     "verdikt-core/imports-only-public-api": "error",
     "verdikt-persistence/handler-writes-one-repository": "error",
     "verdikt-persistence/no-raw-json-in-persistence": "error",

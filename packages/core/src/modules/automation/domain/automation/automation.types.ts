@@ -1,4 +1,8 @@
 import type { ScheduleProblem } from "@repo/core/modules/automation/domain/automation/schedule.types";
+import type {
+  SessionEffort,
+  SessionPermissionMode,
+} from "@repo/core/modules/session/domain/session/session.types";
 
 export type AutomationFlowLevel = "project" | "personal";
 
@@ -23,6 +27,14 @@ export interface AutomationInputs {
   secrets: readonly string[];
 }
 
+export interface AutomationAgent {
+  id: string;
+  model: string;
+  effort: SessionEffort;
+  permissionMode: SessionPermissionMode;
+  fastMode: boolean;
+}
+
 export interface AutomationCopy extends AutomationOwner {
   id: string;
   name: string;
@@ -30,6 +42,7 @@ export interface AutomationCopy extends AutomationOwner {
   repo: Omit<AutomationRepo, "id">;
   launchText: string | null;
   inputs: AutomationInputs;
+  agent: AutomationAgent | null;
   cron: string;
   enabled: boolean;
   deviceId: string | null;
@@ -72,6 +85,7 @@ export interface AutomationDraft {
   repo: AutomationRepo;
   launchText: string | null;
   inputs: AutomationInputs;
+  agent: AutomationAgent | null;
   cron: string;
 }
 

@@ -2,7 +2,7 @@ import type { Session, Task } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useEffect } from "react";
 
-import { useAgentLaunchBlock } from "~/api/claude-code.queries";
+import { useAgentLabel, useAgentLaunchBlock } from "~/api/agent.queries";
 import { useTurnSession } from "~/api/session.mutations";
 import { useTaskList } from "~/api/task.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -12,7 +12,7 @@ import { Stage } from "~/components/ui/stage";
 import { SessionTerminalContainer } from "~/features/terminal/session-terminal.container";
 import { useSessionsFailed } from "~/hooks/use-session-statuses";
 import { useWakeAsked, type WakeAnswer } from "~/hooks/use-wake-asked";
-import { MESSAGES } from "~/lib/messages";
+import { MESSAGES, messageOf } from "~/lib/messages";
 import { awaitTerminalOf } from "~/lib/terminal-focus";
 
 const RESUME = "Resume the conversation";
@@ -38,8 +38,9 @@ function answerOf(facts: {
 
 function Conversation({ task, session }: { task: Task; session: Session }) {
   const turn = useTurnSession();
-  const blocked = useAgentLaunchBlock();
+  const blocked = useAgentLaunchBlock(session.agent);
   const failed = useSessionsFailed([session]);
+  const agent = useAgentLabel(session.agent);
   const off = session.state === "off";
   const resume = (): void => {
     turn.mutate({ taskId: task.id, sessionId: session.id, state: "on" });
@@ -57,7 +58,7 @@ function Conversation({ task, session }: { task: Task; session: Session }) {
     off && turn.isError
       ? MESSAGES[exceptionCodeOf(turn.error) ?? "SESSION.NOT_RESUMED"].text
       : failed
-        ? MESSAGES["SESSION.FAILED"].text
+        ? messageOf("SESSION.FAILED", { agent }).text
         : null;
   return (
     <section aria-label="Conversation" className="flex min-h-0 flex-1 flex-col">

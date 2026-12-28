@@ -1,3 +1,4 @@
+import { AGENT_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/agent-log-messages.catalog";
 import { COMMAND_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/command-log-messages.catalog";
 import { FLOW_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/flow-log-messages.catalog";
 import { LOG_DETAILS } from "@repo/core/modules/problem-report/domain/diagnostics/log-details.catalog";
@@ -75,6 +76,7 @@ export function serviceOf(text: string): string {
 
 export function messageOf(text: string): string {
   return LOG_MESSAGES.has(text) ||
+    AGENT_LOG_MESSAGES.has(text) ||
     COMMAND_LOG_MESSAGES.has(text) ||
     FLOW_LOG_MESSAGES.has(text)
     ? text

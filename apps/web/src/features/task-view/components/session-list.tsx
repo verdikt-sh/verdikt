@@ -2,6 +2,8 @@ import type { Amount, Session, TaskCost, TaskRun } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import { Plus, Workflow } from "lucide-react";
 
+import { useAgentMark } from "~/api/agent.queries";
+import { AgentMark } from "~/components/agent-mark";
 import { PageSection } from "~/components/app-shell/page";
 import { RowAmount } from "~/components/row-amount";
 import { StatusGlyph } from "~/components/status-glyph";
@@ -126,6 +128,7 @@ function SessionLine({
   now: Date;
 }) {
   const status = useSessionStatus(session);
+  const mark = useAgentMark(session.agent);
   return (
     <Link
       to="/tasks/$taskId/sessions/$sessionId"
@@ -150,6 +153,7 @@ function SessionLine({
       <span className="min-w-0 flex-1 truncate group-data-off/session:text-muted-foreground">
         {session.title}
       </span>
+      <AgentMark mark={mark} name="shown" className="text-detail-muted" />
       <RowAmount amount={amount} />
       <span className="min-w-7 shrink-0 text-right text-detail-muted tabular-nums">
         <span className="sr-only">Last activity </span>

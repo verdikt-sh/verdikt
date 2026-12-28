@@ -9,7 +9,8 @@ export interface SessionFriction {
   taskId: string;
   sessionId: string;
   model: string | null;
-  claudeCodeVersion: string | null;
+  agent: string;
+  agentVersion: string | null;
   text: string;
 }
 

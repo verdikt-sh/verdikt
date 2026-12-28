@@ -1,6 +1,6 @@
 # Flows
 
-A flow plays its steps in one task, one after another unless a step says [where it goes](#where-a-step-goes). Most steps call a skill, which Claude or [another agent](#the-agent-of-a-step) runs in a session of its own. The others are:
+A flow plays its steps in one task, one after another unless a step says [where it goes](#where-a-step-goes). Most steps call a skill, which [an agent](#the-agent-of-a-step) runs in a session of its own. The others are:
 
 - [`run:`](#a-script-step), which runs a script of the repo;
 - [`tool:`](#a-tool-step), which runs a tool of `.verdikt/tools`;
@@ -20,13 +20,13 @@ A flow is one YAML file, ending in `.yaml` or `.yml`; its file name is its name,
 | Project  | `<repo>/.verdikt/flows/<name>.yaml` | everyone who clones the repo |
 | Personal | `~/.verdikt/flows/<name>.yaml`      | only you, in every repo      |
 
-Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow cannot start until you remove one. A personal flow wins over a project flow of the same name. Verdikt never writes a flow's text itself: change one [with Claude](#write-or-change-a-flow-with-claude) or in its file, and share it through a pull request.
+Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow cannot start until you remove one. A personal flow wins over a project flow of the same name. Verdikt never writes a flow's text itself: change one [with an agent](#write-or-change-a-flow-with-an-agent) or in its file, and share it through a pull request.
 
-### Write or change a flow with Claude
+### Write or change a flow with an agent
 
-**New flow**, on the Flows page, starts a flow from nothing. Choose where it is saved: **A repository** (its `.verdikt/flows/`, and which repository when you have several) or **Personal** (your `~/.verdikt/flows/`, offered in all your repositories, with no repository needed). Give it a name, start it empty or, when that place has flows, from a copy of one, and say what it should do. **Ask Claude** opens the flow's **Edit with Claude** page. **Or write it yourself**: **Open an empty file** creates the empty file and opens it in your editor.
+**New flow**, on the Flows page, starts a flow from nothing. Choose where it is saved: **A repository** (its `.verdikt/flows/`, and which repository when you have several) or **Personal** (your `~/.verdikt/flows/`, offered in all your repositories, with no repository needed). Give it a name, start it empty or, when that place has flows, from a copy of one, and say what it should do. **Ask Claude**, or the name of the agent that writes it, opens the page where that agent edits the flow. **Or write it yourself**: **Open an empty file** creates the empty file and opens it in your editor.
 
-**Edit with Claude**, on the page of a project or a personal flow, asks what should change. The page then keeps the conversation with Claude on the left, its questions and permission requests included, and the graph of the flow on the right, with the steps added, changed and removed since your request. Claude works in your checkout, on the branch it is on, or in `~/.verdikt` for a personal flow, and checks its file with `"$VERDIKT_COMMAND" flow check <name>` until it passes. Nothing is pushed. When Verdikt cannot read a flow, its page shows the line at fault with **Fix with Claude**.
+**Edit with Claude**, on the page of a project or a personal flow, asks what should change. The button names the agent that does it: the one chosen in New task when it can run the `verdikt` command in its session, or else the first one found that can. Claude, Codex and Grok can. When several can, a menu beside the button picks another; when none can, no button is shown and you write the file yourself. The page then keeps the conversation with the agent on the left, its questions and permission requests included, and the graph of the flow on the right, with the steps added, changed and removed since your request. The agent works in your checkout, on the branch it is on, or in `~/.verdikt` for a personal flow, and checks its file with `"$VERDIKT_COMMAND" flow check <name>` until it passes. Nothing is pushed. When Verdikt cannot read a flow, its page shows the line at fault with **Fix with Claude**.
 
 Each request opens a conversation of its own, listed under **Flow conversations** at the bottom of the sidebar, never among your tasks. Archive one when you are done with it, and bring it back from **Archived**. A flow conversation never goes to your organisation's server.
 
@@ -76,7 +76,7 @@ steps:
   - skill: implement
     id: build # names the step; without it, the step is named after its skill
     then: goes-on # goes on by itself once the step is done
-    effort: high # low, medium, high, xhigh or max
+    effort: high # low, medium, high, xhigh, max, or another level the model has
 
   - skill: code-review
     args: focus on $ARGUMENTS # the step's own text; $ARGUMENTS stands for the flow's text
@@ -84,7 +84,7 @@ steps:
 
 A `skill:` step names a skill the repo offers: a project skill, or one of yours. A flow whose step names a missing skill stays listed in the Flows tab with its problem, and cannot start.
 
-The skill that runs is the one the flow's page shows: the repo's for a project flow, even when you have a personal skill of the same name, and yours first for a personal flow. Verdikt keeps the whole folder of each skill as the flow starts, so an edit made during the run changes none of its steps. Claude's terminal shows such a skill as `/verdikt-flow:<skill>`.
+The skill that runs is the one the flow's page shows: the repo's for a project flow, even when you have a personal skill of the same name, and yours first for a personal flow. Verdikt keeps the whole folder of each skill as the flow starts, so an edit made during the run changes none of its steps. Claude Code shows such a skill in its terminal as `/verdikt-flow:<skill>`.
 
 ### A skill picked at launch
 
@@ -120,26 +120,40 @@ A skill step starts with `/<skill>` followed by its text:
 
 ## The agent of a step
 
-A task's agent is Claude: every step runs with it, unless the step names another one with `agent:`.
+A step with no `agent:` runs with your default agent. `agent:` names one for the step.
 
 ```yaml
 steps:
   - skill: plan
   - skill: implement
-    agent: codex # runs this step with Codex
-  - skill: code-review # back to the task's agent, Claude
+    agent: codex # runs this step with Codex; grok runs it with Grok
+  - skill: code-review # no agent: the default one again
 ```
 
-`agent:` takes `claude` or `codex`. A step that names another agent is checked when the flow is read: it stays listed with its problem, and cannot start, when
+The default agent is the one of your device: Claude Code when it is installed, or else the first agent Verdikt finds. With several agents installed, **Settings > Agents** offers **Default agent** to pick another one. The agent chosen in New task or New session changes nothing here: that choice is for a prompt that starts no flow. An [automation](#run-a-flow-on-a-schedule-automations) can give these steps an agent of its own. A run keeps the agents it started with, even when you change the default one while it plays.
 
-- the agent is unknown, ``Unknown agent `codx`. Did you mean `codex`? Agents: claude, codex.``;
+The same flow can then play with another agent on another device. Name the agent when the step needs that one: a named agent that is not installed is asked for before the start, and never replaced.
+
+A `model:` belongs to one agent. When a flow asks for `opus` and Codex plays its steps, they run with your default model for Codex, and New task says so before you launch. The flow's page shows the model that will run. An `effort:` the model does not have becomes the nearest one it has.
+
+`agent:` takes `claude`, `codex` or `grok`. A step that names another agent is checked when the flow is read: it stays listed with its problem, and cannot start, when
+
+- the agent is unknown, ``Unknown agent `codx`. Did you mean `codex`? Agents: claude, codex, grok.``;
 - it is a script step, which has no agent;
-- it gives that agent an MCP server it cannot use yet, `Step 2 gives Codex the MCP server sentry, but Codex can't use MCP servers yet; only Claude does.`;
-- it says `session: reuse` or `fork` while that agent cannot go on from a conversation yet, or after a step that runs with another agent.
+- it says `session: reuse` or `fork` after a step that runs with another agent.
 
-Codex can do none of this yet: it takes no MCP server and goes on from no conversation. A step with another agent takes its own `model:`, or that agent's default model, never the flow's nor the New task bar's. Its agent's command is required like a command of `requires:`: the question at Start names it when it is missing.
+What a step can ask of each agent:
 
-A variant names its own agent with an `agent` field on its item, beside `skill`, `model` and `effort`: the same skill can run with Claude and with Codex, and a `choose:` step picks between them. The variant then takes its item's `model`, or its agent's default model. An item's agent is read when the variant starts, not when the flow is: an unknown agent, one that cannot do what the step asks, or one whose command is missing fails that variant.
+|                           | Claude | Codex | Grok                                    |
+| ------------------------- | ------ | ----- | --------------------------------------- |
+| `mcp:`                    | yes    | yes   | yes, once you trusted a folder for it   |
+| `session: reuse` / `fork` | yes    | yes   | in the same folder and the same sandbox |
+| `budget:` in `tokens`     | yes    | yes   | no, `minutes` alone                     |
+| `workflow:`               | yes    | no    | no                                      |
+
+A step that names an agent takes its own `model:`, or the flow's when it is a model of that agent, or else that agent's default model. Its agent's command is required like a command of `requires:`: the question at Start names it when it is missing, with those of the items of a `foreach:` list that is known by then, and the one of a `merge:` step, which resolves its conflicts.
+
+A variant names its own agent with an `agent` field on its item, beside `skill`, `model` and `effort`: the same skill can run with Claude, with Codex and with Grok, and a `choose:` step picks between them. The variant then takes its item's `model`, or its agent's default model. An item's agent is read when the variant starts, not when the flow is: an unknown agent, another one than the step's when the step has `session: reuse` or `fork`, or one whose command is missing fails that variant.
 
 ```yaml
 - skill: implement
@@ -147,9 +161,19 @@ A variant names its own agent with an `agent` field on its item, beside `skill`,
     [{ "label": "claude" }, { "label": "codex", "agent": "codex" }]
 ```
 
-The task view shows the agent of each session step, and the sidebar names it after a step whose agent is not the task's, as `implement · Codex`.
+The task view shows the agent of each session step, and the sidebar shows its icon at the right of the step.
 
-A Codex step runs `codex exec` once, in the step's terminal, with nobody to answer it: it reads the `SKILL.md` of its skill, as it was when the flow started, does the step, and ends with its reply and a value for each output the step declares. Once it exits, the outputs are recorded as if the step had posted them, and the reply ends the step like Claude's: the step goes on when it carries the done marker, and waits otherwise. A Codex step that fails, or whose skill has no `SKILL.md`, waits; retry it to run it again, since it does not start twice.
+A Codex step runs `codex exec` once, in the step's terminal, with nobody to answer it: it reads the `SKILL.md` of its skill, as it was when the flow started, does the step, and ends with its reply and a value for each output the step declares. Once it exits, the outputs are recorded as if the step had posted them, and the reply ends the step as in a session: the step goes on when it carries the done marker, and waits otherwise. A Codex step that fails, or whose skill has no `SKILL.md`, waits; retry it to run it again, since it does not start twice.
+
+A Codex step may use every tool of the servers its `mcp:` names without asking, the ones that write included, since nobody is there to approve them. With `session: reuse` or `fork`, it gets its own sandbox again, whatever the earlier step had, and works in its own folder.
+
+A Grok step runs `grok --single` once, in the same way. Its limits are the sandbox of Grok: it writes in the folder of its step and the temporary folders alone, nothing in a locked task folder, and anywhere with `permissions: full-access`. In a folder you never told Grok to trust, Grok skips the project's own instructions, such as `AGENTS.md`: the step's terminal says so on its first line, and running `grok --trust` once in the main folder of the repository has them read. That also lets Grok load the hooks and the MCP servers of the project there, so do it only for a repository you trust.
+
+Three limits are Grok's own, and Verdikt checks them before the step starts. The step then fails with what to do:
+
+- **MCP servers**: Grok reads them only in a folder you trust. Verdikt writes the ones of a step in `~/.grok/workspaces/verdikt`, and never trusts it for you: the first time, run `cd ~/.grok/workspaces/verdikt && grok --trust` in a terminal, close Grok, then retry the step. A conversation takes servers only when it had some from its start: with `session: reuse` or `fork`, give the step the conversation starts in an `mcp:` too.
+- **The folder and the sandbox of a conversation** never change. A step that plays in another folder, such as an item with a worktree of its own, or in another sandbox, needs `session: new`.
+- **`session: fork`** works only in a repository you trusted with `grok --trust`, since Grok does not say otherwise which conversation the copy is.
 
 ## The conversation of a step
 
@@ -244,7 +268,7 @@ A flow with no `inputs:` still needs the text its steps work on when one of them
 
 ### Skills in a field
 
-In a `prompt` input and in the text of the flow, typing `/` lists the skills to insert: those of the repo at the branch chosen under the form, then your own. The other types and a `secret: true` input have no such list. A skill named in a value is not frozen with the run: the session reads it as it is when the step runs.
+In a `prompt` input and in the text of the flow, typing `/` lists the skills to insert: those of the repo at the branch chosen under the form, then your own. They are the skills of the agent that plays the steps, called its way (`$name` for Codex): the agent of the automation when it has one, else the default agent when it plays a step, else the first agent the flow names. An input of `type: skill` always lists the skills Verdikt can freeze, those of the repo and of Claude Code. The other types and a `secret: true` input have no such list. A skill named in a value is not frozen with the run: the session reads it as it is when the step runs.
 
 ### The title of the task
 
@@ -254,7 +278,7 @@ In a `prompt` input and in the text of the flow, typing `/` lists the skills to 
 title: "Fix #${{ inputs.issue }} on ${{ inputs.base }}"
 ```
 
-Put it in quotes: YAML reads what follows ` #` as a comment, so `title: Fix #${{ inputs.issue }}` without them is just `Fix`. It takes text and `${{ inputs.<name> }}`, nothing else, since the task is titled before any step runs. Any other reference, `$ARGUMENTS`, an input the flow lacks or a secret one keeps the flow listed with its problem, at the line of `title:`. An input with no value is left out, and a title with nothing left in it falls back to the one above. The title is one line, cut at 120 characters; when a task of the sidebar already has it, a number is added, `Fix #482 on main (2)`; archived tasks do not count. Claude is asked for no short title, which would replace it. A flow added to a task that exists, or called by a `flow:` step, leaves the task's title as it is.
+Put it in quotes: YAML reads what follows ` #` as a comment, so `title: Fix #${{ inputs.issue }}` without them is just `Fix`. It takes text and `${{ inputs.<name> }}`, nothing else, since the task is titled before any step runs. Any other reference, `$ARGUMENTS`, an input the flow lacks or a secret one keeps the flow listed with its problem, at the line of `title:`. An input with no value is left out, and a title with nothing left in it falls back to the one above. The title is one line, cut at 120 characters; when a task of the sidebar already has it, a number is added, `Fix #482 on main (2)`; archived tasks do not count. No agent is asked for a short title, which would replace it. A flow added to a task that exists, or called by a `flow:` step, leaves the task's title as it is.
 
 ### What `task.md` tells
 
@@ -368,7 +392,7 @@ pr_url=$(jq -r '.steps["open-pr"].outputs.pr_url')
 echo "Review $pr_url"
 ```
 
-A skill step records its outputs the same way, from its session: Claude is told the command and the outputs its step declares. A later skill step reads them through [references](#references) in its `args`.
+A skill step records its outputs the same way, from its session: the agent is told the command and the outputs its step declares. A later skill step reads them through [references](#references) in its `args`.
 
 A step may declare its outputs with `outputs:`, each with its type, `url`, `text`, `file` or `summary`, `required: true` when the step must record it, and `secret: true` to hide it on screen:
 
@@ -497,7 +521,7 @@ steps:
     tools: [clients, stats] # every tool of clients/, and the tool stats
 ```
 
-The agent of the step is told these names. They are advice: it can still use the other tools of the project. A Codex step is told them only with full access, `permissions: full-access`, since its sandbox lets it run no tool otherwise: check it when a flow gives `tools:` to a Codex step.
+The agent of the step is told these names. They are advice: it can still use the other tools of the project. A Codex step is told them only with full access, `permissions: full-access`, since its sandbox lets it run no tool otherwise: check it when a flow gives `tools:` to a Codex step. A Grok step runs them in its sandbox.
 
 A name that is neither a tool nor a folder of tools keeps the flow listed with its problem, and the question at Start covers the tools named here that are new or changed.
 
@@ -616,15 +640,18 @@ Parts keep every lane: each did a different piece of the work, and a later `merg
 
 The merge step checks each lane with `git merge-tree` against the task and the lanes merged before it, then merges them in the order of the file, with no agent: nothing is rewritten and it costs nothing. The task's branch, `HEAD` and index do not move: the merge lands in the task's worktree as uncommitted changes. The documents each lane wrote come back to the task folder in the same order; when two lanes wrote the same document, the first keeps its name and the next one's goes under `variants/<lane>/`. A lane that failed or was skipped is left out.
 
-When a lane changed the same lines as the task or a lane merged before it, git writes that lane with its conflict markers into the task's worktree, and an agent resolves them in a session of its own, titled `Resolve the conflicts of <lane>`, with the model and effort `resolve:` gives, `sonnet` and `medium` unless the step says otherwise. Each time the agent's reply ends, the step checks the files again: once no marker is left, it goes on with the next lane. When markers are left, or the agent's session stops on an error, the step waits for you: **Resolve in a session** opens that session for you to finish the work and press `Next step`, and **Leave <lane> out** puts the task's files back as they were before that lane and goes on without it. `resolve: always` also has an agent review the whole merge, from the commit the lanes started from to now, even when no lane conflicted.
+When a lane changed the same lines as the task or a lane merged before it, git writes that lane with its conflict markers into the task's worktree, and an agent resolves them in a session of its own, titled `Resolve the conflicts of <lane>`, with the agent, model and effort `resolve:` gives: the default agent and `medium` unless the step says otherwise, with `sonnet` for Claude and the default model of another agent. Each time the agent's reply ends, the step checks the files again: once no marker is left, it goes on with the next lane. When markers are left, or the agent's session stops on an error, the step waits for you: **Resolve in a session** opens that session for you to finish the work and press `Next step`, and **Leave <lane> out** puts the task's files back as they were before that lane and goes on without it. `resolve: always` also has an agent review the whole merge, from the commit the lanes started from to now, even when no lane conflicted.
 
 ```yaml
 - merge: all
   resolve:
-    model: opus # the agent that resolves a conflict; sonnet when not set
+    agent: claude # the agent that resolves a conflict; the default agent when not set
+    model: opus # when not set, sonnet for claude, or the default model of another agent
     effort: high # medium when not set
     always: true # review every merge, clean or not
 ```
+
+`agent:` takes the same names as [on a skill step](#the-agent-of-a-step). Its command is asked for before the flow starts, like that of any step. Codex and Grok run once, with nobody at their terminal: when one leaves markers or stops on an error, **Open its session** replaces **Resolve in a session**, and you finish the work in the files, then press `Next step` there.
 
 Git writes no marker for some conflicts: one lane deletes a file another changes, both change an image, or both rename the same file. No agent decides those, you do. The step waits and says what each side did, such as `docs deleted logo.svg, design changed it`, and you click the version to keep, or **Delete the file**. When the lane also conflicts in a text, the agent resolves the text first; when it does not, no session opens. Once each file has its version, the merge goes on by itself, and the merge step says what was kept. If you change such a file yourself while the step waits, your first click replaces nothing: the step says the file changed and offers to keep it as it is. When git has no two versions to offer, you keep the files as they are, after you put them right by hand if needed, or leave the lane out.
 
@@ -635,7 +662,7 @@ An `own` step must be joined by exactly one later `choose:` or `merge: all` step
 ## How a step ends
 
 - `then: waits`, the default: the session stops after the step's reply, and the next step starts when you click **Next step**.
-- `then: goes-on`: Claude is told to end its last reply of the step with a line holding exactly `<verdikt-step-done/>`, once the skill is done and nothing is left to ask you. The next step starts as soon as a reply ends with that line. If Claude asks you a question instead, the flow waits for your answer, and goes on after the reply that ends the step.
+- `then: goes-on`: the agent is told to end its last reply of the step with a line holding exactly `<verdikt-step-done/>`, once the skill is done and nothing is left to ask you. The next step starts as soon as a reply ends with that line. If the agent asks you a question instead, the flow waits for your answer, and goes on after the reply that ends the step.
 
 Each next skill step starts a new session of the task, with its own model and effort, and a fresh conversation unless its [`session:`](#the-conversation-of-a-step) says otherwise: what a step must know of the earlier ones then comes from the task's documents and the [step outputs](#step-outputs). The page opens the new session, and the session of an ended step links to it. Settings are frozen when the flow starts, so editing the file never changes a run under way.
 
@@ -646,7 +673,7 @@ A step that fails stops the flow: the step shows in red with its log and, in the
 - **Retry** plays the step again, as the same step run and round. A script gets the same `VERDIKT_STEP_RUN_ID`, so it can tell it already ran and avoid acting twice. The earlier attempts stay on the step, each with its log or its conversation, its exit code and its dates: the arrow beside the step's name and the step's panel in the graph list them as runs. Retry, like an answer, an approval or a variant kept, turns on a task that is off.
 - **Skip** ends the step as skipped, with no outputs, and goes on where its `next:` leads. When that depends on the step's answer, Verdikt asks: `Skip step 3. Where does the flow go next?`, with a button for each step `next:` names. A step with no `next:` goes on to the step below it in the file, and skipping the last step ends the run. On a paused run, Skip passes the step and the run stays paused until **Resume**. A later step that reads an output of a skipped step does not start: the task shows `Step 4 needs the outputs of open-pr, which did not run`, with **Skip**.
 
-A step cut by **Turn off**, or found running when Verdikt starts with no process left behind it, did not fail: it reads `Step 2 was stopped`, with **Retry** and **Skip**. A step an agent plays offers **Continue** first: the same conversation goes on where it was cut, while **Retry** starts from scratch in a new one. A step that runs with Codex has no **Continue**. Verdikt starts no script again by itself, except [right after a Keep](#each-variant-from-the-same-start); for a script step the banner adds `This step may already have acted.`, and the step's page keeps the log the script had written.
+A step cut by **Turn off**, or found running when Verdikt starts with no process left behind it, did not fail: it reads `Step 2 was stopped`, with **Retry** and **Skip**. A step an agent plays offers **Continue** first: the same conversation goes on where it was cut, while **Retry** starts from scratch in a new one. Verdikt starts no script again by itself, except [right after a Keep](#each-variant-from-the-same-start); for a script step the banner adds `This step may already have acted.`, and the step's page keeps the log the script had written.
 
 Quitting Verdikt, or closing its window, while an agent works or a script runs, a step's or `launch.sh`, asks first and lists them.
 
@@ -656,7 +683,7 @@ The **…** menu of the flow strip, and of the run in the task view, holds what 
 
 - **Pause flow**: the step under way ends as it would, and the flow holds before the next one, until **Resume** (on the banner, on the run in the task view, or **Resume flow** in the menu of the flow, or of its row in the sidebar). The flow says `Pausing` as long as a step, or a part beside it, still works, then `Paused`; a step that failed, was stopped, asks a question or needs the outputs of a skipped step is shown first. Pausing from a sub-step pauses its sub-flow alone: the run says so in the task view, and so does a banner on the steps of the run, both with **Resume** for the sub-flow.
 - **Restart from step…**: picks a step the run played, and opens the same dialog as **Restart the run from here…** on a node of the graph. That step and every step after it play again, with the flow as it was when the run started, and the steps before it keep their results. The dialog lists what replays and lets you change the input of a skill step. The steps played before stay in their old round. Scripts get a new `VERDIKT_STEP_RUN_ID` and may act again. A restart is not offered while a step runs.
-- **Run again with the modified flow…**, once the run is over: a new run, in the same task, of the flow as the task's worktree holds it now, committed or not. It is greyed, with the reason under it, until this task changes the flow, or a skill, a script or an MCP server it uses, or has another value for [a label the flow sets](#the-labels-of-the-task): a change on the main branch or in your local folder does not count until it is in the task's branch. Two things are read elsewhere: a personal flow in your home, and a flow launched from your local copy in that copy, for what the task did not change. The dialog lists each step: the leading steps that succeeded and did not change are **kept**, with their results, and the rest **runs again** from the first changed step. When an input takes another value from a label of the task, the steps that read it count as changed, every script step among them; when no step says it reads it, all of them run again. Kept steps do not run, notify or call their scripts again. When a step that already ran runs again, the run starts on a branch of its own, `<branch>-run-2`, from the files as they were just before that step, uncommitted ones included, and with the modified flow, its scripts and its skills. The first branch does not move: its commits stay there, and Verdikt keeps the files that were not committed. The documents of the first run are listed as versions of `Run 1`. When steps are only added at the end, the run goes on in the same branch with the current files. `launch.sh` does not run again. It is refused, with the reason, while Claude works in the task or while a merge or a rebase is under way. The dialog names the branch and the files it starts from, and says where the new version is read. A script the flow now runs is put into the worktree when the task lacks it or did not change it; a script you changed in this task keeps your change. One that changed since you trusted it is asked about with its diff before the run starts. The earlier run stays as it was; the sidebar numbers the runs (`run 2`) and folds the kept steps into one line (`3 steps from run 1 · kept`).
+- **Run again with the modified flow…**, once the run is over: a new run, in the same task, of the flow as the task's worktree holds it now, committed or not. It is greyed, with the reason under it, until this task changes the flow, or a skill, a script or an MCP server it uses, or has another value for [a label the flow sets](#the-labels-of-the-task): a change on the main branch or in your local folder does not count until it is in the task's branch. Two things are read elsewhere: a personal flow in your home, and a flow launched from your local copy in that copy, for what the task did not change. The dialog lists each step: the leading steps that succeeded and did not change are **kept**, with their results, and the rest **runs again** from the first changed step. When an input takes another value from a label of the task, the steps that read it count as changed, every script step among them; when no step says it reads it, all of them run again. Kept steps do not run, notify or call their scripts again. When a step that already ran runs again, the run starts on a branch of its own, `<branch>-run-2`, from the files as they were just before that step, uncommitted ones included, and with the modified flow, its scripts and its skills. The first branch does not move: its commits stay there, and Verdikt keeps the files that were not committed. The documents of the first run are listed as versions of `Run 1`. When steps are only added at the end, the run goes on in the same branch with the current files. `launch.sh` does not run again. It is refused, with the reason, while an agent works in the task or while a merge or a rebase is under way. The dialog names the branch and the files it starts from, and says where the new version is read. A script the flow now runs is put into the worktree when the task lacks it or did not change it; a script you changed in this task keeps your change. One that changed since you trusted it is asked about with its diff before the run starts. The earlier run stays as it was; the sidebar numbers the runs (`run 2`) and folds the kept steps into one line (`3 steps from run 1 · kept`).
 - **Run another A/B…**, once the run is over, for a flow whose foreach step goes over a flow input: a new run on the same goal that starts from a step you pick, up to the foreach step, keeping the results of the steps before it. Check the variants to run; an unchecked variant that already ran keeps its result, one that never ran does not run, and **Add a variant** adds one. The dialog warns when the commit or the goal differ from the earlier run.
 - **Stop flow…**: after you confirm, ends the run as canceled: no later step starts and a running script is stopped. A step's session stays open.
 
@@ -805,7 +832,7 @@ steps:
 
 ### A budget for each variant
 
-`budget:` on a variant step gives each variant a limit, in `minutes` from its start, in `tokens` its session spends (input and output, read from its transcript), or both; an item's own `budget` replaces the step's. A `run:` step reads only `minutes`, and so does a variant that runs with Codex, whose tokens Verdikt does not count. A `tool:` step takes no `budget:` of its own, only the `minutes` of an item's, and the time its question waits for your answer does not count, nor does the time the question of a tool waits in a sub-flow the variant plays. A variant still running when Verdikt opens again gets all its minutes again, since Verdikt does not know how long it waited or was closed.
+`budget:` on a variant step gives each variant a limit, in `minutes` from its start, in `tokens` its session spends (input and output, read from its transcript), or both; an item's own `budget` replaces the step's. A `run:` step reads only `minutes`, and so does a variant that runs with Grok, which tells its tokens only once it ended. What a conversation spent before the step went on from it does not count. A `tool:` step takes no `budget:` of its own, only the `minutes` of an item's, and the time its question waits for your answer does not count, nor does the time the question of a tool waits in a sub-flow the variant plays. A variant still running when Verdikt opens again gets all its minutes again, since Verdikt does not know how long it waited or was closed.
 
 ```yaml
 - id: try
@@ -881,7 +908,7 @@ The `.js` is frozen with the run, like the script of a `run:` step, and asked ab
 
 Retry and Restart of a `workflow:` step resume its workflow instead of running it from the start: the new session goes on in the conversation of the step's earlier session, and Claude resumes the workflow run that conversation started, so the agents that already finished keep their results. When that conversation is gone, or the workflow has nothing to resume, the workflow starts afresh. A run again starts it afresh too.
 
-Only Claude runs a workflow. A `workflow:` step on Codex, by its `agent:` or by the task's agent, keeps the flow listed with its problem: `Step 2 runs the workflow ship-deep, but Codex can't run a workflow; only Claude does. Use a sub-flow (flow:), whose steps each pick their agent.` A missing `.js` does too.
+Only Claude runs a workflow. Write `agent: claude` on the step when your default agent may be another one: without it, the start is refused where the default agent runs no workflow. A `workflow:` step whose `agent:` is another one, such as Codex, keeps the flow listed with its problem: `Step 2 runs the workflow ship-deep, but Codex can't run a workflow; only Claude does. Use a sub-flow (flow:), whose steps each pick their agent.` A missing `.js` does too.
 
 ## Answer from elsewhere: `notify:`
 
@@ -940,6 +967,7 @@ An **automation** starts a flow by itself, with inputs you give once. Create one
 - Verdikt must be open for a schedule to start anything. After a sleep, or a time when the app was closed, it starts the latest run it missed, once, and the history says how many others it missed.
 - The hours are those of the time zone your computer is in.
 - An automation reads its flow again at each start. A flow, an input or a repository that is missing or no longer fits pauses it, and its page says what to fix.
+- **Runs with**, shown when this computer has several agents, picks the agent, the model, the effort and the permission mode of the steps that name no `agent:`, and of a `merge:` step that names none. Until you pick one, these steps run with the default agent. A `model:` those steps give is kept when it is one of the agent picked, or else gives way to the model picked here. A step the agent cannot play pauses the automation; an agent this computer lacks holds the run, which names it, and no other agent starts in its place.
 - When a script of the flow changed since you approved it, the run is held until you read the script and approve it.
 - When the previous run is still working, the new one is skipped. A run that waits for you does not hold back the next one.
 - **Run now** starts it at any time, even turned off.

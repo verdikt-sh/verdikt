@@ -108,6 +108,7 @@ describe("the caller of a tool command", { timeout: SLOW_MS }, () => {
       taskId: TASK,
       laneId,
       prompt: "look for the videos",
+      agent: "claude",
       model: "opus",
       effort: "high",
       permissionMode: "own",

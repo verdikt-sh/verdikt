@@ -80,6 +80,8 @@ export function toRunAgainView(read: GetRunAgainResult): RunAgainView {
         permissionMode: read.newTask.choices.permissionMode,
         fastMode: read.newTask.choices.fastMode,
       },
+      stepsAgent: read.newTask.stepsAgent,
+      agents: [...read.newTask.agents],
       onCheckout: read.newTask.onCheckout,
       secrets: [...read.newTask.secrets],
     },

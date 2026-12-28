@@ -3,6 +3,7 @@ import {
   Injectable,
   type OnApplicationBootstrap,
 } from "@nestjs/common";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
@@ -154,17 +155,17 @@ export type {
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 export type { SessionToolGrant } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 export {
+  AGENT_BEFORE_NAMES,
   AGENT_DEFAULT_MODEL,
   AGENT_NAMES,
   type AgentName,
-  CODEX_SESSION_MARK,
-  TASK_AGENT,
 } from "@repo/core/modules/session/domain/session/agent.catalog";
 export { REPORT_ISSUE_SKILL } from "@repo/core/modules/session/domain/session/agent-skill.catalog";
 
 @Injectable()
 export class SessionService implements OnApplicationBootstrap {
   public constructor(
+    private readonly providers: AgentProviderService,
     @Inject(SESSION_REPOSITORY)
     private readonly sessions: SessionRepositoryPort,
     private readonly opening: SessionOpeningService,
@@ -234,11 +235,15 @@ export class SessionService implements OnApplicationBootstrap {
     return this.workflowRuns.phasesOf(of);
   }
 
-  public create(
+  public async create(
     session: NewSessionInput,
     step: StepStart | null = null,
   ): Promise<SessionView> {
-    return this.opening.create(session, step);
+    const agent = session.agent ?? (await this.agents.defaultAgent());
+    if (step === null) {
+      this.agents.requireSessionsOf(agent);
+    }
+    return this.opening.create({ ...session, agent }, step);
   }
 
   public forTasks(

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { CalendarClock, LoaderCircle, Play } from "lucide-react";
 import { Fragment, useState } from "react";
 
+import { useAgentNames } from "~/api/agent.queries";
 import { useRunAutomation } from "~/api/automation.mutations";
 import { useAutomation, useAutomations } from "~/api/automation.queries";
 import { useFlow } from "~/api/flow.queries";
@@ -86,8 +87,10 @@ function About({ detail }: { detail: AutomationDetail }) {
   const next = nextWords(automation, now);
   const token = flowTokenOf(automation.flow);
   const flowId = automation.flow.id;
+  const nameOf = useAgentNames();
   const facts = [
     ...useInputWords(detail),
+    ...(detail.agent === null ? [] : [`with ${nameOf(detail.agent.id)}`]),
     scheduleWords(automation.cron),
     ...(next === null ? [] : [next]),
   ];

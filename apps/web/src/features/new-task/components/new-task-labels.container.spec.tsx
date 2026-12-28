@@ -1,5 +1,5 @@
 import type {
-  ClaudeModel,
+  AgentModel,
   FlowDetail,
   FlowSummary,
   Preferences,
@@ -25,14 +25,15 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CLAUDE } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { resetStores } from "~/__tests__/resettable-stores";
 import { TitleDetails } from "~/components/app-shell/title-details";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { LabelDialogContainer } from "~/features/labels/label-dialog.container";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
+import { agentModelsQuery } from "~/lib/agent-queries";
 import {
-  claudeModelsQuery,
   flowListQuery,
   flowQuery,
   preferencesQuery,
@@ -78,6 +79,7 @@ vi.mock("~/lib/host", async () => {
           flow: null,
           refused: null,
           missing: [],
+          missingAgents: [],
           secrets: [],
           tools: null,
           signIns: [],
@@ -85,7 +87,7 @@ vi.mock("~/lib/host", async () => {
           questions: [],
         }),
     },
-    claudeCode: { find: () => host.pending(), models: () => host.pending() },
+    agentProvider: { find: () => host.pending(), models: () => host.pending() },
   };
   return fakeHost(client as never, {
     typingReady: host.typingReady,
@@ -115,19 +117,22 @@ const PREFERENCES: Preferences = {
   effort: "high",
   permissionMode: "own",
   fastMode: false,
+  agent: null,
+  defaultAgent: null,
+  agentChoices: {},
   notifyReplyFinished: true,
   notifyNeedsYou: true,
   notifyFlows: true,
   notifyComments: true,
   notifyStorage: true,
   notificationSound: true,
-  reportWriter: "claude",
+  reportWriter: "agent",
   reportPostsWithGh: true,
   reportAttachesActions: true,
   shortcuts: {},
   currentOrganisation: null,
 };
-const OPUS: ClaudeModel = {
+const OPUS: AgentModel = {
   value: "opus",
   displayName: "Opus",
   description: null,
@@ -164,7 +169,9 @@ const SHIP_DETAIL: FlowDetail = {
   source: null,
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
+  modelsAsked: [],
   defaults: { model: null, effort: null, permissions: null, trustTools: false },
+  agents: ["claude"],
   problemDetail: null,
   localChanges: null,
   steps: [],
@@ -220,10 +227,11 @@ async function openNewTaskAt(
   queryClient.setQueryData(skillListQuery(REPO.id).queryKey, {
     skills: [],
     outranked: [],
+    folders: { project: [], personal: [] },
   });
-  queryClient.setQueryData(claudeModelsQuery().queryKey, {
+  queryClient.setQueryData(agentModelsQuery(CLAUDE.id).queryKey, {
     models: [OPUS],
-    source: "claude-code",
+    complete: true,
     hooksOff: false,
   });
   queryClient.setQueryData(flowListQuery(REPO.id).queryKey, {

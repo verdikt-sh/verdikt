@@ -1,7 +1,7 @@
 import { SIGN_IN_TIMEOUT_MS } from "@repo/core/modules/claude-account/adapters/claude-account/claude-account.constants";
 import type {
-  AuthStatus,
-  ClaudeAccountInput,
+  AccountStatus,
+  AccountProgramInput,
   ClaudeAccountPort,
   SignInEnd,
   SignInLink,
@@ -30,6 +30,7 @@ const FAKE_SIGN_IN: FakeSignInScript = {
   link: {
     url: "https://claude.com/cai/oauth/authorize?code=true&state=fake",
     manualUrl: "https://claude.ai/oauth/authorize?fake",
+    opened: false,
   },
   code: FAKE_SIGN_IN_CODE,
   exitCode: 0,
@@ -39,20 +40,20 @@ const FAKE_SIGN_IN: FakeSignInScript = {
   plan: "max",
 };
 
-const SIGNED_OUT: AuthStatus = {
+const SIGNED_OUT: AccountStatus = {
   kind: "read",
-  loggedIn: false,
+  signedIn: false,
   email: null,
   plan: null,
 };
 
 export class FakeClaudeAccountAdapter implements ClaudeAccountPort {
-  public readonly asked: ClaudeAccountInput[] = [];
-  public readonly signIns: ClaudeAccountInput[] = [];
+  public readonly asked: AccountProgramInput[] = [];
+  public readonly signIns: AccountProgramInput[] = [];
   public readonly written: string[] = [];
-  public readonly signOuts: ClaudeAccountInput[] = [];
+  public readonly signOuts: AccountProgramInput[] = [];
 
-  private readonly answers = new Map<string, AuthStatus>();
+  private readonly answers = new Map<string, AccountStatus>();
   private readonly scripts = new Map<string, FakeSignInScript>();
   private readonly signOutExits = new Map<string, number>();
   private refusal: Error | null = null;
@@ -67,7 +68,7 @@ export class FakeClaudeAccountAdapter implements ClaudeAccountPort {
     },
   ) {}
 
-  public answer(folder: string, status: AuthStatus): void {
+  public answer(folder: string, status: AccountStatus): void {
     this.answers.set(folder, status);
   }
 
@@ -89,7 +90,7 @@ export class FakeClaudeAccountAdapter implements ClaudeAccountPort {
     return reached.promise;
   }
 
-  public async status(input: ClaudeAccountInput): Promise<AuthStatus> {
+  public async status(input: AccountProgramInput): Promise<AccountStatus> {
     this.asked.push(input);
     const pause = this.statusPause;
     if (pause !== null) {
@@ -101,7 +102,7 @@ export class FakeClaudeAccountAdapter implements ClaudeAccountPort {
   }
 
   public signIn(
-    input: ClaudeAccountInput,
+    input: AccountProgramInput,
     listener: SignInListener,
   ): Promise<SignInRun> {
     if (this.refusal !== null) {
@@ -120,7 +121,7 @@ export class FakeClaudeAccountAdapter implements ClaudeAccountPort {
       if (exitCode === 0 && script.signsIn) {
         this.answer(input.folder, {
           kind: "read",
-          loggedIn: true,
+          signedIn: true,
           email: script.email,
           plan: script.plan,
         });
@@ -153,7 +154,7 @@ export class FakeClaudeAccountAdapter implements ClaudeAccountPort {
     });
   }
 
-  public signOut(input: ClaudeAccountInput): Promise<SignOutEnd> {
+  public signOut(input: AccountProgramInput): Promise<SignOutEnd> {
     this.signOuts.push(input);
     const exitCode = this.signOutExits.get(input.folder) ?? 0;
     if (exitCode === 0) {

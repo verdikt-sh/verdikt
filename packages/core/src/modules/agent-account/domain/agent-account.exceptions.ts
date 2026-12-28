@@ -5,6 +5,10 @@ export class AgentAccountNotFoundException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.AGENT_ACCOUNT_NOT_FOUND;
 }
 
+export class AgentAccountNotOfferedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.AGENT_ACCOUNT_NOT_OFFERED;
+}
+
 export class AgentAccountOwnException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.AGENT_ACCOUNT_OWN;
 }

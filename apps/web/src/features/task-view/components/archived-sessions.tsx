@@ -3,6 +3,7 @@ import type { ArchivedTaskSession } from "@repo/sdk/archive";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, SquareTerminal } from "lucide-react";
 
+import { useAgentNames } from "~/api/agent.queries";
 import { useTaskCost } from "~/api/cost.queries";
 import { PageSection } from "~/components/app-shell/page";
 import { RowAmount } from "~/components/row-amount";
@@ -12,7 +13,6 @@ import {
 } from "~/features/task-view/components/lost-conversations";
 import { useNow } from "~/hooks/use-now";
 import { formatAge } from "~/lib/age";
-import { agentLabel } from "~/lib/agent";
 import { archivedTaskSessionLink } from "~/lib/archived-link";
 import { cn } from "~/lib/cn";
 import {
@@ -36,6 +36,7 @@ function SessionRow({
   place: ConversationPlace;
   amount: Amount | null;
 }) {
+  const agentNameOf = useAgentNames();
   const opens = opensAt(place);
   const now = useNow();
   const content = (
@@ -45,7 +46,7 @@ function SessionRow({
         className="size-3.5 shrink-0 text-muted-foreground"
       />
       <span className="min-w-0 flex-1 truncate">{session.title}</span>
-      <span className="sr-only">{agentLabel(session.agent)}</span>
+      <span className="sr-only">{agentNameOf(session.agent)}</span>
       <RowAmount amount={amount} />
       <span className="shrink-0 text-detail-muted tabular-nums">
         <span className="sr-only">Last activity </span>

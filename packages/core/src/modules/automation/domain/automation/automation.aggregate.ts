@@ -1,5 +1,6 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import type {
+  AutomationAgent,
   AutomationCopy,
   AutomationDraft,
   AutomationFlow,
@@ -35,6 +36,18 @@ type Shared = Omit<
   "id" | "orgId" | "owner" | "createdAt" | "updatedAt"
 >;
 
+function agentShared(agent: AutomationAgent | null): unknown {
+  return agent === null
+    ? null
+    : [
+        agent.id,
+        agent.model,
+        agent.effort,
+        agent.permissionMode,
+        agent.fastMode,
+      ];
+}
+
 function sharedOf(automation: Shared): string {
   const { flow, repo, inputs } = automation;
   return JSON.stringify({
@@ -43,6 +56,7 @@ function sharedOf(automation: Shared): string {
     repo: [repo.name, repo.remote],
     launchText: automation.launchText,
     inputs: [Object.entries(inputs.values), inputs.secrets],
+    agent: agentShared(automation.agent),
     cron: automation.cron,
     enabled: automation.enabled,
     deviceId: automation.deviceId,
@@ -139,6 +153,10 @@ export class AutomationAggregate extends Entity<AutomationProps> {
     return this.props.inputs;
   }
 
+  public get agent(): AutomationAgent | null {
+    return this.props.agent;
+  }
+
   public get cron(): string {
     return this.props.cron;
   }
@@ -180,7 +198,7 @@ export class AutomationAggregate extends Entity<AutomationProps> {
   }
 
   public change(draft: AutomationDraft, at: Date): void {
-    const { name, flow, repo, launchText, inputs, cron } = tidied(draft);
+    const { name, flow, repo, launchText, inputs, agent, cron } = tidied(draft);
     if (cron !== this.props.cron || this.props.pause !== null) {
       this.props.cron = cron;
       this.props.checkedUntil = at;
@@ -190,6 +208,7 @@ export class AutomationAggregate extends Entity<AutomationProps> {
     this.props.repo = repo;
     this.props.launchText = launchText;
     this.props.inputs = inputs;
+    this.props.agent = agent;
     this.props.pause = null;
     this.touch(at);
   }
@@ -236,7 +255,16 @@ export class AutomationAggregate extends Entity<AutomationProps> {
   }
 
   public isSameAs(copy: AutomationCopy): boolean {
-    return sharedOf(this.props) === sharedOf(copy);
+    return (
+      sharedOf(this.props) ===
+      sharedOf({ ...copy, agent: this.agentAfter(copy) })
+    );
+  }
+
+  private agentAfter({
+    agent,
+  }: Pick<AutomationCopy, "agent">): AutomationAgent | null {
+    return agent ?? this.props.agent;
   }
 
   public answersAs({ flow, repo }: AutomationCopy): boolean {
@@ -259,6 +287,7 @@ export class AutomationAggregate extends Entity<AutomationProps> {
     this.props.repo = { ...copy.repo, id: repoId };
     this.props.launchText = copy.launchText;
     this.props.inputs = copy.inputs;
+    this.props.agent = this.agentAfter(copy);
     this.props.cron = copy.cron;
     this.props.enabled = copy.enabled;
     this.props.deviceId = copy.deviceId;

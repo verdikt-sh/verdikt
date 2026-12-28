@@ -22,6 +22,7 @@ const ownerSchema = z.object({
     "terminal",
     "open-in",
     "claude-code",
+    "agent",
     "server",
     "git",
     "worktree-files",
@@ -38,6 +39,7 @@ const ownerSchema = z.object({
     "variant-clone",
     "lane-worktree",
     "claude-account",
+    "agent-account",
   ]),
   id: z.string(),
 });

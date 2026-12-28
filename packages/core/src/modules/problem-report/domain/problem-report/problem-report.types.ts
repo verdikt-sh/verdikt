@@ -1,6 +1,6 @@
 export type ReportType = "Bug" | "Feature";
 
-export type ReportAuthor = "user" | "claude" | "verdikt";
+export type ReportAuthor = "user" | "agent" | "verdikt";
 
 export type ReportSectionKind =
   | "words"
@@ -24,6 +24,7 @@ export interface RenderedSection extends ReportSection {
 export interface RenderedReport {
   title: string;
   type: ReportType;
+  writer: string | null;
   sections: RenderedSection[];
   marker: string;
 }
@@ -31,6 +32,7 @@ export interface RenderedReport {
 export interface ProblemReportFields {
   title: string;
   type: ReportType;
+  writer: string | null;
   sections: readonly ReportSection[];
 }
 
@@ -45,6 +47,7 @@ export interface WrittenFields {
   steps: string;
   expected: string;
   lead: string;
+  writer: string | null;
 }
 
 export const SEARCHED_PLACES = [

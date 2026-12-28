@@ -16,6 +16,7 @@ import {
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import {
   HeaderSlot,
   HeaderSlotProvider,
@@ -36,7 +37,7 @@ type Incompatibility = {
 const host = vi.hoisted(() => ({
   mode: "organisation" as "organisation" | "solo",
   incompatibility: null as Incompatibility | null,
-  claudeCode: { installation: { path: "/usr/local/bin/claude" } } as unknown,
+  foundAgent: { installation: { path: "/usr/local/bin/claude" } } as unknown,
   task: vi.fn<(input: { taskId: string }) => Promise<unknown>>(),
   tasks: [] as unknown[],
   labels: vi.fn<() => Promise<unknown>>(),
@@ -77,7 +78,10 @@ vi.mock("~/lib/host", async () => {
     sync: { mode: () => Promise.resolve({ mode: host.mode }) },
     session: { create: () => new Promise(() => undefined) },
     flow: { taskRuns: () => Promise.resolve({ runs: [] }) },
-    claudeCode: { find: () => Promise.resolve(host.claudeCode) },
+    agentProvider: {
+      list: () => Promise.resolve({ agents: AGENTS }),
+      find: () => Promise.resolve(host.foundAgent),
+    },
     task: {
       list: () =>
         Promise.resolve({
@@ -236,7 +240,7 @@ function header(): HTMLElement {
 beforeEach(() => {
   host.mode = "organisation";
   host.incompatibility = null;
-  host.claudeCode = { installation: { path: "/usr/local/bin/claude" } };
+  host.foundAgent = { installation: { path: "/usr/local/bin/claude" } };
   host.task.mockReset();
   host.tasks = [];
   host.labels.mockReset().mockReturnValue(new Promise(() => undefined));
@@ -294,7 +298,7 @@ it("offers no rename, no menu and no Open in: its only action starts a session o
     within(sessions).getByRole("link", { name: "New standalone session" }),
   ).toHaveAttribute("href", `/tasks/${TASK_ID}/new-session`);
   expect(sessions).toHaveTextContent(
-    "Runs on your machine, in your own worktree. Claude can read Léa's documents.",
+    "Runs on your machine, in your own worktree. The agent can read Léa's documents.",
   );
   expect(within(main).queryByRole("button")).not.toBeInTheDocument();
   expect(within(header()).queryByRole("button")).not.toBeInTheDocument();
@@ -429,6 +433,7 @@ it("lists my sessions on the task, and names the repository they run in", async 
           state: "on",
           lastActiveAt: "2026-11-24T10:00:00.000Z",
           conversationMissing: false,
+          agent: "claude",
         },
       ],
       repoName: "lab-playground",
@@ -453,7 +458,7 @@ it("lists my sessions on the task, and names the repository they run in", async 
 });
 
 it("keeps New standalone session without Claude Code, disabled, and says why on hover", async () => {
-  host.claudeCode = { installation: null };
+  host.foundAgent = { installation: null };
   openTask();
 
   const start = await screen.findByRole("button", {
@@ -463,7 +468,7 @@ it("keeps New standalone session without Claude Code, disabled, and says why on 
   fireEvent.focus(start);
   expect(
     await screen.findByRole("tooltip", {
-      name: "Needs Claude Code, which is not installed on this device.",
+      name: "Needs a coding agent, and none is installed on this device.",
     }),
   ).toBeInTheDocument();
 });

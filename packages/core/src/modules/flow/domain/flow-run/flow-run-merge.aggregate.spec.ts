@@ -52,7 +52,7 @@ const MERGE: SnapshotMergeStep = {
   kind: "merge",
   id: "merge",
   joins: "parts",
-  resolve: { model: "sonnet", effort: "medium", always: false },
+  resolve: { agent: null, model: "sonnet", effort: "medium", always: false },
   transition: "goes-on",
   foreach: null,
   outputs: null,

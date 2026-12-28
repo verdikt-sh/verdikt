@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import type { TestingModule } from "@nestjs/testing";
+import type { ReplyTokens } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { costRepositories } from "@repo/core/modules/cost/cost.module";
 import {
   COST_ENTRY_REPOSITORY,
@@ -13,7 +14,6 @@ import {
 import { CostEntryAggregate } from "@repo/core/modules/cost/domain/cost-entry/cost-entry.aggregate";
 import type { CostGap } from "@repo/core/modules/cost/domain/cost-gap/cost-gap.types";
 import type { CostPlace } from "@repo/core/modules/cost/domain/cost-place/cost-place.types";
-import type { ReplyTokens } from "@repo/core/modules/cost/domain/token-reading/token-reading.types";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { costPlace, replyTokens } from "@repo/core/test-utils/cost-testing";
 import {

@@ -1,7 +1,6 @@
 import {
   ClaudeCodeMissingException,
   type ClaudeCodePort,
-  ClaudeModelNotListedException,
   type ListedModelsOptions,
   type PrintedVersionOptions,
 } from "@repo/core/modules/claude-code/adapters/claude-code/claude-code.port";
@@ -18,7 +17,13 @@ import {
 import { NodeClaudeCodeAdapter } from "@repo/core/modules/claude-code/adapters/claude-code/node-claude-code.adapter";
 import type { KeptModelList } from "@repo/core/modules/claude-code/adapters/claude-model-list-store/claude-model-list-store.port";
 import { InMemoryClaudeModelListStoreAdapter } from "@repo/core/modules/claude-code/adapters/claude-model-list-store/in-memory-claude-model-list-store.adapter";
+import { InMemoryClaudeTokenSourceAdapter } from "@repo/core/modules/claude-code/adapters/token-source/in-memory-claude-token-source.adapter";
 import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
+import { ClaudeAskDomainService } from "@repo/core/modules/claude-code/domain/services/claude-ask/claude-ask.domain-service";
+import { ClaudeAgentService } from "@repo/core/modules/claude-code/services/claude-agent/claude-agent.service";
+import { ClaudeConversationService } from "@repo/core/modules/claude-code/services/claude-conversation/claude-conversation.service";
+import { ClaudeLaunchService } from "@repo/core/modules/claude-code/services/claude-launch/claude-launch.service";
+import { ClaudeReportService } from "@repo/core/modules/claude-code/services/claude-report/claude-report.service";
 import { ModelListService } from "@repo/core/modules/claude-code/services/model-list/model-list.service";
 import { ModelReadingService } from "@repo/core/modules/claude-code/services/model-reading/model-reading.service";
 import { PrintService } from "@repo/core/modules/claude-code/services/print/print.service";
@@ -79,6 +84,13 @@ function claudeCodeOf(
       new LoggingService(new FakeLoggerAdapter()),
     ),
     new PrintService(port, new LoggingService(new FakeLoggerAdapter())),
+    new ClaudeAgentService(
+      new InMemoryClaudeTokenSourceAdapter(),
+      new ClaudeLaunchService(),
+      new ClaudeReportService(new ClaudeAskDomainService()),
+      new ClaudeConversationService(shellEnvironment),
+      shellEnvironment,
+    ),
   );
 }
 
@@ -93,7 +105,6 @@ const NOT_PROBED: Pick<ClaudeCodePort, "stamp" | "listedModels" | "printed"> = {
 };
 
 class CountingClaudeCode implements ClaudeCodePort {
-  public readonly label = "Claude";
   public searches = 0;
   public versions = 0;
 
@@ -211,6 +222,20 @@ describe("ClaudeCodeService", () => {
     await expect(found).resolves.toBeNull();
   });
 
+  it("is not taken for missing as an agent while the shell is still read", async () => {
+    const found = service(new FakeClaudeCodeAdapter([IN_SHELL_PATH]))
+      .agent()
+      .find();
+
+    await vi.advanceTimersByTimeAsync(5000);
+    shellRead.resolve(SHELL_READ);
+
+    await expect(found).resolves.toEqual({
+      path: "/shell/bin/claude",
+      version: "2.4.1",
+    });
+  });
+
   it("answers the installation without a version at 2 s when claude --version never answers", async () => {
     const found = service(
       new CountingClaudeCode(
@@ -254,7 +279,6 @@ describe("ClaudeCodeService", () => {
   it("gives claude --version the time left, and tells it when that time is up", async () => {
     const asked: PrintedVersionOptions[] = [];
     const port: ClaudeCodePort = {
-      label: "Claude",
       ...NOT_PROBED,
       locate: () =>
         new Promise<string | null>((resolve) => {
@@ -285,7 +309,6 @@ describe("ClaudeCodeService", () => {
 
   it("answers no installation at 2 s when the search itself never ends", async () => {
     const port: ClaudeCodePort = {
-      label: "Claude",
       ...NOT_PROBED,
       locate: () => new Promise<string | null>(() => undefined),
       printedVersion: () => Promise.resolve(null),
@@ -300,7 +323,6 @@ describe("ClaudeCodeService", () => {
   it("answers no installation at 2 s when the search after the shell read never ends", async () => {
     let searches = 0;
     const port: ClaudeCodePort = {
-      label: "Claude",
       ...NOT_PROBED,
       locate: () => {
         searches += 1;
@@ -418,7 +440,7 @@ describe("ClaudeCodeService", () => {
 
       const answer = await service(port, "skip").models({ fresh: false });
 
-      expect(answer.source).toBe("aliases");
+      expect(answer.complete).toBe(false);
       expect(valuesOf(answer.models)).toEqual([
         "fable",
         "opus",
@@ -434,7 +456,7 @@ describe("ClaudeCodeService", () => {
 
       const answer = await keeping(port, KEPT).models({ fresh: false });
 
-      expect(answer.source).toBe("claude-code");
+      expect(answer.complete).toBe(true);
       expect(valuesOf(answer.models)).toEqual([
         "fable",
         "opus",
@@ -452,7 +474,7 @@ describe("ClaudeCodeService", () => {
       const answer = await service(fake, "skip").models({ fresh: true });
 
       expect(fake.probed).toEqual(["/usr/bin/claude"]);
-      expect(answer.source).toBe("claude-code");
+      expect(answer.complete).toBe(true);
       expect(answer.models.find((model) => model.isDefault)?.value).toBe(
         "opus",
       );
@@ -472,7 +494,7 @@ describe("ClaudeCodeService", () => {
         const answer = await keeping(fake, KEPT).models({ fresh: true });
 
         expect(fake.probed).toEqual([]);
-        expect(answer.source).toBe("claude-code");
+        expect(answer.complete).toBe(true);
         expect(valuesOf(answer.models)).toContain("claude-opus-4-8");
       },
     );
@@ -719,11 +741,8 @@ describe("ClaudeCodeService", () => {
             fastMode: false,
           });
 
-          await expect(refused).rejects.toBeInstanceOf(
-            ClaudeModelNotListedException,
-          );
           await expect(refused).rejects.toMatchObject({
-            code: "CLAUDE_CODE.MODEL_NOT_LISTED",
+            code: "AGENT.MODEL_NOT_LISTED",
             metadata: { model },
           });
           expect(fake.probed).toEqual([]);
@@ -907,7 +926,6 @@ describe("ClaudeCodeService.print", () => {
     const fake = new FakeClaudeCodeAdapter([IN_LAUNCH_PATH]);
     fake.answerPrints({ kind: "answered", text: "Login fix" });
     const port: ClaudeCodePort = {
-      label: "Claude",
       locate: (searchPath) => fake.locate(searchPath),
       stamp: (executable) => fake.stamp(executable),
       printedVersion: (executable, options) =>
@@ -933,7 +951,6 @@ describe("ClaudeCodeService over the process module", () => {
     const disk = new FakeClaudeCodeAdapter([IN_LAUNCH_PATH]);
     const node = new NodeClaudeCodeAdapter(bed.service, bed.logger);
     const port: ClaudeCodePort = {
-      label: "Claude",
       ...NOT_PROBED,
       locate: () => disk.locate("/usr/bin"),
       printedVersion: (executable, options) =>

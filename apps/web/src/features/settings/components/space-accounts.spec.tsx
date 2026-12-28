@@ -1,4 +1,4 @@
-import type { Server } from "@repo/sdk";
+import type { Agent, Server } from "@repo/sdk";
 import type {
   AgentAccountOverview,
   AgentAccountOverviewSnapshot,
@@ -11,16 +11,21 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import {
   account,
+  CODEX_HOME_ACCOUNT,
+  CODEX_WORK_ACCOUNT,
   HOME_ACCOUNT,
   overviewOf,
+  withCodex,
   WORK_ACCOUNT,
 } from "~/__tests__/agent-accounts";
+import { CLAUDE, CODEX_WITH_ACCOUNTS } from "~/__tests__/agents";
 import { CONNECTED_TO_NORTHWIND, NORTHWIND_ID } from "~/__tests__/server-state";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { SpaceAccounts } from "~/features/settings/components/space-accounts";
 import { agentAccountsQuery } from "~/lib/agent-accounts-query";
 
 const host = vi.hoisted(() => ({
+  agents: [] as Agent[],
   facts: vi.fn<(input: unknown) => Promise<SpaceChangeFacts>>(),
   change: vi.fn<(input: unknown) => Promise<null>>(),
   server: vi.fn<() => Promise<Server>>(),
@@ -29,6 +34,7 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost({
+    agentProvider: { list: () => Promise.resolve({ agents: host.agents }) },
     server: { get: () => host.server() },
     agentAccount: {
       changeFacts: (input) => host.facts(input),
@@ -37,13 +43,16 @@ vi.mock("~/lib/host", async () => {
   });
 });
 
-function show(overview: AgentAccountOverview) {
+function show(
+  overview: AgentAccountOverview,
+  agents: readonly Agent[] = [CLAUDE],
+) {
   const queryClient = new QueryClient();
   const snapshot: AgentAccountOverviewSnapshot = { overview, next: 1 };
   queryClient.setQueryData(agentAccountsQuery().queryKey, snapshot);
   render(
     <QueryClientProvider client={queryClient}>
-      <SpaceAccounts />
+      <SpaceAccounts agents={agents} />
       <ToasterMount />
     </QueryClientProvider>,
   );
@@ -67,6 +76,7 @@ async function pickForNorthwind(): Promise<void> {
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = () => undefined;
+  host.agents = [CLAUDE, CODEX_WITH_ACCOUNTS];
   host.facts
     .mockReset()
     .mockResolvedValue({ running: 0, interrupted: 0, inFlowRuns: 0 });
@@ -221,4 +231,52 @@ it("puts the previous account back when the host refuses", async () => {
 
   expect(await screen.findByText("Couldn't save your change")).toBeVisible();
   expect(accountOf("Northwind", "robin@acme.example.com")).toBeVisible();
+});
+
+it("gives a space one account per agent that has several, on one line", async () => {
+  const overview = withCodex(overviewOf(), {
+    spaces: {
+      personal: CODEX_HOME_ACCOUNT.id,
+      [NORTHWIND_ID]: CODEX_WORK_ACCOUNT.id,
+    },
+  });
+  show(overview, [CLAUDE, CODEX_WITH_ACCOUNTS]);
+
+  const northwind = await screen.findByRole("combobox", {
+    name: "Codex account of Northwind: robin@codex.example.com",
+  });
+  expect(accountOf("Northwind", "robin@acme.example.com")).toBeVisible();
+  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+
+  const user = userEvent.setup();
+  northwind.focus();
+  await user.keyboard("{Enter}");
+  expect(await screen.findAllByRole("option")).toHaveLength(2);
+  await user.click(
+    screen.getByRole("option", { name: /robin@home\.example\.com/u }),
+  );
+
+  await waitFor(() => {
+    expect(host.change).toHaveBeenCalledExactlyOnceWith({
+      spaceId: NORTHWIND_ID,
+      accountId: CODEX_HOME_ACCOUNT.id,
+      running: "keep",
+    });
+  });
+  expect(accountOf("Northwind", "robin@acme.example.com")).toBeVisible();
+});
+
+it("leaves out an agent with a single account", async () => {
+  show(
+    withCodex(overviewOf(), {
+      spaces: { personal: CODEX_HOME_ACCOUNT.id },
+      accounts: [CODEX_HOME_ACCOUNT],
+    }),
+    [CLAUDE, CODEX_WITH_ACCOUNTS],
+  );
+
+  await screen.findByRole("combobox", { name: /Claude account of Northwind/u });
+  expect(
+    screen.queryByRole("combobox", { name: /Codex/u }),
+  ).not.toBeInTheDocument();
 });

@@ -11,6 +11,7 @@ import {
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import { ShortcutsContainer } from "~/features/shortcuts/shortcuts.container";
 
 const host = vi.hoisted(() => ({
@@ -30,7 +31,8 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
     openIn: { openTask: () => Promise.resolve({ shown: "" }) },
-    claudeCode: {
+    agentProvider: {
+      list: () => Promise.resolve({ agents: AGENTS }),
       find: () =>
         Promise.resolve({
           installation: {

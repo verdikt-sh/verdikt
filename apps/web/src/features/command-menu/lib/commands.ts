@@ -89,7 +89,7 @@ type Listing = {
 
 const SLICE_MS = 8;
 
-const AGENT_MISSING = "Needs Claude Code";
+const AGENT_MISSING = "Needs a coding agent";
 
 const NEW_TASK: CreateRow = {
   id: "create:task",
@@ -109,7 +109,7 @@ const RESTING_ROW_CONTEXT: RowContext = rowContextOf(
     openIn: null,
     unreadCommentsOf: NO_UNREAD_COMMENTS,
   },
-  null,
+  { any: null, of: () => null },
 );
 
 const ONLY_NEW_TASK: readonly CreateRow[] = [NEW_TASK];
@@ -301,7 +301,7 @@ function actionCandidate(row: ActionRow | LabelRow): Candidate {
 }
 
 function createSource(context: MenuContext): Source<CreateRow> {
-  const blocked = context.rowContext.agentLaunchBlock !== null;
+  const blocked = context.rowContext.agentLaunchBlocks.any !== null;
   return fixedSource({
     heading: "Create",
     rows: createRowsOf(taskOnScreen(context)),

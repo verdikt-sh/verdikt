@@ -1,12 +1,10 @@
-import type { AGENT_PROVIDERS } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
-
-export type AgentProvider = (typeof AGENT_PROVIDERS)[number];
+import type { AgentName } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 
 export type AccountState = "signed-in" | "signed-out" | "unknown";
 
 export interface AgentAccountView {
   id: string;
-  provider: AgentProvider;
+  provider: AgentName;
   own: boolean;
   email: string | null;
   plan: string | null;
@@ -16,6 +14,7 @@ export interface AgentAccountView {
 
 export interface ListedAccount {
   id: string;
+  provider: AgentName;
   own: boolean;
   email: string | null;
   plan: string | null;
@@ -26,6 +25,10 @@ export interface SessionPlace {
   taskId: string;
 }
 
+export interface StartingSession extends SessionPlace {
+  agent: AgentName;
+}
+
 export interface SessionChoice extends SessionPlace {
   spaceId: string;
   accountId: string;
@@ -34,7 +37,7 @@ export interface SessionChoice extends SessionPlace {
 
 export interface SpaceAccountView {
   spaceId: string;
-  provider: AgentProvider;
+  provider: AgentName;
   accountId: string | null;
 }
 
@@ -53,9 +56,14 @@ export interface SessionAccountView {
   choice: SessionAccountChoice | null;
 }
 
+export interface AddingAccount {
+  accountId: string;
+  provider: AgentName;
+}
+
 export interface AgentAccountOverview {
   accounts: AgentAccountView[];
-  adding: string[];
+  adding: AddingAccount[];
   spaces: SpaceAccountView[];
   sessions: SessionAccountView[];
 }
@@ -78,7 +86,7 @@ export type SignInFailure =
 
 export type SignInChange =
   | { kind: "started" }
-  | { kind: "link"; url: string; manualUrl: string | null }
+  | { kind: "link"; url: string; manualUrl: string | null; opened: boolean }
   | { kind: "signed-in"; accountId: string; email: string | null }
   | { kind: "failed"; reason: SignInFailure; email: string | null }
   | { kind: "cancelled" };
@@ -86,7 +94,7 @@ export type SignInChange =
 export type RunningSessionsAnswer = "keep" | "restart" | "each";
 
 export interface AddAgentAccountInput {
-  provider: AgentProvider;
+  provider: AgentName;
 }
 
 export interface AddedAgentAccount {

@@ -1,4 +1,13 @@
+import type {
+  AgentEvent,
+  HookFacts,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
+
+export type {
+  HookFacts,
+  SkillCallFacts,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 
 export const SESSION_STATUSES = [
   "idle",
@@ -23,6 +32,8 @@ export const SESSION_EFFORTS = [
   "high",
   "xhigh",
   "max",
+  "ultra",
+  "persistent",
 ] as const;
 
 export type SessionEffort = (typeof SESSION_EFFORTS)[number];
@@ -65,34 +76,14 @@ export interface StepSessionInput {
   laneId?: string | null;
 }
 
-export const HOOK_EVENTS = [
-  "UserPromptSubmit",
-  "PreToolUse",
-  "PermissionRequest",
-  "PostToolUse",
-  "PostToolUseFailure",
-  "Notification",
-  "Elicitation",
-  "Stop",
-  "StopFailure",
-  "SessionEnd",
-  "SubagentStop",
-] as const;
+export const REPLY_END_EVENT = "reply-ended" satisfies AgentEvent;
 
-export type HookEvent = (typeof HOOK_EVENTS)[number];
-
-export const PROMPT_EVENT: HookEvent = "UserPromptSubmit";
-
-export const CONVERSATION_END_EVENT: HookEvent = "SessionEnd";
-
-export const REPLY_END_EVENT: HookEvent = "Stop";
-
-export const REPLY_EVENTS: readonly HookEvent[] = [
-  "PreToolUse",
-  "PermissionRequest",
-  "PostToolUse",
-  "PostToolUseFailure",
-  "SubagentStop",
+export const REPLY_EVENTS: readonly AgentEvent[] = [
+  "tool-started",
+  "permission-asked",
+  "tool-ended",
+  "tool-failed",
+  "subagent-ended",
   REPLY_END_EVENT,
 ];
 
@@ -100,39 +91,11 @@ export const HOOK_TOKEN_VARIABLE = "VERDIKT_HOOK_TOKEN";
 
 export const HOOK_URL_VARIABLE = "VERDIKT_HOOK_URL";
 
-export const AGENT_COMMAND_VARIABLE = "VERDIKT_COMMAND";
+export { AGENT_COMMAND_VARIABLE } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 
 export const COMMAND_REQUESTS_VARIABLE = "VERDIKT_COMMAND_REQUESTS";
 
 export const COMMAND_ANSWERS_VARIABLE = "VERDIKT_COMMAND_ANSWERS";
-
-export interface HookFacts {
-  permissionMode: SessionPermissionMode | null;
-  conversationId: string | null;
-  conversationFile: string | null;
-  toolUseId: string | null;
-  toolName: string | null;
-  toolInputDigest: string | null;
-  agentId: string | null;
-  notificationType: string | null;
-  interrupted: boolean;
-  writtenFile: string | null;
-  lastAssistantMessage: string | null;
-  promptId: string | null;
-  skillCall: SkillCallFacts | null;
-  switchedModel: string | null;
-  effortLevel: string | null;
-  workflowRunId: string | null;
-  workflowScriptPath: string | null;
-  workflowRunning: boolean;
-}
-
-export interface SkillCallFacts {
-  expansionType: string | null;
-  commandName: string | null;
-  commandSource: string | null;
-  toolSkill: string | null;
-}
 
 export const SKILL_CALLERS = ["person", "flow", "agent"] as const;
 
@@ -141,13 +104,6 @@ export type SkillCaller = (typeof SKILL_CALLERS)[number];
 export interface SkillCall {
   skill: string;
   caller: SkillCaller;
-}
-
-export const SESSION_ASKS = ["permission", "answer"] as const;
-
-export interface SessionAsk {
-  ask: (typeof SESSION_ASKS)[number];
-  request: string;
 }
 
 export interface SessionExit {
@@ -181,7 +137,12 @@ export interface LiveStatus extends MarkedStatus {
 }
 
 export type StatusChange =
-  | { kind: "report"; event: string; facts: HookFacts; viewed: boolean }
+  | {
+      kind: "report";
+      event: AgentEvent;
+      facts: HookFacts;
+      viewed: boolean;
+    }
   | { kind: "started" }
   | { kind: "exited"; exit: SessionExit | null; asked: boolean }
   | { kind: "viewed"; opened: boolean }
@@ -216,6 +177,7 @@ export interface SessionConversationPlace {
   sessionId: string;
   taskId: string;
   agent: AgentName;
+  stepIndex: number | null;
   conversationId: string;
   conversationFile: string | null;
   startedAt: Date;

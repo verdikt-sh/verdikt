@@ -1,4 +1,5 @@
 import type {
+  AgentChoices,
   DarkTheme,
   Effort,
   FirstLaunch,
@@ -20,6 +21,9 @@ export interface GetPreferencesResponseDto {
   effort: Effort;
   permissionMode: PermissionMode;
   fastMode: boolean;
+  agent: string | null;
+  defaultAgent: string | null;
+  agentChoices: AgentChoices;
   notifyReplyFinished: boolean;
   notifyNeedsYou: boolean;
   notifyFlows: boolean;

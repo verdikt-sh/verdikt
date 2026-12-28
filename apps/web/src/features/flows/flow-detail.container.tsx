@@ -1,14 +1,13 @@
-import type { ClaudeModel, FlowDetail } from "@repo/sdk";
+import type { FlowDetail } from "@repo/sdk";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Fragment, type ReactNode, useState } from "react";
 
-import { useClaudeModels } from "~/api/claude-code.queries";
 import { useFlow } from "~/api/flow.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { PageSection } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
-import { FixWithClaude } from "~/features/flows/components/fix-with-claude";
+import { FixWithAgent } from "~/features/flows/components/fix-with-agent";
 import { FlowDefaults } from "~/features/flows/components/flow-defaults";
 import { FlowHeading } from "~/features/flows/components/flow-heading";
 import { FlowInputs } from "~/features/flows/components/flow-inputs";
@@ -28,11 +27,10 @@ import { MESSAGES } from "~/lib/messages";
 
 type FlowStepsProps = {
   flow: FlowDetail;
-  models: readonly ClaudeModel[] | undefined;
   readOnly: boolean;
 };
 
-function FlowSteps({ flow, models, readOnly }: FlowStepsProps) {
+function FlowSteps({ flow, readOnly }: FlowStepsProps) {
   const [testing, setTesting] = useState<string | null>(null);
   const close = (): void => {
     setTesting(null);
@@ -60,7 +58,6 @@ function FlowSteps({ flow, models, readOnly }: FlowStepsProps) {
                 index={index}
                 step={step}
                 defaults={flow.defaults}
-                models={models}
               />
               {step.kind === "script" && testing === step.id && (
                 <StepTestPanel
@@ -92,7 +89,6 @@ function FlowReader({
   readOnly: boolean;
   automations: ReactNode;
 }) {
-  const models = useClaudeModels().data?.models;
   const localProblem = flow.localChanges?.problemDetail ?? null;
   const problem = localProblem ?? flow.problemDetail;
   const problemStepCount =
@@ -111,7 +107,7 @@ function FlowReader({
           stepsShown={problemStepCount > 0}
           fixedLocally={fixedLocally}
           fix={
-            readOnly || fixedLocally ? null : <FixWithClaude flowId={flow.id} />
+            readOnly || fixedLocally ? null : <FixWithAgent flowId={flow.id} />
           }
         />
       )}
@@ -122,8 +118,8 @@ function FlowReader({
         <>
           {flow.inputs.length > 0 && <FlowInputs inputs={flow.inputs} />}
           {flow.labels.length > 0 && <FlowLabels flow={flow} />}
-          <FlowDefaults defaults={flow.defaults} models={models} />
-          <FlowSteps flow={flow} models={models} readOnly={readOnly} />
+          <FlowDefaults flow={flow} />
+          <FlowSteps flow={flow} readOnly={readOnly} />
         </>
       )}
     </div>

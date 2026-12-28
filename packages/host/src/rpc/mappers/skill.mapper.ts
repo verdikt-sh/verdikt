@@ -5,6 +5,7 @@ import type { ListSkillsInput, Skill, SkillList } from "@repo/sdk";
 export function toListSkillsQuery(input: ListSkillsInput): ListSkillsQuery {
   return new ListSkillsQuery({
     repoId: input.repoId,
+    agent: input.agent,
     startRef: input.startRef,
     taskId: input.taskId,
   });
@@ -22,5 +23,9 @@ export function toSkillList(list: ListSkillsResponseDto): SkillList {
   return {
     skills: list.skills.map(toSkill),
     outranked: list.outranked.map(toSkill),
+    folders: {
+      project: list.folders.project,
+      personal: list.folders.personal,
+    },
   };
 }

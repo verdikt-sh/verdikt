@@ -20,6 +20,7 @@ import {
   type SessionEventRecord,
   SessionEventLogService,
 } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
+import { agentProviderImports } from "@repo/core/test-utils/agent-provider-testing";
 import {
   type CoreTestingModule,
   createCoreTestingModule,
@@ -113,6 +114,7 @@ async function boot(limits: Partial<SessionEventLogLimits> = {}): Promise<{
   logger: CoreTestingModule["logger"];
 }> {
   @Module({
+    imports: agentProviderImports(),
     providers: [
       CoreDatabaseModule.provideTables(SESSION_DB),
       SessionEventRepository,
@@ -132,6 +134,7 @@ async function boot(limits: Partial<SessionEventLogLimits> = {}): Promise<{
   const { module, logger } = await createCoreTestingModule({
     dialect: database.dialect(),
     migrations: sqliteMigrations,
+    env: { VERDIKT_HOST_ADAPTERS: "fake" },
     imports: [SessionEventLogFixtureModule],
   });
   await module.init();
@@ -180,6 +183,7 @@ function place(
     sessionId,
     taskId: "task",
     agent: "claude",
+    stepIndex: null,
     conversationId: "first",
     conversationFile: null,
     startedAt: at(0),
@@ -536,7 +540,7 @@ describe("SessionEventLogService", () => {
         await lastReplies(log, [
           place("opened"),
           place("silent"),
-          place("codex", { agent: "codex" }),
+          place("codex", { agent: "codex", stepIndex: 1 }),
         ]),
       ).toEqual(["never", "never", "unknown"]);
     });

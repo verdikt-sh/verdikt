@@ -1,7 +1,7 @@
 import { useParams, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { useAgentLaunchBlock } from "~/api/claude-code.queries";
+import { useAnyAgentLaunchBlock } from "~/api/agent.queries";
 import { useUnreadCommentsByPath } from "~/api/comment.queries";
 import { useTaskCost } from "~/api/cost.queries";
 import { useTaskRuns } from "~/api/flow.queries";
@@ -98,7 +98,7 @@ function MemberTaskPage({
     select: (search) => documentViewOf(search),
   });
   const now = useNow();
-  const agentLaunchBlock = useAgentLaunchBlock();
+  const agentLaunchBlock = useAnyAgentLaunchBlock();
   const [scroll, setScroll] = useState<HTMLElement | null>(null);
   const archived = view.task.archivedAt !== null;
   const { taskId } = view.task;

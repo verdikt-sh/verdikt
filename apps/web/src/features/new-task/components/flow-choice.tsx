@@ -21,12 +21,14 @@ import {
   type ShownView,
 } from "~/features/new-task/components/flow-pane-header";
 import { FlowSteps } from "~/features/new-task/components/flow-steps";
+import { LaunchAccount } from "~/features/new-task/components/launch-account";
 import {
   LaunchFrame,
   LaunchPane,
 } from "~/features/new-task/components/launch-frame";
 import { PaneNote } from "~/features/new-task/components/pane-note";
 import {
+  type LaunchedPick,
   type OpenedFlow,
   type PreviewedFlow,
   useFlowPick,
@@ -49,7 +51,7 @@ type FlowChoiceProps = {
   shown: ShownView;
   starting: boolean;
   onOpen: (opened: OpenedFlow) => void;
-  onLaunch: (start: NewTask, opened: OpenedFlow) => void;
+  onLaunch: (start: NewTask, launched: LaunchedPick) => void;
 };
 
 type Opening = {
@@ -159,7 +161,7 @@ function NoFlowPane({ opening }: { opening: Opening }) {
     <LaunchPane
       label="Preview"
       header={
-        <PaneHeader description="A plain session: you talk to Claude, as today.">
+        <PaneHeader description="A plain session: you talk to your agent.">
           <p className="text-section-title">{NO_FLOW_NAME}</p>
         </PaneHeader>
       }
@@ -171,7 +173,7 @@ function NoFlowPane({ opening }: { opening: Opening }) {
       }
     >
       <div className="flex min-h-full flex-col p-4">
-        <PaneNote icon={MessageSquare} title="Just you and Claude">
+        <PaneNote icon={MessageSquare} title="Just you and your agent">
           One session in its own worktree, no steps.
         </PaneNote>
       </div>
@@ -248,7 +250,7 @@ export function FlowChoice({
   onLaunch,
 }: FlowChoiceProps) {
   const launchButton = useRef<HTMLButtonElement>(null);
-  const { list, previewed } = useFlowPick({
+  const { agents, list, previewed } = useFlowPick({
     pick,
     from,
     starting,
@@ -269,6 +271,7 @@ export function FlowChoice({
       breadcrumb={<span className="truncate text-item-title">New task</span>}
       intro="Pick a flow, or start a plain session."
     >
+      <LaunchAccount agents={agents} />
       <FlowList list={list} />
       {previewed !== null && (
         <FlowPreview

@@ -1,6 +1,7 @@
 import type { Session, SessionStatus, Task } from "@repo/sdk";
 import type { ShortcutId } from "@repo/sdk/electron-bridge";
 
+import type { AgentLaunchBlocks } from "~/api/agent.queries";
 import { readSessionStatus } from "~/hooks/use-session-statuses";
 import type { OpenInMenu } from "~/lib/open-in-menu";
 import {
@@ -34,7 +35,7 @@ export type RowAction = {
 };
 
 export type RowContext = {
-  agentLaunchBlock: string | null;
+  agentLaunchBlocks: AgentLaunchBlocks;
   shownSessionId: string | null;
   statusOf: (session: Session) => SessionStatus;
   unreadCommentsOf: (taskId: string) => number;
@@ -59,11 +60,11 @@ export const NO_UNREAD_COMMENTS = (): number => 0;
 
 export function rowContextOf(
   place: RowPlace,
-  agentLaunchBlock: string | null,
+  agentLaunchBlocks: AgentLaunchBlocks,
 ): RowContext {
   return {
     ...place,
-    agentLaunchBlock,
+    agentLaunchBlocks,
     statusOf: readSessionStatus,
   };
 }
@@ -80,14 +81,13 @@ export function sessionToMark(
 }
 
 function turnAction(target: RowTarget, context: RowContext): RowAction {
-  const blocked = context.agentLaunchBlock !== null;
   if (target.kind === "task") {
     const off = target.task.state === "off";
     return {
       id: "turn",
       label: off ? "Turn on" : "Turn off",
       shortcut: null,
-      disabled: off && blocked,
+      disabled: off && context.agentLaunchBlocks.any !== null,
       detail: null,
     };
   }
@@ -98,7 +98,7 @@ function turnAction(target: RowTarget, context: RowContext): RowAction {
     shortcut: null,
     disabled:
       off &&
-      (blocked ||
+      (context.agentLaunchBlocks.of(target.session.agent) !== null ||
         target.session.conversationMissing ||
         !takesNewSessions(target.task)),
     detail: null,

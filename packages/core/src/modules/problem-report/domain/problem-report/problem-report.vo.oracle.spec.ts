@@ -70,8 +70,8 @@ const HEADINGS: Record<ReportSectionKind, Record<ReportType, string>> = {
 };
 const AUTHORS = {
   words: { author: "user", note: null },
-  writing: { author: "claude", note: "_Added by Claude._" },
-  duplicates: { author: "claude", note: "_Added by Claude._" },
+  writing: { author: "agent", note: "_Added by an agent._" },
+  duplicates: { author: "agent", note: "_Added by an agent._" },
   diagnostics: { author: "verdikt", note: "_Added by Verdikt._" },
 } as const;
 
@@ -220,7 +220,7 @@ function draftAs(
 ): Draft {
   return (sources) => {
     const { title, type, sections } = ProblemReportVO.draft(sources);
-    return new Report({ title, type, sections });
+    return new Report({ title, type, writer: null, sections });
   };
 }
 
@@ -252,10 +252,32 @@ const WRITTEN: (WrittenFields | null)[] = [
     steps: " Open a task ",
     expected: " It shows ",
     lead: " The host died ",
+    writer: null,
   },
-  { title: "A title", type: "Bug", steps: " ", expected: "", lead: "\n" },
-  { title: "A title", type: "Bug", steps: "", expected: "It shows", lead: "" },
-  { title: " ", type: "Bug", steps: "Open", expected: "", lead: "" },
+  {
+    title: "A title",
+    type: "Bug",
+    steps: " ",
+    expected: "",
+    lead: "\n",
+    writer: null,
+  },
+  {
+    title: "A title",
+    type: "Bug",
+    steps: "",
+    expected: "It shows",
+    lead: "",
+    writer: null,
+  },
+  {
+    title: " ",
+    type: "Bug",
+    steps: "Open",
+    expected: "",
+    lead: "",
+    writer: null,
+  },
 ];
 const DIAGNOSTICS = [null, "```text\nVersions\n```\n", "### Diagnostics"];
 const DUPLICATES = [null, [], [12], [12, 40]];
@@ -316,6 +338,7 @@ const ORACLE: Oracle<History> = {
           steps: fc.string(),
           expected: fc.string(),
           lead: fc.string(),
+          writer: fc.constant(null),
         }),
       ),
       duplicates: fc.option(fc.array(fc.nat(500), { maxLength: 4 })),
@@ -329,11 +352,11 @@ const ORACLE: Oracle<History> = {
   model: (inputs) => inputs.flatMap((input) => observationsOf(input)),
   driver: driverWith((sources) => ProblemReportVO.draft(sources)),
   reach: {
-    states: ["refused", "raw draft", "written by Claude"],
+    states: ["refused", "raw draft", "written by an agent"],
     classify: (inputs) =>
       inputs.map((input) => {
         if (titleOf(input) === null) return "refused";
-        return input.written === null ? "raw draft" : "written by Claude";
+        return input.written === null ? "raw draft" : "written by an agent";
       }),
   },
   calibrations: [

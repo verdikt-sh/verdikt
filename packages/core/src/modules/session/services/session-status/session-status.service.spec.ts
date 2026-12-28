@@ -1,12 +1,15 @@
 import { setImmediate } from "node:timers/promises";
 
+import type {
+  AgentAsk,
+  AgentEvent,
+} from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import type {
   HookFacts,
-  SessionAsk,
   SettledStatusReport,
 } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
@@ -25,16 +28,19 @@ const NO_FACTS: HookFacts = {
   permissionMode: null,
   conversationId: null,
   conversationFile: null,
+  conversationCleared: false,
   toolUseId: null,
   toolName: null,
   toolInputDigest: null,
   agentId: null,
-  notificationType: null,
+  asksUser: false,
+  waitsForUser: false,
   interrupted: false,
   writtenFile: null,
   lastAssistantMessage: null,
   promptId: null,
   skillCall: null,
+  typedSkills: [],
   switchedModel: null,
   effortLevel: null,
   workflowRunId: null,
@@ -73,12 +79,12 @@ describe("SessionStatusService", () => {
   }
 
   function report(
-    event: string,
+    event: AgentEvent,
     {
       session = SESSION,
       ask = null,
       ...facts
-    }: Partial<HookFacts> & { session?: string; ask?: SessionAsk | null } = {},
+    }: Partial<HookFacts> & { session?: string; ask?: AgentAsk | null } = {},
   ) {
     return bed.module.get(SessionWriteService).run(session, (queued) =>
       status.report(queued, {
@@ -97,17 +103,17 @@ describe("SessionStatusService", () => {
 
   it("tells two requests apart, even when both ask the same thing", async () => {
     const asks = (toolUseId: string) =>
-      report("PermissionRequest", {
+      report("permission-asked", {
         toolUseId,
         ask: { ask: "permission", request: "Bash: ls" },
       });
-    await report("UserPromptSubmit");
+    await report("prompt-submitted");
     expect(status.awaitedAnswersOf(SESSION)).toEqual([]);
 
     await asks("a");
     const [first] = status.awaitedAnswersOf(SESSION);
     expect(first?.request).toBe("Bash: ls");
-    await report("PostToolUse", { toolUseId: "a" });
+    await report("tool-ended", { toolUseId: "a" });
     expect(status.awaitedAnswersOf(SESSION)).toEqual([]);
 
     await asks("b");
@@ -119,10 +125,10 @@ describe("SessionStatusService", () => {
   it("writes the status only when it changes, never for each tool", async () => {
     const save = vi.spyOn(repository, "save");
 
-    await report("UserPromptSubmit");
-    await report("PreToolUse", { toolUseId: "a", toolName: "Bash" });
-    await report("PostToolUse", { toolUseId: "a" });
-    await report("PreToolUse", { toolUseId: "b", toolName: "Read" });
+    await report("prompt-submitted");
+    await report("tool-started", { toolUseId: "a", toolName: "Bash" });
+    await report("tool-ended", { toolUseId: "a" });
+    await report("tool-started", { toolUseId: "b", toolName: "Read" });
 
     expect(save).toHaveBeenCalledTimes(1);
   });
@@ -133,13 +139,18 @@ describe("SessionStatusService", () => {
     vi.spyOn(repository, "save").mockRejectedValueOnce(new Error("disk full"));
 
     const next = stream.next();
-    await expect(report("UserPromptSubmit")).rejects.toThrow("disk full");
+    await expect(report("prompt-submitted")).rejects.toThrow("disk full");
 
     await expect(next).resolves.toEqual({
       done: false,
       value: {
         changes: [
-          { sessionId: SESSION, status: "working", markedUnread: false },
+          {
+            sessionId: SESSION,
+            status: "working",
+            markedUnread: false,
+            silent: false,
+          },
         ],
       },
     });
@@ -159,14 +170,19 @@ describe("SessionStatusService", () => {
     const stream = status.watch({});
     await stream.next();
 
-    await report("UserPromptSubmit");
-    await report("Stop");
+    await report("prompt-submitted");
+    await report("reply-ended");
 
     await expect(stream.next()).resolves.toEqual({
       done: false,
       value: {
         changes: [
-          { sessionId: SESSION, status: "unread", markedUnread: false },
+          {
+            sessionId: SESSION,
+            status: "unread",
+            markedUnread: false,
+            silent: false,
+          },
         ],
       },
     });
@@ -174,7 +190,7 @@ describe("SessionStatusService", () => {
   });
 
   it("pushes and writes the mark of a working session, whose status stays working", async () => {
-    await report("UserPromptSubmit");
+    await report("prompt-submitted");
     const stream = status.watch({});
     await stream.next();
 
@@ -184,7 +200,12 @@ describe("SessionStatusService", () => {
       done: false,
       value: {
         changes: [
-          { sessionId: SESSION, status: "working", markedUnread: true },
+          {
+            sessionId: SESSION,
+            status: "working",
+            markedUnread: true,
+            silent: false,
+          },
         ],
       },
     });
@@ -199,10 +220,10 @@ describe("SessionStatusService", () => {
 
   it("keeps the mark when the reply ends on the viewed session, until the page opens it again", async () => {
     await status.view(SESSION);
-    await report("UserPromptSubmit");
+    await report("prompt-submitted");
     await status.markUnread(SESSION);
 
-    await report("Stop");
+    await report("reply-ended");
 
     expect(
       status.markedStatusOf(SESSION, {
@@ -221,8 +242,8 @@ describe("SessionStatusService", () => {
   });
 
   it("keeps the mark of a session the page shows again without the user opening it, and still reads its unread status", async () => {
-    await report("UserPromptSubmit");
-    await report("Stop");
+    await report("prompt-submitted");
+    await report("reply-ended");
     await status.markUnread(SESSION);
 
     await status.view(null);
@@ -252,13 +273,18 @@ describe("SessionStatusService", () => {
     const stream = status.watch({});
     await stream.next();
 
-    await report("UserPromptSubmit");
+    await report("prompt-submitted");
 
     await expect(stream.next()).resolves.toEqual({
       done: false,
       value: {
         changes: [
-          { sessionId: SESSION, status: "working", markedUnread: true },
+          {
+            sessionId: SESSION,
+            status: "working",
+            markedUnread: true,
+            silent: false,
+          },
         ],
       },
     });
@@ -278,7 +304,7 @@ describe("SessionStatusService", () => {
       done: false,
       value: { changes: [] },
     });
-    await report("UserPromptSubmit");
+    await report("prompt-submitted");
     await stream.next();
 
     const next = stream.next();
@@ -289,21 +315,33 @@ describe("SessionStatusService", () => {
     await expect(next).resolves.toEqual({
       done: false,
       value: {
-        changes: [{ sessionId: OTHER, status: "idle", markedUnread: true }],
+        changes: [
+          {
+            sessionId: OTHER,
+            status: "idle",
+            markedUnread: true,
+            silent: false,
+          },
+        ],
       },
     });
     await stream.return(undefined);
   });
 
   it("gives a new watcher every session that changed before it came", async () => {
-    await report("UserPromptSubmit");
+    await report("prompt-submitted");
     const stream = status.watch({});
 
     await expect(stream.next()).resolves.toEqual({
       done: false,
       value: {
         changes: [
-          { sessionId: SESSION, status: "working", markedUnread: false },
+          {
+            sessionId: SESSION,
+            status: "working",
+            markedUnread: false,
+            silent: false,
+          },
         ],
       },
     });
@@ -333,22 +371,22 @@ describe("SessionStatusService", () => {
   it("reads a reply told by a status report on the viewed session, and leaves it unread elsewhere", async () => {
     await create(OTHER);
     await status.view(SESSION);
-    await report("UserPromptSubmit");
-    await report("UserPromptSubmit", { session: OTHER });
+    await report("prompt-submitted");
+    await report("prompt-submitted", { session: OTHER });
 
     await expect(settle(SESSION, "done")).resolves.toBe("idle");
     await expect(settle(OTHER, "done")).resolves.toBe("unread");
   });
 
   it("leaves nothing unread when a status report says the reply was interrupted", async () => {
-    await report("UserPromptSubmit");
+    await report("prompt-submitted");
 
     await expect(settle(SESSION, "idle")).resolves.toBe("idle");
   });
 
   it("keeps the last activity of a session the user only reads", async () => {
-    await report("UserPromptSubmit");
-    await report("Stop");
+    await report("prompt-submitted");
+    await report("reply-ended");
     const before = await repository.getById(SESSION);
     bed.clock.advance(60_000);
 
@@ -360,8 +398,8 @@ describe("SessionStatusService", () => {
   });
 
   it("says when the read of a session could not be written", async () => {
-    await report("UserPromptSubmit");
-    await report("Stop");
+    await report("prompt-submitted");
+    await report("reply-ended");
     vi.spyOn(repository, "save").mockRejectedValueOnce(new Error("disk full"));
 
     await expect(status.view(SESSION)).rejects.toThrow("disk full");

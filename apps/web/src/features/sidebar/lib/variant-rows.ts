@@ -23,7 +23,6 @@ import {
   subStepsOf,
 } from "~/features/sidebar/lib/run-lines";
 import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
-import type { AgentLabel } from "~/lib/agent";
 import { LANE_OUTCOMES } from "~/lib/lanes";
 import { variantTargetOf } from "~/lib/left-variants";
 import { subFlowAt } from "~/lib/step-runs";
@@ -105,7 +104,7 @@ function laneMarksOf(run: RowRun, step: TaskRunStep): string[] | null {
   return merge?.lanes.map(({ outcome }) => LANE_OUTCOMES[outcome]) ?? null;
 }
 
-function variantAgentOf(run: RowRun, { seq }: RunVariant): AgentLabel | null {
+function variantAgentOf(run: RowRun, { seq }: RunVariant): string | null {
   const played = run.steps.find((step) => step.seq === seq);
   return played === undefined ? null : agentShown(run, played);
 }
@@ -168,6 +167,7 @@ export function variantRows(
           marks?.[index] ??
           variantMarkOf(variant, subFlowAt(run.steps, variant.seq)),
         agent: variantAgentOf(run, variant),
+        runAgent: run.agent,
         colour: variantDotOf(variant),
         open,
         worktree: variant.worktree,

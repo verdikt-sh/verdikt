@@ -1,3 +1,4 @@
+import { useAgentNames } from "~/api/agent.queries";
 import type { ChoiceVariant } from "~/api/variant.queries";
 import { Badge } from "~/components/ui/badge";
 import { Label } from "~/components/ui/label";
@@ -8,7 +9,7 @@ import {
   type StepRead,
   VariantProduced,
 } from "~/features/task-work/components/variant-produced";
-import { agentLabel } from "~/lib/agent";
+import type { AgentNameOf } from "~/lib/agents";
 import { cn } from "~/lib/cn";
 import { STEP } from "~/lib/flow-node";
 import { STEP_KINDS } from "~/lib/flow-step";
@@ -27,18 +28,27 @@ const RULED_OUT = {
   skipped: "FLOW_STEP.VARIANT_SKIPPED",
 } as const satisfies Record<NonNullable<ChoiceVariant["ruledOut"]>, string>;
 
-function playerOf({ flow, stepCount, agent, kind }: ChoiceVariant): string {
+function playerOf(
+  { flow, stepCount, agent, kind }: ChoiceVariant,
+  agentNameOf: AgentNameOf,
+): string {
   if (flow !== null) {
     const { text } = messageOf("FLOW_STEP.SUB_FLOW", { flow });
     return stepCount === null
       ? text
       : `${text} · ${formatCounted(stepCount, STEP)}`;
   }
-  return agent === null ? STEP_KINDS[kind] : agentLabel(agent);
+  return agent === null ? STEP_KINDS[kind] : agentNameOf(agent);
 }
 
-function playedOf(variant: ChoiceVariant, budgetReached: boolean): string {
-  const player = playerOf(variant);
+function playedOf(
+  variant: ChoiceVariant,
+  {
+    budgetReached,
+    agentNameOf,
+  }: { budgetReached: boolean; agentNameOf: AgentNameOf },
+): string {
+  const player = playerOf(variant, agentNameOf);
   if (budgetReached) {
     return `${player} · ${messageOf("FLOW_STEP.BUDGET_REACHED").text}`;
   }
@@ -82,6 +92,7 @@ export function ChoiceVariantBox({
     budgetReached: boolean;
   };
 }) {
+  const agentNameOf = useAgentNames();
   const { label, rank, score, why, dir, ruledOut } = variant;
   const id = `variant-${label}`;
   return (
@@ -118,7 +129,7 @@ export function ChoiceVariantBox({
             </span>
           )}
           <span className="ml-auto text-detail-muted tabular-nums">
-            {playedOf(variant, budgetReached)}
+            {playedOf(variant, { budgetReached, agentNameOf })}
           </span>
         </span>
         {score === null ? null : <Score label={label} score={score} />}

@@ -1,3 +1,5 @@
+import { dirname } from "node:path";
+
 import type {
   DynamicModule,
   INestApplicationContext,
@@ -144,7 +146,7 @@ export function realGitAndDisk({
   env = {},
 }: RealGitAndDiskInput): Override[] {
   const shell = new FakeShellEnvironmentAdapter();
-  shell.launchEnv = { PATH: path };
+  shell.launchEnv = { PATH: `${path}:${dirname(FAKE_CLAUDE.path)}` };
   const options = {
     processes,
     shell: {
@@ -368,6 +370,7 @@ export function firstSessionOf(
 ): CreateTaskSession {
   return {
     id: firstSessionIdOf(taskId),
+    agent: null,
     model: "opus",
     effort: "high",
     permissionMode: "own",
@@ -400,6 +403,7 @@ export async function createTaskInRepo(
       labels: [],
       withoutTools: [],
       askToolsOf: [],
+      stepsAgent: null,
       startRef: null,
       inputs: null,
       from: "base",

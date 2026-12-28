@@ -4,7 +4,8 @@ export interface ReportedFriction {
   sentence: string;
   reportedAt: Date;
   model: string | null;
-  claudeCodeVersion: string | null;
+  agent: string;
+  agentVersion: string | null;
 }
 
 export class FrictionReportedEvent {

@@ -1,9 +1,9 @@
-import type { ConversationHold } from "@repo/core/modules/cost/domain/conversation-hold/conversation-hold.types";
-import type { UntoldReason } from "@repo/core/modules/cost/domain/cost-gap/cost-gap.types";
 import type {
   TokenReading,
   UnreadReplies,
-} from "@repo/core/modules/cost/domain/token-reading/token-reading.types";
+} from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import type { ConversationHold } from "@repo/core/modules/cost/domain/conversation-hold/conversation-hold.types";
+import type { UntoldReason } from "@repo/core/modules/cost/domain/cost-gap/cost-gap.types";
 import type { SessionConversationPlace } from "@repo/core/modules/session/session.service";
 
 export interface LeftConversation {

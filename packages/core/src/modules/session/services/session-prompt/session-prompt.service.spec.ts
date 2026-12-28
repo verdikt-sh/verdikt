@@ -31,6 +31,7 @@ describe("SessionService.firstPromptOf", () => {
         id: sessionIdOf(index),
         taskId: TASK,
         prompt,
+        agent: null,
         model: "opus",
         effort: "high",
         permissionMode: "own",

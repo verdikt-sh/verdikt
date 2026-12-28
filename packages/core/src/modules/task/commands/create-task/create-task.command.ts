@@ -9,6 +9,7 @@ import type { Label } from "@repo/sdk/label";
 
 export interface CreateTaskSession {
   id: string;
+  agent: string | null;
   model: string;
   effort: SessionEffort;
   permissionMode: SessionPermissionMode;
@@ -27,6 +28,7 @@ export interface CreateTaskProps {
   from: FlowLaunchFrom;
   withoutTools: readonly string[];
   askToolsOf: readonly string[];
+  stepsAgent: string | null;
 }
 
 export class CreateTaskCommand extends Command<CreateTaskResponseDto> {

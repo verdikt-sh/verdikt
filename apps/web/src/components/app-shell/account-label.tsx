@@ -4,8 +4,9 @@ import type {
 } from "@repo/sdk/agent-account";
 import { Link } from "@tanstack/react-router";
 
-import { useAgentAccounts } from "~/api/agent-account.queries";
-import { ClaudeIcon } from "~/components/claude-icon";
+import { useAccountsOfAgent } from "~/api/agent-account.queries";
+import { useAgent, useAgentNames } from "~/api/agent.queries";
+import { AgentIcon } from "~/components/agent-icon";
 import { Button } from "~/components/ui/button";
 import {
   Tooltip,
@@ -24,7 +25,7 @@ import {
 import type { Space } from "~/lib/in-space";
 import { SPACE_ACCOUNTS_ID } from "~/lib/settings-section";
 
-type AccountLabelProps = { space: Space; sessionId?: string };
+type AccountLabelProps = { agent: string; space: Space; sessionId?: string };
 
 type Shown = {
   account: AgentAccount | null;
@@ -36,7 +37,7 @@ type LabelProps = AccountLabelProps & { overview: AgentAccountOverview };
 
 function shownIn(
   overview: AgentAccountOverview,
-  { space, sessionId }: AccountLabelProps,
+  { space, sessionId }: Omit<AccountLabelProps, "agent">,
 ): Shown {
   const ofSpace = accountOfSpace(overview, space);
   const session =
@@ -63,14 +64,16 @@ function hintOf({ account, next, kept }: Shown, space: string): string {
 }
 
 export function AccountLabel(props: AccountLabelProps) {
-  const { overview } = useAgentAccounts();
+  const overview = useAccountsOfAgent()(props.agent);
   return hasSeveralAccounts(overview) ? (
     <Label {...props} overview={overview} />
   ) : null;
 }
 
-function Label({ overview, ...place }: LabelProps) {
+function Label({ overview, agent, ...place }: LabelProps) {
   const space = useSpaceName(place.space);
+  const agentName = useAgentNames()(agent);
+  const icon = useAgent(agent)?.icon ?? null;
   const shown = shownIn(overview, place);
   const { account } = shown;
   const name = account === null ? NO_ACCOUNT_YET : accountName(account);
@@ -82,9 +85,9 @@ function Label({ overview, ...place }: LabelProps) {
           <Link
             to="/settings/agents"
             hash={SPACE_ACCOUNTS_ID}
-            aria-label={`Claude account: ${name}${signedOut ? ", signed out" : ""}`}
+            aria-label={`${agentName} account: ${name}${signedOut ? ", signed out" : ""}`}
           >
-            <ClaudeIcon className="size-3" />
+            <AgentIcon path={icon} className="size-3" />
             <span className="hidden max-w-72 truncate @md/header:inline">
               {name}
             </span>

@@ -5,6 +5,7 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { CheckedOutLocalFlow } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
+import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import type {
   FlowDetailResponseDto,
   FlowSourceResponseDto,
@@ -27,6 +28,7 @@ export interface ShownFlow {
   skills: Skill[];
   servers: McpDeclarations;
   tools: OfferedTool[];
+  offered: readonly Flow[];
 }
 
 export function flowSourceOf({
@@ -54,6 +56,7 @@ export class FlowDetailViewService {
     private readonly details: FlowDetailService,
     private readonly entries: FlowEntryService,
     private readonly resolution: FlowResolutionDomainService,
+    private readonly overrides: ItemOverrideDomainService,
   ) {}
 
   public detailOf({
@@ -61,6 +64,7 @@ export class FlowDetailViewService {
     servers,
     tools,
     file,
+    offered,
     ...found
   }: ShownFlow): Omit<
     FlowDetailResponseDto,
@@ -109,6 +113,8 @@ export class FlowDetailViewService {
         definition?.steps ?? [],
       ),
       steps,
+      agents: this.overrides.agentsDeclaredBy(flow, offered),
+      modelsAsked: this.overrides.modelsAskedBy(flow, offered),
       problemDetail: this.entries.problemDetailOf(flow),
     };
   }

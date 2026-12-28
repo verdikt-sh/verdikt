@@ -13,6 +13,8 @@ export interface MemberFriction {
   sentence: string;
   model: string | null;
   claudeCodeVersion: string | null;
+  agent: string | null;
+  agentVersion: string | null;
   reportedAt: Date;
   receivedAt: Date;
 }

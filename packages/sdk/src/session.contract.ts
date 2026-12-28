@@ -9,6 +9,7 @@ import {
 } from "./flow-local.js";
 import { stepTargetSchema } from "./flow-run-step.js";
 import {
+  agentIdSchema,
   effortSchema,
   modelSchema,
   permissionModeSchema,
@@ -33,6 +34,7 @@ export const sessionSchema = z.strictObject({
   state: sessionStateSchema,
   lastActiveAt: z.iso.datetime(),
   conversationMissing: z.boolean(),
+  agent: z.string(),
 });
 
 export const sessionPromptSchema = z
@@ -42,6 +44,7 @@ export const sessionPromptSchema = z
   .max(PROMPT_MAX_LENGTH);
 
 export const sessionChoicesSchema = z.object({
+  agent: agentIdSchema.optional(),
   model: modelSchema,
   effort: effortSchema,
   permissionMode: permissionModeSchema,
@@ -56,6 +59,7 @@ export const createSessionInputSchema = sessionChoicesSchema.extend({
   from: launchFromSchema,
   withoutTools: withoutToolsSchema,
   askToolsOf: askToolsOfSchema,
+  stepsAgent: agentIdSchema.nullish(),
 });
 
 export const sessionCreatedSchema = z.strictObject({
@@ -151,6 +155,7 @@ export const sessionStatusChangeSchema = z.strictObject({
   sessionId: z.uuid(),
   status: sessionStatusSchema,
   markedUnread: z.boolean(),
+  silent: z.boolean(),
 });
 
 export const sessionStatusChangesSchema = z.strictObject({

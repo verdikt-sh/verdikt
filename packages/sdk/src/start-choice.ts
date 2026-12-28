@@ -1,4 +1,10 @@
-import type { Effort, PermissionMode } from "./preference.contract.js";
+import type { Agent } from "./agent-provider.contract.js";
+import type {
+  Effort,
+  PermissionMode,
+  Preferences,
+  SetPreferenceInput,
+} from "./preference.contract.js";
 
 export const EFFORTS: readonly Effort[] = [
   "low",
@@ -6,6 +12,8 @@ export const EFFORTS: readonly Effort[] = [
   "high",
   "xhigh",
   "max",
+  "ultra",
+  "persistent",
 ];
 
 const ONE_MILLION_CONTEXT = "[1m]";
@@ -20,7 +28,7 @@ export interface StartModel {
 
 export interface StartModels<Row extends StartModel = StartModel> {
   models: readonly Row[];
-  source: "aliases" | "claude-code";
+  complete: boolean;
 }
 
 export interface StartPreferences {
@@ -54,18 +62,20 @@ export function modelRowOf<Row extends StartModel>(
 }
 
 export function isModelOffered(model: string, list: StartModels): boolean {
-  if (list.source === "aliases") {
+  if (!list.complete) {
     return true;
   }
   const row = modelRowOf(model, list.models);
   return row !== null && !row.disabled;
 }
 
-export function effortAmong(
+export function effortAmong<Level extends Effort>(
   wanted: Effort,
-  levels: readonly Effort[],
-): Effort | null {
-  const ordered = EFFORTS.filter((level) => levels.includes(level));
+  levels: readonly Level[],
+): Level | null {
+  const ordered = levels.toSorted(
+    (one, other) => EFFORTS.indexOf(one) - EFFORTS.indexOf(other),
+  );
   const rank = EFFORTS.indexOf(wanted);
   return (
     ordered.findLast((level) => EFFORTS.indexOf(level) <= rank) ??
@@ -89,5 +99,55 @@ export function startChoiceFrom(
     effort: effortUsedOf(preferences.effort, row),
     fastMode: preferences.fastMode && row?.supportsFastMode === true,
     offered: list === null || isModelOffered(preferences.model, list),
+  };
+}
+
+export type StartingAgent = Pick<Agent, "id" | "ownPreferences">;
+
+type OneOf<Values> = {
+  [Name in keyof Values]: { name: Name; value: Values[Name] };
+}[keyof Values];
+
+export type KeptPreferences = StartPreferences &
+  Pick<Preferences, "agentChoices">;
+
+export type ChoiceChange = OneOf<StartPreferences>;
+
+const FIRST_EFFORT = "high";
+
+const FIRST_CHOICE = {
+  model: "default",
+  effort: null,
+  permissionMode: "own",
+  fastMode: false,
+} as const;
+
+export function keptChoiceOf(
+  preferences: KeptPreferences,
+  agent: StartingAgent,
+): StartPreferences {
+  if (agent.ownPreferences) {
+    return preferences;
+  }
+  const kept = preferences.agentChoices[agent.id] ?? FIRST_CHOICE;
+  return { ...kept, effort: kept.effort ?? FIRST_EFFORT };
+}
+
+export function choiceSettingOf(
+  preferences: KeptPreferences,
+  { agent, change }: { agent: StartingAgent; change: ChoiceChange },
+): SetPreferenceInput {
+  if (agent.ownPreferences) {
+    return change;
+  }
+  return {
+    name: "agentChoices",
+    value: {
+      ...preferences.agentChoices,
+      [agent.id]: {
+        ...(preferences.agentChoices[agent.id] ?? FIRST_CHOICE),
+        [change.name]: change.value,
+      },
+    },
   };
 }

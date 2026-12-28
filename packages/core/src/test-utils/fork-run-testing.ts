@@ -128,7 +128,7 @@ export function forkMerge(joins: string, always: boolean): SnapshotMergeStep {
     kind: "merge",
     id: "merge",
     joins,
-    resolve: { model: "sonnet", effort: "medium", always },
+    resolve: { agent: null, model: "sonnet", effort: "medium", always },
     transition: "goes-on",
     foreach: null,
     outputs: null,

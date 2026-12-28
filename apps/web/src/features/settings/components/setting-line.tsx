@@ -9,6 +9,7 @@ type SettingLineProps = (
   | { setting: Setting; title?: undefined }
   | { setting?: undefined; title: ReactNode }
 ) & {
+  icon?: ReactNode;
   detail?: ReactNode;
   titleId?: string;
   detailId?: string;
@@ -33,6 +34,7 @@ type SettingChoiceProps<Value extends string> = {
 export function SettingLine({
   setting,
   title,
+  icon,
   detail,
   titleId,
   detailId,
@@ -47,7 +49,8 @@ export function SettingLine({
       className="flex min-h-11 flex-wrap items-center gap-x-6 gap-y-2 py-2"
     >
       <div className="min-w-0 flex-[1_1_12rem]">
-        <div id={titleId} className="text-item">
+        <div id={titleId} className="flex items-center gap-2 text-item">
+          {icon}
           {title ?? setting?.title}
         </div>
         {detail !== undefined && (

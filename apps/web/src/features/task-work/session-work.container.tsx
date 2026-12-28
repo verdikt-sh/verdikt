@@ -5,8 +5,11 @@ import { useEffect } from "react";
 
 import {
   useAgentLaunchBlock,
-  useClaudeModels,
-} from "~/api/claude-code.queries";
+  useAnyAgentLaunchBlock,
+  useAgentModels,
+  useIsUnknownAgent,
+  useAgentLabel,
+} from "~/api/agent.queries";
 import { useFlowRun, useWorkflowPhases } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { useMissingWorktree } from "~/api/worktree-presence.queries";
@@ -34,7 +37,7 @@ import { useSessionAccountBars } from "~/features/task-work/hooks/use-session-ac
 import { useSessionsFailed } from "~/hooks/use-session-statuses";
 import { useSessionWaking } from "~/hooks/use-session-waking";
 import { useWakeAsked, type WakeAnswer } from "~/hooks/use-wake-asked";
-import { MESSAGES } from "~/lib/messages";
+import { MESSAGES, messageOf } from "~/lib/messages";
 import { pickedUpEndingOf, type PickedUpEnding } from "~/lib/picked-up-task";
 import { awaitTerminalOf } from "~/lib/terminal-focus";
 
@@ -60,15 +63,18 @@ type OffBarFacts = {
   failure: { text: string } | null;
   taskId: string;
   disabledReason: string | null;
+  newDisabledReason: string | null;
   resuming: boolean;
   resume: () => void;
 };
 
 type FailureFacts = {
   off: boolean;
+  unknownAgent: boolean;
   taskOn: boolean;
   sessionFailed: boolean;
   refusal: { error: unknown } | null;
+  agent: string;
 };
 
 function useOpenPhase(sessionId: string) {
@@ -110,19 +116,33 @@ function wakeAnswerOf({ resumable, blocked, resuming }: WakeFacts): WakeAnswer {
 
 function failureOf({
   off,
+  unknownAgent,
   taskOn,
   sessionFailed,
   refusal,
+  agent,
 }: FailureFacts): { text: string } | null {
+  if (off && unknownAgent) {
+    return MESSAGES["AGENT.NOT_SET_UP"];
+  }
   if (off && refusal !== null) {
     return MESSAGES[exceptionCodeOf(refusal.error) ?? "SESSION.NOT_RESUMED"];
   }
-  return taskOn && sessionFailed ? MESSAGES["SESSION.FAILED"] : null;
+  return taskOn && sessionFailed
+    ? messageOf("SESSION.FAILED", { agent })
+    : null;
 }
 
 function offBarOf(
   code: OffCode,
-  { failure, taskId, disabledReason, resuming, resume }: OffBarFacts,
+  {
+    failure,
+    taskId,
+    disabledReason,
+    newDisabledReason,
+    resuming,
+    resume,
+  }: OffBarFacts,
 ): React.ReactNode {
   const hint = code === "TASK.OFF" ? "Turn on and resume" : "Resume session";
   return failure === null ? (
@@ -139,6 +159,7 @@ function offBarOf(
       taskId={taskId}
       retry={hint}
       disabledReason={disabledReason}
+      newDisabledReason={newDisabledReason}
       retrying={resuming}
       onRetry={resume}
     />
@@ -189,8 +210,11 @@ function SessionWork({
   const taskId = task.id;
   const sessionId = session.id;
   const { resuming, refusal, resume } = useResumeSession(taskId, sessionId);
-  const agentLaunchBlock = useAgentLaunchBlock();
-  const models = useClaudeModels();
+  const newSessionBlock = useAnyAgentLaunchBlock();
+  const agentLaunchBlock = useAgentLaunchBlock(session.agent);
+  const agent = useAgentLabel(session.agent);
+  const unknownAgent = useIsUnknownAgent(session.agent);
+  const models = useAgentModels(session.agent);
   const waking = useSessionWaking(sessionId);
   const sessionFailed = useSessionsFailed([session]);
   const off = session.state === "off";
@@ -211,15 +235,18 @@ function SessionWork({
   };
   const failure = failureOf({
     off,
+    unknownAgent,
     taskOn: task.state === "on",
     sessionFailed,
     refusal,
+    agent,
   });
   const barOf = (code: OffCode) =>
     offBarOf(code, {
       failure,
       taskId,
       disabledReason: agentLaunchBlock,
+      newDisabledReason: newSessionBlock,
       resuming,
       resume: askThenResume,
     });
@@ -228,6 +255,7 @@ function SessionWork({
     session.state === "off" && session.conversationMissing ? (
       <ConversationNotFound
         title={session.title}
+        agent={agent}
         taskId={task.id}
         disabledReason={agentLaunchBlock}
         retrying={resuming}
@@ -245,7 +273,11 @@ function SessionWork({
         />
       </HeaderPortal>
       <HeaderPortal slot="actions">
-        <AccountLabel space={task.orgId} sessionId={sessionId} />
+        <AccountLabel
+          agent={session.agent}
+          space={task.orgId}
+          sessionId={sessionId}
+        />
         <TaskOpenIn taskId={taskId} />
       </HeaderPortal>
       <FlowStrip
@@ -266,7 +298,7 @@ function SessionWork({
             ending === null ? (
               <NewConversationLink
                 taskId={task.id}
-                disabledReason={agentLaunchBlock}
+                disabledReason={newSessionBlock}
               />
             ) : null,
         }}

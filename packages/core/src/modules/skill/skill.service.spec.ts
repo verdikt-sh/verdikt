@@ -41,6 +41,10 @@ describe("SkillService", () => {
       outranked: [
         { name: "tdd", description: "Project TDD.", level: "project" },
       ],
+      folders: {
+        project: [".claude/skills"],
+        personal: ["~/.claude/skills"],
+      },
     });
   });
 
@@ -207,6 +211,10 @@ describe("SkillService", () => {
       await expect(skills.list(bed.repoId)).resolves.toEqual({
         skills: [],
         outranked: [],
+        folders: {
+          project: [".claude/skills"],
+          personal: ["~/.claude/skills"],
+        },
       });
     });
 

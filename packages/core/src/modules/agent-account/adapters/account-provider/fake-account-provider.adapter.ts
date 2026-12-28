@@ -7,7 +7,11 @@ import type {
   SignInRead,
   SignInRun,
 } from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
-import { OWN_ACCOUNT_ID } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
+import {
+  AGENT_BEFORE_NAMES,
+  type AgentName,
+  ownAccountIdOf,
+} from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 
 export interface FakeSignIn {
   email: string;
@@ -24,6 +28,7 @@ const SIGNED_OUT: SignInRead = {
 const LINK = {
   url: "https://example.com/sign-in",
   manualUrl: "https://example.com/sign-in/manual",
+  opened: false,
 };
 
 const OWN_CONVERSATIONS: AccountConversations = {
@@ -34,6 +39,7 @@ const OWN_CONVERSATIONS: AccountConversations = {
 interface FakeAccountProviderOptions {
   own?: () => Promise<AccountConversations>;
   root?: string;
+  agent?: AgentName;
 }
 
 export class FakeAccountProviderAdapter implements AccountProviderPort {
@@ -48,13 +54,16 @@ export class FakeAccountProviderAdapter implements AccountProviderPort {
 
   private readonly own: () => Promise<AccountConversations>;
   private readonly root: string;
+  private readonly ownId: string;
 
   public constructor({
     own = () => Promise.resolve(OWN_CONVERSATIONS),
     root = "",
+    agent = AGENT_BEFORE_NAMES,
   }: FakeAccountProviderOptions = {}) {
     this.own = own;
     this.root = root;
+    this.ownId = ownAccountIdOf(agent);
   }
 
   public signsInAs(next: Partial<FakeSignIn>): void {
@@ -174,7 +183,7 @@ export class FakeAccountProviderAdapter implements AccountProviderPort {
       await this.own(),
       ...(await Promise.all(
         [...ids]
-          .filter((id) => id !== OWN_ACCOUNT_ID)
+          .filter((id) => id !== this.ownId)
           .map((id) => this.conversationsOf({ id, own: false })),
       )),
     ];

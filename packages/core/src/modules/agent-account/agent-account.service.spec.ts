@@ -24,25 +24,38 @@ describe("AgentAccountService", () => {
   });
 
   const take = (sessionId: string, signal: AbortSignal | null = null) =>
-    bed.accounts.take({ sessionId, taskId: `task-${sessionId}` }, { signal });
+    bed.accounts.take(
+      { sessionId, taskId: `task-${sessionId}`, agent: "claude" },
+      { signal },
+    );
 
   async function runs(sessionId: string): Promise<void> {
     const taken = await take(sessionId);
     await bed.accounts.settles(
-      { sessionId, taskId: `task-${sessionId}` },
+      { sessionId, taskId: `task-${sessionId}`, agent: "claude" },
       taken?.accountId ?? "",
     );
   }
 
-  const overview = async () =>
-    (await bed.accounts.overview({ readsSignIns: true })).overview;
+  const overview = async (agent = "claude") => {
+    const shown = (await bed.accounts.overview({ readsSignIns: true }))
+      .overview;
+    return {
+      ...shown,
+      accounts: shown.accounts.filter(({ provider }) => provider === agent),
+      spaces: shown.spaces.filter(({ provider }) => provider === agent),
+    };
+  };
 
   const sessionShown = async (sessionId: string) =>
     (await overview()).sessions.find((one) => one.sessionId === sessionId) ??
     null;
 
   const settles = (sessionId: string, accountId: string) =>
-    bed.accounts.settles({ sessionId, taskId: `task-${sessionId}` }, accountId);
+    bed.accounts.settles(
+      { sessionId, taskId: `task-${sessionId}`, agent: "claude" },
+      accountId,
+    );
 
   async function signingIn(accountId: string): Promise<SignInChange[]> {
     const seen: SignInChange[] = [];
@@ -91,7 +104,13 @@ describe("AgentAccountService", () => {
       await expect(
         bed.accounts.overview({ readsSignIns: false }),
       ).resolves.toMatchObject({
-        overview: { accounts: [{ id: OWN, email: null }] },
+        overview: {
+          accounts: [
+            { id: OWN, email: null },
+            { id: "own-codex", provider: "codex", email: null },
+            { id: "own-grok", provider: "grok", email: null },
+          ],
+        },
       });
       expect(bed.provider.reads).toStrictEqual([]);
 
@@ -127,6 +146,12 @@ describe("AgentAccountService", () => {
   });
 
   describe("signing in", () => {
+    it("keeps no account of an agent that offers none", async () => {
+      await expect(
+        bed.accounts.add({ provider: "none" }),
+      ).rejects.toMatchObject({ code: "AGENT_ACCOUNT.NOT_OFFERED" });
+    });
+
     it("lists a new account only once it is signed in", async () => {
       const { accountId } = await bed.accounts.add({ provider: "claude" });
       expect((await overview()).accounts).toHaveLength(1);
@@ -328,7 +353,10 @@ describe("AgentAccountService", () => {
       const page = new AbortController();
 
       const starting = bed.accounts
-        .take({ sessionId: "s", taskId: "t" }, { signal: page.signal })
+        .take(
+          { sessionId: "s", taskId: "t", agent: "claude" },
+          { signal: page.signal },
+        )
         .catch(() => "given up");
       await vi.waitFor(async () => {
         expect((await overview()).sessions).toMatchObject([
@@ -393,7 +421,7 @@ describe("AgentAccountService", () => {
       await bed.join(ACCOUNT_ORG);
       bed.tasks.set("task-s", ACCOUNT_ORG);
       await expect(
-        bed.accounts.environmentOfTask("task-s"),
+        bed.accounts.environmentOfTask("task-s", "claude"),
       ).resolves.toBeNull();
       await bed.accounts.changeSpaceAccount({
         spaceId: ACCOUNT_ORG,
@@ -402,13 +430,15 @@ describe("AgentAccountService", () => {
       });
 
       await expect(
-        bed.accounts.environmentOfTask("task-s"),
+        bed.accounts.environmentOfTask("task-s", "claude"),
       ).resolves.toStrictEqual({ FAKE_ACCOUNT_FOLDER: `/accounts/${work}` });
-      await expect(bed.accounts.environmentShown()).resolves.toStrictEqual({});
+      await expect(
+        bed.accounts.environmentShown("claude"),
+      ).resolves.toStrictEqual({});
       bed.provider.signedOutNow(work);
       await overview();
       await expect(
-        bed.accounts.environmentOfTask("task-s"),
+        bed.accounts.environmentOfTask("task-s", "claude"),
       ).resolves.toBeNull();
     });
   });
@@ -757,6 +787,106 @@ describe("AgentAccountService", () => {
       await bed.accounts.remove({ accountId: work });
 
       await expect(take("s")).resolves.toMatchObject({ accountId: OWN });
+    });
+  });
+
+  describe.each(["codex", "grok"])("the accounts of %s", (agent) => {
+    const provider = () => {
+      const found = bed.providers.get(agent);
+      if (found === undefined) {
+        throw new Error("no provider");
+      }
+      return found;
+    };
+    const start = (sessionId: string, of = agent) =>
+      bed.accounts.take(
+        { sessionId, taskId: `task-${sessionId}`, agent: of },
+        { signal: null },
+      );
+    const own = `own-${agent}`;
+
+    beforeEach(() => {
+      provider().signedInAs(own, "own@example.com");
+    });
+
+    it("start on the person's own one, as before, while it is the only one", async () => {
+      await expect(start("s")).resolves.toStrictEqual({
+        accountId: own,
+        env: {},
+        conversations: { folder: `/own/${agent}`, seenAs: `/own/${agent}` },
+      });
+      expect(provider().reads).toStrictEqual([]);
+    });
+
+    it("take a second one with the email another agent already uses", async () => {
+      const work = await bed.addAccount(WORK, agent);
+      await bed.addAccount(WORK);
+
+      expect((await overview(agent)).accounts).toMatchObject([
+        { id: own, own: true, email: "own@example.com" },
+        { id: work, own: false, email: WORK, state: "signed-in" },
+      ]);
+    });
+
+    it("start a session of an organisation on the one it was given, and leave the other agents where they are", async () => {
+      await bed.join(ACCOUNT_ORG);
+      const work = await bed.addAccount(WORK, agent);
+      bed.tasks.set("task-s", ACCOUNT_ORG);
+      await bed.accounts.changeSpaceAccount({
+        spaceId: ACCOUNT_ORG,
+        accountId: work,
+        running: "keep",
+      });
+
+      await expect(start("s")).resolves.toMatchObject({
+        accountId: work,
+        env: { FAKE_ACCOUNT_FOLDER: `/accounts/${work}` },
+      });
+      await expect(start("personal")).resolves.toMatchObject({
+        accountId: own,
+      });
+      bed.tasks.set("task-other", ACCOUNT_ORG);
+      await expect(start("other", "claude")).resolves.toMatchObject({
+        accountId: OWN,
+        env: {},
+      });
+      await expect(
+        bed.accounts.environmentOfTask("task-s", agent),
+      ).resolves.toStrictEqual({ FAKE_ACCOUNT_FOLDER: `/accounts/${work}` });
+      await expect(
+        bed.accounts.environmentOfTask("task-s", "claude"),
+      ).resolves.toStrictEqual({});
+    });
+
+    it("touch only their own sessions when the account of a space changes", async () => {
+      const work = await bed.addAccount(WORK, agent);
+      await runs("claude");
+      const session = { sessionId: "s", taskId: "task-s", agent };
+      await start("s");
+      await bed.accounts.settles(session, own);
+
+      await expect(
+        bed.accounts.changeFacts({ spaceId: "personal", accountId: work }),
+      ).resolves.toMatchObject({ running: 1 });
+      await bed.accounts.changeSpaceAccount({
+        spaceId: "personal",
+        accountId: work,
+        running: "restart",
+      });
+
+      expect(bed.restarted).toStrictEqual(["s"]);
+      expect((await overview()).spaces).toMatchObject([{ accountId: OWN }]);
+    });
+
+    it("are removed one by one, never the person's own", async () => {
+      const work = await bed.addAccount(WORK, agent);
+      await bed.accounts.remove({ accountId: work });
+
+      expect(provider().removed).toStrictEqual([work]);
+      expect(bed.provider.removed).toStrictEqual([]);
+      await expect(bed.accounts.remove({ accountId: own })).rejects.toThrow(
+        "not removed from here",
+      );
     });
   });
 });

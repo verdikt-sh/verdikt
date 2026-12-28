@@ -20,14 +20,12 @@ import {
   vi,
 } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { CommandMenuContainer } from "~/features/command-menu/command-menu.container";
+import { agentQuery, agentsQuery } from "~/lib/agent-queries";
 import { validateArchivedSearch } from "~/lib/archived-search";
-import {
-  claudeCodeQuery,
-  openInQuery,
-  taskListQuery,
-} from "~/lib/host-queries";
+import { openInQuery, taskListQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
   archived: vi.fn<() => Promise<unknown>>(),
@@ -73,7 +71,10 @@ vi.mock("~/lib/host", async (importOriginal) => {
         openTask: () => new Promise(() => undefined),
       },
       repo: { list: () => new Promise(() => undefined) },
-      claudeCode: { find: () => new Promise(() => undefined) },
+      agentProvider: {
+        list: () => Promise.resolve({ agents: AGENTS }),
+        find: () => new Promise(() => undefined),
+      },
       team: {
         pickUp: () => new Promise(() => undefined),
         putDown: () => new Promise(() => undefined),
@@ -207,12 +208,12 @@ async function renderHome() {
     items: [],
     detected: true,
   });
-  queryClient.setQueryData(claudeCodeQuery().queryKey, {
-    installation: {
-      agent: "Claude",
-      path: "/usr/local/bin/claude",
-      version: "2.1.0",
-    },
+  queryClient.setQueryData(agentsQuery().queryKey, { agents: AGENTS });
+  queryClient.setQueryData(agentQuery("codex").queryKey, {
+    installation: null,
+  });
+  queryClient.setQueryData(agentQuery("claude").queryKey, {
+    installation: { path: "/usr/local/bin/claude", version: "2.1.0" },
   });
   render(
     <QueryClientProvider client={queryClient}>

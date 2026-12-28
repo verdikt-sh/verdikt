@@ -1,9 +1,9 @@
-import { OWN_ACCOUNT_ID } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import type { SessionChoice } from "@repo/core/modules/agent-account/domain/agent-account.types";
 import { AccountResolutionDomainService } from "@repo/core/modules/agent-account/domain/services/account-resolution/account-resolution.domain-service";
 import { describe, expect, it } from "vitest";
 
 const resolution = new AccountResolutionDomainService();
+const OWN_ACCOUNT_ID = "own-codex";
 const SEVERAL = [OWN_ACCOUNT_ID, "work"];
 const NONE: ReadonlyMap<string, string | null> = new Map();
 
@@ -14,6 +14,7 @@ describe("AccountResolutionDomainService", () => {
       const accountIds = [OWN_ACCOUNT_ID];
       expect(
         resolution.ofSpace(spaceId, {
+          ownId: OWN_ACCOUNT_ID,
           accountIds,
           spaces: new Map([[spaceId, null]]),
         }),
@@ -22,7 +23,7 @@ describe("AccountResolutionDomainService", () => {
   );
 
   it("starts Personal with the own account until another is chosen", () => {
-    const known = { accountIds: SEVERAL, spaces: NONE };
+    const known = { ownId: OWN_ACCOUNT_ID, accountIds: SEVERAL, spaces: NONE };
     expect(resolution.ofSpace("personal", known)).toBe(OWN_ACCOUNT_ID);
     expect(
       resolution.ofSpace("personal", {
@@ -34,13 +35,18 @@ describe("AccountResolutionDomainService", () => {
 
   it("asks for the account of an organisation nobody chose one for", () => {
     expect(
-      resolution.ofSpace("org", { accountIds: SEVERAL, spaces: NONE }),
+      resolution.ofSpace("org", {
+        ownId: OWN_ACCOUNT_ID,
+        accountIds: SEVERAL,
+        spaces: NONE,
+      }),
     ).toBeNull();
   });
 
   it("asks again once the account of a space is gone", () => {
     expect(
       resolution.ofSpace("org", {
+        ownId: OWN_ACCOUNT_ID,
         accountIds: SEVERAL,
         spaces: new Map([["org", "gone"]]),
       }),
@@ -55,6 +61,7 @@ describe("AccountResolutionDomainService", () => {
     state: "kept",
   };
   const known = {
+    ownId: OWN_ACCOUNT_ID,
     accountIds: SEVERAL,
     spaces: new Map([["org", OWN_ACCOUNT_ID]]),
   };

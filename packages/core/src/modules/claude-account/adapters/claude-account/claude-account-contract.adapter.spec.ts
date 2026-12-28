@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import type {
-  ClaudeAccountInput,
+  AccountProgramInput,
   ClaudeAccountPort,
   SignInLink,
   SignInRun,
@@ -91,7 +91,7 @@ interface BenchOptions {
 
 interface Bench {
   port: ClaudeAccountPort;
-  input: ClaudeAccountInput;
+  input: AccountProgramInput;
   mark(marker: Marker): Promise<void>;
   login(login: Login): Promise<void>;
   failSignOut(): Promise<void>;
@@ -154,9 +154,9 @@ function inMemory({ signInTimeoutMs }: BenchOptions): Promise<Bench> {
       port.answer(
         folder,
         marker === "signed-in"
-          ? { kind: "read", loggedIn: true, email: EMAIL, plan: "max" }
+          ? { kind: "read", signedIn: true, email: EMAIL, plan: "max" }
           : marker === "signed-out"
-            ? { kind: "read", loggedIn: false, email: null, plan: null }
+            ? { kind: "read", signedIn: false, email: null, plan: null }
             : { kind: "unreadable" },
       );
       return Promise.resolve();
@@ -164,8 +164,8 @@ function inMemory({ signInTimeoutMs }: BenchOptions): Promise<Bench> {
     login: ({ browser, ending }) => {
       port.script(folder, {
         link: browser
-          ? { url: BROWSER_URL, manualUrl: MANUAL_URL }
-          : { url: MANUAL_URL, manualUrl: MANUAL_URL },
+          ? { url: BROWSER_URL, manualUrl: MANUAL_URL, opened: false }
+          : { url: MANUAL_URL, manualUrl: MANUAL_URL, opened: false },
         code: ending === "code" ? CODE : null,
         exitCode: ending === "fails" ? 1 : 0,
         hangs: ending === "hangs",
@@ -225,7 +225,7 @@ describe.each(ADAPTERS)(
 
       expect(await bench.port.status(bench.input)).toStrictEqual({
         kind: "read",
-        loggedIn: true,
+        signedIn: true,
         email: EMAIL,
         plan: "max",
       });
@@ -236,7 +236,7 @@ describe.each(ADAPTERS)(
 
       expect(await bench.port.status(bench.input)).toStrictEqual({
         kind: "read",
-        loggedIn: false,
+        signedIn: false,
         email: null,
         plan: null,
       });
@@ -269,11 +269,11 @@ describe.each(ADAPTERS)(
         timedOut: false,
       });
       expect(links).toStrictEqual([
-        { url: BROWSER_URL, manualUrl: MANUAL_URL },
+        { url: BROWSER_URL, manualUrl: MANUAL_URL, opened: false },
       ]);
       expect(await bench.port.status(bench.input)).toStrictEqual({
         kind: "read",
-        loggedIn: true,
+        signedIn: true,
         email: EMAIL,
         plan: "max",
       });
@@ -287,7 +287,9 @@ describe.each(ADAPTERS)(
 
       await expect
         .poll(() => links, { timeout: 5000 })
-        .toStrictEqual([{ url: MANUAL_URL, manualUrl: MANUAL_URL }]);
+        .toStrictEqual([
+          { url: MANUAL_URL, manualUrl: MANUAL_URL, opened: false },
+        ]);
       run.write(CODE);
 
       await expect(run.ended).resolves.toStrictEqual({
@@ -295,7 +297,7 @@ describe.each(ADAPTERS)(
         timedOut: false,
       });
       expect(await bench.port.status(bench.input)).toMatchObject({
-        loggedIn: true,
+        signedIn: true,
       });
     });
 
@@ -310,7 +312,7 @@ describe.each(ADAPTERS)(
         timedOut: false,
       });
       expect(await bench.port.status(bench.input)).toMatchObject({
-        loggedIn: false,
+        signedIn: false,
       });
     });
 
@@ -345,7 +347,7 @@ describe.each(ADAPTERS)(
         exitCode: 0,
       });
       expect(await bench.port.status(bench.input)).toMatchObject({
-        loggedIn: false,
+        signedIn: false,
       });
     });
 
@@ -365,7 +367,7 @@ describe.each(ADAPTERS)(
         exitCode: 1,
       });
       expect(await bench.port.status(bench.input)).toMatchObject({
-        loggedIn: true,
+        signedIn: true,
       });
     });
 
@@ -433,11 +435,11 @@ describe("NodeClaudeAccountAdapter", () => {
 
     expect(status).toStrictEqual({
       kind: "read",
-      loggedIn: true,
+      signedIn: true,
       email: folder,
       plan: null,
     });
-    expect(owners).toStrictEqual([{ kind: "claude-account", id: ACCOUNT }]);
+    expect(owners).toStrictEqual([{ kind: "agent-account", id: ACCOUNT }]);
   });
 
   it("runs claude auth logout with CLAUDE_CONFIG_DIR set to the account folder, as spelled", async () => {
@@ -520,9 +522,9 @@ printf '%s' '{"loggedIn":true,"authMethod":"${method}","apiKeySource":"${source}
 
       await expect(
         port.status({ ...input, own: false }),
-      ).resolves.toStrictEqual({ kind: "overridden", by });
+      ).resolves.toStrictEqual({ kind: "outside-sign-in", by });
       await expect(port.status({ ...input, own: true })).resolves.toMatchObject(
-        { kind: "read", loggedIn: true },
+        { kind: "read", signedIn: true },
       );
     },
   );
@@ -643,7 +645,7 @@ printf '{"loggedIn":false,"email":"%s"}' "$ANTHROPIC_API_KEY$ANTHROPIC_AUTH_TOKE
 
   async function signInBench(login: Login["ending"]): Promise<{
     port: NodeClaudeAccountAdapter;
-    input: ClaudeAccountInput;
+    input: AccountProgramInput;
     root: string;
     service: ProcessService;
   }> {
@@ -701,7 +703,7 @@ printf '{"loggedIn":false,"email":"%s"}' "$ANTHROPIC_API_KEY$ANTHROPIC_AUTH_TOKE
     await run.cancel();
 
     expect(() => process.kill(pid, 0)).toThrow("ESRCH");
-    expect(service.isOwnerLive({ kind: "claude-account", id: ACCOUNT })).toBe(
+    expect(service.isOwnerLive({ kind: "agent-account", id: ACCOUNT })).toBe(
       false,
     );
   });

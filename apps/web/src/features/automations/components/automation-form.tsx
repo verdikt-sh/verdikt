@@ -1,4 +1,4 @@
-import type { Repo } from "@repo/sdk";
+import type { FlowDetail, Repo } from "@repo/sdk";
 import { automationRunTitle } from "@repo/sdk/automation-title";
 import { MessageSquare } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useState } from "react";
@@ -15,6 +15,7 @@ import {
   FieldLabel,
 } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import { AgentField } from "~/features/automations/components/agent-field";
 import {
   FlowChoice,
   RepositoryChoice,
@@ -42,6 +43,8 @@ type AutomationFormProps = {
   onSave: (fields: AutomationFields, repo: Repo) => void;
   onCancel: () => void;
 };
+
+const NO_STEPS: FlowDetail["steps"] = [];
 
 const NO_PROBLEMS: FormProblems = {
   name: null,
@@ -118,7 +121,7 @@ function NameField({
 }
 
 function InputFields({
-  form: { flow, repo, steps, values, skills, keptSecrets, changeValue },
+  form: { flow, repo, read, values, skills, called, keptSecrets, changeValue },
   errors,
   idOf,
 }: {
@@ -130,11 +133,11 @@ function InputFields({
     return (
       <LaunchTextField
         key={flow.id}
-        steps={steps}
+        steps={read?.steps ?? NO_STEPS}
         id={idOf(LAUNCH_TEXT)}
         value={values[LAUNCH_TEXT] ?? ""}
         error={errors.inputs[LAUNCH_TEXT]}
-        skills={skills}
+        called={called}
         onChange={(text) => {
           changeValue(LAUNCH_TEXT, text);
         }}
@@ -156,6 +159,7 @@ function InputFields({
         values={values}
         errors={errors.inputs}
         skills={skills}
+        called={called}
         keptSecrets={keptSecrets}
         idOf={idOf}
         onChange={changeValue}
@@ -241,8 +245,8 @@ export function AutomationForm({
     }
     const fields = fieldsOf(form);
     if (fields !== null && flow !== null && repo !== null) {
-      const { launchText, inputs } = fields;
-      approvedFirst({ flow, repo, launchText, inputs }, () => {
+      const { launchText, inputs, agent = null } = fields;
+      approvedFirst({ flow, repo, launchText, inputs, agent }, () => {
         onSave(fields, repo);
       });
     }
@@ -303,6 +307,13 @@ export function AutomationForm({
             />
           )}
           <InputFields form={form} errors={shown} idOf={idOf} />
+          <AgentField
+            agent={draft.agent}
+            flow={form.read}
+            onChange={(agent) => {
+              change({ agent });
+            }}
+          />
           <ScheduleFields
             cronId={ids.cron}
             schedule={draft}

@@ -70,6 +70,7 @@ function session(index: number, status: Session["status"]): Session {
     state: "on",
     lastActiveAt: AT,
     conversationMissing: false,
+    agent: "claude",
   };
 }
 

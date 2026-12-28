@@ -1,9 +1,13 @@
 import { Inject, Injectable } from "@nestjs/common";
+import type {
+  AgentEffort,
+  AgentProviderPort,
+} from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import {
   CLAUDE_CODE_PORT,
   ClaudeCodeMissingException,
-  type ClaudeCodePort,
   ClaudeModelNotListedException,
+  type ClaudeCodePort,
 } from "@repo/core/modules/claude-code/adapters/claude-code/claude-code.port";
 import type {
   AcceptedOptions,
@@ -20,6 +24,8 @@ import {
   CLAUDE_HOOK_EVENT_SINCE,
   CLAUDE_VERSIONED_HOOK_EVENTS,
 } from "@repo/core/modules/claude-code/adapters/claude-code/claude-models.constants";
+import { CLAUDE_AGENT } from "@repo/core/modules/claude-code/domain/claude-agent/claude-agent.catalog";
+import { ClaudeAgentService } from "@repo/core/modules/claude-code/services/claude-agent/claude-agent.service";
 import { ModelListService } from "@repo/core/modules/claude-code/services/model-list/model-list.service";
 import { ModelReadingService } from "@repo/core/modules/claude-code/services/model-reading/model-reading.service";
 import { PrintService } from "@repo/core/modules/claude-code/services/print/print.service";
@@ -66,7 +72,7 @@ function versionIn(printed: string | null): string | null {
 }
 
 interface EffortAsked {
-  wanted: ClaudeEffort;
+  wanted: AgentEffort;
   levels: readonly ClaudeEffort[];
   version: string | null;
   listed: boolean;
@@ -87,10 +93,11 @@ export class ClaudeCodeService {
     private readonly modelList: ModelListService,
     private readonly reading: ModelReadingService,
     private readonly prints: PrintService,
+    private readonly agents: ClaudeAgentService,
   ) {}
 
-  public get label(): string {
-    return this.port.label;
+  public agent(): AgentProviderPort {
+    return this.agents.agentOf(this);
   }
 
   public async find(): Promise<ClaudeCodeInstallation | null> {
@@ -150,7 +157,9 @@ export class ClaudeCodeService {
   public async required(): Promise<ClaudeCodeInstallation> {
     const installation = await this.find();
     if (installation === null) {
-      throw new ClaudeCodeMissingException("no claude on the PATH");
+      throw new ClaudeCodeMissingException("no claude on the PATH", {
+        metadata: { agent: CLAUDE_AGENT.label },
+      });
     }
     return installation;
   }
@@ -162,7 +171,7 @@ export class ClaudeCodeService {
     if (!this.modelList.isOffered(choice.model, merged)) {
       throw new ClaudeModelNotListedException(
         "the last list Claude Code gave does not hold this model",
-        { metadata: { model: choice.model } },
+        { metadata: { agent: CLAUDE_AGENT.label, model: choice.model } },
       );
     }
     const row = this.modelList.rowOf(choice.model, merged);
@@ -173,7 +182,7 @@ export class ClaudeCodeService {
         wanted: choice.effort,
         levels: row?.effortLevels ?? CLAUDE_EFFORTS,
         version: installation.version,
-        listed: merged.source === "claude-code",
+        listed: merged.complete,
       }),
       fastMode: choice.fastMode && row?.supportsFastMode === true,
       theme: this.acceptedTheme(last?.listing.own ?? null),

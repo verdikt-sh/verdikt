@@ -1,6 +1,6 @@
 import type {
   AddedRepo,
-  ClaudeModels,
+  AgentModels,
   FlowDeletionRead,
   FlowDetail,
   FlowEntry,
@@ -25,6 +25,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { preferencesShowing } from "~/__tests__/server-state";
 import { toolGroups, toolRepoId, toolSummary } from "~/__tests__/tools";
 import {
   HeaderSlot,
@@ -65,7 +66,8 @@ vi.mock("~/lib/host", async () => {
       disconnect: (input) => host.disconnect(input),
     },
     tool: { groups: () => Promise.resolve(TOOLS) },
-    claudeCode: { models: () => Promise.resolve(MODELS) },
+    agentProvider: { models: () => Promise.resolve(MODELS) },
+    preference: { get: () => Promise.resolve(preferencesShowing(null)) },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
   });
 });
@@ -87,8 +89,8 @@ const TOOLS = toolGroups({
   ],
 });
 
-const MODELS: ClaudeModels = {
-  source: "aliases",
+const MODELS: AgentModels = {
+  complete: false,
   hooksOff: false,
   models: [
     {
@@ -195,12 +197,14 @@ const SHIP: FlowDetail = {
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5f60718" },
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
+  modelsAsked: [],
   defaults: {
     model: null,
     effort: "high",
     permissions: "default",
     trustTools: false,
   },
+  agents: ["claude"],
   problemDetail: null,
   deletable: false,
   notReadyIn: [],
@@ -220,6 +224,7 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       takesLaunchText: false,
+      agent: null,
       with: null,
       arguments: null,
       tools: [],
@@ -238,6 +243,7 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       takesLaunchText: false,
+      agent: null,
       with: null,
       arguments: null,
       tools: [],
@@ -599,11 +605,11 @@ it("shows a flow read-only: breadcrumb, name, description, place, defaults and s
   ).toHaveTextContent("Flowsship");
   expect(screen.getByText("Research then build.")).toBeVisible();
   expect(screen.getByText("platform · .verdikt/flows/ship.yaml")).toBeVisible();
-  expect(screen.getByText("High · Default permissions")).toBeVisible();
+  expect(await screen.findByText(/High · Default permissions$/u)).toBeVisible();
   expect(screen.queryByText(/^Trusts its tools/u)).not.toBeInTheDocument();
   const steps = screen.getByRole("list", { name: "Steps" });
   expect(steps).toHaveTextContent(
-    "1/researchMap how the code works today.HighSessionGoes on by itself2/implementMediumSession",
+    "1/researchMap how the code works today.Opus · HighSessionGoes on by itself2/implementOpus · MediumSession",
   );
   expect(
     screen.queryByRole("list", { name: "Inputs" }),
@@ -1061,7 +1067,7 @@ it("frames the error of a step above the steps, which stay in view, with its lin
     "The flow cannot be launched until this is fixed.",
   );
   expect(
-    within(problem).getByRole("button", { name: "Fix with Claude" }),
+    await within(problem).findByRole("button", { name: "Fix with Claude" }),
   ).toBeVisible();
   expect(screen.getByRole("list", { name: "Steps" })).toBeVisible();
 });

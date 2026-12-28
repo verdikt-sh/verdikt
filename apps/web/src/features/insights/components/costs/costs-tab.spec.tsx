@@ -1,4 +1,5 @@
 import type {
+  Agent,
   CostChoices,
   CostReport,
   CostReportInput,
@@ -27,6 +28,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { AGENTS, CLAUDE } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { NORTHWIND_ID } from "~/__tests__/server-state";
 import {
@@ -42,6 +44,8 @@ import {
 
 const host = vi.hoisted(() => ({
   choices: vi.fn<() => Promise<unknown>>(),
+  agents: vi.fn<() => Promise<{ agents: Agent[] }>>(),
+  found: [] as string[],
   report: vi.fn<(input: CostReportInput) => Promise<unknown>>(),
 }));
 
@@ -50,6 +54,15 @@ vi.mock("~/lib/host", async () => {
   return fakeHost({
     server: {
       get: () => Promise.resolve({ connections: [], shown: null }),
+    },
+    agentProvider: {
+      list: host.agents,
+      find: ({ agent }) =>
+        Promise.resolve({
+          installation: host.found.includes(agent)
+            ? { path: `/usr/local/bin/${agent}`, version: "1.0.0" }
+            : null,
+        }),
     },
     cost: { report: host.report as never, choices: host.choices as never },
   });
@@ -240,6 +253,8 @@ function cellsOf(name: string): string[] {
 }
 
 beforeEach(() => {
+  host.found = ["claude"];
+  host.agents.mockReset().mockResolvedValue({ agents: AGENTS });
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   vi.useFakeTimers({
     now: new Date(2026, 11, 10, 15),
@@ -305,15 +320,35 @@ it("shows the total, then each task with its amount, its previous amount and its
   expect(cellsOf("Flaky login").slice(2)).toEqual(["–", "$3.10", "20%"]);
 });
 
-it("says since when work is counted, and what never is", async () => {
-  open();
+it.each([
+  [
+    "an agent that answers small requests",
+    { found: ["claude", "codex"], agents: AGENTS },
+    "work started outside Verdikt, agents whose cost Verdikt cannot read, paid tools, and the small background requests of Claude",
+  ],
+  [
+    "none that answers them",
+    { found: ["codex"], agents: AGENTS },
+    "work started outside Verdikt, agents whose cost Verdikt cannot read, and paid tools",
+  ],
+  [
+    "only agents whose cost is read",
+    { found: ["claude"], agents: [CLAUDE] },
+    "work started outside Verdikt, paid tools, and the small background requests of Claude",
+  ],
+])(
+  "says since when work is counted, and what never is, with %s",
+  async (_, { found, agents }, excluded) => {
+    host.found = found;
+    host.agents.mockResolvedValue({ agents });
+    open();
 
-  expect(
-    await screen.findByText(
-      /^Counted since 1 Jan.*\. Not included: work started outside Verdikt, paid tools, and Claude’s small background requests\.$/u,
-    ),
-  ).toBeInTheDocument();
-});
+    const since = await screen.findByText(/^Counted since 1 Jan/u);
+    await waitFor(() => {
+      expect(since).toHaveTextContent(`. Not included: ${excluded}.`);
+    });
+  },
+);
 
 it("opens an archived task from its row, as archived", async () => {
   answer(

@@ -1,7 +1,7 @@
 import type { FlowInput, FlowSummary } from "@repo/sdk";
 import { type KeyboardEvent, type ReactNode, useId } from "react";
 
-import { useClaudeModels } from "~/api/claude-code.queries";
+import { useAgent, useAgentModels, useDefaultAgent } from "~/api/agent.queries";
 import type { OfferedSkills } from "~/api/skill.queries";
 import { ChoiceMenu } from "~/components/choice-menu";
 import { PromptInput } from "~/components/flow-fields/prompt-input";
@@ -20,6 +20,7 @@ import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 import { VariantTable } from "~/components/variant-table";
+import type { CalledSkills } from "~/hooks/use-called-skills";
 import type { InputSuggestions } from "~/hooks/use-input-suggestions";
 import { useVariantRows } from "~/hooks/use-variant-rows";
 import { modelChoicesOf, olderModelChoicesOf } from "~/lib/choices";
@@ -58,6 +59,7 @@ type FlowInputRowProps = {
   suggested: InputSuggestions;
   feedsLabel?: boolean;
   skills: OfferedSkills;
+  called: CalledSkills;
   flowLevel: FlowSummary["level"];
   kept?: boolean;
   onEdited?: (() => void) | undefined;
@@ -153,15 +155,17 @@ function VariantsControl({ input, value, onChange, id }: ControlProps) {
 }
 
 function ModelControl({ input, value, onChange, id }: ControlProps) {
-  const models = useClaudeModels();
+  const agent = useDefaultAgent();
+  const { data } = useAgentModels(agent);
+  const offered = { models: data?.models, agent: useAgent(agent) };
   return (
     <ChoiceMenu
       id={id}
       label={labelOf(input)}
-      choices={modelChoicesOf(models.data?.models)}
+      choices={modelChoicesOf(offered)}
       more={{
         label: "More models",
-        choices: olderModelChoicesOf(models.data?.models),
+        choices: olderModelChoicesOf(offered),
       }}
       chosen={value === "" ? null : value}
       placeholder="Choose a model"
@@ -271,7 +275,7 @@ function Control(props: ControlProps) {
     return (
       <PromptInput
         {...shared}
-        skills={props.skills}
+        called={props.called}
         placeholder={defaultOf(input) ?? undefined}
         onChange={onChange}
       />

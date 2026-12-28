@@ -1,5 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { readList } from "@repo/core/libs/async/read-list";
+import type { ReplyTokens } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   COST_ENTRY_REPOSITORY,
@@ -16,7 +18,6 @@ import type {
 } from "@repo/core/modules/cost/domain/cost-place/cost-place.types";
 import { CostCountingDomainService } from "@repo/core/modules/cost/domain/services/cost-counting/cost-counting.domain-service";
 import { PriceDomainService } from "@repo/core/modules/cost/domain/services/price/price.domain-service";
-import type { ReplyTokens } from "@repo/core/modules/cost/domain/token-reading/token-reading.types";
 import type { ConversationReading } from "@repo/core/modules/cost/services/conversation-reading/conversation-reading.types";
 import { CostOwnerService } from "@repo/core/modules/cost/services/cost-owner/cost-owner.service";
 import { CostWatchService } from "@repo/core/modules/cost/services/cost-watch/cost-watch.service";
@@ -57,6 +58,7 @@ export class CostRecordService {
     private readonly owners: CostOwnerService,
     private readonly counting: CostCountingDomainService,
     private readonly prices: PriceDomainService,
+    private readonly agents: AgentProviderService,
     private readonly flows: FlowService,
     private readonly skills: SkillService,
     private readonly worktrees: WorktreeService,
@@ -176,11 +178,10 @@ export class CostRecordService {
 
   private price(entry: CostEntryAggregate): void {
     entry.priced(
-      this.prices.nanosOf({
-        ...entry.counted,
-        at: entry.at,
-        model: entry.place.model,
-      }),
+      this.prices.nanosOf(
+        { ...entry.counted, at: entry.at, model: entry.place.model },
+        this.agents.costOf(entry.place.agent)?.prices ?? null,
+      ),
     );
   }
 

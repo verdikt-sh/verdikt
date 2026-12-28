@@ -1,16 +1,16 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { readList } from "@repo/core/libs/async/read-list";
-import {
-  TOKEN_SOURCES,
-  type TokenSources,
-} from "@repo/core/modules/cost/adapters/token-source/token-source.port";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   COST_DB,
   type CostDb,
 } from "@repo/core/modules/cost/database/cost.tables";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import type { SessionConversationPlace } from "@repo/core/modules/session/session.service";
+import {
+  type SessionConversationPlace,
+  SessionService,
+} from "@repo/core/modules/session/session.service";
 
 type FiledSession = Pick<
   SessionConversationPlace,
@@ -22,7 +22,8 @@ export class ConversationFileService {
   private readonly logger: LoggerPort;
 
   public constructor(
-    @Inject(TOKEN_SOURCES) private readonly sources: TokenSources,
+    private readonly agents: AgentProviderService,
+    private readonly sessions: SessionService,
     @Inject(COST_DB) private readonly db: CostDb,
     logging: LoggingService,
   ) {
@@ -92,9 +93,13 @@ export class ConversationFileService {
     sessions: readonly SessionConversationPlace[],
   ): Promise<ReadonlyMap<string, string>> {
     try {
-      return (
-        (await this.sources[agent]?.conversationFilesOf(sessions)) ?? new Map()
-      );
+      const tokens = this.agents.costOf(agent)?.tokens ?? null;
+      return tokens === null
+        ? new Map()
+        : await tokens.conversationFilesOf(
+            sessions,
+            await this.sessions.conversationHistory().foldersOf(agent),
+          );
     } catch (error) {
       this.logger.warn("the conversation files of an agent were not found", {
         agent,

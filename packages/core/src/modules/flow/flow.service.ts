@@ -509,7 +509,7 @@ export class FlowService implements OnApplicationBootstrap {
       this.launchScripts.of(input),
       this.launchTools.byHand(input),
     ]);
-    return { launchScript, tools };
+    return { agent: input.agent ?? null, launchScript, tools };
   }
 
   public async toolRulesOf(

@@ -106,7 +106,7 @@ export const TOOL_MESSAGES = {
     detail: "{tool} is still waiting for it. Try again in a moment.",
   },
   "TOOL.NOT_WRITTEN_YET": {
-    text: "The tool shows here once Claude wrote it.",
+    text: "The tool shows here once it is written.",
   },
   "TOOL.GUIDE_NOT_READ": { text: "This text could not be read." },
   "TOOL_CONVERSATION.ARCHIVED": {

@@ -11,6 +11,8 @@ export interface FrictionTable {
   sentence: string;
   model: string | null;
   claude_code_version: string | null;
+  agent: string | null;
+  agent_version: string | null;
   reported_at: Date;
   received_at: Date;
 }
@@ -26,6 +28,8 @@ export const FRICTION_COLUMNS = {
   sentence: { kind: "text", nullable: false, optional: false },
   model: { kind: "text", nullable: true, optional: true },
   claude_code_version: { kind: "text", nullable: true, optional: true },
+  agent: { kind: "text", nullable: true, optional: true },
+  agent_version: { kind: "text", nullable: true, optional: true },
   reported_at: { kind: "timestamp", nullable: false, optional: false },
   received_at: { kind: "timestamp", nullable: false, optional: false },
 } as const satisfies TableColumns<FrictionTable>;

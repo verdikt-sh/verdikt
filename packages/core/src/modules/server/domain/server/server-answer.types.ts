@@ -73,6 +73,8 @@ export type FrictionUpload = {
   repo: { name: string; remote: string | null };
   model: string | null;
   claudeCodeVersion: string | null;
+  agent: string;
+  agentVersion: string | null;
 };
 
 export type FrictionsStored = { stored: number };

@@ -4,14 +4,13 @@ import {
   type VersionedChangesOptions,
   VersionedStream,
 } from "@repo/core/libs/async/versioned-stream";
-import {
-  CLAUDE_PROVIDER,
-  PERSONAL_SPACE_ID,
-} from "@repo/core/modules/agent-account/domain/agent-account.catalog";
+import { PERSONAL_SPACE_ID } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
+import type { AgentName } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import type {
   AgentAccountOverview,
   AgentAccountOverviewInput,
   AgentAccountOverviewSnapshot,
+  ListedAccount,
   SessionAccountView,
   SessionPlace,
 } from "@repo/core/modules/agent-account/domain/agent-account.types";
@@ -26,8 +25,17 @@ import { AccountStateService } from "@repo/core/modules/agent-account/services/a
 import { RunningSessionsService } from "@repo/core/modules/agent-account/services/running-sessions/running-sessions.service";
 import { SessionChoicesService } from "@repo/core/modules/agent-account/services/session-choices/session-choices.service";
 import { SpaceAccountsService } from "@repo/core/modules/agent-account/services/space-accounts/space-accounts.service";
-import { StartAccountService } from "@repo/core/modules/agent-account/services/start-account/start-account.service";
+import {
+  knownOf,
+  StartAccountService,
+} from "@repo/core/modules/agent-account/services/start-account/start-account.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+
+interface ProviderListed {
+  provider: AgentName;
+  accounts: readonly ListedAccount[];
+  known: AccountsKnown;
+}
 
 @Injectable()
 export class AccountOverviewService implements OnModuleInit {
@@ -62,10 +70,13 @@ export class AccountOverviewService implements OnModuleInit {
   public async shown({
     readsSignIns,
   }: AgentAccountOverviewInput): Promise<AgentAccountOverviewSnapshot> {
-    const accounts = await this.list.listed();
-    if (readsSignIns || accounts.length > 1) {
-      await Promise.all(accounts.map((account) => this.states.read(account)));
-    }
+    const byAgent = [...(await this.list.byAgent()).values()];
+    await Promise.all(
+      byAgent
+        .filter((accounts) => readsSignIns || accounts.length > 1)
+        .flat()
+        .map((account) => this.states.read(account)),
+    );
     await this.rounds.run();
     const latest = this.stream.latest;
     return latest === null
@@ -91,17 +102,26 @@ export class AccountOverviewService implements OnModuleInit {
   }
 
   private async built(): Promise<AgentAccountOverview> {
-    const [accounts, spaceIds, known] = await Promise.all([
-      this.list.listed(),
+    const [spaceIds, byAgent, chosen] = await Promise.all([
       this.spaces.known(),
-      this.starts.known(),
+      this.list.byAgent(),
+      this.spaces.chosenByAgent(),
     ]);
+    const listed = [...byAgent].map(([provider, accounts]): ProviderListed => ({
+      provider,
+      accounts,
+      known: knownOf(provider, {
+        accounts,
+        spaces: chosen.get(provider) ?? new Map(),
+      }),
+    }));
+    const accounts = listed.flatMap((one) => one.accounts);
     return {
-      accounts: accounts.map(({ id, own, email, plan }) => {
+      accounts: accounts.map(({ id, provider, own, email, plan }) => {
         const read = this.states.last(id);
         return {
           id,
-          provider: CLAUDE_PROVIDER,
+          provider,
           own,
           email: read.email ?? email,
           plan: read.plan ?? plan,
@@ -111,33 +131,56 @@ export class AccountOverviewService implements OnModuleInit {
       }),
       adding: this.signIns
         .live()
-        .filter((id) => !accounts.some((account) => account.id === id)),
-      spaces: spaceIds.map((spaceId) => ({
-        spaceId,
-        provider: CLAUDE_PROVIDER,
-        accountId: this.resolution.ofSpace(spaceId, known),
-      })),
-      sessions: accounts.length === 1 ? [] : await this.sessionsShown(known),
+        .filter(
+          ({ accountId }) => !accounts.some(({ id }) => id === accountId),
+        ),
+      spaces: listed.flatMap(({ provider, known }) =>
+        spaceIds.map((spaceId) => ({
+          spaceId,
+          provider,
+          accountId: this.resolution.ofSpace(spaceId, known),
+        })),
+      ),
+      sessions: await this.sessionsShown(
+        listed.filter((one) => one.accounts.length > 1),
+      ),
     };
   }
 
   private async sessionsShown(
-    known: AccountsKnown,
+    listed: readonly ProviderListed[],
   ): Promise<SessionAccountView[]> {
+    if (listed.length === 0) {
+      return [];
+    }
     const choices = await this.choices.all();
     const waiting = new Map(
       this.starts.waiting().map((session) => [session.sessionId, session]),
     );
-    const places = new Map<string, SessionPlace>(
-      [...choices.values(), ...this.running.all(), ...waiting.values()].map(
-        (session) => [session.sessionId, session],
-      ),
-    );
+    const knownWith = (accountId: string): AccountsKnown | null =>
+      listed.find(({ known }) => known.accountIds.includes(accountId))?.known ??
+      null;
+    const places = new Map<string, SessionPlace & { known: AccountsKnown }>();
+    for (const { sessionId, taskId, accountId } of [
+      ...choices.values(),
+      ...this.running.all(),
+    ]) {
+      const known = knownWith(accountId);
+      if (known !== null) {
+        places.set(sessionId, { sessionId, taskId, known });
+      }
+    }
+    for (const { sessionId, taskId, agent } of waiting.values()) {
+      const known = listed.find(({ provider }) => provider === agent)?.known;
+      if (known !== undefined) {
+        places.set(sessionId, { sessionId, taskId, known });
+      }
+    }
     const spaces = await this.spaces.spacesOf(
       [...places.values()].map(({ taskId }) => taskId),
     );
     return [...places.values()]
-      .map(({ sessionId, taskId }) => {
+      .map(({ sessionId, taskId, known }) => {
         const spaceId = spaces.get(taskId) ?? PERSONAL_SPACE_ID;
         const choice = choices.get(sessionId) ?? null;
         const ofSpace = this.resolution.ofSpace(spaceId, known);

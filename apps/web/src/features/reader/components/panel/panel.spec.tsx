@@ -431,7 +431,7 @@ describe("the list", () => {
     });
 
     expect(
-      await screen.findByText(/No documents yet\. Claude writes them to/),
+      await screen.findByText(/No documents yet\. Your agents write them to/),
     ).toBeVisible();
     expect(host.documents).not.toHaveBeenCalled();
   });
@@ -441,9 +441,9 @@ describe("the list", () => {
     openPanel();
 
     expect(
-      await screen.findByText(/No documents yet\. Claude writes them to/),
+      await screen.findByText(/No documents yet\. Your agents write them to/),
     ).toHaveTextContent(
-      "No documents yet. Claude writes them to .verdikt/tasks/.",
+      "No documents yet. Your agents write them to .verdikt/tasks/.",
     );
   });
 

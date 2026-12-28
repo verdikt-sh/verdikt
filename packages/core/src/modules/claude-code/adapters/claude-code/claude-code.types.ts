@@ -1,3 +1,5 @@
+import type { AgentEffort } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+
 export type ClaudeEffort = "low" | "medium" | "high" | "xhigh" | "max";
 
 export interface ClaudeModel {
@@ -15,7 +17,7 @@ export interface ClaudeModel {
 
 export interface ClaudeChoice {
   model: string;
-  effort: ClaudeEffort;
+  effort: AgentEffort;
   fastMode: boolean;
 }
 
@@ -83,10 +85,8 @@ export interface FoundInstallation {
   version: string;
 }
 
-export type ModelSource = "aliases" | "claude-code";
-
 export interface MergedModels {
   models: readonly ClaudeModel[];
-  source: ModelSource;
+  complete: boolean;
   hooksOff: boolean;
 }

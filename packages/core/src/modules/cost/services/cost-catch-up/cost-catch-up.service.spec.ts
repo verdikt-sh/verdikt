@@ -2,10 +2,7 @@ import { appendFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import {
-  TOKEN_SOURCE_LINES_AT_ONCE,
-  TOKEN_SOURCES,
-} from "@repo/core/modules/cost/adapters/token-source/token-source.port";
+import { TOKEN_SOURCE_LINES_AT_ONCE } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { CoreCostModule } from "@repo/core/modules/cost/cost.module";
 import {
   COST_ENTRY_REPOSITORY,
@@ -25,6 +22,7 @@ import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   claudeReplyLine,
   claudeTokenSource,
+  readsClaudeFrom,
   costPlace,
   forgetSessionEvents,
   hearsSession,
@@ -68,9 +66,7 @@ describe("CostCatchUpService", () => {
     root = await mkdtemp(join(tmpdir(), "verdikt-cost-catch-up-"));
     bed = await bootFlows({
       imports: [CoreCostModule],
-      overrides: [
-        { provide: TOKEN_SOURCES, useValue: { claude, codex: null } },
-      ],
+      overrides: [readsClaudeFrom(claude)],
     });
     bed.clock.set(NOW);
     catchUp = bed.module.get(CostCatchUpService);

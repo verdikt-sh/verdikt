@@ -19,14 +19,12 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CLAUDE } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
-import {
-  claudeModelsQuery,
-  flowGroupsQuery,
-  preferencesQuery,
-} from "~/lib/host-queries";
+import { agentModelsQuery } from "~/lib/agent-queries";
+import { flowGroupsQuery, preferencesQuery } from "~/lib/host-queries";
 import { NO_FLOW, validateNewTaskSearch } from "~/lib/new-task-search";
 
 type Asked = { repoId: string; startRef: string | null };
@@ -57,7 +55,7 @@ vi.mock("~/lib/host", async () => {
     },
     preference: { get: host.pending, set: host.pending },
     skill: { list: host.skills },
-    claudeCode: { find: host.pending, models: host.pending },
+    agentProvider: { find: host.pending, models: host.pending },
     script: {
       trusted: () =>
         Promise.resolve({
@@ -145,12 +143,14 @@ function detail(name: string): FlowDetail {
     source: null,
     label: "platform",
     path: `.verdikt/flows/${name}.yaml`,
+    modelsAsked: [],
     defaults: {
       model: null,
       effort: null,
       permissions: null,
       trustTools: false,
     },
+    agents: ["claude"],
     problemDetail: null,
     localChanges: null,
     steps: [],
@@ -193,6 +193,7 @@ beforeEach(() => {
   host.prepare.mockReset().mockResolvedValue({
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],
@@ -223,8 +224,8 @@ function openNewTask(at = "/new-task", { baseRefMissing = false } = {}) {
     fastMode: false,
     currentOrganisation: null,
   } as never);
-  queryClient.setQueryData(claudeModelsQuery().queryKey, {
-    source: "claude-code",
+  queryClient.setQueryData(agentModelsQuery(CLAUDE.id).queryKey, {
+    complete: true,
     hooksOff: false,
     models: [
       {
@@ -676,7 +677,7 @@ describe("the setup script of a session without a flow", () => {
     });
 
     await user.click(
-      within(about).getByRole("button", { name: "Write it with Claude" }),
+      within(about).getByRole("button", { name: "Write it with your agent" }),
     );
 
     expect(promptField()).toHaveValue(
@@ -699,7 +700,7 @@ describe("the setup script of a session without a flow", () => {
     await user.click(await setupScript("Add one"));
 
     const write = await screen.findByRole("button", {
-      name: "Write it with Claude",
+      name: "Write it with your agent",
     });
     expect(write).toBeDisabled();
     expect(

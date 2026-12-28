@@ -127,6 +127,7 @@ const PLACE_OWNERS: LoadOwnerKind[] = ["terminal", "open-in", "lane-worktree"];
 
 const APP_OWNERS: LoadOwnerKind[] = [
   "claude-code",
+  "agent",
   "server",
   "git",
   "account-name",

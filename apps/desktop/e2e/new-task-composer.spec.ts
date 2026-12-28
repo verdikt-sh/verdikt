@@ -244,8 +244,9 @@ test("⌘N shows New task from a task with no host call on its path while the re
             "task.list",
             "repo.list",
             "preference.get",
-            "claudeCode.find",
-            "claudeCode.models",
+            "agentProvider.list",
+            "agentProvider.find",
+            "agentProvider.models",
             "flow.groups",
             "skill.list",
             "flow.list",
@@ -447,7 +448,7 @@ test("a file dropped on the prompt adds its absolute path to the draft, with no 
       await expect(hint).toBeVisible();
       await expect(hint).toContainText("Drop to insert its path");
       await expect(hint).toContainText(
-        "The file is not copied: Claude reads it where it is.",
+        "The file is not copied: the agent reads it where it is.",
       );
       await scanBothThemes(page);
       await dragged.drop();

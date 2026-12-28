@@ -1,17 +1,29 @@
 import type { SessionAdditionKind } from "@repo/sdk/session";
 
 import { type Setting, settingsOf } from "~/features/settings/lib/setting";
+import { AGENT_SEARCH_WORDS } from "~/lib/agents";
 import { SPACE_ACCOUNTS_ID } from "~/lib/settings-section";
 
 export const AGENT_SETTINGS = settingsOf("agents", {
+  "default-agent": {
+    title: "Default agent",
+    words: `${AGENT_SEARCH_WORDS} flow step automation command provider`,
+  },
+  "add-agent": {
+    title: "Add an agent",
+    words: `${AGENT_SEARCH_WORDS} install cli provider missing`,
+  },
   "default-effort": {
     title: "Default effort",
-    words: "thinking model claude low medium high max",
+    words: `${AGENT_SEARCH_WORDS} thinking model low medium high max ultra persistent`,
   },
-  "claude-code": { title: "Claude Code", words: "version path cli install" },
-  "claude-accounts": {
-    title: "Claude accounts",
-    words: "sign in log in email plan terminal add remove",
+  "installed-agents": {
+    title: "Agents on this device",
+    words: `${AGENT_SEARCH_WORDS} version path cli install`,
+  },
+  "agent-accounts": {
+    title: "Agent accounts",
+    words: `${AGENT_SEARCH_WORDS} sign in log in email plan terminal add remove`,
   },
   "every-session": {
     title: "Every session",
@@ -22,7 +34,7 @@ export const AGENT_SETTINGS = settingsOf("agents", {
 export const SPACE_ACCOUNT_SETTINGS = settingsOf("agents", {
   [SPACE_ACCOUNTS_ID]: {
     title: "Account of each space",
-    words: "claude personal organization sign in",
+    words: `${AGENT_SEARCH_WORDS} personal organization sign in`,
   },
 });
 

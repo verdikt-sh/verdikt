@@ -1,10 +1,12 @@
 import { ConversationFileDomainService } from "@repo/core/modules/session/domain/services/conversation-file/conversation-file.domain-service";
+import { CLAUDE_CONVERSATION } from "@repo/core/test-utils/agent-testing";
 import { describe, expect, it } from "vitest";
 
 const CONVERSATION = "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b";
 const AMONG = {
-  conversationId: CONVERSATION,
-  projectsFolders: [
+  isNamed: (inside: readonly string[]) =>
+    CLAUDE_CONVERSATION.isNamed(inside, CONVERSATION),
+  folders: [
     "/var/home/.claude/projects",
     "/private/var/home/.claude/projects/",
   ],
@@ -76,11 +78,6 @@ describe("ConversationFileDomainService", () => {
   it("accepts nothing when no projects folder is known", () => {
     const file = `/var/home/.claude/projects/-work-repo/${CONVERSATION}.jsonl`;
 
-    expect(
-      files.accepts(file, {
-        conversationId: CONVERSATION,
-        projectsFolders: [],
-      }),
-    ).toBe(false);
+    expect(files.accepts(file, { ...AMONG, folders: [] })).toBe(false);
   });
 });

@@ -3,10 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 
-import {
-  TOKEN_SOURCES,
-  type TokenSourcePort,
-} from "@repo/core/modules/cost/adapters/token-source/token-source.port";
+import type {
+  AgentTokenSource,
+  ReplyTokens,
+} from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { CoreCostModule } from "@repo/core/modules/cost/cost.module";
 import {
   COST_ENTRY_REPOSITORY,
@@ -17,7 +18,6 @@ import {
   type CostDb,
 } from "@repo/core/modules/cost/database/cost.tables";
 import type { CostEntryAggregate } from "@repo/core/modules/cost/domain/cost-entry/cost-entry.aggregate";
-import type { ReplyTokens } from "@repo/core/modules/cost/domain/token-reading/token-reading.types";
 import { CostCatchUpService } from "@repo/core/modules/cost/services/cost-catch-up/cost-catch-up.service";
 import { CostQueueService } from "@repo/core/modules/cost/services/cost-queue/cost-queue.service";
 import {
@@ -37,6 +37,7 @@ import { TaskReturnedToPersonalEvent } from "@repo/core/modules/task/domain/task
 import {
   claudeReplyLine,
   claudeTokenSource,
+  readsClaudeFrom,
   forgetSessionEvents,
   giveTaskTo,
   type HeardEventInput,
@@ -73,16 +74,16 @@ describe("TokenReadingService", () => {
   let root: string;
   let file: string;
   let queue: CostQueueService;
-  let sources: { claude: TokenSourcePort; codex: null };
+  let source: AgentTokenSource;
   let costs: CostEntryRepositoryPort;
 
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), "verdikt-token-reading-"));
     file = join(root, `${CONVERSATION}.jsonl`);
-    sources = { claude: claudeTokenSource(), codex: null };
+    source = claudeTokenSource();
     bed = await bootFlows({
       imports: [CoreCostModule],
-      overrides: [{ provide: TOKEN_SOURCES, useValue: sources }],
+      overrides: [readsClaudeFrom(source)],
     });
     bed.clock.set(NOW);
     await bed.module.get(CostCatchUpService).run();
@@ -585,18 +586,8 @@ describe("TokenReadingService", () => {
     expect(await counted()).toEqual([["claude:one", FIRST]]);
   });
 
-  it("says a session of an agent whose replies are never heard is not counted", async () => {
-    await startedSession(FIRST, { agent: "codex" });
-    await told(new SessionEndedEvent(TASK, FIRST, null));
-    await readAgain();
-
-    expect(await gaps()).toEqual([
-      { session_id: FIRST, reason: "agent-reports-nothing", missing: "all" },
-    ]);
-  });
-
-  it("says a session of an agent it cannot read is not counted", async () => {
-    await startedSession(FIRST, { agent: "codex" });
+  it("says a session whose agent never names its conversation file is not counted", async () => {
+    await startedSession(FIRST, { agent: "codex", conversationFile: null });
     hears(FIRST, "Stop");
     await replyEnded(FIRST);
     await readAgain();
@@ -606,11 +597,24 @@ describe("TokenReadingService", () => {
     ]);
   });
 
+  it("says nothing of a session whose agent gives no costs", async () => {
+    vi.spyOn(bed.module.get(AgentProviderService), "costOf").mockReturnValue(
+      null,
+    );
+    await startedSession(FIRST, { agent: "grok" });
+    hears(FIRST, "Stop");
+    await replyEnded(FIRST);
+    await readAgain();
+
+    expect(await gaps()).toEqual([]);
+    expect(await counted()).toEqual([]);
+  });
+
   it("says a reading that failed, until one succeeds", async () => {
     await startedSession(FIRST);
     await says({ id: "claude:one", at: at("11:59:58") });
     hears(FIRST, "Stop");
-    vi.spyOn(sources.claude, "readings").mockImplementationOnce(() => {
+    vi.spyOn(source, "readings").mockImplementationOnce(() => {
       throw new Error("too many open files");
     });
     vi.spyOn(costs, "record").mockRejectedValueOnce(new Error("disk full"));

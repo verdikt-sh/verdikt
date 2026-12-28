@@ -1,5 +1,5 @@
 import type {
-  ClaudeCode,
+  FoundAgent,
   Document,
   DocumentList,
   FlowRun,
@@ -68,7 +68,7 @@ const host = vi.hoisted(() => ({
   rename: vi.fn<(input: unknown) => Promise<null>>(),
   turn: vi.fn<(input: unknown) => Promise<null>>(),
   retryWorktree: vi.fn<(input: unknown) => Promise<null>>(),
-  find: vi.fn<() => Promise<ClaudeCode>>(),
+  find: vi.fn<() => Promise<FoundAgent>>(),
   documents: vi.fn<(input: unknown) => Promise<DocumentList>>(),
   openTask: vi.fn<(input: unknown) => Promise<OpenInOpened>>(),
   countOpen: vi.fn<(input: unknown) => Promise<OpenCommentCounts>>(),
@@ -97,7 +97,7 @@ vi.mock("~/lib/host", async () => {
         retryWorktree: (input) => host.retryWorktree(input),
         worktreePresence: (input) => host.presence(input),
       },
-      claudeCode: { find: () => host.find() },
+      agentProvider: { find: () => host.find() },
       server: {
         get: () =>
           Promise.resolve(
@@ -253,7 +253,6 @@ beforeEach(() => {
   host.find.mockReset();
   host.find.mockResolvedValue({
     installation: {
-      agent: "Claude",
       path: "/usr/local/bin/claude",
       version: "2.1.0",
     },
@@ -553,6 +552,7 @@ it("keeps the cards of a flow task plain, with no location label, no plan chip a
     state: "on",
     lastActiveAt: "2026-11-16T09:00:00.000Z",
     conversationMissing: false,
+    agent: "claude",
   } as const;
   const standalone = {
     ...flowSession,
@@ -976,6 +976,7 @@ it("lists the task's sessions beside its documents, the most recently active fir
             state: "off",
             lastActiveAt: "2026-11-16T09:00:00.000Z",
             conversationMissing: false,
+            agent: "claude",
           },
           {
             id: "0190a4c0-0000-7000-9000-000000000002",
@@ -985,6 +986,7 @@ it("lists the task's sessions beside its documents, the most recently active fir
             state: "off",
             lastActiveAt: "2026-11-16T10:00:00.000Z",
             conversationMissing: false,
+            agent: "claude",
           },
         ],
       }),
@@ -1451,6 +1453,7 @@ const PICKED_UP_SESSION: Task["sessions"][number] = {
   state: "on",
   lastActiveAt: "2026-11-16T10:00:00.000Z",
   conversationMissing: false,
+  agent: "claude",
 };
 
 it("says a picked up task with a session on is on, as a task of mine does, and turns it off as its row menu does", async () => {

@@ -5,13 +5,14 @@ import { useAgentAccounts } from "~/api/agent-account.queries";
 import { useServer } from "~/api/server.queries";
 import { BannerSlot } from "~/components/app-shell/banner-slot";
 import { SettingsNav } from "~/features/settings/components/settings-nav";
+import { useAbsentSettings } from "~/features/settings/hooks/use-absent-settings";
 import { FoundSettingContext } from "~/features/settings/hooks/use-found-setting";
 import type { Setting } from "~/features/settings/lib/setting";
 import { useClose } from "~/hooks/use-close";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { useWindowControlsInset } from "~/hooks/use-window-controls-inset";
-import { hasSeveralAccounts } from "~/lib/agent-accounts";
+import { severalAccountsByAgent } from "~/lib/agent-accounts";
 import { lastAppScreen } from "~/lib/app-screen";
 import {
   rememberSettingsSection,
@@ -28,7 +29,9 @@ export function SettingsContainer() {
   const organization =
     connection?.organisation.name ??
     (inOrganisation ? "Organizations" : "Connect…");
-  const severalAccounts = hasSeveralAccounts(useAgentAccounts().overview);
+  const severalAccounts =
+    severalAccountsByAgent(useAgentAccounts().overview).length > 0;
+  const absent = useAbsentSettings();
   const [found, setFound] = useState<Setting | null>(null);
   const section = useLocation({
     select: (location) => settingsSectionAt(location.pathname),
@@ -54,6 +57,7 @@ export function SettingsContainer() {
         organization={organization}
         inOrganisation={inOrganisation}
         severalAccounts={severalAccounts}
+        absent={absent}
         onFind={setFound}
       />
       <main

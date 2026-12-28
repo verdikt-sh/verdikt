@@ -34,6 +34,7 @@ describe("MarkSessionUnreadCommandHandler", () => {
         id: SESSION,
         taskId: TASK,
         prompt: "Write the tests",
+        agent: null,
         model: "opus",
         effort: "high",
         permissionMode: "own",
@@ -64,22 +65,25 @@ describe("MarkSessionUnreadCommandHandler", () => {
   function prompted(): Promise<unknown> {
     return bed.module.get(SessionWriteService).run(SESSION, (queued) =>
       bed.module.get(SessionStatusService).report(queued, {
-        event: "UserPromptSubmit",
+        event: "prompt-submitted",
         ask: null,
         facts: {
           permissionMode: null,
           conversationId: null,
           conversationFile: null,
+          conversationCleared: false,
           toolUseId: null,
           toolName: null,
           toolInputDigest: null,
           agentId: null,
-          notificationType: null,
+          asksUser: false,
+          waitsForUser: false,
           interrupted: false,
           writtenFile: null,
           lastAssistantMessage: null,
           promptId: null,
           skillCall: null,
+          typedSkills: [],
           switchedModel: null,
           effortLevel: null,
           workflowRunId: null,
@@ -134,7 +138,14 @@ describe("MarkSessionUnreadCommandHandler", () => {
     await expect(next).resolves.toEqual({
       done: false,
       value: {
-        changes: [{ sessionId: SESSION, status: "idle", markedUnread: true }],
+        changes: [
+          {
+            sessionId: SESSION,
+            status: "idle",
+            markedUnread: true,
+            silent: false,
+          },
+        ],
       },
     });
     await stream.return(undefined);

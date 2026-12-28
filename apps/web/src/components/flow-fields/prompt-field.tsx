@@ -23,11 +23,14 @@ import {
 import { useListKeys } from "~/hooks/use-list-keys";
 import type { PathOfFile } from "~/lib/dropped-file";
 import {
+  callsOf,
   type MenuFlow,
   menuOf,
   type PromptEdit,
   type Segment,
   segmentsOf,
+  SKILL_PREFIX,
+  type SkillCalling,
   type SkillToken,
   tokenAt,
   withSkill,
@@ -39,6 +42,7 @@ type PromptFieldProps = {
   onChange: (value: string) => void;
   skills: readonly Skill[];
   flows: readonly MenuFlow[];
+  calling?: SkillCalling | undefined;
   onListOpen: () => void;
   pathOfFile: PathOfFile;
   onNoPath: () => void;
@@ -115,6 +119,7 @@ export function PromptField({
   onChange,
   skills,
   flows,
+  calling,
   onListOpen,
   pathOfFile,
   onNoPath,
@@ -129,18 +134,18 @@ export function PromptField({
   const field = useRef<HTMLTextAreaElement>(null);
   const inserted = useRef<PromptEdit | null>(null);
 
+  const sign = calling?.sign ?? SKILL_PREFIX;
   const token: SkillToken | null =
-    caret.at === null ? null : tokenAt(value, caret.at);
-  const rows = menuOf({ flows, skills, token });
-  const open = caret.focused && rows.length > 0 && dismissedFor !== value;
+    caret.at === null ? null : tokenAt(value, { caret: caret.at, sign });
+  const known = { flows, skills, sign };
+  const rows = menuOf({ ...known, token });
+  const asks = caret.focused && token !== null && dismissedFor !== value;
+  const open = asks && rows.length > 0;
   const close = (): void => {
     setDismissedFor(value);
   };
   const segments = segmentsOf(value, {
-    names: new Set([
-      ...skills.map((skill) => skill.name),
-      ...flows.filter((flow) => flow.launchable).map((flow) => flow.name),
-    ]),
+    calls: callsOf(known),
     token: open ? token : null,
   });
 
@@ -152,10 +157,10 @@ export function PromptField({
 
   const announceOpen = useEffectEvent(onListOpen);
   useEffect(() => {
-    if (open) {
+    if (asks) {
       announceOpen();
     }
-  }, [open]);
+  }, [asks]);
 
   useLayoutEffect(() => {
     const next = inserted.current;
@@ -183,11 +188,11 @@ export function PromptField({
     if (token === null || row === undefined) {
       return;
     }
-    apply(withSkill(value, { token, name: row.name }));
+    apply(withSkill(value, { token, call: row.call }));
   };
 
   const list = useListKeys({
-    keys: rows.map(({ name }) => name),
+    keys: rows.map(({ call }) => call),
     startsAtFirst: true,
     pickKeys: SKILL_MENU_KEYS,
     onPick: insert,
@@ -272,6 +277,7 @@ export function PromptField({
         <SkillMenu
           id={list.listId}
           rows={rows}
+          calling={calling}
           field={field}
           at={() => menuPlaceIn(root.current)}
           optionProps={list.optionProps}
@@ -281,7 +287,7 @@ export function PromptField({
       {fileOver ? (
         <PromptFieldDropHint
           title="Drop to insert its path"
-          detail="The file is not copied: Claude reads it where it is."
+          detail="The file is not copied: the agent reads it where it is."
         />
       ) : null}
     </PromptFieldRoot>

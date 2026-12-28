@@ -44,7 +44,8 @@ const REPORTED: ReportedFriction = {
   sentence: "pnpm test:one ignores the file filter",
   reportedAt: REPORTED_AT,
   model: "opus",
-  claudeCodeVersion: "2.4.1",
+  agent: "claude",
+  agentVersion: "2.4.1",
 };
 
 describe("FrictionService", () => {
@@ -260,6 +261,8 @@ describe("FrictionService sending frictions to the organisation's server", () =>
           repo: { name: "platform", remote: REMOTE },
           model: "opus",
           claudeCodeVersion: "2.4.1",
+          agent: "claude",
+          agentVersion: "2.4.1",
         },
       ],
     ]);

@@ -24,6 +24,7 @@ const NOTHING_ELSE = {
   flow: null,
   refused: null,
   missing: [],
+  missingAgents: [],
   secrets: [],
   signIns: [],
   tools: null,

@@ -1,5 +1,5 @@
 import type {
-  ClaudeModels,
+  AgentModels,
   FlowDetail,
   FlowSummary,
   Preferences,
@@ -26,12 +26,13 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { CLAUDE, AGENTS } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
+import { agentModelsQuery, agentsQuery } from "~/lib/agent-queries";
 import {
-  claudeModelsQuery,
   flowGroupsQuery,
   flowListQuery,
   flowQuery,
@@ -41,7 +42,7 @@ import {
   taskListQuery,
 } from "~/lib/host-queries";
 import { NO_FLOW, validateNewTaskSearch } from "~/lib/new-task-search";
-import { startAskAt } from "~/lib/start-ask";
+import { AT_DEFAULT, startAskAt } from "~/lib/start-ask";
 
 const host = vi.hoisted(() => ({
   create: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -56,7 +57,7 @@ vi.mock("~/lib/host", async () => {
     repo: { list: () => host.pending(), add: () => host.pending() },
     preference: { get: () => host.pending(), set: () => host.pending() },
     skill: { list: () => host.pending() },
-    claudeCode: { find: () => host.pending(), models: () => host.pending() },
+    agentProvider: { find: () => host.pending(), models: () => host.pending() },
     flow: {
       list: () => host.pending(),
       get: () => host.pending(),
@@ -91,20 +92,23 @@ const PREFERENCES: Preferences = {
   effort: "high",
   permissionMode: "own",
   fastMode: false,
+  agent: null,
+  defaultAgent: null,
+  agentChoices: {},
   notifyReplyFinished: true,
   notifyNeedsYou: true,
   notifyFlows: true,
   notifyComments: true,
   notifyStorage: true,
   notificationSound: true,
-  reportWriter: "claude",
+  reportWriter: "agent",
   reportPostsWithGh: true,
   reportAttachesActions: true,
   shortcuts: {},
   currentOrganisation: null,
 };
-const MODELS: ClaudeModels = {
-  source: "claude-code",
+const MODELS: AgentModels = {
+  complete: true,
   hooksOff: false,
   models: [
     {
@@ -169,7 +173,9 @@ const SHIP: FlowDetail = {
   source: null,
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
+  modelsAsked: [],
   defaults: { model: null, effort: null, permissions: null, trustTools: false },
+  agents: ["claude"],
   problemDetail: null,
   localChanges: null,
   steps: [
@@ -186,6 +192,7 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       takesLaunchText: false,
+      agent: null,
       with: null,
       arguments: null,
       tools: [],
@@ -204,6 +211,7 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       takesLaunchText: false,
+      agent: null,
       with: null,
       arguments: null,
       tools: [],
@@ -236,6 +244,7 @@ beforeEach(() => {
   host.prepare.mockResolvedValue({
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],
@@ -266,12 +275,14 @@ function openNewTask({
   localDetail = detail,
   loading = false,
   skills = [],
+  codexSkills = [],
   startRef = null,
   before = () => undefined,
 }: {
   startRef?: string | null;
   before?: () => void;
   skills?: Skill[];
+  codexSkills?: Skill[];
   loading?: boolean;
   flows?: FlowSummary[];
   lastRepo?: string | null;
@@ -298,8 +309,18 @@ function openNewTask({
   queryClient.setQueryData(skillListQuery(PLATFORM.id).queryKey, {
     skills,
     outranked: [],
+    folders: { project: [], personal: [] },
   });
-  queryClient.setQueryData(claudeModelsQuery().queryKey, MODELS);
+  queryClient.setQueryData(agentsQuery().queryKey, { agents: AGENTS });
+  queryClient.setQueryData(
+    skillListQuery(PLATFORM.id, { ...AT_DEFAULT, agent: "codex" }).queryKey,
+    {
+      skills: codexSkills,
+      outranked: [],
+      folders: { project: [], personal: [] },
+    },
+  );
+  queryClient.setQueryData(agentModelsQuery(CLAUDE.id).queryKey, MODELS);
   if (!loading) {
     queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, { flows });
   }
@@ -417,7 +438,7 @@ it("opens on the flows of the repository, No flow first, the first flow picked a
       .getAllByRole("option")
       .map((option) => option.textContent),
   ).toEqual([
-    "No flowA plain session with Claude.",
+    "No flowA plain session with your agent.",
     "/ship2 stepsPlan, build, then open the PR.",
   ]);
   expect(
@@ -771,6 +792,7 @@ it("starts nothing once the form was left with Esc while the launch was being ch
     prepared.resolve({
       refused: null,
       missing: [],
+      missingAgents: [],
       secrets: [],
       tools: null,
       signIns: [],
@@ -1067,9 +1089,9 @@ it("says what No flow is once picked", async () => {
 
   const preview = within(screen.getByRole("region", { name: "Preview" }));
   expect(
-    preview.getByText("A plain session: you talk to Claude, as today."),
+    preview.getByText("A plain session: you talk to your agent."),
   ).toBeVisible();
-  expect(preview.getByText("Just you and Claude")).toBeVisible();
+  expect(preview.getByText("Just you and your agent")).toBeVisible();
   expect(
     preview.getByText("One session in its own worktree, no steps."),
   ).toBeVisible();
@@ -1507,6 +1529,7 @@ it("starts one task when Launch is clicked twice", async () => {
   prepared.resolve({
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],
@@ -1545,6 +1568,7 @@ it("gives the focus back to the field once the start question is closed", async 
     flow: "ship",
     refused: null,
     missing: ["jq"],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],
@@ -1583,6 +1607,7 @@ it("launches again once the start question was canceled, and never behind it", a
     flow: "ship",
     refused: null,
     missing: ["jq"],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],
@@ -1943,6 +1968,8 @@ it("opens filled in like another start, asks for its secret again, and starts fr
           choice,
           space: null,
           secrets: ["token"],
+          stepsAgent: "codex",
+          agents: ["codex"],
         },
       });
     },
@@ -1967,8 +1994,27 @@ it("opens filled in like another start, asks for its secret again, and starts fr
       expect.objectContaining({
         startRef,
         inputs: { goal: "Fix the login", token: "s3cret" },
+        stepsAgent: "codex",
         session: expect.objectContaining(choice),
       }),
     );
   });
+});
+
+it("lists the skills of the agent that plays the steps, with its sign", async () => {
+  openNewTask({
+    detail: { ...SHIP, agents: ["codex"] },
+    skills: [RETITLE],
+    codexSkills: [{ ...RETITLE, name: "deploy" }],
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+  });
+
+  await userEvent.type(
+    await screen.findByRole("textbox", { name: /^Goal/u }),
+    "/",
+  );
+
+  const list = screen.getByRole("listbox", { name: "Skills" });
+  expect(within(list).getAllByRole("option")).toHaveLength(1);
+  expect(list).toHaveTextContent("$deploy");
 });

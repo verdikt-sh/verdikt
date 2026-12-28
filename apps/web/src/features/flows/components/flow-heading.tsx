@@ -7,6 +7,7 @@ import { FlowVersionBadge } from "~/components/flow-version-badge";
 import { LongText } from "~/components/long-text";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { useOpenFlowInEditor } from "~/features/flows/hooks/use-open-flow-in-editor";
+import { useWritingAgent } from "~/hooks/use-writing-agent";
 import { versionNameOf } from "~/lib/flow-launch-from";
 
 function OpenInEditor({ id }: { id: string }) {
@@ -34,6 +35,7 @@ export function FlowHeading({
   flow: FlowDetail;
   readOnly: boolean;
 }) {
+  const { agent } = useWritingAgent();
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-start gap-4">
@@ -44,13 +46,15 @@ export function FlowHeading({
         {!readOnly && (
           <div className="flex shrink-0 items-center gap-2">
             <OpenInEditor id={flow.id} />
-            <Link
-              to="/flows/$flowId/edit"
-              params={{ flowId: flow.id }}
-              className={buttonVariants()}
-            >
-              Edit with Claude
-            </Link>
+            {agent !== null && (
+              <Link
+                to="/flows/$flowId/edit"
+                params={{ flowId: flow.id }}
+                className={buttonVariants()}
+              >
+                Edit with {agent.shortLabel}
+              </Link>
+            )}
           </div>
         )}
       </div>

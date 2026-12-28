@@ -1,9 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
-import { AGENTS } from "@repo/core/modules/session/domain/session/agent.catalog";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
   isBusy,
@@ -29,6 +29,7 @@ export interface SessionView {
   state: SessionState;
   lastActiveAt: Date;
   conversationMissing: boolean;
+  agent: string;
 }
 
 export interface SessionCaller {
@@ -44,6 +45,7 @@ export class SessionViewService {
     private readonly sessions: SessionRepositoryPort,
     private readonly status: SessionStatusService,
     private readonly conversations: SessionConversationService,
+    private readonly agents: AgentProviderService,
   ) {}
 
   public async forTasks(
@@ -59,8 +61,8 @@ export class SessionViewService {
   }
 
   public async busyIn(taskId: string): Promise<SessionView | null> {
-    const sessions = (await this.forTasks([taskId])).get(taskId) ?? [];
-    return sessions.find(({ status }) => isBusy(status)) ?? null;
+    const views = (await this.forTasks([taskId])).get(taskId) ?? [];
+    return views.find((view) => this.mayBeBusy(view)) ?? null;
   }
 
   public async busyAmong(
@@ -72,7 +74,7 @@ export class SessionViewService {
     return new Set(
       [...held.values()]
         .flat()
-        .filter(({ status }) => isBusy(status))
+        .filter((view) => this.mayBeBusy(view))
         .map(({ id }) => id),
     );
   }
@@ -91,7 +93,9 @@ export class SessionViewService {
       : {
           taskId: session.taskId,
           laneId: session.laneId,
-          agent: AGENTS[session.agent].label,
+          agent:
+            this.agents.find(session.agent)?.description.shortLabel ??
+            session.agent,
         };
   }
 
@@ -132,6 +136,11 @@ export class SessionViewService {
       state: session.state,
       lastActiveAt: session.lastActiveAt,
       conversationMissing: this.conversations.isMissing(session.id),
+      agent: session.agent,
     };
+  }
+
+  private mayBeBusy({ id, state, status }: SessionView): boolean {
+    return isBusy(status) || (state === "on" && this.status.isSilent(id));
   }
 }

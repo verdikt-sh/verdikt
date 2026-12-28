@@ -4,6 +4,7 @@ import {
 } from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
@@ -16,7 +17,12 @@ import {
   runOnceLaunched,
   trustScripts,
 } from "@repo/core/test-utils/automation-testing";
-import { answerStepOf } from "@repo/core/test-utils/flow-run-testing";
+import { FAKE_CODEX, fakeShellOf } from "@repo/core/test-utils/codex-testing";
+import {
+  answerStepOf,
+  storedRunOf,
+} from "@repo/core/test-utils/flow-run-testing";
+import { FLOW_BED_ROOT } from "@repo/core/test-utils/flow-testing";
 import {
   cutBeforeTheTask,
   reopenTasks,
@@ -56,6 +62,11 @@ describe("OccurrenceLaunchService", () => {
     await reopenTasks(bed.module);
     await bed.module.get(FlowService).onApplicationBootstrap();
     await bed.automations.recovered();
+  }
+
+  async function playedBy(taskId = "") {
+    const [run] = await bed.flows.taskRuns([taskId]);
+    return (await storedRunOf(bed.module, run?.runId ?? "")).snapshot;
   }
 
   const crashes: [string, () => void][] = [
@@ -178,6 +189,140 @@ describe("OccurrenceLaunchService", () => {
     });
   });
 
+  it("holds the run on an agent of a step that is not there", async () => {
+    bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+      { folder: "review", text: "" },
+    ]);
+    bed.putFlow(
+      "report",
+      `${REPORT}\n  - id: check\n    skill: review\n    agent: codex\n`,
+    );
+    const { id } = await createAutomation(bed);
+    await trustScripts(bed);
+
+    expect(await runAutomation(bed, id)).toMatchObject({
+      status: "held",
+      hold: { reason: "command", commands: ["Codex"] },
+    });
+  });
+
+  describe("with an agent of its own", () => {
+    const CODEX = {
+      id: "codex",
+      model: "gpt-5",
+      effort: "low",
+      permissionMode: "ask",
+      fastMode: false,
+    } as const;
+
+    beforeEach(() => {
+      bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+        { folder: "review", text: "" },
+      ]);
+      bed.putFlow(
+        "report",
+        `${REPORT}\n  - id: check\n    skill: review\n  - id: own\n    skill: review\n    agent: claude\n`,
+      );
+    });
+
+    it("plays with it the steps that name none, and keeps it when it is changed without one", async () => {
+      fakeShellOf(bed.module).runnables.add(FAKE_CODEX);
+      const { id } = await createAutomation(bed, { agent: CODEX });
+      await trustScripts(bed);
+
+      const run = await runAutomation(bed, id);
+
+      const snapshot = await playedBy(run.task?.id);
+      expect(snapshot.steps.slice(2)).toMatchObject([
+        { agent: "codex", model: "gpt-5", effort: "low" },
+        { agent: "claude" },
+      ]);
+      expect(snapshot.launch).toMatchObject({
+        agent: "codex",
+        permissionMode: "ask",
+      });
+
+      const { automation } = await bed.automations.update({
+        id,
+        name: "Weekly report",
+        flow: { level: "project", name: "report" },
+        repoId: bed.repoId,
+        launchText: null,
+        inputs: { client: "acme" },
+        agent: null,
+        cron: "0 8 * * *",
+      });
+      expect(automation).toMatchObject({ name: "Weekly report", agent: CODEX });
+    });
+
+    it("runs with the default agent of the device when it keeps none", async () => {
+      const { id, agent } = await createAutomation(bed);
+      await trustScripts(bed);
+
+      const run = await runAutomation(bed, id);
+
+      const snapshot = await playedBy(run.task?.id);
+      expect(agent).toBeNull();
+      expect(snapshot.steps[2]).toMatchObject({ agent: "claude" });
+      expect(snapshot.launch).toMatchObject({ agent: "claude" });
+    });
+
+    it("follows the default agent chosen since it was written", async () => {
+      fakeShellOf(bed.module).runnables.add(FAKE_CODEX);
+      const { id } = await createAutomation(bed);
+      await trustScripts(bed);
+      await bed.module
+        .get(PreferenceService, { strict: false })
+        .set("defaultAgent", "codex");
+
+      const run = await runAutomation(bed, id);
+
+      const snapshot = await playedBy(run.task?.id);
+      expect(snapshot.steps.slice(2)).toMatchObject([
+        { agent: "codex", model: "default" },
+        { agent: "claude" },
+      ]);
+      expect(snapshot.launch).toMatchObject({ agent: "codex" });
+    });
+
+    it.each([
+      ["codex", "Codex"],
+      ["later", "later"],
+    ])(
+      "holds the run and names %s when it is not there",
+      async (agent, label) => {
+        const { id } = await createAutomation(bed, {
+          agent: { ...CODEX, id: agent },
+        });
+        await trustScripts(bed);
+
+        expect(await runAutomation(bed, id)).toMatchObject({
+          status: "held",
+          hold: { reason: "command", commands: [label] },
+        });
+        expect(await tasks.liveIds()).toEqual([]);
+      },
+    );
+
+    it("pauses, and says why, on a step its agent cannot play", async () => {
+      fakeShellOf(bed.module).runnables.add(FAKE_CODEX);
+      bed.putFlow("report", `${REPORT}\n  - id: check\n    workflow: check\n`);
+      bed.flowDisk.putScripts(FLOW_BED_ROOT, {
+        "scripts/fetch.sh": "#!/bin/sh\necho fetch\n",
+        ".verdikt/flows/check.js": "export const meta = {};\n",
+      });
+      const { id } = await createAutomation(bed, { agent: CODEX });
+      await trustScripts(bed);
+
+      await runAutomation(bed, id);
+
+      expect((await bed.automations.get(id))?.pause).toMatchObject({
+        reason: "flow-broken",
+        problem: expect.stringContaining("but Codex can't run a workflow"),
+      });
+    });
+  });
+
   it("holds the run when the keychain cannot be read, and pauses once the secret answer is gone", async () => {
     const { id } = await createAutomation(bed, {
       inputs: { client: "acme", token: SECRET },
@@ -293,6 +438,7 @@ describe("OccurrenceLaunchService", () => {
       repoId: bed.repoId,
       launchText: null,
       inputs: { client: "contoso" },
+      agent: null,
       cron: "0 8 * * *",
     });
     release.resolve(undefined);

@@ -1,5 +1,6 @@
 import { MessageChannel } from "node:worker_threads";
 
+import { AgentCannotPlayStepException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import { FlowScriptsNotTrustedException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import { McpServerService } from "@repo/core/modules/mcp-server/mcp-server.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
@@ -28,7 +29,10 @@ import {
   modelNotListed,
   type StepTerminalBed,
 } from "@repo/core/test-utils/step-terminal-testing";
-import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
+import {
+  FAKE_CLAUDE,
+  firstSessionOf,
+} from "@repo/core/test-utils/task-creation-testing";
 import {
   framesOf,
   pause,
@@ -120,6 +124,52 @@ describe("StepTerminalService", () => {
     });
   }
 
+  it("writes what the agent says of the folder above what the step prints, then runs its command", async () => {
+    const start = sessions.start.bind(sessions);
+    vi.spyOn(sessions, "start").mockImplementation((asked, spawn) =>
+      start(asked, (given) =>
+        spawn({
+          ...given,
+          noticeIn: () => Promise.resolve("This folder's not read."),
+        }),
+      ),
+    );
+    await createTask();
+
+    const { command, args } = (await bed.claudeAt(0)).input;
+
+    expect(command).toBe("/bin/sh");
+    expect(args.slice(0, 4)).toEqual([
+      "-c",
+      `printf '%s\\n\\n' "$0"; exec "$@"`,
+      "This folder's not read.",
+      FAKE_CLAUDE.path,
+    ]);
+  });
+
+  it("fails the step before its program starts, with the reason its agent gives for that folder", async () => {
+    const start = sessions.start.bind(sessions);
+    vi.spyOn(sessions, "start").mockImplementation((asked, spawn) =>
+      start(asked, (given) =>
+        spawn({
+          ...given,
+          requireIn: () =>
+            Promise.reject(
+              new AgentCannotPlayStepException("Trust this folder first."),
+            ),
+        }),
+      ),
+    );
+    await createTask();
+
+    await vi.waitFor(async () => {
+      await expect(bed.failureOf(SESSION_ID, 0)).resolves.toBe(
+        "Trust this folder first.",
+      );
+    });
+    expect(bed.ptys.spawned).toEqual([]);
+  });
+
   async function live(index: number) {
     const claude = await bed.claudeAt(index);
     await vi.waitFor(async () => {
@@ -140,7 +190,7 @@ describe("StepTerminalService", () => {
   function open(terminalId: string, sessionId = SESSION_ID): Promise<void> {
     return bed.terminals.open({
       terminalId,
-      program: "claude",
+      program: "agent",
       sessionId,
       taskId: null,
       cwd: null,
@@ -451,7 +501,7 @@ describe("StepTerminalService", () => {
       const { terminalId } = offer();
       await bed.terminals.open({
         terminalId,
-        program: "claude",
+        program: "agent",
         sessionId: null,
         taskId: null,
         cwd: "/work",
@@ -569,7 +619,7 @@ describe("StepTerminalService", () => {
     await vi.waitFor(() => {
       expect(bed.logger.entries).toContainEqual(
         expect.objectContaining({
-          message: "a session waits for the claude of its conversation",
+          message: "a session waits for the agent of its conversation",
           fields: expect.objectContaining({
             runId,
             runningSessionId: SESSION_ID,

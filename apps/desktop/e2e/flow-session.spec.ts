@@ -8,6 +8,7 @@ import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import { goBackTo } from "./created-task.js";
 import { fakeClaude } from "./fake-claude.js";
 import { codexRuns, fakeCodex } from "./fake-codex.js";
+import { fakeGrok, grokRuns } from "./fake-grok.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
@@ -31,11 +32,12 @@ import {
   repoWithoutLaunch,
   type ScriptRepo,
 } from "./script-tasks.js";
-import { reopenApp } from "./server-screen.js";
+import { insightsRow, reopenApp } from "./server-screen.js";
 import {
   argumentAfter,
   claudeStarts,
   nextClaudeStart,
+  resumeButton,
   sessionTerminal,
 } from "./session-screen.js";
 import { comeBackToTheApp, typeHook } from "./session-status-screen.js";
@@ -1276,9 +1278,7 @@ test("a Codex step runs codex exec once with the review skill, its answer's outp
       await expect(reviewRow).toBeVisible();
       await reviewRow.click();
       await expect(
-        page.getByText(
-          "A Codex step runs once. Retry the step to run it again.",
-        ),
+        page.getByText("This step runs once. Retry the step to run it again."),
       ).toBeVisible();
       await expect(
         page.getByText("The terminal could not open."),
@@ -1299,6 +1299,159 @@ test("a Codex step runs codex exec once with the review skill, its answer's outp
         await page.emulateMedia({ colorScheme: scheme });
         await expectNoAccessibilityViolations(page, { electron: true });
       }
+    },
+    { env },
+  );
+});
+
+const REVIEWED_BY_GROK = `description: Review with Grok, then ship
+steps:
+  - skill: review
+    id: review
+    agent: grok
+    then: goes-on
+    outputs:
+      verdict: { type: text, required: true }
+  - skill: ship
+    args: \${{ steps.review.outputs.verdict }}
+`;
+
+test("a Grok step runs grok once in the task's new worktree, and the outputs of its last message feed the next Claude step", async () => {
+  const platform = repoWithReviewedFlow();
+  scratch.push(platform);
+  const flows = join(platform.root, ".verdikt", "flows");
+  writeFileSync(join(flows, "grok-first.yaml"), REVIEWED_BY_GROK);
+  commitAll(platform.root, "add a flow with Grok");
+  const grokBin = fakeGrok({
+    reply: "The change reads well.\n<verdikt-step-done/>",
+    outputs: { verdict: "approve" },
+  });
+  const claude = fakeClaude();
+  const env = { ...claude, PATH: `${grokBin}:${claude.PATH ?? ""}` };
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      await submitSession(page, `/grok-first ${ARGUMENT}`);
+
+      const next = await nextClaudeStart(0);
+      expect(next.args.at(-1)).toContain("approve");
+      expect(grokRuns()).toHaveLength(1);
+      const [review] = grokRuns();
+      expect(review?.cwd).not.toBe(platform.root);
+      expect(review?.args).toContain("workspace");
+      expect(review?.args.at(-1)).toContain(
+        join("skills", "review", "SKILL.md"),
+      );
+    },
+    { env },
+  );
+});
+
+const GOES_ON = `description: Go on from conversations
+steps:
+  - skill: review
+    agent: codex
+    then: goes-on
+  - skill: ship
+    agent: codex
+    session: reuse
+    then: goes-on
+  - skill: review
+    agent: grok
+    then: goes-on
+  - skill: ship
+    agent: grok
+    session: fork
+`;
+
+test("a Codex step goes on in the conversation of the step before, in a sandbox again, and a Grok step that forks says how to trust the folder", async () => {
+  const platform = repoWithReviewedFlow();
+  scratch.push(platform);
+  const flows = join(platform.root, ".verdikt", "flows");
+  writeFileSync(join(flows, "goes-on.yaml"), GOES_ON);
+  commitAll(platform.root, "add a flow that goes on");
+  const done = { reply: "Done.\n<verdikt-step-done/>", outputs: {} };
+  const codexBin = fakeCodex(done);
+  const grokBin = fakeGrok(done, { FAKE_GROK_UNTRUSTED: "1" });
+  const claude = fakeClaude();
+  const env = {
+    ...claude,
+    PATH: `${codexBin}:${grokBin}:${claude.PATH ?? ""}`,
+  };
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      const { taskId } = await submitSession(page, `/goes-on ${ARGUMENT}`);
+
+      await expect(
+        page.getByRole("alert").filter({ hasText: "Step 4 failed" }),
+      ).toBeVisible();
+      await openTaskView(page, taskId);
+      const line = flowRunLine(page);
+      await line.getByRole("button", { name: /\/goes-on/u }).click();
+      await expect(
+        line.getByRole("list", { name: "Steps", exact: true }),
+      ).toContainText("Run grok --trust once in the main folder");
+      const [first, second] = codexRuns();
+      expect(codexRuns()).toHaveLength(2);
+      expect(second?.args.slice(-4, -1)).toEqual([
+        "resume",
+        "--",
+        first?.conversation,
+      ]);
+      expect(argumentAfter(second?.args ?? [], "--sandbox")).toBe(
+        "workspace-write",
+      );
+      expect(grokRuns()).toHaveLength(1);
+      await expectNoAccessibilityViolations(page, { electron: true });
+    },
+    { env },
+  );
+});
+
+const GROK_ALONE = `description: Review with Grok
+steps:
+  - skill: review
+    agent: grok
+`;
+
+test("a Grok step in a folder Grok does not trust says that the project's instructions are not read, and its cost is counted", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  const flows = join(platform.root, ".verdikt", "flows");
+  mkdirSync(flows, { recursive: true });
+  writeFileSync(join(flows, "grok-alone.yaml"), GROK_ALONE);
+  commitAll(platform.root, "add the skills and the flow");
+  const seen = test.info().outputPath("seen");
+  const grokBin = fakeGrok(
+    { reply: "Reviewed.", outputs: {} },
+    { FAKE_GROK_UNTRUSTED: "1", FAKE_GROK_UNTIL: seen },
+  );
+  const claude = fakeClaude();
+  const env = { ...claude, PATH: `${grokBin}:${claude.PATH ?? ""}` };
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      await submitSession(page, `/grok-alone ${ARGUMENT}`);
+
+      await expectTerminalText(page, "Grok does not trust this folder");
+      expect(grokRuns()).toHaveLength(1);
+      writeFileSync(seen, "");
+      await expect(resumeButton(page)).toBeVisible();
+
+      await insightsRow(page).click();
+      await expect(
+        page.getByRole("main", { name: "Insights" }).getByText("$0.26").first(),
+      ).toBeVisible();
     },
     { env },
   );

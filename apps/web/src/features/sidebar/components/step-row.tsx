@@ -6,8 +6,8 @@ import {
   AttentionMarks,
   useRowAttention,
 } from "~/features/sidebar/components/attention-marks";
-import { RowAgent } from "~/features/sidebar/components/row-agent";
-import { namedWithAgent, type TreeRow } from "~/features/sidebar/lib/tree-rows";
+import { RowAgent, useRowName } from "~/features/sidebar/components/row-agent";
+import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { stepLook } from "~/lib/run-look";
 
 type StepRowProps = {
@@ -17,7 +17,7 @@ type StepRowProps = {
 };
 
 export function StepRow({ row, selected, drop }: StepRowProps) {
-  const name = namedWithAgent(row);
+  const name = useRowName(row);
   const attention = useRowAttention(row.attention);
   return (
     <div

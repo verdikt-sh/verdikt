@@ -36,6 +36,7 @@ import {
 } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.constants";
 import type {
   ConversationCopy,
+  ConversationDestination,
   ConversationEnd,
   ConversationEndRead,
   ConversationPlace,
@@ -107,7 +108,10 @@ export class FileConversationStoreAdapter implements ConversationStorePort {
     }
   }
 
-  public carry(from: ConversationPlace, to: ConversationPlace): Promise<void> {
+  public carry(
+    from: ConversationPlace,
+    to: ConversationDestination,
+  ): Promise<void> {
     return carryConversation(from, to);
   }
 

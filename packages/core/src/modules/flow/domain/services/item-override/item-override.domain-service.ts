@@ -1,10 +1,15 @@
 import { Injectable } from "@nestjs/common";
 import type {
+  Flow,
+  FlowDefinition,
+  FlowSnapshot,
+  InputValue,
   ItemValue,
   SnapshotSkillStep,
   SnapshotStep,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import {
   type Budget,
   type ItemOverride,
@@ -46,10 +51,9 @@ export class ItemOverrideDomainService {
   ) {}
 
   public overrideOf(item: ItemValue | null): ItemOverride {
-    const agent = this.textOf(item, "agent");
     const effort = this.textOf(item, "effort");
     return {
-      agent: isAgentName(agent) ? agent : null,
+      agent: this.textOf(item, "agent"),
       skill: this.textOf(item, "skill"),
       model: this.textOf(item, "model"),
       effort: effort !== null && isSessionEffort(effort) ? effort : null,
@@ -105,7 +109,11 @@ export class ItemOverrideDomainService {
       ...step,
       agent,
       skill: override.skill ?? step.skill,
-      model: override.model ?? model,
+      model:
+        override.model !== null &&
+        (override.agent !== null || this.agents.hasModel(agent, override.model))
+          ? override.model
+          : model,
       effort: override.effort ?? step.effort,
       args: override.args ?? step.args,
     };
@@ -134,6 +142,125 @@ export class ItemOverrideDomainService {
       : `The item ${label} has a wrong budget: ${budget.error}.`;
   }
 
+  public agentsOf(flow: Pick<FlowSnapshot, "steps" | "inputs">): AgentName[] {
+    return [
+      ...this.agentsIn(flow.steps, flow.inputs),
+      ...flow.steps.flatMap((step) =>
+        step.kind === "flow" ? this.agentsIn(step.flow.steps, []) : [],
+      ),
+    ];
+  }
+
+  public agentsDeclaredBy(
+    { definition }: Pick<Flow, "definition">,
+    offered: readonly Flow[],
+  ): (AgentName | null)[] {
+    const steps = definition?.steps ?? [];
+    const called = steps.flatMap((step) =>
+      step.kind === "flow"
+        ? (offered.find(({ ref }) => ref.name === step.flow)?.definition
+            ?.steps ?? [])
+        : [],
+    );
+    return [
+      ...new Set(
+        [...steps, ...called].flatMap((step) => {
+          if (step.kind === "merge") {
+            return [step.resolve.agent];
+          }
+          return runsInSession(step) ? [step.agent] : [];
+        }),
+      ),
+    ];
+  }
+
+  public modelsAskedBy(
+    { definition }: Pick<Flow, "definition">,
+    offered: readonly Flow[],
+  ): string[] {
+    const called = (definition?.steps ?? []).flatMap((step) =>
+      step.kind === "flow"
+        ? (offered.find(({ ref }) => ref.name === step.flow)?.definition ?? [])
+        : [],
+    );
+    const asked = [...(definition === null ? [] : [definition]), ...called]
+      .flatMap((flow) =>
+        flow.steps.flatMap((step) => this.modelsOf(step, flow)),
+      )
+      .filter((model) => model !== null);
+    return [...new Set(asked)];
+  }
+
+  private modelsOf(
+    step: Step,
+    { model, inputs }: FlowDefinition,
+  ): (string | null)[] {
+    if (step.kind === "merge") {
+      return step.resolve.agent === null ? [step.resolve.model] : [];
+    }
+    if (!runsInSession(step) || step.agent !== null) {
+      return [];
+    }
+    const own = step.model ?? model;
+    const items =
+      step.kind === "skill"
+        ? this.itemsKnownAtStart(
+            step.foreach,
+            inputs.flatMap(({ name, default: value, types, secret }) =>
+              value === null
+                ? []
+                : [{ name, value, type: types[0] ?? "text", secret }],
+            ),
+          )
+        : null;
+    return items === null || items.length === 0
+      ? [own]
+      : items.map((item) => {
+          const override = this.overrideOf(item);
+          return override.agent === null ? (override.model ?? own) : null;
+        });
+  }
+
+  private agentsIn(
+    steps: readonly SnapshotStep[],
+    inputs: readonly InputValue[],
+  ): AgentName[] {
+    return steps.flatMap((step) => {
+      if (step.kind === "merge") {
+        return [this.agents.agentOf(step.resolve.agent)];
+      }
+      return runsInSession(step) ? this.agentsPlaying(step, inputs) : [];
+    });
+  }
+
+  private agentsPlaying(
+    step: Pick<SnapshotSkillStep, "agent" | "foreach">,
+    inputs: readonly InputValue[],
+  ): AgentName[] {
+    const own = this.agents.agentOf(step.agent);
+    const items = this.itemsKnownAtStart(step.foreach, inputs);
+    return items === null
+      ? [own]
+      : items
+          .map((item) => this.overrideOf(item).agent ?? own)
+          .filter(isAgentName);
+  }
+
+  private itemsKnownAtStart(
+    list: string | null,
+    inputs: readonly InputValue[],
+  ): ItemValue[] | null {
+    const names = new Set(inputs.map(({ name }) => name));
+    const known =
+      list !== null &&
+      this.references
+        .referencesOf(list)
+        .every(({ ref }) => ref?.kind === "input" && names.has(ref.name));
+    return known
+      ? this.references.listed(list, { inputs, outputs: {}, round: 1 })
+      : null;
+  }
+
   private agentProblem(
     item: ItemValue,
     { agent, mcp, session }: ItemCheck["step"],
@@ -145,11 +272,18 @@ export class ItemOverrideDomainService {
     const played = this.agents.agentOf(named ?? agent);
     const label = this.agents.labelOf(played);
     if (mcp.length > 0 && !this.agents.has(played, "mcp")) {
-      return `runs with ${label}, which can't use the step's MCP servers yet; only ${this.agents.labelsWith("mcp")} does.`;
+      return `runs with ${label}, which can't use the step's MCP servers. Agents that can: ${this.agents.labelsWith("mcp")}.`;
     }
-    return session === "new" || this.agents.has(played, "resume")
+    if (session === "new") {
+      return null;
+    }
+    if (!this.agents.has(played, "resume")) {
+      return `runs with ${label}, which can't go on from a conversation. Agents that can: ${this.agents.labelsWith("resume")}.`;
+    }
+    const own = this.agents.agentOf(agent);
+    return played === own
       ? null
-      : `runs with ${label}, which can't go on from a conversation yet; only ${this.agents.labelsWith("resume")} does.`;
+      : `runs with ${label}, but its step has session: ${session} and goes on from a conversation of ${this.agents.labelOf(own)}.`;
   }
 
   private budgetFieldOf(item: ItemValue | null): {

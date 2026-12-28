@@ -24,6 +24,7 @@ describe("RenameSessionCommandHandler", () => {
         id: SESSION,
         taskId: TASK,
         prompt: "Fix the login\nIt fails on Safari.",
+        agent: null,
         model: "opus",
         effort: "high",
         permissionMode: "own",

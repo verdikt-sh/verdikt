@@ -1,14 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Split } from "lucide-react";
 
+import { useAgentMark } from "~/api/agent.queries";
 import { VariantDot } from "~/components/variant-dot";
 import {
   AttentionMarks,
   useRowAttention,
 } from "~/features/sidebar/components/attention-marks";
 import { LaneEnd } from "~/features/sidebar/components/lane-end";
-import { RowAgent } from "~/features/sidebar/components/row-agent";
-import { namedWithAgent, type TreeRow } from "~/features/sidebar/lib/tree-rows";
+import { RowMark, useRowName } from "~/features/sidebar/components/row-agent";
+import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { cn } from "~/lib/cn";
 
 type VariantsRowProps = {
@@ -95,7 +96,9 @@ function VariantLabel({ row }: { row: VariantRowProps["row"] }) {
 }
 
 export function VariantRow({ row, selected }: VariantRowProps) {
-  const name = namedWithAgent(row);
+  const mark = useAgentMark(row.agent ?? row.runAgent);
+  const played = row.agent !== null || row.open?.kind === "session";
+  const name = useRowName(row);
   const attention = useRowAttention(row.attention);
   return (
     <div
@@ -118,15 +121,17 @@ export function VariantRow({ row, selected }: VariantRowProps) {
       <span className="flex size-4 shrink-0 items-center justify-center group-data-dim/row:opacity-65">
         {row.colour !== null && <VariantDot colour={row.colour} />}
       </span>
-      <span className="flex min-w-0 flex-1 items-center gap-1">
+      <span className="flex min-w-0 grow">
         <VariantLabel row={row} />
-        <RowAgent agent={row.agent} />
       </span>{" "}
       {row.worktree === null ? (
-        <span className={ASIDE}>{row.mark}</span>
+        <span className={cn(ASIDE, "min-w-0 shrink-9999 truncate")}>
+          {row.mark}
+        </span>
       ) : (
         <LaneEnd worktree={row.worktree} />
       )}
+      <RowMark mark={played ? mark : null} />
       <AttentionMarks attention={attention} />
     </div>
   );

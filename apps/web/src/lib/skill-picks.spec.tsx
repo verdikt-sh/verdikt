@@ -23,6 +23,7 @@ const INPUT: FlowInput = {
 const OFFERED = {
   skills: [{ name: "retitle", description: null, level: "project" as const }],
   outranked: [],
+  folders: { project: [], personal: [] },
   loading: false,
   failed: false,
   reread: () => {},

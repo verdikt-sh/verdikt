@@ -3,11 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useDeferredValue, useEffect, useState } from "react";
 
+import { useAnyAgentLaunchBlock } from "~/api/agent.queries";
 import {
   useArchivedAutomations,
   useConversationsHere,
 } from "~/api/archive.queries";
-import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { type LabelsByTask, useLabelsByTask } from "~/api/label.queries";
 import { useSessionsBeingRestored } from "~/api/session.mutations";
 import { useTasksBeingRestored } from "~/api/task.mutations";
@@ -66,7 +66,7 @@ function ArchivedBody({
   const restore = useRestore();
   const restoreConversation = useRestoreArchivedConversation();
   const rowRestore: RowRestore = {
-    blockReason: useAgentLaunchBlock(),
+    blockReason: useAnyAgentLaunchBlock(),
     underWay: [...useTasksBeingRestored(), ...useSessionsBeingRestored()],
     onRestore: (row) => {
       if (row.kind === "task") {

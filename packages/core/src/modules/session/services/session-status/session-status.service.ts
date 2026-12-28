@@ -1,5 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import type {
+  AgentAsk,
+  AgentEvent,
+} from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionStatusDomainService } from "@repo/core/modules/session/domain/services/session-status/session-status.domain-service";
@@ -9,7 +13,6 @@ import type {
   LiveStatus,
   MarkedStatus,
   PendingRequest,
-  SessionAsk,
   SessionExit,
   SessionStatus,
   SettledStatusReport,
@@ -22,6 +25,7 @@ import {
 
 export interface SessionStatusChange extends MarkedStatus {
   sessionId: string;
+  silent: boolean;
 }
 
 export interface SessionStatusChanges {
@@ -33,6 +37,7 @@ export interface WatchStatusesOptions {
 }
 
 interface LatestStatus extends MarkedStatus {
+  silent: boolean;
   change: number;
 }
 
@@ -65,6 +70,7 @@ export interface TypingInput<T> {
 export class SessionStatusService {
   private readonly lives = new Map<string, LiveStatus>();
   private readonly latest = new Map<string, LatestStatus>();
+  private readonly silent = new Set<string>();
   private readonly awaitsPerson = new Set<string>();
   private readonly heard = new Map<string, HeardRequest[]>();
   private requests = 0;
@@ -178,7 +184,7 @@ export class SessionStatusService {
     {
       ask,
       ...report
-    }: { event: string; facts: HookFacts; ask: SessionAsk | null },
+    }: { event: AgentEvent; facts: HookFacts; ask: AgentAsk | null },
   ): Promise<SessionStatus> {
     const status = await this.apply(queued, {
       kind: "report",
@@ -189,7 +195,7 @@ export class SessionStatusService {
     return status;
   }
 
-  public startsWork(report: { event: string; facts: HookFacts }): boolean {
+  public startsWork(report: { event: AgentEvent; facts: HookFacts }): boolean {
     return this.rule.startsWork(report);
   }
 
@@ -197,9 +203,13 @@ export class SessionStatusService {
     return this.apply(queued, { kind: "started" });
   }
 
-  public async keepStarted(queued: QueuedSession): Promise<void> {
+  public async keepStarted(
+    queued: QueuedSession,
+    { silent }: { silent: boolean },
+  ): Promise<void> {
     try {
       await this.started(queued);
+      this.hears(queued.sessionId, silent);
       await this.writer.write(queued, (session, at) => {
         session.start(at);
         session.consumePrompt(at);
@@ -292,6 +302,7 @@ export class SessionStatusService {
         .map(([sessionId, latest]) => ({
           sessionId,
           ...this.shownOf(sessionId, latest),
+          silent: latest.silent,
         }));
       shown = this.changes;
       if (first || changes.length > 0) {
@@ -305,7 +316,11 @@ export class SessionStatusService {
     }
   }
 
-  private hear(sessionId: string, ask: SessionAsk | null): void {
+  public isSilent(sessionId: string): boolean {
+    return this.silent.has(sessionId);
+  }
+
+  private hear(sessionId: string, ask: AgentAsk | null): void {
     const known = this.heard.get(sessionId) ?? [];
     const pending = this.lives.get(sessionId)?.pending ?? [];
     if (pending.length === 0) {
@@ -323,7 +338,7 @@ export class SessionStatusService {
 
   private newlyHeard(
     pending: PendingRequest,
-    ask: SessionAsk | null,
+    ask: AgentAsk | null,
   ): HeardRequest {
     this.requests += 1;
     return { pending, id: this.requests, request: ask?.request ?? "" };
@@ -376,10 +391,24 @@ export class SessionStatusService {
     return next.status;
   }
 
+  private hears(sessionId: string, silent: boolean): void {
+    const live = this.lives.get(sessionId) ?? null;
+    if (live === null || silent === this.silent.has(sessionId)) {
+      return;
+    }
+    if (silent) {
+      this.silent.add(sessionId);
+    } else {
+      this.silent.delete(sessionId);
+    }
+    this.changed(sessionId, live);
+  }
+
   private changed(sessionId: string, live: MarkedStatus): void {
     this.changes += 1;
     this.latest.set(sessionId, {
       ...this.markedStatusOf(sessionId, live),
+      silent: this.silent.has(sessionId),
       change: this.changes,
     });
     const woken = this.wake;

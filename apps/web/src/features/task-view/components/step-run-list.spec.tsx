@@ -6,6 +6,7 @@ import type {
   TaskCost,
   TaskRunStep,
 } from "@repo/sdk";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -135,7 +136,11 @@ function renderCosts({
     routeTree: rootRoute,
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
-  render(<RouterProvider router={router} />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
 }
 
 function renderList(runSteps: readonly TaskRunStep[], steps = STEPS) {

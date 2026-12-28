@@ -64,7 +64,7 @@ vi.mock("~/lib/host", async () => {
     },
     tool: { taskCalls: (input) => host.toolCalls(input) },
     script: { runs: (input) => host.scriptRuns(input) },
-    claudeCode: {
+    agentProvider: {
       find: () =>
         Promise.resolve({
           installation: {

@@ -1,13 +1,6 @@
-import type {
-  AgentName,
-  SubFlowRun,
-  Task,
-  TaskRun,
-  TaskRunStep,
-} from "@repo/sdk";
+import type { SubFlowRun, Task, TaskRun, TaskRunStep } from "@repo/sdk";
 
 import type { RunRowKey, StepRowKey } from "~/features/sidebar/lib/row-keys";
-import { type AgentLabel, agentLabel } from "~/lib/agent";
 import { STEP } from "~/lib/flow-node";
 import { formatCounted } from "~/lib/format";
 import { runNumberLabel } from "~/lib/run-again";
@@ -93,9 +86,7 @@ export function subStepsOf(
 
 export function agentShown(
   run: Pick<TaskRun, "agent">,
-  step: { agent: AgentName | null },
-): AgentLabel | null {
-  return step.agent === null || step.agent === run.agent
-    ? null
-    : agentLabel(step.agent);
+  step: { agent: string | null },
+): string | null {
+  return step.agent === null || step.agent === run.agent ? null : step.agent;
 }

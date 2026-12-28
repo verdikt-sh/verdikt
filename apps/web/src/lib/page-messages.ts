@@ -59,11 +59,22 @@ export type PageCode =
   | "TERMINAL.LOST"
   | "TERMINAL.NOT_RESIZED"
   | "PAGE.NOT_LOADED"
-  | "CLAUDE_CODE.LOOKING"
-  | "CLAUDE_CODE.NOT_LOOKED"
-  | "CLAUDE_CODE.NOT_INSTALLED"
-  | "CLAUDE_CODE.NOT_FOUND"
-  | "CLAUDE_CODE.NOT_ON_THIS_MAC"
+  | "AGENTS.CANNOT_START"
+  | "AGENTS.CHOOSE_ANOTHER"
+  | "AGENTS.FLOW_RUNS_WITH"
+  | "FLOWS.MODEL_OF_ANOTHER_AGENT"
+  | "AGENTS.LOOKING"
+  | "AGENTS.LOOKING_FOR_ONE"
+  | "AGENTS.MISSING"
+  | "AGENTS.NO_PICKED_UP_TASK"
+  | "AGENTS.NONE_INSTALLED"
+  | "AGENTS.NONE_WRITES"
+  | "AGENTS.NOT_FOUND"
+  | "AGENTS.NOT_INSTALLED"
+  | "AGENTS.NOT_LOOKED"
+  | "AGENTS.SIGNED_IN"
+  | "AGENTS.SIGNED_OUT"
+  | "AGENTS.NOT_ON_THIS_DEVICE"
   | "RELEASE.NEWER"
   | "RELEASE.DOWNLOADED"
   | "RELEASE.OUTSIDE_APPLICATIONS"
@@ -124,6 +135,7 @@ export type PageCode =
   | "SESSION.TASK_OFF"
   | "SESSION.HOOKS_OFF"
   | "SESSION.NO_STATUS"
+  | "SESSION.SILENT"
   | "SESSIONS.TASK_OFF"
   | "MODELS.NOT_LOADED"
   | "PROMPT.TOO_LONG"
@@ -286,24 +298,47 @@ export const PAGE_MESSAGES = {
     detail: "Verdikt could not load this page. Try again in a moment.",
     action: "Try again",
   },
-  "CLAUDE_CODE.LOOKING": {
-    text: "Looking for Claude Code…",
+  "AGENTS.CANNOT_START": { text: "Can't start here" },
+  "AGENTS.CHOOSE_ANOTHER": { text: "Choose another agent." },
+  "AGENTS.FLOW_RUNS_WITH": {
+    text: "This flow runs with {agent}. Its steps can name another agent.",
+  },
+  "FLOWS.MODEL_OF_ANOTHER_AGENT": {
+    text: "This flow asks for {models}, which {agent} does not have. It runs with {used} instead.",
+  },
+  "AGENTS.NO_PICKED_UP_TASK": {
+    text: "{agent} can't work in a picked-up task.",
+  },
+  "AGENTS.LOOKING": {
+    text: "Looking for your coding agents…",
     detail: "In your PATH and the usual install folders",
   },
-  "CLAUDE_CODE.NOT_LOOKED": {
-    text: "Verdikt could not look for Claude Code.",
+  "AGENTS.LOOKING_FOR_ONE": { text: "Looking for {agent}…" },
+  "AGENTS.MISSING": {
+    text: "Needs {agent}, which is not installed on this device.",
+  },
+  "AGENTS.NONE_INSTALLED": {
+    text: "Needs a coding agent, and none is installed on this device.",
+  },
+  "AGENTS.NONE_WRITES": {
+    text: "No agent of this device can write flows and tools.",
+  },
+  "AGENTS.NOT_FOUND": {
+    text: "No coding agent found",
+    detail: "You can read and comment.",
+    action: "Install one",
+  },
+  "AGENTS.NOT_INSTALLED": {
+    text: "{agent} is not installed",
+    detail: "Verdikt drives the real {command}, with your own subscription.",
+  },
+  "AGENTS.SIGNED_IN": { text: "Signed in" },
+  "AGENTS.SIGNED_OUT": { text: "Signed out. In a terminal, run" },
+  "AGENTS.NOT_LOOKED": {
+    text: "Verdikt could not look for {agent}.",
     action: "Check again",
   },
-  "CLAUDE_CODE.NOT_INSTALLED": {
-    text: "Claude Code is not installed",
-    detail: "Verdikt drives the real claude, with your own subscription.",
-  },
-  "CLAUDE_CODE.NOT_FOUND": {
-    text: "Claude Code not found",
-    detail: "You can read and comment.",
-    action: "Install it",
-  },
-  "CLAUDE_CODE.NOT_ON_THIS_MAC": { text: "Not found on this device" },
+  "AGENTS.NOT_ON_THIS_DEVICE": { text: "Not found on this device" },
   "RELEASE.NEWER": { text: "Verdikt {version} is out", action: "View release" },
   "RELEASE.DOWNLOADED": {
     text: "Verdikt {version} is ready",
@@ -400,18 +435,22 @@ export const PAGE_MESSAGES = {
   "SESSION.NOT_RESUMED": { text: "The session could not be resumed." },
   "SESSION.WAKING": { text: "Waking…" },
   "SESSION.FAILED": {
-    text: "Claude Code stopped with an error, so this session is off. Its conversation is kept.",
+    text: "{agent} stopped with an error, so this session is off. Its conversation is kept.",
   },
   "SESSION.NOT_CREATED": {
     text: "The session could not be created.",
     detail: "Your prompt is still there. Try again in a moment.",
   },
   "SESSION.TASK_OFF": {
-    text: "This task is off. Launching turns it back on: {script}, then Claude.",
+    text: "This task is off. Launching turns it back on: {script}, then the agent.",
   },
   "SESSION.NO_STATUS": { text: "No status" },
+  "SESSION.SILENT": {
+    text: "{agent} did not accept the hooks that tell Verdikt what it is doing.",
+    detail: "Its session works as usual, but its status is not known.",
+  },
   "SESSION.HOOKS_OFF": {
-    text: "No status: hooks are off in Claude Code.",
+    text: "No status: hooks are off in {agent}.",
     detail:
       "Remove disableAllHooks from its settings, then resume the session.",
   },
@@ -421,7 +460,7 @@ export const PAGE_MESSAGES = {
     action: "Load the models again",
   },
   "PROMPT.TOO_LONG": {
-    text: "This prompt is too long to start Claude Code with.",
+    text: "This prompt is too long to start an agent with.",
     detail: "Keep it under {limit} characters, or put the rest in a file.",
   },
   "FILES.NOT_LOADED": { text: "Files could not be loaded." },

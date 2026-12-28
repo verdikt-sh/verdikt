@@ -12,6 +12,7 @@ const PLACES = {
 } as const satisfies Record<DuplicateIssue["among"], string>;
 
 type PossibleDuplicatesProps = {
+  agent: string;
   section: RenderedSection;
   heading: string;
   duplicates: readonly DuplicateIssue[];
@@ -20,6 +21,7 @@ type PossibleDuplicatesProps = {
 };
 
 export function PossibleDuplicates({
+  agent,
   section: { note },
   heading,
   duplicates,
@@ -30,7 +32,7 @@ export function PossibleDuplicates({
     <section aria-label={heading} className="flex flex-col gap-2 p-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-section-title">{heading}</p>
-        <Badge variant="generated">found by Claude</Badge>
+        <Badge variant="generated">found by {agent}</Badge>
         <Button
           variant="ghost-muted"
           size="icon-xs"

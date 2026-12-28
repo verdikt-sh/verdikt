@@ -19,6 +19,7 @@ import {
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import {
   NORTHWIND_ID,
@@ -26,8 +27,8 @@ import {
   serverWith,
 } from "~/__tests__/server-state";
 import { CommandMenu } from "~/features/command-menu/components/command-menu";
+import { agentQuery, agentsQuery } from "~/lib/agent-queries";
 import {
-  claudeCodeQuery,
   openInQuery,
   preferencesQuery,
   serverQuery,
@@ -86,7 +87,10 @@ vi.mock("~/lib/host", async () => {
       putDown: never,
     },
     openIn: { list: never, openTask: never },
-    claudeCode: { find: never },
+    agentProvider: {
+      list: () => Promise.resolve({ agents: AGENTS }),
+      find: never,
+    },
     repo: { list: never },
     tool: { groups: () => new Promise(() => undefined) },
     flow: {
@@ -201,12 +205,12 @@ async function renderMenu(server: unknown) {
     items: [],
     detected: true,
   });
-  queryClient.setQueryData(claudeCodeQuery().queryKey, {
-    installation: {
-      agent: "Claude",
-      path: "/usr/local/bin/claude",
-      version: "2.1.0",
-    },
+  queryClient.setQueryData(agentsQuery().queryKey, { agents: AGENTS });
+  queryClient.setQueryData(agentQuery("codex").queryKey, {
+    installation: null,
+  });
+  queryClient.setQueryData(agentQuery("claude").queryKey, {
+    installation: { path: "/usr/local/bin/claude", version: "2.1.0" },
   });
   const rootRoute = createRootRoute({
     component: () => (

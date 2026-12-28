@@ -13,6 +13,7 @@ import {
 } from "./flow-local.js";
 import { stepTargetSchema } from "./flow-run-step.js";
 import { labelSchema } from "./label.contract.js";
+import { agentIdSchema } from "./preference.contract.js";
 import { startRefSchema } from "./repo.contract.js";
 import {
   sessionChoicesSchema,
@@ -167,6 +168,7 @@ export const createTaskInputSchema = z.object({
   withoutTools: withoutToolsSchema,
   askToolsOf: askToolsOfSchema,
   session: sessionChoicesSchema.extend({ id: z.uuidv7() }),
+  stepsAgent: agentIdSchema.nullish(),
   labels: z.array(labelSchema).default([]),
 });
 

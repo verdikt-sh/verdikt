@@ -166,6 +166,7 @@ describe("SessionService", () => {
     it("creates a session on, idle, titled by its prompt and active from now", async () => {
       await expect(sessions.create(newSession())).resolves.toEqual({
         id: FIRST,
+        agent: "claude",
         title: "Fix the login",
         status: "idle",
         markedUnread: false,
@@ -181,6 +182,12 @@ describe("SessionService", () => {
       await expect(sessions.create(newSession())).rejects.toBeInstanceOf(
         ArgumentInvalidException,
       );
+    });
+
+    it("refuses a session of an agent this app does not have", async () => {
+      await expect(
+        sessions.create({ ...newSession(), agent: "gone" }),
+      ).rejects.toMatchObject({ code: "AGENT.NOT_SET_UP" });
     });
 
     it("keeps a rename over the short title that comes after it", async () => {
@@ -355,6 +362,9 @@ describe("SessionService", () => {
             /^http:\/\/127\.0\.0\.1:\d+$/u,
           ),
         },
+        tellsStatus: true,
+        noticeIn: expect.any(Function),
+        requireIn: expect.any(Function),
       });
       expect(start.args[1]).not.toBe(FIRST);
       expect(sessions.environmentNamesOf(FIRST)).toEqual(
@@ -1916,7 +1926,12 @@ describe("SessionService", () => {
         done: false,
         value: {
           changes: [
-            { sessionId: FIRST, status: "working", markedUnread: false },
+            {
+              sessionId: FIRST,
+              status: "working",
+              markedUnread: false,
+              silent: false,
+            },
           ],
         },
       });
@@ -1945,7 +1960,12 @@ describe("SessionService", () => {
         done: false,
         value: {
           changes: [
-            { sessionId: FIRST, status: "unread", markedUnread: false },
+            {
+              sessionId: FIRST,
+              status: "unread",
+              markedUnread: false,
+              silent: false,
+            },
           ],
         },
       });
@@ -2246,7 +2266,7 @@ describe("SessionService", () => {
     await sessions.create(newSession());
 
     await expect(sessions.startOf(FIRST)).rejects.toMatchObject({
-      code: "CLAUDE_CODE.MISSING",
+      code: "AGENT.MISSING",
     });
   });
 });

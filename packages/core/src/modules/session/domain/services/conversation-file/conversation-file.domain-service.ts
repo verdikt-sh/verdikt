@@ -1,12 +1,11 @@
 import { Injectable } from "@nestjs/common";
 
 export interface ConversationFolders {
-  conversationId: string;
-  projectsFolders: readonly string[];
+  folders: readonly string[];
+  isNamed: (inside: readonly string[]) => boolean;
 }
 
 const SEPARATOR = "/";
-const CONVERSATION_EXTENSION = ".jsonl";
 
 function partsOf(path: string): string[] {
   return path.split(SEPARATOR);
@@ -22,25 +21,16 @@ export class ConversationFileDomainService {
     if (!file.startsWith(SEPARATOR) || !partsOf(file).slice(1).every(isPlain)) {
       return false;
     }
-    return among.projectsFolders.some((folder) =>
-      this.isInside(file, { folder, conversationId: among.conversationId }),
-    );
+    return among.folders.some((folder) => {
+      const inside = this.insideOf(file, folder);
+      return inside !== null && among.isNamed(inside);
+    });
   }
 
-  private isInside(
-    file: string,
-    { folder, conversationId }: { folder: string; conversationId: string },
-  ): boolean {
+  private insideOf(file: string, folder: string): string[] | null {
     const prefix = folder.endsWith(SEPARATOR)
       ? folder
       : `${folder}${SEPARATOR}`;
-    if (!file.startsWith(prefix)) {
-      return false;
-    }
-    const inside = partsOf(file.slice(prefix.length));
-    return (
-      inside.length === 2 &&
-      inside[1] === `${conversationId}${CONVERSATION_EXTENSION}`
-    );
+    return file.startsWith(prefix) ? partsOf(file.slice(prefix.length)) : null;
   }
 }

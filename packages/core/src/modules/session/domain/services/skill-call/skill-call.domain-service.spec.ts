@@ -38,7 +38,7 @@ describe("SkillCallDomainService", () => {
     it("gives a skill the person typed to the person", () => {
       expect(
         rule.callOf({
-          event: "UserPromptExpansion",
+          event: "prompt-expanded",
           promptId: LATER_PROMPT,
           skillCall: typed("zebra-note"),
           step: NO_STEP,
@@ -49,7 +49,7 @@ describe("SkillCallDomainService", () => {
     it("keeps the name a plugin skill was called with", () => {
       expect(
         rule.callOf({
-          event: "UserPromptExpansion",
+          event: "prompt-expanded",
           promptId: LATER_PROMPT,
           skillCall: typed("zp:okapi", { commandSource: "plugin" }),
           step: NO_STEP,
@@ -60,7 +60,7 @@ describe("SkillCallDomainService", () => {
     it("names a frozen skill by its own name", () => {
       const calling = (commandName: string) =>
         rule.callOf({
-          event: "UserPromptExpansion",
+          event: "prompt-expanded",
           promptId: LATER_PROMPT,
           skillCall: typed(commandName, { commandSource: "plugin" }),
           step: NO_STEP,
@@ -71,7 +71,7 @@ describe("SkillCallDomainService", () => {
       expect(calling("verdikt-flow:code--okapi")).toBe("code--okapi");
       expect(
         rule.callOf({
-          event: "PreToolUse",
+          event: "tool-started",
           promptId: LATER_PROMPT,
           skillCall: used("verdikt-flow:zebra-note"),
           step: NO_STEP,
@@ -82,7 +82,7 @@ describe("SkillCallDomainService", () => {
     it("gives the skill of a step's own prompt to the flow", () => {
       expect(
         rule.callOf({
-          event: "UserPromptExpansion",
+          event: "prompt-expanded",
           promptId: STEP_PROMPT,
           skillCall: typed("review"),
           step: { pending: false, promptId: STEP_PROMPT },
@@ -93,7 +93,7 @@ describe("SkillCallDomainService", () => {
     it("gives the skill of a step's prompt to the flow when its submit was not heard", () => {
       expect(
         rule.callOf({
-          event: "UserPromptExpansion",
+          event: "prompt-expanded",
           promptId: STEP_PROMPT,
           skillCall: typed("review"),
           step: { pending: true, promptId: null },
@@ -104,7 +104,7 @@ describe("SkillCallDomainService", () => {
     it("gives a skill the person types later in a step to the person", () => {
       expect(
         rule.callOf({
-          event: "UserPromptExpansion",
+          event: "prompt-expanded",
           promptId: LATER_PROMPT,
           skillCall: typed("review"),
           step: { pending: false, promptId: STEP_PROMPT },
@@ -115,7 +115,7 @@ describe("SkillCallDomainService", () => {
     it("gives a skill the person typed to the person when the report names no prompt", () => {
       expect(
         rule.callOf({
-          event: "UserPromptExpansion",
+          event: "prompt-expanded",
           promptId: null,
           skillCall: typed("review"),
           step: NO_STEP,
@@ -126,7 +126,7 @@ describe("SkillCallDomainService", () => {
     it("gives a skill the agent called through the Skill tool to the agent, even in a step", () => {
       expect(
         rule.callOf({
-          event: "PreToolUse",
+          event: "tool-started",
           promptId: STEP_PROMPT,
           skillCall: used("zebra-note"),
           step: { pending: true, promptId: null },
@@ -137,41 +137,45 @@ describe("SkillCallDomainService", () => {
     it.each([
       {
         kind: "a built-in command",
-        event: "UserPromptExpansion",
+        event: "prompt-expanded",
         skillCall: typed("model", { commandSource: "builtin" }),
       },
       {
         kind: "an expansion that is not a slash command",
-        event: "UserPromptExpansion",
+        event: "prompt-expanded",
         skillCall: typed("zebra-note", { expansionType: "mcp_prompt" }),
       },
       {
         kind: "an expansion with no name",
-        event: "UserPromptExpansion",
+        event: "prompt-expanded",
         skillCall: typed(""),
       },
       {
         kind: "an expansion that names nothing",
-        event: "UserPromptExpansion",
+        event: "prompt-expanded",
         skillCall: typed("", { commandName: null }),
       },
       {
         kind: "a Skill tool with no skill",
-        event: "PreToolUse",
+        event: "tool-started",
         skillCall: used(""),
       },
       {
         kind: "another tool",
-        event: "PreToolUse",
+        event: "tool-started",
         skillCall: typed("review", { toolSkill: null }),
       },
       {
         kind: "the Skill tool after it ran",
-        event: "PostToolUse",
+        event: "tool-ended",
         skillCall: used("zebra-note"),
       },
-      { kind: "a report with no skill", event: "PreToolUse", skillCall: null },
-    ])("calls no skill on $kind", ({ event, skillCall }) => {
+      {
+        kind: "a report with no skill",
+        event: "tool-started",
+        skillCall: null,
+      },
+    ] as const)("calls no skill on $kind", ({ event, skillCall }) => {
       expect(
         rule.callOf({
           event,
@@ -188,12 +192,12 @@ describe("SkillCallDomainService", () => {
       const pending: StepPrompt = { pending: true, promptId: null };
 
       const sent = rule.stepPromptAfter({
-        event: "UserPromptSubmit",
+        event: "prompt-submitted",
         promptId: STEP_PROMPT,
         step: pending,
       });
       const later = rule.stepPromptAfter({
-        event: "UserPromptSubmit",
+        event: "prompt-submitted",
         promptId: LATER_PROMPT,
         step: sent,
       });
@@ -207,7 +211,7 @@ describe("SkillCallDomainService", () => {
 
       expect(
         rule.stepPromptAfter({
-          event: "PreToolUse",
+          event: "tool-started",
           promptId: null,
           step: pending,
         }),
@@ -217,7 +221,7 @@ describe("SkillCallDomainService", () => {
     it("is consumed by the step's skill when its submit was not heard", () => {
       expect(
         rule.stepPromptAfter({
-          event: "UserPromptExpansion",
+          event: "prompt-expanded",
           promptId: STEP_PROMPT,
           step: { pending: true, promptId: null },
         }),

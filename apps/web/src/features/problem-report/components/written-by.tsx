@@ -3,19 +3,20 @@ import type { ReportWriter } from "@repo/sdk";
 import { Button } from "~/components/ui/button";
 
 type WrittenByProps = {
+  agent: string;
   writer: ReportWriter;
   onWriter: (writer: ReportWriter) => void;
 };
 
-export function WrittenBy({ writer, onWriter }: WrittenByProps) {
-  const byClaude = writer === "claude";
+export function WrittenBy({ agent, writer, onWriter }: WrittenByProps) {
+  const byAgent = writer === "agent";
   return (
     <p className="text-note-muted">
-      {byClaude ? (
+      {byAgent ? (
         <>
           Written by{" "}
           <span className="font-medium text-foreground">
-            Claude, from your text
+            {agent}, from your text
           </span>
         </>
       ) : (
@@ -26,10 +27,10 @@ export function WrittenBy({ writer, onWriter }: WrittenByProps) {
         variant="brand-link"
         size="inline"
         onClick={() => {
-          onWriter(byClaude ? "as-is" : "claude");
+          onWriter(byAgent ? "as-is" : "agent");
         }}
       >
-        {byClaude ? "Send as is" : "Let Claude write it"}
+        {byAgent ? "Send as is" : `Let ${agent} write it`}
       </Button>
     </p>
   );

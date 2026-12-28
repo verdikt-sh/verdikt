@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { Inject, Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { stepRefusalOf } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   FLOW_RUN_REPOSITORY,
@@ -262,7 +263,7 @@ export class FlowScriptStepService {
       });
       await this.startFailed(run, {
         seq: next.seq,
-        reason: SESSION_NOT_CREATED,
+        reason: stepRefusalOf(error) ?? SESSION_NOT_CREATED,
         at: this.clock.now(),
       });
       return;

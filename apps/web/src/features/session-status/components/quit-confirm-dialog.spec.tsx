@@ -22,6 +22,7 @@ function working(count: number): WorkingSession[] {
     id: `0190a4c0-0000-7000-9000-00000000000${String(index)}`,
     title: `Session ${String(index + 1)}`,
     taskTitle: `Task ${String(index + 1)}`,
+    silent: false,
   }));
 }
 

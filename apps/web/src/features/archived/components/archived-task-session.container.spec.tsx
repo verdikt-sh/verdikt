@@ -71,7 +71,7 @@ vi.mock("~/lib/host", async () => {
     },
     flow: { taskRuns: () => Promise.resolve({ runs: [] }) },
     session: { restore: (input) => host.restoreSession(input) },
-    claudeCode: {
+    agentProvider: {
       find: () =>
         Promise.resolve({
           installation: {

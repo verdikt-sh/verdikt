@@ -107,6 +107,7 @@ describe("sessionSchema", () => {
       state: "off",
       lastActiveAt: "2026-11-16T10:00:00.000Z",
       conversationMissing: true,
+      agent: "an-agent-of-a-newer-app",
     };
 
     expect(sessionSchema.parse(session)).toEqual(session);
@@ -222,6 +223,7 @@ describe("sessionStatusChangesSchema", () => {
     sessionId: "01890a5d-ac96-774b-bcce-b302099a8057",
     status: "needs-input",
     markedUnread: true,
+    silent: false,
   };
 
   it("carries the new status of each session that changed, and an empty batch", () => {

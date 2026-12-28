@@ -9,6 +9,7 @@ import {
   toIssueFormLink,
   toReportDraft,
   toReportTracker,
+  toReportWriterAgent,
 } from "@repo/host/rpc/mappers/problem-report.mapper";
 import type { Diagnostics, HiddenValue, Report, ReportDraft } from "@repo/sdk";
 import { expect, expectTypeOf, it } from "vitest";
@@ -16,6 +17,7 @@ import { expect, expectTypeOf, it } from "vitest";
 const REPORT: Report = {
   title: "It broke",
   type: "Feature",
+  writer: "Codex",
   sections: [
     { kind: "words", text: "It broke." },
     { kind: "diagnostics", text: "Versions" },
@@ -67,6 +69,7 @@ it("gives the page each section as it will be posted, its heading and its note",
   const draft: ReportDraft = {
     title: "It broke",
     type: "Bug",
+    writer: "Codex",
     sections: [
       {
         kind: "diagnostics",
@@ -93,6 +96,7 @@ it("passes through what the tracker answers", () => {
   };
 
   expect(toReportTracker({ signedIn: true })).toEqual({ signedIn: true });
+  expect(toReportWriterAgent({ agent: null })).toEqual({ agent: null });
   expect(toCreatedIssue(issue)).toEqual(issue);
   expect(toIssueFormLink(link)).toEqual(link);
 });

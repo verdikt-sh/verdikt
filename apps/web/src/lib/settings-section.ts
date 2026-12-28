@@ -1,3 +1,4 @@
+import { AGENT_SEARCH_WORDS } from "~/lib/agents";
 export const SETTINGS_SECTIONS = [
   "general",
   "appearance",
@@ -29,7 +30,7 @@ export const SETTINGS_SECTION_WORDS: Record<SettingsSection, string> = {
   appearance: "theme system light dark mode",
   notifications: "alerts test",
   shortcuts: "keyboard keys",
-  agents: "claude code effort instructions text given",
+  agents: `${AGENT_SEARCH_WORDS} effort instructions text given`,
   "open-in": "default editor finder terminal command",
   scripts: "launch teardown trust port worktree",
   secrets: "token key environment keychain",

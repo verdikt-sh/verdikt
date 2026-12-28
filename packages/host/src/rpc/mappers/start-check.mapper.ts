@@ -7,6 +7,7 @@ import type {
 import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import { toToolDiff } from "@repo/host/rpc/mappers/tool.mapper";
 import type {
+  MissingAgent,
   PreparedStart,
   StartCheck,
   StartFlowTrust,
@@ -73,11 +74,20 @@ export function toStartFlowTrust(question: StartFlowTrustDto): StartFlowTrust {
   };
 }
 
+function toMissingAgent({
+  id,
+  label,
+  installCommand,
+}: StartCheckDto["missingAgents"][number]): MissingAgent {
+  return { id, label, installCommand };
+}
+
 export function toStartCheck(check: StartCheckDto): StartCheck {
   return {
     flow: check.flow,
     refused: check.refused,
     missing: [...check.missing],
+    missingAgents: check.missingAgents.map(toMissingAgent),
     secrets: check.secrets.map(toSecret),
     signIns: check.signIns.map(({ server, url, signedIn }) => ({
       server,
@@ -95,6 +105,7 @@ export function toPreparedStart(prepared: PreparedStartDto): PreparedStart {
     flow: prepared.flow,
     refused: prepared.refused,
     missing: [...prepared.missing],
+    missingAgents: prepared.missingAgents.map(toMissingAgent),
     secrets: prepared.secrets.map(toSecret),
     signIns: prepared.signIns.map(({ server, url, signedIn }) => ({
       server,

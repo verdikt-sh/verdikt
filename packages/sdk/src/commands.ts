@@ -1,8 +1,8 @@
 import { agentAccountCommands } from "./agent-account.commands.js";
+import { agentProviderCommands } from "./agent-provider.commands.js";
 import { archiveCommands } from "./archive.commands.js";
 import { automationCommands } from "./automation.commands.js";
 import { checkpointCommands } from "./checkpoint.commands.js";
-import { claudeCodeCommands } from "./claude-code.commands.js";
 import type {
   CardNamed,
   CommandCard,
@@ -58,7 +58,7 @@ export const procedureCommands = {
   sync: syncCommands,
   preference: preferenceCommands,
   openIn: openInCommands,
-  claudeCode: claudeCodeCommands,
+  agentProvider: agentProviderCommands,
   server: serverCommands,
   serverUpdate: serverUpdateCommands,
   script: scriptCommands,

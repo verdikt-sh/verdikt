@@ -100,7 +100,9 @@ function sectionsOf(fields: DiagnosticsFields): Section[] {
             `Verdikt: ${versions.app} (${versions.channel})`,
             `Operating system: ${versions.os}`,
             `Machine: ${versions.machine}`,
-            `Claude Code: ${versions.claudeCode}`,
+            ...versions.agents.map(
+              ({ label, version }) => `${label}: ${version}`,
+            ),
             `Server: ${versions.server}`,
           ],
     ),
@@ -242,7 +244,10 @@ const VERSIONS = {
   channel: "beta",
   os: "macOS 15.1",
   machine: "8 cores, 16 GB",
-  claudeCode: "2.4.1",
+  agents: [
+    { label: "Claude Code", version: "2.4.1" },
+    { label: "Codex", version: "not found" },
+  ],
   server: "0.2.0",
 };
 const EMPTY: DiagnosticsFields = {

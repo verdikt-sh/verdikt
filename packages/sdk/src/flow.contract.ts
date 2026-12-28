@@ -1,6 +1,7 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { missingAgentSchema } from "./agent-provider.contract.js";
 import {
   createFlowFileInputSchema,
   flowCatalogChangeSchema,
@@ -297,6 +298,8 @@ export const flowDetailSchema = flowSummarySchema.extend({
   path: z.string(),
   defaults: flowDefaultsSchema,
   steps: z.array(flowStepSchema),
+  agents: z.array(agentNameSchema.nullable()),
+  modelsAsked: z.array(z.string()),
   problemDetail: flowProblemDetailSchema.nullable(),
 });
 
@@ -306,6 +309,7 @@ export const startCheckSchema = z.strictObject({
   flow: z.string().nullable(),
   refused: z.string().nullable(),
   missing: z.array(z.string()),
+  missingAgents: z.array(missingAgentSchema),
   secrets: z.array(startSecretSchema),
   signIns: z.array(startSignInSchema),
   questions: z.array(startQuestionSchema),

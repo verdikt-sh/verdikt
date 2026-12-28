@@ -2,12 +2,15 @@ import type { FlowDetail, FlowStep } from "@repo/sdk";
 import { ChevronRight, X } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 
-import { useClaudeModels } from "~/api/claude-code.queries";
+import { FlowModelNote } from "~/components/app-shell/flow-model-note";
+import { StepAgent } from "~/components/app-shell/step-agent";
 import { FlowGraphFrame } from "~/components/flow-graph-frame";
 import { LongText } from "~/components/long-text";
 import { PlacedBox } from "~/components/placed-box";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import { useStartLike } from "~/features/new-task/hooks/use-start-like";
+import { useStepSettings } from "~/hooks/use-step-settings";
 import { cn } from "~/lib/cn";
 import { flowGraph } from "~/lib/flow-graph";
 import {
@@ -20,7 +23,7 @@ import {
   withShownReferences,
 } from "~/lib/flow-step";
 import type { FlowView } from "~/lib/flow-view-storage";
-import { stepSettingsOf } from "~/lib/step-settings";
+import type { PlayedChoice } from "~/lib/step-settings";
 
 const DOES = {
   skill: "Prompt",
@@ -35,12 +38,18 @@ const DOES = {
 } as const satisfies Record<FlowStep["kind"], string>;
 
 type FlowStepsProps = {
-  flow: Pick<FlowDetail, "steps" | "defaults">;
+  flow: Pick<FlowDetail, "id" | "steps" | "defaults" | "modelsAsked">;
   view: FlowView;
   besideList?: boolean;
 };
 
-type StepProps = { step: FlowStep; defaults: FlowDetail["defaults"] };
+type StepProps = {
+  step: FlowStep;
+  defaults: FlowDetail["defaults"];
+  played: PlayedChoice | null;
+};
+
+type ShownStepsProps = Pick<FlowStepsProps, "flow"> & Pick<StepProps, "played">;
 
 function summaryOf(step: FlowStep): string | null {
   const text = step.kind === "skill" ? step.args : stepSubjectOf(step);
@@ -73,8 +82,13 @@ function givenOf({ with: values, arguments: list }: FlowStep): string | null {
   return lines.length === 0 ? null : withShownReferences(lines.join("\n"));
 }
 
-function StepDetail({ step, defaults, id }: StepProps & { id: string }) {
-  const models = useClaudeModels();
+function StepDetail({
+  step,
+  defaults,
+  played,
+  id,
+}: StepProps & { id: string }) {
+  const settings = useStepSettings(step, { defaults, played });
   const session = runsInSession(step);
   const does = doesOf(step);
   const routes = routesOf(step);
@@ -104,11 +118,7 @@ function StepDetail({ step, defaults, id }: StepProps & { id: string }) {
           <span className="font-mono">{step.tools.join(", ")}</span>
         </Detail>
       )}
-      {session && (
-        <Detail label="Model">
-          {stepSettingsOf({ step, defaults, models: models.data?.models })}
-        </Detail>
-      )}
+      {session && <Detail label="Model">{settings}</Detail>}
       <Detail label="Then">
         {routes === null
           ? TRANSITIONS[step.transition]
@@ -121,6 +131,7 @@ function StepDetail({ step, defaults, id }: StepProps & { id: string }) {
 function StepRow({
   step,
   defaults,
+  played,
   index,
   summary,
   open,
@@ -154,6 +165,7 @@ function StepRow({
           {summary}
         </span>
         {step.confirm && <Badge variant="caution">Asks first</Badge>}
+        <StepAgent step={step} className="text-muted-foreground" />
         <span className="shrink-0 text-detail-muted">
           {STEP_KINDS[step.kind]}
         </span>
@@ -164,14 +176,14 @@ function StepRow({
       </Button>
       {open && (
         <div className="pt-1 pr-3 pb-3 pl-9.5">
-          <StepDetail id={id} step={step} defaults={defaults} />
+          <StepDetail id={id} step={step} defaults={defaults} played={played} />
         </div>
       )}
     </li>
   );
 }
 
-function StepsList({ flow }: Pick<FlowStepsProps, "flow">) {
+function StepsList({ flow, played }: ShownStepsProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   return (
     <ol aria-label="Steps" className="flex flex-col p-2">
@@ -181,6 +193,7 @@ function StepsList({ flow }: Pick<FlowStepsProps, "flow">) {
           step={step}
           index={index}
           defaults={flow.defaults}
+          played={played}
           summary={summaryOf(step)}
           open={openId === step.id}
           onToggle={() => {
@@ -209,8 +222,11 @@ function StepBox({
       aria-pressed={picked}
       onClick={onPick}
     >
-      <span className="min-w-0 truncate font-mono text-item">
-        {stepNameOf(step)}
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="min-w-0 truncate font-mono text-item">
+          {stepNameOf(step)}
+        </span>
+        <StepAgent step={step} className="ml-auto text-muted-foreground" />
       </span>
       <span className="truncate text-detail-muted">
         {STEP_KINDS[step.kind]}
@@ -221,8 +237,9 @@ function StepBox({
 
 function StepsGraph({
   flow: { steps, defaults },
+  played,
   besideList,
-}: Pick<FlowStepsProps, "flow"> & { besideList: boolean }) {
+}: ShownStepsProps & { besideList: boolean }) {
   const id = useId();
   const area = useRef<HTMLDivElement>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -291,6 +308,7 @@ function StepsGraph({
             id={id}
             step={picked}
             defaults={defaults}
+            played={played}
           />
         </section>
       )}
@@ -299,9 +317,20 @@ function StepsGraph({
 }
 
 export function FlowSteps({ flow, view, besideList = false }: FlowStepsProps) {
-  return view === "graph" ? (
-    <StepsGraph flow={flow} besideList={besideList} />
-  ) : (
-    <StepsList flow={flow} />
+  const like = useStartLike(flow.id);
+  const stepsAgent = like?.stepsAgent ?? null;
+  const played =
+    like === null || stepsAgent === null
+      ? null
+      : { agent: stepsAgent, model: like.choice.model };
+  return (
+    <>
+      <FlowModelNote flow={flow} played={played} className="px-4 pt-3" />
+      {view === "graph" ? (
+        <StepsGraph flow={flow} played={played} besideList={besideList} />
+      ) : (
+        <StepsList flow={flow} played={played} />
+      )}
+    </>
   );
 }

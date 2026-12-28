@@ -74,7 +74,12 @@ export interface RunMergeResponseDto {
   lanes: LaneMerge[];
   next: { id: string; does: string } | null;
   failure: MergeFailure | null;
-  resolve: { model: string; effort: string; always: boolean };
+  resolve: {
+    agent: AgentName | null;
+    model: string;
+    effort: string;
+    always: boolean;
+  };
   agent: MergeAgentResponseDto | null;
 }
 
@@ -84,6 +89,7 @@ export interface MergeAgentResponseDto {
   review: boolean;
   paths: string[];
   hunks: number;
+  runsOnce: boolean;
 }
 
 export interface SubFlowRunResponseDto {

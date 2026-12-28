@@ -243,8 +243,10 @@ export async function bootCommands({
           labels: [],
           withoutTools: [],
           askToolsOf: [],
+          stepsAgent: null,
           session: {
             id: sessionId,
+            agent: null,
             model: "opus",
             effort: "high",
             permissionMode: "accept-edits",

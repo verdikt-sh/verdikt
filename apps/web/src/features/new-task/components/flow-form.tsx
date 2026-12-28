@@ -2,6 +2,7 @@ import type { FlowDetail, FlowSummary, LaunchFrom } from "@repo/sdk";
 import { useSearch } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
 
+import { useDefaultAgent } from "~/api/agent.queries";
 import { type OfferedSkills, useSkills } from "~/api/skill.queries";
 import { DraftLabels } from "~/components/app-shell/draft-labels";
 import { ErrorLine } from "~/components/error-line";
@@ -12,6 +13,7 @@ import { Button } from "~/components/ui/button";
 import { FlowNotLoaded } from "~/features/new-task/components/flow-asks";
 import type { ShownView } from "~/features/new-task/components/flow-pane-header";
 import { FormRepository } from "~/features/new-task/components/form-repository";
+import { LaunchAccount } from "~/features/new-task/components/launch-account";
 import {
   type BackToList,
   FillHeader,
@@ -39,7 +41,9 @@ import {
   useFlowFill,
   useFlowFillActions,
 } from "~/features/new-task/stores/flow-fills";
+import { type CalledSkills, useCalledSkills } from "~/hooks/use-called-skills";
 import { useConfirm } from "~/hooks/use-confirm";
+import { promptAgentOf } from "~/lib/agents";
 import {
   type FlowFill,
   type FormValues,
@@ -71,7 +75,7 @@ type FlowFormProps = {
   back: BackToList;
   shown: ShownView;
   starting: boolean;
-  onLaunch: (start: NewTask) => void;
+  onLaunch: (start: NewTask, agents: readonly string[]) => void;
 };
 
 function repoProblemOf(
@@ -175,6 +179,7 @@ function FormBody({
   form: { flow, known, chosen, kept, tried, unfinished },
   ids: { idOf, textId },
   skills,
+  called,
   onEdited,
   onChange,
 }: {
@@ -188,6 +193,7 @@ function FormBody({
   };
   ids: { idOf: (input: string) => string; textId: string };
   skills: OfferedSkills;
+  called: CalledSkills;
   onEdited: () => void;
   onChange: (fill: FlowFill) => void;
 }) {
@@ -203,7 +209,7 @@ function FormBody({
           id={textId}
           value={kept.text}
           error={error ?? undefined}
-          skills={skills}
+          called={called}
           onChange={(text) => {
             onChange({ ...kept, text });
           }}
@@ -229,6 +235,7 @@ function FormBody({
               : refusedOf(known.inputs, fill.values)
           }
           skills={skills}
+          called={called}
           idOf={idOf}
           onEdited={onEdited}
           onChange={(input, value) => {
@@ -254,11 +261,16 @@ export function FlowForm({
 }: FlowFormProps) {
   const known = flow ?? summary;
   const from = known === null ? chosenFrom : launchFromOf(known, chosenFrom);
-  const { chosen, offered, loading, startOf } = useFlowStart(id);
-  const skills = useSkills(
-    offersSkills(known) ? (chosen.repo?.id ?? null) : null,
-    startAskOf(chosen.repo),
-  );
+  const { agentsOf, chosen, offered, loading, startOf } = useFlowStart(id);
+  const agents = agentsOf(flow);
+  const byDefault = useDefaultAgent();
+  const skillsRepo = offersSkills(known) ? (chosen.repo?.id ?? null) : null;
+  const at = startAskOf(chosen.repo);
+  const skills = useSkills(skillsRepo, at);
+  const called = useCalledSkills(skillsRepo, {
+    start: at,
+    agent: promptAgentOf(agents, byDefault),
+  });
   const { repo } = useSearch({ from: "/_app/new-task" });
   const kept = useFlowFill(id);
   const { change } = useFlowFillActions();
@@ -335,7 +347,7 @@ export function FlowForm({
         ? startOf(flow, { from, fill: shownFillOf(flow, given) })
         : null;
     if (start !== null) {
-      onLaunch(start);
+      onLaunch(start, agents);
     }
   };
   const { press, forget } = useHeldPress<FlowFill>(
@@ -353,6 +365,7 @@ export function FlowForm({
 
   return (
     <>
+      <LaunchAccount agents={agents} />
       <form
         ref={form}
         aria-label={known === null ? "Your inputs" : `Inputs of ${known.token}`}
@@ -403,6 +416,7 @@ export function FlowForm({
                       form={{ flow, known, chosen, kept, tried, unfinished }}
                       ids={{ idOf, textId }}
                       skills={skills}
+                      called={called}
                       onEdited={forgetFinished}
                       onChange={(fill) => {
                         change(id, fill);

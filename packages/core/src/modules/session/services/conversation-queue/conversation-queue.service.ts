@@ -136,7 +136,7 @@ export class ConversationQueueService {
       }
       if (!told) {
         told = true;
-        this.logger.info("a session waits for the claude of its conversation", {
+        this.logger.info("a session waits for the agent of its conversation", {
           runId,
           sessionId,
           runningSessionId: running.id,

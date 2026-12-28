@@ -1,9 +1,8 @@
-import { basename, dirname, join } from "node:path";
-
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import type { AccountConversations } from "@repo/core/modules/agent-account/agent-account.service";
+import type { AgentConversation } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -37,6 +36,7 @@ import type {
   StepStart,
 } from "@repo/core/modules/session/domain/session/session.types";
 import { ConversationHomeService } from "@repo/core/modules/session/services/conversation-home/conversation-home.service";
+import { EarlierStepService } from "@repo/core/modules/session/services/earlier-step/earlier-step.service";
 import {
   type QueuedSession,
   SessionWriteService,
@@ -81,6 +81,7 @@ export class SessionConversationService {
     private readonly events: EventBus,
     private readonly processes: ProcessService,
     private readonly homes: ConversationHomeService,
+    private readonly earlierSteps: EarlierStepService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-conversation" });
@@ -88,10 +89,14 @@ export class SessionConversationService {
 
   public async located(
     queued: QueuedSession,
-    { taskId, place: told }: Followed,
+    {
+      taskId,
+      place: told,
+      conversation,
+    }: Followed & { conversation: AgentConversation },
   ): Promise<void> {
     const { sessionId } = queued;
-    const home = this.homes.of(sessionId);
+    const home = this.homes.of(sessionId, conversation);
     const place = { ...told, file: this.homes.fileIn(home, told.file) };
     const known = this.places.get(sessionId)?.place ?? null;
     if (
@@ -101,9 +106,9 @@ export class SessionConversationService {
       return;
     }
     try {
-      if (!(await this.homes.accepts(home, place))) {
+      if (!(await this.homes.accepts(place, { home, conversation }))) {
         this.logger.warn(
-          "a conversation file outside Claude Code's projects was ignored",
+          "a conversation file outside the folder of its agent was ignored",
           {
             sessionId,
             file: place.file,
@@ -152,6 +157,7 @@ export class SessionConversationService {
         sessionId: session.id,
         taskId: session.taskId,
         agent: session.agent,
+        stepIndex: session.stepIndex,
         conversationId: session.conversationId,
         conversationFile: session.conversationFile,
         startedAt: session.firstStartedAt ?? session.createdAt,
@@ -223,16 +229,21 @@ export class SessionConversationService {
       return;
     }
     const { conversationId } = holder;
-    const carried = join(home.folder, basename(dirname(file)), basename(file));
+    const carried = this.homes.carriedTo(holder.agent, { home, file });
+    if (carried === null) {
+      return;
+    }
     await this.store.carry(
       { conversationId, file },
-      { conversationId, file: carried },
+      { conversationId, ...carried },
     );
     this.logger.info("a conversation followed its session to another account", {
       sessionId,
     });
     if (session.started) {
-      await this.writer.write(queued, (found, at) => found.locate(carried, at));
+      await this.writer.write(queued, (found, at) =>
+        found.locate(carried.file, at),
+      );
     }
   }
 
@@ -264,6 +275,7 @@ export class SessionConversationService {
         "the conversation a step goes on from is not one of a session of its task",
       );
     }
+    this.earlierSteps.requireReadable(earlier, created);
     await this.requireReady(earlier);
     created.resumeConversation(
       { kind: conversation.kind, conversationId: earlier.conversationId },
@@ -280,7 +292,7 @@ export class SessionConversationService {
     );
     if (running !== undefined) {
       throw new SessionAlreadyRunningException(
-        "a claude of this session's conversation is still running",
+        "an agent of this session's conversation is still running",
         { metadata: { sessionId: session.id, runningSessionId: running.id } },
       );
     }
@@ -374,12 +386,9 @@ export class SessionConversationService {
     try {
       const verdict = await this.store.putBack(session.id, place);
       if (verdict === "put-back") {
-        this.logger.info(
-          "a conversation Claude Code had cleared was put back",
-          {
-            sessionId: session.id,
-          },
-        );
+        this.logger.info("a conversation its agent had cleared was put back", {
+          sessionId: session.id,
+        });
       }
       return verdict;
     } catch (error) {

@@ -23,6 +23,7 @@ function linkOf(of: ProblemReportVO) {
   return new IssueFormVO({
     title: of.title,
     type: of.type,
+    writer: of.rendered.writer,
     sections: of.sections,
   }).link;
 }

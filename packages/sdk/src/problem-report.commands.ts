@@ -12,6 +12,7 @@ export const problemReportCommands = {
   },
   draft: { partOf: "report create", effect: "read" },
   tracker: { partOf: "report create", effect: "read" },
+  writer: { partOf: "report create", effect: "read" },
   watchWriting: { partOf: "report create", effect: "read" },
   create: {
     command: "report create <words>",
@@ -22,7 +23,7 @@ export const problemReportCommands = {
       feature: { help: "A proposal rather than a problem" },
       diagnostics: { help: "Attach the diagnostics" },
       "as-is": {
-        help: "Publish your own words, not what Claude writes from them",
+        help: "Publish your own words, not what an agent writes from them",
       },
       browser: { help: "Print the address of the filled form instead" },
     },

@@ -33,6 +33,7 @@ describe("CreateSessionCommandHandler", () => {
         id: SESSION,
         taskId: TASK,
         prompt: "Write the tests",
+        agent: null,
         model: "haiku",
         effort: "low",
         permissionMode: "auto",
@@ -42,6 +43,7 @@ describe("CreateSessionCommandHandler", () => {
 
     expect(created).toEqual({
       id: SESSION,
+      agent: "claude",
       title: "Write the tests",
       status: "idle",
       markedUnread: false,

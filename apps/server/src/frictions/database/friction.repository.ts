@@ -69,6 +69,8 @@ export class FrictionRepository implements FrictionRepositoryPort {
           sentence: friction.sentence,
           model: friction.model,
           claude_code_version: friction.claudeCodeVersion,
+          agent: friction.agent,
+          agent_version: friction.agentVersion,
           reported_at: friction.reportedAt,
           received_at: friction.receivedAt,
         })),

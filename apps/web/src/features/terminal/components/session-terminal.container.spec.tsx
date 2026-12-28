@@ -15,11 +15,17 @@ import {
   render,
   renderHook,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 
-import { taskListQuery } from "~/lib/host-queries";
+import { AGENTS } from "~/__tests__/agents";
+import {
+  flowRunQuery,
+  stepsOfRunQuery,
+  taskListQuery,
+} from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
   open: vi.fn<(options: unknown) => Promise<unknown>>(),
@@ -43,11 +49,16 @@ vi.mock("~/lib/host", async () => {
       lastScreen: (input: unknown) => host.lastScreen(input),
     },
     flow: {
+      run: () => Promise.resolve(null),
+      stepsOfRun: () => Promise.resolve(null),
       prepareStep: (input: unknown) => host.prepareStep(input),
       trustStep: (input: unknown) => host.trustStep(input),
     },
     flowSecret: { list: () => host.list(), set: () => host.list() },
-    claudeCode: { find: () => host.find() },
+    agentProvider: {
+      list: () => Promise.resolve({ agents: AGENTS }),
+      find: () => host.find(),
+    },
     openIn: {
       list: () => host.openInList(),
       openFile: () => host.openInList(),
@@ -140,7 +151,7 @@ const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const SESSION_ID = "0190a4c0-0000-7000-9000-000000000001";
 
 const CLAUDE = {
-  program: "claude",
+  program: "agent",
   sessionId: SESSION_ID,
   taskId: null,
   cwd: null,
@@ -193,6 +204,7 @@ function listWith(
             state,
             lastActiveAt: "2026-11-16T10:00:00.000Z",
             conversationMissing: false,
+            agent: "claude",
           },
         ],
         repoName: "platform",
@@ -210,6 +222,13 @@ function listWith(
     toolConversations: [],
   };
 }
+
+beforeAll(async () => {
+  await import("~/features/terminal/session-terminal.container");
+  const { TERMINAL_VIEW } =
+    await import("~/features/terminal/components/loaded-terminal-view");
+  await TERMINAL_VIEW.load();
+}, 60_000);
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -857,7 +876,7 @@ it("bars a session the host refused to open with the cause, above its last scree
   await openSessionRoute("on");
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "This session's Claude Code is still running.",
+    "This session's agent is still running.",
   );
   expect(kept.show).toHaveBeenCalledWith(
     expect.objectContaining({ place: SESSION_ID }),
@@ -871,6 +890,34 @@ it("bars a session the host refused to open with the cause, above its last scree
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
   expect(await screen.findByText("terminal")).toBeInTheDocument();
+});
+
+it.each([
+  ["shows no second Retry when the flow already tells why", "No sandbox.", 0],
+  ["keeps its own Retry when the flow tells no reason", null, 1],
+])("%s the step failed", async (_case, keepFailure, bars) => {
+  host.open.mockRejectedValue(new Error("no sandbox"));
+  const runId = "0190a4c0-0000-7000-a000-000000000001";
+  await openSessionRoute("on", (queryClient) => {
+    queryClient.setQueryData(flowRunQuery(SESSION_ID).queryKey, {
+      runId,
+      seq: 0,
+      stepIndex: 0,
+      status: "interrupted",
+      stop: { kind: "failed" },
+      steps: [{ kind: "skill", status: "failed" }],
+      skipTo: null,
+      conflict: null,
+    } as never);
+    queryClient.setQueryData(stepsOfRunQuery(runId).queryKey, {
+      steps: [{ stepRuns: [{ seq: 0, status: "failed", keepFailure }] }],
+    } as never);
+  });
+
+  await waitFor(() => {
+    expect(kept.show).toHaveBeenCalled();
+  });
+  expect(screen.queryAllByRole("button", { name: "Retry" })).toHaveLength(bars);
 });
 
 it("asks to approve what an MCP server of a flow step runs when the host refused it, then starts the step", async () => {
@@ -893,6 +940,7 @@ it("asks to approve what an MCP server of a flow step runs when the host refused
     flow: "issues",
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],
@@ -959,7 +1007,7 @@ it("shows the last screen the host kept of a Codex step that already ran, says i
 
   expect(
     await screen.findByText(
-      "A Codex step runs once. Retry the step to run it again.",
+      "This step runs once. Retry the step to run it again.",
     ),
   ).toBeInTheDocument();
   await vi.waitFor(() => {

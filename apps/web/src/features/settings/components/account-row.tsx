@@ -1,6 +1,6 @@
 import type { AgentAccount } from "@repo/sdk/agent-account";
 import { Ellipsis, LogIn, Trash2 } from "lucide-react";
-import { type PointerEvent, type Ref, useRef } from "react";
+import { type PointerEvent, type ReactNode, type Ref, useRef } from "react";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -20,6 +20,8 @@ import { cn } from "~/lib/cn";
 
 type AccountRowProps = {
   account: AgentAccount;
+  agent: string | null;
+  icon: ReactNode;
   actionsRef: Ref<HTMLButtonElement>;
   onSignIn: () => void;
   onRemove: () => void;
@@ -44,16 +46,19 @@ const STATES = {
 
 export function AccountRow({
   account,
+  agent,
+  icon,
   actionsRef,
   onSignIn,
   onRemove,
 }: AccountRowProps) {
   const name = accountName(account);
-  const detail = [planOf(account), account.own ? TERMINAL_NOTE : null]
+  const detail = [agent, planOf(account), account.own ? TERMINAL_NOTE : null]
     .filter((part) => part !== null)
     .join(" · ");
   return (
     <div className="flex min-h-13 flex-wrap items-center gap-x-3 gap-y-1 py-2">
+      {icon}
       <div className="min-w-0 flex-[1_1_12rem]">
         <div title={name} className="truncate text-item">
           {name}

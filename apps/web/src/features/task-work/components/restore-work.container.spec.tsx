@@ -17,6 +17,7 @@ import {
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import { HeaderSlotProvider } from "~/components/app-shell/header-slot";
 import { TaskWorkContainer } from "~/features/task-work/task-work.container";
 import { taskListQuery } from "~/lib/host-queries";
@@ -64,7 +65,10 @@ vi.mock("~/lib/host", async () => {
       worktreePresence: () => new Promise(() => undefined),
     },
     session: { restore: () => new Promise(() => undefined) },
-    claudeCode: { find: () => new Promise(() => undefined) },
+    agentProvider: {
+      list: () => Promise.resolve({ agents: AGENTS }),
+      find: () => new Promise(() => undefined),
+    },
     script: {
       get: (input: unknown) => host.get(input),
       watchRun: (input: unknown) => host.watchRun(input),

@@ -21,6 +21,7 @@ import { attachAppEvidence } from "./failure-evidence.js";
 import { fakeClaudeEnv, installFakeClaude } from "./fake-claude.js";
 import { putFakeGhFirst } from "./fake-gh.js";
 import { shadowLinuxApps } from "./fake-open.js";
+import { withoutInstalledAgents } from "./fake-program.js";
 import { killProcessGroup, recordLaunch } from "./launched-processes.js";
 import { annotateMachineLoad } from "./machine-load.js";
 import { type SeedCostsInput, seedCosts } from "./seed-costs.js";
@@ -89,6 +90,9 @@ function appEnv(
     );
   }
   Object.assign(env, options.env);
+  if (process.env.VERDIKT_TEST_REAL_AGENT !== "1") {
+    env.PATH = withoutInstalledAgents(env.PATH ?? "");
+  }
   shadowLinuxApps(dirname(userData), env);
   putFakeGhFirst(userData, env);
   return env;

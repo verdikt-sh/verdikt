@@ -4,16 +4,10 @@ import { Badge } from "~/components/ui/badge";
 import { Textarea } from "~/components/ui/textarea";
 import { cn } from "~/lib/cn";
 
-const AUTHORS = {
-  user: { label: "your words", badge: "yours" },
-  claude: { label: "written by Claude", badge: "generated" },
-  verdikt: { label: "added by Verdikt", badge: "generated" },
-} as const satisfies Record<
-  RenderedSection["author"],
-  { label: string; badge: "yours" | "generated" }
->;
+type Mark = { label: string; badge: "yours" | "generated" };
 
 type ReportSectionProps = {
+  agent: string;
   section: RenderedSection;
   heading: string;
   writtenBy: string | null;
@@ -21,11 +15,31 @@ type ReportSectionProps = {
   onText: (text: string) => void;
 };
 
+function markOf(
+  author: RenderedSection["author"],
+  { agent, writtenBy }: { agent: string; writtenBy: string | null },
+): Mark {
+  switch (author) {
+    case "user": {
+      return writtenBy === null
+        ? { label: "your words", badge: "yours" }
+        : { label: `written by ${inSentence(writtenBy)}`, badge: "generated" };
+    }
+    case "agent": {
+      return { label: `written by ${agent}`, badge: "generated" };
+    }
+    case "verdikt": {
+      return { label: "added by Verdikt", badge: "generated" };
+    }
+  }
+}
+
 function inSentence(asker: string): string {
   return asker.replace(/^A /u, "a ");
 }
 
 export function ReportSection({
+  agent,
   section: { text, author, note },
   heading,
   writtenBy,
@@ -34,13 +48,7 @@ export function ReportSection({
 }: ReportSectionProps) {
   const mine = author === "user";
   const isYours = mine && writtenBy === null;
-  const { label, badge } =
-    mine && writtenBy !== null
-      ? {
-          label: `written by ${inSentence(writtenBy)}`,
-          badge: AUTHORS.claude.badge,
-        }
-      : AUTHORS[author];
+  const { label, badge } = markOf(author, { agent, writtenBy });
   return (
     <section aria-label={heading} className="flex flex-col gap-2 p-3">
       <div className="flex flex-wrap items-center gap-2">

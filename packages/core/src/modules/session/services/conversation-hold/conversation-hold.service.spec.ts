@@ -16,6 +16,7 @@ import {
   type SessionEventRecord,
   SessionEventLogService,
 } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
+import { agentProviderImports } from "@repo/core/test-utils/agent-provider-testing";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { startDatabaseUnderTest } from "@repo/core/test-utils/database-under-test";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
@@ -32,6 +33,7 @@ type Heard = [
 ];
 
 @Module({
+  imports: agentProviderImports(),
   providers: [
     CoreDatabaseModule.provideTables(SESSION_DB),
     { provide: SESSION_EVENT_REPOSITORY, useClass: SessionEventRepository },
@@ -78,6 +80,7 @@ function place(
     sessionId,
     taskId: "task",
     agent: "claude",
+    stepIndex: null,
     conversationId: "first",
     conversationFile: null,
     startedAt: at(0),
@@ -95,6 +98,7 @@ async function heardBy(events: Heard[]): Promise<{
   const { module } = await createCoreTestingModule({
     dialect: database.dialect(),
     migrations: sqliteMigrations,
+    env: { VERDIKT_HOST_ADAPTERS: "fake" },
     imports: [ConversationHoldFixtureModule],
   });
   await module.init();

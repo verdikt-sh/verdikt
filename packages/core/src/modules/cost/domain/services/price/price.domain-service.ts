@@ -1,15 +1,10 @@
 import { Injectable } from "@nestjs/common";
-import { OPENAI_PRICE_CATALOG } from "@repo/core/modules/cost/domain/price/openai-price.catalog";
-import {
-  type ModelPrice,
-  PRICE_CATALOG,
-  REGION_FACTORS,
-  WEB_SEARCH_USD,
-} from "@repo/core/modules/cost/domain/price/price.catalog";
 import type {
+  AgentPrices,
+  ModelPrice,
   ReplyTokens,
   TokenCounts,
-} from "@repo/core/modules/cost/domain/token-reading/token-reading.types";
+} from "@repo/core/modules/agent-provider/domain/agent/agent-cost.types";
 
 export type PricedReply = Pick<
   ReplyTokens,
@@ -22,20 +17,17 @@ export type PricedReply = Pick<
   | "webSearches"
 >;
 
-const PRICES: readonly ModelPrice[] = [
-  ...PRICE_CATALOG,
-  ...OPENAI_PRICE_CATALOG,
-];
 const NANOS_PER_USD = 1_000_000_000;
 const NANOS_PER_TOKEN_AT_ONE_USD_A_MILLION = 1000;
-const LONG_CONTEXT_MARK = /\[[^\]]*\]$/u;
-const SNAPSHOT_DATE = /-20\d{6}$/u;
 
 @Injectable()
 export class PriceDomainService {
-  public nanosOf(reply: PricedReply): number | null {
-    const price = this.priceOf(reply);
-    if (price === null) {
+  public nanosOf(
+    reply: PricedReply,
+    prices: AgentPrices | null,
+  ): number | null {
+    const price = prices === null ? null : this.priceOf(reply, prices);
+    if (prices === null || price === null) {
       return null;
     }
     const { tokens, webSearches, region } = reply;
@@ -45,24 +37,20 @@ export class PriceDomainService {
       tokens.cacheWriteShort * price.cacheWriteShort +
       tokens.cacheWriteLong * price.cacheWriteLong +
       tokens.output * price.output;
-    const factor = region === null ? 1 : (REGION_FACTORS[region] ?? 1);
+    const factor = region === null ? 1 : (prices.regionFactors[region] ?? 1);
     return Math.round(
       atOneUsdAMillion * NANOS_PER_TOKEN_AT_ONE_USD_A_MILLION * factor +
-        webSearches * WEB_SEARCH_USD * NANOS_PER_USD,
+        webSearches * prices.webSearchUsd * NANOS_PER_USD,
     );
   }
 
-  private priceOf({
-    model,
-    at,
-    speed,
-    promptTokens,
-  }: PricedReply): TokenCounts | null {
-    const name = model
-      .replace(LONG_CONTEXT_MARK, "")
-      .replace(SNAPSHOT_DATE, "");
+  private priceOf(
+    { model, at, speed, promptTokens }: PricedReply,
+    { models, pricedModelOf }: AgentPrices,
+  ): TokenCounts | null {
+    const name = pricedModelOf(model);
     const price = this.priceAt(
-      PRICES.filter((known) => known.model === name && known.speed === speed),
+      models.filter((known) => known.model === name && known.speed === speed),
       at,
     );
     if (price === null) {

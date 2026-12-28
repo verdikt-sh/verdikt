@@ -1,6 +1,6 @@
 import type {
   ChangedStep,
-  ClaudeModels,
+  AgentModels,
   FlowChanges,
   FlowChangesInput,
   FlowChangesRead,
@@ -60,7 +60,7 @@ vi.mock("~/lib/host", async () => {
       list: () => host.tasks(),
     },
     preference: { get: () => Promise.resolve(PREFERENCES) },
-    claudeCode: { models: () => Promise.resolve(MODELS) },
+    agentProvider: { models: () => Promise.resolve(MODELS) },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
   });
 });
@@ -92,21 +92,24 @@ const PREFERENCES: Preferences = {
   effort: "high",
   permissionMode: "own",
   fastMode: false,
+  agent: null,
+  defaultAgent: null,
+  agentChoices: {},
   notifyReplyFinished: true,
   notifyNeedsYou: true,
   notifyFlows: true,
   notifyComments: true,
   notifyStorage: true,
   notificationSound: true,
-  reportWriter: "claude",
+  reportWriter: "agent",
   reportPostsWithGh: true,
   reportAttachesActions: true,
   shortcuts: {},
   currentOrganisation: null,
 };
 
-const MODELS: ClaudeModels = {
-  source: "aliases",
+const MODELS: AgentModels = {
+  complete: false,
   hooksOff: false,
   models: [
     {
@@ -150,7 +153,9 @@ const SHIP: FlowDetail = {
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5f60718" },
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
+  modelsAsked: [],
   defaults: { model: null, effort: null, permissions: null, trustTools: false },
+  agents: ["claude"],
   problemDetail: null,
   deletable: false,
   notReadyIn: [],
@@ -202,6 +207,7 @@ function stepOf({
     problem: null,
     place: null,
     takesLaunchText: false,
+    agent: null,
     with: null,
     arguments: null,
     tools: [],
@@ -276,6 +282,7 @@ function conversationOf(
           state: "on",
           lastActiveAt: "2026-12-19T09:00:00.000Z",
           conversationMissing: false,
+          agent: "claude",
         },
       ],
       repoName: "platform",
@@ -760,6 +767,31 @@ it("says Claude is writing a flow that is not there yet, and offers no other con
   expect(screen.queryByRole("link", { name: "ship" })).not.toBeInTheDocument();
 });
 
+it("names the agent of the conversation, whatever agent the next one would have", async () => {
+  const conversation = conversationOf();
+  const { task } = conversation;
+  host.tasks.mockResolvedValue({
+    tasks: [],
+    toolConversations: [],
+    flowConversations: [
+      working({
+        ...conversation,
+        task: {
+          ...task,
+          sessions: task.sessions.map((session) => ({
+            ...session,
+            agent: "codex",
+          })),
+        },
+      }),
+    ],
+  });
+  renderAt(conversationAt(SHIP_ID));
+
+  expect(await screen.findByText("Codex is changing the flow…")).toBeVisible();
+  expect(screen.getByRole("main", { name: "Edit with Codex" })).toBeVisible();
+});
+
 it("says Claude is changing the flow while it works", async () => {
   host.tasks.mockResolvedValue({
     tasks: [],
@@ -803,7 +835,9 @@ it("frames the error of the flow with its line, and asks Claude to fix it in a n
 
   const problem = await screen.findByRole("region", { name: "Problem" });
   expect(problem).toHaveTextContent(".verdikt/flows/ship.yaml · line 4");
-  const fix = within(problem).getByRole("button", { name: "Fix with Claude" });
+  const fix = await within(problem).findByRole("button", {
+    name: "Fix with Claude",
+  });
   await vi.waitFor(() => {
     expect(fix).toBeEnabled();
   });
@@ -840,7 +874,7 @@ it.each([
     await screen.findByRole("region", { name: "Local changes" });
     expect(screen.getAllByRole("region", { name: "Problem" })).toHaveLength(1);
     expect(
-      screen.getAllByRole("button", { name: "Fix with Claude" }),
+      await screen.findAllByRole("button", { name: "Fix with Claude" }),
     ).toHaveLength(1);
     expect(
       screen.getByText("Fix the file: the steps come back on their own."),

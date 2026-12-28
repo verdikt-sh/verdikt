@@ -326,7 +326,12 @@ export interface RunMergeView {
   lanes: LaneMerge[];
   next: { id: string; does: string } | null;
   failure: MergeFailure | null;
-  resolve: { model: string; effort: string; always: boolean };
+  resolve: {
+    agent: AgentName | null;
+    model: string;
+    effort: string;
+    always: boolean;
+  };
   agent: MergeAgentView | null;
 }
 
@@ -336,6 +341,7 @@ export interface MergeAgentView {
   review: boolean;
   paths: string[];
   hunks: number;
+  runsOnce: boolean;
 }
 
 export interface SubFlowView {
@@ -449,6 +455,7 @@ export interface FlowStepOf {
   step: number;
   steps: number;
   skill: string;
+  callsSkill: boolean;
 }
 
 export interface FlowRunStepRead {

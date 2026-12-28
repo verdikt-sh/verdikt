@@ -11,11 +11,11 @@ export type { PrintAnswer, PrintRequest };
 export const CLAUDE_CODE_PORT = Symbol("CLAUDE_CODE_PORT");
 
 export class ClaudeCodeMissingException extends ExceptionBase {
-  public readonly code = EXCEPTION_CODES.CLAUDE_CODE_MISSING;
+  public readonly code = EXCEPTION_CODES.AGENT_MISSING;
 }
 
 export class ClaudeModelNotListedException extends ExceptionBase {
-  public readonly code = EXCEPTION_CODES.CLAUDE_CODE_MODEL_NOT_LISTED;
+  public readonly code = EXCEPTION_CODES.AGENT_MODEL_NOT_LISTED;
 }
 
 export interface PrintedVersionOptions {
@@ -28,7 +28,6 @@ export interface ListedModelsOptions {
 }
 
 export interface ClaudeCodePort {
-  readonly label: string;
   locate(searchPath: string): Promise<string | null>;
   stamp(executable: string): Promise<string | null>;
   printedVersion(

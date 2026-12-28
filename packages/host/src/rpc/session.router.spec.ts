@@ -125,7 +125,12 @@ describe("the status of sessions over the host router", () => {
       done: false,
       value: {
         changes: [
-          { sessionId: SESSION, status: "failed", markedUnread: false },
+          {
+            sessionId: SESSION,
+            status: "failed",
+            markedUnread: false,
+            silent: false,
+          },
         ],
       },
     });

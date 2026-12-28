@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 
 const ROW_CONTEXT: RowContext = {
-  agentLaunchBlock: null,
+  agentLaunchBlocks: { any: null, of: () => null },
   shownSessionId: null,
   statusOf: (aimed) => aimed.status,
   unreadCommentsOf: () => 0,
@@ -49,6 +49,7 @@ function session([id, title]: [string, string], lastActiveAt: string): Session {
     state: "on",
     lastActiveAt,
     conversationMissing: false,
+    agent: "claude",
   };
 }
 

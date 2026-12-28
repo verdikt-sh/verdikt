@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-export const terminalProgramSchema = z.enum(["claude", "shell"]);
+export const terminalProgramSchema = z.enum(["agent", "shell"]);
 
 export const terminalSizeSchema = z.object({
   cols: z.int().min(1).max(1000),

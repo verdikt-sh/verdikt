@@ -102,7 +102,7 @@ vi.mock("~/lib/host", async () => {
     },
     preference: { get: answer(() => host.preferences()) },
     server: { get: answer(() => host.server()) },
-    claudeCode: { find: answer(() => host.find()) },
+    agentProvider: { find: answer(() => host.find()) },
     release: { newer: answer(() => host.newer()) },
     flow: {
       taskRuns: answer(() => host.taskRuns()),
@@ -111,8 +111,8 @@ vi.mock("~/lib/host", async () => {
   });
 });
 
-vi.mock("~/features/sidebar/components/claude-code-missing-notice", () => ({
-  ClaudeCodeMissingNotice: () => <p>Claude Code not found</p>,
+vi.mock("~/features/sidebar/components/no-agent-notice", () => ({
+  NoAgentNotice: () => <p>No coding agent found</p>,
 }));
 
 vi.mock("~/features/sidebar/components/task-tree", () => ({
@@ -283,6 +283,7 @@ function session(
     state,
     lastActiveAt,
     conversationMissing: false,
+    agent: "claude",
   };
 }
 
@@ -1026,7 +1027,7 @@ it("greys New task out and shows the notice when Claude Code is not installed", 
   host.find.mockResolvedValue({ installation: null });
   renderSidebar();
 
-  expect(await screen.findByText("Claude Code not found")).toBeInTheDocument();
+  expect(await screen.findByText("No coding agent found")).toBeInTheDocument();
   expect(
     screen.queryByRole("link", { name: "New task" }),
   ).not.toBeInTheDocument();
@@ -1051,7 +1052,7 @@ it("greys nothing out while the search has not answered", async () => {
     "href",
     "/new-task",
   );
-  expect(screen.queryByText("Claude Code not found")).not.toBeInTheDocument();
+  expect(screen.queryByText("No coding agent found")).not.toBeInTheDocument();
 });
 
 it("greys nothing out when Claude Code is installed", async () => {
@@ -1076,7 +1077,7 @@ it("greys nothing out when Claude Code is installed", async () => {
   expect(screen.getByRole("link", { name: "New task" })).not.toHaveAttribute(
     "aria-disabled",
   );
-  expect(screen.queryByText("Claude Code not found")).not.toBeInTheDocument();
+  expect(screen.queryByText("No coding agent found")).not.toBeInTheDocument();
 });
 
 it("tells of a newer release once the host has found one", async () => {
@@ -1361,7 +1362,7 @@ it("greys the menu's Turn on out when Claude Code is not installed, as the task 
   });
   host.find.mockResolvedValue({ installation: null });
   renderSidebar();
-  expect(await screen.findByText("Claude Code not found")).toBeInTheDocument();
+  expect(await screen.findByText("No coding agent found")).toBeInTheDocument();
   await openTheMenu();
 
   const turnOn = screen.getByRole("menuitem", { name: "Turn on" });
@@ -1509,7 +1510,12 @@ it("reads the status the session shows, a working session marked unread included
   const statuses = renderHook(() => useSessionStatusActions()).result.current;
   act(() => {
     statuses.apply([
-      { sessionId: SESSION, status: "working", markedUnread: true },
+      {
+        sessionId: SESSION,
+        status: "working",
+        markedUnread: true,
+        silent: false,
+      },
     ]);
   });
   renderSidebar();
@@ -1830,7 +1836,7 @@ it("keeps the flow conversations folded once the window reloads", async () => {
 
 it.each([
   { status: "needs-input", shown: "Needs you" },
-  { status: "working", shown: "Claude is working on a flow" },
+  { status: "working", shown: "An agent is working on a flow" },
 ])(
   "says a folded conversation is $status, and only while it is folded",
   async ({ status, shown }) => {

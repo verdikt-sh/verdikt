@@ -43,6 +43,8 @@ function frictionOf(sentence: string): ReportedFriction {
     },
     model: "claude-opus-4-1",
     claudeCodeVersion: "2.1.120",
+    agent: "claude",
+    agentVersion: "2.1.120",
   };
 }
 
@@ -77,12 +79,14 @@ describe("frictions a member's agents reported, kept by the server and read by n
     await container?.stop();
   });
 
-  it("keeps each friction of a report under the organisation and the member who sent it", async () => {
+  it("keeps each friction of a report under the organisation and the member who sent it, with its agent when the app sends one", async () => {
     const first = frictionOf("`pnpm test:one` is not in the README.");
     const second = {
       ...frictionOf("The lint rule no-comments blocks a license header."),
       repo: { name: "scratch", remote: null },
       claudeCodeVersion: null,
+      agent: undefined,
+      agentVersion: undefined,
     };
 
     await expect(
@@ -107,6 +111,8 @@ describe("frictions a member's agents reported, kept by the server and read by n
         sentence: "`pnpm test:one` is not in the README.",
         model: "claude-opus-4-1",
         claude_code_version: "2.1.120",
+        agent: "claude",
+        agent_version: "2.1.120",
         reported_at: new Date("2026-12-05T09:30:00.000Z"),
         received_at: expect.any(Date),
       },
@@ -121,6 +127,8 @@ describe("frictions a member's agents reported, kept by the server and read by n
         sentence: "The lint rule no-comments blocks a license header.",
         model: "claude-opus-4-1",
         claude_code_version: null,
+        agent: null,
+        agent_version: null,
         reported_at: new Date("2026-12-05T09:30:00.000Z"),
         received_at: expect.any(Date),
       },

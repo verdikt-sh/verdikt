@@ -13,7 +13,7 @@ const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const SESSION_ID = "0190a4c0-0000-7000-9000-000000000001";
 const OTHER_SESSION_ID = "0190a4c0-0000-7000-9000-000000000002";
 const READY: RowContext = {
-  agentLaunchBlock: null,
+  agentLaunchBlocks: { any: null, of: () => null },
   shownSessionId: null,
   statusOf: (listed) => listed.status,
   unreadCommentsOf: () => 0,
@@ -22,7 +22,10 @@ const READY: RowContext = {
 };
 const BLOCKED: RowContext = {
   ...READY,
-  agentLaunchBlock: "Claude Code is not installed",
+  agentLaunchBlocks: {
+    any: "Claude Code is not installed",
+    of: () => "Claude Code is not installed",
+  },
 };
 const MARK_UNREAD = {
   id: "mark-unread",
@@ -74,6 +77,7 @@ function session(change: Partial<Session> = {}): Session {
     state: "on",
     lastActiveAt: "2026-11-16T10:00:00.000Z",
     conversationMissing: false,
+    agent: "claude",
     ...change,
   };
 }

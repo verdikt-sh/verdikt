@@ -1,6 +1,8 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { agentIdSchema } from "./preference.contract.js";
+
 export const hiddenKindSchema = z.enum([
   "secret",
   "home",
@@ -41,7 +43,7 @@ export const diagnosticsSchema = z.strictObject({
 
 export const reportTypeSchema = z.enum(["Bug", "Feature"]);
 
-export const reportAuthorSchema = z.enum(["user", "claude", "verdikt"]);
+export const reportAuthorSchema = z.enum(["user", "agent", "verdikt"]);
 
 export const reportSectionKindSchema = z.enum([
   "words",
@@ -71,6 +73,7 @@ export const renderedSectionSchema = z.strictObject({
 export const renderedReportSchema = z.strictObject({
   title: z.string(),
   type: reportTypeSchema,
+  writer: z.string().nullable(),
   sections: z.array(renderedSectionSchema),
   marker: z.string(),
 });
@@ -78,6 +81,7 @@ export const renderedReportSchema = z.strictObject({
 export const reportSchema = z.strictObject({
   title: z.string().max(256).regex(/\S/u),
   type: reportTypeSchema,
+  writer: z.string().nullable(),
   sections: z.array(reportSectionSchema),
 });
 
@@ -92,6 +96,10 @@ export const reportDraftSchema = renderedReportSchema.extend({
 });
 
 export const reportTrackerSchema = z.strictObject({ signedIn: z.boolean() });
+
+export const reportWriterAgentSchema = z.strictObject({
+  agent: agentIdSchema.nullable(),
+});
 
 export const createdIssueSchema = z.strictObject({
   number: z.number().int(),
@@ -134,6 +142,7 @@ export const problemReportContract = {
   diagnostics: oc.input(diagnosticsInputSchema).output(diagnosticsSchema),
   draft: oc.input(reportDraftInputSchema).output(reportDraftSchema),
   tracker: oc.output(reportTrackerSchema),
+  writer: oc.output(reportWriterAgentSchema),
   watchWriting: oc
     .input(reportWritingInputSchema)
     .output(eventIterator(reportWritingSchema)),
@@ -155,6 +164,7 @@ export type Report = z.infer<typeof reportSchema>;
 export type ReportDraftInput = z.infer<typeof reportDraftInputSchema>;
 export type ReportDraft = z.infer<typeof reportDraftSchema>;
 export type ReportTracker = z.infer<typeof reportTrackerSchema>;
+export type ReportWriterAgent = z.infer<typeof reportWriterAgentSchema>;
 export type DuplicateIssue = z.infer<typeof duplicateIssueSchema>;
 export type ReportWriting = z.infer<typeof reportWritingSchema>;
 export type CreatedIssue = z.infer<typeof createdIssueSchema>;

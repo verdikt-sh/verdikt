@@ -1,11 +1,7 @@
 import { stripVTControlCharacters } from "node:util";
 
 import { Injectable } from "@nestjs/common";
-
-export interface ConversationMessage {
-  from: "user" | "assistant";
-  text: string;
-}
+import type { ConversationMessage } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 
 const MAX_MESSAGES = 40;
 const ROW_BREAK = "\r\n";

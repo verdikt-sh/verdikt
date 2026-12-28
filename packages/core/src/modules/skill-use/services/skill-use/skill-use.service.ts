@@ -2,12 +2,16 @@ import { Inject, Injectable } from "@nestjs/common";
 import { EventBus, EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
-import { FlowService } from "@repo/core/modules/flow/flow.service";
+import {
+  FlowService,
+  type FlowStepOf,
+} from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
+import { SessionStepStartedEvent } from "@repo/core/modules/session/domain/session/session-step-started.event";
 import {
   SKILL_USE_FILE_PORT,
   type SkillUseFilePort,
@@ -21,6 +25,8 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 type Called = SessionSkillCalledEvent["props"];
 
+type StepStarted = SessionStepStartedEvent["props"];
+
 type Started = FlowStepStartedEvent["props"];
 
 interface RepoOf {
@@ -28,9 +34,18 @@ interface RepoOf {
   name: string;
 }
 
-type Heard = SessionSkillCalledEvent | FlowStepStartedEvent;
+type Heard =
+  | SessionSkillCalledEvent
+  | SessionStepStartedEvent
+  | FlowStepStartedEvent;
 
-@EventsHandler(SessionSkillCalledEvent, FlowStepStartedEvent)
+type Call = Called & { step: FlowStepOf | null };
+
+@EventsHandler(
+  SessionSkillCalledEvent,
+  SessionStepStartedEvent,
+  FlowStepStartedEvent,
+)
 @Injectable()
 export class SkillUseService implements IEventHandler<Heard> {
   private readonly logger: LoggerPort;
@@ -61,26 +76,53 @@ export class SkillUseService implements IEventHandler<Heard> {
       });
       return;
     }
-    this.record(event.props).catch((error: unknown) => {
+    const recorded =
+      event instanceof SessionStepStartedEvent
+        ? this.recordStep(event.props)
+        : this.recordCall(event.props);
+    recorded.catch((error: unknown) => {
       this.logger.error("a skill use could not be written", {
         sessionId: event.props.sessionId,
-        skill: event.props.skill,
         err: error,
       });
     });
   }
 
-  private async record(called: Called): Promise<void> {
-    const [ownership, repo, step] = await Promise.all([
-      this.tasks.ownershipOf(called.taskId),
-      this.repoOf(called.taskId),
+  private async recordStep(started: StepStarted): Promise<void> {
+    const step = await this.flows.stepOf(started.sessionId, started.stepIndex);
+    if (step?.callsSkill === true) {
+      await this.record({
+        ...started,
+        skill: step.skill,
+        level: null,
+        caller: "flow",
+        step,
+      });
+    }
+  }
+
+  private async recordCall(called: Called): Promise<void> {
+    const step =
       called.stepIndex === null
         ? null
-        : this.flows.stepOf(called.sessionId, called.stepIndex),
+        : await this.flows.stepOf(called.sessionId, called.stepIndex);
+    if (called.caller !== "flow") {
+      await this.record({ ...called, step });
+    } else if (step?.callsSkill !== true || step.skill !== called.skill) {
+      await this.record({ ...called, caller: "person", step });
+    }
+  }
+
+  private async record({ step, ...called }: Call): Promise<void> {
+    const [ownership, repo] = await Promise.all([
+      this.tasks.ownershipOf(called.taskId),
+      this.repoOf(called.taskId),
     ]);
     const identity =
       ownership ?? (await this.preferences.writeIdentity(called.at, null));
-    const level = await this.skills.levelOf(repo?.id ?? null, called.skill);
+    const level =
+      called.level ??
+      (await this.skills.levelOf(repo?.id ?? null, called.skill));
     const use: SkillUse = {
       id: uuidV7(called.at),
       at: called.at,
@@ -88,10 +130,7 @@ export class SkillUseService implements IEventHandler<Heard> {
       org: identity.orgId,
       skill: called.skill,
       level,
-      caller:
-        called.caller === "flow" && step?.skill !== called.skill
-          ? "person"
-          : called.caller,
+      caller: called.caller,
       flow: step?.flow ?? null,
       flowLevel: step?.level ?? null,
       flowRun: step?.run ?? null,

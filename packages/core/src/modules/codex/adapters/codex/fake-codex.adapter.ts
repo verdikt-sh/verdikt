@@ -11,9 +11,19 @@ export class FakeCodexAdapter implements CodexPort {
   private readonly schemas = new Map<string, string>();
   private readonly messages = new Map<string, string>();
   private discardFails = false;
+  private printed: string | null = "codex-cli 0.154.0";
+  private answersOnceTold: Promise<void> = Promise.resolve();
 
   public closesWith(sessionId: string, message: string): void {
     this.messages.set(sessionId, message);
+  }
+
+  public answersVersion(printed: string | null): void {
+    this.printed = printed;
+  }
+
+  public answersAfter(told: Promise<void>): void {
+    this.answersOnceTold = told;
   }
 
   public failsToDiscard(): void {
@@ -26,6 +36,15 @@ export class FakeCodexAdapter implements CodexPort {
 
   public keeps(sessionId: string): boolean {
     return this.schemas.has(sessionId) || this.messages.has(sessionId);
+  }
+
+  public stamp(executable: string): Promise<string | null> {
+    return Promise.resolve(`${executable}:${String(this.printed)}`);
+  }
+
+  public async printedVersion(): Promise<string | null> {
+    await this.answersOnceTold;
+    return this.printed;
   }
 
   public writeSchema(sessionId: string, schema: string): Promise<CodexFiles> {

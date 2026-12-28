@@ -50,7 +50,11 @@ const host = vi.hoisted(() => ({
 
 vi.mock("~/lib/notify", async () => {
   const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
-  return { notify: host.notify, notifyFailure: failureNoticeOn(host.notify) };
+  return {
+    notify: host.notify,
+    notifyFailure: failureNoticeOn(host.notify),
+    notifySaveRefused: host.notify,
+  };
 });
 
 vi.mock("~/lib/host", async () => {

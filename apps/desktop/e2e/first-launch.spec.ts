@@ -24,7 +24,7 @@ import { reopenApp } from "./server-screen.js";
 const ASK = { VERDIKT_FIRST_LAUNCH: "ask" };
 const PATH_WITHOUT_CLAUDE = "/usr/bin:/bin:/usr/sbin:/sbin";
 const MISSING_REASON =
-  "Needs Claude Code, which is not installed on this device.";
+  "Needs a coding agent, and none is installed on this device.";
 const INSTALL_COMMAND = "curl -fsSL https://claude.ai/install.sh | bash";
 const SHELL_SEEN = "__verdiktShellSeen";
 
@@ -102,7 +102,7 @@ test("without Claude Code, the first opening shows First launch before any shell
       const page = await openFirstWindow(app);
 
       await expect(welcome(page)).toBeVisible();
-      await expect(lookupStatus(page)).toHaveText(
+      await expect(lookupStatus(page).first()).toHaveText(
         "Claude Code is not installed",
       );
       expect(await shellSeen(page)).toBe(false);
@@ -150,7 +150,7 @@ test("with Claude Code, the first opening finds it, Open Verdikt goes into the a
     async (app) => {
       const page = await openFirstWindow(app);
 
-      await expect(lookupStatus(page)).toHaveText(
+      await expect(lookupStatus(page).first()).toHaveText(
         `Claude Code ${FAKE_CLAUDE_VERSION}`,
       );
       expect(await shellSeen(page)).toBe(false);
@@ -175,19 +175,23 @@ test("with Claude Code, the first opening finds it, Open Verdikt goes into the a
   );
 });
 
-test("the first opening says it is looking for Claude Code for as long as the search has not answered", async () => {
+test("the first opening says it is looking for the agents for as long as the search has not answered", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
-      const page = await watchHostCalls(app, { hold: ["claudeCode.find"] });
+      const page = await watchHostCalls(app, { hold: ["agentProvider.find"] });
 
       await expect(welcome(page)).toBeVisible();
-      await expect(lookupStatus(page)).toHaveText("Looking for Claude Code…");
+      await expect(lookupStatus(page)).toHaveText(
+        "Looking for your coding agents…",
+      );
       await expect(
         page.getByRole("button", { name: "Continue without agents" }),
       ).toBeDisabled();
       await scanBothThemes(page);
-      await expect(lookupStatus(page)).toHaveText("Looking for Claude Code…");
+      await expect(lookupStatus(page)).toHaveText(
+        "Looking for your coding agents…",
+      );
     },
     { env: ASK },
   );

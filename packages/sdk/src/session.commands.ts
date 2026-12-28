@@ -1,6 +1,6 @@
 import type { CommandsOf } from "./command-card.js";
 import type { sessionContract } from "./session.contract.js";
-import { SESSION_CHOICE_OPTIONS, START_TOOL_OPTIONS } from "./task.commands.js";
+import { SESSION_START_OPTIONS, START_TOOL_OPTIONS } from "./task.commands.js";
 
 export const sessionCommands = {
   create: {
@@ -8,7 +8,7 @@ export const sessionCommands = {
     help: "Start another session in a task, with its first prompt",
     also: ["create a session", "another agent", "new conversation"],
     options: {
-      ...SESSION_CHOICE_OPTIONS,
+      ...SESSION_START_OPTIONS,
       input: {
         value: "name=value",
         many: true,

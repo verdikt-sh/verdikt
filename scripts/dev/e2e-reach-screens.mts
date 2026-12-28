@@ -158,7 +158,7 @@ export const SCREENS: readonly Reach[] = [
     paths: feature("move-task"),
     words: ["move", "task-move", "in-space"],
     specs: [
-      "accounts-by-space",
+      "accounts-by-*",
       "server-move-to-personal",
       "several-organisations",
       "sync-upload",
@@ -181,6 +181,7 @@ export const SCREENS: readonly Reach[] = [
       "chosen-repo",
     ],
     specs: [
+      "agent-choice",
       "claude-code",
       "claude-models",
       "flow-fields",
@@ -366,7 +367,7 @@ export const SCREENS: readonly Reach[] = [
     ],
     words: [],
     specs: [
-      "accounts-by-space",
+      "accounts-by-*",
       "flow-*",
       "merge-choice",
       "missing-worktree",

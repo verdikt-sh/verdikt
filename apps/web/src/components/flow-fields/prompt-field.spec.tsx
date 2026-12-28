@@ -1,4 +1,5 @@
-import type { Skill } from "@repo/sdk";
+import type { Skill, SkillFolders } from "@repo/sdk";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
   createEvent,
@@ -9,7 +10,9 @@ import {
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import { PromptField } from "~/components/flow-fields/prompt-field";
+import { agentsQuery } from "~/lib/agent-queries";
 import type { MenuFlow } from "~/lib/skill-tokens";
 
 const SKILLS: Skill[] = [
@@ -23,6 +26,11 @@ const SKILLS: Skill[] = [
 ];
 
 const DROP_TITLE = "Drop to insert its path";
+
+const CLAUDE_FOLDERS: SkillFolders = {
+  project: [".claude/skills"],
+  personal: ["~/.claude/skills"],
+};
 
 const ON_DISK: Record<string, string> = {
   "notes.md": "/Users/me/notes.md",
@@ -38,7 +46,9 @@ function Field({
   flows,
   onListOpen,
   onNoPath,
+  folders,
 }: {
+  folders: SkillFolders;
   skills: readonly Skill[];
   flows: readonly MenuFlow[];
   onListOpen: () => void;
@@ -51,6 +61,7 @@ function Field({
       onChange={setValue}
       skills={skills}
       flows={flows}
+      calling={{ sign: "/", folders }}
       onListOpen={onListOpen}
       pathOfFile={pathOfFile}
       onNoPath={onNoPath}
@@ -62,17 +73,25 @@ function Field({
 
 function open(
   skills: readonly Skill[] = SKILLS,
-  flows: readonly MenuFlow[] = [],
+  {
+    flows = [],
+    folders = CLAUDE_FOLDERS,
+  }: { flows?: readonly MenuFlow[]; folders?: SkillFolders } = {},
 ) {
   const onListOpen = vi.fn<() => void>();
   const onNoPath = vi.fn<() => void>();
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(agentsQuery().queryKey, { agents: AGENTS });
   render(
-    <Field
-      skills={skills}
-      flows={flows}
-      onListOpen={onListOpen}
-      onNoPath={onNoPath}
-    />,
+    <QueryClientProvider client={queryClient}>
+      <Field
+        skills={skills}
+        flows={flows}
+        folders={folders}
+        onListOpen={onListOpen}
+        onNoPath={onNoPath}
+      />
+    </QueryClientProvider>,
   );
   const prompt = screen.getByRole<HTMLTextAreaElement>("textbox", {
     name: "Prompt",
@@ -140,6 +159,19 @@ it("opens the Skills list under a / that starts the prompt, the first row highli
   expect(onListOpen).toHaveBeenCalledOnce();
 });
 
+it("names every folder the skills of the agent come from, and none when it is not known", () => {
+  const { prompt } = open(SKILLS, {
+    folders: { project: [".agents/skills", ".codex/skills"], personal: [] },
+  });
+
+  type(prompt, "/");
+
+  expect(screen.getByRole("listbox", { name: "Skills" })).toHaveTextContent(
+    "This repository .agents/skills/, .codex/skills/↵ or Tab to insert",
+  );
+  expect(screen.queryByText(/~/u)).not.toBeInTheDocument();
+});
+
 const FLOWS: MenuFlow[] = [
   {
     name: "ship",
@@ -168,7 +200,7 @@ const FLOWS: MenuFlow[] = [
 ];
 
 it("lists the launchable flows under Flows before the Skills, with their step count", () => {
-  const { prompt } = open(SKILLS, FLOWS);
+  const { prompt } = open(SKILLS, { flows: FLOWS });
 
   type(prompt, "/");
 
@@ -188,7 +220,7 @@ it("lists the launchable flows under Flows before the Skills, with their step co
 });
 
 it("marks a flow only this computer has as new in the menu", () => {
-  const { prompt } = open(SKILLS, FLOWS);
+  const { prompt } = open(SKILLS, { flows: FLOWS });
 
   type(prompt, "/pa");
 
@@ -248,7 +280,7 @@ it("names no group without a skill in it", () => {
 });
 
 it("inserts the highlighted flow's token with Enter", () => {
-  const { prompt } = open(SKILLS, FLOWS);
+  const { prompt } = open(SKILLS, { flows: FLOWS });
 
   type(prompt, "/sh");
   press(prompt, { key: "Enter" });
@@ -257,7 +289,7 @@ it("inserts the highlighted flow's token with Enter", () => {
 });
 
 it("offers no flow under a / that does not start the prompt", () => {
-  const { prompt } = open(SKILLS, FLOWS);
+  const { prompt } = open(SKILLS, { flows: FLOWS });
 
   type(prompt, "then /");
 
@@ -302,6 +334,16 @@ it("shows no list without skills", () => {
   const { prompt } = open([]);
   type(prompt, "/");
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+});
+
+it("asks for the list again even while it knows no skill", () => {
+  const { prompt, onListOpen } = open([]);
+
+  type(prompt, "Fix it");
+  expect(onListOpen).not.toHaveBeenCalled();
+  type(prompt, "Fix it with /");
+
+  expect(onListOpen).toHaveBeenCalledOnce();
 });
 
 it("shows no list for a / inside a path", () => {
@@ -503,7 +545,7 @@ it("shows the drop hint while files are dragged over the prompt, and only files"
   expect(over.dataTransfer.dropEffect).toBe("copy");
   expect(screen.getByText(DROP_TITLE)).toBeInTheDocument();
   expect(
-    screen.getByText("The file is not copied: Claude reads it where it is."),
+    screen.getByText("The file is not copied: the agent reads it where it is."),
   ).toBeInTheDocument();
 });
 

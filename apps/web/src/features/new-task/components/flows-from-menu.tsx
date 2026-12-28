@@ -5,13 +5,9 @@ import { ChoiceMenu } from "~/components/choice-menu";
 import { StartFromItem } from "~/features/new-task/components/start-from-item";
 import type { useFlowsFrom } from "~/features/new-task/hooks/use-flows-from";
 import { useStartBranch } from "~/features/new-task/hooks/use-start-branch";
-import {
-  placeholderOf,
-  REPOS_LOAD,
-  retryOf,
-} from "~/features/new-task/lib/composer";
 import { useConnectRepo } from "~/hooks/use-connect-repo";
 import type { Choice } from "~/lib/choices";
+import { placeholderOf, REPOS_LOAD, retryOf } from "~/lib/loaded";
 
 const PERSONAL: Choice<string> = {
   value: "personal",

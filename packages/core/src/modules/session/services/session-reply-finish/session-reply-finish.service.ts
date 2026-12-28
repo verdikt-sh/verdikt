@@ -4,7 +4,7 @@ import {
   Injectable,
 } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
-import type { SessionStop } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
+import type { AgentStop } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { SessionReplyFinishedEvent } from "@repo/core/modules/session/domain/session/session-reply-finished.event";
 import {
   REPLY_FINISH_TIMINGS,
@@ -20,7 +20,7 @@ interface Stopped {
   taskId: string;
   sessionId: string;
   n: number;
-  stop: SessionStop;
+  stop: AgentStop;
 }
 
 @Injectable()

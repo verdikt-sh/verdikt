@@ -5,7 +5,7 @@ import type { RegisteredRouter } from "@tanstack/react-router";
 import { Link2 } from "lucide-react";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 
-import { useAgentLaunchBlock } from "~/api/claude-code.queries";
+import { useAgentLaunchBlocks } from "~/api/agent.queries";
 import { useDocLinkTarget } from "~/api/doc-link.queries";
 import { useTaskRuns } from "~/api/flow.queries";
 import { useTaskLabels } from "~/api/label.queries";
@@ -156,7 +156,7 @@ export function CommandMenu({
 }: CommandMenuProps) {
   const chosen = useRef<Promise<RunOutcome> | null>(null);
   const onceClosed = useRef<(() => void) | null>(null);
-  const agentLaunchBlock = useAgentLaunchBlock();
+  const agentLaunchBlocks = useAgentLaunchBlocks();
   const openIn = useCachedOpenIn().data;
   const rowContext = rowContextOf(
     {
@@ -165,7 +165,7 @@ export function CommandMenu({
       openIn: openIn === undefined ? null : describeMenu(openIn.items),
       unreadCommentsOf: NO_UNREAD_COMMENTS,
     },
-    agentLaunchBlock,
+    agentLaunchBlocks,
   );
   const go: MenuEffects["go"] = async (destination) => {
     const before = router.state.location.href;

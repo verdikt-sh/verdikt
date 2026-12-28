@@ -11,6 +11,7 @@ import { act, renderHook } from "@testing-library/react";
 import { createContext, type ReactNode, use } from "react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import {
   useArchiveRequest,
   useArchiveRequestActions,
@@ -69,7 +70,10 @@ vi.mock("~/lib/host", async () => {
       markAllRead: (input: unknown) => host.markAllRead(input),
     },
     script: { get: () => host.list() },
-    claudeCode: { models: () => host.list() },
+    agentProvider: {
+      list: () => Promise.resolve({ agents: AGENTS }),
+      models: () => host.list(),
+    },
   };
   return { orpc: createTanstackQueryUtils(client as never) };
 });
@@ -120,6 +124,7 @@ function session(state: Session["state"]): Session {
     state,
     lastActiveAt: "2026-11-16T10:00:00.000Z",
     conversationMissing: false,
+    agent: "claude",
   };
 }
 
@@ -168,7 +173,7 @@ function runner(context: Partial<RowContext> = {}) {
     () =>
       useRunRowAction({
         context: {
-          agentLaunchBlock: null,
+          agentLaunchBlocks: { any: null, of: () => null },
           shownSessionId: null,
           statusOf: (listed) => listed.status,
           unreadCommentsOf: () => 0,
@@ -625,7 +630,10 @@ it("says it ran the action it was asked for", () => {
 
 it("runs no action the row greys out, and says so", async () => {
   const { run } = runner({
-    agentLaunchBlock: "Claude Code is not installed",
+    agentLaunchBlocks: {
+      any: "Claude Code is not installed",
+      of: () => "Claude Code is not installed",
+    },
     statusOf: () => "unread",
   });
 

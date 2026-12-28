@@ -50,8 +50,8 @@ const LAWS: Law[] = [
 
 const ADDED = {
   writing: {
-    Bug: "### Steps to reproduce\n\n_Added by Claude._",
-    Feature: "### What you propose\n\n_Added by Claude._",
+    Bug: "### Steps to reproduce\n\n_Added by an agent._",
+    Feature: "### What you propose\n\n_Added by an agent._",
   },
   diagnostics: {
     Bug: "### Diagnostics\n\n_Added by Verdikt._",
@@ -120,7 +120,7 @@ function reportOf({
         : []),
       { kind: "diagnostics", text: diagnostics },
     ];
-    return { title: TITLE, type, sections };
+    return { title: TITLE, type, writer: null, sections };
   };
   if (filled === null) return withTexts("It broke. Twice", "Versions");
   const isWords = filled === "words";

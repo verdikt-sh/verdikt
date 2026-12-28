@@ -1,3 +1,4 @@
+import { agentNamed } from "@repo/host/command/agent-names";
 import { failureOf } from "@repo/host/command/command-failure";
 import type { RunnerPlace } from "@repo/host/command/command-plan";
 import {
@@ -39,6 +40,7 @@ import type {
   Repo,
 } from "@repo/sdk";
 import type { ExceptionCode } from "@repo/sdk/exception-codes";
+import { AGENT_OWN_MODEL, isModelOfAnother } from "@repo/sdk/step-model";
 
 export interface CheckedLaunch {
   readonly command: "task new" | "session new";
@@ -189,11 +191,11 @@ function namedSecret(
 
 export function ownTaskLine({
   repo,
-  input: { prompt, inputs, from },
+  input: { prompt, inputs, from, stepsAgent = null },
   secrets,
 }: {
   repo: Pick<Repo, "name"> | null;
-  input: Pick<PrepareFlowInput, "prompt" | "inputs" | "from">;
+  input: Pick<PrepareFlowInput, "prompt" | "inputs" | "from" | "stepsAgent">;
   secrets: SecretInputs;
 }): string {
   return [
@@ -205,6 +207,7 @@ export function ownTaskLine({
     ),
     ...(repo === null ? [] : [`--repo ${shellWord(repo.name)}`]),
     ...(from === "local" ? ["--local"] : []),
+    ...(stepsAgent === null ? [] : [`--agent ${shellWord(stepsAgent)}`]),
   ].join(" ");
 }
 
@@ -248,11 +251,40 @@ export class LaunchCheck {
       needs === null ? check : { ...check, refused: needs },
       `The flow ${quoted(name)} cannot start yet.`,
     );
+    if (flow !== null) {
+      await this.sayModelsLeftOut(flow, launch);
+    }
     return {
       grants: check.permissionMode === null ? [] : [check.permissionMode],
       answers: this.trusted(launch, { check, name }),
       secrets: secretInputsIn(flow === null ? [] : [flow], flow?.name ?? ""),
     };
+  }
+
+  private async sayModelsLeftOut(
+    { id }: CalledFlow,
+    { input: { from, startRef, stepsAgent = null, ...input } }: CheckedLaunch,
+  ): Promise<void> {
+    const read = await this.at.host.flow.get({
+      id,
+      startRef,
+      taskId: input.taskId,
+      from,
+    });
+    const asked = read?.modelsAsked ?? [];
+    if (asked.length === 0) {
+      return;
+    }
+    const { agents } = await this.at.host.agentProvider.list();
+    const agent = await agentNamed(this.at.host, stepsAgent);
+    const leftOut = asked.filter((model) =>
+      isModelOfAnother(model, { agent: agent.id, agents }),
+    );
+    if (leftOut.length > 0) {
+      this.at.say(
+        `This flow asks for ${new Intl.ListFormat("en-GB").format(leftOut)}, which ${agent.shortLabel} does not have. It runs with ${isModelOfAnother(input.model, { agent: agent.id, agents }) || input.model === AGENT_OWN_MODEL ? "its default model" : input.model} instead.`,
+      );
+    }
   }
 
   private trusted(

@@ -1,3 +1,4 @@
+import type { AgentEvent } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import {
   SkillCallDomainService,
   type SkillCallReport,
@@ -18,7 +19,7 @@ import { exhaustiveSuite } from "@repo/core/test-utils/oracle-exhaustive-suite";
 import * as fc from "fast-check";
 
 interface Report {
-  event: string;
+  event: AgentEvent;
   promptId: string | null;
   skillCall: SkillCallFacts | null;
 }
@@ -89,20 +90,20 @@ const SHAPES: { facts: SkillCallFacts | null; typed: string | null }[] = [
 ];
 
 const EVENTS = [
-  "UserPromptSubmit",
-  "UserPromptExpansion",
-  "PreToolUse",
-  "PostToolUse",
-  "Stop",
-];
+  "prompt-submitted",
+  "prompt-expanded",
+  "tool-started",
+  "tool-ended",
+  "reply-ended",
+] as const;
 
 function isPrompt({ event }: Report): boolean {
-  return event === "UserPromptSubmit" || event === "UserPromptExpansion";
+  return event === "prompt-submitted" || event === "prompt-expanded";
 }
 
 function skillOf({ event, skillCall }: Report): string | null {
-  if (event === "PreToolUse") return skillCall?.toolSkill || null;
-  if (event !== "UserPromptExpansion") return null;
+  if (event === "tool-started") return skillCall?.toolSkill || null;
+  if (event !== "prompt-expanded") return null;
   const shape = SHAPES.find(
     ({ facts }) => JSON.stringify(facts) === JSON.stringify(skillCall),
   );
@@ -124,7 +125,7 @@ function simulate({ isStep, reports }: History): {
     if (skill !== null) {
       const isOfStep = stepPrompt !== null && report.promptId === stepPrompt;
       const person = isOfStep ? "flow" : "person";
-      const caller = report.event === "PreToolUse" ? "agent" : person;
+      const caller = report.event === "tool-started" ? "agent" : person;
       states.push(caller);
       if (isOfStep && index === first) states.push("submit not heard");
       observations.push({ checkpoint: "caller", value: caller });
@@ -172,7 +173,7 @@ const RULE: Rule = {
 const report: fc.Arbitrary<Report> = fc.record({
   event: fc.oneof(
     fc.constantFrom(...EVENTS),
-    fc.constant("UserPromptExpansion"),
+    fc.constant("prompt-expanded" as const),
   ),
   promptId: fc.constantFrom(...PROMPTS),
   skillCall: fc.constantFrom(...SHAPES.map(({ facts }) => facts)),
@@ -185,18 +186,18 @@ const EVERY_REPORT = EVENTS.flatMap((event) =>
 );
 
 const SUBMIT_1: Report = {
-  event: "UserPromptSubmit",
+  event: "prompt-submitted",
   promptId: "prompt-1",
   skillCall: null,
 };
 const EXPAND_1: Report = {
-  event: "UserPromptExpansion",
+  event: "prompt-expanded",
   promptId: "prompt-1",
   skillCall: TYPED,
 };
 const EXPAND_2: Report = { ...EXPAND_1, promptId: "prompt-2" };
 const TOOL: Report = {
-  event: "PreToolUse",
+  event: "tool-started",
   promptId: "prompt-1",
   skillCall: { ...NO_FACTS, toolSkill: "zebra-note" },
 };
@@ -277,7 +278,7 @@ const ORACLE: Oracle<History> = {
       driver: driverWith({
         ...RULE,
         stepPromptAfter: ({ event, promptId, step }) =>
-          event === "UserPromptSubmit" && step.promptId !== null
+          event === "prompt-submitted" && step.promptId !== null
             ? { pending: false, promptId }
             : RULE.stepPromptAfter({ event, promptId, step }),
       }),
@@ -299,7 +300,7 @@ exhaustiveSuite<History, boolean, Report>(ORACLE, {
       skillCall: { ...TYPED, commandSource: "builtin" },
     },
     tool: TOOL,
-    stop: { event: "Stop", promptId: null, skillCall: null },
+    stop: { event: "reply-ended", promptId: null, skillCall: null },
   },
   history: ({ start, actions }) => ({ isStep: start, reports: [...actions] }),
   admissible: null,

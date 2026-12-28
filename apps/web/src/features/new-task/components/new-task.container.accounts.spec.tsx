@@ -1,4 +1,4 @@
-import type { TaskList } from "@repo/sdk";
+import type { FlowDetail, FlowSummary, TaskList } from "@repo/sdk";
 import type {
   AgentAccountOverview,
   AgentAccountOverviewSnapshot,
@@ -28,6 +28,7 @@ import {
   overviewOf,
   WORK_ACCOUNT,
 } from "~/__tests__/agent-accounts";
+import { CLAUDE, AGENTS } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import {
   CONNECTED_TO_NORTHWIND,
@@ -42,8 +43,9 @@ import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import { agentAccountsQuery } from "~/lib/agent-accounts-query";
+import { agentModelsQuery, agentsQuery } from "~/lib/agent-queries";
 import {
-  claudeModelsQuery,
+  flowQuery,
   preferencesQuery,
   repoListQuery,
   serverQuery,
@@ -58,6 +60,7 @@ const host = vi.hoisted(() => ({
   add: vi.fn<() => Promise<{ accountId: string }>>(),
   cancelSignIn: vi.fn<(input: unknown) => Promise<null>>(),
   signInChanges: vi.fn<() => Promise<unknown>>(),
+  flows: vi.fn<() => Promise<{ flows: FlowSummary[] }>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -65,13 +68,14 @@ vi.mock("~/lib/host", async () => {
   const client = {
     task: { create: (input: unknown) => host.create(input) },
     flow: {
-      list: () => Promise.resolve({ flows: [] }),
+      list: () => host.flows(),
       get: () => Promise.resolve(null),
       prepare: () =>
         Promise.resolve({
           flow: null,
           refused: null,
           missing: [],
+          missingAgents: [],
           secrets: [],
           signIns: [],
           questions: [],
@@ -100,11 +104,51 @@ const PLATFORM = {
   startBranch: null,
 };
 
+const SHIP: FlowDetail = {
+  id: "personal::ship",
+  token: "/ship",
+  name: "ship",
+  description: null,
+  level: "personal",
+  repoPath: null,
+  stepCount: 0,
+  launchAsk: "nothing",
+  inputs: [],
+  onCheckout: false,
+  launchable: true,
+  problem: null,
+  local: null,
+  deletedLocally: false,
+  labels: [],
+  deletable: false,
+  notReadyIn: [],
+  source: null,
+  label: "Personal",
+  path: "~/.verdikt/flows/ship.yaml",
+  modelsAsked: [],
+  defaults: { model: null, effort: null, permissions: null, trustTools: false },
+  problemDetail: null,
+  localChanges: null,
+  steps: [],
+  agents: [],
+};
+
 const NOT_CHOSEN = overviewOf({
   spaces: { personal: HOME_ACCOUNT.id, [NORTHWIND_ID]: null },
 });
 
-async function openNewTask(overview: AgentAccountOverview | null) {
+async function openAt(
+  path: string,
+  {
+    overview,
+    agent = null,
+    flow = SHIP,
+  }: {
+    overview: AgentAccountOverview | null;
+    agent?: string | null;
+    flow?: FlowDetail;
+  },
+): Promise<void> {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -113,10 +157,16 @@ async function openNewTask(overview: AgentAccountOverview | null) {
   };
   seed(repoListQuery().queryKey, { repos: [PLATFORM] });
   seed(serverQuery().queryKey, CONNECTED_TO_NORTHWIND);
-  seed(preferencesQuery().queryKey, SHOWING_NORTHWIND);
-  seed(skillListQuery(PLATFORM.id).queryKey, { skills: [], outranked: [] });
-  seed(claudeModelsQuery().queryKey, {
-    source: "aliases",
+  seed(preferencesQuery().queryKey, { ...SHOWING_NORTHWIND, agent });
+  seed(agentsQuery().queryKey, { agents: AGENTS });
+  seed(flowQuery(SHIP.id).queryKey, flow);
+  seed(skillListQuery(PLATFORM.id).queryKey, {
+    skills: [],
+    outranked: [],
+    folders: { project: [], personal: [] },
+  });
+  seed(agentModelsQuery(CLAUDE.id).queryKey, {
+    complete: false,
     hooksOff: false,
     models: [
       {
@@ -178,13 +228,21 @@ async function openNewTask(overview: AgentAccountOverview | null) {
         component: () => <p>Session</p>,
       }),
     ]),
-    history: createMemoryHistory({ initialEntries: ["/new-task?flow=none"] }),
+    history: createMemoryHistory({ initialEntries: [path] }),
   });
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  await screen.findByRole("button", { name: /^Launch/u });
+}
+
+async function openNewTask(
+  overview: AgentAccountOverview | null,
+  agent: string | null = null,
+) {
+  await openAt("/new-task?flow=none", { overview, agent });
   const prompt = await screen.findByRole("textbox", { name: "Prompt" });
   fireEvent.change(prompt, { target: { value: "Export the orders" } });
   return { prompt };
@@ -206,6 +264,7 @@ beforeEach(() => {
   host.change.mockReset().mockResolvedValue(null);
   host.add.mockReset().mockResolvedValue({ accountId: "globex" });
   host.cancelSignIn.mockReset().mockResolvedValue(null);
+  host.flows.mockReset().mockResolvedValue({ flows: [SHIP] });
   host.signInChanges.mockReset().mockReturnValue(new Promise(() => undefined));
   localStorage.clear();
 });
@@ -385,4 +444,61 @@ it("stops the sign-in it started when it is left", async () => {
     });
   });
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("asks for no account when the chosen agent has none", async () => {
+  await openNewTask(NOT_CHOSEN, "codex");
+
+  await launch();
+
+  await waitFor(() => {
+    expect(host.create).toHaveBeenCalledOnce();
+  });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("names no account while the chosen agent has none", async () => {
+  await openNewTask(overviewOf(), "codex");
+
+  expect(
+    screen.queryByRole("link", { name: /account:/u }),
+  ).not.toBeInTheDocument();
+});
+
+it.each([
+  ["all its steps run with an agent that has none", ["codex", "grok"]],
+  ["no agent plays its steps", []],
+])("names and asks for no account for a flow when %s", async (_, agents) => {
+  await openAt(`/new-task?flow=${SHIP.id}`, {
+    overview: NOT_CHOSEN,
+    flow: { ...SHIP, agents },
+  });
+
+  expect(
+    screen.queryByRole("link", { name: /account:/u }),
+  ).not.toBeInTheDocument();
+  await launch();
+
+  await waitFor(() => {
+    expect(host.create).toHaveBeenCalledOnce();
+  });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("names and asks for the Claude account of a flow with a step on Claude", async () => {
+  await openAt(`/new-task?flow=${SHIP.id}`, {
+    overview: NOT_CHOSEN,
+    agent: "codex",
+    flow: { ...SHIP, agents: ["codex", "claude"] },
+  });
+
+  expect(
+    await screen.findByRole("link", {
+      name: "Claude account: No account yet",
+    }),
+  ).toBeVisible();
+  await launch();
+
+  expect(await question()).toBeVisible();
+  expect(host.create).not.toHaveBeenCalled();
 });

@@ -11,7 +11,7 @@ A program running in a pseudo-terminal of the user's machine, which the page see
 _Avoid_: session, pane, tty, console
 
 **Program**:
-What a terminal runs, named from the host's list and never given as a command line: `claude`, or `shell`, the user's login shell, which in a task terminal the page calls the task's shell.
+What a terminal runs, named from the host's list and never given as a command line: `agent`, the agent of its session, or `shell`, the user's login shell, which in a task terminal the page calls the task's shell.
 _Avoid_: binary, executable
 
 **Task terminal**:

@@ -105,6 +105,7 @@ describe("the labels of a flow launched in a task that already has some", () => 
   ): Promise<string | null> {
     await addFlowSession(bed, {
       ...CHOICES,
+      agent: null,
       taskId: TASK_ID,
       id: SECOND_SESSION_ID,
       prompt,

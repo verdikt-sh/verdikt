@@ -184,7 +184,7 @@ describe("host router over a message port", () => {
     ]);
     const opening = client.terminal.open({
       terminalId,
-      program: "claude",
+      program: "agent",
       cols: 80,
       rows: 24,
       cwd: null,
@@ -217,18 +217,16 @@ describe("host router over a message port", () => {
     });
   });
 
-  it("answers claudeCode.find with the installation it finds", async () => {
-    await expect(client.claudeCode.find()).resolves.toEqual({
-      installation: {
-        agent: "Claude",
-        path: "/usr/bin/claude",
-        version: "2.4.1",
-      },
+  it("answers agentProvider.find with the installation it finds", async () => {
+    await expect(
+      client.agentProvider.find({ agent: "claude" }),
+    ).resolves.toEqual({
+      installation: { path: "/usr/bin/claude", version: "2.4.1" },
     });
   });
 
-  it("answers claudeCode.models with the four aliases, fast mode on Opus alone", async () => {
-    const { models } = await client.claudeCode.models();
+  it("answers agentProvider.models of Claude Code with the four aliases, fast mode on Opus alone", async () => {
+    const { models } = await client.agentProvider.models({ agent: "claude" });
 
     expect(models.map((model) => model.value)).toEqual([
       "fable",
@@ -255,13 +253,16 @@ describe("host router over a message port", () => {
       effort: "high",
       permissionMode: "own",
       fastMode: false,
+      agent: null,
+      defaultAgent: null,
+      agentChoices: {},
       notifyReplyFinished: true,
       notifyNeedsYou: true,
       notifyFlows: true,
       notifyComments: true,
       notifyStorage: true,
       notificationSound: true,
-      reportWriter: "claude",
+      reportWriter: "agent",
       reportPostsWithGh: true,
       reportAttachesActions: true,
       currentOrganisation: null,
@@ -620,6 +621,7 @@ describe("host router over a message port", () => {
       await expect(client.session.create(SESSION)).resolves.toEqual({
         session: {
           id: SESSION.id,
+          agent: "claude",
           title: "Write the tests",
           status: "idle",
           markedUnread: false,
@@ -654,7 +656,7 @@ describe("host router over a message port", () => {
       const { error } = await safe(
         client.terminal.open({
           terminalId,
-          program: "claude",
+          program: "agent",
           cols: 80,
           rows: 24,
           cwd: null,
@@ -847,7 +849,7 @@ describe("host router over a message port", () => {
       await expect(
         client.terminal.open({
           terminalId: TERMINAL_ID,
-          program: "claude",
+          program: "agent",
           cols: 80,
           rows: 24,
           cwd: null,
@@ -879,7 +881,7 @@ describe("host router over a message port", () => {
       );
       await client.terminal.open({
         terminalId: TERMINAL_ID,
-        program: "claude",
+        program: "agent",
         cols: 80,
         rows: 24,
         cwd: null,
@@ -914,7 +916,7 @@ describe("host router over a message port", () => {
       const { error } = await safe(
         client.terminal.open({
           terminalId: TERMINAL_ID,
-          program: "claude",
+          program: "agent",
           cols: 80,
           rows: 24,
           cwd: null,
@@ -962,7 +964,7 @@ describe("host router over a message port", () => {
       );
       await client.terminal.open({
         terminalId: TERMINAL_ID,
-        program: "claude",
+        program: "agent",
         cols: 80,
         rows: 24,
         cwd: null,

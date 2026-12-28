@@ -97,6 +97,7 @@ function written(rows: readonly AutomationRow[]) {
         repo_remote: update.ref("excluded.repo_remote"),
         launch_text: update.ref("excluded.launch_text"),
         inputs: update.ref("excluded.inputs"),
+        agent: update.ref("excluded.agent"),
         cron: update.ref("excluded.cron"),
         enabled: update.ref("excluded.enabled"),
         device_id: update.ref("excluded.device_id"),

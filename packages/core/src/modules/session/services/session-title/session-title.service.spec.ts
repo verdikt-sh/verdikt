@@ -16,6 +16,7 @@ import {
   type NewSession,
   SessionService,
 } from "@repo/core/modules/session/session.service";
+import { fakeGrokOf } from "@repo/core/test-utils/grok-testing";
 import {
   bootTaskCreation,
   type TaskCreationBed,
@@ -70,7 +71,7 @@ describe("SessionTitleService", () => {
   }
 
   function create(
-    session: NewSession = NEW_SESSION,
+    session: NewSession & { agent?: string } = NEW_SESSION,
     step: StepStart | null = null,
   ) {
     return bed.module.get(SessionService).create(session, step);
@@ -248,6 +249,40 @@ describe("SessionTitleService", () => {
     expect((await stored()).title).toBe("/research Fix the login page");
   });
 
+  it("asks no other agent to read the prompt of a session the user started", async () => {
+    await create({ ...NEW_SESSION, agent: "codex" });
+    await create({
+      ...NEW_SESSION,
+      id: "0190a3c2-7b1e-7c00-8000-0000000000bb",
+      prompt: "Export the orders",
+    });
+
+    await vi.waitFor(() => {
+      expect(claudeCode.asked).toHaveLength(1);
+    });
+    expect(JSON.stringify(claudeCode.asked)).toContain("Export the orders");
+    expect(JSON.stringify(claudeCode.asked)).not.toContain(FIRST_LINE);
+  });
+
+  it("keeps the first line of a flow's first step when its agent writes no titles, and asks no other agent", async () => {
+    await create(NEW_SESSION, {
+      seq: 1,
+      title: null,
+      prompt: "/research Fix the login page",
+      agent: "grok",
+      model: "default",
+      effort: "low",
+      instruction: null,
+      conversation: { kind: "new" },
+      environment: {},
+    });
+    await setImmediate();
+
+    expect(titled).toEqual([]);
+    expect(claudeCode.asked).toEqual([]);
+    expect(fakeGrokOf(bed.module).prints).toEqual([]);
+  });
+
   it("asks no short title for a session made for a later step, whose pending prompt titles no task, and keeps its step's title", async () => {
     await expect(
       create(
@@ -309,7 +344,7 @@ describe("SessionTitleService", () => {
     await vi.waitFor(() => {
       expect(claudeCode.asked).toHaveLength(1);
     });
-    expect(environment).toHaveBeenCalledWith(TASK);
+    expect(environment).toHaveBeenCalledWith(TASK, "claude");
     expect(claudeCode.asked[0]?.env).toEqual({
       CLAUDE_CONFIG_DIR: "/accounts/work",
     });

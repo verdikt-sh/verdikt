@@ -19,10 +19,10 @@ import type { CallingActor } from "@repo/host/command/actor";
 import type { CommandQuestionFeed } from "@repo/host/command/command-question-feed";
 import type { CommandWrites } from "@repo/host/command/command-writes";
 import { agentAccountRouter } from "@repo/host/rpc/agent-account.router";
+import { agentProviderRouter } from "@repo/host/rpc/agent-provider.router";
 import { archiveRouter } from "@repo/host/rpc/archive.router";
 import { automationRouter } from "@repo/host/rpc/automation.router";
 import { checkpointRouter } from "@repo/host/rpc/checkpoint.router";
-import { claudeCodeRouter } from "@repo/host/rpc/claude-code.router";
 import { commandInstallRouter } from "@repo/host/rpc/command-install.router";
 import { commandQuestionRouter } from "@repo/host/rpc/command-question.router";
 import { costRouter } from "@repo/host/rpc/cost.router";
@@ -287,7 +287,7 @@ export const hostRouter = os.router({
   notification: notificationRouter,
   preference: preferenceRouter,
   openIn: openInRouter,
-  claudeCode: claudeCodeRouter,
+  agentProvider: agentProviderRouter,
   server: {
     get: os.server.get.handler(async ({ context }) =>
       toServer(await context.queryBus.execute(toGetServerQuery())),

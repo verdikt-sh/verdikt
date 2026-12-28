@@ -4,6 +4,7 @@ import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { DOCUMENT_FRAME_URL } from "@repo/sdk/electron-bridge";
 import type { HostClient } from "@repo/sdk/electron-client";
 
+import { AGENTS, CLAUDE } from "~/__tests__/agents";
 import type * as Host from "~/lib/host";
 
 type HostModule = typeof Host;
@@ -17,6 +18,11 @@ export type FakeHostOverrides<Router = HostClient> = {
   >
     ? (input: Input) => Promise<Output>
     : FakeHostOverrides<Router[Key]>;
+};
+
+const EVERY_HOST: FakeHostOverrides = {
+  agentProvider: { list: () => Promise.resolve({ agents: AGENTS }) },
+  problemReport: { writer: () => Promise.resolve({ agent: CLAUDE.id }) },
 };
 
 function pending(signal?: AbortSignal): Promise<never> {
@@ -82,7 +88,8 @@ async function withShown(
 export function fakeHostClient(overrides: FakeHostOverrides = {}): HostClient {
   return createORPCClient<HostClient>({
     call: async (path, input, { signal }) => {
-      const procedure = overrideAt(overrides, path);
+      const procedure =
+        overrideAt(overrides, path) ?? overrideAt(EVERY_HOST, path);
       if (typeof procedure !== "function") {
         return pending(signal);
       }

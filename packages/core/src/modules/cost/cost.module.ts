@@ -1,12 +1,5 @@
 import { Module, type Provider } from "@nestjs/common";
-import { CoreConfigService } from "@repo/core/modules/config/config.service";
-import { ClaudeTokenSourceAdapter } from "@repo/core/modules/cost/adapters/token-source/claude-token-source.adapter";
-import { CodexTokenSourceAdapter } from "@repo/core/modules/cost/adapters/token-source/codex-token-source.adapter";
-import { InMemoryTokenSourceAdapter } from "@repo/core/modules/cost/adapters/token-source/in-memory-token-source.adapter";
-import {
-  TOKEN_SOURCES,
-  type TokenSources,
-} from "@repo/core/modules/cost/adapters/token-source/token-source.port";
+import { CoreAgentProviderModule } from "@repo/core/modules/agent-provider/agent-provider.module";
 import { CostService } from "@repo/core/modules/cost/cost.service";
 import { CostEntryRepository } from "@repo/core/modules/cost/database/cost-entry/cost-entry.repository";
 import { COST_ENTRY_REPOSITORY } from "@repo/core/modules/cost/database/cost-entry/cost-entry.repository.port";
@@ -47,8 +40,6 @@ import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CoreLabelModule } from "@repo/core/modules/label/label.module";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
-import { CoreShellEnvironmentModule } from "@repo/core/modules/shell-environment/shell-environment.module";
-import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import { CoreTeamModule } from "@repo/core/modules/team/team.module";
@@ -64,11 +55,11 @@ export function costRepositories(): Provider[] {
 
 @Module({
   imports: [
+    CoreAgentProviderModule,
     CoreFlowModule,
     CoreLabelModule,
     CorePreferenceModule,
     CoreSessionModule,
-    CoreShellEnvironmentModule,
     CoreSkillModule,
     CoreTaskModule,
     CoreTeamModule,
@@ -76,23 +67,6 @@ export function costRepositories(): Provider[] {
   ],
   providers: [
     ...costRepositories(),
-    {
-      provide: TOKEN_SOURCES,
-      useFactory: (
-        config: CoreConfigService,
-        shell: ShellEnvironmentService,
-      ): TokenSources =>
-        config.getAdapterMode() === "fake"
-          ? {
-              claude: new InMemoryTokenSourceAdapter(),
-              codex: new InMemoryTokenSourceAdapter(),
-            }
-          : {
-              claude: new ClaudeTokenSourceAdapter(shell),
-              codex: new CodexTokenSourceAdapter(shell),
-            },
-      inject: [CoreConfigService, ShellEnvironmentService],
-    },
     CalendarDomainService,
     CostAmountDomainService,
     CostCountingDomainService,

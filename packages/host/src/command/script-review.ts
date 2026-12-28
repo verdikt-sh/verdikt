@@ -207,9 +207,14 @@ export function untrusted(
 const SECRETS_TO_SET: ReadonlySet<string> = new Set(["missing", "limited"]);
 
 export function blockersOf(check: StartCheck): string[] {
-  const { refused, missing, secrets, signIns } = check;
+  const { refused, missing, missingAgents, secrets, signIns } = check;
   return [
     ...(refused === null ? [] : [refused]),
+    ...missingAgents.map(({ label, installCommand }) =>
+      installCommand === null
+        ? `${label} is not installed.`
+        : `${label} is not installed. Install it: ${installCommand}`,
+    ),
     ...(missing.length === 0
       ? []
       : [`These commands are not installed: ${missing.join(", ")}.`]),

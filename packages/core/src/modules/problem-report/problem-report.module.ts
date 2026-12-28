@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-account.module";
-import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
+import { CoreAgentProviderModule } from "@repo/core/modules/agent-provider/agent-provider.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
@@ -22,6 +22,7 @@ import { BuildBrowserUrlQueryHandler } from "@repo/core/modules/problem-report/q
 import { DraftReportQueryHandler } from "@repo/core/modules/problem-report/queries/draft-report/draft-report.query-handler";
 import { GatherDiagnosticsQueryHandler } from "@repo/core/modules/problem-report/queries/gather-diagnostics/gather-diagnostics.query-handler";
 import { ReadTrackerQueryHandler } from "@repo/core/modules/problem-report/queries/read-tracker/read-tracker.query-handler";
+import { ReadWriterQueryHandler } from "@repo/core/modules/problem-report/queries/read-writer/read-writer.query-handler";
 import { CleanerService } from "@repo/core/modules/problem-report/services/cleaner/cleaner.service";
 import { DiagnosticsService } from "@repo/core/modules/problem-report/services/diagnostics/diagnostics.service";
 import { LogDigestService } from "@repo/core/modules/problem-report/services/log-digest/log-digest.service";
@@ -34,7 +35,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
 @Module({
   imports: [
     CoreAgentAccountModule,
-    CoreClaudeCodeModule,
+    CoreAgentProviderModule,
     CorePreferenceModule,
     CoreSessionModule,
     CoreTaskModule,
@@ -72,6 +73,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     GatherDiagnosticsQueryHandler,
     DraftReportQueryHandler,
     ReadTrackerQueryHandler,
+    ReadWriterQueryHandler,
     BuildBrowserUrlQueryHandler,
     CreateIssueCommandHandler,
   ],

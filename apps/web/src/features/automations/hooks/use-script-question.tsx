@@ -1,4 +1,5 @@
 import type {
+  AutomationAgent,
   FilledInputs,
   FlowSummary,
   PrepareFlowInput,
@@ -7,12 +8,10 @@ import type {
 } from "@repo/sdk";
 import { type ReactNode, useState } from "react";
 
-import { useClaudeModels } from "~/api/claude-code.queries";
 import { usePrepareFlow, useTrustFlowScripts } from "~/api/flow.mutations";
-import { usePreferences } from "~/api/preference.queries";
 import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
 import { useLeft } from "~/features/automations/hooks/use-left";
-import { startChoiceOf } from "~/lib/choices";
+import { useDefaultChoice } from "~/hooks/use-default-choice";
 import { launchPromptOf } from "~/lib/launch-ask";
 import { notifyFailure } from "~/lib/notify";
 import { startRefOf } from "~/lib/start-ask";
@@ -29,6 +28,7 @@ type AskedAbout = {
   repo: Repo;
   launchText: string | null;
   inputs: FilledInputs;
+  agent: AutomationAgent | null;
 };
 
 function noSignIn(): void {
@@ -42,16 +42,15 @@ export function useScriptQuestion(): {
 } {
   const prepare = usePrepareFlow();
   const trust = useTrustFlowScripts();
-  const preferences = usePreferences().data;
-  const models = useClaudeModels().data;
+  const byDefault = useDefaultChoice();
   const [asked, setAsked] = useState<Asked | null>(null);
   const left = useLeft();
 
   const approvedFirst = (
-    { flow, repo, launchText, inputs }: AskedAbout,
+    { flow, repo, launchText, inputs, agent }: AskedAbout,
     proceed: () => void,
   ): void => {
-    const choice = startChoiceOf(preferences, models);
+    const choice = agent ?? byDefault.choice;
     if (choice === null) {
       proceed();
       return;
@@ -66,6 +65,7 @@ export function useScriptQuestion(): {
       effort,
       permissionMode,
       fastMode,
+      stepsAgent: agent?.id ?? null,
       startRef: startRefOf(repo),
       taskId: null,
     };

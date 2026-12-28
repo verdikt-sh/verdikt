@@ -7,7 +7,6 @@ import {
   FILE_READS_AT_ONCE,
   inBatches,
 } from "@repo/core/libs/async/in-batches";
-import { TOKEN_SOURCES } from "@repo/core/modules/cost/adapters/token-source/token-source.port";
 import { CoreCostModule } from "@repo/core/modules/cost/cost.module";
 import {
   COST_ENTRY_REPOSITORY,
@@ -19,7 +18,7 @@ import { CostQueueService } from "@repo/core/modules/cost/services/cost-queue/co
 import { SessionSubagentEndedEvent } from "@repo/core/modules/session/domain/session/session-subagent-ended.event";
 import {
   claudeReplyLine,
-  claudeTokenSource,
+  readsClaudeFrom,
   costPlace,
   replyTokens,
   startCostSession,
@@ -51,12 +50,7 @@ beforeEach(async () => {
   file = join(root, "conversation.jsonl");
   bed = await bootFlows({
     imports: [CoreCostModule],
-    overrides: [
-      {
-        provide: TOKEN_SOURCES,
-        useValue: { claude: claudeTokenSource(), codex: null },
-      },
-    ],
+    overrides: [readsClaudeFrom()],
   });
   bed.clock.set(new Date("2026-12-24T12:00:00.000Z"));
   await bed.module.get(CostCatchUpService).run();

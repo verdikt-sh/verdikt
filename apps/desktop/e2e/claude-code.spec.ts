@@ -18,7 +18,7 @@ import { heading } from "./new-task-screen.js";
 const APP_URL = "verdikt-app://app/";
 const PATH_WITHOUT_CLAUDE = "/usr/bin:/bin:/usr/sbin:/sbin";
 const MISSING_REASON =
-  "Needs Claude Code, which is not installed on this device.";
+  "Needs a coding agent, and none is installed on this device.";
 const INSTALL_COMMAND = "curl -fsSL https://claude.ai/install.sh | bash";
 const FIND_DEADLINE_MS = 2000;
 const FIND_MARGIN_MS = 500;
@@ -61,10 +61,10 @@ function runningCommands(): string {
 
 async function findCall(page: Page): Promise<HostCall | undefined> {
   const calls = await hostCalls(page);
-  return calls.find((call) => call.procedure === "claudeCode.find");
+  return calls.find((call) => call.procedure === "agentProvider.find");
 }
 
-test("without Claude Code, New task is greyed out with its reason, New task's screen says it in place of its form, and the Agents page says it is not found", async () => {
+test("without Claude Code, New task is greyed out with its reason, New task's screen says it in place of its form, and the Agents page says how to install one", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -77,37 +77,44 @@ test("without Claude Code, New task is greyed out with its reason, New task's sc
       ).toBeVisible();
       await expect(heading(page)).toHaveCount(0);
       await expectGreyedOutWithTheReason(page, newTaskButton(page));
-      const notice = page.getByText("Claude Code not found");
+      const notice = page.getByText("No coding agent found");
       await expect(notice).toBeVisible();
       await expect(
-        page.getByRole("link", { name: "Install it" }),
+        page.getByRole("link", { name: "Install one" }),
       ).toBeVisible();
       await scanBothThemes(page);
 
       await page.goto(`${APP_URL}settings/agents`);
-      await expect(page.getByText("Not found on this device")).toBeVisible();
+      await expect(page.getByText("No coding agent found")).toBeVisible();
+      const others = page.getByRole("region", { name: "Add an agent" });
+      await expect(others.getByText(INSTALL_COMMAND)).toBeVisible();
       await expect(
-        page.getByRole("link", { name: "Check again" }),
-      ).toBeVisible();
+        others.getByRole("button", {
+          name: /^Copy the install command of /u,
+        }),
+      ).toHaveCount(3);
+      await expect(
+        page.getByRole("button", { name: "Check again" }),
+      ).toHaveCount(1);
       await scanBothThemes(page);
     },
     { env: { PATH: PATH_WITHOUT_CLAUDE } },
   );
 });
 
-test("Install it opens First launch, whose Check again finds a claude put in the PATH, and ⌘↵ goes back into the app", async () => {
+test("Install one opens First launch, whose Check again finds a claude put in the PATH, and ⌘↵ goes back into the app", async () => {
   const directory = test.info().outputPath("claude");
   const bin = join(directory, "fake-claude-bin");
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
       const page = await app.firstWindow();
-      await page.getByRole("link", { name: "Install it" }).click();
+      await page.getByRole("link", { name: "Install one" }).click();
 
       await expect(
         page.getByRole("heading", { level: 1, name: "Welcome to Verdikt" }),
       ).toBeVisible();
-      await expect(lookupStatus(page)).toHaveText(
+      await expect(lookupStatus(page).first()).toHaveText(
         "Claude Code is not installed",
       );
       await expect(page.getByText(INSTALL_COMMAND)).toBeVisible();
@@ -119,7 +126,11 @@ test("Install it opens First launch, whose Check again finds a claude put in the
       ).toBeVisible();
       await scanBothThemes(page);
 
-      await page.getByRole("button", { name: "Copy install command" }).click();
+      await page
+        .getByRole("button", {
+          name: "Copy the install command of Claude Code",
+        })
+        .click();
       await expect(
         page
           .getByRole("region", { name: "Notifications" })
@@ -133,7 +144,7 @@ test("Install it opens First launch, whose Check again finds a claude put in the
       installFakeClaude(directory, join(directory, "state.jsonl"));
       await page.getByRole("button", { name: "Check again" }).click();
 
-      await expect(lookupStatus(page)).toHaveText(
+      await expect(lookupStatus(page).first()).toHaveText(
         `Claude Code ${FAKE_CLAUDE_VERSION}`,
       );
       await expect(page.getByText(join(bin, "claude"))).toBeVisible();
@@ -146,21 +157,23 @@ test("Install it opens First launch, whose Check again finds a claude put in the
 
       await expect(heading(page)).toBeVisible();
       await expect(newTaskLink(page)).toBeVisible();
-      await expect(page.getByText("Claude Code not found")).toHaveCount(0);
+      await expect(page.getByText("No coding agent found")).toHaveCount(0);
     },
     { env: { PATH: `${bin}:${PATH_WITHOUT_CLAUDE}` } },
   );
 });
 
-test("First launch says it is looking for Claude Code for as long as the search has not answered", async () => {
+test("First launch says it is looking for the agents for as long as the search has not answered", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
-    const page = await watchHostCalls(app, { hold: ["claudeCode.find"] });
+    const page = await watchHostCalls(app, { hold: ["agentProvider.find"] });
     await expect(heading(page)).toBeVisible();
     await expect(newTaskLink(page)).toBeVisible();
 
     await page.goto(`${APP_URL}first-launch`);
 
-    await expect(lookupStatus(page)).toHaveText("Looking for Claude Code…");
+    await expect(lookupStatus(page)).toHaveText(
+      "Looking for your coding agents…",
+    );
     await expect(
       page.getByText("In your PATH and the usual install folders"),
     ).toBeVisible();
@@ -171,7 +184,9 @@ test("First launch says it is looking for Claude Code for as long as the search 
       page.getByRole("button", { name: "Continue without agents" }),
     ).toBeDisabled();
     await scanBothThemes(page);
-    await expect(lookupStatus(page)).toHaveText("Looking for Claude Code…");
+    await expect(lookupStatus(page)).toHaveText(
+      "Looking for your coding agents…",
+    );
   });
 });
 
@@ -190,14 +205,14 @@ test("with Claude Code, the Agents page gives its version and path, and nothing 
         page.getByText(`${FAKE_CLAUDE_VERSION} · ${join(bin, "claude")}`),
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: "Check again" }),
+        page.getByRole("button", { name: "Check again" }).first(),
       ).toBeEnabled();
       await scanBothThemes(page);
 
       await page.goto(APP_URL);
       await expect(heading(page)).toBeVisible();
       await expect(newTaskLink(page)).toBeVisible();
-      await expect(page.getByText("Claude Code not found")).toHaveCount(0);
+      await expect(page.getByText("No coding agent found")).toHaveCount(0);
     },
     { env: fakeClaudeEnv(bin, "echo") },
   );

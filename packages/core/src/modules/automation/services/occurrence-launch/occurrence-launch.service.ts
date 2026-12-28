@@ -277,8 +277,10 @@ export class OccurrenceLaunchService {
         labels: [],
         withoutTools: [],
         askToolsOf: [],
+        stepsAgent: ask.stepsAgent ?? null,
         session: {
           id: randomUUID(),
+          agent: null,
           model: choice.model,
           effort: choice.effort,
           permissionMode: choice.permissionMode,

@@ -1,9 +1,9 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
-export const personalSpaceIdSchema = z.literal("personal");
+import { agentIdSchema } from "./preference.contract.js";
 
-export const agentProviderSchema = z.enum(["claude"]);
+export const personalSpaceIdSchema = z.literal("personal");
 
 export const accountSpaceIdSchema = z.union([personalSpaceIdSchema, z.uuid()]);
 
@@ -11,7 +11,7 @@ export const agentAccountIdSchema = z.string().min(1);
 
 export const agentAccountSchema = z.strictObject({
   id: agentAccountIdSchema,
-  provider: agentProviderSchema,
+  provider: agentIdSchema,
   own: z.boolean(),
   email: z.string().nullable(),
   plan: z.string().nullable(),
@@ -21,7 +21,7 @@ export const agentAccountSchema = z.strictObject({
 
 export const spaceAccountSchema = z.strictObject({
   spaceId: accountSpaceIdSchema,
-  provider: agentProviderSchema,
+  provider: agentIdSchema,
   accountId: agentAccountIdSchema.nullable(),
 });
 
@@ -38,9 +38,14 @@ export const sessionAccountSchema = z.strictObject({
     .nullable(),
 });
 
+export const addingAccountSchema = z.strictObject({
+  accountId: agentAccountIdSchema,
+  provider: agentIdSchema,
+});
+
 export const agentAccountOverviewSchema = z.strictObject({
   accounts: z.array(agentAccountSchema),
-  adding: z.array(agentAccountIdSchema),
+  adding: z.array(addingAccountSchema),
   spaces: z.array(spaceAccountSchema),
   sessions: z.array(sessionAccountSchema),
 });
@@ -55,7 +60,7 @@ export const watchAgentAccountsInputSchema = z.strictObject({
 });
 
 export const addAgentAccountInputSchema = z.strictObject({
-  provider: agentProviderSchema,
+  provider: agentIdSchema,
 });
 
 export const addedAgentAccountSchema = z.strictObject({
@@ -77,6 +82,7 @@ export const accountSignInChangeSchema = z.discriminatedUnion("kind", [
     kind: z.literal("link"),
     url: z.string(),
     manualUrl: z.string().nullable(),
+    opened: z.boolean(),
   }),
   z.strictObject({
     kind: z.literal("signed-in"),
@@ -153,8 +159,8 @@ export const agentAccountContract = {
     .output(agentAccountDoneSchema),
 };
 
-export type AgentProvider = z.infer<typeof agentProviderSchema>;
 export type AgentAccount = z.infer<typeof agentAccountSchema>;
+export type AddingAccount = z.infer<typeof addingAccountSchema>;
 export type SpaceAccount = z.infer<typeof spaceAccountSchema>;
 export type SessionAccount = z.infer<typeof sessionAccountSchema>;
 export type AgentAccountOverview = z.infer<typeof agentAccountOverviewSchema>;

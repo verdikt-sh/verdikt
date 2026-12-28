@@ -20,6 +20,8 @@ export const reportedFrictionSchema = z.object({
   }),
   model: z.string().max(200).nullable(),
   claudeCodeVersion: z.string().min(1).max(100).nullable(),
+  agent: z.string().min(1).max(100).nullable().optional(),
+  agentVersion: z.string().min(1).max(100).nullable().optional(),
 });
 
 export const frictionsReportInputSchema = z.object({

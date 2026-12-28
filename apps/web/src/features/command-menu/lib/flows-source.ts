@@ -51,7 +51,7 @@ export function flowsSource({
   flows,
   rowContext,
 }: MenuContext): Source<FlowLaunch> {
-  const blocked = rowContext.agentLaunchBlock !== null;
+  const blocked = rowContext.agentLaunchBlocks.any !== null;
   return fixedSource({
     heading: "Flows",
     rows: launchesOf(flows),

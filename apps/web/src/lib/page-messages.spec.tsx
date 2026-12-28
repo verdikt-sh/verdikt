@@ -10,7 +10,7 @@ it.each(codes)("gives the page code %s a text", (code) => {
 
 it("says a prompt is too long and where the limit is", () => {
   expect(PAGE_MESSAGES["PROMPT.TOO_LONG"]).toEqual({
-    text: "This prompt is too long to start Claude Code with.",
+    text: "This prompt is too long to start an agent with.",
     detail: "Keep it under {limit} characters, or put the rest in a file.",
   });
 });

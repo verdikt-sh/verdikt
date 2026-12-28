@@ -12,6 +12,7 @@ export interface AutomationCopyTable extends SyncedTable {
   repo_remote: string | null;
   launch_text: string | null;
   inputs: string;
+  agent: string | null;
   cron: string;
   enabled: boolean;
   device_id: string;
@@ -27,6 +28,7 @@ export const AUTOMATION_COPY_COLUMNS = {
   repo_remote: { kind: "text", nullable: true, optional: true },
   launch_text: { kind: "text", nullable: true, optional: true },
   inputs: { kind: "text", nullable: false, optional: false },
+  agent: { kind: "text", nullable: true, optional: true },
   cron: { kind: "text", nullable: false, optional: false },
   enabled: { kind: "boolean", nullable: false, optional: false },
   device_id: { kind: "text", nullable: false, optional: false },

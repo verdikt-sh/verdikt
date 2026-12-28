@@ -1,5 +1,6 @@
 import { type DynamicModule, Module } from "@nestjs/common";
 import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-account.module";
+import { CoreAgentProviderModule } from "@repo/core/modules/agent-provider/agent-provider.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { ProcessService } from "@repo/core/modules/process/process.service";
@@ -58,6 +59,7 @@ export class CoreTerminalModule {
       module: CoreTerminalModule,
       imports: [
         CoreAgentAccountModule,
+        CoreAgentProviderModule,
         CoreFlowModule,
         CoreScriptModule,
         CoreSessionModule,

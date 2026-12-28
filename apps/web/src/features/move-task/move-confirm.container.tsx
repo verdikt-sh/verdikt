@@ -4,14 +4,15 @@ import { useNavigate } from "@tanstack/react-router";
 import { CircleUser } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
 
-import { useAgentAccounts } from "~/api/agent-account.queries";
+import { useAccountsOfAgent } from "~/api/agent-account.queries";
+import { useAgentNames } from "~/api/agent.queries";
 import { useCheckServer } from "~/api/server.mutations";
 import { useServer } from "~/api/server.queries";
 import {
   useMoveTaskToOrganisation,
   useMoveTaskToPersonal,
 } from "~/api/task.mutations";
-import { useMembersCommented } from "~/api/task.queries";
+import { useMembersCommented, useTaskList } from "~/api/task.queries";
 import type { DialogPoint } from "~/components/dialog-points";
 import { connectionOf } from "~/hooks/use-current-connection";
 import { useShowSpace } from "~/hooks/use-current-organisation";
@@ -59,6 +60,8 @@ const MOVED_TO_PERSONAL = {
   paused: "TASK.MOVED_WHILE_PAUSED",
 } as const satisfies Record<SharingHold, string>;
 
+type AccountMove = { from: Space; to: Space; name: string };
+
 export function MoveConfirmContainer() {
   const move = useMove();
   const request = useMoveRequest();
@@ -67,12 +70,12 @@ export function MoveConfirmContainer() {
   const membersCommented = useMembersCommented(
     request?.target.orgId === null ? request.taskId : null,
   );
-  const { overview } = useAgentAccounts();
+  const accountPointsOf = useAccountPoints(request?.taskId ?? null);
   if (request === null) {
     return null;
   }
   const { taskId, target, opener } = request;
-  const accountPoint = accountPointOf(overview, {
+  const accountPoints = accountPointsOf({
     from: target.orgId === null ? target.from.orgId : null,
     to: target.orgId,
     name: target.orgId === null ? PERSONAL_NAME : target.name,
@@ -84,7 +87,7 @@ export function MoveConfirmContainer() {
         organisation={target.from.name}
         connection={connection}
         membersCommented={membersCommented}
-        accountPoint={accountPoint}
+        accountPoints={accountPoints}
         opener={opener}
         onClose={close}
         onConfirm={() => {
@@ -98,7 +101,7 @@ export function MoveConfirmContainer() {
       key={`${taskId} ${target.orgId}`}
       organisation={target.name}
       copiesConversations={connection?.copiesConversations ?? null}
-      accountPoint={accountPoint}
+      accountPoints={accountPoints}
       opener={opener}
       onClose={close}
       onConfirm={() => {
@@ -108,25 +111,40 @@ export function MoveConfirmContainer() {
   );
 }
 
-function accountPointOf(
-  overview: AgentAccountOverview | null,
-  { from, to, name }: { from: Space; to: Space; name: string },
+function useAccountPoints(
+  taskId: string | null,
+): (move: AccountMove) => DialogPoint[] {
+  const { data } = useTaskList();
+  const accountsOf = useAccountsOfAgent();
+  const nameOf = useAgentNames();
+  const sessions = data?.tasks.find(({ id }) => id === taskId)?.sessions ?? [];
+  const agents = [...new Set(sessions.map(({ agent }) => agent))];
+  return (move) =>
+    agents.flatMap((agent) => {
+      const overview = accountsOf(agent);
+      const point = hasSeveralAccounts(overview)
+        ? pointOf({ overview, agent: nameOf(agent) }, move)
+        : null;
+      return point === null ? [] : [point];
+    });
+}
+
+function pointOf(
+  { overview, agent }: { overview: AgentAccountOverview; agent: string },
+  { from, to, name }: AccountMove,
 ): DialogPoint | null {
-  if (!hasSeveralAccounts(overview)) {
-    return null;
-  }
   const next = accountOfSpace(overview, to);
   if (next === null) {
     return {
       icon: CircleUser,
-      text: `At the next start, Verdikt asks which account ${name} uses. The conversations come along.`,
+      text: `At the next start, Verdikt asks which ${agent} account ${name} uses. The conversations come along.`,
     };
   }
   return next.id === accountOfSpace(overview, from)?.id
     ? null
     : {
         icon: CircleUser,
-        text: `From their next start, its sessions use ${accountName(next)}, the account of ${name}. Their conversations come along.`,
+        text: `From their next start, its ${agent} sessions use ${accountName(next)}, the account of ${name}. Their conversations come along.`,
       };
 }
 

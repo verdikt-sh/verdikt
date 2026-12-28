@@ -27,7 +27,7 @@ function NoTool() {
           title="No tool yet"
         >
           A tool is one script your agents, your flows and you can run. Say what
-          it should do and Claude writes it.
+          it should do and an agent writes it.
         </Empty>
         <Link to="/flows/tools/new" className={buttonVariants({ size: "sm" })}>
           <Plus aria-hidden="true" data-icon="inline-start" />

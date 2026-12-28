@@ -21,6 +21,10 @@ export class FlowScriptUnreadableException extends ExceptionBase {
   public override readonly isMetadataPublic = true;
 }
 
+export class FlowAgentsMissingException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_START_AGENT_MISSING;
+}
+
 export class FlowCommandsMissingException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_START_MISSING;
 }

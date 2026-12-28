@@ -3,13 +3,13 @@ import { modelRowOf, type StartModels } from "@repo/sdk/start-choice";
 
 const SHOWN_AT_MOST = 12;
 
-export function modelGone(model: string): string {
-  return `The model you use, "${model}", is no longer offered: the agent may refuse it. See: verdikt agent models`;
+export function modelGone(model: string, list: string): string {
+  return `The model you use, "${model}", is no longer offered: the agent may refuse it. See: ${list}`;
 }
 
 export function unknownModel(
   model: string,
-  { models }: Pick<StartModels, "models">,
+  { models, list }: Pick<StartModels, "models"> & { list: string },
 ): string | null {
   const names = models
     .filter(({ disabled }) => !disabled)
@@ -24,6 +24,6 @@ export function unknownModel(
     near === null
       ? `It knows: ${names.slice(0, SHOWN_AT_MOST).join(", ")}.`
       : `Did you mean "${near}"?`,
-    "It is kept as you wrote it: the agent may refuse it. See: verdikt agent models",
+    `It is kept as you wrote it: the agent may refuse it. See: ${list}`,
   ].join(" ");
 }

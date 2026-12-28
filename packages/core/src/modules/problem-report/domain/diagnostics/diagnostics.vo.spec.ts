@@ -25,7 +25,10 @@ const FIELDS: DiagnosticsFields = {
     channel: "beta",
     os: "macOS 15.1",
     machine: "Apple M1, 8 cores, 16 GB",
-    claudeCode: "2.4.1",
+    agents: [
+      { label: "Claude Code", version: "2.4.1" },
+      { label: "Codex", version: "not found" },
+    ],
     server: "0.2.0",
   },
   screen: "/tasks/$taskId",
@@ -53,6 +56,7 @@ Versions:
   Operating system: macOS 15.1
   Machine: Apple M1, 8 cores, 16 GB
   Claude Code: 2.4.1
+  Codex: not found
   Server: 0.2.0
 
 Screen:

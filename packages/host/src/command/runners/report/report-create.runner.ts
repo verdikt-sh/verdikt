@@ -17,7 +17,7 @@ interface WrittenReport {
   readonly report: Report;
   readonly draft: Pick<
     OutputAt<"problemReport.draft">,
-    "title" | "type" | "sections" | "hidden"
+    "title" | "type" | "writer" | "sections" | "hidden"
   >;
 }
 
@@ -88,7 +88,7 @@ export class ReportCreateRunner implements CommandRunner<"report create"> {
         at.actor.kind === "person" &&
         !options["as-is"] &&
         !shared.yes &&
-        reportWriter === "claude",
+        reportWriter === "agent",
     });
     const { report } = written;
     if (inBrowser) {
@@ -159,11 +159,17 @@ export class ReportCreateRunner implements CommandRunner<"report create"> {
     });
     const type = isFeature ? "Feature" : draft.type;
     const asked = { title: title ?? draft.title, type };
-    if (!rewritten) {
+    const writer = rewritten ? await this.writer(at) : null;
+    if (writer === null) {
       return this.reported(draft, asked);
     }
-    at.say("Claude writes it from your words. --as-is keeps them as they are.");
-    const written = await this.rewritten(at, this.reported(draft, asked));
+    at.say(
+      `${writer} writes it from your words. --as-is keeps them as they are.`,
+    );
+    const written = await this.rewritten(at, {
+      ...this.reported(draft, asked),
+      writer,
+    });
     return written === null
       ? this.reported(draft, asked)
       : this.reported(
@@ -175,6 +181,15 @@ export class ReportCreateRunner implements CommandRunner<"report create"> {
         );
   }
 
+  private async writer({ host }: RunnerPlace): Promise<string | null> {
+    const { agent } = await host.problemReport.writer();
+    if (agent === null) {
+      return null;
+    }
+    const { agents } = await host.agentProvider.list();
+    return agents.find(({ id }) => id === agent)?.shortLabel ?? agent;
+  }
+
   private reported(
     draft: WrittenReport["draft"],
     { title, type }: Pick<Report, "title" | "type">,
@@ -184,6 +199,7 @@ export class ReportCreateRunner implements CommandRunner<"report create"> {
       report: {
         title,
         type,
+        writer: draft.writer,
         sections: draft.sections.map(({ kind, text }) => ({ kind, text })),
       },
     };
@@ -191,7 +207,7 @@ export class ReportCreateRunner implements CommandRunner<"report create"> {
 
   private async rewritten(
     at: RunnerPlace,
-    { report }: WrittenReport,
+    { report, writer }: WrittenReport & { writer: string },
   ): Promise<WrittenReport["draft"] | null> {
     const { signal } = at;
     const writing = await at.host.problemReport.watchWriting(
@@ -217,7 +233,7 @@ export class ReportCreateRunner implements CommandRunner<"report create"> {
       }
       return { ...draft, hidden };
     }
-    at.say("Claude could not write it: these are your own words.");
+    at.say(`${writer} could not write it: these are your own words.`);
     return null;
   }
 }

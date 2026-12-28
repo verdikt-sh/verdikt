@@ -1,4 +1,5 @@
 import type { Session, TaskCost, TaskRun, TaskRunStep } from "@repo/sdk";
+import type * as ReactQuery from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -19,6 +20,7 @@ import type * as Tooltip from "~/components/ui/tooltip";
 import type * as Component from "~/features/task-view/components/session-list";
 import type * as SessionStatuses from "~/hooks/use-session-statuses";
 
+let query: typeof ReactQuery;
 let SessionList: typeof Component.SessionList;
 let TooltipProvider: typeof Tooltip.TooltipProvider;
 let hooks: typeof SessionStatuses;
@@ -27,6 +29,7 @@ beforeEach(async () => {
   vi.resetModules();
   ({ SessionList } =
     await import("~/features/task-view/components/session-list"));
+  query = await import("@tanstack/react-query");
   ({ TooltipProvider } = await import("~/components/ui/tooltip"));
   hooks = await import("~/hooks/use-session-statuses");
 });
@@ -56,6 +59,7 @@ function session(
     markedUnread: false,
     state: "on",
     conversationMissing: false,
+    agent: "claude",
     ...more,
   };
 }
@@ -108,7 +112,11 @@ async function showList({
     routeTree: rootRoute,
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
-  render(<RouterProvider router={router} />);
+  render(
+    <query.QueryClientProvider client={new query.QueryClient()}>
+      <RouterProvider router={router} />
+    </query.QueryClientProvider>,
+  );
   return screen.findByRole("region", { name: "Sessions" });
 }
 
@@ -285,8 +293,18 @@ it("shows the status the stream gives a session over the listed one", async () =
 
   act(() => {
     replace([
-      { sessionId: TESTS.id, status: "working", markedUnread: false },
-      { sessionId: REVIEW.id, status: "idle", markedUnread: false },
+      {
+        sessionId: TESTS.id,
+        status: "working",
+        markedUnread: false,
+        silent: false,
+      },
+      {
+        sessionId: REVIEW.id,
+        status: "idle",
+        markedUnread: false,
+        silent: false,
+      },
     ]);
   });
 

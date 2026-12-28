@@ -3,10 +3,9 @@ import {
   AGENT_ACCOUNT_DB,
   type AgentAccountDb,
 } from "@repo/core/modules/agent-account/database/agent-account.tables";
-import {
-  CLAUDE_PROVIDER,
-  PERSONAL_SPACE_ID,
-} from "@repo/core/modules/agent-account/domain/agent-account.catalog";
+import { PERSONAL_SPACE_ID } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
+import type { AgentName } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
+import type { ListedAccount } from "@repo/core/modules/agent-account/domain/agent-account.types";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 
 export interface TaskSpaces {
@@ -65,26 +64,38 @@ export class SpaceAccountsService {
     ];
   }
 
-  public async chosen(): Promise<Map<string, string | null>> {
+  public async chosenByAgent(): Promise<
+    Map<AgentName, Map<string, string | null>>
+  > {
     const rows = await this.db
       .selectFrom("space_account")
-      .select(["space_id", "account_id"])
-      .where("provider", "=", CLAUDE_PROVIDER)
+      .select(["space_id", "provider", "account_id"])
       .execute();
-    return new Map(rows.map((row) => [row.space_id, row.account_id]));
+    const chosen = new Map<AgentName, Map<string, string | null>>();
+    for (const { space_id, provider, account_id } of rows) {
+      const spaces = chosen.get(provider) ?? new Map<string, string | null>();
+      chosen.set(provider, spaces.set(space_id, account_id));
+    }
+    return chosen;
+  }
+
+  public async chosen(
+    provider: AgentName,
+  ): Promise<Map<string, string | null>> {
+    return (await this.chosenByAgent()).get(provider) ?? new Map();
   }
 
   public async choose(
     spaceIds: readonly string[],
-    accountId: string,
+    { id, provider }: Pick<ListedAccount, "id" | "provider">,
   ): Promise<void> {
     await this.db
       .insertInto("space_account")
       .values(
         spaceIds.map((spaceId) => ({
           space_id: spaceId,
-          provider: CLAUDE_PROVIDER,
-          account_id: accountId,
+          provider,
+          account_id: id,
         })),
       )
       .onConflict((conflict) =>
@@ -105,9 +116,14 @@ export class SpaceAccountsService {
 
   public async forgetLeft(): Promise<string[]> {
     const known = await this.known();
-    const left = [...(await this.chosen()).keys()].filter(
-      (spaceId) => !known.includes(spaceId),
-    );
+    const rows = await this.db
+      .selectFrom("space_account")
+      .select("space_id")
+      .distinct()
+      .execute();
+    const left = rows
+      .map((row) => row.space_id)
+      .filter((spaceId) => !known.includes(spaceId));
     if (left.length > 0) {
       await this.db
         .deleteFrom("space_account")

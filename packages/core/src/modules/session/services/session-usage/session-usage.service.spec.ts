@@ -1,8 +1,10 @@
 import type { EventBus } from "@nestjs/cqrs";
+import type { AgentEvent } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { InMemoryTranscriptAdapter } from "@repo/core/modules/session/adapters/transcript/in-memory-transcript.adapter";
 import { SessionTokensReachedEvent } from "@repo/core/modules/session/domain/session/session-tokens-reached.event";
 import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
+import { CLAUDE_CONVERSATION } from "@repo/core/test-utils/agent-testing";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -50,9 +52,32 @@ describe("SessionUsageService", () => {
     );
   });
 
-  function heard(event = "PostToolUse"): Promise<void> {
-    return usage.heard(SESSION, { event, file: FILE, taskId: TASK });
+  function heard(
+    event: AgentEvent = "tool-ended",
+    goesOn = false,
+  ): Promise<void> {
+    return usage.heard(SESSION, {
+      event,
+      file: FILE,
+      taskId: TASK,
+      conversation: CLAUDE_CONVERSATION,
+      goesOn,
+    });
   }
+
+  it("leaves out what a conversation spent before the session went on from it", async () => {
+    usage.limit(SESSION, 1000);
+    transcript.append(FILE, assistant("msg_1", { input: 900, output: 900 }));
+    await heard("session-started", true);
+    transcript.append(FILE, assistant("msg_1", { input: 900, output: 900 }));
+    transcript.append(FILE, assistant("msg_2", { input: 300, output: 300 }));
+    await heard("tool-ended", true);
+    expect(published).toEqual([]);
+
+    transcript.append(FILE, assistant("msg_3", { input: 300, output: 300 }));
+    await heard("tool-ended", true);
+    expect(published).toHaveLength(1);
+  });
 
   it("says once that a session reached its token limit, counting the input and output of each message once", async () => {
     usage.limit(SESSION, 1000);
@@ -65,7 +90,7 @@ describe("SessionUsageService", () => {
     expect(published).toEqual([]);
 
     transcript.append(FILE, assistant("msg_2", { input: 250, output: 250 }));
-    await heard("Stop");
+    await heard("reply-ended");
     transcript.append(FILE, assistant("msg_3", { input: 500, output: 500 }));
     await heard();
 
@@ -93,9 +118,9 @@ describe("SessionUsageService", () => {
     usage.limit(SESSION, 100);
     transcript.append(FILE, assistant("msg_1", { input: 100, output: 100 }));
 
-    await heard("UserPromptSubmit");
+    await heard("prompt-submitted");
     expect(published).toEqual([]);
-    await heard("Stop");
+    await heard("reply-ended");
 
     expect(published).toHaveLength(1);
   });

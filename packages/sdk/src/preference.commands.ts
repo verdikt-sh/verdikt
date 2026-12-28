@@ -1,3 +1,4 @@
+import { AGENT_OPTION } from "./agent-provider.commands.js";
 import type { CommandsOf } from "./command-card.js";
 import type { preferenceContract } from "./preference.contract.js";
 
@@ -21,6 +22,7 @@ export const preferenceCommands = {
       "mute notifications",
       "stop notifications",
     ],
+    options: { agent: AGENT_OPTION },
     effect: "act",
     asksWhen: ["wider-rights", "new-audience"],
     question: "change the setting",

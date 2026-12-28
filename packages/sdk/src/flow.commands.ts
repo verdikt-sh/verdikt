@@ -288,7 +288,7 @@ export const flowCommands = {
   },
   workflowPhases: {
     command: "step phases <step>",
-    help: "List the phases of a step that plays a workflow of Claude Code",
+    help: "List the phases of a step that plays a workflow",
     options: STEP_ROUND_OPTION,
     takes: ["task", "run"],
     effect: "read",

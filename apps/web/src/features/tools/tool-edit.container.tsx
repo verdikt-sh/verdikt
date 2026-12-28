@@ -12,6 +12,7 @@ import { NoSuchTool } from "~/features/tools/components/no-such-tool";
 import { ToolBeingEdited } from "~/features/tools/components/tool-being-edited";
 import { ToolsBreadcrumb } from "~/features/tools/components/tools-breadcrumb";
 import { useArchiveToolConversation } from "~/hooks/use-archive-tool-conversation";
+import { useConversationAgentName } from "~/hooks/use-conversation-agent-name";
 import { openSessionAgain } from "~/hooks/use-session-statuses";
 import {
   NEW_CONVERSATION,
@@ -19,10 +20,9 @@ import {
 } from "~/hooks/use-shown-flow-conversation";
 import { useShownToolConversation } from "~/hooks/use-shown-tool-conversation";
 import { useToolOnScreen } from "~/hooks/use-tool-on-screen";
+import { useWritingAgent } from "~/hooks/use-writing-agent";
 import { askWake } from "~/lib/session-wake";
 import { isInToolSearch, type ListedTool, toolSearchIn } from "~/lib/tool-ref";
-
-const EDIT_WITH_CLAUDE = "Edit with Claude";
 
 function EditActions({
   listed,
@@ -33,9 +33,10 @@ function EditActions({
 }) {
   const conversationId = useShownConversationId();
   const archive = useArchiveToolConversation();
+  const { none } = useWritingAgent();
   return (
     <HeaderPortal slot="actions">
-      {conversationId !== null && listed !== null && (
+      {conversationId !== null && listed !== null && !none && (
         <Link
           to="/flows/tools/edit/$"
           params={{ _splat: listed.tool.name }}
@@ -140,6 +141,8 @@ export function ToolEditContainer({
   const { name, address, listed, loading, failed } = useToolOnScreen();
   const conversationId = useShownConversationId();
   const conversation = useShownToolConversation();
+  const agentName = useConversationAgentName(conversation);
+  const editWithAgent = agentName === null ? "Edit" : `Edit with ${agentName}`;
 
   const beside = (left: ReactNode): ReactNode => (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col @2xl:flex-row">
@@ -169,14 +172,14 @@ export function ToolEditContainer({
 
   return (
     <main
-      aria-label={EDIT_WITH_CLAUDE}
+      aria-label={editWithAgent}
       className="@container flex h-full min-h-0 min-w-0 flex-1 bg-background"
     >
       <HeaderPortal slot="title">
         {listed === null ? (
           <ToolsBreadcrumb here={name} />
         ) : (
-          <ToolsBreadcrumb through={listed} here={EDIT_WITH_CLAUDE} />
+          <ToolsBreadcrumb through={listed} here={editWithAgent} />
         )}
       </HeaderPortal>
       <EditActions listed={listed} conversation={conversation} />

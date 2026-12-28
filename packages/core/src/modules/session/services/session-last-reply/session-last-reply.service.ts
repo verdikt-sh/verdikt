@@ -1,9 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
 
 import { Inject, Injectable } from "@nestjs/common";
+import type { AgentConversation } from "@repo/core/modules/agent-provider/agent-provider.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { transcriptMessageOf } from "@repo/core/modules/session/adapters/transcript/transcript-message.mapper";
 import {
   TRANSCRIPT_PORT,
   type TranscriptLine,
@@ -19,6 +19,7 @@ const LINES_PER_READ = 1000;
 interface LastReply {
   file: string;
   text: string;
+  conversation: AgentConversation;
 }
 
 interface ReadUpTo {
@@ -65,7 +66,7 @@ export class SessionLastReplyService {
     const read = this.readOf(sessionId, reply.file);
     try {
       for (let waited = 0; ; waited += this.timings.everyMs) {
-        await this.readOn(read, reply.text);
+        await this.readOn(read, reply);
         if (read.answered !== false || this.replies.get(sessionId) !== reply) {
           return;
         }
@@ -95,7 +96,10 @@ export class SessionLastReplyService {
     return read;
   }
 
-  private async readOn(read: ReadUpTo, text: string): Promise<void> {
+  private async readOn(
+    read: ReadUpTo,
+    { text, conversation }: LastReply,
+  ): Promise<void> {
     let lines: readonly TranscriptLine[] = [];
     do {
       lines = await this.transcript.linesFrom({
@@ -104,7 +108,7 @@ export class SessionLastReplyService {
         maxLines: LINES_PER_READ,
       });
       for (const line of lines) {
-        const message = transcriptMessageOf(line.text);
+        const message = conversation.turnIn(line.text);
         if (message !== null) {
           const said = message.from === "assistant" ? message.text : null;
           read.answered = said !== null && text.endsWith(said.trim());

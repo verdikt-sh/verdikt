@@ -42,7 +42,7 @@ const NEW_SESSION_URL = /\/tasks\/[0-9a-f-]{36}\/new-session$/u;
 const SETTINGS_URL = /\/settings\/[a-z-]+$/u;
 const ON_NOTE = "Runs in the task's worktree, next to its other sessions.";
 const OFF_NOTE =
-  "This task is off. Launching turns it back on: launch, then Claude.";
+  "This task is off. Launching turns it back on: launch, then the agent.";
 
 const scratch: ScriptRepo[] = [];
 const leftovers: number[] = [];

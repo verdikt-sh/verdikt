@@ -48,7 +48,7 @@ it("says the terminal refused the window's size and how to try again", () => {
 });
 
 it("gives the reason agents are off the way the mockup does", () => {
-  expect(MESSAGES["CLAUDE_CODE.MISSING"]).toEqual({
+  expect(messageOf("AGENTS.MISSING", { agent: "Claude Code" })).toEqual({
     text: "Needs Claude Code, which is not installed on this device.",
   });
 });
@@ -58,7 +58,7 @@ it("says a session that is off or still running the way the mockup does", () => 
     text: "This session is off. Its conversation is kept.",
   });
   expect(MESSAGES["SESSION.ALREADY_RUNNING"].text).toBe(
-    "This session's Claude Code is still running.",
+    "This session's agent is still running.",
   );
 });
 
@@ -77,20 +77,23 @@ it("confirms the install command was copied", () => {
   });
 });
 
-it("says each state of the search for Claude Code the way the mockup does", () => {
-  expect(MESSAGES["CLAUDE_CODE.LOOKING"]).toEqual({
-    text: "Looking for Claude Code…",
+it("says each state of the search for the agents", () => {
+  expect(MESSAGES["AGENTS.LOOKING"]).toEqual({
+    text: "Looking for your coding agents…",
     detail: "In your PATH and the usual install folders",
   });
-  expect(MESSAGES["CLAUDE_CODE.NOT_INSTALLED"].text).toBe(
-    "Claude Code is not installed",
-  );
-  expect(MESSAGES["CLAUDE_CODE.NOT_FOUND"]).toEqual({
-    text: "Claude Code not found",
-    detail: "You can read and comment.",
-    action: "Install it",
+  expect(
+    messageOf("AGENTS.NOT_INSTALLED", { agent: "Codex", command: "codex" }),
+  ).toEqual({
+    text: "Codex is not installed",
+    detail: "Verdikt drives the real codex, with your own subscription.",
   });
-  expect(MESSAGES["CLAUDE_CODE.NOT_ON_THIS_MAC"].text).toBe(
+  expect(MESSAGES["AGENTS.NOT_FOUND"]).toEqual({
+    text: "No coding agent found",
+    detail: "You can read and comment.",
+    action: "Install one",
+  });
+  expect(MESSAGES["AGENTS.NOT_ON_THIS_DEVICE"].text).toBe(
     "Not found on this device",
   );
 });

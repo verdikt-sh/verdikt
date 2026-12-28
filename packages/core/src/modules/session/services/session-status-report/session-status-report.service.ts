@@ -23,7 +23,7 @@ import {
 const STATUS_REPORT_EVENT = "StatusReport";
 
 const BLOCKED_START_REQUEST =
-  "Claude Code waits for an answer in its terminal before it starts";
+  "The agent waits for an answer in its terminal before it starts";
 
 @Injectable()
 export class SessionStatusReportService {

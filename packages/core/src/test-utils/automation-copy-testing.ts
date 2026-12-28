@@ -21,6 +21,7 @@ const DRAFT: AutomationDraft = {
   flow: { level: "project", name: "report" },
   repo: { id: null, name: "platform", remote: null },
   launchText: null,
+  agent: null,
   inputs: { values: { client: "acme" }, secrets: ["token"] },
   cron: "0 8 * * *",
 };

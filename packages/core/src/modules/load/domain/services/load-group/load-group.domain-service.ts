@@ -16,6 +16,7 @@ export type LoadOwnerKind =
   | "terminal"
   | "open-in"
   | "claude-code"
+  | "agent"
   | "server"
   | "git"
   | "worktree-files"
@@ -31,7 +32,8 @@ export type LoadOwnerKind =
   | "mcp-server"
   | "variant-clone"
   | "lane-worktree"
-  | "claude-account";
+  | "claude-account"
+  | "agent-account";
 
 export interface LoadOwnedProcesses {
   owner: { kind: LoadOwnerKind; id: string };
@@ -94,12 +96,14 @@ const OWNER_RULE: Record<LoadOwnerKind, OwnerRule> = {
   terminal: "by-cwd",
   "open-in": "by-cwd",
   "claude-code": "app",
+  agent: "app",
   server: "app",
   git: "app",
   "account-name": "app",
   "problem-report": "app",
   load: "app",
   "claude-account": "app",
+  "agent-account": "app",
   "flow-step": "by-cwd",
   "flow-suggest": "app",
   "flow-refresh": "by-cwd",

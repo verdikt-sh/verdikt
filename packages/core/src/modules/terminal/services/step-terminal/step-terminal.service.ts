@@ -1,6 +1,8 @@
 import { Injectable, type OnModuleDestroy } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
+import { stepRefusalOf } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import { FlowRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-changed.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -29,16 +31,16 @@ const REASONS: ReadonlyMap<string, string> = new Map<string, string>([
     "Another session of this conversation is still open. Turn it off, then retry.",
   ],
   [
-    EXCEPTION_CODES.CLAUDE_CODE_MODEL_NOT_LISTED,
-    "The session of this step could not start: Claude Code no longer offers its model.",
+    EXCEPTION_CODES.AGENT_MODEL_NOT_LISTED,
+    "The session of this step could not start: {agent} no longer offers its model.",
   ],
   [
-    EXCEPTION_CODES.CLAUDE_CODE_MISSING,
-    "The session of this step could not start: Claude Code is not installed.",
+    EXCEPTION_CODES.AGENT_MISSING,
+    "The session of this step could not start: {agent} is not installed.",
   ],
   [
-    EXCEPTION_CODES.CODEX_MISSING,
-    "The session of this step could not start: Codex is not installed.",
+    EXCEPTION_CODES.AGENT_NOT_SET_UP,
+    "The session of this step could not start: this version of Verdikt does not have its agent.",
   ],
   [
     EXCEPTION_CODES.SESSION_SKILL_FILE_MISSING,
@@ -55,6 +57,19 @@ const TURNED_OFF: ReadonlySet<string> = new Set<string>([
   EXCEPTION_CODES.TASK_OFF,
   EXCEPTION_CODES.TERMINAL_GONE,
 ]);
+
+function reasonOf(error: unknown): string {
+  const refusal = stepRefusalOf(error);
+  if (refusal !== null) {
+    return refusal;
+  }
+  const agent =
+    error instanceof ExceptionBase ? error.metadata?.agent : undefined;
+  return (REASONS.get(codeOf(error)) ?? NOT_STARTED).replace(
+    "{agent}",
+    typeof agent === "string" ? agent : "its agent",
+  );
+}
 
 @EventsHandler(FlowRunChangedEvent)
 @Injectable()
@@ -161,7 +176,7 @@ export class StepTerminalService
       await this.flows.stepFailed({
         runId,
         seq,
-        reason: REASONS.get(codeOf(error)) ?? NOT_STARTED,
+        reason: reasonOf(error),
         err: error,
       });
     }

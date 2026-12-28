@@ -2,8 +2,7 @@ import { dirname, join } from "node:path";
 
 import { Module } from "@nestjs/common";
 import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-account.module";
-import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
-import { CoreCodexModule } from "@repo/core/modules/codex/codex.module";
+import { CoreAgentProviderModule } from "@repo/core/modules/agent-provider/agent-provider.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { FAKE_AGENT_PLUGIN_FOLDER } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.constants";
@@ -57,13 +56,11 @@ import { SESSION_SCREEN_REPOSITORY } from "@repo/core/modules/session/database/s
 import { SESSION_DB } from "@repo/core/modules/session/database/session.tables";
 import { SessionRepository } from "@repo/core/modules/session/database/session/session.repository";
 import { SESSION_REPOSITORY } from "@repo/core/modules/session/database/session/session.repository.port";
-import { CodexStartDomainService } from "@repo/core/modules/session/domain/services/codex-start/codex-start.domain-service";
 import { ConversationChainDomainService } from "@repo/core/modules/session/domain/services/conversation-chain/conversation-chain.domain-service";
 import { ConversationFileDomainService } from "@repo/core/modules/session/domain/services/conversation-file/conversation-file.domain-service";
 import { ConversationHoldDomainService } from "@repo/core/modules/session/domain/services/conversation-hold/conversation-hold.domain-service";
 import { ConversationScreenDomainService } from "@repo/core/modules/session/domain/services/conversation-screen/conversation-screen.domain-service";
 import { FrictionSentenceDomainService } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
-import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
 import { SessionEventPayloadDomainService } from "@repo/core/modules/session/domain/services/session-event-payload/session-event-payload.domain-service";
 import { SessionPermissionDomainService } from "@repo/core/modules/session/domain/services/session-permission/session-permission.domain-service";
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
@@ -82,6 +79,7 @@ import {
 } from "@repo/core/modules/session/services/conversation-queue/conversation-queue.config";
 import { ConversationQueueService } from "@repo/core/modules/session/services/conversation-queue/conversation-queue.service";
 import { EarlierConversationService } from "@repo/core/modules/session/services/earlier-conversation/earlier-conversation.service";
+import { EarlierStepService } from "@repo/core/modules/session/services/earlier-step/earlier-step.service";
 import { SessionAgentService } from "@repo/core/modules/session/services/session-agent/session-agent.service";
 import { SessionCommandChannelService } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
 import { SessionConversationBringBackService } from "@repo/core/modules/session/services/session-conversation-bring-back/session-conversation-bring-back.service";
@@ -95,6 +93,7 @@ import { SessionEventLogService } from "@repo/core/modules/session/services/sess
 import { SessionFrictionService } from "@repo/core/modules/session/services/session-friction/session-friction.service";
 import { SessionGestureService } from "@repo/core/modules/session/services/session-gesture/session-gesture.service";
 import { SessionHookAnswersService } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
+import { SessionHookConversationService } from "@repo/core/modules/session/services/session-hook-conversation/session-hook-conversation.service";
 import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
 import {
   DEFAULT_LAST_REPLY_TIMINGS,
@@ -115,6 +114,8 @@ import {
 import { SessionReplyFinishService } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.service";
 import { SessionRightsService } from "@repo/core/modules/session/services/session-rights/session-rights.service";
 import { SessionScreenService } from "@repo/core/modules/session/services/session-screen/session-screen.service";
+import { SessionSkillCallService } from "@repo/core/modules/session/services/session-skill-call/session-skill-call.service";
+import { SessionSkillsService } from "@repo/core/modules/session/services/session-skills/session-skills.service";
 import {
   DEFAULT_STATUS_REPORT_TIMINGS,
   STATUS_REPORT_TIMINGS,
@@ -123,6 +124,11 @@ import { SessionStatusReportService } from "@repo/core/modules/session/services/
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
 import { SessionTitleService } from "@repo/core/modules/session/services/session-title/session-title.service";
 import { SessionToolQuestionService } from "@repo/core/modules/session/services/session-tool-question/session-tool-question.service";
+import {
+  DEFAULT_UNHOOKED_REPORT_TIMINGS,
+  UNHOOKED_REPORT_TIMINGS,
+} from "@repo/core/modules/session/services/session-unhooked-report/session-unhooked-report.config";
+import { SessionUnhookedReportService } from "@repo/core/modules/session/services/session-unhooked-report/session-unhooked-report.service";
 import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
 import { SessionViewService } from "@repo/core/modules/session/services/session-view/session-view.service";
 import { SessionWorkflowRunService } from "@repo/core/modules/session/services/session-workflow-run/session-workflow-run.service";
@@ -130,7 +136,7 @@ import { SessionWriteService } from "@repo/core/modules/session/services/session
 import { SessionService } from "@repo/core/modules/session/session.service";
 
 @Module({
-  imports: [CoreAgentAccountModule, CoreClaudeCodeModule, CoreCodexModule],
+  imports: [CoreAgentAccountModule, CoreAgentProviderModule],
   providers: [
     CoreDatabaseModule.provideTables(SESSION_DB),
     { provide: SESSION_REPOSITORY, useClass: SessionRepository },
@@ -143,6 +149,10 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     {
       provide: STATUS_REPORT_TIMINGS,
       useValue: DEFAULT_STATUS_REPORT_TIMINGS,
+    },
+    {
+      provide: UNHOOKED_REPORT_TIMINGS,
+      useValue: DEFAULT_UNHOOKED_REPORT_TIMINGS,
     },
     {
       provide: LAST_REPLY_TIMINGS,
@@ -227,10 +237,8 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     ConversationScreenDomainService,
     SessionPermissionDomainService,
     SessionStartDomainService,
-    CodexStartDomainService,
     SessionStatusDomainService,
     SessionEventPayloadDomainService,
-    SessionAskDomainService,
     SkillCallDomainService,
     FrictionSentenceDomainService,
     StepOutputDomainService,
@@ -257,13 +265,18 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionTitleService,
     SessionPromptService,
     SessionViewService,
+    SessionSkillCallService,
+    SessionSkillsService,
     SessionStatusReportService,
     SessionToolQuestionService,
     SessionReplyFinishService,
     SessionLastReplyService,
+    SessionUnhookedReportService,
     SessionUsageService,
     SessionHookAnswersService,
     SessionHooksService,
+    SessionHookConversationService,
+    EarlierStepService,
     SessionWorkflowRunService,
     SessionCommandChannelService,
     SessionScreenService,

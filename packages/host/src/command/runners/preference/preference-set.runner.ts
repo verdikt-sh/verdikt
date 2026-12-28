@@ -1,3 +1,4 @@
+import { agentNamed, modelsCommandOf } from "@repo/host/command/agent-names";
 import type {
   CommandPlan,
   CommandRunner,
@@ -9,7 +10,16 @@ import type {
 import { mistyped } from "@repo/host/command/command-refusal";
 import { quoted, shellWord } from "@repo/host/command/command-text";
 import { unknownModel } from "@repo/host/command/session-models";
-import type { Preferences } from "@repo/sdk";
+import {
+  type Agent,
+  type Preferences,
+  setPreferenceInputSchema,
+} from "@repo/sdk";
+import {
+  type ChoiceChange,
+  choiceSettingOf,
+  keptChoiceOf,
+} from "@repo/sdk/start-choice";
 
 type Setting = Extract<InputAt<"preference.set">["name"], keyof Preferences>;
 
@@ -21,6 +31,10 @@ interface ReadValue {
 
 const LIST = "verdikt preference list";
 const NONE = "none";
+const TAKES_NONE: ReadonlySet<Setting> = new Set([
+  "currentOrganisation",
+  "defaultAgent",
+]);
 const SWITCHES = new Map([
   ["on", true],
   ["true", true],
@@ -57,26 +71,51 @@ function asWritten(value: unknown): string {
   return value === null ? NONE : JSON.stringify(value);
 }
 
-const OF_NEW_SESSIONS: ReadonlySet<string> = new Set([
+const OF_NEW_SESSIONS = [
   "model",
   "effort",
   "permissionMode",
   "fastMode",
-]);
+] as const satisfies readonly ChoiceChange["name"][];
+
+function choiceNamed(name: string): ChoiceChange["name"] | null {
+  return OF_NEW_SESSIONS.find((choice) => choice === name) ?? null;
+}
+
+function choiceChangeOf(asked: {
+  name: string;
+  value: unknown;
+}): ChoiceChange | null {
+  const { data = null } = setPreferenceInputSchema.safeParse(asked);
+  return data?.name === "model" ||
+    data?.name === "effort" ||
+    data?.name === "permissionMode" ||
+    data?.name === "fastMode"
+    ? data
+    : null;
+}
 
 function changeSaid(
   name: Setting,
   { before, said }: { before: unknown; said: string },
 ): string {
-  const scope = OF_NEW_SESSIONS.has(name)
-    ? ", for the sessions you start from now on"
-    : "";
+  const scope =
+    choiceNamed(name) !== null
+      ? ", for the sessions you start from now on"
+      : "";
   return `From ${asWritten(before)} to ${said}${scope}.`;
+}
+
+function agentOptionOf(agent: Agent | null, named: string | null): string {
+  return agent === null || (named === null && agent.ownPreferences)
+    ? ""
+    : ` --agent ${agent.id}`;
 }
 
 export class PreferenceSetRunner implements CommandRunner<"preference set"> {
   public async plan({
     words: { name: word, value },
+    options: { agent: named },
     at,
   }: RunnerInput<"preference set">): Promise<CommandPlan> {
     const preferences = await at.host.preference.get();
@@ -87,37 +126,77 @@ export class PreferenceSetRunner implements CommandRunner<"preference set"> {
         LIST,
       );
     }
-    const before = preferences[name];
+    if (name === "agentChoices") {
+      throw mistyped(
+        `"agentChoices" is set one value at a time, with --agent beside ${OF_NEW_SESSIONS.join(", ")}.`,
+        "verdikt help preference set",
+      );
+    }
+    const choice = choiceNamed(name);
+    if (named !== null && choice === null) {
+      throw mistyped(
+        `--agent goes with ${OF_NEW_SESSIONS.join(", ")}: "${name}" is the same for every agent.`,
+        "verdikt help preference set",
+      );
+    }
+    const agent = choice === null ? null : await agentNamed(at.host, named);
+    const before =
+      choice === null || agent === null
+        ? preferences[name]
+        : keptChoiceOf(preferences, agent)[choice];
     const wanted = await this.read(at, { name, value, before });
-    if (name === "model") {
-      const models = await at.host.claudeCode.models({ fresh: false });
-      const warning = unknownModel(value, models);
-      if (warning !== null) {
-        at.say(warning);
-      }
+    if (name === "model" && agent !== null) {
+      await this.warnOfUnknownModel(at, { agent, model: value });
     }
     const said = typeof wanted === "boolean" ? asWritten(wanted) : value;
+    const asked = { name, value: wanted };
+    const change =
+      agent === null || agent.ownPreferences ? null : choiceChangeOf(asked);
     const call: PlannedCall = {
       path: "preference.set",
-      input: { name, value: wanted },
-      about: { title: name, detail: changeSaid(name, { before, said }) },
+      input:
+        agent === null || change === null
+          ? asked
+          : choiceSettingOf(preferences, { agent, change }),
+      about: {
+        title: name,
+        detail: changeSaid(name, { before, said }),
+        grants: change?.name === "permissionMode" ? [change.value] : [],
+      },
     };
     const undo = this.undoOf(name, before);
+    const forAgent = agentOptionOf(agent, named);
     return {
       kind: "do",
       calls: [call],
       after: () =>
         Promise.resolve({
-          data: call.input,
-          text: `Set ${quoted(name)} to ${quoted(said)}.${undo === null ? "" : ` Undo: verdikt preference set ${name} ${shellWord(undo)}`}`,
+          data: asked,
+          text: `Set ${quoted(name)} to ${quoted(said)}.${undo === null ? "" : ` Undo: verdikt preference set ${name} ${shellWord(undo)}${forAgent}`}`,
         }),
     };
   }
 
+  private async warnOfUnknownModel(
+    at: RunnerPlace,
+    { agent, model }: { agent: Agent; model: string },
+  ): Promise<void> {
+    const models = await at.host.agentProvider.models({
+      agent: agent.id,
+      fresh: false,
+    });
+    const warning = unknownModel(model, {
+      ...models,
+      list: modelsCommandOf(agent),
+    });
+    if (warning !== null) {
+      at.say(warning);
+    }
+  }
+
   private undoOf(name: Setting, before: unknown): string | null {
     const isFinal =
-      name === "firstLaunch" ||
-      (before === null && name !== "currentOrganisation");
+      name === "firstLaunch" || (before === null && !TAKES_NONE.has(name));
     return isFinal ? null : asWritten(before);
   }
 
@@ -127,6 +206,9 @@ export class PreferenceSetRunner implements CommandRunner<"preference set"> {
   ): Promise<unknown> {
     if (name === "currentOrganisation") {
       return value === NONE ? null : (await at.names.organization(value)).id;
+    }
+    if (name === "defaultAgent") {
+      return value === NONE ? null : (await agentNamed(at.host, value)).id;
     }
     if (name === "lastRepo") {
       return (await at.names.find("repo", value)).id;

@@ -8,12 +8,14 @@ import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/servic
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const agents = new StepAgentDomainService();
 
 const overrides = new ItemOverrideDomainService(
   new FlowReferenceDomainService(),
   new VariantStepDomainService(),
-  new StepAgentDomainService(),
+  agents,
 );
 
 const LINEAR: McpServer = {
@@ -83,6 +85,10 @@ const problem = (agent: string, over: Partial<SnapshotSkillStep> = {}) =>
   });
 
 describe("ItemOverrideDomainService", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("reads the skill, model, effort and args an item object gives, and nothing from a text item or blank fields", () => {
     expect(
       overrides.overrideOf({
@@ -135,7 +141,7 @@ describe("ItemOverrideDomainService", () => {
         skills: SKILLS,
       }),
     ).toBe(
-      "The item deep asks for the effort extreme, which is none of low, medium, high, xhigh, max.",
+      "The item deep asks for the effort extreme, which is none of low, medium, high, xhigh, max, ultra, persistent.",
     );
   });
 
@@ -249,29 +255,47 @@ describe("ItemOverrideDomainService", () => {
     });
   });
 
-  it("counts no tokens for a variant that Codex plays, by its item or by its step", () => {
-    const codex = { label: "other", agent: "codex" };
+  it("keeps the name of an agent this version does not know, never reading it as the step's", () => {
+    expect(
+      overrides.applied(SKILL_STEP, { label: "other", agent: "gemini" }),
+    ).toMatchObject({ agent: "gemini", model: "default" });
+  });
 
-    expect(overrides.budgetOf(SKILL_STEP, codex)).toEqual({
+  it("counts the tokens of a variant that Codex plays, and none for Grok, by its item or by its step", () => {
+    const item = { label: "other", agent: "grok" };
+
+    expect(overrides.budgetOf(SKILL_STEP, item)).toEqual({
       minutes: 30,
       tokens: null,
     });
     expect(
-      overrides.budgetOf({ ...SKILL_STEP, agent: "codex" }, "careful"),
+      overrides.budgetOf({ ...SKILL_STEP, agent: "grok" }, "careful"),
     ).toEqual({ minutes: 30, tokens: null });
+    expect(
+      overrides.budgetOf({ ...SKILL_STEP, agent: "codex" }, "careful"),
+    ).toEqual(STEP_BUDGET);
   });
 
-  it("refuses an item whose agent is unknown, or cannot do what its step asks", () => {
+  it("refuses an item whose agent is unknown, or is not the one of the conversation its step goes on from", () => {
     expect(problem("codex")).toBeNull();
-    expect(problem("gemini")).toBe(
-      "The item deep asks for the agent gemini, which is none of claude, codex.",
+    expect(problem("codex", { mcp: [LINEAR] })).toBeNull();
+    expect(problem("codex", { agent: "codex", session: "fork" })).toBeNull();
+    expect(problem("codex", { session: "fork" })).toBe(
+      "The item deep runs with Codex, but its step has session: fork and goes on from a conversation of Claude.",
     );
+    expect(problem("gemini")).toBe(
+      "The item deep asks for the agent gemini, which is none of claude, codex, grok.",
+    );
+  });
+
+  it("refuses an item whose agent cannot do what its step asks", () => {
+    vi.spyOn(agents, "has").mockReturnValue(false);
+
     expect(problem("codex", { mcp: [LINEAR] })).toBe(
-      "The item deep runs with Codex, which can't use the step's MCP servers yet; only Claude does.",
+      "The item deep runs with Codex, which can't use the step's MCP servers. Agents that can: Claude, Codex and Grok.",
     );
     expect(problem("codex", { session: "fork" })).toBe(
-      "The item deep runs with Codex, which can't go on from a conversation yet; only Claude does.",
+      "The item deep runs with Codex, which can't go on from a conversation. Agents that can: Claude, Codex and Grok.",
     );
-    expect(problem("claude", { agent: "codex", session: "fork" })).toBeNull();
   });
 });

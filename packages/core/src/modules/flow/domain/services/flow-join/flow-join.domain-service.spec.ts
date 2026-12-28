@@ -54,7 +54,7 @@ function merge(): MergeStep {
   return {
     kind: "merge",
     id: null,
-    resolve: { model: "sonnet", effort: "medium", always: false },
+    resolve: { agent: null, model: "sonnet", effort: "medium", always: false },
     place: PLACE,
     route: null,
   };

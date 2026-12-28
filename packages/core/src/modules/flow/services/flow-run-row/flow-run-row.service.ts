@@ -89,7 +89,9 @@ export class FlowRunRowService {
         sessionId === null || sessionId === step.sessionId ? [] : [sessionId],
       ),
       kept: step.isKept(),
-      agent: this.agentOf(played, step.item?.value ?? null),
+      agent:
+        this.merges.resolvingAgentOf(run, step) ??
+        this.agentOf(played, step.item?.value ?? null),
       workflow: played?.kind === "workflow" ? played.workflow : null,
       item:
         step.item === null

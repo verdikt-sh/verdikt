@@ -1,9 +1,9 @@
-import type { ConversationHold } from "@repo/core/modules/cost/domain/conversation-hold/conversation-hold.types";
-import type { CostOwner } from "@repo/core/modules/cost/domain/cost-place/cost-place.types";
 import type {
   MissingConversation,
   UnreadReplies,
-} from "@repo/core/modules/cost/domain/token-reading/token-reading.types";
+} from "@repo/core/modules/agent-provider/domain/agent/agent-cost.types";
+import type { ConversationHold } from "@repo/core/modules/cost/domain/conversation-hold/conversation-hold.types";
+import type { CostOwner } from "@repo/core/modules/cost/domain/cost-place/cost-place.types";
 
 export const COST_GAP_REASONS = [
   "agent-reports-nothing",

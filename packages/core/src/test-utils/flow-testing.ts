@@ -212,14 +212,16 @@ export function createFlowTask(
     labels = [],
     withoutTools = [],
     askToolsOf = [],
+    stepsAgent = null,
     ...props
   }: Omit<
     CreateTaskProps,
-    "repoId" | "labels" | "withoutTools" | "askToolsOf"
+    "repoId" | "labels" | "withoutTools" | "askToolsOf" | "stepsAgent"
   > & {
     labels?: CreateTaskProps["labels"];
     withoutTools?: CreateTaskProps["withoutTools"];
     askToolsOf?: CreateTaskProps["askToolsOf"];
+    stepsAgent?: CreateTaskProps["stepsAgent"];
   },
 ): Promise<CreateTaskResponseDto> {
   return bed.commands.execute(
@@ -228,6 +230,7 @@ export function createFlowTask(
       labels,
       withoutTools,
       askToolsOf,
+      stepsAgent,
       repoId: bed.repoId,
     }),
   );
@@ -328,7 +331,12 @@ export async function askFlowCheckFrom(
     playsStepPrompt: false,
     model: null,
     effort: null,
-    claudeCodeVersion: null,
+    agentId: "claude",
+    agentVersion: null,
+    agent: null,
+    attended: true,
+    goesOn: false,
+    folder: () => Promise.resolve(null),
   });
   return bed.receiver.askFlowCheck({
     token: hooks?.env.VERDIKT_HOOK_TOKEN ?? "",
@@ -383,19 +391,22 @@ export function addFlowSession(
     inputs = null,
     withoutTools = [],
     askToolsOf = [],
+    stepsAgent = null,
     ...props
   }: Omit<
     AddSessionProps,
-    "from" | "inputs" | "withoutTools" | "askToolsOf"
+    "from" | "inputs" | "withoutTools" | "askToolsOf" | "stepsAgent"
   > & {
     from?: AddSessionProps["from"];
     inputs?: AddSessionProps["inputs"];
     withoutTools?: AddSessionProps["withoutTools"];
     askToolsOf?: AddSessionProps["askToolsOf"];
+    stepsAgent?: AddSessionProps["stepsAgent"];
   },
 ): Promise<FlowStart> {
   return bed.commands.execute(
     new AddSessionCommand({
+      stepsAgent,
       from,
       inputs,
       withoutTools,

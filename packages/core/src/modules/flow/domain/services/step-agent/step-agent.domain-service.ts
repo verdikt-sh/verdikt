@@ -1,52 +1,72 @@
 import { Injectable } from "@nestjs/common";
+import {
+  AGENT_DESCRIPTIONS,
+  agentDescriptionOf,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
+import type { AgentStepCapability } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import type {
   FlowSnapshot,
   SnapshotSkillStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
-  type AgentCapability,
+  AGENT_BEFORE_NAMES,
   type AgentName,
-  AGENTS,
-  TASK_AGENT,
 } from "@repo/core/modules/session/domain/session/agent.catalog";
+import {
+  isModelOfAnother,
+  type PlayedWith,
+  stepModelOf,
+  type WrittenChoice,
+} from "@repo/sdk/step-model";
 
 @Injectable()
 export class StepAgentDomainService {
   public agentOf(agent: AgentName | null): AgentName {
-    return agent ?? TASK_AGENT;
+    return agent ?? AGENT_BEFORE_NAMES;
   }
 
-  public isTaskAgent(agent: AgentName | null): boolean {
-    return this.agentOf(agent) === TASK_AGENT;
+  public modelOf(step: WrittenChoice, played: PlayedWith): string {
+    return stepModelOf(step, { played, agents: AGENT_DESCRIPTIONS }).model;
   }
 
-  public otherThanTask(agent: AgentName | null): AgentName | null {
-    return this.isTaskAgent(agent) ? null : this.agentOf(agent);
+  public hasModel(agent: AgentName | null, model: string): boolean {
+    return !isModelOfAnother(model, {
+      agent: this.agentOf(agent),
+      agents: AGENT_DESCRIPTIONS,
+    });
   }
 
-  public has(agent: AgentName, capability: AgentCapability): boolean {
-    return AGENTS[agent].capabilities.includes(capability);
+  public isKnown(agent: AgentName): boolean {
+    return agentDescriptionOf(agent) !== null;
+  }
+
+  public has(agent: AgentName, capability: AgentStepCapability): boolean {
+    return (
+      agentDescriptionOf(agent)?.step.capabilities.includes(capability) ?? false
+    );
+  }
+
+  public runsOnce(agent: AgentName | null): boolean {
+    return agentDescriptionOf(this.agentOf(agent))?.step.runs === "unattended";
   }
 
   public reachedTools(
     { agent, tools }: Pick<SnapshotSkillStep, "agent" | "tools">,
     launch: FlowSnapshot["launch"],
   ): SnapshotSkillStep["tools"] {
-    const { runsCommandUnder } = AGENTS[this.agentOf(agent)];
-    return runsCommandUnder === null ||
-      runsCommandUnder === launch?.permissionMode
-      ? tools
-      : [];
+    const under =
+      agentDescriptionOf(this.agentOf(agent))?.step.runsCommandUnder ?? null;
+    return under === null || under === launch?.permissionMode ? tools : [];
   }
 
   public labelOf(agent: AgentName): string {
-    return AGENTS[agent].label;
+    return agentDescriptionOf(agent)?.shortLabel ?? agent;
   }
 
-  public labelsWith(capability: AgentCapability): string {
-    return Object.values(AGENTS)
-      .filter(({ capabilities }) => capabilities.includes(capability))
-      .map(({ label }) => label)
-      .join(" and ");
+  public labelsWith(capability: AgentStepCapability): string {
+    const labels = AGENT_DESCRIPTIONS.filter(({ step }) =>
+      step.capabilities.includes(capability),
+    ).map(({ shortLabel }) => shortLabel);
+    return new Intl.ListFormat("en-GB").format(labels);
   }
 }

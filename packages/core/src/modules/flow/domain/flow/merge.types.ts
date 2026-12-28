@@ -4,6 +4,7 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { ProblemPlace } from "@repo/core/modules/flow/domain/flow/problem-place.types";
 import type { VariantPlace } from "@repo/core/modules/flow/domain/flow/variant.types";
+import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
 import type { SessionEffort } from "@repo/core/modules/session/domain/session/session.types";
 
 export const MERGE_ALL = "all";
@@ -13,15 +14,20 @@ export const RESOLVE_MODEL = "sonnet";
 export const RESOLVE_EFFORT: SessionEffort = "medium";
 
 export interface ResolvePolicy {
+  agent: AgentName | null;
   model: string;
   effort: SessionEffort;
   always: boolean;
 }
 
+export interface WrittenResolve extends Omit<ResolvePolicy, "model"> {
+  model: string | null;
+}
+
 export interface MergeStep {
   kind: "merge";
   id: string | null;
-  resolve: ResolvePolicy;
+  resolve: WrittenResolve;
   place: ProblemPlace | null;
   route: DefinedRoute | null;
 }

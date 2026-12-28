@@ -93,7 +93,8 @@ export function frictionOf(
     owner,
     repo: { name: "platform", remote: "github.com/northwind/platform" },
     model: "opus",
-    claudeCodeVersion: "2.4.1",
+    agent: "claude",
+    agentVersion: "2.4.1",
   };
 }
 
