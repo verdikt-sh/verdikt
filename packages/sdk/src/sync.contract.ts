@@ -27,8 +27,16 @@ export const syncStatusSchema = z.discriminatedUnion("state", [
   }),
 ]);
 
+export const syncUnsentSchema = z.strictObject({
+  count: z.number().int().nonnegative(),
+  version: z.number().int().nonnegative(),
+  trouble: z.boolean(),
+});
+
 export const syncStatusSnapshotSchema = z.strictObject({
   status: syncStatusSchema,
+  unsent: syncUnsentSchema,
+  live: z.boolean(),
   pulled: z.number().int().nonnegative(),
   next: z.number().int().nonnegative(),
 });
@@ -45,6 +53,50 @@ export const refusalNoticeSchema = z.strictObject({
   refusals: z.number().int().positive(),
 });
 
+export const unsentKindSchema = z.enum([
+  "task",
+  "thread",
+  "comment",
+  "resolution",
+  "document",
+  "activity",
+  "automation",
+]);
+
+export const unsentReasonSchema = z.enum([
+  "server-error",
+  "timeout",
+  "rejected",
+  "unreadable",
+  "parent-missing",
+  "content-missing",
+  "not-owner",
+  "not-understood",
+  "invalid",
+  "too-large",
+  "overtaken",
+]);
+
+export const unsentItemSchema = z.strictObject({
+  id: z.string().min(1),
+  kind: unsentKindSchema,
+  rowId: z.string().min(1),
+  taskId: z.string().nullable(),
+  taskTitle: z.string().nullable(),
+  title: z.string(),
+  path: z.string().nullable(),
+  threadId: z.string().nullable(),
+  deleted: z.boolean(),
+  reason: unsentReasonSchema,
+  since: z.iso.datetime(),
+  retries: z.boolean(),
+  retryable: z.boolean(),
+  copies: z.boolean(),
+  inside: z.number().int().nonnegative(),
+});
+
+export const unsentTextSchema = z.strictObject({ text: z.string().nullable() });
+
 export const syncDoneSchema = z.null();
 
 export const watchSyncStatusInputSchema = z.object({
@@ -55,6 +107,27 @@ export const disconnectInputSchema = z.object({ orgId: z.uuid() });
 
 export const wakeSyncInputSchema = z.object({ orgId: z.uuid().nullable() });
 
+export const unsentListSchema = z.strictObject({
+  items: z.array(unsentItemSchema),
+});
+
+export const listUnsentInputSchema = z.object({ orgId: z.uuid() });
+
+export const unsentTextInputSchema = z.object({
+  orgId: z.uuid(),
+  id: z.string().min(1),
+});
+
+export const dismissUnsentInputSchema = z.object({
+  orgId: z.uuid(),
+  id: z.string().min(1),
+});
+
+export const retryUnsentInputSchema = z.object({
+  orgId: z.uuid(),
+  ids: z.array(z.string().min(1)).nullable(),
+});
+
 export const syncContract = {
   status: oc.output(syncStatusSnapshotSchema),
   watchStatus: oc
@@ -63,11 +136,25 @@ export const syncContract = {
   watchRefusalNotices: oc.output(eventIterator(refusalNoticeSchema)),
   announcement: oc.output(syncAnnouncementSchema),
   disconnect: oc.input(disconnectInputSchema).output(syncDoneSchema),
+  listUnsent: oc.input(listUnsentInputSchema).output(unsentListSchema),
+  unsentText: oc.input(unsentTextInputSchema).output(unsentTextSchema),
+  retryUnsent: oc.input(retryUnsentInputSchema).output(syncDoneSchema),
+  dismissUnsent: oc.input(dismissUnsentInputSchema).output(syncDoneSchema),
   wake: oc.input(wakeSyncInputSchema).output(syncDoneSchema),
 };
 
 export type DisconnectInput = z.infer<typeof disconnectInputSchema>;
 export type WakeSyncInput = z.infer<typeof wakeSyncInputSchema>;
+export type ListUnsentInput = z.infer<typeof listUnsentInputSchema>;
+export type RetryUnsentInput = z.infer<typeof retryUnsentInputSchema>;
+export type DismissUnsentInput = z.infer<typeof dismissUnsentInputSchema>;
+export type UnsentItem = z.infer<typeof unsentItemSchema>;
+export type UnsentList = z.infer<typeof unsentListSchema>;
+export type UnsentKind = z.infer<typeof unsentKindSchema>;
+export type UnsentReason = z.infer<typeof unsentReasonSchema>;
+export type UnsentText = z.infer<typeof unsentTextSchema>;
+export type UnsentTextInput = z.infer<typeof unsentTextInputSchema>;
+export type SyncUnsent = z.infer<typeof syncUnsentSchema>;
 export type SyncAnnouncement = z.infer<typeof syncAnnouncementSchema>;
 export type SyncDone = z.infer<typeof syncDoneSchema>;
 export type RefusalNotice = z.infer<typeof refusalNoticeSchema>;

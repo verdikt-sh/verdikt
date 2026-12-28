@@ -140,6 +140,8 @@ describe("the sync status over the host router", () => {
   it("answers solo before any server, then synced once connected", async () => {
     await expect(client.sync.status()).resolves.toEqual({
       status: { state: "solo" },
+      unsent: { count: 0, version: 0, trouble: false },
+      live: true,
       pulled: 0,
       next: expect.any(Number),
     });
@@ -175,6 +177,8 @@ describe("the sync status over the host router", () => {
       done: false,
       value: {
         status: { state: "solo" },
+        unsent: { count: 0, version: 0, trouble: false },
+        live: true,
         pulled: 0,
         next: expect.any(Number),
       },
@@ -190,6 +194,8 @@ describe("the sync status over the host router", () => {
       done: false,
       value: {
         status: { state: "synced" },
+        unsent: { count: 0, version: 0, trouble: false },
+        live: true,
         pulled: 0,
         next: expect.any(Number),
       },
@@ -233,6 +239,71 @@ describe("the sync status over the host router", () => {
     await expect(client.sync.wake({ orgId: null })).resolves.toBeNull();
 
     await expect(statusOnceIn("synced")).resolves.toEqual({ state: "synced" });
+  });
+
+  it("lists what is not sent, beside a status that stays synced", async () => {
+    await client.server.connect(CONNECT);
+    await statusOnceIn("synced");
+    await sync({
+      upload: null,
+      unsent: [
+        {
+          id: "unsent-1",
+          kind: "comment",
+          rowId: "comment-1",
+          title: "Why?",
+          reason: "not-owner",
+          since: "2026-11-14T10:00:00.000Z",
+          retries: false,
+          copies: true,
+        },
+      ],
+    });
+    const orgId = CONNECTED_ORGANISATION_ID;
+
+    await vi.waitFor(async () => {
+      await expect(client.sync.status()).resolves.toMatchObject({
+        status: { state: "synced" },
+        unsent: { count: 1, trouble: false },
+      });
+    });
+    await expect(client.sync.listUnsent({ orgId })).resolves.toEqual({
+      items: [
+        {
+          id: "unsent-1",
+          kind: "comment",
+          rowId: "comment-1",
+          taskId: null,
+          taskTitle: null,
+          title: "Why?",
+          path: null,
+          threadId: null,
+          deleted: false,
+          reason: "not-owner",
+          since: "2026-11-14T10:00:00.000Z",
+          retries: false,
+          retryable: true,
+          copies: true,
+          inside: 0,
+        },
+      ],
+    });
+  });
+
+  it("answers no text for a write it does not hold, and a retry of all of them", async () => {
+    await client.server.connect(CONNECT);
+    await statusOnceIn("synced");
+    const orgId = CONNECTED_ORGANISATION_ID;
+
+    await expect(
+      client.sync.unsentText({ orgId, id: "gone" }),
+    ).resolves.toEqual({ text: null });
+    await expect(
+      client.sync.retryUnsent({ orgId, ids: null }),
+    ).resolves.toBeNull();
+    await expect(
+      client.sync.dismissUnsent({ orgId, id: "gone" }),
+    ).resolves.toBeNull();
   });
 
   it("ends the host's stream as soon as the page leaves it", async () => {
