@@ -8,18 +8,17 @@ import {
 } from "kysely";
 
 import {
+  deleteLeavingRows,
+  sizeOfLeavingRows,
+  sizeOfStoredRows,
+} from "~/libs/postgres/leaving-rows";
+import {
   SKILL_USES_DB,
   type SkillUsesDb,
   type SkillUsesTables,
 } from "~/skill-uses/database/skill-uses.tables";
 import type { FlowUse } from "~/skill-uses/domain/flow-start/flow-start.types";
-import {
-  deleteLeavingRows,
-  type RowPrune,
-  sizeOfLeavingRows,
-  sizeOfStoredRows,
-  type StoredSize,
-} from "~/storage/storage.service";
+import type { RowPrune, StoredSize } from "~/storage/storage.service";
 
 const STORED_TABLES = ["skill_use", "flow_step_start"] as const;
 

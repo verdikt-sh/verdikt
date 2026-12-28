@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
@@ -6,11 +6,18 @@ import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { AccountsService } from "~/accounts/accounts.service";
 import { BlobStoreService } from "~/blob-store/blob-store.service";
 import {
+  STORAGE_ALERT_REPOSITORY,
   type OpenStorageAlert,
-  StorageAlertRepository,
-} from "~/storage/database/storage-alert.repository";
-import { StoragePolicyRepository } from "~/storage/database/storage-policy.repository";
-import { StorageSnapshotRepository } from "~/storage/database/storage-snapshot.repository";
+  type StorageAlertRepositoryPort,
+} from "~/storage/database/storage-alert.repository.port";
+import {
+  STORAGE_POLICY_REPOSITORY,
+  type StoragePolicyRepositoryPort,
+} from "~/storage/database/storage-policy.repository.port";
+import {
+  STORAGE_SNAPSHOT_REPOSITORY,
+  type StorageSnapshotRepositoryPort,
+} from "~/storage/database/storage-snapshot.repository.port";
 import {
   isLimited,
   limitOf,
@@ -41,9 +48,12 @@ export class StorageAlertService {
   #shown: string | null = null;
 
   public constructor(
-    private readonly alerts: StorageAlertRepository,
-    private readonly policies: StoragePolicyRepository,
-    private readonly snapshots: StorageSnapshotRepository,
+    @Inject(STORAGE_ALERT_REPOSITORY)
+    private readonly alerts: StorageAlertRepositoryPort,
+    @Inject(STORAGE_POLICY_REPOSITORY)
+    private readonly policies: StoragePolicyRepositoryPort,
+    @Inject(STORAGE_SNAPSHOT_REPOSITORY)
+    private readonly snapshots: StorageSnapshotRepositoryPort,
     private readonly accounts: AccountsService,
     private readonly clock: ClockService,
     private readonly events: EventBus,

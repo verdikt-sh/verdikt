@@ -9,14 +9,13 @@ import { BlobStoreService } from "~/blob-store/blob-store.service";
 import type {
   AlertsToMove,
   OpenStorageAlert,
-  StorageAlertRepository,
-} from "~/storage/database/storage-alert.repository";
-import type { StoragePolicyRepository } from "~/storage/database/storage-policy.repository";
+} from "~/storage/database/storage-alert.repository.port";
+import type { StoragePolicyRepositoryPort } from "~/storage/database/storage-policy.repository.port";
 import type {
   SnapshotsSince,
   StorageSnapshot,
-  StorageSnapshotRepository,
-} from "~/storage/database/storage-snapshot.repository";
+  StorageSnapshotRepositoryPort,
+} from "~/storage/database/storage-snapshot.repository.port";
 import { StorageAlertChangedEvent } from "~/storage/domain/storage-alert/storage-alert-changed.event";
 import type { StoragePolicy } from "~/storage/domain/storage-policy";
 import type { StoredKindName } from "~/storage/domain/stored-kind";
@@ -79,16 +78,16 @@ function policyOf(
 
 function serviceOf(): StorageAlertService {
   return new StorageAlertService(
-    alerts as unknown as StorageAlertRepository,
+    alerts,
     {
       all: () => Promise.resolve(policies),
-    } as unknown as StoragePolicyRepository,
+    } as unknown as StoragePolicyRepositoryPort,
     {
       since: (since: SnapshotsSince) => {
         asked.push(since);
         return Promise.resolve(snapshots);
       },
-    } as unknown as StorageSnapshotRepository,
+    } as unknown as StorageSnapshotRepositoryPort,
     { organizationId: () => ORGANIZATION } as AccountsService,
     new ClockService({
       now: () => NOW,

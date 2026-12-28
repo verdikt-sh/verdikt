@@ -17,7 +17,9 @@ import { InMemoryBlobStoreAdapter } from "~/blob-store/adapters/blob-store/in-me
 import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { StorageAlertRepository } from "~/storage/database/storage-alert.repository";
 import { StoragePolicyRepository } from "~/storage/database/storage-policy.repository";
+import type { StoragePolicyRepositoryPort } from "~/storage/database/storage-policy.repository.port";
 import { StorageSnapshotRepository } from "~/storage/database/storage-snapshot.repository";
+import type { StorageSnapshotRepositoryPort } from "~/storage/database/storage-snapshot.repository.port";
 import type { StorageTables } from "~/storage/database/storage.tables";
 import { StorageAlertChangedEvent } from "~/storage/domain/storage-alert/storage-alert-changed.event";
 import { firstPolicy } from "~/storage/domain/storage-policy";
@@ -32,8 +34,8 @@ const TODAY = "2026-12-10";
 
 let container: StartedPostgreSqlContainer;
 let db: Kysely<StorageTables>;
-let snapshots: StorageSnapshotRepository;
-let policies: StoragePolicyRepository;
+let snapshots: StorageSnapshotRepositoryPort;
+let policies: StoragePolicyRepositoryPort;
 let blobs: InMemoryBlobStoreAdapter;
 let clock: FakeClockAdapter;
 let published: IEvent[];

@@ -1,11 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { type RawBuilder, sql } from "kysely";
 
-import {
-  leaving,
-  type RowPrune,
-  type StoredSize,
-} from "~/storage/storage.service";
+import { leaving } from "~/libs/postgres/leaving-rows";
+import type { RowPrune, StoredSize } from "~/storage/storage.service";
 import {
   lockContentToErase,
   type StoredContent,

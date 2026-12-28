@@ -2,7 +2,7 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AccountsService } from "~/accounts/accounts.service";
-import type { TakenSnapshot } from "~/storage/database/storage-snapshot.repository";
+import type { TakenSnapshot } from "~/storage/database/storage-snapshot.repository.port";
 import { StorageChangedEvent } from "~/storage/domain/storage-changed.event";
 import type { StoragePolicy } from "~/storage/domain/storage-policy";
 import type { StoredKind, StoredKindName } from "~/storage/domain/stored-kind";

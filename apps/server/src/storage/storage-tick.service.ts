@@ -9,8 +9,14 @@ import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
 import { AccountsService } from "~/accounts/accounts.service";
-import { StoragePolicyRepository } from "~/storage/database/storage-policy.repository";
-import { StorageSnapshotRepository } from "~/storage/database/storage-snapshot.repository";
+import {
+  STORAGE_POLICY_REPOSITORY,
+  type StoragePolicyRepositoryPort,
+} from "~/storage/database/storage-policy.repository.port";
+import {
+  STORAGE_SNAPSHOT_REPOSITORY,
+  type StorageSnapshotRepositoryPort,
+} from "~/storage/database/storage-snapshot.repository.port";
 import { StorageChangedEvent } from "~/storage/domain/storage-changed.event";
 import { dayOf } from "~/storage/domain/storage-growth/storage-growth";
 import { firstPolicy } from "~/storage/domain/storage-policy";
@@ -41,10 +47,10 @@ export class StorageTickService implements BeforeApplicationShutdown {
     private readonly kinds: StoredKindsService,
     @Inject(StoragePruningService)
     private readonly pruning: Pick<StoragePruningService, "pruneAll">,
-    @Inject(StoragePolicyRepository)
-    private readonly policies: Pick<StoragePolicyRepository, "seed">,
-    @Inject(StorageSnapshotRepository)
-    private readonly snapshots: Pick<StorageSnapshotRepository, "save">,
+    @Inject(STORAGE_POLICY_REPOSITORY)
+    private readonly policies: Pick<StoragePolicyRepositoryPort, "seed">,
+    @Inject(STORAGE_SNAPSHOT_REPOSITORY)
+    private readonly snapshots: Pick<StorageSnapshotRepositoryPort, "save">,
     @Inject(StorageAlertService)
     private readonly alerts: Pick<StorageAlertService, "refresh">,
     private readonly accounts: AccountsService,

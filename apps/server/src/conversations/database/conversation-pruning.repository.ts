@@ -9,11 +9,8 @@ import {
   lockCopiesToDelete,
   type TaskCopies,
 } from "~/conversations/database/task-copies-lock.repository";
-import {
-  leaving,
-  type RowPrune,
-  type StoredSize,
-} from "~/storage/storage.service";
+import { leaving } from "~/libs/postgres/leaving-rows";
+import type { RowPrune, StoredSize } from "~/storage/storage.service";
 
 export interface ConversationPrune extends RowPrune {
   organizationId: string;

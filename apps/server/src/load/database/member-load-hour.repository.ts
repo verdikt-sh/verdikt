@@ -4,13 +4,12 @@ import type { loadMachineSchema } from "@repo/server-contract/load.contract";
 import { sql } from "kysely";
 import { z } from "zod";
 
-import { LOAD_DB, type LoadDb } from "~/load/database/load.tables";
 import {
   deleteLeavingRows,
-  type RowPrune,
   sizeOfLeavingRows,
-  type StoredSize,
-} from "~/storage/storage.service";
+} from "~/libs/postgres/leaving-rows";
+import { LOAD_DB, type LoadDb } from "~/load/database/load.tables";
+import type { RowPrune, StoredSize } from "~/storage/storage.service";
 
 type LoadMachine = z.infer<typeof loadMachineSchema>;
 
