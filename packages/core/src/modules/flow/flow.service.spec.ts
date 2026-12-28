@@ -2715,6 +2715,7 @@ describe("FlowService", () => {
       step: 0,
       steps: 3,
       skill: "research",
+      callsSkill: true,
     });
     await expect(flows.stepOf(SESSION_ID, 1)).resolves.toBeNull();
     await expect(flows.stepOf(ADDED_ID, 0)).resolves.toBeNull();
