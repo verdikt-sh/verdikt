@@ -5,6 +5,7 @@ import { parse } from "yaml";
 
 import { BLOCKING_JOBS } from "../ci/ci-ok.mts";
 import { HEAVY_JOBS, MACOS_JOB } from "../ci/plan.mts";
+import { MACOS_CLOSINGS } from "../ci/stranded.mts";
 import { playStep, readRepoFile, type StepConfig } from "./play-step.mts";
 
 type StrategyConfig = {
@@ -13,6 +14,7 @@ type StrategyConfig = {
 };
 
 type JobConfig = {
+  name?: string;
   if?: string;
   needs?: string[];
   "runs-on"?: string;
@@ -20,28 +22,22 @@ type JobConfig = {
   steps?: StepConfig[];
 };
 
-const JOBS_THAT_NEVER_BLOCK = [
-  "adr",
-  "adr-fix",
-  "size",
-  "perf",
-  "perf-report",
-  "perf-record",
-];
+const MACOS_GATE = "macos-gate";
+const JOBS_THAT_NEVER_BLOCK = ["adr", "adr-fix", MACOS_GATE];
 
 const SHARD = "--shard=${{ matrix.part }}/${{ strategy.job-total }}";
 const LOCKFILE = "2b56b89f";
 
-function jobs(): Record<string, JobConfig> {
+function jobs(file = "ci"): Record<string, JobConfig> {
   const workflow: { jobs: Record<string, JobConfig> } = parse(
-    readRepoFile(".github/workflows/ci.yml"),
+    readRepoFile(`.github/workflows/${file}.yml`),
   );
   return workflow.jobs;
 }
 
-function job(name: string): JobConfig {
-  const found = jobs()[name];
-  assert.ok(found, `ci.yml has no job ${name}`);
+function job(name: string, file = "ci"): JobConfig {
+  const found = jobs(file)[name];
+  assert.ok(found, `${file}.yml has no job ${name}`);
   return found;
 }
 
@@ -65,7 +61,10 @@ function playAction({ action, id, gh, env }: PlayedAction): string {
 test("ci-ok waits for every blocking job, and every other job is known not to block", () => {
   const names = Object.keys(jobs()).filter((name) => name !== "ci-ok");
 
-  assert.deepEqual(job("ci-ok").needs?.toSorted(), BLOCKING_JOBS.toSorted());
+  assert.deepEqual(
+    job("ci-ok").needs?.toSorted(),
+    [...BLOCKING_JOBS, MACOS_GATE].toSorted(),
+  );
   assert.deepEqual(
     names.toSorted(),
     [...BLOCKING_JOBS, ...JOBS_THAT_NEVER_BLOCK].toSorted(),
@@ -117,11 +116,15 @@ test("one job per platform saves the pnpm store", () => {
 test("each job the plan may leave out waits for it and reads its answer", () => {
   for (const name of [...HEAVY_JOBS, MACOS_JOB]) {
     const { needs, if: condition } = job(name);
+    const isMacos = name === MACOS_JOB;
+    const gated = isMacos
+      ? ` && needs.${MACOS_GATE}.outputs.no-runner != 'true'`
+      : "";
 
-    assert.deepEqual(needs, ["plan"]);
+    assert.deepEqual(needs, isMacos ? ["plan", MACOS_GATE] : ["plan"]);
     assert.equal(
       condition,
-      `\${{ !contains(fromJSON(needs.plan.outputs.skip), '${name}') }}`,
+      `\${{ !contains(fromJSON(needs.plan.outputs.skip), '${name}')${gated} }}`,
     );
   }
 });
@@ -130,28 +133,69 @@ test("the lint never waits for the plan", () => {
   assert.equal(job("lint").needs, undefined);
 });
 
-for (const name of [MACOS_JOB, "perf"]) {
-  test(`${name} does nothing once a newer commit replaced its own`, () => {
-    const { steps = [] } = job(name);
-    const asks = steps.findIndex((step) => step.id === "latest");
-    const works = steps.slice(asks + 1);
+test("the macOS job does nothing once a newer commit replaced its own", () => {
+  const { steps = [] } = job(MACOS_JOB);
+  const asks = steps.findIndex((step) => step.id === "latest");
+  const works = steps.slice(asks + 1);
 
-    assert.equal(asks, 1);
-    assert.ok(works.length > 0);
-    for (const step of works) {
-      assert.match(
-        step.if ?? "",
-        /steps\.latest\.outputs\.replaced != 'true' \}\}$/u,
-        step.run ?? step.uses,
-      );
-    }
+  assert.equal(asks, 1);
+  assert.ok(works.length > 0);
+  for (const step of works) {
+    assert.match(
+      step.if ?? "",
+      /steps\.latest\.outputs\.replaced != 'true' \}\}$/u,
+      step.run ?? step.uses,
+    );
+  }
+});
+
+const GIVEN_UP =
+  "github.run_attempt > 1 && github.triggering_actor == 'github-actions[bot]' && github.ref == 'refs/heads/main'";
+
+for (const [file, workflow, gate, macos] of [
+  ["ci", "CI", MACOS_GATE, MACOS_JOB],
+  ["performance", "Performance", "gate", "perf"],
+] as const) {
+  test(`${file}.yml gives up on its macOS job only on main, when the workflow's own bot runs its gate again`, () => {
+    const { name, needs, steps = [] } = job(gate, file);
+    const step = steps.find(({ id }) => id === "gate");
+    const closing = MACOS_CLOSINGS[workflow];
+
+    assert.equal(needs, undefined);
+    assert.equal(step?.env?.NO_RUNNER, `\${{ ${GIVEN_UP} }}`);
+    assert.equal(name, closing?.gate);
+    assert.ok(job(macos, file).needs?.includes(gate));
+    assert.equal(job(macos, file).name, closing?.job);
   });
 }
 
-test("a run whose macOS job was replaced has no ci-ok, on a push only", () => {
+function playGate(noRunner: string): string {
+  const script =
+    job(MACOS_GATE).steps?.find(({ id }) => id === "gate")?.run ?? "";
+  const { status, output, summary, stdout } = playStep({
+    script,
+    gh: "exit 1",
+    env: {
+      NO_RUNNER: noRunner,
+      GITHUB_SHA: "58d23e0b",
+    },
+  });
+  assert.equal(status, 0, stdout);
+  return `${output}\n${summary}`;
+}
+
+test("a run that gave up names the job that did not run, and says it is not verified", () => {
+  const given = playGate("true");
+
+  assert.match(given, /^no-runner=true$/mu);
+  assert.match(given, /'end-to-end macOS'.*did not run.*NOT verified/u);
+  assert.equal(playGate("false").trim(), "no-runner=false");
+});
+
+test("a run whose macOS job was replaced or got no runner has no ci-ok", () => {
   assert.match(
     job("ci-ok").if ?? "",
-    /&& !\(github\.event_name == 'push' && needs\.e2e-macos\.outputs\.replaced == 'true'\) \}\}$/u,
+    /&& needs\.macos-gate\.outputs\.no-runner != 'true' && !\(github\.event_name == 'push' && needs\.e2e-macos\.outputs\.replaced == 'true'\) \}\}$/u,
   );
 });
 

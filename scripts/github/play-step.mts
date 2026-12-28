@@ -11,6 +11,7 @@ export type StepConfig = {
   run?: string;
   uses?: string;
   with?: Record<string, string>;
+  env?: Record<string, string>;
 };
 
 type PlayedStep = {
@@ -22,6 +23,7 @@ type PlayedStep = {
 export type StepResult = {
   status: number | null;
   output: string;
+  summary: string;
   stdout: string;
   calls: string[];
 };
@@ -35,8 +37,10 @@ export function playStep({ script, gh, env }: PlayedStep): StepResult {
   const folder = mkdtempSync(join(tmpdir(), "ci-step-"));
   try {
     const output = join(folder, "output");
+    const summary = join(folder, "summary");
     const calls = join(folder, "calls");
     writeFileSync(output, "");
+    writeFileSync(summary, "");
     writeFileSync(calls, "");
     writeFileSync(
       join(folder, "gh"),
@@ -51,12 +55,14 @@ export function playStep({ script, gh, env }: PlayedStep): StepResult {
         GITHUB_REPOSITORY: "acme/app",
         GH_REPO: "acme/app",
         GITHUB_OUTPUT: output,
+        GITHUB_STEP_SUMMARY: summary,
         ...env,
       },
     });
     return {
       status: run.status,
       output: readFileSync(output, "utf8").trim(),
+      summary: readFileSync(summary, "utf8").trim(),
       stdout: run.stdout,
       calls: readFileSync(calls, "utf8").trim().split("\n"),
     };
