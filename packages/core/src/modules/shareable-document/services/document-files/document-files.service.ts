@@ -11,6 +11,10 @@ export interface DocumentFileStamp {
   state: DocumentFileState;
 }
 
+export type RefusedFile = Pick<DocumentFileStamp, "path" | "stamp"> & {
+  taskId: string;
+};
+
 @Injectable()
 export class DocumentFilesService {
   public constructor(
@@ -47,13 +51,24 @@ export class DocumentFilesService {
       .execute();
   }
 
-  public async refuse(taskId: string, path: string): Promise<void> {
-    await this.db
+  public async refuse(taskId: string, path: string): Promise<string | null> {
+    const row = await this.db
       .updateTable("document_file")
       .set({ state: "refused" })
       .where("task_id", "=", taskId)
       .where("path", "=", path)
+      .returning("stamp")
+      .executeTakeFirst();
+    return row?.stamp ?? null;
+  }
+
+  public async refused(): Promise<RefusedFile[]> {
+    const rows = await this.db
+      .selectFrom("document_file")
+      .select(["task_id", "path", "stamp"])
+      .where("state", "=", "refused")
       .execute();
+    return rows.map(({ task_id, ...file }) => ({ taskId: task_id, ...file }));
   }
 
   public async forget(taskId: string, paths: readonly string[]): Promise<void> {

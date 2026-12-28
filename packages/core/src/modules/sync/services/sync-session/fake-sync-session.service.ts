@@ -37,6 +37,13 @@ const unsentItemSchema = z.object({
   retryable: z.boolean().default(true),
   copies: z.boolean().default(false),
   inside: z.number().int().nonnegative().default(0),
+  tooLarge: z
+    .object({
+      size: z.number().int().nonnegative(),
+      maxBytes: z.number().int().nonnegative().nullable(),
+    })
+    .nullable()
+    .default(null),
 });
 
 const fakeSyncScriptSchema = z.object({
@@ -47,6 +54,9 @@ const fakeSyncScriptSchema = z.object({
   lastSyncedAt: z.iso.datetime().nullable().default(null),
   unsent: z.array(unsentItemSchema).default([]),
   trouble: z.boolean().default(false),
+  unsentElsewhere: z
+    .array(z.object({ orgId: z.string(), count: z.number().int().positive() }))
+    .default([]),
 });
 
 type FakeSyncScript = z.infer<typeof fakeSyncScriptSchema>;
@@ -73,15 +83,19 @@ export async function readFakeSyncScript(
   }
 }
 
-function playedOf({
-  upload,
-  waiting,
-  behind,
-  live,
-  lastSyncedAt,
-  unsent,
-  trouble,
-}: FakeSyncScript): SyncProgress {
+function playedOf(
+  {
+    upload,
+    waiting,
+    behind,
+    live,
+    lastSyncedAt,
+    unsent,
+    trouble,
+    unsentElsewhere,
+  }: FakeSyncScript,
+  shown: string | null,
+): SyncProgress {
   const finished =
     upload !== null &&
     upload.tasks.sent >= upload.tasks.total &&
@@ -94,10 +108,12 @@ function playedOf({
     live,
     lastSyncedAt,
     unsent: {
-      count: trouble ? waiting : unsent.length,
+      count: shown === null ? 0 : unsent.length,
+      waiting: shown === null ? 0 : waiting,
       version: unsent.length,
-      trouble,
+      trouble: shown !== null && trouble,
     },
+    unsentElsewhere: unsentElsewhere.filter(({ orgId }) => orgId !== shown),
   };
 }
 
@@ -122,6 +138,9 @@ export class FakeSyncSessionService extends SyncSessionService {
       super.status(orgId),
       readFakeSyncScript(this.scriptFile),
     ]);
-    return { ...status, played: script === null ? null : playedOf(script) };
+    return {
+      ...status,
+      played: script === null ? null : playedOf(script, orgId),
+    };
   }
 }

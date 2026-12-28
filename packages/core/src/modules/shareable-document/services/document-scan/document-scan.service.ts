@@ -15,10 +15,11 @@ import {
   DOCUMENT_REPOSITORY,
   type DocumentRepositoryPort,
 } from "@repo/core/modules/shareable-document/database/document/document.repository.port";
+import { DocumentHeldBackEvent } from "@repo/core/modules/shareable-document/domain/document/document-held-back.event";
 import { DocumentSavedEvent } from "@repo/core/modules/shareable-document/domain/document/document-saved.event";
 import { DocumentAggregate } from "@repo/core/modules/shareable-document/domain/document/document.aggregate";
 import type {
-  DocumentReadInput,
+  DocumentRefusal,
   DocumentUploadScope,
 } from "@repo/core/modules/shareable-document/domain/document/document.types";
 import {
@@ -32,6 +33,7 @@ import {
   DocumentSourceService,
   type DocumentSourceFile,
 } from "@repo/core/modules/shareable-document/services/document-source/document-source.service";
+import { DocumentTooLargeService } from "@repo/core/modules/shareable-document/services/document-too-large/document-too-large.service";
 import { ShareableContentService } from "@repo/core/modules/shareable-document/services/shareable-content/shareable-content.service";
 import {
   type ShareableTask,
@@ -84,6 +86,7 @@ export class DocumentScanService
     private readonly signals: DocumentService,
     private readonly shareable: ShareableContentService,
     private readonly settings: DocumentSettingsService,
+    private readonly tooLarge: DocumentTooLargeService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "document" });
@@ -126,6 +129,9 @@ export class DocumentScanService
       const batch = shareable.slice(start, start + INVENTORY_BATCH);
       await Promise.all(batch.map((task) => this.scanTask(task, scope.orgId)));
     }
+    for (const { taskId, path } of await this.outbox.tooLarge(scope)) {
+      await this.files.refuse(taskId, path);
+    }
     return this.outbox.uploadCount(scope);
   }
 
@@ -165,8 +171,16 @@ export class DocumentScanService
     await this.rescan(taskId);
   }
 
-  public refuse({ taskId, path }: DocumentReadInput): Promise<void> {
-    return this.files.refuse(taskId, path);
+  public async refuse({
+    taskId,
+    path,
+    notShared,
+  }: DocumentRefusal): Promise<void> {
+    if (notShared === "size") {
+      await this.tooLarge.refuse({ taskId, path });
+      return;
+    }
+    await this.files.refuse(taskId, path);
   }
 
   public async forget(ids: readonly string[]): Promise<void> {
@@ -253,10 +267,17 @@ export class DocumentScanService
       task.taskId,
       outcomes.map(({ stamp }) => stamp),
     );
+    const left = [...stamps.values()].filter(({ path }) => !kept.has(path));
     await this.files.forget(
       task.taskId,
-      [...stamps.keys()].filter((path) => !kept.has(path)),
+      left.map(({ path }) => path),
     );
+    if (
+      left.some(({ state }) => state === "refused") ||
+      outcomes.some(({ stamp }) => stamp.state === "refused")
+    ) {
+      this.events.publish(new DocumentHeldBackEvent(task.taskId));
+    }
     if (writes.length > 0) {
       this.events.publish(new DocumentSavedEvent(task.taskId));
     }

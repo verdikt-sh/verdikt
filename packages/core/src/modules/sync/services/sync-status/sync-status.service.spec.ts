@@ -12,6 +12,7 @@ import { MemberDirectoryChangedEvent } from "@repo/core/modules/server/domain/me
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
+import { DocumentHeldBackEvent } from "@repo/core/modules/shareable-document/shareable-document.service";
 import type {
   SyncFacts,
   SyncLinkFacts,
@@ -50,7 +51,8 @@ const SYNCED: SyncFacts = {
   pending: false,
   behind: false,
   lastSyncedAt: null,
-  unsent: { count: 0, version: 0, trouble: false },
+  unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+  unsentElsewhere: [],
   live: true,
 };
 
@@ -70,7 +72,8 @@ const NO_PROGRESS: SyncProgress = {
   pending: false,
   behind: false,
   lastSyncedAt: null,
-  unsent: { count: 0, version: 0, trouble: false },
+  unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+  unsentElsewhere: [],
   live: true,
 };
 
@@ -94,6 +97,7 @@ function playedBy(facts: SyncLinkFacts | SyncFacts): SyncSessionStatus {
             live: facts.live,
             lastSyncedAt: facts.lastSyncedAt,
             unsent: facts.unsent,
+            unsentElsewhere: facts.unsentElsewhere,
           }
         : null,
   };
@@ -187,7 +191,8 @@ describe("SyncStatusService", () => {
 
     await expect(shown()).resolves.toEqual({
       status: { state: "synced" },
-      unsent: { count: 0, version: 0, trouble: false },
+      unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+      unsentElsewhere: [],
       live: true,
       pulled: 0,
       next,
@@ -244,6 +249,18 @@ describe("SyncStatusService", () => {
 
     await expect(changes.next()).resolves.toMatchObject({
       value: { status: { state: "synced" }, pulled: 1 },
+    });
+  });
+
+  it("reads the status again once a task holds a document back", async () => {
+    const { next } = await shown();
+    const changes = watchFrom(next);
+    port.facts = { ...SYNCED, unsent: { ...SYNCED.unsent, count: 1 } };
+
+    module.get(EventBus).publish(new DocumentHeldBackEvent("task-1"));
+
+    await expect(changes.next()).resolves.toMatchObject({
+      value: { unsent: { count: 1 } },
     });
   });
 

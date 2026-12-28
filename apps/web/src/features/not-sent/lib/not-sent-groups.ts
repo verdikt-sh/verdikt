@@ -1,10 +1,7 @@
-import type { ServerConnection, UnsentItem } from "@repo/sdk";
-
-import type { OrganisationUnsent } from "~/api/unsent.queries";
+import type { UnsentItem } from "@repo/sdk";
 
 export type NotSentGroup = {
   key: string;
-  connection: ServerConnection;
   title: string;
   items: readonly UnsentItem[];
 };
@@ -23,24 +20,17 @@ function titleOf(taskId: string | null, items: readonly UnsentItem[]): string {
   return names.find((name) => name !== null) ?? UNNAMED;
 }
 
-function groupsOf({ connection, items }: OrganisationUnsent): NotSentGroup[] {
+export function notSentGroups(items: readonly UnsentItem[]): NotSentGroup[] {
   const newestFirst = items.toSorted(
     (one, other) => Date.parse(other.since) - Date.parse(one.since),
   );
   return [...Map.groupBy(newestFirst, ({ taskId }) => taskId)]
     .toSorted(([one], [other]) => Number(one === null) - Number(other === null))
     .map(([taskId, held]) => ({
-      key: `${connection.orgId}:${taskId ?? ""}`,
-      connection,
+      key: taskId ?? OUTSIDE,
       title: titleOf(taskId, held),
       items: held,
     }));
-}
-
-export function notSentGroups(
-  organisations: readonly OrganisationUnsent[],
-): NotSentGroup[] {
-  return organisations.flatMap(groupsOf);
 }
 
 export function firstNotSent(

@@ -1,6 +1,5 @@
 import type { Server, SyncStatusSnapshot } from "@repo/sdk";
 import {
-  type Mutation,
   type QueryClient,
   useMutation,
   useMutationState,
@@ -8,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 
 import { connectionOf } from "~/hooks/use-current-connection";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { orpc } from "~/lib/host";
 import {
   invalidateServerState,
@@ -19,16 +19,7 @@ import { unsentListQuery } from "~/lib/unsent-list-query";
 
 type RetriedIds = readonly string[] | null;
 
-type RetryUnsent = { orgId: string; ids: RetriedIds };
-
-type RetryMutation = Mutation<string[], Error, RetryUnsent>;
-
-type Retry = Partial<RetryUnsent> & {
-  pending: boolean;
-  left: readonly string[];
-};
-
-type UnsentOfOrganisation = { orgId: string; id: string };
+type Retry = { ids: RetriedIds; pending: boolean; left: readonly string[] };
 
 export type RetryOfUnsent = { retrying: boolean; triedAgain: boolean };
 
@@ -82,10 +73,10 @@ function nextVersion(
 
 async function stillUnsent(
   queryClient: QueryClient,
-  { orgId, ids }: RetryUnsent,
+  { orgId, ids }: { orgId: string; ids: RetriedIds },
 ): Promise<string[]> {
   const unsent = unsentOf(queryClient);
-  if (unsent === undefined) {
+  if (unsent === undefined || unsent.count === 0) {
     return [];
   }
   const { items } = await loadQuery(
@@ -99,7 +90,7 @@ async function stillUnsent(
 
 async function retried(
   queryClient: QueryClient,
-  { orgId, ids }: RetryUnsent,
+  { orgId, ids }: { orgId: string; ids: RetriedIds },
 ): Promise<string[]> {
   const change = nextVersion(queryClient, orgId);
   try {
@@ -121,30 +112,33 @@ async function retried(
 
 export function useRetryUnsent() {
   const queryClient = useQueryClient();
+  const { current: orgId } = useShownSpace();
   return useMutation({
     mutationKey: orpc.sync.retryUnsent.mutationKey(),
     gcTime: TRIED_AGAIN_SHOWN_MS,
-    mutationFn: (retry: RetryUnsent): Promise<string[]> =>
-      retried(queryClient, retry),
+    mutationFn: async (ids: RetriedIds): Promise<string[]> =>
+      orgId === null ? [] : retried(queryClient, { orgId, ids }),
   });
 }
 
-export function useRetriesOfUnsent(): (of: {
-  orgId: string;
-  id: string | null;
-}) => RetryOfUnsent {
-  const retries = useMutationState<Retry, RetryMutation>({
+function idsOf(value: unknown): RetriedIds {
+  return Array.isArray(value)
+    ? value.filter((id): id is string => typeof id === "string")
+    : null;
+}
+
+export function useRetriesOfUnsent(): (id: string | null) => RetryOfUnsent {
+  const retries = useMutationState<Retry>({
     filters: { mutationKey: orpc.sync.retryUnsent.mutationKey() },
     select: ({ state }) => ({
-      ...state.variables,
+      ids: idsOf(state.variables),
       pending: state.status === "pending",
-      left: state.data ?? [],
+      left: idsOf(state.data) ?? [],
     }),
   });
-  return ({ orgId, id }) => {
+  return (id) => {
     const last = retries.findLast(
-      ({ orgId: tried, ids = [] }) =>
-        tried === orgId && (ids === null || (id !== null && ids.includes(id))),
+      ({ ids }) => ids === null || (id !== null && ids.includes(id)),
     );
     return {
       retrying: last?.pending === true,
@@ -155,18 +149,24 @@ export function useRetriesOfUnsent(): (of: {
 }
 
 export function useDismissUnsent() {
+  const { current: orgId } = useShownSpace();
   return useMutation({
     mutationKey: orpc.sync.dismissUnsent.mutationKey(),
-    mutationFn: async (unsent: UnsentOfOrganisation): Promise<void> => {
-      await orpc.sync.dismissUnsent.call(unsent);
+    mutationFn: async (id: string): Promise<void> => {
+      if (orgId !== null) {
+        await orpc.sync.dismissUnsent.call({ orgId, id });
+      }
     },
   });
 }
 
 export function useUnsentText() {
+  const { current: orgId } = useShownSpace();
   return useMutation({
     mutationKey: orpc.sync.unsentText.mutationKey(),
-    mutationFn: async (unsent: UnsentOfOrganisation): Promise<string | null> =>
-      (await orpc.sync.unsentText.call(unsent)).text,
+    mutationFn: async (id: string): Promise<string | null> =>
+      orgId === null
+        ? null
+        : (await orpc.sync.unsentText.call({ orgId, id })).text,
   });
 }

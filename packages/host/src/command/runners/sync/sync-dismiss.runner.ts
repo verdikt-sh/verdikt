@@ -22,6 +22,12 @@ export class SyncDismissRunner implements CommandRunner<"sync dismiss"> {
         "verdikt sync retry",
       );
     }
+    if (item.tooLarge !== null) {
+      throw mistyped(
+        "This document is over the size the organization keeps, so there is nothing to forget. Make it smaller.",
+        "verdikt sync unsent",
+      );
+    }
     return {
       kind: "do",
       calls: [

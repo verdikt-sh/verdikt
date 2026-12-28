@@ -1,4 +1,9 @@
-import type { ServerConnection, SyncStatus, SyncUnsent } from "@repo/sdk";
+import type {
+  ServerConnection,
+  SyncStatus,
+  SyncUnsent,
+  UnsentElsewhere,
+} from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -90,12 +95,24 @@ type Seed = {
   status?: SyncStatus;
   unsent?: SyncUnsent;
   live?: boolean;
+  unsentElsewhere?: UnsentElsewhere[];
 };
 
-const NOTHING_UNSENT: SyncUnsent = { count: 0, version: 0, trouble: false };
+const NOTHING_UNSENT: SyncUnsent = {
+  count: 0,
+  waiting: 0,
+  version: 0,
+  trouble: false,
+};
 
 async function mount(
-  { connection, status, unsent = NOTHING_UNSENT, live = true }: Seed,
+  {
+    connection,
+    status,
+    unsent = NOTHING_UNSENT,
+    unsentElsewhere = [],
+    live = true,
+  }: Seed,
   at = "/settings",
 ) {
   const queryClient = new QueryClient();
@@ -106,6 +123,7 @@ async function mount(
     queryClient.setQueryData(syncStatusQuery().queryKey, {
       status,
       unsent,
+      unsentElsewhere,
       live,
       pulled: 0,
       next: 1,
@@ -190,7 +208,7 @@ it.each([
     await mount({
       connection: CONNECTION,
       status,
-      unsent: { count: 4, version: 1, trouble },
+      unsent: { count: 4, waiting: 0, version: 1, trouble },
     });
 
     expect(shownStatus()).toMatch(label);
@@ -208,7 +226,8 @@ it.each([
     await mount({
       connection: CONNECTION,
       status,
-      unsent: { count, version: 1, trouble: false },
+      unsent: { count, waiting: 0, version: 1, trouble: false },
+      unsentElsewhere: [],
       live: false,
     });
 
@@ -216,10 +235,21 @@ it.each([
   },
 );
 
+it("counts what failed and what waits together while the server is in trouble", async () => {
+  await mount({
+    connection: CONNECTION,
+    status: { state: "synced" },
+    unsent: { count: 3, waiting: 9, version: 1, trouble: true },
+  });
+
+  expect(shownStatus()).toBe("12 not sent");
+});
+
 it("says in the menu how many changes wait while the server is unreachable", async () => {
   await mount({
     connection: CONNECTION,
     status: { state: "offline", waiting: 1, lastSyncedAt: null },
+    unsent: { count: 0, waiting: 1, version: 0, trouble: false },
   });
 
   fireEvent.keyDown(screen.getByRole("button", { name: /^Northwind/u }), {
@@ -242,8 +272,9 @@ it("says Syncing, never Synced, while the server is unreachable within the grace
 
   act(() => {
     queryClient.setQueryData(syncStatusQuery().queryKey, {
-      status: { state: "offline", waiting: 0, lastSyncedAt: null },
-      unsent: { count: 0, version: 0, trouble: false },
+      status: { state: "offline", waiting: 2, lastSyncedAt: null },
+      unsent: { count: 0, waiting: 2, version: 0, trouble: false },
+      unsentElsewhere: [],
       live: true,
       pulled: 0,
       next: 2,
@@ -271,7 +302,8 @@ it("keeps Syncing shown for 400 ms before Synced", async () => {
     act(() => {
       queryClient.setQueryData(syncStatusQuery().queryKey, {
         status: state,
-        unsent: { count: 0, version: 0, trouble: false },
+        unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+        unsentElsewhere: [],
         live: true,
         pulled: 0,
         next,
@@ -537,4 +569,27 @@ it("marks no space for a session that failed or only works, nor the footer", asy
 
   expect(screen.queryByLabelText("Unread activity")).not.toBeInTheDocument();
   expect(screen.queryByLabelText(ELSEWHERE)).not.toBeInTheDocument();
+});
+
+it("says while Personal is shown that an organisation could not send, on its line and on the switcher", async () => {
+  const { queryClient } = await mount({
+    connection: CONNECTION,
+    status: { state: "solo" },
+    unsentElsewhere: [{ orgId: NORTHWIND_ID, count: 2 }],
+  });
+  act(() => {
+    queryClient.setQueryData(serverQuery().queryKey, {
+      connections: [CONNECTION],
+      shown: null,
+    });
+  });
+
+  expect(
+    screen.getByRole("img", { name: "Not sent in another space" }),
+  ).toBeInTheDocument();
+  await openMenu(/Personal/u);
+
+  expect(
+    screen.getByRole("menuitemradio", { name: /^Northwind\s*2 not sent$/u }),
+  ).toBeInTheDocument();
 });

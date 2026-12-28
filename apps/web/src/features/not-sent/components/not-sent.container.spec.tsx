@@ -39,14 +39,6 @@ const CONNECTION = {
   membersReadInsights: true,
 } as const satisfies ServerConnection;
 
-const CONTOSO_ID = "0193f5a0-7c1e-7a00-8000-0000000000c0";
-
-const CONTOSO = {
-  ...CONNECTION,
-  orgId: CONTOSO_ID,
-  organisation: { name: "Contoso" },
-} as const satisfies ServerConnection;
-
 const host = vi.hoisted(() => ({
   listUnsent: vi.fn<(input: { orgId: string }) => Promise<UnsentList>>(),
   retryUnsent: vi.fn<(input: unknown) => Promise<null>>(),
@@ -54,6 +46,7 @@ const host = vi.hoisted(() => ({
   dismissUnsent: vi.fn<(input: unknown) => Promise<null>>(),
   check: vi.fn<(input: unknown) => Promise<null>>(),
   unsentText: vi.fn<(input: unknown) => Promise<{ text: string | null }>>(),
+  notifyFailure: vi.fn<() => void>(),
   writeText: vi.fn<(text: string) => Promise<void>>(),
 }));
 
@@ -69,7 +62,10 @@ vi.mock("~/lib/host", async () =>
   }),
 );
 
+vi.mock("~/lib/notify", () => ({ notifyFailure: host.notifyFailure }));
+
 beforeEach(() => {
+  host.notifyFailure.mockReset();
   host.listUnsent.mockReset();
   host.retryUnsent.mockReset().mockResolvedValue(null);
   host.server.mockReset().mockReturnValue(new Promise(() => undefined));
@@ -101,6 +97,7 @@ function comment(index: number): UnsentItem {
     retryable: true,
     copies: true,
     inside: 0,
+    tooLarge: null,
   };
 }
 
@@ -127,6 +124,7 @@ async function mount(
     queryClient.setQueryData(syncStatusQuery().queryKey, {
       status,
       unsent: next,
+      unsentElsewhere: [],
       live: true,
       pulled: 0,
       next: 1,
@@ -157,7 +155,7 @@ async function mount(
 }
 
 it("says everything is sent, and asks for no list", async () => {
-  await mount({ count: 0, version: 0, trouble: false });
+  await mount({ count: 0, waiting: 0, version: 0, trouble: false });
 
   expect(screen.getByText("Everything is sent")).toBeInTheDocument();
   expect(host.listUnsent).not.toHaveBeenCalled();
@@ -165,7 +163,12 @@ it("says everything is sent, and asks for no list", async () => {
 
 it("sends one change again, then drops its row and moves the focus to the next one", async () => {
   host.listUnsent.mockResolvedValue({ items: [comment(1), comment(2)] });
-  const { say } = await mount({ count: 2, version: 1, trouble: false });
+  const { say } = await mount({
+    count: 2,
+    waiting: 0,
+    version: 1,
+    trouble: false,
+  });
   const first = await screen.findByRole("listitem", {
     name: "Comment: Question 1",
   });
@@ -182,7 +185,7 @@ it("sends one change again, then drops its row and moves the focus to the next o
 
   host.listUnsent.mockResolvedValue({ items: [comment(2)] });
   act(() => {
-    say({ count: 1, version: 2, trouble: false });
+    say({ count: 1, waiting: 0, version: 2, trouble: false });
   });
 
   await vi.waitFor(() => {
@@ -194,7 +197,12 @@ it("sends one change again, then drops its row and moves the focus to the next o
 
 it("says it tried again when the change still does not leave", async () => {
   host.listUnsent.mockResolvedValue({ items: [comment(1)] });
-  const { say } = await mount({ count: 1, version: 1, trouble: false });
+  const { say } = await mount({
+    count: 1,
+    waiting: 0,
+    version: 1,
+    trouble: false,
+  });
   await screen.findByText("“Question 1”");
   expect(
     screen.queryByRole("button", { name: "Retry all" }),
@@ -208,7 +216,7 @@ it("says it tried again when the change still does not leave", async () => {
     });
   });
   act(() => {
-    say({ count: 1, version: 2, trouble: false });
+    say({ count: 1, waiting: 0, version: 2, trouble: false });
   });
 
   expect(await screen.findByText("Tried again just now.")).toBeInTheDocument();
@@ -222,7 +230,7 @@ it("says offline on Retry without the server, and never that it tried", async ()
     shown: NORTHWIND_ID,
   });
   await mount(
-    { count: 2, version: 1, trouble: false },
+    { count: 2, waiting: 0, version: 1, trouble: false },
     { connections: [unreachable] },
   );
   expect(
@@ -258,7 +266,7 @@ it("dismisses a change nothing can send again once confirmed, and offers no Retr
       },
     ],
   });
-  await mount({ count: 1, version: 1, trouble: false });
+  await mount({ count: 1, waiting: 0, version: 1, trouble: false });
 
   fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
   const dialog = await screen.findByRole("dialog");
@@ -279,7 +287,7 @@ it("dismisses a change nothing can send again once confirmed, and offers no Retr
 it("copies the whole text the host kept", async () => {
   host.listUnsent.mockResolvedValue({ items: [comment(1)] });
   host.unsentText.mockResolvedValue({ text: "Question 1, in full" });
-  await mount({ count: 1, version: 1, trouble: false });
+  await mount({ count: 1, waiting: 0, version: 1, trouble: false });
 
   fireEvent.click(await screen.findByRole("button", { name: "Copy text" }));
 
@@ -289,7 +297,7 @@ it("copies the whole text the host kept", async () => {
 
 it("offers to read the list again when it could not be read", async () => {
   host.listUnsent.mockRejectedValueOnce(new Error("no answer"));
-  await mount({ count: 1, version: 1, trouble: false });
+  await mount({ count: 1, waiting: 0, version: 1, trouble: false });
   host.listUnsent.mockResolvedValue({ items: [comment(1)] });
 
   fireEvent.click(await screen.findByRole("button", { name: "Read again" }));
@@ -297,15 +305,22 @@ it("offers to read the list again when it could not be read", async () => {
   expect(await screen.findByText("“Question 1”")).toBeInTheDocument();
 });
 
-it("shows one line with its Retry, and no list, when the server saves nothing", async () => {
-  host.listUnsent.mockResolvedValue({ items: [] });
-  await mount({ count: 12, version: 1, trouble: true });
+it("keeps the rows under the line that says the server saves nothing, and counts both", async () => {
+  host.listUnsent.mockResolvedValue({ items: [comment(1), comment(2)] });
+  await mount({ count: 2, waiting: 10, version: 1, trouble: true });
 
-  const page = screen.getByRole("main", { name: "Not sent" });
-  expect(page).toHaveTextContent("The server has trouble saving");
-  expect(page).toHaveTextContent("12 changes wait on this device.");
-  expect(screen.queryByRole("list")).not.toBeInTheDocument();
-  fireEvent.click(within(page).getByRole("button", { name: "Retry" }));
+  expect(await screen.findAllByRole("listitem")).toHaveLength(2);
+  expect(screen.getByRole("banner")).toHaveTextContent("Not sent12");
+  const line = screen
+    .getAllByRole("status")
+    .find((each) => each.textContent.includes("trouble saving"));
+  expect(line).toHaveTextContent("10 more changes wait on this device.");
+  expect(
+    screen.queryByRole("button", { name: "Retry all" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(
+    within(line ?? document.body).getByRole("button", { name: "Retry" }),
+  );
   await vi.waitFor(() => {
     expect(host.retryUnsent).toHaveBeenCalledExactlyOnceWith({
       orgId: NORTHWIND_ID,
@@ -316,7 +331,7 @@ it("shows one line with its Retry, and no list, when the server saves nothing", 
 
 it("says what waits for the server, and not that everything is sent", async () => {
   await mount(
-    { count: 0, version: 0, trouble: false },
+    { count: 0, waiting: 3, version: 0, trouble: false },
     {
       connections: [{ ...CONNECTION, link: "unreachable" }],
       status: { state: "offline", waiting: 3, lastSyncedAt: null },
@@ -329,64 +344,78 @@ it("says what waits for the server, and not that everything is sent", async () =
   expect(screen.queryByText("Everything is sent")).not.toBeInTheDocument();
 });
 
-it("lists every connected organization, the shown one first, and retries them all", async () => {
-  const lists: Record<string, UnsentItem[]> = {
-    [CONTOSO_ID]: [comment(1), comment(2)],
-    [NORTHWIND_ID]: [
-      { ...comment(3), taskId: "rate", taskTitle: "Limit the rate" },
+it("lists a document over the limit with its size, where to open it and what to do, and no Retry", async () => {
+  host.listUnsent.mockResolvedValue({
+    items: [
+      {
+        ...comment(1),
+        kind: "document",
+        taskId: "rate",
+        taskTitle: "Limit the rate",
+        title: "report.pdf",
+        path: ".verdikt/tasks/rate/report.pdf",
+        reason: "too-large",
+        retries: false,
+        retryable: false,
+        copies: false,
+        tooLarge: { size: 32 * 1024 * 1024, maxBytes: 25 * 1024 * 1024 },
+      },
     ],
-  };
-  host.listUnsent.mockImplementation(({ orgId }) =>
-    Promise.resolve({ items: lists[orgId] ?? [] }),
-  );
-  await mount(
-    { count: 1, version: 1, trouble: false },
-    { connections: [CONTOSO, CONNECTION] },
-  );
-
-  const regions = await screen.findAllByRole("region");
-  expect(regions.map((region) => region.textContent)).toEqual([
-    expect.stringMatching(/^Limit the rateNorthwind/u),
-    expect.stringMatching(/^Outside a taskContoso/u),
-  ]);
-  expect(screen.getByRole("banner")).toHaveTextContent("Not sent3");
-  fireEvent.click(screen.getByRole("button", { name: "Retry all" }));
-  await vi.waitFor(() => {
-    expect(host.retryUnsent).toHaveBeenCalledTimes(2);
   });
-  expect(host.retryUnsent.mock.calls).toEqual([
-    [{ orgId: NORTHWIND_ID, ids: null }],
-    [{ orgId: CONTOSO_ID, ids: null }],
-  ]);
+  await mount({ count: 1, waiting: 0, version: 1, trouble: false });
+
+  const row = await screen.findByRole("listitem", { name: "report.pdf" });
+
+  expect(row).toHaveTextContent(
+    "It is 32 MB, over the 25 MB Northwind keeps. Make it smaller, or ask an admin to raise the limit.",
+  );
+  expect(
+    within(row).getByRole("link", { name: "Open report.pdf" }),
+  ).toBeInTheDocument();
+  expect(within(row).queryByRole("button")).not.toBeInTheDocument();
 });
 
-it("lists what the one organization lacks while Personal is shown, and says it tried again", async () => {
-  host.listUnsent.mockResolvedValue({ items: [comment(1)] });
-  const { say } = await mount(
-    { count: 0, version: 1, trouble: false },
+it("tries everything again in one go, and tells of a failure once", async () => {
+  host.listUnsent.mockResolvedValue({ items: [comment(1), comment(2)] });
+  host.retryUnsent.mockRejectedValue(new Error("no answer"));
+  await mount({ count: 2, waiting: 0, version: 1, trouble: false });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Retry all" }));
+
+  await vi.waitFor(() => {
+    expect(host.notifyFailure).toHaveBeenCalledTimes(1);
+  });
+  expect(host.retryUnsent).toHaveBeenCalledExactlyOnceWith({
+    orgId: NORTHWIND_ID,
+    ids: null,
+  });
+});
+
+it("says Personal stays on the device while it is shown, and asks for no list", async () => {
+  await mount(
+    { count: 0, waiting: 0, version: 1, trouble: false },
     { shown: null },
   );
-  await screen.findByText("“Question 1”");
 
-  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  await vi.waitFor(() => {
-    expect(host.retryUnsent).toHaveBeenCalledExactlyOnceWith({
-      orgId: NORTHWIND_ID,
-      ids: ["c1"],
-    });
-  });
-  act(() => {
-    say({ count: 0, version: 2, trouble: false });
-  });
+  expect(screen.getByText("Personal stays on this device")).toBeInTheDocument();
+  expect(host.listUnsent).not.toHaveBeenCalled();
+});
 
-  expect(await screen.findByText("Tried again just now.")).toBeInTheDocument();
+it("says it is sending, not that everything is sent, while a change is on its way", async () => {
+  await mount(
+    { count: 0, waiting: 0, version: 1, trouble: false },
+    { status: { state: "syncing" } },
+  );
+
+  expect(screen.getByText("Sending…")).toBeInTheDocument();
+  expect(screen.queryByText("Everything is sent")).not.toBeInTheDocument();
 });
 
 it("shows fifty changes at a time, and moves the focus to the first one added", async () => {
   host.listUnsent.mockResolvedValue({
     items: Array.from({ length: 60 }, (_item, index) => comment(index)),
   });
-  await mount({ count: 60, version: 1, trouble: false });
+  await mount({ count: 60, waiting: 0, version: 1, trouble: false });
   expect(await screen.findAllByRole("listitem")).toHaveLength(50);
 
   fireEvent.click(screen.getByRole("button", { name: "Show more" }));
@@ -405,11 +434,16 @@ it("shows fifty changes at a time, and moves the focus to the first one added", 
 
 it("gives the focus to the page once the last change left", async () => {
   host.listUnsent.mockResolvedValue({ items: [comment(1)] });
-  const { say } = await mount({ count: 1, version: 1, trouble: false });
+  const { say } = await mount({
+    count: 1,
+    waiting: 0,
+    version: 1,
+    trouble: false,
+  });
   (await screen.findByRole("button", { name: "Retry" })).focus();
 
   act(() => {
-    say({ count: 0, version: 2, trouble: false });
+    say({ count: 0, waiting: 0, version: 2, trouble: false });
   });
 
   expect(await screen.findByText("Everything is sent")).toBeInTheDocument();

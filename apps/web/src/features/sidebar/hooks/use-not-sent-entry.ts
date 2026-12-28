@@ -1,9 +1,12 @@
 import { useMatchRoute } from "@tanstack/react-router";
 
-import { useUnsentEverywhere } from "~/api/unsent.queries";
+import { useShownSpace } from "~/hooks/use-current-organisation";
+import { useNotSent } from "~/hooks/use-not-sent";
+import { notSentTotal } from "~/lib/unsent-item";
 
 export function useNotSentEntry(): number | null {
-  const { count } = useUnsentEverywhere();
+  const total = notSentTotal(useNotSent());
+  const { current } = useShownSpace();
   const open = useMatchRoute()({ to: "/not-sent" }) !== false;
-  return count > 0 || open ? count : null;
+  return current !== null && (total > 0 || open) ? total : null;
 }

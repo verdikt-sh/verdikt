@@ -21,12 +21,6 @@ import { TaskActivityService } from "@repo/core/modules/task-activity/task-activ
 import { TaskService } from "@repo/core/modules/task/task.service";
 import type { DocumentSettings } from "@repo/server-contract/document-path";
 
-const WAITING_PHASES: readonly SyncUploadPhase[] = [
-  "tasks",
-  "threads",
-  "comments",
-];
-
 export interface SyncEntriesInput {
   name: SyncMutationName;
   ids: readonly string[];
@@ -105,13 +99,6 @@ export class SyncOutboxesService {
     for (const outbox of this.outboxes) {
       await outbox.close(orgId);
     }
-  }
-
-  public async waiting(writer: SyncWriter): Promise<number> {
-    const counts = await Promise.all(
-      WAITING_PHASES.map((phase) => this.of(phase).waiting(writer)),
-    );
-    return counts.reduce((sum, count) => sum + count, 0);
   }
 
   public async waitingInAll(writer: SyncWriter): Promise<number> {

@@ -1,4 +1,4 @@
-import type { ServerConnection, UnsentItem } from "@repo/sdk";
+import type { UnsentItem } from "@repo/sdk";
 
 import { opensSomewhere, UnsentLink } from "~/components/app-shell/unsent-link";
 import { UnsentMainButton } from "~/components/retry-button";
@@ -9,9 +9,8 @@ import {
   nextTryWords,
   sinceWords,
 } from "~/features/not-sent/lib/not-sent-times";
-import { useShowSpace } from "~/hooks/use-current-organisation";
 import { useNow } from "~/hooks/use-now";
-import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
+import { useShownOffline } from "~/hooks/use-shown-offline";
 import { useUnsentActions } from "~/hooks/use-unsent-actions";
 import {
   repliesInside,
@@ -20,15 +19,9 @@ import {
 } from "~/lib/unsent-item";
 import { UNSENT_TEXTS } from "~/lib/unsent-messages";
 
-type NotSentRowProps = { item: UnsentItem; connection: ServerConnection };
-
-export function NotSentRow({ item, connection }: NotSentRowProps) {
-  const { reason, triedAgain, main, copy } = useUnsentActions(item, connection);
-  const offline = useShownUnreachable(connection.link);
-  const showSpace = useShowSpace();
-  const showItsSpace = (): void => {
-    showSpace(connection.orgId);
-  };
+export function NotSentRow({ item }: { item: UnsentItem }) {
+  const { reason, triedAgain, main, copy } = useUnsentActions(item);
+  const { offline } = useShownOffline();
   const now = useNow();
   const heading = unsentHeadingInTask(item);
   const excerpt = unsentExcerpt(item);
@@ -55,7 +48,6 @@ export function NotSentRow({ item, connection }: NotSentRowProps) {
                 <UnsentLink
                   item={item}
                   className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset"
-                  onClick={showItsSpace}
                 >
                   {heading}
                 </UnsentLink>
@@ -85,16 +77,12 @@ export function NotSentRow({ item, connection }: NotSentRowProps) {
         {copy !== null && <UnsentCopyButton copy={copy} />}
         {item.kind === "document" && opensSomewhere(item) && (
           <Button asChild variant="ghost" size="sm">
-            <UnsentLink
-              item={item}
-              aria-label={`Open ${heading}`}
-              onClick={showItsSpace}
-            >
+            <UnsentLink item={item} aria-label={`Open ${heading}`}>
               Open
             </UnsentLink>
           </Button>
         )}
-        <UnsentMainButton action={main} />
+        {main !== null && <UnsentMainButton action={main} />}
       </div>
     </li>
   );

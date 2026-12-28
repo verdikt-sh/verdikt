@@ -115,7 +115,8 @@ describe("SyncEngineService never stops at a write that does not go", () => {
     const { unsent, pending } = await bed.core.module
       .get(SyncProgressService)
       .progress(bed.orgId);
-    return { count: unsent.count, trouble: unsent.trouble, pending };
+    const { count, waiting, trouble } = unsent;
+    return { count: trouble ? count + waiting : count, trouble, pending };
   }
 
   function counting(carrier: Carrier): { pushes: () => number } {
@@ -499,6 +500,7 @@ describe("SyncEngineService never stops at a write that does not go", () => {
       trouble: true,
       pending: false,
     });
+    await idle();
     const before = pushes();
     await later(10 * MINUTE_MS);
     expect(pushes() - before).toBeLessThanOrEqual(2);

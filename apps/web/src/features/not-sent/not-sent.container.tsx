@@ -1,9 +1,9 @@
-import { Check } from "lucide-react";
+import { Check, Laptop } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useSyncStatus } from "~/api/sync.queries";
 import { useRetriesOfUnsent, useRetryUnsent } from "~/api/unsent.mutations";
-import { useSyncUnsent, useUnsentEverywhere } from "~/api/unsent.queries";
+import { useUnsentItems } from "~/api/unsent.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -11,40 +11,31 @@ import { RetryButton } from "~/components/retry-button";
 import { Button } from "~/components/ui/button";
 import { Empty } from "~/components/ui/empty";
 import { Stage } from "~/components/ui/stage";
+import { UploadingSpinner } from "~/components/uploading-spinner";
 import { NotSentList } from "~/features/not-sent/components/not-sent-list";
 import { NotSentNotice } from "~/features/not-sent/components/not-sent-notice";
 import { notSentGroups } from "~/features/not-sent/lib/not-sent-groups";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
-import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
+import { useNotSent } from "~/hooks/use-not-sent";
+import { useShownSyncing } from "~/hooks/use-shown-syncing";
 import { notifyFailure } from "~/lib/notify";
 import { formatCount } from "~/lib/number-format";
-import { waitingHere } from "~/lib/sync-counts";
+import { notSentTotal } from "~/lib/unsent-item";
 import { UNSENT_TEXTS } from "~/lib/unsent-messages";
 
-function useRetryAll() {
-  const retry = useRetryUnsent();
-  const retriesOf = useRetriesOfUnsent();
-  const retrying = (orgId: string): boolean =>
-    retriesOf({ orgId, id: null }).retrying;
-  return {
-    retrying,
-    retryAll: (orgIds: readonly string[]) => {
-      for (const orgId of orgIds.filter((each) => !retrying(each))) {
-        retry.mutateAsync({ orgId, ids: null }).catch((error: unknown) => {
-          notifyFailure(error, "UNEXPECTED");
-        });
-      }
-    },
-  };
-}
-
-function EverythingSent() {
+function NothingFailed({ sending }: { sending: boolean }) {
   return (
     <Stage>
       <Empty
         frame="none"
-        icon={<Check aria-hidden="true" className="size-4" />}
-        title="Everything is sent"
+        icon={
+          sending ? (
+            <UploadingSpinner className="size-4" />
+          ) : (
+            <Check aria-hidden="true" className="size-4" />
+          )
+        }
+        title={sending ? "Sending…" : "Everything is sent"}
       >
         A change your team could not receive shows here, with the reason.
       </Empty>
@@ -68,33 +59,50 @@ function Unread({ onReadAgain }: { onReadAgain: () => void }) {
   );
 }
 
+function PersonalStaysHere() {
+  return (
+    <Stage>
+      <Empty
+        frame="none"
+        icon={<Laptop aria-hidden="true" className="size-4" />}
+        title="Personal stays on this device"
+      >
+        Show an organization to see what its server has not received.
+      </Empty>
+    </Stage>
+  );
+}
+
 export function NotSentContainer() {
-  const { organisations, count, failed, readAgain } = useUnsentEverywhere();
-  const { count: here, trouble } = useSyncUnsent();
-  const waiting = useSyncStatus(waitingHere).data ?? 0;
-  const { orgId, connection } = useCurrentConnection();
-  const offline = useShownUnreachable(connection?.link ?? null);
-  const { retrying, retryAll } = useRetryAll();
-  const told = orgId !== null && (trouble || waiting > here);
-  const retryable = (organisations ?? [])
-    .filter(({ connection: { link } }) => link !== "unreachable")
-    .flatMap(({ connection: { orgId: of }, items }) =>
-      items.filter((item) => item.retryable).map(() => of),
-    );
-  const toRetry = [...new Set(retryable)];
+  const { orgId } = useCurrentConnection();
+  const notSent = useNotSent();
+  const { items, failed, readAgain } = useUnsentItems();
+  const retry = useRetryUnsent();
+  const { retrying } = useRetriesOfUnsent()(null);
+  const total = notSentTotal(notSent);
+  const sending = useShownSyncing(
+    useSyncStatus(({ state }) => state !== "synced").data === true,
+  );
+  const retryable = (items ?? []).filter((item) => item.retryable);
+  const retryAll = (): void => {
+    if (!retrying) {
+      retry.mutate(null, {
+        onError: (error) => {
+          notifyFailure(error, "UNEXPECTED");
+        },
+      });
+    }
+  };
 
   let body: ReactNode = null;
-  if (organisations === null) {
+  if (orgId === null) {
+    body = <PersonalStaysHere />;
+  } else if (items === null) {
     body = failed ? <Unread onReadAgain={readAgain} /> : <LoadingIndicator />;
-  } else if (organisations.some(({ items }) => items.length > 0)) {
-    body = (
-      <NotSentList
-        groups={notSentGroups(organisations)}
-        namesOrganisations={organisations.length > 1}
-      />
-    );
-  } else if (!told) {
-    body = <EverythingSent />;
+  } else if (items.length > 0) {
+    body = <NotSentList groups={notSentGroups(items)} />;
+  } else if (total === 0 && !notSent.trouble) {
+    body = <NothingFailed sending={sending} />;
   }
 
   return (
@@ -105,33 +113,20 @@ export function NotSentContainer() {
     >
       <HeaderPortal slot="title">
         <HeaderTitle tone="current">{UNSENT_TEXTS.mark}</HeaderTitle>
-        {count > 0 && (
+        {total > 0 && (
           <span className="text-count-muted tabular-nums">
-            {formatCount(count)}
+            {formatCount(total)}
           </span>
         )}
       </HeaderPortal>
       <HeaderPortal slot="actions">
-        {retryable.length > 1 && (
-          <RetryButton
-            busy={toRetry.some(retrying)}
-            onClick={() => {
-              retryAll(toRetry);
-            }}
-          >
+        {retryable.length > 1 && !notSent.offline && !notSent.trouble && (
+          <RetryButton busy={retrying} onClick={retryAll}>
             Retry all
           </RetryButton>
         )}
       </HeaderPortal>
-      {told && (
-        <NotSentNotice
-          unsent={{ count: here, waiting, trouble, offline }}
-          retrying={retrying(orgId)}
-          onRetry={() => {
-            retryAll([orgId]);
-          }}
-        />
-      )}
+      <NotSentNotice notSent={notSent} retrying={retrying} onRetry={retryAll} />
       {body}
     </main>
   );

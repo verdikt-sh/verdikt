@@ -1,33 +1,23 @@
 import type {
-  ServerConnection,
   SyncUnsent,
+  UnsentElsewhere,
   UnsentItem,
   UnsentList,
 } from "@repo/sdk";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
-import { useServer } from "~/api/server.queries";
 import { useShownSpace } from "~/hooks/use-current-organisation";
 import { syncStatusQuery } from "~/lib/host-queries";
-import {
-  unsentEverywhereQuery,
-  unsentListOrgId,
-  unsentListQuery,
-} from "~/lib/unsent-list-query";
+import { unsentListOrgId, unsentListQuery } from "~/lib/unsent-list-query";
 
-export type OrganisationUnsent = {
-  connection: ServerConnection;
-  items: readonly UnsentItem[];
+const NOTHING_UNSENT: SyncUnsent = {
+  count: 0,
+  waiting: 0,
+  version: 0,
+  trouble: false,
 };
 
-type UnsentEverywhere = {
-  organisations: readonly OrganisationUnsent[] | null;
-  count: number;
-  failed: boolean;
-  readAgain: () => void;
-};
-
-const NOTHING_UNSENT: SyncUnsent = { count: 0, version: 0, trouble: false };
+const NOWHERE: readonly UnsentElsewhere[] = [];
 
 const NO_ITEMS: readonly UnsentItem[] = [];
 
@@ -38,6 +28,15 @@ export function useSyncUnsent(): SyncUnsent {
     select: (snapshot) => snapshot.unsent,
   });
   return data ?? NOTHING_UNSENT;
+}
+
+export function useUnsentElsewhere(): ReadonlyMap<string, number> {
+  const { data = NOWHERE } = useQuery({
+    ...syncStatusQuery(),
+    enabled: false,
+    select: (snapshot) => snapshot.unsentElsewhere,
+  });
+  return new Map(data.map(({ orgId, count }) => [orgId, count]));
 }
 
 function useUnsentList<Selected>(
@@ -96,51 +95,4 @@ export function useTaskHasUnsent(taskId: string): boolean {
     items.some((item) => item.taskId === taskId),
   );
   return reads && list.data === true;
-}
-
-function shownFirst(
-  connections: readonly ServerConnection[],
-  shown: string | null,
-): ServerConnection[] {
-  return connections.toSorted(
-    (one, other) => Number(other.orgId === shown) - Number(one.orgId === shown),
-  );
-}
-
-export function useUnsentEverywhere(): UnsentEverywhere {
-  const { count, version, trouble } = useSyncUnsent();
-  const server = useServer().data;
-  const connections = server?.connections ?? [];
-  const shown = server?.shown ?? null;
-  const reads = count > 0 || connections.some(({ orgId }) => orgId !== shown);
-  const lists = useQuery({
-    ...unsentEverywhereQuery({
-      orgIds: connections.map(({ orgId }) => orgId),
-      version,
-    }),
-    enabled: reads,
-    placeholderData: keepPreviousData,
-  });
-  const itemsOf = (orgId: string): readonly UnsentItem[] =>
-    !reads || (trouble && orgId === shown)
-      ? NO_ITEMS
-      : (lists.data?.get(orgId) ?? NO_ITEMS);
-  const organisations = shownFirst(connections, shown).map((connection) => ({
-    connection,
-    items: itemsOf(connection.orgId),
-  }));
-  const elsewhere = organisations.filter(
-    ({ connection }) => connection.orgId !== shown,
-  );
-  return {
-    organisations:
-      server === undefined || (reads && lists.data === undefined)
-        ? null
-        : organisations,
-    count: elsewhere.reduce((sum, { items }) => sum + items.length, count),
-    failed: lists.isError,
-    readAgain: () => {
-      void lists.refetch();
-    },
-  };
 }

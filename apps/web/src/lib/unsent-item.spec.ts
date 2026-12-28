@@ -9,7 +9,9 @@ import {
   unsentExcerpt,
   unsentHeading,
   unsentHeadingInTask,
-  unsentSummary,
+  notSentSaid,
+  notSentTitle,
+  waitingSaid,
   unsentLine,
 } from "~/lib/unsent-item";
 
@@ -124,26 +126,41 @@ it("names the task by itself under its own title, and still by its title once de
 });
 
 it.each([
-  [{}, "Not sent", "2 changes have not reached your team."],
-  [{ waiting: 5 }, "Not sent", "5 changes wait on this device."],
+  [{}, "Not sent", null, "2 changes have not reached your team."],
   [
-    { trouble: true },
-    "The server has trouble saving",
-    "2 changes wait on this device. Verdikt keeps trying, and still receives your team’s work.",
-  ],
-  [
-    { trouble: true, offline: true },
+    { waiting: 5 },
     "Not sent",
-    "2 changes wait on this device until the server is back.",
+    "5 more changes wait on this device.",
+    "2 changes have not reached your team. 5 more changes wait on this device.",
   ],
-])("sums up %o", (state, title, said) => {
-  expect(
-    unsentSummary({
-      count: 2,
-      waiting: 0,
-      trouble: false,
-      offline: false,
-      ...state,
-    }),
-  ).toEqual({ title, said });
+  [
+    { trouble: true, waiting: 10 },
+    "The server has trouble saving",
+    "10 more changes wait on this device. Verdikt keeps trying, and still receives your team’s work.",
+    "2 changes have not reached your team. 10 more changes wait on this device. Verdikt keeps trying, and still receives your team’s work.",
+  ],
+  [
+    { trouble: true, offline: true, count: 0, waiting: 1 },
+    "Not sent",
+    "1 change waits on this device until the server is back.",
+    "1 change waits on this device until the server is back.",
+  ],
+  [
+    { offline: true },
+    "Not sent",
+    null,
+    "2 changes have not reached your team.",
+  ],
+])("sums up %o", (state, title, waits, said) => {
+  const notSent = {
+    count: 2,
+    waiting: 0,
+    trouble: false,
+    offline: false,
+    ...state,
+  };
+
+  expect(notSentTitle(notSent)).toBe(title);
+  expect(waitingSaid(notSent)).toBe(waits);
+  expect(notSentSaid(notSent)).toBe(said);
 });

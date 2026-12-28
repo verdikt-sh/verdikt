@@ -31,11 +31,19 @@ export function toGetSyncStatusQuery(): GetSyncStatusQuery {
 export function toSyncStatusSnapshot({
   status,
   unsent,
+  unsentElsewhere,
   live,
   pulled,
   next,
 }: GetSyncStatusResponseDto): SyncStatusSnapshot {
-  return { status, unsent, live, pulled, next };
+  return {
+    status,
+    unsent,
+    unsentElsewhere,
+    live,
+    pulled,
+    next,
+  };
 }
 
 export function toGetSyncAnnouncementQuery(): GetSyncAnnouncementQuery {
@@ -79,6 +87,7 @@ function toUnsentItem({
   retryable,
   copies,
   inside,
+  tooLarge,
 }: UnsentItemResponseDto): UnsentItem {
   return {
     id,
@@ -97,6 +106,7 @@ function toUnsentItem({
     retryable,
     copies,
     inside,
+    tooLarge,
   };
 }
 

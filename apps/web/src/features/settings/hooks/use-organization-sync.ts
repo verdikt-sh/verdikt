@@ -6,7 +6,7 @@ import {
   organizationSync,
 } from "~/features/settings/lib/organization-sync";
 
-export function useOrganizationSync(): OrganizationSync {
+function useOrganizationSync(): OrganizationSync {
   return useSyncStatus(organizationSync).data ?? NOT_SYNCING;
 }
 

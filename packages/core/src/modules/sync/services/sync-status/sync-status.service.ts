@@ -10,10 +10,12 @@ import { PreferenceChangedEvent } from "@repo/core/modules/preference/domain/pre
 import { MemberDirectoryChangedEvent } from "@repo/core/modules/server/domain/member-directory/member-directory-changed.event";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
+import { DocumentHeldBackEvent } from "@repo/core/modules/shareable-document/shareable-document.service";
 import { SyncStatusDomainService } from "@repo/core/modules/sync/domain/services/sync-status/sync-status.domain-service";
 import type {
   SyncStatus,
   SyncUnsent,
+  UnsentElsewhere,
 } from "@repo/core/modules/sync/domain/sync-status/sync-status.types";
 import type { GetSyncStatusResponseDto } from "@repo/core/modules/sync/queries/get-sync-status/get-sync-status.response.dto";
 import { SyncProgressService } from "@repo/core/modules/sync/services/sync-progress/sync-progress.service";
@@ -33,6 +35,7 @@ export interface WatchSyncStatusOptions {
 interface ShownStatus {
   status: SyncStatus;
   unsent: SyncUnsent;
+  unsentElsewhere: UnsentElsewhere[];
   live: boolean;
   pulled: number;
 }
@@ -51,6 +54,7 @@ function stepOfSameUpload(shown: SyncStatus, status: SyncStatus): boolean {
 }
 
 type SyncStatusTrigger =
+  | DocumentHeldBackEvent
   | ServerStateChangedEvent
   | ServerCheckedEvent
   | MemberDirectoryChangedEvent
@@ -58,6 +62,7 @@ type SyncStatusTrigger =
   | PreferenceChangedEvent;
 
 @EventsHandler(
+  DocumentHeldBackEvent,
   ServerStateChangedEvent,
   ServerCheckedEvent,
   MemberDirectoryChangedEvent,
@@ -156,19 +161,29 @@ export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
     ]);
     const facts = { ...link, ...(played ?? progress) };
     const status = this.statuses.statusOf(facts);
-    const { unsent, live } = facts;
+    const { unsentElsewhere, live } = facts;
+    const unsent = this.statuses.unsentOf(facts, status);
     const shown = this.stream.latest?.value ?? null;
     const now = this.clock.now().getTime();
     if (
       shown?.pulled === this.pulled &&
       shown.live === live &&
       isDeepStrictEqual(shown.unsent, unsent) &&
+      isDeepStrictEqual(shown.unsentElsewhere, unsentElsewhere) &&
       stepOfSameUpload(shown.status, status) &&
       now - this.publishedAt < PROGRESS_INTERVAL_MS
     ) {
       return;
     }
-    if (this.stream.publish({ status, unsent, live, pulled: this.pulled })) {
+    if (
+      this.stream.publish({
+        status,
+        unsent,
+        unsentElsewhere,
+        live,
+        pulled: this.pulled,
+      })
+    ) {
       this.publishedAt = now;
     }
   }

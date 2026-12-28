@@ -16,8 +16,14 @@ export interface SyncLinkFacts {
 
 export interface SyncUnsent {
   count: number;
+  waiting: number;
   version: number;
   trouble: boolean;
+}
+
+export interface UnsentElsewhere {
+  orgId: string;
+  count: number;
 }
 
 export interface SyncProgress {
@@ -28,6 +34,7 @@ export interface SyncProgress {
   live: boolean;
   lastSyncedAt: string | null;
   unsent: SyncUnsent;
+  unsentElsewhere: UnsentElsewhere[];
 }
 
 export type SyncFacts = SyncLinkFacts & SyncProgress;

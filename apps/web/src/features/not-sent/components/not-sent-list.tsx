@@ -13,10 +13,7 @@ import { formatCount } from "~/lib/number-format";
 
 const SHOWN_AT_ONCE = 50;
 
-type NotSentListProps = {
-  groups: readonly NotSentGroup[];
-  namesOrganisations: boolean;
-};
+type NotSentListProps = { groups: readonly NotSentGroup[] };
 
 function focusIn(row: Element | undefined): void {
   row?.querySelector<HTMLElement>("button, a[href]")?.focus();
@@ -54,7 +51,7 @@ function mainOf(list: HTMLElement): HTMLElement | null {
   return list.closest("main");
 }
 
-export function NotSentList({ groups, namesOrganisations }: NotSentListProps) {
+export function NotSentList({ groups }: NotSentListProps) {
   const [most, setMost] = useState(SHOWN_AT_ONCE);
   const { list, focusRow, onFocus } = useFocusStaysIn();
   const { near } = useFocusMovesOn(mainOf);
@@ -62,21 +59,12 @@ export function NotSentList({ groups, namesOrganisations }: NotSentListProps) {
   return (
     <div ref={near} className="min-h-0 flex-1 overflow-y-auto pb-10">
       <div ref={list} onFocus={onFocus}>
-        {firstNotSent(groups, most).map(({ key, connection, title, items }) => (
+        {firstNotSent(groups, most).map(({ key, title, items }) => (
           <div key={key} className="px-4 pt-4">
-            <PageSection
-              title={title}
-              description={
-                namesOrganisations ? connection.organisation.name : undefined
-              }
-            >
+            <PageSection title={title}>
               <ul aria-label={title} className="-mx-4 border-t">
                 {items.map((item) => (
-                  <NotSentRow
-                    key={item.id}
-                    item={item}
-                    connection={connection}
-                  />
+                  <NotSentRow key={item.id} item={item} />
                 ))}
               </ul>
             </PageSection>

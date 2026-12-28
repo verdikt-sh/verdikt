@@ -32,6 +32,7 @@ import {
   type TestUnsentItem,
 } from "./test-sync.js";
 
+const NORTHWIND_ID = "0193f5a0-7c1e-7a00-8000-000000000001";
 const TITLE = "Limit the rate of the public API";
 const QUESTION = "Per key, or per route too?";
 const SINCE = "2026-11-14T10:00:00.000Z";
@@ -270,7 +271,7 @@ test("a reply not sent opens on itself, however tall its thread is", async () =>
   );
 });
 
-test("the foot of the sidebar opens the page, a long list shows fifty changes at a time, and a server that saves nothing shows one line in place of the list", async () => {
+test("the foot of the sidebar opens the page, a long list shows fifty changes at a time, and a server that saves nothing says so above what failed", async () => {
   const { env, play } = scripted();
   await withApp(
     test.info().outputPath("user-data"),
@@ -296,10 +297,89 @@ test("the foot of the sidebar opens the page, a long list shows fifty changes at
       await expect(rows).toHaveCount(MANY);
       await expect(all.getByRole("button", { name: "Show more" })).toBeHidden();
 
-      await play(page, { waiting: 12, trouble: true });
+      await play(page, {
+        waiting: 10,
+        trouble: true,
+        unsent: [commentNotSent(1), commentNotSent(2)],
+      });
       await expect(all).toContainText("The server has trouble saving");
-      await expect(all).toContainText("12 changes wait on this device.");
-      await expect(rows).toHaveCount(0);
+      await expect(all).toContainText("10 more changes wait on this device.");
+      await expect(rows).toHaveCount(2);
+      await expect(rows.first()).toContainText("The server could not save it.");
+      await expect(
+        sidebar(page).locator("footer").getByText("12 not sent"),
+      ).toBeVisible();
+      await expect(
+        sidebar(page).getByRole("link", { name: "Not sent 12 to look at" }),
+      ).toBeVisible();
+      await expectNoAccessibilityViolations(page, { electron: true });
+    },
+    { env },
+  );
+});
+
+test("a document over the limit of the organization is listed with its size until it is smaller, while the rest goes up", async () => {
+  const server = new TestServer(test.info().outputPath("test-server"));
+  server.write({
+    ...NORTHWIND,
+    documents: { keptKinds: ["markdown"], maxBytes: 2048 },
+  });
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await connectedApp(app, "light");
+      await page.keyboard.press("Escape");
+      const { taskFolder } = await createTask(app, page, TITLE);
+      writeTaskDocument(taskFolder, "report.md", "# Report\n".repeat(400));
+      const foot = sidebar(page).locator("footer");
+      await foot.getByRole("link", { name: "1 not sent" }).click();
+      const row = notSentPage(page).getByRole("listitem", {
+        name: "report.md",
+      });
+      await expect(row).toContainText("over the 2 kB Northwind keeps");
+      await expect(row.getByRole("button")).toHaveCount(0);
+      await expectNoAccessibilityViolations(page, { electron: true });
+      await row.getByRole("link", { name: "Open report.md" }).click();
+      await expect(
+        page.getByText("Not shared: larger than 2 kB"),
+      ).toBeVisible();
+
+      writeTaskDocument(taskFolder, "report.md", "# Report\n");
+      await expect(foot.getByText("1 not sent")).toBeHidden();
+      await expect(foot.getByText("Synced")).toBeAttached();
+    },
+    { env: server.env },
+  );
+});
+
+test("Personal says on the switcher and in its menu that an organization could not send, and nothing in the sidebar", async () => {
+  const { env, play } = scripted();
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await connectedApp(app, "light");
+      await page.keyboard.press("Escape");
+      await play(page, { unsent: [commentNotSent(1)] });
+      await sidebar(page)
+        .getByRole("link", { name: "Not sent 1 to look at" })
+        .click();
+      const menu = await openSpaceMenu(page, "Northwind");
+      await play(page, {
+        unsentElsewhere: [{ orgId: NORTHWIND_ID, count: 1 }],
+      });
+      await menu.getByRole("menuitemradio", { name: "Personal" }).click();
+
+      await expect(notSentPage(page)).toBeHidden();
+      await expect(
+        sidebar(page).getByRole("link", { name: /^Not sent/u }),
+      ).toBeHidden();
+      await expect(
+        sidebar(page).getByRole("img", { name: "Not sent in another space" }),
+      ).toBeVisible();
+      const spaces = await openSpaceMenu(page, "Personal");
+      await expect(
+        spaces.getByRole("menuitemradio", { name: /^Northwind/u }),
+      ).toContainText("1 not sent");
       await expectNoAccessibilityViolations(page, { electron: true });
     },
     { env },

@@ -24,7 +24,7 @@ import {
 
 const NOTHING_UNSENT = {
   count: 0,
-  asOne: false,
+  waiting: 0,
   items: [],
   failed: false,
 };
@@ -74,7 +74,13 @@ function connected(status: SidebarFooterStatus | null) {
   return renderFooter({
     mode: "connected",
     organisations: [
-      { orgId: NORTHWIND, name: "Northwind", unread: false, leaving: false },
+      {
+        orgId: NORTHWIND,
+        name: "Northwind",
+        unread: false,
+        notSent: 0,
+        leaving: false,
+      },
     ],
     personalUnread: false,
     notSent: NOTHING_UNSENT,
@@ -146,7 +152,13 @@ it("says Personal when no organisation is shown", async () => {
   await renderFooter({
     mode: "connected",
     organisations: [
-      { orgId: NORTHWIND, name: "Northwind", unread: false, leaving: false },
+      {
+        orgId: NORTHWIND,
+        name: "Northwind",
+        unread: false,
+        notSent: 0,
+        leaving: false,
+      },
     ],
     personalUnread: false,
     notSent: NOTHING_UNSENT,

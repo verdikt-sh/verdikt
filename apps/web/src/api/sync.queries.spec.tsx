@@ -33,7 +33,8 @@ const host = vi.hoisted(() => ({
   status: "connected",
   snapshot: {
     status: { state: "solo" },
-    unsent: { count: 0, version: 0, trouble: false },
+    unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+    unsentElsewhere: [],
     live: true,
     pulled: 0,
     next: 0,
@@ -92,7 +93,8 @@ let queryClient: QueryClient;
 function snapshot(status: SyncStatus, next: number): SyncStatusSnapshot {
   return {
     status,
-    unsent: { count: 0, version: 0, trouble: false },
+    unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+    unsentElsewhere: [],
     live: true,
     pulled: 0,
     next,
@@ -405,7 +407,8 @@ it("reads the tasks, the comments, their author, the unread comments and the ser
   const keys = heldLists();
   streams(snapshot({ state: "synced" }, 4), {
     ...snapshot({ state: "synced" }, 5),
-    unsent: { count: 0, version: 0, trouble: false },
+    unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+    unsentElsewhere: [],
     live: true,
     pulled: 1,
   });
@@ -432,7 +435,8 @@ it("reads the lists again when the status the page holds already counts a pull, 
   const keys = heldLists();
   queryClient.setQueryData(syncStatusQuery().queryKey, {
     ...snapshot({ state: "synced" }, 4),
-    unsent: { count: 0, version: 0, trouble: false },
+    unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+    unsentElsewhere: [],
     live: true,
     pulled: 3,
   });
@@ -460,7 +464,8 @@ it("writes the status of a pull only once the task list shown was read again", a
   });
   streams(snapshot({ state: "syncing" }, 4), {
     ...snapshot({ state: "synced" }, 5),
-    unsent: { count: 0, version: 0, trouble: false },
+    unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+    unsentElsewhere: [],
     live: true,
     pulled: 1,
   });

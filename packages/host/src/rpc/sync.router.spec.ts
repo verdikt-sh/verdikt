@@ -150,7 +150,8 @@ describe("the sync status over the host router", () => {
   it("answers solo before any server, then synced once connected", async () => {
     await expect(client.sync.status()).resolves.toEqual({
       status: { state: "solo" },
-      unsent: { count: 0, version: 0, trouble: false },
+      unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+      unsentElsewhere: [],
       live: true,
       pulled: 0,
       next: expect.any(Number),
@@ -187,7 +188,8 @@ describe("the sync status over the host router", () => {
       done: false,
       value: {
         status: { state: "solo" },
-        unsent: { count: 0, version: 0, trouble: false },
+        unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+        unsentElsewhere: [],
         live: true,
         pulled: 0,
         next: expect.any(Number),
@@ -204,7 +206,8 @@ describe("the sync status over the host router", () => {
       done: false,
       value: {
         status: { state: "synced" },
-        unsent: { count: 0, version: 0, trouble: false },
+        unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+        unsentElsewhere: [],
         live: true,
         pulled: 0,
         next: expect.any(Number),
@@ -296,6 +299,7 @@ describe("the sync status over the host router", () => {
           retryable: true,
           copies: true,
           inside: 0,
+          tooLarge: null,
         },
       ],
     });

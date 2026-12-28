@@ -8,7 +8,7 @@ type Named = Pick<
   "kind" | "title" | "path" | "taskTitle" | "deleted"
 >;
 
-export type UnsentCounts = {
+export type NotSent = {
   count: number;
   waiting: number;
   trouble: boolean;
@@ -29,6 +29,11 @@ const REACH: Noun = {
 const WAIT: Noun = {
   one: "change waits on this device",
   other: "changes wait on this device",
+};
+
+const WAIT_TOO: Noun = {
+  one: "more change waits on this device",
+  other: "more changes wait on this device",
 };
 
 const RETURN: Noun = {
@@ -165,27 +170,45 @@ export function formatUnsentReturns(count: number): string {
   return `${formatCounted(count, RETURN)} to Personal too.`;
 }
 
-export function unsentSummary({
+export function notSentTotal({
+  count,
+  waiting,
+}: Pick<NotSent, "count" | "waiting">): number {
+  return count + waiting;
+}
+
+export function notSentTitle({ trouble, offline }: NotSent): string {
+  return trouble && !offline ? UNSENT_TEXTS.trouble : UNSENT_TEXTS.mark;
+}
+
+export function waitingSaid({
   count,
   waiting,
   trouble,
   offline,
-}: UnsentCounts): { title: string; said: string } {
-  const waits = formatWaitingHere(Math.max(count, waiting));
+}: NotSent): string | null {
+  const waits =
+    waiting === 0
+      ? null
+      : formatCounted(waiting, count === 0 ? WAIT : WAIT_TOO);
   if (offline) {
-    return {
-      title: UNSENT_TEXTS.mark,
-      said: `${waits} until the server is back.`,
-    };
+    return waits === null ? null : `${waits} until the server is back.`;
   }
-  if (trouble) {
-    return {
-      title: "The server has trouble saving",
-      said: `${waits}. Verdikt keeps trying, and still receives your team’s work.`,
-    };
-  }
-  return {
-    title: UNSENT_TEXTS.mark,
-    said: waiting > count ? `${waits}.` : `${formatNotReached(count)}.`,
-  };
+  return trouble
+    ? [
+        ...(waits === null ? [] : [`${waits}.`]),
+        "Verdikt keeps trying, and still receives your team’s work.",
+      ].join(" ")
+    : waits === null
+      ? null
+      : `${waits}.`;
+}
+
+export function notSentSaid(notSent: NotSent): string {
+  return [
+    notSent.count === 0 ? null : `${formatNotReached(notSent.count)}.`,
+    waitingSaid(notSent),
+  ]
+    .filter((part) => part !== null)
+    .join(" ");
 }

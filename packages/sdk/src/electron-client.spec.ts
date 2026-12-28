@@ -1243,7 +1243,8 @@ describe("the request of a failed call", () => {
             status: { state: "solo" as const },
             pulled: 0,
             next: 1,
-            unsent: { count: 0, version: 0, trouble: false },
+            unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+            unsentElsewhere: [],
             live: true,
           };
           await Promise.reject(new Error("boom"));
@@ -1368,7 +1369,8 @@ function streamingHost(): ServedHost {
           status: { state: "solo" as const },
           pulled: 0,
           next: 1,
-          unsent: { count: 0, version: 0, trouble: false },
+          unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+          unsentElsewhere: [],
           live: true,
         };
         await new Promise<never>(() => {});

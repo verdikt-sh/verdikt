@@ -2,7 +2,7 @@ import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { HOST_ENV } from "@repo/host/host-protocol";
-import type { UnsentItem } from "@repo/sdk";
+import type { UnsentElsewhere, UnsentItem } from "@repo/sdk";
 
 type Sent = { sent: number; total: number };
 
@@ -19,6 +19,7 @@ export type TestSyncScript = {
   lastSyncedAt: string | null;
   unsent: readonly TestUnsentItem[];
   trouble: boolean;
+  unsentElsewhere: readonly UnsentElsewhere[];
   live: boolean;
 };
 
@@ -29,6 +30,7 @@ export const NOTHING_TO_SEND: TestSyncScript = {
   lastSyncedAt: null,
   unsent: [],
   trouble: false,
+  unsentElsewhere: [],
   live: true,
 };
 
