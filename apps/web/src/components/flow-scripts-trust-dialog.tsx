@@ -325,10 +325,11 @@ function MissingCommands({ commands }: { commands: readonly string[] }) {
 }
 
 function MissingRows({ agents, commands }: MissingOf) {
-  return agents.length > 0 ? (
-    <MissingAgents agents={agents} />
-  ) : (
-    <MissingCommands commands={commands} />
+  return (
+    <>
+      {agents.length > 0 && <MissingAgents agents={agents} />}
+      {commands.length > 0 && <MissingCommands commands={commands} />}
+    </>
   );
 }
 

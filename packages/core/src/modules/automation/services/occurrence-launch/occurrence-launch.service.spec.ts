@@ -17,6 +17,7 @@ import {
   trustScripts,
 } from "@repo/core/test-utils/automation-testing";
 import { answerStepOf } from "@repo/core/test-utils/flow-run-testing";
+import { FLOW_BED_ROOT } from "@repo/core/test-utils/flow-testing";
 import {
   cutBeforeTheTask,
   reopenTasks,
@@ -175,6 +176,23 @@ describe("OccurrenceLaunchService", () => {
     expect(await runAutomation(bed, id)).toMatchObject({
       status: "held",
       hold: { reason: "command", commands: ["pandoc"] },
+    });
+  });
+
+  it("holds the run on an agent of a step that is not there", async () => {
+    bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+      { folder: "review", text: "" },
+    ]);
+    bed.putFlow(
+      "report",
+      `${REPORT}\n  - id: check\n    skill: review\n    agent: codex\n`,
+    );
+    const { id } = await createAutomation(bed);
+    await trustScripts(bed);
+
+    expect(await runAutomation(bed, id)).toMatchObject({
+      status: "held",
+      hold: { reason: "command", commands: ["Codex"] },
     });
   });
 

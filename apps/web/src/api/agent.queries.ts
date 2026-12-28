@@ -135,6 +135,10 @@ export function useIsUnknownAgent(agent: string): boolean {
   return agents !== undefined && agentIn(agents, agent) === null;
 }
 
+export function useNewLineKeys(agent: string = TASK_AGENT): string | null {
+  return agentIn(useAgents(), agent)?.newLineKeys ?? null;
+}
+
 export function useAgentLaunchBlock(agent: string = TASK_AGENT): string | null {
   return useAgentLaunchBlocks().of(agent);
 }

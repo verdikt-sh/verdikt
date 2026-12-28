@@ -51,7 +51,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - [PTY](./packages/core/src/modules/pty/GLOSSARY.md): technical; runs a live program in a pseudo-terminal, inside the PTY process.
 - [Shell environment](./packages/core/src/modules/shell-environment/GLOSSARY.md): technical; reads the environment of the user's login shell.
 - [Agent provider](./packages/core/src/modules/agent-provider/GLOSSARY.md): technical; hands the rest of Verdikt the coding agents it can run, each behind one port.
-- [Claude Code](./packages/core/src/modules/claude-code/GLOSSARY.md): technical; tells what the Claude Code installed on this device can be started with.
+- [Claude Code](./packages/core/src/modules/claude-code/GLOSSARY.md): technical; tells what the Claude Code installed on this device can be started with, builds its starts, and reads its hook calls and conversation files.
 - [Claude account](./packages/core/src/modules/claude-account/GLOSSARY.md): technical; signs Claude Code in to several accounts on one device.
 - [Codex](./packages/core/src/modules/codex/GLOSSARY.md): technical; runs Codex once without a terminal user, and reads the closing message it leaves in a file.
 - [Git](./packages/core/src/modules/git/GLOSSARY.md): technical; runs git on a repository of this device, in an internal mode that reads and a user mode that checks out.
@@ -88,7 +88,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Process → Claude Code**: `claude --version` is a short command, and the probe and a print are dialogues, all started, recorded and reaped through `ProcessService`.
 - **Process → Codex**: `codex --version` is a short command, started, recorded and reaped through `ProcessService`.
 - **Shell environment → Claude Code**: the installation is looked for in the PATH of the agent environment, and the search waits, within its 2 s, for a shell read still under way.
-- **Shell environment → Codex**: `codex` is looked for with `ShellEnvironmentService.locate` in the PATH of the agent environment, again once a shell read still under way is done; the flow's start check asks `ShellEnvironmentService.missing`, which looks each command up with `locate`.
+- **Shell environment → Codex**: `codex` is looked for with `ShellEnvironmentService.locate` in the PATH of the agent environment, again once a shell read still under way is done; the flow's start check reaches it through `AgentProviderService.missing`.
 - **Secret store → Server**: the session is kept as a secret, encrypted by the keychain, and read back through `SecretStoreService` the first time the page asks for the server.
 - **Secret store → Flow secret**: the secret shelf is one entry of the secret store, `flow:secrets`, read, written, and replaced with the old cipher kept aside, through `SecretStoreService`, which also says whether this device has a keychain and whether the shelf is lost (ADR-0245).
 - **Shell environment → Flow secret**: a step secret this device does not keep is read from the shell environment, never from the host's own.

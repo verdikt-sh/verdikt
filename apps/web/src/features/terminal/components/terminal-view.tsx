@@ -21,7 +21,7 @@ type TerminalViewProps = {
   keep?: string;
   surface?: TerminalSurface;
   paths: OpenPath;
-  shiftEnter?: string;
+  shiftEnter?: string | null;
   onDrawn?: () => void;
 };
 

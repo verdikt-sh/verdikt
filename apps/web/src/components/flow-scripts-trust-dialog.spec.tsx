@@ -288,6 +288,31 @@ it("names the missing commands and offers no way to start", async () => {
   expect(onTrust).not.toHaveBeenCalled();
 });
 
+it("names the missing agents and the missing commands together", async () => {
+  await open({
+    flow: "ship-compare",
+    refused: null,
+    missing: ["jq"],
+    missingAgents: [
+      {
+        id: "codex",
+        label: "Codex",
+        installCommand: "npm install -g @openai/codex",
+      },
+    ],
+    flowTrusts: [],
+    secrets: [],
+    questions: [],
+  });
+
+  expect(
+    screen.getByRole("list", { name: "Missing agents" }),
+  ).toHaveTextContent("Codex");
+  expect(
+    screen.getByRole("list", { name: "Missing commands" }),
+  ).toHaveTextContent("jq");
+});
+
 it("says why a flow cannot start as it is, and offers no way to start", async () => {
   const { onTrust } = await open({
     flow: "ship-compare",

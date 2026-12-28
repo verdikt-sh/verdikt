@@ -1,4 +1,6 @@
 import { ofType } from "@nestjs/cqrs";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
+import { AgentCannotLockException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import {
   AGENT_PLUGIN_PORT,
   type AgentPluginPort,
@@ -119,6 +121,15 @@ describe("SessionAgentService", () => {
     return start;
   }
 
+  function agentsOf() {
+    const agents = bed.module.get(AgentProviderService);
+    return {
+      agents,
+      claude: agents.get("claude"),
+      codexAgent: agents.get("codex"),
+    };
+  }
+
   it("starts a Claude step with claude, as before", async () => {
     const start = await started("claude");
 
@@ -150,6 +161,37 @@ describe("SessionAgentService", () => {
         outputs: { required: ["verdict", "pr_url"] },
       },
     });
+  });
+
+  it("still runs a Codex step unattended once Codex can hold a session", async () => {
+    const { agents, claude, codexAgent } = agentsOf();
+    vi.spyOn(agents, "get").mockReturnValue({
+      ...codexAgent,
+      sessions: claude.sessions,
+    });
+
+    const { command, args } = await started("codex");
+
+    expect(command).toBe(FAKE_CODEX);
+    expect(args[0]).toBe("exec");
+  });
+
+  it("refuses a locked task to an agent that cannot be kept out of its folder", async () => {
+    const { agents, claude } = agentsOf();
+    if (claude.sessions === null) {
+      throw new Error("Claude has no sessions");
+    }
+    vi.spyOn(agents, "get").mockReturnValue({
+      ...claude,
+      sessions: { ...claude.sessions, locksFolder: false },
+    });
+    await sessions.create(NEW_SESSION, stepOf("claude"));
+
+    await expect(
+      sessions.startOf(SESSION, {
+        lockOf: () => Promise.resolve({ kind: "folder", folder: "/locked" }),
+      }),
+    ).rejects.toThrow(AgentCannotLockException);
   });
 
   it("gives a Codex step the command of Verdikt and a token of its own, until it ends", async () => {

@@ -248,6 +248,26 @@ describe("SessionTitleService", () => {
     expect((await stored()).title).toBe("/research Fix the login page");
   });
 
+  it("asks another agent for the short title when the agent of the first step cannot print one", async () => {
+    await create(NEW_SESSION, {
+      seq: 1,
+      title: null,
+      prompt: "/research Fix the login page",
+      agent: "codex",
+      model: "default",
+      effort: "low",
+      instruction: null,
+      conversation: { kind: "new" },
+      environment: {},
+    });
+
+    printed.resolve({ kind: "answered", text: "Login crash on Safari" });
+
+    await vi.waitFor(() => {
+      expect(titled).toHaveLength(1);
+    });
+  });
+
   it("asks no short title for a session made for a later step, whose pending prompt titles no task, and keeps its step's title", async () => {
     await expect(
       create(

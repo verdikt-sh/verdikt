@@ -92,11 +92,12 @@ const permissionModeSchema = z.enum([
 
 export type PermissionMode = z.infer<typeof permissionModeSchema>;
 
-const WRITER_KEPT_BEFORE = "claude";
+const reportWriterSchema = z.enum(["agent", "as-is"]);
 
-const reportWriterSchema = z.preprocess(
-  (value) => (value === WRITER_KEPT_BEFORE ? "agent" : value),
-  z.enum(["agent", "as-is"]),
+const REPORT_WRITER_JSON = versionedJson(
+  z.enum(["claude", "as-is"]),
+).nextVersion(reportWriterSchema, (writer) =>
+  writer === "claude" ? "agent" : writer,
 );
 
 export type ReportWriter = z.infer<typeof reportWriterSchema>;
@@ -158,14 +159,11 @@ export interface PreferenceValues {
 export type PreferenceName = keyof PreferenceValues;
 
 export class PreferenceDefinition<Value> {
-  private readonly codec: VersionedJson<Value>;
-
   public constructor(
     private readonly schema: z.ZodType<Value>,
     public readonly defaultValue: Value,
-  ) {
-    this.codec = versionedJson(schema);
-  }
+    private readonly codec: VersionedJson<Value> = versionedJson(schema),
+  ) {}
 
   public read(value: unknown): Value {
     return this.schema.parse(value);
@@ -216,7 +214,11 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   notifyComments: new PreferenceDefinition(z.boolean(), true),
   notifyStorage: new PreferenceDefinition(z.boolean(), true),
   notificationSound: new PreferenceDefinition(z.boolean(), true),
-  reportWriter: new PreferenceDefinition(reportWriterSchema, "agent"),
+  reportWriter: new PreferenceDefinition(
+    reportWriterSchema,
+    "agent",
+    REPORT_WRITER_JSON,
+  ),
   reportPostsWithGh: new PreferenceDefinition(z.boolean(), true),
   reportAttachesActions: new PreferenceDefinition(z.boolean(), true),
   loadSharing: new PreferenceDefinition(loadSharingSchema, null),

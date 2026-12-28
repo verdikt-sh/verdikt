@@ -7,7 +7,7 @@ import type {
 import type { AcceptedOptions } from "@repo/core/modules/claude-code/adapters/claude-code/claude-code.types";
 import { signInSettingsOf } from "@repo/core/modules/claude-code/domain/outside-sign-in/outside-sign-in.catalog";
 
-export type ClaudeLaunchOptions = Pick<
+export type AcceptedLaunch = Pick<
   AcceptedOptions,
   "effort" | "fastMode" | "theme" | "hookEvents"
 >;
@@ -40,10 +40,7 @@ const HOOK_TIMEOUT_SECONDS = 2;
 
 @Injectable()
 export class ClaudeLaunchService {
-  public argumentsOf(
-    start: AgentStart,
-    options: ClaudeLaunchOptions,
-  ): string[] {
+  public argumentsOf(start: AgentStart, options: AcceptedLaunch): string[] {
     return [
       ...this.conversationOf(start),
       ...this.permissionOf(start.permissionMode),
@@ -87,7 +84,7 @@ export class ClaudeLaunchService {
       workflowScript,
       skillsFolder,
     }: AgentStart,
-    { fastMode, theme, hookEvents }: ClaudeLaunchOptions,
+    { fastMode, theme, hookEvents }: AcceptedLaunch,
   ): string[] {
     const accountSettings = signInSettingsOf(accountEnv);
     if (

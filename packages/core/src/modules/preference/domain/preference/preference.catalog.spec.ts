@@ -290,7 +290,8 @@ describe("PREFERENCE_CATALOG", () => {
     const { reportWriter } = PREFERENCE_CATALOG;
 
     expect(reportWriter.decode('{"v":1,"value":"claude"}')).toBe("agent");
-    expect(reportWriter.read("as-is")).toBe("as-is");
+    expect(reportWriter.decode('{"v":1,"value":"as-is"}')).toBe("as-is");
+    expect(reportWriter.encode("agent")).toBe('{"v":2,"value":"agent"}');
     expect(() => reportWriter.read("codex")).toThrow(ZodError);
   });
 });

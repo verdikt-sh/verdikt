@@ -73,8 +73,7 @@ export class CodexService implements OnApplicationBootstrap {
     if (path === null) {
       return null;
     }
-    const version = await this.versionOf(path);
-    return { path, version, answers: version !== null };
+    return { path, version: await this.versionOf(path) };
   }
 
   private async versionOf(path: string): Promise<string | null> {

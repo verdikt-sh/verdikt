@@ -15,7 +15,10 @@ export interface AgentPermissionModeOption {
   description: string;
 }
 
+export type AgentStepRun = "session" | "unattended";
+
 export interface AgentStepTraits {
+  runs: AgentStepRun;
   capabilities: readonly AgentStepCapability[];
   runsCommandUnder: AgentPermissionMode | null;
 }

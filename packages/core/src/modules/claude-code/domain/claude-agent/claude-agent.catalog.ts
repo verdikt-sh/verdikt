@@ -33,6 +33,7 @@ export const CLAUDE_AGENT = {
   newLineKeys: "\u001B\r",
   accounts: true,
   step: {
+    runs: "session",
     capabilities: ["mcp", "resume", "workflow", "usage"],
     runsCommandUnder: null,
   },

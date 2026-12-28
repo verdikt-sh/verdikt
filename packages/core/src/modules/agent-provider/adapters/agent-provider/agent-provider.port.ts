@@ -32,7 +32,6 @@ export const AGENT_PROVIDERS = Symbol("AGENT_PROVIDERS");
 export interface AgentInstallation {
   path: string;
   version: string | null;
-  answers: boolean;
 }
 
 export interface AgentModel {

@@ -15,6 +15,11 @@ export const SESSION_EXCEPTION_MESSAGES = {
   "AGENT.MISSING": {
     text: "The agent of this session is not installed on this device.",
   },
+  "AGENT.CANNOT_LOCK": {
+    text: "This agent cannot work on a task picked up from someone else.",
+    detail:
+      "It would be able to write in their task folder. Start the session with another agent.",
+  },
   "AGENT.WITHOUT_SESSIONS": {
     text: "This agent only plays the steps of a flow.",
     detail: "Start the session with another agent.",

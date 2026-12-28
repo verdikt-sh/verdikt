@@ -4,9 +4,11 @@ import type {
   AgentSessions,
   ReadyAgent,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
+import { AgentCannotLockException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
 import type { TaskLock } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
+import { SessionRunsOnceException } from "@repo/core/modules/session/domain/session/session.exceptions";
 import { HOOK_TOKEN_VARIABLE } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
@@ -40,6 +42,7 @@ export class SessionLaunchService {
 
   public async commandEnvOf(
     session: SessionAggregate,
+    agentVersion: string | null,
   ): Promise<Record<string, string>> {
     const [hooks, command] = await Promise.all([
       this.hooks.open(session.id, {
@@ -49,7 +52,7 @@ export class SessionLaunchService {
         model: session.model,
         effort: session.effort,
         agentId: session.agent,
-        agentVersion: null,
+        agentVersion,
         agent: null,
       }),
       this.plugins.commandEnv(),
@@ -63,6 +66,18 @@ export class SessionLaunchService {
   ): Promise<AgentLaunch> {
     const sessionId = session.id;
     const lockedFolder = this.sessionStart.lockedFolderOf(session.taskId, lock);
+    if (lockedFolder !== null && !agent.locksFolder) {
+      throw new AgentCannotLockException(
+        "this agent cannot be kept out of a locked task folder",
+        { metadata: { agent: session.agent } },
+      );
+    }
+    if (session.started && !agent.resumes) {
+      throw new SessionRunsOnceException(
+        "this agent cannot go on with a conversation it started",
+        { metadata: { sessionId } },
+      );
+    }
     const [hooksOpened, pluginsRead, toolsOpened] = await Promise.allSettled([
       this.hooks.open(sessionId, {
         taskId: session.taskId,

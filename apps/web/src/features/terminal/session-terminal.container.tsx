@@ -8,7 +8,7 @@ import type { TerminalHandle } from "@repo/sdk/terminal-channel";
 import { CircleCheck } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import { useAgentLaunchBlock } from "~/api/agent.queries";
+import { useAgentLaunchBlock, useNewLineKeys } from "~/api/agent.queries";
 import { useSessionCreating, useSessionTurning } from "~/api/session.mutations";
 import { useTaskList, useTaskListRereadWhile } from "~/api/task.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -42,8 +42,6 @@ import { openHostTerminal } from "~/lib/host";
 import { everyTask } from "~/lib/task-cache";
 
 const LABEL = "Session";
-
-const CLAUDE_CODE_NEW_LINE = "\u001B\r";
 
 const FIRST_GRID: TerminalSize = { cols: 80, rows: 24 };
 
@@ -229,6 +227,7 @@ export function SessionTerminalContainer({
     return (
       <ShownSession
         sessionId={sessionId}
+        agent={session?.agent}
         terminalId={shownId}
         paths={paths}
         waking={waking}
@@ -262,15 +261,18 @@ export function SessionTerminalContainer({
 
 function ShownSession({
   sessionId,
+  agent,
   terminalId,
   paths,
   waking,
 }: {
   sessionId: string;
+  agent: string | undefined;
   terminalId: string;
   paths: OpenPath;
   waking: boolean;
 }) {
+  const newLineKeys = useNewLineKeys(agent);
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <LoadedTerminalView
@@ -279,7 +281,7 @@ function ShownSession({
         keep={sessionId}
         surface="page"
         paths={paths}
-        shiftEnter={CLAUDE_CODE_NEW_LINE}
+        shiftEnter={newLineKeys}
         onDrawn={() => {
           endWaking(sessionId);
         }}

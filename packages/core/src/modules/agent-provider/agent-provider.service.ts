@@ -118,6 +118,11 @@ export class AgentProviderService {
     return CAPABILITIES.filter((capability) => has[capability]);
   }
 
+  public printerFor(id: string): AgentProviderPort | null {
+    const own = this.find(id);
+    return own !== null && own.print !== null ? own : this.printer();
+  }
+
   public printer(): AgentProviderPort | null {
     return this.providers.find(({ print }) => print !== null) ?? null;
   }

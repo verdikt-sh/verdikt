@@ -66,7 +66,7 @@ export type PageCode =
   | "AGENTS.NOT_FOUND"
   | "AGENTS.NOT_INSTALLED"
   | "AGENTS.NOT_LOOKED"
-  | "AGENTS.NOT_ON_THIS_MAC"
+  | "AGENTS.NOT_ON_THIS_DEVICE"
   | "RELEASE.NEWER"
   | "RELEASE.DOWNLOADED"
   | "RELEASE.OUTSIDE_APPLICATIONS"
@@ -306,7 +306,7 @@ export const PAGE_MESSAGES = {
     text: "Verdikt could not look for {agent}.",
     action: "Check again",
   },
-  "AGENTS.NOT_ON_THIS_MAC": { text: "Not found on this device" },
+  "AGENTS.NOT_ON_THIS_DEVICE": { text: "Not found on this device" },
   "RELEASE.NEWER": { text: "Verdikt {version} is out", action: "View release" },
   "RELEASE.DOWNLOADED": {
     text: "Verdikt {version} is ready",

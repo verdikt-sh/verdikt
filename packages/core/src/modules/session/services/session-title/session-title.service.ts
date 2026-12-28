@@ -82,11 +82,15 @@ export class SessionTitleService {
     session: SessionAggregate,
     taskTitled = false,
   ): Promise<void> {
-    const print = this.agents.find(session.agent)?.print ?? null;
+    const printer = this.agents.printerFor(session.agent);
+    const print = printer?.print ?? null;
     if (taskTitled || print === null || !session.asksShortTitle()) {
       return;
     }
-    const env = await this.accounts.environmentOfTask(session.taskId);
+    const env =
+      printer?.description.accounts === true
+        ? await this.accounts.environmentOfTask(session.taskId)
+        : {};
     if (env === null) {
       return;
     }

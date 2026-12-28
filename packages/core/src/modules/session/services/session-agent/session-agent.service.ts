@@ -1,6 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
-import type { ClosingMessage } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import type {
+  AgentProviderPort,
+  ClosingMessage,
+} from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import {
   type AgentLaunch,
   AgentProviderService,
@@ -72,9 +75,10 @@ export class SessionAgentService {
     session: SessionAggregate,
     { lock, accountEnv }: AgentStartInput,
   ): Promise<AgentLaunch> {
-    const { sessions, unattended } = this.agents.get(session.agent);
-    if (sessions === null) {
-      return this.unattendedStartOf(session, { runs: unattended, lock });
+    const agent = this.agents.get(session.agent);
+    const { sessions } = agent;
+    if (sessions === null || this.runsUnattended(session, agent)) {
+      return this.unattendedStartOf(session, { agent, lock });
     }
     const ready = await sessions.prepare({
       model: session.model,
@@ -115,14 +119,27 @@ export class SessionAgentService {
 
   private unattendedOf(session: SessionAggregate): AgentUnattendedRuns | null {
     const agent = this.agents.find(session.agent);
-    return agent?.sessions === null ? agent.unattended : null;
+    return agent !== null && this.runsUnattended(session, agent)
+      ? agent.unattended
+      : null;
+  }
+
+  private runsUnattended(
+    { stepIndex }: SessionAggregate,
+    { description, sessions }: AgentProviderPort,
+  ): boolean {
+    return (
+      sessions === null ||
+      (stepIndex !== null && description.step.runs === "unattended")
+    );
   }
 
   private async unattendedStartOf(
     session: SessionAggregate,
-    { runs, lock }: { runs: AgentUnattendedRuns | null; lock: TaskLock },
+    { agent, lock }: { agent: AgentProviderPort; lock: TaskLock },
   ): Promise<AgentLaunch> {
     const sessionId = session.id;
+    const runs = agent.unattended;
     if (session.started || runs === null) {
       throw new SessionRunsOnceException(
         "This step runs once; retry the step to run it again.",
@@ -138,6 +155,7 @@ export class SessionAgentService {
       );
     }
     const keys = (await this.sink?.keysOf(sessionId)) ?? null;
+    const version = (await agent.find())?.version ?? null;
     const launch = await runs.start(
       this.sessionStart.unattendedRunOf(session, {
         lockedFolder,
@@ -149,7 +167,7 @@ export class SessionAgentService {
       return {
         ...launch,
         env: this.environments.give(sessionId, {
-          ...(await this.launches.commandEnvOf(session)),
+          ...(await this.launches.commandEnvOf(session, version)),
           ...session.stepEnvironment,
           ...launch.env,
         }),

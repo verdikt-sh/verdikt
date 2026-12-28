@@ -1,5 +1,5 @@
 import {
-  type ClaudeLaunchOptions,
+  type AcceptedLaunch,
   ClaudeLaunchService,
 } from "@repo/core/modules/claude-code/services/claude-launch/claude-launch.service";
 import {
@@ -39,11 +39,11 @@ function session(
 
 const launches = new ClaudeLaunchService();
 
-interface LaunchOptions {
-  effort: ClaudeLaunchOptions["effort"];
+interface AcceptedForLaunch {
+  effort: AcceptedLaunch["effort"];
   fastMode: boolean;
   hooksUrl: string | null;
-  hookEvents: ClaudeLaunchOptions["hookEvents"];
+  hookEvents: AcceptedLaunch["hookEvents"];
   theme: string | null;
   accountEnv: Readonly<Record<string, string>>;
   lockedFolder: string | null;
@@ -64,7 +64,7 @@ const builder = {
       hooksUrl,
       pluginDirs,
       ...options
-    }: LaunchOptions,
+    }: AcceptedForLaunch,
   ): string[] {
     return launches.argumentsOf(
       agentStartOf(started, {

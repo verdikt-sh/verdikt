@@ -4,6 +4,8 @@ import { capitalized } from "~/lib/capitalized";
 
 export const TASK_AGENT = "claude";
 
+export const ACCOUNT_AGENT = "claude";
+
 export type AgentNameOf = (id: string) => string;
 
 export function agentIn(

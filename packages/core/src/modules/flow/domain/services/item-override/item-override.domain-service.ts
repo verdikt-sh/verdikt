@@ -46,10 +46,9 @@ export class ItemOverrideDomainService {
   ) {}
 
   public overrideOf(item: ItemValue | null): ItemOverride {
-    const agent = this.textOf(item, "agent");
     const effort = this.textOf(item, "effort");
     return {
-      agent: isAgentName(agent) ? agent : null,
+      agent: this.textOf(item, "agent"),
       skill: this.textOf(item, "skill"),
       model: this.textOf(item, "model"),
       effort: effort !== null && isSessionEffort(effort) ? effort : null,

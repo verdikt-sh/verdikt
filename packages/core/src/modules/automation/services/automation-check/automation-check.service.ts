@@ -308,6 +308,7 @@ export class AutomationCheckService {
       refused,
       questions,
       missing,
+      missingAgents,
       secrets,
       signIns,
       tools,
@@ -334,7 +335,7 @@ export class AutomationCheckService {
           reason: diff === null ? ("new" as const) : ("changed" as const),
         })),
       ],
-      commands: missing,
+      commands: [...missingAgents.map(({ label }) => label), ...missing],
       secrets: [
         ...new Set(
           [...secrets, ...(tools?.secrets ?? [])]

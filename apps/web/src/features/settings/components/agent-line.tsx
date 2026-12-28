@@ -59,7 +59,7 @@ export function AgentLine({
           setting={setting}
           detail={
             <>
-              {MESSAGES["AGENTS.NOT_ON_THIS_MAC"].text}
+              {MESSAGES["AGENTS.NOT_ON_THIS_DEVICE"].text}
               <span
                 title={installCommand}
                 className="block truncate font-mono text-command"

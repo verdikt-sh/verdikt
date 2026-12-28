@@ -19,8 +19,12 @@ What is known of an agent before anything runs: its id, its names, its icon, how
 _Avoid_: manifest, metadata
 
 **Capability**:
-Something an agent may lack, read from the part of its provider that is there or `null`, never from its name.
+Something an agent can do for Verdikt that another one may lack, such as holding a session, listing its models or offering accounts.
 _Avoid_: feature flag, support level
+
+**Step capability**:
+What an agent can do in a step of a flow: take MCP servers, go on from a conversation, run a workflow, or have its usage counted.
+_Avoid_: feature, support, permission
 
 **Ready agent**:
 An agent whose program was found and whose options were accepted, which can be given one start.

@@ -5,6 +5,10 @@ export class AgentWithoutSessionsException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.AGENT_WITHOUT_SESSIONS;
 }
 
+export class AgentCannotLockException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.AGENT_CANNOT_LOCK;
+}
+
 export class AgentNotSetUpException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.AGENT_NOT_SET_UP;
 }

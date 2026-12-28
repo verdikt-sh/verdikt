@@ -93,7 +93,7 @@ it("says each state of the search for the agents", () => {
     detail: "You can read and comment.",
     action: "Install one",
   });
-  expect(MESSAGES["AGENTS.NOT_ON_THIS_MAC"].text).toBe(
+  expect(MESSAGES["AGENTS.NOT_ON_THIS_DEVICE"].text).toBe(
     "Not found on this device",
   );
 });

@@ -249,6 +249,12 @@ describe("ItemOverrideDomainService", () => {
     });
   });
 
+  it("keeps the name of an agent this version does not know, never reading it as the step's", () => {
+    expect(
+      overrides.applied(SKILL_STEP, { label: "other", agent: "gemini" }),
+    ).toMatchObject({ agent: "gemini", model: "default" });
+  });
+
   it("counts no tokens for a variant that Codex plays, by its item or by its step", () => {
     const codex = { label: "other", agent: "codex" };
 

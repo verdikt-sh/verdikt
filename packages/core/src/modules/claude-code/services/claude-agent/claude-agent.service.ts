@@ -1,7 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type {
   AgentChoice,
-  AgentInstallation,
   AgentPrintRequest,
   AgentProviderPort,
   ReadyAgent,
@@ -45,7 +44,7 @@ export class ClaudeAgentService {
   public agentOf(claude: ClaudeProgram): AgentProviderPort {
     return {
       description: CLAUDE_AGENT,
-      find: () => this.found(claude),
+      find: () => claude.find(),
       models: { list: (options) => claude.models(options) },
       sessions: {
         prepare: (choice) => this.ready(claude, choice),
@@ -60,13 +59,6 @@ export class ClaudeAgentService {
       print: ({ size, ...request }) =>
         claude.print({ ...request, model: PRINT_MODELS[size] }),
     };
-  }
-
-  private async found(
-    claude: ClaudeProgram,
-  ): Promise<AgentInstallation | null> {
-    const installation = await claude.find();
-    return installation === null ? null : { ...installation, answers: true };
   }
 
   private async ready(

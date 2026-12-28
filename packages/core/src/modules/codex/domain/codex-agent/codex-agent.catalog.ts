@@ -10,5 +10,9 @@ export const CODEX_AGENT = {
   permissionModes: [],
   newLineKeys: null,
   accounts: false,
-  step: { capabilities: [], runsCommandUnder: "full-access" },
+  step: {
+    runs: "unattended",
+    capabilities: [],
+    runsCommandUnder: "full-access",
+  },
 } as const satisfies AgentDescription;
