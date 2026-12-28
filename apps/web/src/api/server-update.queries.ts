@@ -60,3 +60,17 @@ export function useServerStateAfter(ended: string): void {
     }
   }, [ended, queryClient]);
 }
+
+export function useServerUpdateReadFor(
+  orgId: string | null,
+  mismatched: string | null,
+): void {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (orgId !== null && mismatched !== null) {
+      void queryClient.invalidateQueries({
+        queryKey: serverUpdateQuery(orgId).queryKey,
+      });
+    }
+  }, [orgId, mismatched, queryClient]);
+}

@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import {
   useServerStateAfter,
+  useServerUpdateReadFor,
   useServerUpdates,
 } from "~/api/server-update.queries";
 import { BannerPortal } from "~/components/app-shell/banner-slot";
@@ -35,6 +36,12 @@ export function ServerCompatibilityContainer() {
       : null;
   const ended = updates.filter(hasEnded).map((one) => one.orgId);
   useServerStateAfter(ended.join(" "));
+  const isReadOfAnotherVersion =
+    update?.progress === null && update.version !== pause?.version;
+  useServerUpdateReadFor(
+    orgId,
+    isReadOfAnotherVersion ? (pause?.version ?? null) : null,
+  );
   const start = useUpdateServer(update);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const isUpdatable =

@@ -366,3 +366,20 @@ it("takes the banner away once the update of the server ended", async () => {
     { timeout: 4500 },
   );
 });
+
+it("asks again how the server updates when it turns out to run another version than the one read", async () => {
+  host.get.mockResolvedValue(
+    serverWith({
+      ...CONNECTION,
+      account: { ...CONNECTION.account, role: "admin" },
+      incompatibility: { ...SERVER_TOO_OLD, version: "0.7.0" },
+    }),
+  );
+  host.readUpdate.mockResolvedValueOnce(OFFER);
+  host.readUpdate.mockResolvedValue({ ...OFFER, version: "0.7.0" });
+  renderRoot();
+  fireEvent.click(await screen.findByRole("button", { name: "Update server" }));
+
+  expect(await screen.findByRole("dialog")).toHaveTextContent("It runs 0.7.0.");
+  expect(host.readUpdate).toHaveBeenCalledTimes(2);
+});
