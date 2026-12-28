@@ -106,6 +106,7 @@ async function mount(
       status,
       unsent,
       live,
+      restored: null,
       pulled: 0,
       next: 1,
     });
@@ -165,6 +166,7 @@ it.each([
   [
     {
       state: "uploading",
+      again: false,
       tasks: { sent: 25, total: 65 },
       documents: { sent: 90, total: 236 },
       percent: 38,
@@ -244,6 +246,7 @@ it("says Syncing, never Synced, while the server is unreachable within the grace
       status: { state: "offline", waiting: 0, lastSyncedAt: null },
       unsent: { count: 0, version: 0, trouble: false },
       live: true,
+      restored: null,
       pulled: 0,
       next: 2,
     });
@@ -272,6 +275,7 @@ it("keeps Syncing shown for 400 ms before Synced", async () => {
         status: state,
         unsent: { count: 0, version: 0, trouble: false },
         live: true,
+        restored: null,
         pulled: 0,
         next,
       });

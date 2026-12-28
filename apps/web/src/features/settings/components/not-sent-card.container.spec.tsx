@@ -112,6 +112,7 @@ async function mount(
       status: { state: "synced" },
       unsent: next,
       live: true,
+      restored: null,
       pulled: 0,
       next: 1,
     });

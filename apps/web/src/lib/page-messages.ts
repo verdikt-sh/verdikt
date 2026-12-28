@@ -87,6 +87,7 @@ export type PageCode =
   | "MEMBER.REMOVED"
   | "MEMBER.REMOVED_NO_DEVICE"
   | "SYNC.UPLOADED"
+  | "SYNC.RESTORED"
   | "SYNC.DISCONNECTED"
   | "TASK.MOVED"
   | "TASK.MOVED_TO_PERSONAL"
@@ -173,6 +174,11 @@ export const PAGE_MESSAGES = {
   "SYNC.UPLOADED": {
     text: "Everything is on the server",
     detail: "{tasks} and {documents} shared with {organisation}",
+  },
+  "SYNC.RESTORED": {
+    text: "{organisation} was restored from a backup",
+    detail:
+      "This device sent its work again. A colleague's recent work is back once they open Verdikt.",
   },
   "SYNC.DISCONNECTED": {
     text: "Disconnected",

@@ -20,6 +20,7 @@ export function UploadCardContainer() {
   return (
     <UploadCard
       organisation={organisation}
+      again={upload.again}
       tasks={upload.tasks}
       documents={upload.documents}
       percent={upload.percent}

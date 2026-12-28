@@ -1,6 +1,7 @@
 import type {
   ServerConnection,
   RefusalNotice,
+  SyncRestored,
   SyncStatus,
   SyncStatusSnapshot,
 } from "@repo/sdk";
@@ -9,7 +10,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 
 import { connectionOf } from "~/hooks/use-current-connection";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
@@ -30,9 +31,18 @@ type Upload = Extract<SyncStatus, { state: "uploading" }>;
 
 type SeeStatus = (status: SyncStatus) => void;
 
+type See = (snapshot: SyncStatusSnapshot) => void;
+
+type SyncStatusNotices = {
+  onUploaded: (uploaded: SyncUploaded) => void;
+  onRestored: (restored: SyncRestored) => void;
+};
+
+const RESTORE_IS_NEWS_FOR_MS = 5 * 60_000;
+
 type Follow = {
   queryClient: QueryClient;
-  see: SeeStatus;
+  see: See;
   signal: AbortSignal;
 };
 
@@ -52,14 +62,34 @@ function watchUploads(onUploaded: (uploaded: SyncUploaded) => void): SeeStatus {
       return;
     }
     if (status.state === "synced" && upload !== null) {
-      const { tasks, documents } = upload;
+      const { again, tasks, documents } = upload;
       upload = null;
+      if (again) {
+        return;
+      }
       onUploaded({ tasks: tasks.total, documents: documents.total });
       return;
     }
     if (status.state === "solo") {
       upload = null;
     }
+  };
+}
+
+function watchRestores(
+  told: Map<string, string>,
+  onRestored: (restored: SyncRestored) => void,
+): See {
+  return ({ restored }) => {
+    if (
+      restored === null ||
+      told.get(restored.orgId) === restored.at ||
+      Date.now() - Date.parse(restored.at) > RESTORE_IS_NEWS_FOR_MS
+    ) {
+      return;
+    }
+    told.set(restored.orgId, restored.at);
+    onRestored(restored);
   };
 }
 
@@ -98,7 +128,7 @@ async function follow({ queryClient, see, signal }: Follow): Promise<void> {
       await readPulledAgain(queryClient);
       pulled = shown.pulled;
     }
-    see(shown.status);
+    see(shown);
   }
   const changes = await orpc.sync.watchStatus.call(
     { after: shown?.next ?? 0 },
@@ -110,16 +140,19 @@ async function follow({ queryClient, see, signal }: Follow): Promise<void> {
     }
     queryClient.setQueryData(queryKey, change);
     pulled = change.pulled;
-    see(change.status);
+    see(change);
   }
 }
 
-export function useSyncStatusFeed(
-  onUploaded: (uploaded: SyncUploaded) => void,
-): void {
+export function useSyncStatusFeed({
+  onUploaded,
+  onRestored,
+}: SyncStatusNotices): void {
   const queryClient = useQueryClient();
   const connection = useHostConnectionStatus();
   const uploaded = useEffectEvent(onUploaded);
+  const restored = useEffectEvent(onRestored);
+  const toldRestores = useRef(new Map<string, string>());
   useEffect(() => {
     if (connection !== "connected") {
       return;
@@ -127,9 +160,11 @@ export function useSyncStatusFeed(
     const stop = new AbortController();
     const seeUpload = watchUploads(uploaded);
     const seeLink = watchLink(queryClient);
-    const see: SeeStatus = (status) => {
-      seeUpload(status);
-      seeLink(status);
+    const seeRestore = watchRestores(toldRestores.current, restored);
+    const see: See = (snapshot) => {
+      seeUpload(snapshot.status);
+      seeLink(snapshot.status);
+      seeRestore(snapshot);
     };
     void followAgainOnce(queryClient, {
       name: "sync status",
@@ -214,6 +249,15 @@ export function useSyncStatus<Selected>(
     ...syncStatusQuery(),
     select: (snapshot) => select(snapshot.status),
   });
+}
+
+export function useSyncRestored(orgId: string | null): SyncRestored | null {
+  const { data } = useQuery({
+    ...syncStatusQuery(),
+    enabled: false,
+    select: ({ restored }) => restored,
+  });
+  return data?.orgId === orgId ? (data ?? null) : null;
 }
 
 export function useLiveUpdates(): boolean {
