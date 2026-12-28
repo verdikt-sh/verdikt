@@ -259,6 +259,28 @@ export const runAgainCodeSchema = z.strictObject({
   blocked: z.string().nullable(),
 });
 
+const otherLabelSchema = z.strictObject({
+  key: z.string(),
+  own: z.string().nullable(),
+  task: z.string().nullable(),
+  needsOwnTask: z.boolean(),
+});
+
+const againInNewTaskSchema = z.strictObject({
+  repoId: z.string(),
+  prompt: z.string(),
+  inputs: z.record(z.string(), z.string()).nullable(),
+  from: flowVersionSchema,
+  choices: z.strictObject({
+    model: modelSchema,
+    effort: effortSchema,
+    permissionMode: permissionModeSchema,
+    fastMode: z.boolean(),
+  }),
+  onCheckout: z.boolean(),
+  secret: z.boolean(),
+});
+
 export const runAgainViewSchema = z.strictObject({
   runId: z.string(),
   taskId: z.string(),
@@ -278,6 +300,8 @@ export const runAgainViewSchema = z.strictObject({
   inWorktree: z.boolean(),
   code: runAgainCodeSchema.nullable(),
   ab: abAgainViewSchema.nullable(),
+  otherLabels: z.array(otherLabelSchema),
+  newTask: againInNewTaskSchema,
 });
 
 export const findLaunchScriptInputSchema = z.object({

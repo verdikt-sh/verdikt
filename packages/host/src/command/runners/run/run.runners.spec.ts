@@ -39,6 +39,16 @@ const GREETS = [
   "  - skill: implement",
   "",
 ].join("\n");
+const REPORT = [
+  "inputs:",
+  "  client: { type: text, required: true }",
+  "labels:",
+  "  client: ${{ inputs.client }}",
+  "  project: audit",
+  "steps:",
+  "  - skill: implement",
+  "",
+].join("\n");
 const LAST_ASKS = [
   "version: 2",
   "steps:",
@@ -74,6 +84,7 @@ describe("the commands of runs and steps", () => {
       { name: "deep", text: DEEP },
       { name: "last", text: LAST_ASKS },
       { name: "greets", text: GREETS },
+      { name: "report", text: REPORT },
       { name: "parts", text: IN_PARTS },
     ]);
     fakeFlowDiskOf(bed.app).putScripts(COMMAND_ROOT, {
@@ -188,6 +199,35 @@ describe("the commands of runs and steps", () => {
     const id = /run stop (\w{4})$/u.exec(again.out)?.[1] ?? "";
     await expect(bed.run(["run", "show", id])).resolves.toMatchObject({
       out: expect.stringContaining("running"),
+    });
+  });
+
+  it("plays a run again with the client its task has now, and says so", async () => {
+    await start("/report acme");
+    await bed.run(["run", "stop", "--task", TASK]);
+    await bed.run(["label", "set", "client=nova", "--task", TASK]);
+    const said = "client is nova, the value of the task, instead of acme.";
+
+    await expect(
+      bed.run(["run", "again", "--task", TASK, "--dry-run"]),
+    ).resolves.toMatchObject({ exit: 0, out: expect.stringContaining(said) });
+    await expect(
+      bed.run(["run", "again", "--task", TASK]),
+    ).resolves.toMatchObject({ exit: 0, out: expect.stringContaining(said) });
+  });
+
+  it("gives the line that starts a new task when the flow always sets another label", async () => {
+    await start("/report acme");
+    await bed.run(["run", "stop", "--task", TASK]);
+    await bed.run(["label", "set", "project=mine", "--task", TASK]);
+
+    await expect(
+      bed.run(["run", "again", "--task", TASK]),
+    ).resolves.toMatchObject({
+      exit: 1,
+      err: expect.stringMatching(
+        /this task has project=mine[\s\S]*Try: verdikt task new \/report --input client=acme --repo \S+$/u,
+      ),
     });
   });
 

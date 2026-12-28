@@ -47,12 +47,14 @@ import {
   variantRowsOf,
 } from "~/lib/run-again";
 
+type ChosenAb = { from: RunAgainFrom; ab: AbAgain };
+
 type RunAbAgainDialogProps = {
   runId: string;
   flowName: string;
   earlier: number;
   starting: boolean;
-  onStart: (from: RunAgainFrom, ab: AbAgain) => void;
+  onStart: (view: RunAgainView, chosen: ChosenAb) => void;
   onClose: () => void;
 };
 
@@ -121,7 +123,7 @@ export function RunAbAgainDialog({
             cancel={cancel}
             onFrom={setFrom}
             onStart={(chosen) => {
-              onStart(from ?? view.from, chosen);
+              onStart(view, { from: from ?? view.from, ab: chosen });
             }}
           />
         )}

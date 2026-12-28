@@ -133,6 +133,7 @@ function again(
     source: { kind: "working-tree" },
     snapshot,
     at: AGAIN,
+    labels: [],
     ...input,
   });
 }

@@ -419,6 +419,7 @@ describe("RunAgainDomainService, a workflow step", () => {
       kept: plan.start?.kept ?? [],
       keptResults: null,
       index: plan.start?.index ?? 0,
+      labels: [],
       at: ENDED,
     });
 

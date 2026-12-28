@@ -8,6 +8,7 @@ import {
 import { ArchiveConfirmContainer } from "~/features/archive/archive-confirm.container";
 import { DocumentCommentsContainer } from "~/features/comments/document-comments.container";
 import { MoveConfirmContainer } from "~/features/move-task/move-confirm.container";
+import { NewTaskInsteadContainer } from "~/features/new-task/new-task-instead.container";
 import { ReaderPanelContainer } from "~/features/reader/reader-panel.container";
 import { ReopenTabContainer } from "~/features/reader/reopen-tab.container";
 import { ToolScriptContainer } from "~/features/reader/tool-script.container";
@@ -63,6 +64,7 @@ function AppLayout() {
       <ServerBannerContainer />
       <ArchiveConfirmContainer />
       <MoveConfirmContainer />
+      <NewTaskInsteadContainer />
       <ToolQuestionContainer />
       <TerminalPreloadContainer />
       <ShellContainer

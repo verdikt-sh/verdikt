@@ -106,10 +106,10 @@ export function RunMenu({ point, run, onClose }: RunMenuProps) {
           runId={run.runId}
           earlier={run.number}
           starting={runAgain.starting}
-          onStart={() => {
+          onStart={(view) => {
             runAgain.start(
               { runId: run.runId, from: "worktree", ab: null },
-              closeDialog,
+              { view, onStarted: closeDialog },
             );
           }}
           onClose={closeDialog}

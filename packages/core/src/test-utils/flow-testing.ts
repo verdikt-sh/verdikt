@@ -17,10 +17,18 @@ import {
 } from "@repo/core/modules/flow/database/flow-conversation/flow-conversation.repository.port";
 import { FlowConversationAggregate } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.aggregate";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
-import type { FlowStart } from "@repo/core/modules/flow/flow.service";
+import type {
+  FlowStart,
+  PreparedStart,
+} from "@repo/core/modules/flow/flow.service";
 import { GetFlowChangesQuery } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.query";
 import type { FlowChangesResponseDto } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.response.dto";
 import { GetFlowDeletionQuery } from "@repo/core/modules/flow/queries/get-flow-deletion/get-flow-deletion.query";
+import {
+  GetRunAgainQuery,
+  type GetRunAgainResult,
+} from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query";
+import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
 import { PrepareStepTestQuery } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.query";
 import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.response.dto";
 import type {
@@ -270,6 +278,22 @@ export async function deleteFlow(
 
 export function archivedOf(bed: FlowBed): Promise<ListArchivedResponseDto> {
   return bed.queries.execute(new ListArchivedQuery());
+}
+
+export function runAgainView(
+  bed: Pick<FlowBed, "queries">,
+  runId: string,
+): Promise<GetRunAgainResult> {
+  return bed.queries.execute(new GetRunAgainQuery({ runId, from: "base" }));
+}
+
+export function prepareRunAgain(
+  bed: Pick<FlowBed, "queries">,
+  runId: string,
+): Promise<PreparedStart> {
+  return bed.queries.execute(
+    new PrepareFlowQuery({ runId, from: "base", ab: null }),
+  );
 }
 
 export async function stopThenRunAgain(

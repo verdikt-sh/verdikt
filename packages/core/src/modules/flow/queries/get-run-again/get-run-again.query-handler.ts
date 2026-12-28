@@ -27,12 +27,12 @@ export class GetRunAgainQueryHandler implements IQueryHandler<GetRunAgainQuery> 
     const launch = await this.launchOf(input);
     const broken =
       launch === null ? await this.again.brokenAt(run, input) : null;
-    return this.again.view(run, { launch, broken, from });
+    return this.again.view(run, { launch, broken, from, input });
   }
 
   private async launchOf(input: ExpandInput): Promise<FlowLaunch | null> {
     try {
-      return await this.flows.expandAgain(input);
+      return await this.flows.previewed(input);
     } catch (error) {
       if (error instanceof FlowNotFoundException) {
         return null;

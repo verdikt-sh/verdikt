@@ -1,4 +1,9 @@
-import type { RunAgainInput, StartCheck, StepTarget } from "@repo/sdk";
+import type {
+  RunAgainInput,
+  RunAgainView,
+  StartCheck,
+  StepTarget,
+} from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { type ReactNode, useRef, useState } from "react";
 
@@ -9,10 +14,13 @@ import {
   useSignInServerAgain,
   useTrustRunAgain,
 } from "~/api/flow.mutations";
+import { RunAgainLabelDialog } from "~/components/app-shell/run-again-label-dialog";
 import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
 import { useGoOnFromHere } from "~/hooks/use-go-on-to";
+import { useNewTaskRequestActions } from "~/hooks/use-new-task-request";
 import { notify, notifyFailure } from "~/lib/notify";
 import { openOutside } from "~/lib/open-outside";
+import { againInNewTaskOf, keepsSteps } from "~/lib/run-again";
 import {
   askedAfter,
   askToolsNow,
@@ -25,9 +33,11 @@ import {
   withoutToolsNow,
 } from "~/lib/start-check";
 
+type AgainAsked = { view: RunAgainView; onStarted: () => void };
+
 export type RunAgain = {
   starting: boolean;
-  start: (input: RunAgainInput, onStarted: () => void) => void;
+  start: (input: RunAgainInput, asked: AgainAsked) => void;
   dialog: ReactNode;
 };
 
@@ -37,6 +47,8 @@ type Again = {
   goOnTo: (target: StepTarget | null) => void;
   answers: StartAnswers;
 };
+
+type Labelled = { again: Again; view: RunAgainView };
 
 type Check = { stillAsked: () => boolean; changedMeanwhile: boolean };
 
@@ -62,6 +74,8 @@ export function useRunAgainFrom(taskId: string): RunAgain {
   const runAgain = useRunFlowAgain();
   const goOnFromHere = useGoOnFromHere();
   const [asked, setAskedState] = useState<Asked | null>(null);
+  const [labelled, setLabelled] = useState<Labelled | null>(null);
+  const { ask: askNewTask } = useNewTaskRequestActions();
   const [signingIn, setSigningIn] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const shown = useRef<Asked | null>(null);
@@ -189,19 +203,50 @@ export function useRunAgainFrom(taskId: string): RunAgain {
     setAsked(null);
   };
 
+  const begin = (again: Again): void => {
+    alone(() =>
+      checked(again, { stillAsked: () => true, changedMeanwhile: false }),
+    );
+  };
+
+  const labelQuestion =
+    labelled === null ? null : (
+      <RunAgainLabelDialog
+        view={labelled.view}
+        keeps={keepsSteps(labelled.view, labelled.again.input.ab)}
+        onClose={() => {
+          setLabelled(null);
+        }}
+        onRunAgain={() => {
+          begin(labelled.again);
+        }}
+        onNewTask={() => {
+          const { again, view } = labelled;
+          again.onStarted();
+          askNewTask({
+            taskId,
+            token: `/${view.flowName}`,
+            start: againInNewTaskOf(view, again.input.ab),
+          });
+        }}
+      />
+    );
+
   return {
-    starting: working || asked !== null,
-    start: (input, onStarted) => {
+    starting: working || asked !== null || labelled !== null,
+    start: (input, { view, onStarted }) => {
       const goOnTo = goOnFromHere(taskId);
-      alone(() =>
-        checked(
-          { input, onStarted, goOnTo, answers: NO_ANSWERS },
-          { stillAsked: () => true, changedMeanwhile: false },
-        ),
-      );
+      const again = { input, onStarted, goOnTo, answers: NO_ANSWERS };
+      if (view.otherLabels.length > 0) {
+        setLabelled({ again, view });
+      } else {
+        begin(again);
+      }
     },
     dialog:
-      asked === null ? null : (
+      asked === null ? (
+        labelQuestion
+      ) : (
         <FlowScriptsTrustDialog
           check={asked.check}
           changedMeanwhile={asked.changedMeanwhile}
