@@ -13,13 +13,14 @@ export type TestUnsentItem = Pick<
   Partial<UnsentItem>;
 
 export type TestSyncScript = {
-  upload: { tasks: Sent; documents: Sent } | null;
+  upload: { again: boolean; tasks: Sent; documents: Sent } | null;
   waiting: number;
   behind: boolean;
   lastSyncedAt: string | null;
   unsent: readonly TestUnsentItem[];
   trouble: boolean;
   live: boolean;
+  restored: { orgId: string; at: string } | null;
 };
 
 export const NOTHING_TO_SEND: TestSyncScript = {
@@ -30,10 +31,15 @@ export const NOTHING_TO_SEND: TestSyncScript = {
   unsent: [],
   trouble: false,
   live: true,
+  restored: null,
 };
 
 export function uploadAt(tasks: Sent, documents: Sent): TestSyncScript {
-  return { ...NOTHING_TO_SEND, upload: { tasks, documents } };
+  return { ...NOTHING_TO_SEND, upload: { again: false, tasks, documents } };
+}
+
+export function sendingAgainAt(tasks: Sent, documents: Sent): TestSyncScript {
+  return { ...NOTHING_TO_SEND, upload: { again: true, tasks, documents } };
 }
 
 export class TestSync {

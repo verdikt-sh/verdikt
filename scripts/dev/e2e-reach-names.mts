@@ -44,6 +44,7 @@ export const REAL_SERVER = [
   "sync-pull",
   "sync-upload",
   "sync-disconnect",
+  "sync-resend",
   "sync-synced-means-pulled",
 ];
 export const MEMBER_TASKS = [
