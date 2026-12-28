@@ -12,6 +12,11 @@ const transaction = `export async function run(db) {
 suite(rule, {
   accepts: [
     {
+      title: "a server repository opens a transaction",
+      file: "/work/verdikt/apps/server/src/accounts/database/account.repository.ts",
+      source: transaction,
+    },
+    {
       title: "the task repository opens a transaction",
       file: `${core}/database/task/task.repository.ts`,
       source: transaction,
@@ -34,6 +39,12 @@ suite(rule, {
     },
   ],
   rejects: [
+    {
+      title: "a server service opens a transaction",
+      file: "/work/verdikt/apps/server/src/accounts/accounts.service.ts",
+      source: transaction,
+      problems: [{ says: /Move this code into a \*\.repository\.ts file\.$/ }],
+    },
     {
       title: "a command handler opens a transaction",
       file: `${core}/commands/archive-task/archive-task.command-handler.ts`,

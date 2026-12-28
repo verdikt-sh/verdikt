@@ -3,6 +3,7 @@
   "extends": ["../../config/oxlint/nest.json"],
   "jsPlugins": [
     "../../oxlint-plugins/back/core/index.js",
+    "../../oxlint-plugins/back/persistence/index.js",
     "../../oxlint-plugins/back/server/index.js"
   ],
   "env": {
@@ -33,6 +34,12 @@
   },
   "rules": {
     "verdikt-core/imports-only-public-api": "error",
+    "verdikt-persistence/handler-writes-one-repository": "error",
+    "verdikt-persistence/no-raw-json-in-persistence": "error",
+    "verdikt-persistence/port-hides-the-database": "error",
+    "verdikt-persistence/repository-implements-port": "error",
+    "verdikt-persistence/transaction-only-in-repository": "error",
+    "verdikt-server/database-stays-behind-ports": "error",
     "verdikt-server/write-only-in-repository": "error",
     "import/no-unassigned-import": ["error", { "allow": ["reflect-metadata"] }],
     "no-restricted-imports": [

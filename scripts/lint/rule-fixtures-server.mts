@@ -198,7 +198,10 @@ export function serverSamples(pkg: ServerPackage): Sample[] {
         `  await db.deleteFrom("lint_fixture").execute();`,
         "}",
       ),
-      fires: ["verdikt-server/write-only-in-repository"],
+      fires: [
+        "verdikt-server/write-only-in-repository",
+        "verdikt-server/database-stays-behind-ports",
+      ],
       silent: [],
     },
     {
@@ -211,8 +214,70 @@ export function serverSamples(pkg: ServerPackage): Sample[] {
         `  await db.deleteFrom("lint_fixture").execute();`,
         "}",
       ),
-      silent: ["verdikt-server/write-only-in-repository"],
+      silent: [
+        "verdikt-server/write-only-in-repository",
+        "verdikt-server/database-stays-behind-ports",
+      ],
       fires: [],
+    },
+    {
+      guards:
+        "a server repository implements no port and writes a JSON column by hand",
+      path: `${home}/database/lint-fixture-bare.repository.ts`,
+      source: lines(
+        "export class LintFixtureBareRepository {",
+        "  public readonly row = { settings: JSON.stringify({ kept: true }) };",
+        "}",
+      ),
+      fires: [
+        "verdikt-persistence/repository-implements-port",
+        "verdikt-persistence/no-raw-json-in-persistence",
+      ],
+      silent: [],
+    },
+    {
+      guards: "a server port hands over a transaction",
+      path: `${home}/database/lint-fixture-leak.repository.port.ts`,
+      source: lines(
+        `import type { Transaction } from "kysely";`,
+        "",
+        "export interface LintFixtureLeakRepositoryPort {",
+        "  forget(trx: Transaction<Record<string, { id: string }>>): Promise<void>;",
+        "}",
+      ),
+      fires: [
+        "verdikt-persistence/port-hides-the-database",
+        "verdikt-server/database-stays-behind-ports",
+      ],
+      silent: [],
+    },
+    {
+      guards:
+        "a server handler opens a transaction and writes two repositories",
+      path: `${home}/commands/lint-fixture-both/lint-fixture-both.command-handler.ts`,
+      source: lines(
+        "interface LintFixtureRepositoryPort {",
+        "  save(): Promise<void>;",
+        "  transaction(): Promise<void>;",
+        "}",
+        "",
+        "export class LintFixtureBothCommandHandler {",
+        "  public constructor(",
+        "    private readonly first: LintFixtureRepositoryPort,",
+        "    private readonly second: LintFixtureRepositoryPort,",
+        "  ) {}",
+        "",
+        "  public async execute(): Promise<void> {",
+        "    await this.first.transaction();",
+        "    await this.second.save();",
+        "  }",
+        "}",
+      ),
+      fires: [
+        "verdikt-persistence/transaction-only-in-repository",
+        "verdikt-persistence/handler-writes-one-repository",
+      ],
+      silent: [],
     },
   ];
 }

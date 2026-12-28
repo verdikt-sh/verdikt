@@ -3,6 +3,7 @@ import { sql } from "kysely";
 import {
   SYNC_CHANNEL,
   type SyncNotification,
+  syncNotificationText,
   type SyncTransaction,
 } from "~/sync/database/sync.tables";
 
@@ -32,7 +33,7 @@ export async function notifyReached(
   trx: SyncTransaction,
   notification: SyncNotification,
 ): Promise<void> {
-  await sql`select pg_notify(${SYNC_CHANNEL}, ${JSON.stringify(notification)})`.execute(
+  await sql`select pg_notify(${SYNC_CHANNEL}, ${syncNotificationText(notification)})`.execute(
     trx,
   );
 }

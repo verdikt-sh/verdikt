@@ -1,4 +1,4 @@
-import { calledName, locateInCore, memberName } from "./core-source.js";
+import { calledName, locateInCoreOrServer, memberName } from "./core-source.js";
 
 const READ_METHOD =
   /^(get|find|list|count|exists|has|search|read|load|watch)(?![a-z])/;
@@ -15,7 +15,7 @@ export const handlerWritesOneRepository = {
     schema: [],
   },
   create(context) {
-    const place = locateInCore(context.filename);
+    const place = locateInCoreOrServer(context.filename);
     if (!place?.fileName.endsWith(".command-handler.ts")) return {};
     return {
       ClassDeclaration(node) {

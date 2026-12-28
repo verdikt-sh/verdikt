@@ -28,6 +28,7 @@ export const repositoryImplementsPort = {
       },
       ClassDeclaration(node) {
         if (node.abstract) return;
+        if (isHelperOfItsFile(node)) return;
         const implementsPort = (node.implements ?? []).some((clause) =>
           isOwnPort(resolveImportedName(clause.expression, bindings), {
             slug,
@@ -44,11 +45,16 @@ export const repositoryImplementsPort = {
   },
 };
 
+function isHelperOfItsFile(node) {
+  return !node.parent.type.startsWith("Export");
+}
+
 function isOwnPort(target, { slug, port }) {
   if (!target || target.name !== port) return false;
   const portModule = `${slug}.repository.port`;
   return (
     target.source === `./${portModule}` ||
-    target.source.endsWith(`/${slug}/${portModule}`)
+    target.source.endsWith(`/${slug}/${portModule}`) ||
+    target.source.endsWith(`/database/${portModule}`)
   );
 }

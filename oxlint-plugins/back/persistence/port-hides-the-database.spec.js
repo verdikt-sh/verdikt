@@ -37,6 +37,13 @@ export class TaskRepository { constructor(db: Kysely<TaskTables>) {} }`,
   ],
   rejects: [
     {
+      title: "a port of the server takes a transaction",
+      file: "/work/verdikt/apps/server/src/accounts/database/reset-link.repository.port.ts",
+      source: `import type { Transaction } from "kysely";
+export interface ResetLinkRepositoryPort { revoke(trx: Transaction<AccountsTables>): Promise<void> }`,
+      problems: [{ says: says("Transaction") }],
+    },
+    {
       title: "the task port takes a transaction",
       file: port,
       source: `import type { Transaction } from "kysely";
