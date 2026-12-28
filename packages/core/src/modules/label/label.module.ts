@@ -25,11 +25,13 @@ import { LabelReadService } from "@repo/core/modules/label/services/label-read/l
 import { LabelRemoteService } from "@repo/core/modules/label/services/label-remote/label-remote.service";
 import { LabelRenameService } from "@repo/core/modules/label/services/label-rename/label-rename.service";
 import { LabelTaskService } from "@repo/core/modules/label/services/label-task/label-task.service";
+import { LabelToolService } from "@repo/core/modules/label/services/label-tool/label-tool.service";
 import { LabelWatchService } from "@repo/core/modules/label/services/label-watch/label-watch.service";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import { CoreTeamModule } from "@repo/core/modules/team/team.module";
+import { CoreToolModule } from "@repo/core/modules/tool/tool.module";
 
 @Module({
   imports: [
@@ -38,6 +40,7 @@ import { CoreTeamModule } from "@repo/core/modules/team/team.module";
     CoreSessionModule,
     CoreTaskModule,
     CoreTeamModule,
+    CoreToolModule,
   ],
   providers: [
     CoreDatabaseModule.provideTables(LABEL_DB),
@@ -56,6 +59,7 @@ import { CoreTeamModule } from "@repo/core/modules/team/team.module";
     LabelRemoteService,
     TaskLabelOutboxService,
     LabelNameOutboxService,
+    LabelToolService,
     LabelService,
     SetLabelsCommandHandler,
     RenameLabelCommandHandler,
