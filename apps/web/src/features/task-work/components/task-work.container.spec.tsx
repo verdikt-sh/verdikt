@@ -12,6 +12,7 @@ import {
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import {
   HeaderSlot,
   HeaderSlotProvider,
@@ -52,7 +53,10 @@ vi.mock("~/lib/host", async () => {
       worktreePresence: () => new Promise(() => undefined),
     },
     session: { restore: () => new Promise(() => undefined) },
-    claudeCode: { find: () => new Promise(() => undefined) },
+    agentProvider: {
+      list: () => Promise.resolve({ agents: AGENTS }),
+      find: () => new Promise(() => undefined),
+    },
     script: {
       get: (input: unknown) => host.get(input),
       watchRun: (input: unknown) => host.watchRun(input),

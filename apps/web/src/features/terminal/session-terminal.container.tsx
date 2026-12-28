@@ -8,7 +8,7 @@ import type { TerminalHandle } from "@repo/sdk/terminal-channel";
 import { CircleCheck } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import { useAgentLaunchBlock } from "~/api/claude-code.queries";
+import { useAgentLaunchBlock } from "~/api/agent.queries";
 import { useSessionCreating, useSessionTurning } from "~/api/session.mutations";
 import { useTaskList, useTaskListRereadWhile } from "~/api/task.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -182,7 +182,7 @@ export function SessionTerminalContainer({
   const turning = useSessionTurning(sessionId);
   const creating = useSessionCreating(sessionId);
   useWakingUntilDrawn(sessionId, { waking, shownId, formerEnding });
-  const agentLaunchBlock = useAgentLaunchBlock();
+  const agentLaunchBlock = useAgentLaunchBlock(session?.agent);
   const seenOff = useRef(false);
 
   useEffect(() => {

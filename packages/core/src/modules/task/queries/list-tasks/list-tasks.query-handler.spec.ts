@@ -75,6 +75,7 @@ describe("ListTasksQueryHandler", () => {
               state: "on",
               lastActiveAt: bed.clock.now(),
               conversationMissing: false,
+              agent: "claude",
             },
           ],
           repoName: "platform",

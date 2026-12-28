@@ -84,7 +84,7 @@ describe("HostModule", () => {
         "SaveOpenInCommand",
         "OpenTaskCommand",
         "OpenFileCommand",
-        "FindClaudeCodeQuery",
+        "FindAgentQuery",
         "GetServerQuery",
         "ConnectServerCommand",
         "GetScriptRunQuery",

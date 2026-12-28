@@ -42,8 +42,9 @@ import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import { agentAccountsQuery } from "~/lib/agent-accounts-query";
+import { agentModelsQuery } from "~/lib/agent-queries";
+import { TASK_AGENT } from "~/lib/agents";
 import {
-  claudeModelsQuery,
   preferencesQuery,
   repoListQuery,
   serverQuery,
@@ -72,6 +73,7 @@ vi.mock("~/lib/host", async () => {
           flow: null,
           refused: null,
           missing: [],
+          missingAgents: [],
           secrets: [],
           signIns: [],
           questions: [],
@@ -115,8 +117,8 @@ async function openNewTask(overview: AgentAccountOverview | null) {
   seed(serverQuery().queryKey, CONNECTED_TO_NORTHWIND);
   seed(preferencesQuery().queryKey, SHOWING_NORTHWIND);
   seed(skillListQuery(PLATFORM.id).queryKey, { skills: [], outranked: [] });
-  seed(claudeModelsQuery().queryKey, {
-    source: "aliases",
+  seed(agentModelsQuery(TASK_AGENT).queryKey, {
+    complete: false,
     hooksOff: false,
     models: [
       {

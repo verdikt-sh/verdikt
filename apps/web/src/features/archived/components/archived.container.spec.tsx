@@ -24,6 +24,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import { archivedAutomation, occurrence } from "~/__tests__/automations";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import {
@@ -76,7 +77,10 @@ vi.mock("~/lib/host", async () => {
         archivedRuns: (input: ArchivedRunsInput) => host.runs(input),
       },
       archive: { conversationsHere: () => host.conversationsHere() },
-      claudeCode: { find: () => host.find() },
+      agentProvider: {
+        list: () => Promise.resolve({ agents: AGENTS }),
+        find: () => host.find(),
+      },
     } as never),
   };
 });

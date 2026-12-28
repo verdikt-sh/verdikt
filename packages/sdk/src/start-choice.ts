@@ -20,7 +20,7 @@ export interface StartModel {
 
 export interface StartModels<Row extends StartModel = StartModel> {
   models: readonly Row[];
-  source: "aliases" | "claude-code";
+  complete: boolean;
 }
 
 export interface StartPreferences {
@@ -54,7 +54,7 @@ export function modelRowOf<Row extends StartModel>(
 }
 
 export function isModelOffered(model: string, list: StartModels): boolean {
-  if (list.source === "aliases") {
+  if (!list.complete) {
     return true;
   }
   const row = modelRowOf(model, list.models);

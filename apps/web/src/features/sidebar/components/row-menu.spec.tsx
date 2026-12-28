@@ -36,6 +36,7 @@ const SESSION: Session = {
   state: "off",
   lastActiveAt: "2026-11-16T10:00:00.000Z",
   conversationMissing: false,
+  agent: "claude",
 };
 
 const TASK: Task = {
@@ -96,7 +97,7 @@ function Harness({ aim, spies }: { aim: Aim; spies: Spies }) {
           shown.target === null
             ? []
             : rowActions(shown.target, {
-                agentLaunchBlock: null,
+                agentLaunchBlocks: { any: null, of: () => null },
                 shownSessionId: null,
                 statusOf: (session) => aim.status ?? session.status,
                 unreadCommentsOf: () => 0,

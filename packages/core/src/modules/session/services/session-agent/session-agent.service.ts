@@ -60,6 +60,10 @@ export class SessionAgentService {
     this.skillFiles = skillFiles;
   }
 
+  public requireSessionsOf(agent: string): void {
+    this.agents.requireSessions(agent);
+  }
+
   public hasAccounts(session: SessionAggregate): boolean {
     return this.agents.find(session.agent)?.sessions?.hasAccounts ?? false;
   }

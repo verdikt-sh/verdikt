@@ -4,8 +4,8 @@ import { ChevronRight } from "lucide-react";
 
 import { StatusGlyph } from "~/components/status-glyph";
 import { Input } from "~/components/ui/input";
-import { RowAgent } from "~/features/sidebar/components/row-agent";
-import { namedWithAgent, type TreeRow } from "~/features/sidebar/lib/tree-rows";
+import { RowAgent, useRowName } from "~/features/sidebar/components/row-agent";
+import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { useRenameField } from "~/hooks/use-rename-field";
 import { useSessionStatus } from "~/hooks/use-session-statuses";
 import { SESSION_STATUS_LOOK } from "~/lib/session-status";
@@ -45,7 +45,7 @@ export function SessionRow({
   const status = useSessionStatus(row.session);
   const emphasis = SESSION_STATUS_LOOK[status].title;
   const off = state === "off";
-  const name = namedWithAgent(row);
+  const name = useRowName(row);
   return (
     <div
       id={`row-${row.key}`}

@@ -213,6 +213,7 @@ function preparedWith(questions: StartQuestion[]): StepTestPrepared {
     flow: "ship",
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],

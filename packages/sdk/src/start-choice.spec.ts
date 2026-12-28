@@ -26,7 +26,7 @@ const OPUS: StartModel = {
 const HAIKU: StartModel = { ...SONNET, value: "haiku", effortLevels: [] };
 const LISTED: StartModels = {
   models: [OPUS, SONNET, HAIKU],
-  source: "claude-code",
+  complete: true,
 };
 const KEPT: StartPreferences = {
   model: "opus",
@@ -81,9 +81,9 @@ describe("startChoiceFrom", () => {
     const kept = { ...KEPT, model: "claude-opus-4-1" };
 
     expect(startChoiceFrom(kept, LISTED).offered).toBe(false);
-    expect(
-      startChoiceFrom(kept, { ...LISTED, source: "aliases" }).offered,
-    ).toBe(true);
+    expect(startChoiceFrom(kept, { ...LISTED, complete: false }).offered).toBe(
+      true,
+    );
     expect(startChoiceFrom(kept, null)).toEqual({
       ...kept,
       fastMode: false,

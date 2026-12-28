@@ -1,7 +1,6 @@
 import {
   ClaudeCodeMissingException,
   type ClaudeCodePort,
-  ClaudeModelNotListedException,
   type ListedModelsOptions,
   type PrintedVersionOptions,
 } from "@repo/core/modules/claude-code/adapters/claude-code/claude-code.port";
@@ -424,7 +423,7 @@ describe("ClaudeCodeService", () => {
 
       const answer = await service(port, "skip").models({ fresh: false });
 
-      expect(answer.source).toBe("aliases");
+      expect(answer.complete).toBe(false);
       expect(valuesOf(answer.models)).toEqual([
         "fable",
         "opus",
@@ -440,7 +439,7 @@ describe("ClaudeCodeService", () => {
 
       const answer = await keeping(port, KEPT).models({ fresh: false });
 
-      expect(answer.source).toBe("claude-code");
+      expect(answer.complete).toBe(true);
       expect(valuesOf(answer.models)).toEqual([
         "fable",
         "opus",
@@ -458,7 +457,7 @@ describe("ClaudeCodeService", () => {
       const answer = await service(fake, "skip").models({ fresh: true });
 
       expect(fake.probed).toEqual(["/usr/bin/claude"]);
-      expect(answer.source).toBe("claude-code");
+      expect(answer.complete).toBe(true);
       expect(answer.models.find((model) => model.isDefault)?.value).toBe(
         "opus",
       );
@@ -478,7 +477,7 @@ describe("ClaudeCodeService", () => {
         const answer = await keeping(fake, KEPT).models({ fresh: true });
 
         expect(fake.probed).toEqual([]);
-        expect(answer.source).toBe("claude-code");
+        expect(answer.complete).toBe(true);
         expect(valuesOf(answer.models)).toContain("claude-opus-4-8");
       },
     );
@@ -725,11 +724,8 @@ describe("ClaudeCodeService", () => {
             fastMode: false,
           });
 
-          await expect(refused).rejects.toBeInstanceOf(
-            ClaudeModelNotListedException,
-          );
           await expect(refused).rejects.toMatchObject({
-            code: "CLAUDE_CODE.MODEL_NOT_LISTED",
+            code: "AGENT.MODEL_NOT_LISTED",
             metadata: { model },
           });
           expect(fake.probed).toEqual([]);

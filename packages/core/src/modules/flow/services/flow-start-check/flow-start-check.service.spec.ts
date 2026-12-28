@@ -34,7 +34,10 @@ import {
   putOnBranch,
   taskTitles,
 } from "@repo/core/test-utils/flow-testing";
-import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
+import {
+  firstSessionOf,
+  NO_CLAUDE,
+} from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
@@ -139,6 +142,7 @@ describe("FlowStartCheckService, through FlowService", () => {
         flow: null,
         refused: null,
         missing: [],
+        missingAgents: [],
         questions: [],
         secrets: [],
         signIns: [],
@@ -155,6 +159,7 @@ describe("FlowStartCheckService, through FlowService", () => {
       flow: "checked",
       refused: null,
       missing: [],
+      missingAgents: [],
       questions: [
         {
           role: "flow",
@@ -233,7 +238,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     expect(missing).toEqual(["jq"]);
   });
 
-  it("requires the command of an agent a skill step names beside the flow's own, and not the task's agent", async () => {
+  it("names the agents its steps run that are not installed, apart from the commands it requires", async () => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "checked", text: CHECKED_FIRST },
       {
@@ -250,9 +255,21 @@ steps:
       },
     ]);
 
-    expect((await prepared("/codexed")).missing).toEqual(["jq", "codex"]);
+    expect(await prepared("/codexed")).toMatchObject({
+      missing: ["jq"],
+      missingAgents: [
+        {
+          id: "codex",
+          label: "Codex",
+          installCommand: "npm install -g @openai/codex",
+        },
+      ],
+    });
     shell.runnables.add("/fake/bin/codex");
-    expect((await prepared("/codexed")).missing).toEqual(["jq"]);
+    expect(await prepared("/codexed")).toMatchObject({
+      missing: ["jq"],
+      missingAgents: [],
+    });
   });
 
   it("checks the steps of a sub-flow a flow: step runs before the start: its scripts, its requires, its agents and its secrets", async () => {
@@ -278,7 +295,8 @@ steps:
 
     expect(check).toMatchObject({
       flow: "release",
-      missing: ["gh", "codex"],
+      missing: ["gh"],
+      missingAgents: [expect.objectContaining({ id: "codex" })],
       questions: [expect.objectContaining({ script: "scripts/check.sh" })],
       secrets: [{ name: "NPM_TOKEN", found: "missing", ready: false }],
     });
@@ -297,6 +315,7 @@ steps:
       flow: "mine",
       refused: null,
       missing: [],
+      missingAgents: [],
       questions: [],
       secrets: [],
       signIns: [],
@@ -348,6 +367,7 @@ steps:
       flow: "checked",
       refused: null,
       missing: [],
+      missingAgents: [],
       questions: [],
       secrets: [],
       signIns: [],
@@ -439,6 +459,7 @@ steps:
       id: "0190a3c2-7b1e-7c00-8000-0000000000f2",
       taskId: TASK_ID,
       prompt: "/checked",
+      agent: null,
       ...CHOICES,
     });
 
@@ -495,6 +516,7 @@ steps:
       flow: "asking",
       refused: "/asking needs its issue: type it after /asking.",
       missing: [],
+      missingAgents: [],
       questions: [],
       secrets: [],
       signIns: [],
@@ -846,5 +868,55 @@ steps:
       .startOf(next.sessionId);
     expect(args.join(" ")).toContain("acceptEdits");
     expect(args.slice(-2)).toEqual(["--", "/verdikt-flow:implement"]);
+  });
+});
+
+describe("FlowStartCheckService, on a device with Codex and no Claude Code", () => {
+  const CLAUDE_CODE = expect.objectContaining({
+    id: "claude",
+    label: "Claude Code",
+  });
+  let bed: FlowBed;
+
+  beforeEach(async () => {
+    bed = await bootFlows({ overrides: [NO_CLAUDE] });
+    const shell = bed.module.get<symbol, FakeShellEnvironmentAdapter>(
+      SHELL_ENVIRONMENT_PORT,
+    );
+    shell.runnables.add("/fake/bin/codex");
+    bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+      { folder: "implement", text: "" },
+    ]);
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "all-codex",
+        text: "steps:\n  - skill: implement\n    agent: codex\n",
+      },
+      {
+        name: "mixed",
+        text: "steps:\n  - skill: implement\n    agent: codex\n  - skill: implement\n",
+      },
+    ]);
+  });
+
+  afterEach(async () => {
+    await bed.module.close();
+  });
+
+  it.each([
+    ["/all-codex", []],
+    ["/mixed", [CLAUDE_CODE]],
+  ])("names the agents %s misses", async (prompt, missingAgents) => {
+    const check = await bed.module.get(FlowService).prepare({
+      startRef: null,
+      inputs: null,
+      from: "base",
+      taskId: null,
+      repoId: bed.repoId,
+      prompt,
+      choices: CHOICES,
+    });
+
+    expect(check?.missingAgents).toEqual(missingAgents);
   });
 });

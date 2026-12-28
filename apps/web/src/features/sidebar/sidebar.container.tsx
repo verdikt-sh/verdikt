@@ -7,8 +7,8 @@ import {
 } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useEffectEvent } from "react";
 
+import { useAgentLaunchBlocks } from "~/api/agent.queries";
 import { useAutomations } from "~/api/automation.queries";
-import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useUnreadCommentsByTask } from "~/api/comment.queries";
 import { useTaskRuns, useWorkflowPhasesOf } from "~/api/flow.queries";
 import { useNewerRelease } from "~/api/release.queries";
@@ -17,9 +17,9 @@ import { useRenameTask } from "~/api/task.mutations";
 import { useTaskList, useKnownConversationSession } from "~/api/task.queries";
 import { useMissingWorktrees } from "~/api/worktree-presence.queries";
 import { useMoveTask } from "~/features/sidebar/api/task.mutations";
-import { ClaudeCodeMissingNotice } from "~/features/sidebar/components/claude-code-missing-notice";
 import { FlowConversations } from "~/features/sidebar/components/flow-conversations";
 import { NewerReleaseNotice } from "~/features/sidebar/components/newer-release-notice";
+import { NoAgentNotice } from "~/features/sidebar/components/no-agent-notice";
 import { SidebarMenus } from "~/features/sidebar/components/sidebar-menus";
 import { SidebarNav } from "~/features/sidebar/components/sidebar-nav";
 import { TaskTree } from "~/features/sidebar/components/task-tree";
@@ -108,7 +108,8 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
   const selected = useSelectedRow();
   const menu = useRowMenu();
   const actions = useSidebarActions();
-  const agentLaunchBlock = useAgentLaunchBlock();
+  const agentLaunchBlocks = useAgentLaunchBlocks();
+  const agentLaunchBlock = agentLaunchBlocks.any;
   const newerRelease = useNewerRelease();
   const navigate = useNavigate();
   const matchRoute = useMatchRoute();
@@ -163,7 +164,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
       openIn: null,
       unreadCommentsOf: (taskId) => unreadByTask.get(taskId) ?? 0,
     },
-    agentLaunchBlock,
+    agentLaunchBlocks,
   );
   const runRowAction = useRunRowAction({
     context: rowContext,
@@ -431,7 +432,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
       />
       <div className="mt-auto flex shrink-0 flex-col">
         {newerRelease !== null && <NewerReleaseNotice release={newerRelease} />}
-        {agentLaunchBlock !== null && <ClaudeCodeMissingNotice />}
+        {agentLaunchBlock !== null && <NoAgentNotice />}
         <FlowConversations />
         <ToolConversations />
         {footer}

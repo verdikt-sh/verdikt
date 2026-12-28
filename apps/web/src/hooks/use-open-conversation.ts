@@ -1,10 +1,7 @@
 import type { ChangeFlowInput } from "@repo/sdk/task";
 import { createUuidV7 } from "@repo/sdk/uuid-v7";
 
-import {
-  useAgentLaunchBlock,
-  useClaudeModels,
-} from "~/api/claude-code.queries";
+import { useAgentLaunchBlock, useAgentModels } from "~/api/agent.queries";
 import { usePreferences } from "~/api/preference.queries";
 import { useInFlight } from "~/hooks/use-in-flight";
 import { startChoiceOf } from "~/lib/choices";
@@ -21,7 +18,7 @@ type ConversationOpening = {
 
 export function useOpenConversation(): ConversationOpening {
   const preferences = usePreferences();
-  const models = useClaudeModels();
+  const models = useAgentModels();
   const blocked = useAgentLaunchBlock();
   const lock = useInFlight();
   const choice = startChoiceOf(preferences.data, models.data);

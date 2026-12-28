@@ -1,10 +1,9 @@
 import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
-
 export const CODEX_PORT = Symbol("CODEX_PORT");
 
 export class CodexMissingException extends ExceptionBase {
-  public readonly code = EXCEPTION_CODES.CODEX_MISSING;
+  public readonly code = EXCEPTION_CODES.AGENT_MISSING;
 }
 
 export interface CodexFiles {

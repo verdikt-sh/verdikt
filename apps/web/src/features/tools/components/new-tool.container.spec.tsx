@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/client";
 import type {
-  ClaudeModels,
+  AgentModels,
   OpenInList,
   Preferences,
   RepoList,
@@ -62,7 +62,7 @@ vi.mock("~/lib/host", async () => {
     task: { writeTool: (input) => host.writeTool(input) as never },
     repo: { list: () => host.repos() },
     preference: { get: () => Promise.resolve(PREFERENCES) },
-    claudeCode: { models: () => Promise.resolve(MODELS) },
+    agentProvider: { models: () => Promise.resolve(MODELS) },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
   });
 });
@@ -103,8 +103,8 @@ const PREFERENCES: Preferences = {
   currentOrganisation: null,
 };
 
-const MODELS: ClaudeModels = {
-  source: "aliases",
+const MODELS: AgentModels = {
+  complete: false,
   hooksOff: false,
   models: [
     {

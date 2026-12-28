@@ -1,6 +1,6 @@
-import type { ClaudeModel, FlowDefaults, FlowStep } from "@repo/sdk";
+import type { AgentModel, FlowDefaults, FlowStep } from "@repo/sdk";
 
-import { agentLabel } from "~/lib/agent";
+import type { AgentNameOf } from "~/lib/agents";
 import { modelOf } from "~/lib/choices";
 import { EFFORT_LABELS } from "~/lib/effort";
 
@@ -14,15 +14,21 @@ export function stepSettingsOf({
   step,
   defaults,
   models,
+  agentNameOf,
 }: {
   step: Pick<FlowStep, "agent" | "model" | "effort">;
   defaults: FlowDefaults;
-  models: readonly ClaudeModel[] | undefined;
+  models: readonly AgentModel[] | undefined;
+  agentNameOf: AgentNameOf;
 }): string {
   const effort = step.effort ?? defaults.effort;
   const effortLabel = effort === null ? null : EFFORT_LABELS[effort];
   if (step.agent !== null) {
-    return joined([agentLabel(step.agent), step.model ?? DEFAULT, effortLabel]);
+    return joined([
+      agentNameOf(step.agent),
+      step.model ?? DEFAULT,
+      effortLabel,
+    ]);
   }
   const model = step.model ?? defaults.model;
   const modelLabel =

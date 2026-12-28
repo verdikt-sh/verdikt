@@ -24,7 +24,6 @@ import {
   type StepsAttention,
 } from "~/features/sidebar/lib/run-attention";
 import { type RunsShown, runRows } from "~/features/sidebar/lib/run-rows";
-import type { AgentLabel } from "~/lib/agent";
 import { showsOff } from "~/lib/missing-worktree";
 import { startsStandalone } from "~/lib/new-session-label";
 import { takesNewSessions } from "~/lib/picked-up-task";
@@ -100,7 +99,7 @@ export type TreeRow =
       parent: TaskRowKey | RunRowKey | StepRowKey;
       level: RowLevel;
       label: string;
-      agent: AgentLabel | null;
+      agent: string | null;
       taskId: string;
       taskOff: boolean;
       session: Session;
@@ -116,7 +115,7 @@ export type TreeRow =
       parent: RunRowKey | StepRowKey;
       level: 3 | 4;
       label: string;
-      agent: AgentLabel | null;
+      agent: string | null;
       taskId: string;
       taskOff: boolean;
       runId: string;
@@ -138,7 +137,7 @@ export type TreeRow =
       kind: "variant";
       key: VariantRowKey | SessionRowKey | StepRowKey;
       mark: string;
-      agent: AgentLabel | null;
+      agent: string | null;
       colour: VariantColour | null;
       open: StepTarget | null;
       worktree: string | null;
@@ -180,16 +179,6 @@ export function targetOf(
     if (session !== undefined) return { kind: "session", task, session };
   }
   return null;
-}
-
-export function namedWithAgent({
-  label,
-  agent,
-}: {
-  label: string;
-  agent: AgentLabel | null;
-}): string {
-  return agent === null ? label : `${label} · ${agent}`;
 }
 
 export function rowHeight(row: TreeRow): number {

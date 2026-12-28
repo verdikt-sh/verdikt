@@ -8,6 +8,7 @@ import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/cre
 
 export interface CreateTaskSession {
   id: string;
+  agent: string | null;
   model: string;
   effort: SessionEffort;
   permissionMode: SessionPermissionMode;

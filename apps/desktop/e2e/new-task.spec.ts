@@ -116,8 +116,9 @@ test("⌘N shows New task from a task, with its four menus, with no host call on
             "task.list",
             "repo.list",
             "preference.get",
-            "claudeCode.find",
-            "claudeCode.models",
+            "agentProvider.list",
+            "agentProvider.find",
+            "agentProvider.models",
             "flow.groups",
             "flow.findLaunchScript",
             "document.list",
@@ -161,7 +162,9 @@ test("the Model menu reads its list from the host, and shows the kept model by i
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
-      const page = await watchHostCalls(app, { hold: ["claudeCode.models"] });
+      const page = await watchHostCalls(app, {
+        hold: ["agentProvider.models"],
+      });
       await openNewTask(app, page);
 
       await expect(menuButton(page, "Model")).toHaveAccessibleName(

@@ -76,6 +76,11 @@ export function toStartCheck(check: StartCheckDto): StartCheck {
     flow: check.flow,
     refused: check.refused,
     missing: [...check.missing],
+    missingAgents: check.missingAgents.map(({ id, label, installCommand }) => ({
+      id,
+      label,
+      installCommand,
+    })),
     secrets: check.secrets.map(toSecret),
     signIns: check.signIns.map(({ server, url, signedIn }) => ({
       server,

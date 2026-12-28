@@ -38,7 +38,7 @@ it.each([
 it("puts a title that matches before a setting that only means the same", () => {
   const found = titles("claude");
 
-  expect(found[0]).toBe("Claude Code");
+  expect(found[0]).toBe("Claude accounts");
   expect(found).toContain("Agents");
 });
 

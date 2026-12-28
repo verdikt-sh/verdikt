@@ -259,11 +259,11 @@ The script of a script step, or the refresh script of a declared step output, as
 _Avoid_: script snapshot, pinned script, cached script
 
 **Requires**:
-The commands a flow needs on the user's machine before it may start, the command of each agent other than the task's that a skill step names included (ADR-0205).
+The commands a flow needs on the user's machine before it may start (ADR-0205); the agents its steps run are asked apart, as [Missing agents](../agent-provider/GLOSSARY.md) (ADR-0313).
 _Avoid_: dependencies, prerequisites, needs
 
 **Start question**:
-The single question a start asks before anything is created, about `launch.sh` when the start makes a worktree, a task without a flow included (ADR-0272), the scripts and the server approvals the user does not trust yet, the suggest scripts of the flow included (ADR-0250), the commands it requires, the step secrets that are missing and the remote MCP servers not signed in yet; a step whose MCP servers run something not trusted by then asks it again for itself, and a step test asks it for its one script and its secrets (ADR-0205, ADR-0222, ADR-0235, ADR-0250).
+The single question a start asks before anything is created, about `launch.sh` when the start makes a worktree, a task without a flow included (ADR-0272), the scripts and the server approvals the user does not trust yet, the suggest scripts of the flow included (ADR-0250), the commands it requires, the agents of its steps that are not installed, the step secrets that are missing and the remote MCP servers not signed in yet; a step whose MCP servers run something not trusted by then asks it again for itself, and a step test asks it for its one script and its secrets (ADR-0205, ADR-0222, ADR-0235, ADR-0250).
 _Avoid_: trust prompt, launch check, preflight
 
 **Step args**:

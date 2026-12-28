@@ -12,6 +12,7 @@ import {
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import { ShortcutsContainer } from "~/features/shortcuts/shortcuts.container";
 import { openInQuery, taskListQuery } from "~/lib/host-queries";
 import { rememberLastSession } from "~/lib/task-panels";
@@ -63,7 +64,8 @@ vi.mock("~/lib/host", async () => {
     },
     task: { list: () => host.taskList() },
     automation: { list: () => Promise.resolve({ automations: [] }) },
-    claudeCode: {
+    agentProvider: {
+      list: () => Promise.resolve({ agents: AGENTS }),
       find: () => Promise.resolve({ installation: host.installation }),
     },
   };
@@ -94,6 +96,7 @@ function task(id: string, pinned: boolean): Task {
               state: "on",
               lastActiveAt: "2026-11-16T10:00:00.000Z",
               conversationMissing: false,
+              agent: "claude",
             },
           ]
         : [],

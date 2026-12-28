@@ -41,6 +41,7 @@ describe("the record of the sessions of a task", () => {
         id,
         taskId: TASK,
         prompt: "Rename the export button",
+        agent: null,
         model: "opus",
         effort: "high",
         permissionMode: "own",

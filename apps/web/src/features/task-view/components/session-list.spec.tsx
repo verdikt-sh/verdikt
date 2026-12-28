@@ -55,6 +55,7 @@ function session(
     markedUnread: false,
     state: "on",
     conversationMissing: false,
+    agent: "claude",
     ...more,
   };
 }

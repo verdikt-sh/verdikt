@@ -39,6 +39,7 @@ const SESSION: Session = {
   state: "off",
   lastActiveAt: "2026-11-16T10:00:00.000Z",
   conversationMissing: false,
+  agent: "claude",
 };
 
 it("shows the listed status of the session beside its title, then the one the stream gives", async () => {

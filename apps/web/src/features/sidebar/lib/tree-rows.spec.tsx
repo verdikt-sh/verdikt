@@ -37,6 +37,7 @@ function session(id: string, status: Session["status"] = "idle"): Session {
     state: "on",
     lastActiveAt: "2026-11-16T10:00:00.000Z",
     conversationMissing: false,
+    agent: "claude",
   };
 }
 
@@ -622,7 +623,7 @@ describe("a task that runs a flow", () => {
 
     expect(rows.slice(4, 7)).toMatchObject([
       { label: "careful", agent: null },
-      { label: "deep", agent: "Codex" },
+      { label: "deep", agent: "codex" },
       { label: "terse", agent: null },
     ]);
   });
@@ -796,7 +797,7 @@ describe("a task that runs a flow", () => {
     expect(rows[4]).toMatchObject({ label: "tests", agent: null });
     expect(rows[5]).toMatchObject({
       label: "Session f2 · 2",
-      agent: "Codex",
+      agent: "codex",
     });
   });
 

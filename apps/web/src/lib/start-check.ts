@@ -100,6 +100,7 @@ export function askToolsNow(
 export function startsWithQuestion(check: StartCheck): boolean {
   return (
     check.refused !== null ||
+    check.missingAgents.length > 0 ||
     check.missing.length > 0 ||
     lackingSecretsOf(check).length > 0 ||
     unsignedServersOf(check).length > 0 ||

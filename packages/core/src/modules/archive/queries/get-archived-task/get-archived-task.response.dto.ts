@@ -1,11 +1,9 @@
-import type { AgentName } from "@repo/core/modules/session/session.service";
-
 export type ArchivedFiles = "gone" | "here" | "checkout";
 
 export interface ArchivedTaskSessionResponseDto {
   id: string;
   title: string;
-  agent: AgentName;
+  agent: string;
   lastActiveAt: Date;
   hasConversation: boolean;
 }

@@ -1,6 +1,6 @@
 import type { FlowDetail, LaunchFrom } from "@repo/sdk";
 
-import { useClaudeModels } from "~/api/claude-code.queries";
+import { useAgentModels } from "~/api/agent.queries";
 import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { startChoiceOf } from "~/lib/choices";
 import { type FlowFill, filledOf } from "~/lib/flow-form";
@@ -22,7 +22,7 @@ type FlowStart = {
 export function useFlowStart(flowId: string): FlowStart {
   const chosen = useTaskRepo(flowId);
   const { repo, repos, preferences } = chosen;
-  const models = useClaudeModels();
+  const models = useAgentModels();
   const choice = startChoiceOf(preferences.data, models.data);
   return {
     chosen,

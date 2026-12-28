@@ -1,0 +1,143 @@
+import type { Agent, AgentInstallation, FoundAgent } from "@repo/sdk";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { agentModelsQuery, agentQuery, agentsQuery } from "~/lib/agent-queries";
+import {
+  agentCan,
+  agentIn,
+  type AgentNameOf,
+  agentShortNameOf,
+  TASK_AGENT,
+} from "~/lib/agents";
+import { MESSAGES, messageOf } from "~/lib/messages";
+
+export type AgentLookup =
+  | { status: "checking" }
+  | { status: "failed" }
+  | { status: "found"; installation: AgentInstallation }
+  | { status: "missing" };
+
+export type LookedUpAgent = {
+  agent: Agent;
+  lookup: AgentLookup;
+  checkAgain: () => void;
+};
+
+type AgentLookupsOptions = { checkOnMount?: boolean };
+
+type AgentAnswer = {
+  data: FoundAgent | undefined;
+  failed: boolean;
+  looking: boolean;
+};
+
+export type AgentLaunchBlocks = {
+  any: string | null;
+  of: (agent: string) => string | null;
+};
+
+const NO_AGENTS: readonly Agent[] = [];
+
+function lookupOf({ data, failed, looking }: AgentAnswer): AgentLookup {
+  if (looking) {
+    return { status: "checking" };
+  }
+  if (data !== undefined) {
+    return data.installation === null
+      ? { status: "missing" }
+      : { status: "found", installation: data.installation };
+  }
+  return failed ? { status: "failed" } : { status: "checking" };
+}
+
+function useAgents(): readonly Agent[] | undefined {
+  return useQuery(agentsQuery()).data?.agents;
+}
+
+export function useAgentNames(): AgentNameOf {
+  const agents = useAgents();
+  return (id) => agentShortNameOf(agents, id);
+}
+
+export function useAgentLookups({
+  checkOnMount = false,
+}: AgentLookupsOptions = {}): readonly LookedUpAgent[] {
+  const agents = useAgents() ?? NO_AGENTS;
+  const queries = useQueries({
+    queries: agents.map(({ id }) => ({
+      ...agentQuery(id),
+      refetchOnMount: checkOnMount ? ("always" as const) : true,
+    })),
+  });
+  const [relaunched, setRelaunched] = useState<readonly string[]>([]);
+  return agents.flatMap((agent, index) => {
+    const query = queries[index];
+    return query === undefined
+      ? []
+      : [
+          {
+            agent,
+            lookup: lookupOf({
+              data: query.data,
+              failed: query.isError,
+              looking:
+                relaunched.includes(agent.id) ||
+                (checkOnMount && !query.isFetchedAfterMount),
+            }),
+            checkAgain: () => {
+              setRelaunched((ids) => [...ids, agent.id]);
+              void query.refetch().finally(() => {
+                setRelaunched((ids) => ids.filter((id) => id !== agent.id));
+              });
+            },
+          },
+        ];
+  });
+}
+
+export function useAgentLaunchBlocks(): AgentLaunchBlocks {
+  const agents = useAgents();
+  const found = useQueries({
+    queries: (agents ?? NO_AGENTS).map(({ id }) => agentQuery(id)),
+    combine: (queries) => queries.map(({ data }) => data),
+  });
+  const isMissing = (index: number): boolean =>
+    found[index]?.installation === null;
+  return {
+    any:
+      agents !== undefined &&
+      agents.length > 0 &&
+      agents.every((_, index) => isMissing(index))
+        ? MESSAGES["AGENTS.NONE_INSTALLED"].text
+        : null,
+    of: (id) => {
+      const agent = agentIn(agents, id);
+      if (
+        agents === undefined ||
+        (agent !== null && !isMissing(agents.indexOf(agent)))
+      ) {
+        return null;
+      }
+      return agent === null
+        ? MESSAGES["AGENT.NOT_SET_UP"].text
+        : messageOf("AGENTS.MISSING", { agent: agent.label }).text;
+    },
+  };
+}
+
+export function useAgentLaunchBlock(agent: string = TASK_AGENT): string | null {
+  return useAgentLaunchBlocks().of(agent);
+}
+
+export function useAnyAgentLaunchBlock(): string | null {
+  return useAgentLaunchBlocks().any;
+}
+
+export function useAgentModels(agent: string = TASK_AGENT) {
+  const agents = useAgents();
+  return useQuery({
+    ...agentModelsQuery(agent),
+    enabled: agents === undefined || agentCan(agentIn(agents, agent), "models"),
+  });
+}

@@ -102,7 +102,7 @@ const OLDER = ["Opus 4.8Legacy · Default in Claude Code"];
 const FAST_MODE = "Fast mode, billed in usage credits";
 const PROMPT = "Fix the login";
 const NOT_OFFERED =
-  "Claude Code no longer offers this session's model. Start a new session with another model.";
+  "The agent of this session no longer offers its model. Start a new session with another model.";
 
 const WITHOUT_LEGACY = {
   ...SCENARIO,
@@ -378,7 +378,7 @@ test("the next launch shows the last list at once, while Claude Code has not ans
       await expect(page.getByRole("menuitemradio")).toHaveText(LISTED);
       await expect.poll(() => probeStarts().length).toBe(2);
       const models = (await hostCalls(page)).filter(
-        (call) => call.procedure === "claudeCode.models",
+        (call) => call.procedure === "agentProvider.models",
       );
       expect(models.map((call) => call.answeredAt !== null)).toEqual([
         true,

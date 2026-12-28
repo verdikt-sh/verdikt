@@ -60,8 +60,8 @@ describe("SessionMapper", () => {
     expect(session.firstStartedAt).toEqual(AT);
   });
 
-  it("reads a session kept before agents were recorded, or with an agent it does not know, as a Claude session", () => {
+  it("reads a session kept before agents were recorded as a Claude session, and keeps the name of an agent it does not know", () => {
     expect(mapper.toDomain({ ...ROW, agent: null }).agent).toBe("claude");
-    expect(mapper.toDomain({ ...ROW, agent: "gemini" }).agent).toBe("claude");
+    expect(mapper.toDomain({ ...ROW, agent: "gemini" }).agent).toBe("gemini");
   });
 });

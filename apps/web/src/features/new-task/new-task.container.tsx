@@ -2,7 +2,7 @@ import type { Effort, LaunchFrom } from "@repo/sdk";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 
-import { useAgentLaunchBlock } from "~/api/claude-code.queries";
+import { useAnyAgentLaunchBlock } from "~/api/agent.queries";
 import { useCreateTask } from "~/api/task.mutations";
 import { AccountLabel } from "~/components/app-shell/account-label";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
@@ -53,7 +53,7 @@ type Launch = {
 const ignored = (): void => undefined;
 
 export function NewTaskContainer() {
-  const agentLaunchBlock = useAgentLaunchBlock();
+  const agentLaunchBlock = useAnyAgentLaunchBlock();
   const { current } = useShownSpace();
   return agentLaunchBlock === null ? (
     <>

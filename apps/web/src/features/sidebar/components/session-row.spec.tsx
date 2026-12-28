@@ -1,4 +1,5 @@
 import type { Session, Task } from "@repo/sdk";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -75,6 +76,7 @@ function renderRow(
             state,
             lastActiveAt: "2026-11-16T10:00:00.000Z",
             conversationMissing: false,
+            agent: "claude",
           },
         ],
         repoName: "platform",
@@ -111,7 +113,11 @@ function renderRow(
     routeTree: rootRoute,
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
-  render(<RouterProvider router={router} />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
 }
 
 it("links the row to its session, by its title", async () => {

@@ -19,6 +19,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import { taskListQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
@@ -47,7 +48,10 @@ vi.mock("~/lib/host", async () => {
       trustStep: (input: unknown) => host.trustStep(input),
     },
     flowSecret: { list: () => host.list(), set: () => host.list() },
-    claudeCode: { find: () => host.find() },
+    agentProvider: {
+      list: () => Promise.resolve({ agents: AGENTS }),
+      find: () => host.find(),
+    },
     openIn: {
       list: () => host.openInList(),
       openFile: () => host.openInList(),
@@ -193,6 +197,7 @@ function listWith(
             state,
             lastActiveAt: "2026-11-16T10:00:00.000Z",
             conversationMissing: false,
+            agent: "claude",
           },
         ],
         repoName: "platform",
@@ -853,7 +858,7 @@ it("bars a session the host refused to open with the cause, above its last scree
   await openSessionRoute("on");
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "This session's Claude Code is still running.",
+    "This session's agent is still running.",
   );
   expect(kept.show).toHaveBeenCalledWith(
     expect.objectContaining({ place: SESSION_ID }),
@@ -889,6 +894,7 @@ it("asks to approve what an MCP server of a flow step runs when the host refused
     flow: "issues",
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],

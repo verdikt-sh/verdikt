@@ -148,7 +148,7 @@ export const approvalSuspensionSchema = z.strictObject({
   notify: notifySchema.nullable(),
 });
 
-export const agentNameSchema = z.enum(["claude", "codex"]);
+export const agentNameSchema = z.string();
 
 export const runItemSchema = z.strictObject({
   index: z.number().int().nonnegative(),

@@ -1,5 +1,5 @@
 import type {
-  ClaudeModel,
+  AgentModel,
   Effort,
   Preferences,
   SetPreferenceInput,
@@ -27,7 +27,7 @@ type PreferenceMenusProps = {
   preferences: Preferences | null;
   effort: Effort | null;
   onEffort: (effort: Effort) => void;
-  models: readonly ClaudeModel[] | undefined;
+  models: readonly AgentModel[] | undefined;
   placeholder: string;
   extras: readonly MenuExtra[];
   modelExtras: readonly MenuExtra[];

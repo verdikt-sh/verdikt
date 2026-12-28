@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Check, LoaderCircle, X } from "lucide-react";
 
-import type { ClaudeCodeLookup } from "~/api/claude-code.queries";
+import type { LookedUpAgent } from "~/api/agent.queries";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
@@ -11,10 +11,12 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { InstallCommand } from "~/features/first-launch/components/install-command";
-import { MESSAGES } from "~/lib/messages";
+import { MESSAGES, messageOf } from "~/lib/messages";
+
+type Outcome = "found" | "looking" | "missing";
 
 type FirstLaunchCardProps = {
-  lookup: ClaudeCodeLookup;
+  agents: readonly LookedUpAgent[];
   onCheckAgain: () => void;
   onCopied: () => void;
   onEnter: () => void;
@@ -42,59 +44,95 @@ function StatusRow({ mark, title, detail }: StatusRowProps) {
   );
 }
 
-function statusRow(lookup: ClaudeCodeLookup) {
-  switch (lookup.status) {
-    case "checking":
-    case "failed": {
-      return (
-        <StatusRow
-          mark={
-            <LoaderCircle
-              aria-hidden="true"
-              className="size-4 animate-spin text-muted-foreground motion-reduce:animate-pulse!"
-            />
-          }
-          title={MESSAGES["CLAUDE_CODE.LOOKING"].text}
-          detail={MESSAGES["CLAUDE_CODE.LOOKING"].detail}
-        />
-      );
-    }
-    case "found": {
-      const { path, version } = lookup.installation;
-      return (
-        <StatusRow
-          mark={
-            <span className="flex size-4.5 items-center justify-center rounded-full bg-success text-background">
-              <Check aria-hidden="true" className="size-3" strokeWidth={3} />
-            </span>
-          }
-          title={version === null ? "Claude Code" : `Claude Code ${version}`}
-          detail={<span className="font-mono text-command">{path}</span>}
-        />
-      );
-    }
-    case "missing": {
-      return (
-        <StatusRow
-          mark={
-            <span className="flex size-4.5 items-center justify-center rounded-full bg-destructive/15 text-destructive">
-              <X aria-hidden="true" className="size-3" strokeWidth={3} />
-            </span>
-          }
-          title={MESSAGES["CLAUDE_CODE.NOT_INSTALLED"].text}
-          detail={MESSAGES["CLAUDE_CODE.NOT_INSTALLED"].detail}
-        />
-      );
-    }
+function outcomeOf(agents: readonly LookedUpAgent[]): Outcome {
+  if (agents.some(({ lookup }) => lookup.status === "found")) {
+    return "found";
   }
+  return agents.length > 0 &&
+    agents.every(({ lookup }) => lookup.status === "missing")
+    ? "missing"
+    : "looking";
+}
+
+function LookingRow() {
+  const { text, detail } = MESSAGES["AGENTS.LOOKING"];
+  return (
+    <StatusRow
+      mark={
+        <LoaderCircle
+          aria-hidden="true"
+          className="size-4 animate-spin text-muted-foreground motion-reduce:animate-pulse!"
+        />
+      }
+      title={text}
+      detail={detail}
+    />
+  );
+}
+
+function FoundRow({ agent, lookup }: LookedUpAgent) {
+  if (lookup.status !== "found") {
+    return null;
+  }
+  const { path, version } = lookup.installation;
+  return (
+    <StatusRow
+      mark={
+        <span className="flex size-4.5 items-center justify-center rounded-full bg-success text-background">
+          <Check aria-hidden="true" className="size-3" strokeWidth={3} />
+        </span>
+      }
+      title={version === null ? agent.label : `${agent.label} ${version}`}
+      detail={<span className="font-mono text-command">{path}</span>}
+    />
+  );
+}
+
+function MissingRow({
+  agent: { label, command, installCommand },
+  onCopied,
+}: Pick<LookedUpAgent, "agent"> & Pick<FirstLaunchCardProps, "onCopied">) {
+  const { text, detail } = messageOf("AGENTS.NOT_INSTALLED", {
+    agent: label,
+    command,
+  });
+  return (
+    <div>
+      <StatusRow
+        mark={
+          <span className="flex size-4.5 items-center justify-center rounded-full bg-destructive/15 text-destructive">
+            <X aria-hidden="true" className="size-3" strokeWidth={3} />
+          </span>
+        }
+        title={text}
+        detail={detail}
+      />
+      <div className="px-4 pb-3">
+        <p className="mb-2 text-item-detail-muted">
+          Install it in a terminal, then sign in by running{" "}
+          <code className="font-mono text-command text-foreground">
+            {command}
+          </code>{" "}
+          once.
+        </p>
+        <InstallCommand
+          agent={label}
+          command={installCommand}
+          onCopied={onCopied}
+        />
+      </div>
+    </div>
+  );
 }
 
 function Exits({
-  lookup,
+  outcome,
   onCheckAgain,
   onEnter,
-}: Pick<FirstLaunchCardProps, "lookup" | "onCheckAgain" | "onEnter">) {
-  switch (lookup.status) {
+}: Pick<FirstLaunchCardProps, "onCheckAgain" | "onEnter"> & {
+  outcome: Outcome;
+}) {
+  switch (outcome) {
     case "found": {
       return (
         <Tooltip>
@@ -113,8 +151,7 @@ function Exits({
         </Tooltip>
       );
     }
-    case "checking":
-    case "failed": {
+    case "looking": {
       return (
         <>
           <Button size="sm" disabled>
@@ -144,35 +181,33 @@ function Exits({
 }
 
 export function FirstLaunchCard({
-  lookup,
+  agents,
   onCheckAgain,
   onCopied,
   onEnter,
 }: FirstLaunchCardProps) {
-  const missing = lookup.status === "missing";
+  const outcome = outcomeOf(agents);
   return (
     <>
       <Card size="list" edge="border">
-        {statusRow(lookup)}
-        {missing && (
-          <div className="px-4 py-3">
-            <p className="mb-2 text-item-detail-muted">
-              Install it in a terminal, then sign in by running{" "}
-              <code className="font-mono text-command text-foreground">
-                claude
-              </code>{" "}
-              once.
-            </p>
-            <InstallCommand onCopied={onCopied} />
-          </div>
-        )}
+        {outcome === "looking" && <LookingRow />}
+        {outcome === "found" &&
+          agents.map((agent) => <FoundRow key={agent.agent.id} {...agent} />)}
+        {outcome === "missing" &&
+          agents.map(({ agent }) => (
+            <MissingRow key={agent.id} agent={agent} onCopied={onCopied} />
+          ))}
       </Card>
       <div className="mt-5 flex items-center gap-2">
-        <Exits lookup={lookup} onCheckAgain={onCheckAgain} onEnter={onEnter} />
+        <Exits
+          outcome={outcome}
+          onCheckAgain={onCheckAgain}
+          onEnter={onEnter}
+        />
       </div>
-      {missing && (
+      {outcome === "missing" && (
         <p className="mt-3 text-note-muted">
-          Without Claude Code you can still read and comment on documents.
+          Without a coding agent you can still read and comment on documents.
         </p>
       )}
     </>

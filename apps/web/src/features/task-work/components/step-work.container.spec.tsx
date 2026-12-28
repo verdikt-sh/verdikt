@@ -229,6 +229,7 @@ function withSession(): Task {
         state: "off",
         lastActiveAt: "2026-12-18T10:53:00.000Z",
         conversationMissing: false,
+        agent: "claude",
       },
     ],
   };

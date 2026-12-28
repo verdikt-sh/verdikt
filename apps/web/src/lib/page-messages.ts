@@ -59,11 +59,14 @@ export type PageCode =
   | "TERMINAL.LOST"
   | "TERMINAL.NOT_RESIZED"
   | "PAGE.NOT_LOADED"
-  | "CLAUDE_CODE.LOOKING"
-  | "CLAUDE_CODE.NOT_LOOKED"
-  | "CLAUDE_CODE.NOT_INSTALLED"
-  | "CLAUDE_CODE.NOT_FOUND"
-  | "CLAUDE_CODE.NOT_ON_THIS_MAC"
+  | "AGENTS.LOOKING"
+  | "AGENTS.LOOKING_FOR_ONE"
+  | "AGENTS.MISSING"
+  | "AGENTS.NONE_INSTALLED"
+  | "AGENTS.NOT_FOUND"
+  | "AGENTS.NOT_INSTALLED"
+  | "AGENTS.NOT_LOOKED"
+  | "AGENTS.NOT_ON_THIS_MAC"
   | "RELEASE.NEWER"
   | "RELEASE.DOWNLOADED"
   | "RELEASE.OUTSIDE_APPLICATIONS"
@@ -279,24 +282,31 @@ export const PAGE_MESSAGES = {
     detail: "Verdikt could not load this page. Try again in a moment.",
     action: "Try again",
   },
-  "CLAUDE_CODE.LOOKING": {
-    text: "Looking for Claude Code…",
+  "AGENTS.LOOKING": {
+    text: "Looking for your coding agents…",
     detail: "In your PATH and the usual install folders",
   },
-  "CLAUDE_CODE.NOT_LOOKED": {
-    text: "Verdikt could not look for Claude Code.",
+  "AGENTS.LOOKING_FOR_ONE": { text: "Looking for {agent}…" },
+  "AGENTS.MISSING": {
+    text: "Needs {agent}, which is not installed on this device.",
+  },
+  "AGENTS.NONE_INSTALLED": {
+    text: "Needs a coding agent, and none is installed on this device.",
+  },
+  "AGENTS.NOT_FOUND": {
+    text: "No coding agent found",
+    detail: "You can read and comment.",
+    action: "Install one",
+  },
+  "AGENTS.NOT_INSTALLED": {
+    text: "{agent} is not installed",
+    detail: "Verdikt drives the real {command}, with your own subscription.",
+  },
+  "AGENTS.NOT_LOOKED": {
+    text: "Verdikt could not look for {agent}.",
     action: "Check again",
   },
-  "CLAUDE_CODE.NOT_INSTALLED": {
-    text: "Claude Code is not installed",
-    detail: "Verdikt drives the real claude, with your own subscription.",
-  },
-  "CLAUDE_CODE.NOT_FOUND": {
-    text: "Claude Code not found",
-    detail: "You can read and comment.",
-    action: "Install it",
-  },
-  "CLAUDE_CODE.NOT_ON_THIS_MAC": { text: "Not found on this device" },
+  "AGENTS.NOT_ON_THIS_MAC": { text: "Not found on this device" },
   "RELEASE.NEWER": { text: "Verdikt {version} is out", action: "View release" },
   "RELEASE.DOWNLOADED": {
     text: "Verdikt {version} is ready",

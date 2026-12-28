@@ -2,7 +2,7 @@ import type { Task } from "@repo/sdk";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 
-import { useAgentLaunchBlock } from "~/api/claude-code.queries";
+import { useAnyAgentLaunchBlock } from "~/api/agent.queries";
 import { useTaskRuns } from "~/api/flow.queries";
 import type { MemberTask } from "~/api/member-task.queries";
 import { useRepos } from "~/api/repo.queries";
@@ -24,7 +24,7 @@ import { MESSAGES } from "~/lib/messages";
 import { startsStandalone } from "~/lib/new-session-label";
 
 export function NewSessionContainer() {
-  const agentLaunchBlock = useAgentLaunchBlock();
+  const agentLaunchBlock = useAnyAgentLaunchBlock();
   return agentLaunchBlock === null ? (
     <NewSessionForm />
   ) : (

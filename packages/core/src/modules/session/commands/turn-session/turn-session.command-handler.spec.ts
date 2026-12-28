@@ -26,6 +26,7 @@ describe("TurnSessionCommandHandler", () => {
         id: SESSION,
         taskId: TASK,
         prompt: "Write the tests",
+        agent: null,
         model: "opus",
         effort: "high",
         permissionMode: "own",

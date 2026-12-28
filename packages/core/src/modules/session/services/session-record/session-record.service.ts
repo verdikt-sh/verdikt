@@ -10,7 +10,6 @@ import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
-import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 
 const CONVERSATION_READ_BYTES = 8 * 1024 * 1024;
@@ -18,7 +17,7 @@ const CONVERSATION_READ_BYTES = 8 * 1024 * 1024;
 export interface SessionRecordView {
   id: string;
   title: string;
-  agent: AgentName;
+  agent: string;
   lastActiveAt: Date;
   hasConversation: boolean;
 }

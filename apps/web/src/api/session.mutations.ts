@@ -16,12 +16,13 @@ import {
 } from "@tanstack/react-query";
 
 import { endWaking, startWaking } from "~/hooks/use-session-waking";
+import { agentModelsQuery } from "~/lib/agent-queries";
+import { TASK_AGENT } from "~/lib/agents";
 import { invalidateArchived } from "~/lib/archived-queries";
 import { orpc } from "~/lib/host";
 import {
   archivedQuery,
   cancelRestoreReads,
-  claudeModelsQuery,
   taskListQuery,
 } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
@@ -110,7 +111,7 @@ function reverted(
 }
 
 function readHooksAgain(queryClient: QueryClient): void {
-  const models = claudeModelsQuery();
+  const models = agentModelsQuery(TASK_AGENT);
   if (queryClient.getQueryData(models.queryKey)?.hooksOff === true) {
     void queryClient.query({ ...models, staleTime: 0 }).catch(() => null);
   }

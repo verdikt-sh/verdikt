@@ -126,6 +126,7 @@ it("lists every script of the flow it has not run yet, with its place and its wh
     flow: "ship-compare",
     refused: null,
     missing: [],
+    missingAgents: [],
     flowTrusts: [],
     secrets: [],
     questions: [
@@ -153,6 +154,7 @@ it("says launch.sh prepares the worktree, first among the scripts of the task", 
     flow: "ship-compare",
     refused: null,
     missing: [],
+    missingAgents: [],
     flowTrusts: [],
     secrets: [],
     questions: [
@@ -173,6 +175,7 @@ it("says a server comes from the user's own file", async () => {
     flow: "read",
     refused: null,
     missing: [],
+    missingAgents: [],
     flowTrusts: [],
     secrets: [],
     questions: [
@@ -190,6 +193,7 @@ it("shows what changed in a new version of a script of an older run", async () =
     flow: "ship-compare",
     refused: null,
     missing: [],
+    missingAgents: [],
     flowTrusts: [],
     secrets: [],
     questions: [
@@ -223,6 +227,7 @@ it("puts the focus on Cancel, which starts nothing", async () => {
     flow: "ship-compare",
     refused: null,
     missing: [],
+    missingAgents: [],
     flowTrusts: [],
     secrets: [],
     questions: [question()],
@@ -241,6 +246,7 @@ it("cancels on Esc, and trusts on ⌘↵ or Trust and start", async () => {
     flow: "ship-compare",
     refused: null,
     missing: [],
+    missingAgents: [],
     flowTrusts: [],
     secrets: [],
     questions: [question()],
@@ -259,6 +265,7 @@ it("names the missing commands and offers no way to start", async () => {
     flow: "ship-compare",
     refused: null,
     missing: ["jq", "yq"],
+    missingAgents: [],
     flowTrusts: [],
     secrets: [],
     questions: [question()],
@@ -269,7 +276,7 @@ it("names the missing commands and offers no way to start", async () => {
     "This flow requires commands Verdikt cannot find",
   );
   expect(dialog).toHaveTextContent(
-    "Install what is missing where Claude finds it, then start the flow again.",
+    "Install what is missing where your agents find it, then start the flow again.",
   );
   expect(
     screen.getByRole("list", { name: "Missing commands" }),
@@ -286,6 +293,7 @@ it("says why a flow cannot start as it is, and offers no way to start", async ()
     flow: "ship-compare",
     refused: "/ship needs its issue: type it after /ship.",
     missing: ["jq"],
+    missingAgents: [],
     flowTrusts: [],
     secrets: [],
     questions: [question()],
@@ -308,6 +316,7 @@ it("names the secrets of a flow when one cannot be read, and offers no way to st
     flow: "ship-compare",
     refused: null,
     missing: [],
+    missingAgents: [],
     flowTrusts: [],
     secrets: [
       { name: "GITHUB_TOKEN", found: "shell", ready: true },
@@ -346,6 +355,7 @@ const NEEDS_TOKEN: CheckOf = {
   flow: "t06-secrets",
   refused: null,
   missing: [],
+  missingAgents: [],
   flowTrusts: [],
   secrets: [{ name: "PLAYGROUND_TOKEN", found: "missing", ready: false }],
   questions: [],
@@ -451,6 +461,7 @@ it("asks only about the scripts when every secret of the flow is found", async (
     flow: "ship-compare",
     refused: null,
     missing: [],
+    missingAgents: [],
     flowTrusts: [],
     secrets: [{ name: "SLACK_BOT_TOKEN", found: "device", ready: true }],
     questions: [question()],
@@ -469,6 +480,7 @@ it("lists the MCP servers to sign in to before the flow starts, and signs in to 
     flow: "triage",
     refused: null,
     missing: [],
+    missingAgents: [],
     flowTrusts: [],
     secrets: [],
     tools: null,
@@ -502,6 +514,7 @@ it("waits on the sign-in it opened and offers no other meanwhile", async () => {
       flow: "triage",
       refused: null,
       missing: [],
+      missingAgents: [],
       flowTrusts: [],
       secrets: [],
       tools: null,
@@ -534,6 +547,7 @@ const ONLY_TOOLS: CheckOf = {
   flow: "report",
   refused: null,
   missing: [],
+  missingAgents: [],
   secrets: [],
   questions: [],
   tools: startTools([

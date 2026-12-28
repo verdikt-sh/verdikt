@@ -1,10 +1,7 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import { isBareCommand } from "@repo/core/libs/text/bare-command";
 import { titleOf } from "@repo/core/libs/text/title";
-import {
-  type AgentName,
-  TASK_AGENT,
-} from "@repo/core/modules/session/domain/session/agent.catalog";
+import { TASK_AGENT } from "@repo/core/modules/session/domain/session/agent.catalog";
 import type {
   SessionEffort,
   SessionPermissionMode,
@@ -118,7 +115,7 @@ export interface SessionProps extends SessionChoices {
   stepIndex: number | null;
   stepEnvironment: Record<string, string> | null;
   laneId: string | null;
-  agent: AgentName;
+  agent: string;
   lastActiveAt: Date;
   firstStartedAt: Date | null;
   archivedAt: Date | null;
@@ -134,6 +131,7 @@ export interface CreateSessionInput extends SessionChoices {
   taskId: string;
   conversationId: string;
   prompt: string;
+  agent?: string | null;
   laneId?: string | null;
   at: Date;
 }
@@ -158,7 +156,7 @@ export class SessionAggregate extends Entity<SessionProps> {
         stepIndex: null,
         stepEnvironment: null,
         laneId: input.laneId ?? null,
-        agent: TASK_AGENT,
+        agent: input.agent ?? TASK_AGENT,
         model: input.model,
         effort: input.effort,
         permissionMode: input.permissionMode,
@@ -236,7 +234,7 @@ export class SessionAggregate extends Entity<SessionProps> {
     return this.props.stepIndex;
   }
 
-  public get agent(): AgentName {
+  public get agent(): string {
     return this.props.agent;
   }
 

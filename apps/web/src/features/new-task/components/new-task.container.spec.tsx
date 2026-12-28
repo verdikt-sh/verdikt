@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/client";
 import type {
-  ClaudeModels,
+  AgentModels,
   FlowDetail,
   FlowList,
   FlowSummary,
@@ -27,8 +27,9 @@ import { flowTrust, startTool, startTools } from "~/__tests__/tools";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
+import { agentModelsQuery } from "~/lib/agent-queries";
+import { TASK_AGENT } from "~/lib/agents";
 import {
-  claudeModelsQuery,
   flowListQuery,
   preferencesQuery,
   repoListQuery,
@@ -45,7 +46,7 @@ const host = vi.hoisted(() => ({
   getPreferences: vi.fn<() => Promise<unknown>>(),
   setPreference: vi.fn<(input: unknown) => Promise<unknown>>(),
   listSkills: vi.fn<(input: unknown) => Promise<unknown>>(),
-  findClaudeCode: vi.fn<() => Promise<unknown>>(),
+  findClaudeCode: vi.fn<(input?: { agent: string }) => Promise<unknown>>(),
   listModels: vi.fn<() => Promise<unknown>>(),
   prepare: vi.fn<(input: unknown) => Promise<unknown>>(),
   trust: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -69,8 +70,8 @@ vi.mock("~/lib/host", async () => {
       set: (input: unknown) => host.setPreference(input),
     },
     skill: { list: (input: unknown) => host.listSkills(input) },
-    claudeCode: {
-      find: () => host.findClaudeCode(),
+    agentProvider: {
+      find: (input: { agent: string }) => host.findClaudeCode(input),
       models: () => host.listModels(),
     },
     flow: {
@@ -135,9 +136,9 @@ const ALIAS = {
   version: null,
   older: false,
   resolvedModel: null,
-} as const satisfies Partial<ClaudeModels["models"][number]>;
-const MODELS: ClaudeModels = {
-  source: "aliases",
+} as const satisfies Partial<AgentModels["models"][number]>;
+const MODELS: AgentModels = {
+  complete: false,
   hooksOff: false,
   models: [
     {
@@ -182,6 +183,7 @@ beforeEach(() => {
     flow: null,
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     flowTrusts: [],
@@ -221,7 +223,7 @@ type Opening = {
   repos?: RepoList | null;
   preferences?: Preferences | null;
   skills?: SkillList | null;
-  models?: ClaudeModels | null;
+  models?: AgentModels | null;
   flows?: FlowList | null;
   draft?: "kept" | "emptied";
   search?: string;
@@ -249,7 +251,7 @@ async function openNewTask({
     queryClient.setQueryData(skillListQuery(PLATFORM.id).queryKey, skills);
   }
   if (models !== null) {
-    queryClient.setQueryData(claudeModelsQuery().queryKey, models);
+    queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, models);
   }
   if (flows !== null) {
     queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, flows);
@@ -522,6 +524,7 @@ it("asks once about the scripts of a flow, then approves them, creates the task 
   host.prepare.mockResolvedValue({
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     flowTrusts: [],
@@ -586,6 +589,7 @@ it.each([
     host.prepare.mockResolvedValue({
       refused: null,
       missing: [],
+      missingAgents: [],
       secrets: [],
       tools: null,
       flowTrusts: [],
@@ -630,6 +634,7 @@ const ASKS_LAUNCH = {
   flow: null,
   refused: null,
   missing: [],
+  missingAgents: [],
   secrets: [],
   tools: null,
   flowTrusts: [],
@@ -879,6 +884,7 @@ it("creates nothing and gives the prompt back when the question of a flow is can
   host.prepare.mockResolvedValue({
     refused: null,
     missing: ["jq"],
+    missingAgents: [],
     secrets: [],
     tools: null,
     flowTrusts: [],
@@ -912,6 +918,7 @@ it("opens the sign-in page of an MCP server a flow uses, then creates the task o
     .mockResolvedValueOnce({
       refused: null,
       missing: [],
+      missingAgents: [],
       secrets: [],
       tools: null,
       flowTrusts: [],
@@ -921,6 +928,7 @@ it("opens the sign-in page of an MCP server a flow uses, then creates the task o
     .mockResolvedValueOnce({
       refused: null,
       missing: [],
+      missingAgents: [],
       secrets: [],
       tools: null,
       flowTrusts: [],
@@ -971,6 +979,7 @@ it("gives the prompt back when the screen is left while a server signs in", asyn
   const checkOf = (signedIn: boolean) => ({
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     flowTrusts: [],
@@ -1011,6 +1020,7 @@ it("opens no sign-in page once the screen was left", async () => {
   host.prepare.mockResolvedValue({
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     flowTrusts: [],
@@ -1052,6 +1062,7 @@ it("says a flow could not be launched even once the screen was left while it was
   host.prepare.mockResolvedValue({
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     flowTrusts: [],
@@ -1080,7 +1091,7 @@ it("says it needs Claude Code in place of its form when Claude Code is missing, 
 
   expect(
     await screen.findByText(
-      "Needs Claude Code, which is not installed on this device.",
+      "Needs a coding agent, and none is installed on this device.",
     ),
   ).toBeInTheDocument();
   expect(prompt).not.toBeInTheDocument();
@@ -1088,6 +1099,55 @@ it("says it needs Claude Code in place of its form when Claude Code is missing, 
     screen.queryByRole("heading", { name: "What are we working on?" }),
   ).not.toBeInTheDocument();
   pressConfirm();
+  expect(host.create).not.toHaveBeenCalled();
+});
+
+it("keeps the form open with Codex alone: a prompt says Claude Code is needed, a flow that misses it names it", async () => {
+  host.findClaudeCode.mockImplementation((input) =>
+    Promise.resolve({
+      installation:
+        input?.agent === "codex"
+          ? { path: "/usr/local/bin/codex", version: "0.150.0" }
+          : null,
+    }),
+  );
+  host.prepare.mockResolvedValue({
+    flow: "checked",
+    refused: null,
+    missing: [],
+    missingAgents: [
+      {
+        id: "claude",
+        label: "Claude Code",
+        installCommand: "curl -fsSL https://claude.ai/install.sh | bash",
+      },
+    ],
+    secrets: [],
+    tools: null,
+    flowTrusts: [],
+    signIns: [],
+    questions: [],
+  });
+  const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
+  fireEvent.change(prompt, { target: { value: "Fix the logout" } });
+
+  expect(
+    await screen.findByText(
+      "Needs Claude Code, which is not installed on this device.",
+    ),
+  ).toBeInTheDocument();
+  expect(launchButton()).toBeDisabled();
+
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  expect(launchButton()).toBeEnabled();
+  fireEvent.click(launchButton());
+
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("needs an agent that is not installed");
+  expect(dialog).toHaveTextContent("Claude Code");
+  expect(dialog).toHaveTextContent(
+    "curl -fsSL https://claude.ai/install.sh | bash",
+  );
   expect(host.create).not.toHaveBeenCalled();
 });
 
@@ -1173,6 +1233,7 @@ it("launches with ⌘↵: the task is at the top of the list at once with its fi
           state: "on",
           lastActiveAt: expect.any(String),
           conversationMissing: false,
+          agent: "claude",
         },
       ],
       repoName: "platform",

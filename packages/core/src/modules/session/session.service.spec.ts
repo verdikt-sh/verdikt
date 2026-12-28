@@ -166,6 +166,7 @@ describe("SessionService", () => {
     it("creates a session on, idle, titled by its prompt and active from now", async () => {
       await expect(sessions.create(newSession())).resolves.toEqual({
         id: FIRST,
+        agent: "claude",
         title: "Fix the login",
         status: "idle",
         markedUnread: false,
@@ -182,6 +183,18 @@ describe("SessionService", () => {
         ArgumentInvalidException,
       );
     });
+
+    it.each([
+      ["codex", "AGENT.WITHOUT_SESSIONS"],
+      ["gone", "AGENT.NOT_SET_UP"],
+    ])(
+      "refuses a session of %s, which has none to give",
+      async (agent, code) => {
+        await expect(
+          sessions.create({ ...newSession(), agent }),
+        ).rejects.toMatchObject({ code });
+      },
+    );
 
     it("keeps a rename over the short title that comes after it", async () => {
       const printed = Promise.withResolvers<{
@@ -2227,7 +2240,7 @@ describe("SessionService", () => {
     await sessions.create(newSession());
 
     await expect(sessions.startOf(FIRST)).rejects.toMatchObject({
-      code: "CLAUDE_CODE.MISSING",
+      code: "AGENT.MISSING",
     });
   });
 });

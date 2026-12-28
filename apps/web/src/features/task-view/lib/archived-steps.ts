@@ -1,5 +1,4 @@
 import type {
-  AgentName,
   StepRun,
   StepScriptRunRow,
   StepTarget,
@@ -41,7 +40,7 @@ export type ArchivedStepRow = {
   name: string;
   state: string;
   look: RunLook | null;
-  agent: AgentName | null;
+  agent: string | null;
   spentMs: number | null;
   opens: { target: StepTarget; attempt: number | null } | null;
   lost: ConversationLoss | null;

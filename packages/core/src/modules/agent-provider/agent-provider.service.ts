@@ -3,7 +3,11 @@ import {
   AGENT_PROVIDERS,
   type AgentProviderPort,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
-import { AgentNotSetUpException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
+import type { AgentCapability } from "@repo/core/modules/agent-provider/domain/agent/agent-capability.types";
+import {
+  AgentNotSetUpException,
+  AgentWithoutSessionsException,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 
 export type {
   AgentConversation,
@@ -18,6 +22,25 @@ export type {
   AgentUnattendedRuns,
   ReadyAgent,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+
+export interface MissingAgent {
+  id: string;
+  label: string;
+  installCommand: string | null;
+}
+
+const CAPABILITIES: readonly AgentCapability[] = [
+  "sessions",
+  "unattended",
+  "models",
+  "status",
+  "resume",
+  "locks-folder",
+  "skills",
+  "accounts",
+  "sign-in",
+  "print",
+];
 
 @Injectable()
 export class AgentProviderService {
@@ -44,6 +67,54 @@ export class AgentProviderService {
       });
     }
     return agent;
+  }
+
+  public requireSessions(id: string): void {
+    if (this.get(id).sessions === null) {
+      throw new AgentWithoutSessionsException(
+        "this agent only plays the steps of a flow",
+        { metadata: { agent: id } },
+      );
+    }
+  }
+
+  public async missing(ids: readonly string[]): Promise<MissingAgent[]> {
+    const looked = await Promise.all(
+      [...new Set(ids)].map(async (id) => {
+        const agent = this.find(id);
+        const found = agent === null ? null : await agent.find();
+        return found === null
+          ? {
+              id,
+              label: agent?.description.label ?? id,
+              installCommand: agent?.description.installCommand ?? null,
+            }
+          : null;
+      }),
+    );
+    return looked.filter((agent) => agent !== null);
+  }
+
+  public capabilitiesOf({
+    models,
+    sessions,
+    unattended,
+    signIn,
+    print,
+  }: AgentProviderPort): AgentCapability[] {
+    const has: Readonly<Record<AgentCapability, boolean>> = {
+      sessions: sessions !== null,
+      unattended: unattended !== null,
+      models: models !== null,
+      status: sessions !== null && sessions.status !== null,
+      resume: sessions?.resumes ?? false,
+      "locks-folder": sessions?.locksFolder ?? false,
+      skills: sessions?.listsSkills ?? false,
+      accounts: sessions?.hasAccounts ?? false,
+      "sign-in": signIn !== null,
+      print: print !== null,
+    };
+    return CAPABILITIES.filter((capability) => has[capability]);
   }
 
   public printer(): AgentProviderPort | null {

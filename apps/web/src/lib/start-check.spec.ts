@@ -13,6 +13,7 @@ const CHECK: StartCheck = {
   flow: "fetch-videos",
   refused: null,
   missing: [],
+  missingAgents: [],
   secrets: [],
   signIns: [],
   questions: [],

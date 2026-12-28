@@ -16,4 +16,10 @@ Claude Code was wired into the session, the problem report, the host and the scr
 
 **A flow step without `agent:` stays on the agent of the task, which is Claude.** Existing flows do not change, and [ADR-0227](0227-a-step-names-its-agent-and-codex-runs-unattended.md) stands: Codex runs `codex exec` once per step.
 
+**The page asks the host about agents by id.** `agentProvider.list` answers each agent's description and capabilities and starts nothing, `find` and `models` take the id of one agent and are called once per agent, so a program that hangs delays only its own row. This replaces the `claudeCode` procedures of [ADR-0056](0056-claude-code-models-are-read-by-a-probe-apart-from-the-search.md), whose rules on the probe stand.
+
+**What blocks a start is the agent that start uses.** The app opens and its New task form works with any one agent installed. A prompt asks for the agent of the task, a session for its own, and a flow for the agents of the steps it plays: its start check names those that are missing, before anything is created.
+
+**A stored agent this version does not know stays what it is.** The row is read with its name, the session keeps its conversation on the screen, and only starting it is refused. Only a row with no agent reads as Claude.
+
 Set aside: plugins loaded from outside the repo, which would run code of others in the host; one protocol for every agent, such as the Agent Client Protocol, which replaces the terminal the user knows.

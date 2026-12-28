@@ -115,7 +115,7 @@ describe("TaskCreationService, with no page", () => {
       .startChoice();
     const created = await create(FIRST, {
       title: GIVEN_TITLE,
-      session: { id: firstSessionIdOf(FIRST), ...choice },
+      session: { id: firstSessionIdOf(FIRST), agent: null, ...choice },
     });
 
     expect(offered).toBe(true);

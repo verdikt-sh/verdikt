@@ -152,6 +152,7 @@ export class TaskMapper implements PersistenceMapper<TaskAggregate, TaskTable> {
       state: session.state,
       lastActiveAt: session.lastActiveAt,
       conversationMissing: session.conversationMissing,
+      agent: session.agent,
     }));
   }
 

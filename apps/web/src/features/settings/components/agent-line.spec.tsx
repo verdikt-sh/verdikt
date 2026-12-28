@@ -8,11 +8,12 @@ import {
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-import type { ClaudeCodeLookup } from "~/api/claude-code.queries";
-import { ClaudeCodeLine } from "~/features/settings/components/claude-code-line";
+import { CLAUDE } from "~/__tests__/agents";
+import type { AgentLookup } from "~/api/agent.queries";
+import { AgentLine } from "~/features/settings/components/agent-line";
 
 async function renderLine(
-  claudeCode: ClaudeCodeLookup,
+  lookup: AgentLookup,
   { onCheckAgain = vi.fn() }: { onCheckAgain?: () => void } = {},
 ) {
   const rootRoute = createRootRoute();
@@ -20,7 +21,7 @@ async function renderLine(
     getParentRoute: () => rootRoute,
     path: "/",
     component: () => (
-      <ClaudeCodeLine claudeCode={claudeCode} onCheckAgain={onCheckAgain} />
+      <AgentLine agent={CLAUDE} lookup={lookup} checkAgain={onCheckAgain} />
     ),
   });
   const firstLaunch = createRoute({
@@ -69,14 +70,14 @@ it("says it is looking, with Check again unavailable", async () => {
   expect(screen.getByRole("button", { name: "Check again" })).toBeDisabled();
 });
 
-it("says Claude Code is not on this device, and Check again leads to First launch", async () => {
+it("says the agent is not on this device with what installs it, and checks again in place", async () => {
   const onCheckAgain = vi.fn();
   await renderLine({ status: "missing" }, { onCheckAgain });
 
   expect(screen.getByText("Not found on this device")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("link", { name: "Check again" }));
-  expect(await screen.findByText("First launch")).toBeInTheDocument();
-  expect(onCheckAgain).not.toHaveBeenCalled();
+  expect(screen.getByText(CLAUDE.installCommand)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+  expect(onCheckAgain).toHaveBeenCalledOnce();
 });
 
 it("says the search failed, and lets it be asked again in place", async () => {

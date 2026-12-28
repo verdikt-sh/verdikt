@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 
+import { useAgentNames } from "~/api/agent.queries";
 import { useStepsOfRun } from "~/api/flow.queries";
 import { useScriptRuns } from "~/api/script.queries";
 import { useKeptToolSteps } from "~/api/tool-question.queries";
@@ -31,7 +32,6 @@ import {
   subFlowsOf,
   subStepRows,
 } from "~/features/task-view/lib/archived-steps";
-import { agentLabel } from "~/lib/agent";
 import { archivedStepLink } from "~/lib/archived-link";
 import { cn } from "~/lib/cn";
 import { formatCount, formatDuration } from "~/lib/format";
@@ -72,6 +72,7 @@ function StepKindIcon({ kind }: { kind: ArchivedStepKind }) {
 }
 
 function StepRow({ taskId, row }: { taskId: string; row: ArchivedStepRow }) {
+  const agentNameOf = useAgentNames();
   const className = cn(
     "flex items-center gap-3 border-t pr-3 text-item",
     LEVELS[row.level],
@@ -99,7 +100,7 @@ function StepRow({ taskId, row }: { taskId: string; row: ArchivedStepRow }) {
       </span>
       {row.agent !== null && (
         <span className="hidden shrink-0 @md:flex">
-          <Badge variant="tag">{agentLabel(row.agent)}</Badge>
+          <Badge variant="tag">{agentNameOf(row.agent)}</Badge>
         </span>
       )}
       <span className="shrink-0 text-right text-detail-muted tabular-nums @md:w-14">

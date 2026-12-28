@@ -41,6 +41,7 @@ const PAIR = "steps:\n  - skill: judge\n  - skill: judge\n";
 const PLUGIN_DIR = /--plugin-dir (?<folder>\/fake\/run-skills\/\S+)/u;
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 const CHOICES = {
+  agent: null,
   model: "opus",
   effort: "high",
   permissionMode: "ask",

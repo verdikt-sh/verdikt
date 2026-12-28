@@ -20,12 +20,13 @@ import { ToolQuestionContainer } from "~/features/tools/tool-question.container"
 import { ToolsUsedContainer } from "~/features/tools/tools-used.container";
 import { useRememberAppScreen } from "~/hooks/use-remember-app-screen";
 import { useRememberLastPlace } from "~/hooks/use-remember-last-place";
+import { agentModelsQuery } from "~/lib/agent-queries";
+import { TASK_AGENT } from "~/lib/agents";
 import { automationListQuery } from "~/lib/automation-queries";
 import { chosenRepoOf } from "~/lib/chosen-repo";
 import { guardFirstLaunch } from "~/lib/first-launch";
 import {
   branchListQuery,
-  claudeModelsQuery,
   flowGroupsQuery,
   flowListQuery,
   launchScriptQuery,
@@ -132,7 +133,9 @@ export const Route = createFileRoute("/_app")({
         context.queryClient.query(automationListQuery(shown)),
       )
       .catch(() => null);
-    void context.queryClient.query(claudeModelsQuery()).catch(() => null);
+    void context.queryClient
+      .query(agentModelsQuery(TASK_AGENT))
+      .catch(() => null);
     void context.queryClient.query(flowGroupsQuery()).catch(() => null);
     void context.queryClient.query(toolGroupsQuery()).catch(() => null);
     void Promise.all([

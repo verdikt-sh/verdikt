@@ -3,9 +3,9 @@ import { fileURLToPath } from "node:url";
 import { type DynamicModule, Module } from "@nestjs/common";
 import { CqrsModule } from "@nestjs/cqrs";
 import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-account.module";
+import { CoreAgentProviderModule } from "@repo/core/modules/agent-provider/agent-provider.module";
 import { CoreArchiveModule } from "@repo/core/modules/archive/archive.module";
 import { CoreAutomationModule } from "@repo/core/modules/automation/automation.module";
-import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
 import { CoreClockModule } from "@repo/core/modules/clock/clock.module";
 import { CoreCommentModule } from "@repo/core/modules/comment/comment.module";
 import { validateHostEnvironment } from "@repo/core/modules/config/config.config";
@@ -156,7 +156,7 @@ export class HostModule {
         CoreConversationUploadModule,
         CorePreferenceModule,
         CoreOpenInModule,
-        CoreClaudeCodeModule,
+        CoreAgentProviderModule,
         CorePortModule,
         CoreTrustModule,
         CoreScriptModule,

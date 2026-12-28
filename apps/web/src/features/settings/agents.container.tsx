@@ -1,13 +1,13 @@
 import { EFFORTS } from "@repo/sdk/start-choice";
 import { useQuery } from "@tanstack/react-query";
 
-import { useClaudeCode } from "~/api/claude-code.queries";
+import { useAgentLookups } from "~/api/agent.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { AgentLine } from "~/features/settings/components/agent-line";
 import { ClaudeAccounts } from "~/features/settings/components/claude-accounts";
-import { ClaudeCodeLine } from "~/features/settings/components/claude-code-line";
 import {
   AdditionLines,
   CommonTextLine,
@@ -83,16 +83,15 @@ function Additions() {
 }
 
 export function AgentsContainer() {
-  const claudeCode = useClaudeCode();
+  const agents = useAgentLookups();
   return (
     <Page>
       <PageHeader title="Agents" />
       <SettingGroup title="New sessions">
         <DefaultEffort />
-        <ClaudeCodeLine
-          claudeCode={claudeCode.lookup}
-          onCheckAgain={claudeCode.checkAgain}
-        />
+        {agents.map((agent) => (
+          <AgentLine key={agent.agent.id} {...agent} />
+        ))}
       </SettingGroup>
       <ClaudeAccounts />
       <SpaceAccounts />

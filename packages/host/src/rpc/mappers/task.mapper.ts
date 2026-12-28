@@ -88,6 +88,7 @@ function toTaskSession(session: CoreSession): Session {
     state: session.state,
     lastActiveAt: session.lastActiveAt.toISOString(),
     conversationMissing: session.conversationMissing,
+    agent: session.agent,
   };
 }
 
@@ -229,6 +230,7 @@ export function toCreateTaskCommand(input: CreateTaskInput): CreateTaskCommand {
     askToolsOf: input.askToolsOf,
     session: {
       id: input.session.id,
+      agent: input.session.agent ?? null,
       model: input.session.model,
       effort: input.session.effort,
       permissionMode: input.session.permissionMode,

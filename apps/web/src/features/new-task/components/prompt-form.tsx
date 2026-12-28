@@ -1,7 +1,7 @@
 import type { Effort } from "@repo/sdk";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { useClaudeModels } from "~/api/claude-code.queries";
+import { useAgentLaunchBlock, useAgentModels } from "~/api/agent.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { useSkills } from "~/api/skill.queries";
 import { ErrorLine } from "~/components/error-line";
@@ -40,7 +40,7 @@ import { newTaskOf } from "~/lib/new-task";
 import { NO_FLOW_NAME, PLAIN_SESSION } from "~/lib/new-task-search";
 import { notify, notifySaveRefused } from "~/lib/notify";
 import { isTooLong } from "~/lib/prompt-limit";
-import { flowNamedIn, localDraftOf } from "~/lib/skill-tokens";
+import { flowNamedIn, localDraftOf, mayStartAFlow } from "~/lib/skill-tokens";
 import { startAskOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 
@@ -72,7 +72,9 @@ export function PromptForm({
   const start = startAskOf(repo);
   const startBranch = useStartBranch(repo);
   const gone = branchGoneOf(repo, flows);
-  const models = useClaudeModels();
+  const models = useAgentModels();
+  const agentBlock = useAgentLaunchBlock();
+  const agentMissing = mayStartAFlow(prompt, flows) ? null : agentBlock;
   const chooseRepo = useChooseRepo();
   const addRepository = useConnectRepo(({ id }) => {
     chooseRepo(id);
@@ -97,6 +99,7 @@ export function PromptForm({
       tooLong ||
       repo === null ||
       gone !== null ||
+      agentMissing !== null ||
       choice?.offered !== true
     ) {
       setTried(true);
@@ -138,7 +141,9 @@ export function PromptForm({
             <Button
               size="sm"
               aria-busy={starting ? true : undefined}
-              disabled={prompt.trim() === "" || gone !== null}
+              disabled={
+                prompt.trim() === "" || gone !== null || agentMissing !== null
+              }
               onClick={launch}
             >
               Launch
@@ -203,6 +208,7 @@ export function PromptForm({
         }
         footer={
           <NewTaskNote
+            agentMissing={agentMissing}
             notOffered={choice?.offered === false}
             tooLong={tooLong}
             onCheckout={onCheckout}

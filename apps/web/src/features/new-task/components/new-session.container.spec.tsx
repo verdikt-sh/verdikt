@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/client";
 import type {
-  ClaudeModels,
+  AgentModels,
   FlowDetail,
   FlowSummary,
   MemberTaskView,
@@ -32,8 +32,9 @@ import {
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewSessionContainer } from "~/features/new-task/new-session.container";
+import { agentModelsQuery } from "~/lib/agent-queries";
+import { TASK_AGENT } from "~/lib/agents";
 import {
-  claudeModelsQuery,
   flowListQuery,
   preferencesQuery,
   repoListQuery,
@@ -78,7 +79,7 @@ vi.mock("~/lib/host", async () => {
       set: (input: unknown) => host.setPreference(input),
     },
     skill: { list: (input: unknown) => host.listSkills(input) },
-    claudeCode: {
+    agentProvider: {
       find: () => host.findClaudeCode(),
       models: () => host.listModels(),
     },
@@ -132,8 +133,8 @@ const PREFERENCES: Preferences = {
   shortcuts: {},
   currentOrganisation: null,
 };
-const MODELS: ClaudeModels = {
-  source: "aliases",
+const MODELS: AgentModels = {
+  complete: false,
   hooksOff: false,
   models: [
     {
@@ -215,6 +216,7 @@ function task({
         state: "off",
         lastActiveAt: "2026-11-16T10:00:00.000Z",
         conversationMissing: false,
+        agent: "claude",
       },
     ],
     repoName: "widget",
@@ -243,6 +245,7 @@ beforeEach(() => {
     flow: null,
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],
@@ -259,7 +262,7 @@ afterEach(() => {
 type Opening = {
   state?: Task["state"];
   preferences?: Preferences;
-  models?: ClaudeModels | null;
+  models?: AgentModels | null;
   at?: string;
   flows?: FlowSummary[] | null;
   runs?: TaskRun[];
@@ -297,7 +300,7 @@ async function openNewSession({
   });
   queryClient.setQueryData(preferencesQuery().queryKey, preferences);
   if (models !== null) {
-    queryClient.setQueryData(claudeModelsQuery().queryKey, models);
+    queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, models);
   }
   const start = { startRef: null, taskId: at === TASK_ID ? at : null };
   queryClient.setQueryData(skillListQuery(WIDGET.id, start).queryKey, SKILLS);
@@ -525,8 +528,8 @@ it.each([
   },
 );
 
-const LISTED: ClaudeModels = {
-  source: "claude-code",
+const LISTED: AgentModels = {
+  complete: true,
   hooksOff: false,
   models: [
     {
@@ -625,7 +628,7 @@ it("refuses a kept model Claude Code no longer offers: says why, and Launch and 
   fireEvent.change(prompt, { target: { value: "Add a test" } });
 
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "Claude Code no longer offers this session's model. Start a new session with another model.",
+    "The agent of this session no longer offers its model. Start a new session with another model.",
   );
   expect(
     screen.getByRole("button", { name: "Model: claude-opus-4-1" }),
@@ -739,7 +742,7 @@ it("says it needs Claude Code in place of its form when Claude Code is missing, 
 
   expect(
     await screen.findByText(
-      "Needs Claude Code, which is not installed on this device.",
+      "Needs a coding agent, and none is installed on this device.",
     ),
   ).toBeInTheDocument();
   expect(prompt).not.toBeInTheDocument();
@@ -817,6 +820,7 @@ it("asks the host about a flow before it adds it, and opens its first script ste
     flow: "checked",
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],
@@ -873,6 +877,7 @@ it.each([
     host.prepare.mockResolvedValue({
       refused: null,
       missing: [],
+      missingAgents: [],
       secrets: [],
       tools: null,
       signIns: [],
@@ -1132,6 +1137,7 @@ it("asks about launch.sh before it makes a worktree for the task of a member, an
     flow: null,
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],

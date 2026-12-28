@@ -418,6 +418,7 @@ describe("FlowRunReadService", () => {
       id: "0190a3c2-7b1e-7c00-9000-0000000000a2",
       taskId: TASK_ID,
       prompt: "/outer",
+      agent: null,
       model: "opus",
       effort: "high",
       permissionMode: "own",

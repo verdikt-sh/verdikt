@@ -35,11 +35,8 @@ import { useResumeSignIns } from "~/hooks/use-sign-in-account";
 import { useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { useUpdateCheckMenu } from "~/hooks/use-update-check-menu";
 import { agentAccountsQuery } from "~/lib/agent-accounts-query";
-import {
-  claudeCodeQuery,
-  serverQuery,
-  syncStatusQuery,
-} from "~/lib/host-queries";
+import { agentQuery, agentsQuery } from "~/lib/agent-queries";
+import { serverQuery, syncStatusQuery } from "~/lib/host-queries";
 
 export type RouterContext = { queryClient: QueryClient };
 
@@ -106,7 +103,16 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   loader: ({ context }) => {
     void context.queryClient.query(syncStatusQuery()).catch(() => null);
     void context.queryClient.query(serverQuery()).catch(() => null);
-    void context.queryClient.query(claudeCodeQuery()).catch(() => null);
+    void context.queryClient
+      .query(agentsQuery())
+      .then(({ agents }) =>
+        Promise.all(
+          agents.map(({ id }) =>
+            context.queryClient.query(agentQuery(id)).catch(() => null),
+          ),
+        ),
+      )
+      .catch(() => null);
     void context.queryClient.query(agentAccountsQuery()).catch(() => null);
   },
   component: RootLayout,

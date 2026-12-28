@@ -17,6 +17,7 @@ export interface TaskSessionResponseDto {
   state: SessionState;
   lastActiveAt: Date;
   conversationMissing: boolean;
+  agent: string;
 }
 
 export interface TaskWorktreeResponseDto {

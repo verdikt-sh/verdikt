@@ -36,6 +36,7 @@ function session(id: string, state: Session["state"]): Session {
     state,
     lastActiveAt: "2026-11-16T10:00:00.000Z",
     conversationMissing: false,
+    agent: "claude",
   };
 }
 

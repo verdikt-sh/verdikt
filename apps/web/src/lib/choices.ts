@@ -1,6 +1,6 @@
 import type {
-  ClaudeModel,
-  ClaudeModels,
+  AgentModel,
+  AgentModels,
   Effort,
   Model,
   PermissionMode,
@@ -59,9 +59,9 @@ export const FAST_MODE = {
   hint: "Faster output, billed in usage credits",
 } as const;
 
-export const NOT_OFFERED = messageOf("CLAUDE_CODE.MODEL_NOT_LISTED");
+export const NOT_OFFERED = messageOf("AGENT.MODEL_NOT_LISTED");
 
-function descriptionOf(model: ClaudeModel): string | null {
+function descriptionOf(model: AgentModel): string | null {
   if (!model.isDefault) {
     return model.description;
   }
@@ -70,7 +70,7 @@ function descriptionOf(model: ClaudeModel): string | null {
     : `${model.description} · ${DEFAULT_IN_CLAUDE_CODE}`;
 }
 
-function choiceOf(model: ClaudeModel): Choice<Model> {
+function choiceOf(model: AgentModel): Choice<Model> {
   return {
     value: model.value,
     label: model.displayName,
@@ -80,7 +80,7 @@ function choiceOf(model: ClaudeModel): Choice<Model> {
 }
 
 function offeredAmong(
-  models: readonly ClaudeModel[] | undefined,
+  models: readonly AgentModel[] | undefined,
   older: boolean,
 ): Choice<Model>[] {
   return (models ?? [])
@@ -89,32 +89,32 @@ function offeredAmong(
 }
 
 export function modelChoicesOf(
-  models: readonly ClaudeModel[] | undefined,
+  models: readonly AgentModel[] | undefined,
 ): Choice<Model>[] {
   return offeredAmong(models, false);
 }
 
 export function olderModelChoicesOf(
-  models: readonly ClaudeModel[] | undefined,
+  models: readonly AgentModel[] | undefined,
 ): Choice<Model>[] {
   return offeredAmong(models, true);
 }
 
 export function modelOf(
   value: Model,
-  models: readonly ClaudeModel[] | undefined,
-): ClaudeModel | null {
+  models: readonly AgentModel[] | undefined,
+): AgentModel | null {
   return models === undefined ? null : modelRowOf(value, models);
 }
 
-function effortLevelsOf(model: ClaudeModel | null): Effort[] {
+function effortLevelsOf(model: AgentModel | null): Effort[] {
   return EFFORTS.filter(
     (level) => model === null || model.effortLevels.includes(level),
   );
 }
 
 export function effortChoicesOf(
-  model: ClaudeModel | null,
+  model: AgentModel | null,
   kept: Effort | null,
 ): Choice<Effort>[] {
   const byDefault = kept === null ? null : effortUsedOf(kept, model);
@@ -136,7 +136,7 @@ export function withEffort<Kept extends Pick<Preferences, "effort">>(
 
 export function startChoiceOf(
   preferences: StartPreferences | undefined,
-  answer: ClaudeModels | undefined,
+  answer: AgentModels | undefined,
 ): StartChoice | null {
   return preferences === undefined
     ? null

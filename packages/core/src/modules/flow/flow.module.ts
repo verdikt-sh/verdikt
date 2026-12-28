@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { CoreAgentProviderModule } from "@repo/core/modules/agent-provider/agent-provider.module";
 import { CoreCheckpointModule } from "@repo/core/modules/checkpoint/checkpoint.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
@@ -194,6 +195,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CoreFileWatcherModule,
     CoreSkillModule,
     CoreSessionModule,
+    CoreAgentProviderModule,
     CoreOpenInModule,
     CoreTrustModule,
     CoreToolModule,

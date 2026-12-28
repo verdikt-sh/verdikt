@@ -9,6 +9,7 @@ export function toChangeFlowCommand(input: ChangeFlowInput): ChangeFlowCommand {
     request: input.request,
     session: {
       id: input.session.id,
+      agent: input.session.agent ?? null,
       model: input.session.model,
       effort: input.session.effort,
       permissionMode: input.session.permissionMode,
@@ -27,6 +28,7 @@ export function toNewFlowCommand(input: NewFlowInput): NewFlowCommand {
     request: input.request,
     session: {
       id: input.session.id,
+      agent: input.session.agent ?? null,
       model: input.session.model,
       effort: input.session.effort,
       permissionMode: input.session.permissionMode,

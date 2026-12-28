@@ -263,6 +263,7 @@ export function toolConversation(
           state: "on",
           lastActiveAt,
           conversationMissing: false,
+          agent: "claude",
         },
       ],
       repoName: "platform",

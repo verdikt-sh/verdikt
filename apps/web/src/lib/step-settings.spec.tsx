@@ -1,9 +1,10 @@
-import type { ClaudeModel, FlowDefaults } from "@repo/sdk";
+import type { AgentModel, FlowDefaults } from "@repo/sdk";
 import { expect, it } from "vitest";
 
+import { capitalized } from "~/lib/capitalized";
 import { stepSettingsOf } from "~/lib/step-settings";
 
-const OPUS: ClaudeModel = {
+const OPUS: AgentModel = {
   value: "opus",
   displayName: "Opus",
   version: "4.8",
@@ -29,6 +30,7 @@ it("shows the model of the flow on a step of the task's agent", () => {
       step: { agent: null, model: null, effort: "high" },
       defaults: DEFAULTS,
       models: [OPUS],
+      agentNameOf: capitalized,
     }),
   ).toBe("Opus · High");
 });
@@ -39,6 +41,7 @@ it("shows the other agent of a step with its own default model, never the model 
       step: { agent: "codex", model: null, effort: null },
       defaults: DEFAULTS,
       models: [OPUS],
+      agentNameOf: capitalized,
     }),
   ).toBe("Codex · Default");
 });
@@ -49,6 +52,7 @@ it("shows the model written on the step of another agent as it is written", () =
       step: { agent: "codex", model: "opus", effort: "high" },
       defaults: DEFAULTS,
       models: [OPUS],
+      agentNameOf: capitalized,
     }),
   ).toBe("Codex · opus · High");
 });

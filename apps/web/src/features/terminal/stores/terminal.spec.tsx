@@ -350,10 +350,7 @@ describe("by place", () => {
     ["TERMINAL.LIMIT_REACHED", new ORPCError("TERMINAL.LIMIT_REACHED")],
     ["SCRIPT.LAUNCH_NOT_PASSED", new ORPCError("SCRIPT.LAUNCH_NOT_PASSED")],
     ["TASK.OFF", new ORPCError("TASK.OFF")],
-    [
-      "CLAUDE_CODE.MODEL_NOT_LISTED",
-      new ORPCError("CLAUDE_CODE.MODEL_NOT_LISTED"),
-    ],
+    ["AGENT.MODEL_NOT_LISTED", new ORPCError("AGENT.MODEL_NOT_LISTED")],
     ["unexpected", new Error("boom")],
   ])(
     "opens a place's terminal again after the host refused it (%s), and keeps the refusal until then",

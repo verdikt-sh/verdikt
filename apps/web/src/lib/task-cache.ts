@@ -11,6 +11,7 @@ import type {
 import { taskTitleOf } from "@repo/sdk/task-title";
 import type { QueryClient } from "@tanstack/react-query";
 
+import { TASK_AGENT } from "~/lib/agents";
 import { orpc } from "~/lib/host";
 import { taskListQuery } from "~/lib/host-queries";
 
@@ -31,7 +32,8 @@ export type PickUp = PickUpInput & {
 export function creatingSession({
   id,
   prompt,
-}: Pick<CreateSessionInput, "id" | "prompt">): Session {
+  agent = TASK_AGENT,
+}: Pick<CreateSessionInput, "id" | "prompt" | "agent">): Session {
   return {
     id,
     title: taskTitleOf(prompt),
@@ -40,6 +42,7 @@ export function creatingSession({
     state: "on",
     lastActiveAt: new Date().toISOString(),
     conversationMissing: false,
+    agent,
   };
 }
 
@@ -102,7 +105,13 @@ export function creatingTask({
     orgId,
     pinned: false,
     pickedUp: null,
-    sessions: [creatingSession({ id: session.id, prompt: given })],
+    sessions: [
+      creatingSession({
+        id: session.id,
+        prompt: given,
+        agent: session.agent,
+      }),
+    ],
     repoName,
     branch: null,
     worktree: {

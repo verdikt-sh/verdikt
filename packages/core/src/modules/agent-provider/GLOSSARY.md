@@ -2,7 +2,7 @@
 
 Capability: hands the rest of Verdikt the coding agents it can run.
 
-Each **Agent** is one module: it writes its **Description** in its own `domain/`, and its service answers `agent()`, an `AgentProviderPort`. `agent.catalog.ts` lists the descriptions, which a domain reads without starting anything, and `agent-provider.module.ts` binds each id to its module, which does not compile until every listed agent has one. `AgentProviderService` finds an agent by its id; no other module names the module of an agent (ADR-0313).
+Each **Agent** is one module: it writes its **Description** in its own `domain/`, and its service answers `agent()`, an `AgentProviderPort`. `agent.catalog.ts` lists the descriptions, which a domain reads without starting anything, and `agent-provider.module.ts` binds each id to its module, which does not compile until every listed agent has one. `AgentProviderService` finds an agent by its id; no other module names the module of an agent (ADR-0313). `ListAgentsQuery` answers the descriptions and the capabilities without starting a program; `FindAgentQuery` looks for one agent and `ListAgentModelsQuery` reads its models, each agent asked by itself so a slow program delays only its own answer. `AgentProviderService.missing()` names the agents of a start that are not installed.
 
 ## Language
 
@@ -25,6 +25,10 @@ _Avoid_: feature flag, support level
 **Ready agent**:
 An agent whose program was found and whose options were accepted, which can be given one start.
 _Avoid_: launcher, prepared command
+
+**Missing agent**:
+An agent a start needs whose program is not on this device, or that this version of Verdikt does not have, named with the command that installs it.
+_Avoid_: unavailable agent, agent error
 
 **Agent start**:
 What a session asks of an agent for one start, in words no agent owns: the conversation to open, the prompt, the instruction, the hooks and the folders to load.

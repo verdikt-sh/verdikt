@@ -24,6 +24,7 @@ function list(task: string, session: string): TaskList {
             state: "on",
             lastActiveAt: "2026-11-16T10:00:00.000Z",
             conversationMissing: false,
+            agent: "claude",
           },
         ],
         repoName: "platform",

@@ -90,7 +90,7 @@ export class ModelListService {
     if (kept === null) {
       return {
         models: CLAUDE_MODELS.map((alias) => ({ ...alias })),
-        source: "aliases",
+        complete: false,
         hooksOff: false,
       };
     }
@@ -132,7 +132,7 @@ export class ModelListService {
     );
     return {
       models,
-      source: "claude-code",
+      complete: true,
       hooksOff: kept.listing.own?.hooksOff === true,
     };
   }

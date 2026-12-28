@@ -20,7 +20,7 @@ import { CodexStartDomainService } from "@repo/core/modules/codex/domain/service
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
-const COMMAND = "codex";
+const COMMAND = CODEX_AGENT.command;
 
 const VERSION_TIMEOUT_MS = 2000;
 
@@ -96,7 +96,9 @@ export class CodexService implements OnApplicationBootstrap {
   private async start(run: AgentUnattendedRun): Promise<AgentLaunch> {
     const command = await this.shellEnvironment.locate(COMMAND);
     if (command === null) {
-      throw new CodexMissingException("no codex on the PATH");
+      throw new CodexMissingException("no codex on the PATH", {
+        metadata: { agent: CODEX_AGENT.label },
+      });
     }
     const files = await this.port.writeSchema(
       run.runId,

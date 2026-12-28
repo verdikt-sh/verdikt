@@ -7,7 +7,7 @@ import type {
 } from "@repo/sdk";
 import { type ReactNode, useState } from "react";
 
-import { useClaudeModels } from "~/api/claude-code.queries";
+import { useAgentModels } from "~/api/agent.queries";
 import { usePrepareFlow, useTrustFlowScripts } from "~/api/flow.mutations";
 import { usePreferences } from "~/api/preference.queries";
 import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
@@ -43,7 +43,7 @@ export function useScriptQuestion(): {
   const prepare = usePrepareFlow();
   const trust = useTrustFlowScripts();
   const preferences = usePreferences().data;
-  const models = useClaudeModels().data;
+  const models = useAgentModels().data;
   const [asked, setAsked] = useState<Asked | null>(null);
   const left = useLeft();
 

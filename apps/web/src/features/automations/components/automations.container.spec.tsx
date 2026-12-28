@@ -120,10 +120,10 @@ vi.mock("~/lib/host", async () => {
       list: () => Promise.resolve({ repos: [REPO] }),
       branches: () => Promise.resolve({ branches: [], failure: null }),
     },
-    claudeCode: {
+    agentProvider: {
       models: () =>
         Promise.resolve({
-          source: "aliases",
+          complete: false,
           hooksOff: false,
           models: [
             {
@@ -266,6 +266,7 @@ const NOTHING_TO_ASK: StartCheck = {
   flow: null,
   refused: null,
   missing: [],
+  missingAgents: [],
   secrets: [],
   signIns: [],
   questions: [],

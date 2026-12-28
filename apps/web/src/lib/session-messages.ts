@@ -4,10 +4,7 @@ import type { Message } from "~/lib/page-messages";
 
 type SessionExceptionCode = Extract<
   ExceptionCode,
-  | `SESSION.${string}`
-  | `AGENT.${string}`
-  | `CLAUDE_CODE.${string}`
-  | `CODEX.${string}`
+  `SESSION.${string}` | `AGENT.${string}`
 >;
 
 export const SESSION_EXCEPTION_MESSAGES = {
@@ -15,15 +12,16 @@ export const SESSION_EXCEPTION_MESSAGES = {
     text: "This version of Verdikt does not have the agent of this session.",
     detail: "Update Verdikt, or start a new session with another agent.",
   },
-  "CLAUDE_CODE.MISSING": {
-    text: "Needs Claude Code, which is not installed on this device.",
+  "AGENT.MISSING": {
+    text: "The agent of this session is not installed on this device.",
   },
-  "CLAUDE_CODE.MODEL_NOT_LISTED": {
-    text: "Claude Code no longer offers this session's model.",
+  "AGENT.WITHOUT_SESSIONS": {
+    text: "This agent only plays the steps of a flow.",
+    detail: "Start the session with another agent.",
+  },
+  "AGENT.MODEL_NOT_LISTED": {
+    text: "The agent of this session no longer offers its model.",
     detail: "Start a new session with another model.",
-  },
-  "CODEX.MISSING": {
-    text: "Needs Codex, which is not installed on this device.",
   },
   "SESSION.OFF": {
     text: "This session is off. Its conversation is kept.",
@@ -36,7 +34,7 @@ export const SESSION_EXCEPTION_MESSAGES = {
     text: "The skill of this step has no SKILL.md to read.",
   },
   "SESSION.ALREADY_RUNNING": {
-    text: "This session's Claude Code is still running.",
+    text: "This session's agent is still running.",
   },
   "SESSION.CONVERSATION_NOT_FOUND": {
     text: "Conversation not found",

@@ -167,10 +167,6 @@ export function openInQuery() {
   });
 }
 
-export function claudeCodeQuery() {
-  return orpc.claudeCode.find.queryOptions({ staleTime: Infinity });
-}
-
 export function agentInstructionQuery() {
   return orpc.session.agentInstruction.queryOptions({ staleTime: Infinity });
 }
@@ -183,24 +179,6 @@ export function sessionScreenQuery(sessionId: string) {
   return orpc.session.lastScreen.queryOptions({
     input: { sessionId },
     refetchOnWindowFocus: false,
-  });
-}
-
-export function claudeModelsQuery() {
-  return queryOptions({
-    queryKey: orpc.claudeCode.models.queryKey(),
-    queryFn: async ({ client, queryKey }) => {
-      const kept = await orpc.claudeCode.models.call({ fresh: false });
-      void orpc.claudeCode.models.call({ fresh: true }).then(
-        (fresh) => {
-          client.setQueryData(queryKey, fresh);
-        },
-        () => null,
-      );
-      return kept;
-    },
-    staleTime: Infinity,
-    gcTime: Infinity,
   });
 }
 

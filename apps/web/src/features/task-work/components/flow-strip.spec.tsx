@@ -46,6 +46,7 @@ const NOTHING_ASKED: StartCheck = {
   flow: "ship",
   refused: null,
   missing: [],
+  missingAgents: [],
   secrets: [],
   tools: null,
   signIns: [],

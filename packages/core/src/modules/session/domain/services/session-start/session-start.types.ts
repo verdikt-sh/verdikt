@@ -35,6 +35,7 @@ export interface NewSession extends SessionChoices {
 }
 
 export interface NewSessionInput extends NewSession {
+  agent?: string | null;
   laneId?: string | null;
   taskTitled?: boolean;
 }

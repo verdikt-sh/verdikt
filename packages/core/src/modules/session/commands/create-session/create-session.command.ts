@@ -9,6 +9,7 @@ export interface CreateSessionProps {
   id: string;
   taskId: string;
   prompt: string;
+  agent: string | null;
   model: string;
   effort: SessionEffort;
   permissionMode: SessionPermissionMode;

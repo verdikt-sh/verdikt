@@ -141,7 +141,7 @@ export async function awaitedProcedures(page: Page): Promise<string[]> {
 }
 
 const ANSWERS_AT_LOAD: Readonly<Record<string, number>> = {
-  "claudeCode.models": 2,
+  "agentProvider.models": 2,
 };
 
 export async function answeredAtLoad(

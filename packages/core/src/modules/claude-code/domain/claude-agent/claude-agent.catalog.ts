@@ -5,6 +5,7 @@ export const CLAUDE_AGENT = {
   label: "Claude Code",
   shortLabel: "Claude",
   icon: "M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M7.5 4.2l9 15.6M16.5 4.2l-9 15.6",
+  command: "claude",
   installCommand: "curl -fsSL https://claude.ai/install.sh | bash",
   permissionModes: [
     {

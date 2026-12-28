@@ -1,8 +1,8 @@
 import { agentAccountContract } from "./agent-account.contract.js";
+import { agentProviderContract } from "./agent-provider.contract.js";
 import { archiveContract } from "./archive.contract.js";
 import { automationContract } from "./automation.contract.js";
 import { checkpointContract } from "./checkpoint.contract.js";
-import { claudeCodeContract } from "./claude-code.contract.js";
 import { commentContract } from "./comment.contract.js";
 import { documentContract } from "./document.contract.js";
 import { exportContract } from "./export.contract.js";
@@ -40,7 +40,7 @@ export const hostContract = {
   sync: syncContract,
   preference: preferenceContract,
   openIn: openInContract,
-  claudeCode: claudeCodeContract,
+  agentProvider: agentProviderContract,
   server: serverContract,
   script: scriptContract,
   document: documentContract,
@@ -316,16 +316,27 @@ export {
 } from "./open-in.contract.js";
 
 export {
-  claudeCodeContract,
-  claudeCodeInstallationSchema,
-  claudeCodeSchema,
-  claudeModelSchema,
-  claudeModelsSchema,
-  type ClaudeCode,
-  type ClaudeCodeInstallation,
-  type ClaudeModel,
-  type ClaudeModels,
-} from "./claude-code.contract.js";
+  agentListSchema,
+  agentModelsInputSchema,
+  agentModelsSchema,
+  agentProviderContract,
+  agentSchema,
+  findAgentInputSchema,
+  foundAgentSchema,
+  type Agent,
+  agentCapabilitySchema,
+  agentInstallationSchema,
+  agentModelSchema,
+  agentPermissionModeSchema,
+  type AgentCapability,
+  type AgentInstallation,
+  type AgentList,
+  type AgentModel,
+  type AgentModels,
+  type AgentModelsInput,
+  type FindAgentInput,
+  type FoundAgent,
+} from "./agent-provider.contract.js";
 
 export {
   acceptAccessLinkInputSchema,

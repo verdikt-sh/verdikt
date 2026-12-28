@@ -9,12 +9,12 @@ import { Link } from "@tanstack/react-router";
 import { Lock, SquareTerminal } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 
+import { useAgentNames } from "~/api/agent.queries";
 import { OutputChips } from "~/components/app-shell/output-chips";
 import { RunGlyph } from "~/components/run-glyph";
 import { Badge } from "~/components/ui/badge";
 import { VariantDot } from "~/components/variant-dot";
 import { formatAge } from "~/lib/age";
-import { agentLabel } from "~/lib/agent";
 import { cn } from "~/lib/cn";
 import { formatCount } from "~/lib/format";
 import { messageText } from "~/lib/message-text";
@@ -264,6 +264,7 @@ function StepRow({
   now: Date;
   subOf: (seq: number) => SubFlowRun | null;
 }) {
+  const agentNameOf = useAgentNames();
   const subs = line.stepRuns.map(({ seq }) => subOf(seq));
   const flowName = subs.find((sub) => sub !== null)?.flowName ?? null;
   return (
@@ -288,7 +289,7 @@ function StepRow({
           </span>
         </span>
         {step !== undefined && step.agent !== null && (
-          <Badge variant="tag">{agentLabel(step.agent)}</Badge>
+          <Badge variant="tag">{agentNameOf(step.agent)}</Badge>
         )}
         {flowName !== null && (
           <Badge variant="tag">

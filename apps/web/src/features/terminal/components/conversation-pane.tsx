@@ -2,7 +2,7 @@ import type { Session, Task } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useEffect } from "react";
 
-import { useAgentLaunchBlock } from "~/api/claude-code.queries";
+import { useAgentLaunchBlock } from "~/api/agent.queries";
 import { useTurnSession } from "~/api/session.mutations";
 import { useTaskList } from "~/api/task.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -38,7 +38,7 @@ function answerOf(facts: {
 
 function Conversation({ task, session }: { task: Task; session: Session }) {
   const turn = useTurnSession();
-  const blocked = useAgentLaunchBlock();
+  const blocked = useAgentLaunchBlock(session.agent);
   const failed = useSessionsFailed([session]);
   const off = session.state === "off";
   const resume = (): void => {

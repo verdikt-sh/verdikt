@@ -57,6 +57,7 @@ it("copies into the commands only the fields core declares", () => {
   const create: CreateSessionInput = {
     id: "0190a3c2-7b1e-7c00-9000-000000000001",
     taskId: "0190a3c2-7b1e-7c00-8000-000000000001",
+    agent: "codex",
     prompt: "Write the tests",
     from: "local",
     withoutTools: ["videos/fetch"],
@@ -95,6 +96,7 @@ it("copies into the commands only the fields core declares", () => {
   expect(toAddSessionCommand(create).props).toStrictEqual({
     id: "0190a3c2-7b1e-7c00-9000-000000000001",
     taskId: "0190a3c2-7b1e-7c00-8000-000000000001",
+    agent: "codex",
     prompt: "Write the tests",
     from: "local",
     withoutTools: ["videos/fetch"],
@@ -141,6 +143,7 @@ it("answers a session with when it was last active, as an ISO date", () => {
       state: "on",
       lastActiveAt: new Date("2026-11-16T10:00:00.000Z"),
       conversationMissing: true,
+      agent: "codex",
     }),
   ).toEqual({
     id: "0190a3c2-7b1e-7c00-9000-000000000001",
@@ -150,6 +153,7 @@ it("answers a session with when it was last active, as an ISO date", () => {
     state: "on",
     lastActiveAt: "2026-11-16T10:00:00.000Z",
     conversationMissing: true,
+    agent: "codex",
   });
   expect(toSessionDone()).toBeNull();
 });

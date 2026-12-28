@@ -1,4 +1,4 @@
-import type { ClaudeModel, ClaudeModels, Preferences } from "@repo/sdk";
+import type { AgentModel, AgentModels, Preferences } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -14,8 +14,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
+import { agentModelsQuery } from "~/lib/agent-queries";
+import { TASK_AGENT } from "~/lib/agents";
 import {
-  claudeModelsQuery,
   flowListQuery,
   preferencesQuery,
   repoListQuery,
@@ -42,6 +43,7 @@ vi.mock("~/lib/host", async () => {
           flow: null,
           refused: null,
           missing: [],
+          missingAgents: [],
           secrets: [],
           tools: null,
           signIns: [],
@@ -49,7 +51,7 @@ vi.mock("~/lib/host", async () => {
           questions: [],
         }),
     },
-    claudeCode: { find: () => host.pending(), models: () => host.pending() },
+    agentProvider: { find: () => host.pending(), models: () => host.pending() },
   };
   return fakeHost(client as never);
 });
@@ -83,7 +85,7 @@ const PREFERENCES: Preferences = {
   shortcuts: {},
   currentOrganisation: null,
 };
-const OPUS: ClaudeModel = {
+const OPUS: AgentModel = {
   value: "opus",
   displayName: "Opus",
   description: null,
@@ -108,7 +110,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function openNewTask(models: ClaudeModels): Promise<void> {
+async function openNewTask(models: AgentModels): Promise<void> {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -118,7 +120,7 @@ async function openNewTask(models: ClaudeModels): Promise<void> {
     skills: [],
     outranked: [],
   });
-  queryClient.setQueryData(claudeModelsQuery().queryKey, models);
+  queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, models);
   queryClient.setQueryData(flowListQuery(REPO.id).queryKey, { flows: [] });
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [],
@@ -179,10 +181,10 @@ function pressConfirm(): void {
 }
 
 it("refuses a kept model Claude Code no longer offers: says why, and Launch and ⌘↵ create nothing", async () => {
-  await openNewTask({ models: [OPUS], source: "claude-code", hooksOff: false });
+  await openNewTask({ models: [OPUS], complete: true, hooksOff: false });
 
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "Claude Code no longer offers this session's model. Start a new session with another model.",
+    "The agent of this session no longer offers its model. Start a new session with another model.",
   );
   expect(
     screen.getByRole("button", { name: "Model: claude-opus-4-1" }),
@@ -195,7 +197,7 @@ it("refuses a kept model Claude Code no longer offers: says why, and Launch and 
 });
 
 it("launches a kept full id while Claude Code gave no list", async () => {
-  await openNewTask({ models: [OPUS], source: "aliases", hooksOff: false });
+  await openNewTask({ models: [OPUS], complete: false, hooksOff: false });
 
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   pressConfirm();

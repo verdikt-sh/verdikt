@@ -48,7 +48,7 @@ describe("ModelListService.merged", () => {
   it("answers the four aliases alone while Claude Code gave no list", () => {
     const answer = merged(null);
 
-    expect(answer.source).toBe("aliases");
+    expect(answer.complete).toBe(false);
     expect(answer.models).toEqual([
       {
         value: "fable",
@@ -102,7 +102,7 @@ describe("ModelListService.merged", () => {
   });
 
   it("keeps Verdikt's name for an alias Claude Code lists, with the version it points to, its effort levels and fast mode", () => {
-    const { models, source } = merged(
+    const { models, complete } = merged(
       kept([
         listed("sonnet", {
           displayName: "Sonnet 5.5",
@@ -114,7 +114,7 @@ describe("ModelListService.merged", () => {
       ]),
     );
 
-    expect(source).toBe("claude-code");
+    expect(complete).toBe(true);
     expect(row(models, "sonnet")).toEqual({
       value: "sonnet",
       displayName: "Sonnet",
@@ -286,7 +286,7 @@ describe("ModelListService.merged", () => {
     ).toEqual(["opus"]);
     expect(row(models, "opus")?.resolvedModel).toBe("claude-opus-5-5");
     const service = new ModelListService();
-    const list = { models, source: "claude-code" as const, hooksOff: false };
+    const list = { models, complete: true, hooksOff: false };
     expect(service.rowOf("claude-opus-5-5", list)?.value).toBe("opus");
     expect(service.isOffered("claude-opus-5-5", list)).toBe(true);
     expect(

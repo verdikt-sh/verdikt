@@ -1,15 +1,11 @@
-import { CqrsModule, QueryBus } from "@nestjs/cqrs";
+import { QueryBus } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
-import { CLAUDE_CODE_PORT } from "@repo/core/modules/claude-code/adapters/claude-code/claude-code.port";
+import { ListAgentModelsQuery } from "@repo/core/modules/agent-provider/queries/list-agent-models/list-agent-models.query";
 import {
   FAKE_CLAUDE_CODE,
   FakeClaudeCodeAdapter,
-} from "@repo/core/modules/claude-code/adapters/claude-code/fake-claude-code.adapter";
-import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
-import { ListClaudeModelsQuery } from "@repo/core/modules/claude-code/queries/list-claude-models/list-claude-models.query";
-import { CoreShellEnvironmentModule } from "@repo/core/modules/shell-environment/shell-environment.module";
-import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
-import { InMemoryDatabaseDialectAdapter } from "@repo/core/test-utils/fake-adapters";
+  bootAgentProviders,
+} from "@repo/core/test-utils/agent-provider-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const EVERY_EFFORT = ["low", "medium", "high", "xhigh", "max"];
@@ -30,38 +26,11 @@ const LISTING = {
   ],
 } as const;
 
-async function bootWith(port: FakeClaudeCodeAdapter): Promise<TestingModule> {
-  const { module } = await createCoreTestingModule({
-    dialect: new InMemoryDatabaseDialectAdapter(),
-    env: { VERDIKT_HOST_ADAPTERS: "fake" },
-    imports: [
-      CqrsModule.forRoot(),
-      CoreShellEnvironmentModule,
-      CoreClaudeCodeModule,
-    ],
-    overrides: [{ provide: CLAUDE_CODE_PORT, useValue: port }],
-  });
-  await module.init();
-  return module;
-}
-
-describe("ListClaudeModelsQueryHandler", () => {
+describe("ListAgentModelsQueryHandler", () => {
   let module: TestingModule;
 
   beforeEach(async () => {
-    ({ module } = await createCoreTestingModule({
-      dialect: new InMemoryDatabaseDialectAdapter(),
-      env: { VERDIKT_HOST_ADAPTERS: "fake" },
-      imports: [
-        CqrsModule.forRoot(),
-        CoreShellEnvironmentModule,
-        CoreClaudeCodeModule,
-      ],
-      overrides: [
-        { provide: CLAUDE_CODE_PORT, useValue: new FakeClaudeCodeAdapter([]) },
-      ],
-    }));
-    await module.init();
+    module = await bootAgentProviders(new FakeClaudeCodeAdapter([]));
   });
 
   afterEach(async () => {
@@ -70,9 +39,11 @@ describe("ListClaudeModelsQueryHandler", () => {
 
   it("answers the four aliases, their effort levels and fast mode on Opus alone, without looking for claude", async () => {
     await expect(
-      module.get(QueryBus).execute(new ListClaudeModelsQuery({ fresh: false })),
+      module
+        .get(QueryBus)
+        .execute(new ListAgentModelsQuery({ agent: "claude", fresh: false })),
     ).resolves.toEqual({
-      source: "aliases",
+      complete: false,
       hooksOff: false,
       models: [
         {
@@ -127,32 +98,44 @@ describe("ListClaudeModelsQueryHandler", () => {
     });
   });
 
+  it("answers no models for an agent that lists none", async () => {
+    await expect(
+      module
+        .get(QueryBus)
+        .execute(new ListAgentModelsQuery({ agent: "codex", fresh: true })),
+    ).resolves.toEqual({ models: [], complete: false, hooksOff: false });
+  });
+
   it("hands out a list a caller cannot change for the next one", async () => {
     const bus = module.get(QueryBus);
     const first = await bus.execute(
-      new ListClaudeModelsQuery({ fresh: false }),
+      new ListAgentModelsQuery({ agent: "claude", fresh: false }),
     );
     first.models[0]?.effortLevels.pop();
 
     const second = await bus.execute(
-      new ListClaudeModelsQuery({ fresh: false }),
+      new ListAgentModelsQuery({ agent: "claude", fresh: false }),
     );
 
     expect(second.models[0]?.effortLevels).toEqual(EVERY_EFFORT);
   });
 });
 
-describe("ListClaudeModelsQueryHandler, asked for a fresh list", () => {
+describe("ListAgentModelsQueryHandler, asked for a fresh list", () => {
   it("waits for the probe and answers what Claude Code lists, merged with the aliases", async () => {
     const port = new FakeClaudeCodeAdapter([FAKE_CLAUDE_CODE], LISTING);
-    const module = await bootWith(port);
+    const module = await bootAgentProviders(port);
     const bus = module.get(QueryBus);
 
-    const fresh = await bus.execute(new ListClaudeModelsQuery({ fresh: true }));
-    const kept = await bus.execute(new ListClaudeModelsQuery({ fresh: false }));
+    const fresh = await bus.execute(
+      new ListAgentModelsQuery({ agent: "claude", fresh: true }),
+    );
+    const kept = await bus.execute(
+      new ListAgentModelsQuery({ agent: "claude", fresh: false }),
+    );
 
     expect(port.probed).toEqual([FAKE_CLAUDE_CODE.path]);
-    expect(fresh.source).toBe("claude-code");
+    expect(fresh.complete).toBe(true);
     expect(fresh.models.map((model) => model.value)).toEqual([
       "fable",
       "opus",
@@ -180,15 +163,15 @@ describe("ListClaudeModelsQueryHandler, asked for a fresh list", () => {
   });
 
   it("answers the four aliases when Claude Code is too old to list its models", async () => {
-    const module = await bootWith(
+    const module = await bootAgentProviders(
       new FakeClaudeCodeAdapter([FAKE_CLAUDE_CODE], "unsupported"),
     );
 
     const fresh = await module
       .get(QueryBus)
-      .execute(new ListClaudeModelsQuery({ fresh: true }));
+      .execute(new ListAgentModelsQuery({ agent: "claude", fresh: true }));
 
-    expect(fresh.source).toBe("aliases");
+    expect(fresh.complete).toBe(false);
     expect(fresh.models).toHaveLength(4);
     await module.close();
   });

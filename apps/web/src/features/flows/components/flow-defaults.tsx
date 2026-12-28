@@ -1,5 +1,5 @@
 import type {
-  ClaudeModel,
+  AgentModel,
   FlowDefaults as Defaults,
   FlowPermission,
 } from "@repo/sdk";
@@ -17,14 +17,14 @@ const FLOW_PERMISSION_CHOICES: readonly Choice<FlowPermission>[] =
 
 type FlowDefaultsProps = {
   defaults: Defaults;
-  models: readonly ClaudeModel[] | undefined;
+  models: readonly AgentModel[] | undefined;
 };
 
 const DEFAULT_PERMISSIONS = "Default permissions";
 
 function summaryOf(
   defaults: Defaults,
-  models: readonly ClaudeModel[] | undefined,
+  models: readonly AgentModel[] | undefined,
 ): string {
   const permission =
     defaults.permissions === null || defaults.permissions === "default"

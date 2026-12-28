@@ -196,7 +196,7 @@ describe("SessionAgentService", () => {
     fakeShellOf(bed.module).runnables.delete(FAKE_CODEX);
 
     await expect(started("codex")).rejects.toMatchObject({
-      code: "CODEX.MISSING",
+      code: "AGENT.MISSING",
     });
   });
 

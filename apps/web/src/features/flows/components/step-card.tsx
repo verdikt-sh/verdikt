@@ -1,6 +1,7 @@
-import type { ClaudeModel, FlowDefaults, FlowStep } from "@repo/sdk";
+import type { AgentModel, FlowDefaults, FlowStep } from "@repo/sdk";
 import { Sparkles } from "lucide-react";
 
+import { useAgentNames } from "~/api/agent.queries";
 import { LongText } from "~/components/long-text";
 import { Badge } from "~/components/ui/badge";
 import { Card } from "~/components/ui/card";
@@ -19,7 +20,7 @@ type StepCardProps = {
   index: number;
   step: FlowStep;
   defaults: FlowDefaults;
-  models: readonly ClaudeModel[] | undefined;
+  models: readonly AgentModel[] | undefined;
 };
 
 function noteOf({ description, kind, skill }: FlowStep): string {
@@ -35,6 +36,7 @@ export function StepCard({
   defaults,
   models,
 }: StepCardProps) {
+  const agentNameOf = useAgentNames();
   return (
     <Card size="snippet">
       <div className="grid h-10 grid-cols-[1.25rem_minmax(0,12rem)_minmax(0,1fr)_auto] items-center gap-2 pr-1 pl-3 text-item">
@@ -51,7 +53,7 @@ export function StepCard({
           {step.kind === "skill" && (
             <>
               <Sparkles aria-hidden="true" className="size-3.5" />
-              {stepSettingsOf({ step, defaults, models })}
+              {stepSettingsOf({ step, defaults, models, agentNameOf })}
             </>
           )}
           {step.confirm && <Badge variant="caution">Asks first</Badge>}

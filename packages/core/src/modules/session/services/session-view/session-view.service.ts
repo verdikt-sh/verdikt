@@ -28,6 +28,7 @@ export interface SessionView {
   state: SessionState;
   lastActiveAt: Date;
   conversationMissing: boolean;
+  agent: string;
 }
 
 @Injectable()
@@ -102,6 +103,7 @@ export class SessionViewService {
       state: session.state,
       lastActiveAt: session.lastActiveAt,
       conversationMissing: this.conversations.isMissing(session.id),
+      agent: session.agent,
     };
   }
 }

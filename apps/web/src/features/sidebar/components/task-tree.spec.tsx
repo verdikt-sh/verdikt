@@ -10,6 +10,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import type { SessionRename } from "~/api/session-title.mutations";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { TaskTree } from "~/features/sidebar/components/task-tree";
@@ -17,6 +18,7 @@ import { withPhaseRows } from "~/features/sidebar/lib/phase-rows";
 import { sessionRowKey, taskRowKey } from "~/features/sidebar/lib/row-keys";
 import { toTreeRows } from "~/features/sidebar/lib/tree-rows";
 import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
+import { agentsQuery } from "~/lib/agent-queries";
 import { orpc } from "~/lib/host";
 
 vi.mock("~/lib/host", async () => {
@@ -104,6 +106,7 @@ const TASKS = [
         state: "on",
         lastActiveAt: "2026-11-16T10:00:00.000Z",
         conversationMissing: false,
+        agent: "claude",
       },
     ],
   ),
@@ -232,6 +235,7 @@ async function renderTree(
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   const queryClient = new QueryClient();
+  queryClient.setQueryData(agentsQuery().queryKey, { agents: AGENTS });
   const { unmount } = render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

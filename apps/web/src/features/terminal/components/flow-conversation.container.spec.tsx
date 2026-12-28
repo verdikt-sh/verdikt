@@ -29,7 +29,7 @@ vi.mock("~/lib/host", async () => {
   return fakeHost({
     task: { list: () => host.tasks() },
     session: { turn: (input) => host.turn(input) },
-    claudeCode: {
+    agentProvider: {
       find: () =>
         Promise.resolve({
           installation: { path: "/usr/local/bin/claude", version: "2.1.0" },
@@ -65,6 +65,7 @@ function listWith(session: Partial<Session>): TaskList {
               state: "on",
               lastActiveAt: "2026-12-01T10:00:00.000Z",
               conversationMissing: false,
+              agent: "claude",
               ...session,
             },
           ],

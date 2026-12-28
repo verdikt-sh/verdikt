@@ -138,6 +138,17 @@ export const withoutToolsSchema = z.array(toolNameSchema).default([]);
 
 export const askToolsOfSchema = z.array(z.string().min(1)).default([]);
 
+export const startQuestionSchema = z.strictObject({
+  role: z.enum(["launch", "flow"]),
+  level: flowLevelSchema,
+  root: z.string(),
+  script: z.string(),
+  reason: z.enum(["new", "changed"]),
+  fingerprint: z.string(),
+  content: z.string(),
+  diff: scriptDiffSchema.nullable(),
+});
+
 export const startFlowTrustSchema = z.strictObject({
   flow: z.string(),
   level: flowLevelSchema,

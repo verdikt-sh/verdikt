@@ -4,9 +4,9 @@ import { TriangleAlert } from "lucide-react";
 import { Card } from "~/components/ui/card";
 import { MESSAGES } from "~/lib/messages";
 
-const { text, detail, action } = MESSAGES["CLAUDE_CODE.NOT_FOUND"];
+const { text, detail, action } = MESSAGES["AGENTS.NOT_FOUND"];
 
-export function ClaudeCodeMissingNotice() {
+export function NoAgentNotice() {
   return (
     <Card tone="warning" size="list" className="mx-2 mt-auto mb-2 shrink-0">
       <div className="flex items-start gap-2 px-2.5 py-2">

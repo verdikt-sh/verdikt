@@ -1,8 +1,8 @@
-import type { ClaudeModel, FlowDetail } from "@repo/sdk";
+import type { AgentModel, FlowDetail } from "@repo/sdk";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Fragment, type ReactNode, useState } from "react";
 
-import { useClaudeModels } from "~/api/claude-code.queries";
+import { useAgentModels } from "~/api/agent.queries";
 import { useFlow } from "~/api/flow.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { PageSection } from "~/components/app-shell/page";
@@ -27,7 +27,7 @@ import { MESSAGES } from "~/lib/messages";
 
 type FlowStepsProps = {
   flow: FlowDetail;
-  models: readonly ClaudeModel[] | undefined;
+  models: readonly AgentModel[] | undefined;
   readOnly: boolean;
 };
 
@@ -91,7 +91,7 @@ function FlowReader({
   readOnly: boolean;
   automations: ReactNode;
 }) {
-  const models = useClaudeModels().data?.models;
+  const models = useAgentModels().data?.models;
   const localProblem = flow.localChanges?.problemDetail ?? null;
   const problem = localProblem ?? flow.problemDetail;
   const problemStepCount =

@@ -74,24 +74,27 @@ afterEach(async () => {
   await app.close();
 });
 
-describe("claudeCode.models over the host router", () => {
+describe("agentProvider.models over the host router", () => {
   it("answers the last list known when asked with no input, the four aliases at first", async () => {
-    const answer = await client.claudeCode.models();
+    const answer = await client.agentProvider.models({ agent: "claude" });
 
-    expect(answer.source).toBe("aliases");
+    expect(answer.complete).toBe(false);
     expect(answer.models.map((model) => model.value)).toEqual(ALIASES);
   });
 
   it("answers the same when asked for the kept list", async () => {
-    await expect(client.claudeCode.models({ fresh: false })).resolves.toEqual(
-      await client.claudeCode.models(),
-    );
+    await expect(
+      client.agentProvider.models({ agent: "claude", fresh: false }),
+    ).resolves.toEqual(await client.agentProvider.models({ agent: "claude" }));
   });
 
   it("waits for a fresh read, and keeps the aliases when Claude Code lists no models", async () => {
-    const answer = await client.claudeCode.models({ fresh: true });
+    const answer = await client.agentProvider.models({
+      agent: "claude",
+      fresh: true,
+    });
 
-    expect(answer.source).toBe("aliases");
+    expect(answer.complete).toBe(false);
     expect(answer.models.map((model) => model.value)).toEqual(ALIASES);
     expect(answer.models.some((model) => model.isDefault)).toBe(false);
   });

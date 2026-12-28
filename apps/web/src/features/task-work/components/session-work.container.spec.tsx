@@ -79,7 +79,7 @@ vi.mock("~/lib/host", async () => {
       turn: (input: unknown) => host.turnSession(input),
       restore: () => new Promise(() => undefined),
     },
-    claudeCode: { find: () => host.find(), models: () => host.models() },
+    agentProvider: { find: () => host.find(), models: () => host.models() },
     openIn: {
       list: () =>
         Promise.resolve({
@@ -185,6 +185,7 @@ function session(state: Session["state"] = "on"): Session {
     state,
     lastActiveAt: "2026-11-16T10:00:00.000Z",
     conversationMissing: false,
+    agent: "claude",
   };
 }
 
@@ -240,7 +241,7 @@ beforeEach(() => {
   });
   host.models.mockResolvedValue({
     models: [],
-    source: "claude-code",
+    complete: true,
     hooksOff: false,
   });
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
@@ -332,7 +333,7 @@ function openSessionRoute(list: TaskList | null, sessionId = SESSION_ID) {
 it("marks in the header a session whose Claude Code has its hooks off, and says in full on focus why it has no status and what brings it back", async () => {
   host.models.mockResolvedValue({
     models: [],
-    source: "claude-code",
+    complete: true,
     hooksOff: true,
   });
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
@@ -367,7 +368,7 @@ it("says nothing about the status while the hooks are on", async () => {
 it("keeps quiet about hooks for a session that is off", async () => {
   host.models.mockResolvedValue({
     models: [],
-    source: "claude-code",
+    complete: true,
     hooksOff: true,
   });
   openSession({
@@ -754,7 +755,7 @@ it("bars a session the host refused to resume with the cause, Retry and Start ne
   fireEvent.click(await resumeButton());
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "This session's Claude Code is still running.",
+    "This session's agent is still running.",
   );
   expect(screen.getByText("The session terminal")).toBeInTheDocument();
   expect(

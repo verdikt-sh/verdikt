@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
-import { useAgentLaunchBlock } from "~/api/claude-code.queries";
+import { useAnyAgentLaunchBlock } from "~/api/agent.queries";
 import { useUnreadCommentsByPath } from "~/api/comment.queries";
 import { useNotShared } from "~/api/document-sharing.queries";
 import { useDocumentList } from "~/api/document.queries";
@@ -125,7 +125,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   });
   const startedBy = useTaskAutomation(taskId);
   const turnTask = useTurnTaskWithNotice();
-  const agentLaunchBlock = useAgentLaunchBlock();
+  const agentLaunchBlock = useAnyAgentLaunchBlock();
   const archiveRequest = useArchiveRequestActions();
   const moves = useTaskMoves();
   const [renaming, setRenaming] = useState(renameAsked);

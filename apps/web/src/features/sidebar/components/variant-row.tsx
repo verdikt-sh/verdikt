@@ -7,8 +7,8 @@ import {
   useRowAttention,
 } from "~/features/sidebar/components/attention-marks";
 import { LaneEnd } from "~/features/sidebar/components/lane-end";
-import { RowAgent } from "~/features/sidebar/components/row-agent";
-import { namedWithAgent, type TreeRow } from "~/features/sidebar/lib/tree-rows";
+import { RowAgent, useRowName } from "~/features/sidebar/components/row-agent";
+import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { cn } from "~/lib/cn";
 
 type VariantsRowProps = {
@@ -95,7 +95,7 @@ function VariantLabel({ row }: { row: VariantRowProps["row"] }) {
 }
 
 export function VariantRow({ row, selected }: VariantRowProps) {
-  const name = namedWithAgent(row);
+  const name = useRowName(row);
   const attention = useRowAttention(row.attention);
   return (
     <div

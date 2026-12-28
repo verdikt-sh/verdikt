@@ -1,4 +1,4 @@
-import type { ClaudeModel, ClaudeModels } from "@repo/sdk";
+import type { AgentModel, AgentModels } from "@repo/sdk";
 import { effortSchema, permissionModeSchema } from "@repo/sdk/preference";
 import { describe, expect, it } from "vitest";
 
@@ -12,7 +12,7 @@ import {
   withEffort,
 } from "~/lib/choices";
 
-function model(value: string, more: Partial<ClaudeModel> = {}): ClaudeModel {
+function model(value: string, more: Partial<AgentModel> = {}): AgentModel {
   return {
     value,
     displayName: value.toUpperCase(),
@@ -120,19 +120,19 @@ const SONNET = model("claude-sonnet-4-6", {
   displayName: "Sonnet 4.6",
   effortLevels: ["medium", "high"],
 });
-const LISTED: ClaudeModels = {
+const LISTED: AgentModels = {
   models: [
     { ...OPUS, effortLevels: ["low", "medium", "high"] },
     HAIKU,
     SONNET,
     model("claude-haiku-4-5", { disabled: true }),
   ],
-  source: "claude-code",
+  complete: true,
   hooksOff: false,
 };
-const ALIASES: ClaudeModels = {
+const ALIASES: AgentModels = {
   models: [OPUS, HAIKU],
-  source: "aliases",
+  complete: false,
   hooksOff: false,
 };
 

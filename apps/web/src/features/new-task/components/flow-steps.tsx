@@ -2,7 +2,7 @@ import type { FlowDetail, FlowStep } from "@repo/sdk";
 import { ChevronRight, X } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 
-import { useClaudeModels } from "~/api/claude-code.queries";
+import { useAgentModels, useAgentNames } from "~/api/agent.queries";
 import { FlowGraphFrame } from "~/components/flow-graph-frame";
 import { LongText } from "~/components/long-text";
 import { PlacedBox } from "~/components/placed-box";
@@ -74,7 +74,8 @@ function givenOf({ with: values, arguments: list }: FlowStep): string | null {
 }
 
 function StepDetail({ step, defaults, id }: StepProps & { id: string }) {
-  const models = useClaudeModels();
+  const models = useAgentModels();
+  const agentNameOf = useAgentNames();
   const session = runsInSession(step);
   const does = doesOf(step);
   const routes = routesOf(step);
@@ -106,7 +107,12 @@ function StepDetail({ step, defaults, id }: StepProps & { id: string }) {
       )}
       {session && (
         <Detail label="Model">
-          {stepSettingsOf({ step, defaults, models: models.data?.models })}
+          {stepSettingsOf({
+            step,
+            defaults,
+            models: models.data?.models,
+            agentNameOf,
+          })}
         </Detail>
       )}
       <Detail label="Then">

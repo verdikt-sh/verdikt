@@ -4,6 +4,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import { useCreateTask } from "~/api/task.mutations";
 import { useTaskList, useTaskListRereadWhile } from "~/api/task.queries";
 import { taskListQuery } from "~/lib/host-queries";
@@ -18,7 +19,10 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
-    claudeCode: { models: () => new Promise(() => undefined) },
+    agentProvider: {
+      list: () => Promise.resolve({ agents: AGENTS }),
+      models: () => new Promise(() => undefined),
+    },
     tool: { groups: () => new Promise(() => undefined) },
     flow: { groups: () => new Promise(() => undefined) },
     preference: { get: () => new Promise(() => undefined) },

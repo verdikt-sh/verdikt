@@ -3,8 +3,8 @@ import { automationStampOf } from "@repo/sdk/automation-title";
 import { Link, useSearch } from "@tanstack/react-router";
 import { Fragment } from "react";
 
+import { useAnyAgentLaunchBlock } from "~/api/agent.queries";
 import { useRunOfTask } from "~/api/automation.queries";
-import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useSessionsBeingRestored } from "~/api/session.mutations";
 import { useTasksBeingRestored } from "~/api/task.mutations";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
@@ -98,7 +98,7 @@ function targetOf(
 function ItemRestore({ item }: { item: ArchivedItem }) {
   const restore = useRestore();
   const restoreConversation = useRestoreArchivedConversation();
-  const blockReason = useAgentLaunchBlock();
+  const blockReason = useAnyAgentLaunchBlock();
   const underWay = [...useTasksBeingRestored(), ...useSessionsBeingRestored()];
   const kind: RestoredKind = item.kind;
   return (

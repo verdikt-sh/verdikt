@@ -1,6 +1,6 @@
 import type {
   AddedRepo,
-  ClaudeModels,
+  AgentModels,
   FlowDeletionRead,
   FlowDetail,
   FlowEntry,
@@ -65,7 +65,7 @@ vi.mock("~/lib/host", async () => {
       disconnect: (input) => host.disconnect(input),
     },
     tool: { groups: () => Promise.resolve(TOOLS) },
-    claudeCode: { models: () => Promise.resolve(MODELS) },
+    agentProvider: { models: () => Promise.resolve(MODELS) },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
   });
 });
@@ -87,8 +87,8 @@ const TOOLS = toolGroups({
   ],
 });
 
-const MODELS: ClaudeModels = {
-  source: "aliases",
+const MODELS: AgentModels = {
+  complete: false,
   hooksOff: false,
   models: [
     {

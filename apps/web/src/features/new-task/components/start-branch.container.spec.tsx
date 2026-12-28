@@ -22,11 +22,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
-import {
-  claudeModelsQuery,
-  flowGroupsQuery,
-  preferencesQuery,
-} from "~/lib/host-queries";
+import { agentModelsQuery } from "~/lib/agent-queries";
+import { TASK_AGENT } from "~/lib/agents";
+import { flowGroupsQuery, preferencesQuery } from "~/lib/host-queries";
 import { NO_FLOW, validateNewTaskSearch } from "~/lib/new-task-search";
 
 type Asked = { repoId: string; startRef: string | null };
@@ -57,7 +55,7 @@ vi.mock("~/lib/host", async () => {
     },
     preference: { get: host.pending, set: host.pending },
     skill: { list: host.skills },
-    claudeCode: { find: host.pending, models: host.pending },
+    agentProvider: { find: host.pending, models: host.pending },
     script: {
       trusted: () =>
         Promise.resolve({
@@ -192,6 +190,7 @@ beforeEach(() => {
   host.prepare.mockReset().mockResolvedValue({
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],
@@ -222,8 +221,8 @@ function openNewTask(at = "/new-task", { baseRefMissing = false } = {}) {
     fastMode: false,
     currentOrganisation: null,
   } as never);
-  queryClient.setQueryData(claudeModelsQuery().queryKey, {
-    source: "claude-code",
+  queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, {
+    complete: true,
     hooksOff: false,
     models: [
       {

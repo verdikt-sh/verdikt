@@ -5,8 +5,9 @@ import { useEffect } from "react";
 
 import {
   useAgentLaunchBlock,
-  useClaudeModels,
-} from "~/api/claude-code.queries";
+  useAnyAgentLaunchBlock,
+  useAgentModels,
+} from "~/api/agent.queries";
 import { useFlowRun, useWorkflowPhases } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { useMissingWorktree } from "~/api/worktree-presence.queries";
@@ -188,8 +189,9 @@ function SessionWork({
   const taskId = task.id;
   const sessionId = session.id;
   const { resuming, refusal, resume } = useResumeSession(taskId, sessionId);
-  const agentLaunchBlock = useAgentLaunchBlock();
-  const models = useClaudeModels();
+  const newSessionBlock = useAnyAgentLaunchBlock();
+  const agentLaunchBlock = useAgentLaunchBlock(session.agent);
+  const models = useAgentModels(session.agent);
   const waking = useSessionWaking(sessionId);
   const sessionFailed = useSessionsFailed([session]);
   const off = session.state === "off";
@@ -265,7 +267,7 @@ function SessionWork({
             ending === null ? (
               <NewConversationLink
                 taskId={task.id}
-                disabledReason={agentLaunchBlock}
+                disabledReason={newSessionBlock}
               />
             ) : null,
         }}

@@ -21,6 +21,7 @@ import {
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { WorkflowPhase } from "@repo/core/modules/session/domain/services/workflow-journal/workflow-journal.types";
 import type { SessionEventMoment } from "@repo/core/modules/session/domain/session-event/session-event.types";
+import { TASK_AGENT } from "@repo/core/modules/session/domain/session/agent.catalog";
 import {
   type FirstStart,
   isBusy,
@@ -226,10 +227,13 @@ export class SessionService implements OnApplicationBootstrap {
     return this.workflowRuns.phasesOf(of);
   }
 
-  public create(
+  public async create(
     session: NewSessionInput,
     step: StepStart | null = null,
   ): Promise<SessionView> {
+    if (step === null) {
+      this.agents.requireSessionsOf(session.agent ?? TASK_AGENT);
+    }
     return this.opening.create(session, step);
   }
 

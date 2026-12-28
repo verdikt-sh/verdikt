@@ -3,6 +3,7 @@ import { ModelNotOffered } from "~/features/new-task/components/model-not-offere
 import { TOO_LONG } from "~/features/new-task/lib/composer";
 
 type NewTaskNoteProps = {
+  agentMissing: string | null;
   notOffered: boolean;
   tooLong: boolean;
   onCheckout: boolean;
@@ -10,11 +11,19 @@ type NewTaskNoteProps = {
 };
 
 export function NewTaskNote({
+  agentMissing,
   notOffered,
   tooLong,
   onCheckout,
   localDraftName,
 }: NewTaskNoteProps) {
+  if (agentMissing !== null) {
+    return (
+      <p role="alert" className="text-note-muted">
+        {agentMissing}
+      </p>
+    );
+  }
   if (notOffered) {
     return <ModelNotOffered />;
   }

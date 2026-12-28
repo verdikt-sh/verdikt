@@ -8,7 +8,10 @@ export const AGENT_SETTINGS = settingsOf("agents", {
     title: "Default effort",
     words: "thinking model claude low medium high max",
   },
-  "claude-code": { title: "Claude Code", words: "version path cli install" },
+  "installed-agents": {
+    title: "Agents on this device",
+    words: "claude code codex version path cli install",
+  },
   "claude-accounts": {
     title: "Claude accounts",
     words: "sign in log in email plan terminal add remove",

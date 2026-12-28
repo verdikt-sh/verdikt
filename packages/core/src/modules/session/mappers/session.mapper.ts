@@ -1,9 +1,6 @@
 import type { PersistenceMapper } from "@repo/core/libs/ddd/mapper.interface";
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
-import {
-  isAgentName,
-  TASK_AGENT,
-} from "@repo/core/modules/session/domain/session/agent.catalog";
+import { TASK_AGENT } from "@repo/core/modules/session/domain/session/agent.catalog";
 import { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
   isSessionEffort,
@@ -20,7 +17,6 @@ export class SessionMapper implements PersistenceMapper<
   SessionTable
 > {
   public toDomain(row: Selectable<SessionTable>): SessionAggregate {
-    const agent = row.agent ?? null;
     return new SessionAggregate({
       id: row.id,
       props: {
@@ -48,7 +44,7 @@ export class SessionMapper implements PersistenceMapper<
             ? null
             : STEP_ENVIRONMENT.parse(row.step_env_json),
         laneId: row.lane_id ?? null,
-        agent: isAgentName(agent) ? agent : TASK_AGENT,
+        agent: row.agent ?? TASK_AGENT,
         lastActiveAt: row.last_active_at,
         firstStartedAt: row.first_started_at ?? null,
         archivedAt: row.archived_at,

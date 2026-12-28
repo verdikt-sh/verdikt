@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/client";
 import type {
-  ClaudeModels,
+  AgentModels,
   FlowDetail,
   FlowSummary,
   Preferences,
@@ -29,8 +29,9 @@ import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
+import { agentModelsQuery } from "~/lib/agent-queries";
+import { TASK_AGENT } from "~/lib/agents";
 import {
-  claudeModelsQuery,
   flowListQuery,
   flowQuery,
   preferencesQuery,
@@ -56,7 +57,7 @@ vi.mock("~/lib/host", async () => {
     preference: { get: () => host.pending(), set: () => host.pending() },
     skill: { list: () => host.pending() },
     script: { step: () => Promise.resolve(null) },
-    claudeCode: { find: () => host.pending(), models: () => host.pending() },
+    agentProvider: { find: () => host.pending(), models: () => host.pending() },
     flow: {
       list: () => host.pending(),
       groups: () => host.pending(),
@@ -99,8 +100,8 @@ const PREFERENCES: Preferences = {
   shortcuts: {},
   currentOrganisation: null,
 };
-const MODELS: ClaudeModels = {
-  source: "claude-code",
+const MODELS: AgentModels = {
+  complete: true,
   hooksOff: false,
   models: [
     {
@@ -208,6 +209,7 @@ const ASKS_NOTHING = {
   flow: "ship",
   refused: null,
   missing: [],
+  missingAgents: [],
   secrets: [],
   tools: null,
   signIns: [],
@@ -269,7 +271,7 @@ function openNewTask({
     skills: [],
     outranked: [],
   });
-  queryClient.setQueryData(claudeModelsQuery().queryKey, MODELS);
+  queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, MODELS);
   queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, {
     flows: [
       { ...SHIP_SUMMARY, launchAsk: detail.launchAsk, inputs: detail.inputs },

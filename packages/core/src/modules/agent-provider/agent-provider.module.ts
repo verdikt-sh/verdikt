@@ -4,7 +4,10 @@ import {
   type AgentProviderPort,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
-import type { AgentName } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
+import type { ListedAgent } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
+import { FindAgentQueryHandler } from "@repo/core/modules/agent-provider/queries/find-agent/find-agent.query-handler";
+import { ListAgentModelsQueryHandler } from "@repo/core/modules/agent-provider/queries/list-agent-models/list-agent-models.query-handler";
+import { ListAgentsQueryHandler } from "@repo/core/modules/agent-provider/queries/list-agents/list-agents.query-handler";
 import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
 import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
 import { CoreCodexModule } from "@repo/core/modules/codex/codex.module";
@@ -15,7 +18,7 @@ interface AgentModule {
   service: Type<{ agent(): AgentProviderPort }>;
 }
 
-const AGENTS: Readonly<Record<AgentName, AgentModule>> = {
+const AGENTS: Readonly<Record<ListedAgent, AgentModule>> = {
   claude: { module: CoreClaudeCodeModule, service: ClaudeCodeService },
   codex: { module: CoreCodexModule, service: CodexService },
 };
@@ -31,6 +34,9 @@ const AGENTS: Readonly<Record<AgentName, AgentModule>> = {
       inject: Object.values(AGENTS).map(({ service }) => service),
     },
     AgentProviderService,
+    ListAgentsQueryHandler,
+    FindAgentQueryHandler,
+    ListAgentModelsQueryHandler,
   ],
   exports: [AgentProviderService],
 })

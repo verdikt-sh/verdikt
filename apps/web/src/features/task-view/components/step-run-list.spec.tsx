@@ -5,6 +5,7 @@ import type {
   SubFlowRun,
   TaskRunStep,
 } from "@repo/sdk";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -124,7 +125,11 @@ function renderList(runSteps: readonly TaskRunStep[], steps = STEPS) {
     routeTree: rootRoute,
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
-  render(<RouterProvider router={router} />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
 }
 
 it("lists the sub-steps of each item of a flow: step under the item's own row", async () => {

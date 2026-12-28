@@ -1,3 +1,3 @@
-export interface FindClaudeCodeResponseDto {
+export interface FindAgentResponseDto {
   installation: { path: string; version: string | null } | null;
 }

@@ -1,6 +1,6 @@
 import type {
   ChangedStep,
-  ClaudeModels,
+  AgentModels,
   FlowChanges,
   FlowChangesInput,
   FlowChangesRead,
@@ -60,7 +60,7 @@ vi.mock("~/lib/host", async () => {
       list: () => host.tasks(),
     },
     preference: { get: () => Promise.resolve(PREFERENCES) },
-    claudeCode: { models: () => Promise.resolve(MODELS) },
+    agentProvider: { models: () => Promise.resolve(MODELS) },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
   });
 });
@@ -105,8 +105,8 @@ const PREFERENCES: Preferences = {
   currentOrganisation: null,
 };
 
-const MODELS: ClaudeModels = {
-  source: "aliases",
+const MODELS: AgentModels = {
+  complete: false,
   hooksOff: false,
   models: [
     {
@@ -276,6 +276,7 @@ function conversationOf(
           state: "on",
           lastActiveAt: "2026-12-19T09:00:00.000Z",
           conversationMissing: false,
+          agent: "claude",
         },
       ],
       repoName: "platform",

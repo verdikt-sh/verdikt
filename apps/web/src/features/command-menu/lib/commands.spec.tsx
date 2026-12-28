@@ -23,7 +23,7 @@ import { takeWake } from "~/lib/session-wake";
 type Destination = { to: unknown; params: unknown };
 
 const ROW_CONTEXT: RowContext = {
-  agentLaunchBlock: null,
+  agentLaunchBlocks: { any: null, of: () => null },
   shownSessionId: null,
   statusOf: (listed) => listed.status,
   unreadCommentsOf: () => 0,
@@ -70,6 +70,7 @@ function session(
     state,
     lastActiveAt: "2026-11-01T09:00:00.000Z",
     conversationMissing: false,
+    agent: "claude",
   };
 }
 
@@ -433,11 +434,17 @@ it("ranks the task on screen and its sessions first at an equal band, before act
   ]);
 });
 
-it("greys the create rows with Needs Claude Code when the agent cannot start", () => {
+it("greys the create rows with Needs a coding agent when the agent cannot start", () => {
   const context: MenuContext = {
     ...TASKS_ONLY,
     onScreen: { taskId: "t1", sessionId: null },
-    rowContext: { ...ROW_CONTEXT, agentLaunchBlock: "Needs Claude Code." },
+    rowContext: {
+      ...ROW_CONTEXT,
+      agentLaunchBlocks: {
+        any: "Needs a coding agent.",
+        of: () => "Needs a coding agent.",
+      },
+    },
   };
   const create = menuGroups("", context).find(
     ({ heading }) => heading === "Create",
@@ -446,8 +453,8 @@ it("greys the create rows with Needs Claude Code when the agent cannot start", (
   expect(
     create?.items.map(({ name, end, disabled }) => [name.text, end, disabled]),
   ).toEqual([
-    ["New task", { kind: "note", text: "Needs Claude Code" }, true],
-    ["New session", { kind: "note", text: "Needs Claude Code" }, true],
+    ["New task", { kind: "note", text: "Needs a coding agent" }, true],
+    ["New session", { kind: "note", text: "Needs a coding agent" }, true],
   ]);
 });
 

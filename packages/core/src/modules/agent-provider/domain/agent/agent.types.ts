@@ -25,6 +25,7 @@ export interface AgentDescription {
   label: string;
   shortLabel: string;
   icon: string;
+  command: string;
   installCommand: string;
   permissionModes: readonly AgentPermissionModeOption[];
   newLineKeys: string | null;

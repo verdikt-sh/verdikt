@@ -1,6 +1,7 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { missingAgentSchema } from "./agent-provider.contract.js";
 import {
   createFlowFileInputSchema,
   flowCatalogChangeSchema,
@@ -19,7 +20,6 @@ import {
   findLaunchScriptInputSchema,
   launchScriptFoundSchema,
   prepareFlowInputSchema,
-  flowLevelSchema,
   notReadyInSchema,
   offeredFlowLevelSchema,
   runAgainInputSchema,
@@ -29,6 +29,7 @@ import {
   askToolsOfSchema,
   shownFlowTrustsSchema,
   startFlowTrustSchema,
+  startQuestionSchema,
   launchFromSchema,
   inputTypeSchema,
 } from "./flow-local.js";
@@ -84,7 +85,6 @@ import { effortSchema } from "./preference.contract.js";
 import { startAskSchema } from "./repo.contract.js";
 import {
   flowSuggestedSchema,
-  scriptDiffSchema,
   stepTestFromSchema,
   stepTestInputValueSchema,
   stepTestTargetSchema,
@@ -301,21 +301,11 @@ export const flowDetailSchema = flowSummarySchema.extend({
 
 export const flowDetailReadSchema = flowDetailSchema.nullable();
 
-export const startQuestionSchema = z.strictObject({
-  role: z.enum(["launch", "flow"]),
-  level: flowLevelSchema,
-  root: z.string(),
-  script: z.string(),
-  reason: z.enum(["new", "changed"]),
-  fingerprint: z.string(),
-  content: z.string(),
-  diff: scriptDiffSchema.nullable(),
-});
-
 export const startCheckSchema = z.strictObject({
   flow: z.string().nullable(),
   refused: z.string().nullable(),
   missing: z.array(z.string()),
+  missingAgents: z.array(missingAgentSchema),
   secrets: z.array(startSecretSchema),
   signIns: z.array(startSignInSchema),
   questions: z.array(startQuestionSchema),

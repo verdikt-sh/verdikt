@@ -22,11 +22,13 @@ import { flowSecretRouter } from "@repo/host/rpc/flow-secret.router";
 import { flowRouter } from "@repo/host/rpc/flow.router";
 import { insightsRouter } from "@repo/host/rpc/insights.router";
 import {
-  toClaudeCode,
-  toClaudeModels,
-  toFindClaudeCodeQuery,
-  toListClaudeModelsQuery,
-} from "@repo/host/rpc/mappers/claude-code.mapper";
+  toAgentList,
+  toAgentModels,
+  toFindAgentQuery,
+  toFoundAgent,
+  toListAgentModelsQuery,
+  toListAgentsQuery,
+} from "@repo/host/rpc/mappers/agent-provider.mapper";
 import {
   toCommentAuthor,
   toCommentThread,
@@ -298,13 +300,16 @@ export const hostRouter = os.router({
       ),
     ),
   },
-  claudeCode: {
-    find: os.claudeCode.find.handler(async ({ context }) =>
-      toClaudeCode(await context.queryBus.execute(toFindClaudeCodeQuery())),
+  agentProvider: {
+    list: os.agentProvider.list.handler(async ({ context }) =>
+      toAgentList(await context.queryBus.execute(toListAgentsQuery())),
     ),
-    models: os.claudeCode.models.handler(async ({ context, input }) =>
-      toClaudeModels(
-        await context.queryBus.execute(toListClaudeModelsQuery(input)),
+    find: os.agentProvider.find.handler(async ({ context, input }) =>
+      toFoundAgent(await context.queryBus.execute(toFindAgentQuery(input))),
+    ),
+    models: os.agentProvider.models.handler(async ({ context, input }) =>
+      toAgentModels(
+        await context.queryBus.execute(toListAgentModelsQuery(input)),
       ),
     ),
   },

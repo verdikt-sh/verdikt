@@ -106,6 +106,7 @@ describe("sessionSchema", () => {
       state: "off",
       lastActiveAt: "2026-11-16T10:00:00.000Z",
       conversationMissing: true,
+      agent: "an-agent-of-a-newer-app",
     };
 
     expect(sessionSchema.parse(session)).toEqual(session);

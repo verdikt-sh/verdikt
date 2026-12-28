@@ -1,6 +1,6 @@
 import type { ScriptName, ScriptRun, Task } from "@repo/sdk";
 
-import { useAgentLaunchBlock } from "~/api/claude-code.queries";
+import { useAnyAgentLaunchBlock } from "~/api/agent.queries";
 import { useMissingWorktree } from "~/api/worktree-presence.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { Stage } from "~/components/ui/stage";
@@ -46,7 +46,7 @@ type SessionWork = {
 
 export function WorkSwitch({ task, off, ready, session }: WorkSwitchProps) {
   const restoring = useRestoreRun(task.id).data?.run ?? null;
-  const blockReason = useAgentLaunchBlock();
+  const blockReason = useAnyAgentLaunchBlock();
   const restore = useRestore();
   const tryAgain = useRestoreAgain(task, restoring);
   const worktreeRetry = useRetryWorktree(task);

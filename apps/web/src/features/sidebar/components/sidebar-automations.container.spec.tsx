@@ -346,6 +346,7 @@ it("keeps a session that waits in sight when its run is folded away", async () =
     state: "on",
     lastActiveAt: "2026-12-25T10:00:00.000Z",
     conversationMissing: false,
+    agent: "claude",
   };
   host.tasks.mockResolvedValue({
     tasks: [{ ...task(RUN_TASK, RUN_TITLE), sessions: [waiting] }],

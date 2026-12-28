@@ -33,9 +33,7 @@ it("cannot open a second shell while one is opening", () => {
 });
 
 it("says what to do when the host refused a session whose model Claude Code no longer offers", () => {
-  expect(
-    endingText({ kind: "refused", code: "CLAUDE_CODE.MODEL_NOT_LISTED" }),
-  ).toBe(
-    "Claude Code no longer offers this session's model. Start a new session with another model.",
+  expect(endingText({ kind: "refused", code: "AGENT.MODEL_NOT_LISTED" })).toBe(
+    "The agent of this session no longer offers its model. Start a new session with another model.",
   );
 });

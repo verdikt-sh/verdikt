@@ -11,6 +11,11 @@ export const darkThemeSchema = z.enum(DARK_THEMES);
 
 export const firstLaunchSchema = z.enum(["pending", "done"]);
 
+export const agentIdSchema = z
+  .string()
+  .max(64)
+  .regex(/^[a-z][a-z0-9-]*$/u);
+
 export const modelSchema = z
   .string()
   .trim()

@@ -13,6 +13,7 @@ export interface AddSessionProps {
   from: FlowLaunchFrom;
   withoutTools: readonly string[];
   askToolsOf: readonly string[];
+  agent: string | null;
   model: string;
   effort: SessionEffort;
   permissionMode: SessionPermissionMode;

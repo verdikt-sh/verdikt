@@ -10,6 +10,7 @@ import {
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { BannerSlotProvider } from "~/components/app-shell/banner-slot";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
@@ -26,7 +27,10 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
-    claudeCode: { find: () => host.find() },
+    agentProvider: {
+      list: () => Promise.resolve({ agents: AGENTS }),
+      find: () => host.find(),
+    },
     preference: {
       get: () => host.get(),
       set: (choice: unknown) => host.set(choice),

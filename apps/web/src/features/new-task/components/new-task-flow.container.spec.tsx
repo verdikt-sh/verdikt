@@ -1,5 +1,5 @@
 import type {
-  ClaudeModels,
+  AgentModels,
   FlowDetail,
   FlowSummary,
   Preferences,
@@ -30,8 +30,9 @@ import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
+import { agentModelsQuery } from "~/lib/agent-queries";
+import { TASK_AGENT } from "~/lib/agents";
 import {
-  claudeModelsQuery,
   flowGroupsQuery,
   flowListQuery,
   flowQuery,
@@ -55,7 +56,7 @@ vi.mock("~/lib/host", async () => {
     repo: { list: () => host.pending(), add: () => host.pending() },
     preference: { get: () => host.pending(), set: () => host.pending() },
     skill: { list: () => host.pending() },
-    claudeCode: { find: () => host.pending(), models: () => host.pending() },
+    agentProvider: { find: () => host.pending(), models: () => host.pending() },
     flow: {
       list: () => host.pending(),
       get: () => host.pending(),
@@ -102,8 +103,8 @@ const PREFERENCES: Preferences = {
   shortcuts: {},
   currentOrganisation: null,
 };
-const MODELS: ClaudeModels = {
-  source: "claude-code",
+const MODELS: AgentModels = {
+  complete: true,
   hooksOff: false,
   models: [
     {
@@ -236,6 +237,7 @@ beforeEach(() => {
   host.prepare.mockResolvedValue({
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],
@@ -294,7 +296,7 @@ function openNewTask({
     skills,
     outranked: [],
   });
-  queryClient.setQueryData(claudeModelsQuery().queryKey, MODELS);
+  queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, MODELS);
   if (!loading) {
     queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, { flows });
   }
@@ -759,6 +761,7 @@ it("starts nothing once the form was left with Esc while the launch was being ch
     prepared.resolve({
       refused: null,
       missing: [],
+      missingAgents: [],
       secrets: [],
       tools: null,
       signIns: [],
@@ -1495,6 +1498,7 @@ it("starts one task when Launch is clicked twice", async () => {
   prepared.resolve({
     refused: null,
     missing: [],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],
@@ -1533,6 +1537,7 @@ it("gives the focus back to the field once the start question is closed", async 
     flow: "ship",
     refused: null,
     missing: ["jq"],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],
@@ -1571,6 +1576,7 @@ it("launches again once the start question was canceled, and never behind it", a
     flow: "ship",
     refused: null,
     missing: ["jq"],
+    missingAgents: [],
     secrets: [],
     tools: null,
     signIns: [],

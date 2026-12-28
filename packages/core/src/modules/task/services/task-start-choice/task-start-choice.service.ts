@@ -1,13 +1,14 @@
 import { Injectable } from "@nestjs/common";
-import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import { TASK_AGENT } from "@repo/core/modules/session/session.service";
 import { type StartChoice, startChoiceFrom } from "@repo/sdk/start-choice";
 
 @Injectable()
 export class TaskStartChoiceService {
   public constructor(
     private readonly preferences: PreferenceService,
-    private readonly claudeCode: ClaudeCodeService,
+    private readonly agents: AgentProviderService,
   ) {}
 
   public async read(): Promise<StartChoice> {
@@ -17,7 +18,7 @@ export class TaskStartChoiceService {
         this.preferences.get("effort"),
         this.preferences.get("permissionMode"),
         this.preferences.get("fastMode"),
-        this.claudeCode.models({ fresh: false }),
+        this.agents.get(TASK_AGENT).models?.list({ fresh: false }) ?? null,
       ],
     );
     return startChoiceFrom({ model, effort, permissionMode, fastMode }, models);

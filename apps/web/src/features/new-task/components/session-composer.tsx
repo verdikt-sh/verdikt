@@ -8,7 +8,7 @@ import { createUuidV7 } from "@repo/sdk/uuid-v7";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { useClaudeModels } from "~/api/claude-code.queries";
+import { useAgentLaunchBlock, useAgentModels } from "~/api/agent.queries";
 import { useFlows } from "~/api/flow.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
@@ -77,7 +77,7 @@ export function SessionComposer({
   const navigate = useNavigate();
   const { arrive, dialog } = useSessionArrival();
   const preferences = usePreferences();
-  const models = useClaudeModels();
+  const models = useAgentModels();
   const choose = useSavePreference(notifySaveRefused);
   const prompt = useSessionDraft(taskId);
   const draft = useSessionDraftActions();
@@ -91,8 +91,13 @@ export function SessionComposer({
     withEffort(preferences.data, effort),
     models.data,
   );
+  const agentBlock = useAgentLaunchBlock();
+  const agentMissing = mayStartAFlow(prompt, flows) ? null : agentBlock;
   const canCreate =
-    prompt.trim() !== "" && !tooLong && choice?.offered === true;
+    prompt.trim() !== "" &&
+    !tooLong &&
+    agentMissing === null &&
+    choice?.offered === true;
 
   const create = (): void => {
     if (!canCreate) {
@@ -221,7 +226,11 @@ export function SessionComposer({
           }
         />
         <FlowVersion version={version} />
-        {choice?.offered === false ? (
+        {agentMissing !== null ? (
+          <p role="alert" className="text-note-muted">
+            {agentMissing}
+          </p>
+        ) : choice?.offered === false ? (
           <ModelNotOffered />
         ) : tooLong ? (
           <TooLongNote />

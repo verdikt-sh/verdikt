@@ -4,7 +4,9 @@ import { CODEX_AGENT } from "@repo/core/modules/codex/domain/codex-agent/codex-a
 
 const DESCRIBED = [CLAUDE_AGENT, CODEX_AGENT] as const;
 
-export type AgentName = (typeof DESCRIBED)[number]["id"];
+export type ListedAgent = (typeof DESCRIBED)[number]["id"];
+
+export type AgentName = string;
 
 export const AGENT_DESCRIPTIONS: readonly AgentDescription[] = DESCRIBED;
 
@@ -14,7 +16,7 @@ export const TASK_AGENT: AgentName = "claude";
 
 export const AGENT_DEFAULT_MODEL = "default";
 
-export function isAgentName(value: string | null): value is AgentName {
+export function isAgentName(value: string | null): boolean {
   return AGENT_NAMES.some((name) => name === value);
 }
 

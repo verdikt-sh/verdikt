@@ -4,21 +4,27 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import {
   useAgentLaunchBlock,
-  useClaudeCode,
-  useClaudeModels,
-} from "~/api/claude-code.queries";
-import { claudeModelsQuery } from "~/lib/host-queries";
+  useAgentLookups,
+  useAnyAgentLaunchBlock,
+  useAgentModels,
+} from "~/api/agent.queries";
+import { agentModelsQuery } from "~/lib/agent-queries";
+import { TASK_AGENT } from "~/lib/agents";
 
 const host = vi.hoisted(() => ({
   find: vi.fn<() => Promise<unknown>>(),
+  findCodex: vi.fn<() => Promise<unknown>>(),
   models: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
+  const { AGENTS } = await import("~/__tests__/agents");
   const client = {
-    claudeCode: {
-      find: () => host.find(),
+    agentProvider: {
+      list: () => Promise.resolve({ agents: AGENTS }),
+      find: ({ agent }: { agent: string }) =>
+        agent === "claude" ? host.find() : host.findCodex(),
       models: (input: unknown) => host.models(input),
     },
   };
@@ -27,6 +33,7 @@ vi.mock("~/lib/host", async () => {
 
 beforeEach(() => {
   host.find.mockReset();
+  host.findCodex.mockReset().mockReturnValue(new Promise(() => undefined));
   host.models.mockReset();
 });
 
@@ -45,6 +52,16 @@ function wrapperOf(queryClient: QueryClient) {
   return ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
+}
+
+function useClaudeLookup(options?: { checkOnMount?: boolean }) {
+  const claude = useAgentLookups(options).find(
+    ({ agent }) => agent.id === "claude",
+  );
+  return {
+    lookup: claude?.lookup ?? { status: "checking" as const },
+    checkAgain: () => claude?.checkAgain(),
+  };
 }
 
 function launchBlock() {
@@ -78,6 +95,60 @@ it("blocks agents with its reason when Claude Code is not installed", async () =
 
   await waitFor(() => {
     expect(result.current).toBe(MISSING_REASON);
+  });
+});
+
+it("blocks the agent asked about alone, with its name", async () => {
+  host.find.mockResolvedValue(FOUND);
+  host.findCodex.mockResolvedValue({ installation: null });
+  const { result } = renderHook(
+    () => ({
+      claude: useAgentLaunchBlock("claude"),
+      codex: useAgentLaunchBlock("codex"),
+      any: useAnyAgentLaunchBlock(),
+    }),
+    { wrapper: wrapperOf(newClient()) },
+  );
+
+  await waitFor(() => {
+    expect(result.current).toEqual({
+      claude: null,
+      codex: "Needs Codex, which is not installed on this device.",
+      any: null,
+    });
+  });
+});
+
+it("blocks everything once no agent is installed, and nothing while one is still looked for", async () => {
+  const codex = Promise.withResolvers<unknown>();
+  host.find.mockResolvedValue({ installation: null });
+  host.findCodex.mockReturnValue(codex.promise);
+  const { result } = renderHook(
+    () => ({ claude: useAgentLaunchBlock(), any: useAnyAgentLaunchBlock() }),
+    { wrapper: wrapperOf(newClient()) },
+  );
+  await waitFor(() => {
+    expect(result.current).toEqual({ claude: MISSING_REASON, any: null });
+  });
+
+  codex.resolve({ installation: null });
+
+  await waitFor(() => {
+    expect(result.current.any).toBe(
+      "Needs a coding agent, and none is installed on this device.",
+    );
+  });
+});
+
+it("says an agent this version does not have is not there", async () => {
+  const { result } = renderHook(() => useAgentLaunchBlock("gemini"), {
+    wrapper: wrapperOf(newClient()),
+  });
+
+  await waitFor(() => {
+    expect(result.current).toBe(
+      "This version of Verdikt does not have the agent of this session.",
+    );
   });
 });
 
@@ -115,7 +186,7 @@ it("keeps the block while a background search runs again", async () => {
 
 it("says the search is under way until it answers, then what it found", async () => {
   host.find.mockResolvedValue(FOUND);
-  const { result } = renderHook(() => useClaudeCode(), {
+  const { result } = renderHook(() => useClaudeLookup(), {
     wrapper: wrapperOf(newClient()),
   });
 
@@ -130,7 +201,7 @@ it("says the search is under way until it answers, then what it found", async ()
 
 it("says Claude Code is missing when the search finds nothing", async () => {
   host.find.mockResolvedValue({ installation: null });
-  const { result } = renderHook(() => useClaudeCode(), {
+  const { result } = renderHook(() => useClaudeLookup(), {
     wrapper: wrapperOf(newClient()),
   });
 
@@ -141,7 +212,7 @@ it("says Claude Code is missing when the search finds nothing", async () => {
 
 it("says the search failed when it fails, so it can be asked again", async () => {
   host.find.mockRejectedValue(new Error("lost"));
-  const { result } = renderHook(() => useClaudeCode(), {
+  const { result } = renderHook(() => useClaudeLookup(), {
     wrapper: wrapperOf(newClient()),
   });
 
@@ -153,7 +224,7 @@ it("says the search failed when it fails, so it can be asked again", async () =>
 it("keeps the last answer while a background search runs again", async () => {
   host.find.mockResolvedValueOnce(FOUND);
   const queryClient = newClient();
-  const { result } = renderHook(() => useClaudeCode(), {
+  const { result } = renderHook(() => useClaudeLookup(), {
     wrapper: wrapperOf(queryClient),
   });
   await waitFor(() => {
@@ -174,7 +245,7 @@ it("keeps the last answer while a background search runs again", async () => {
 it("says the search is under way when it looks again as it mounts", async () => {
   host.find.mockResolvedValueOnce({ installation: null });
   const queryClient = newClient();
-  const { result: earlier } = renderHook(() => useClaudeCode(), {
+  const { result: earlier } = renderHook(() => useClaudeLookup(), {
     wrapper: wrapperOf(queryClient),
   });
   await waitFor(() => {
@@ -183,7 +254,7 @@ it("says the search is under way when it looks again as it mounts", async () => 
   const answer = Promise.withResolvers<unknown>();
   host.find.mockReturnValueOnce(answer.promise);
 
-  const { result } = renderHook(() => useClaudeCode({ checkOnMount: true }), {
+  const { result } = renderHook(() => useClaudeLookup({ checkOnMount: true }), {
     wrapper: wrapperOf(queryClient),
   });
 
@@ -196,7 +267,7 @@ it("says the search is under way when it looks again as it mounts", async () => 
 
 it("checks again on demand, saying so while it looks", async () => {
   host.find.mockResolvedValueOnce({ installation: null });
-  const { result } = renderHook(() => useClaudeCode(), {
+  const { result } = renderHook(() => useClaudeLookup(), {
     wrapper: wrapperOf(newClient()),
   });
   await waitFor(() => {
@@ -221,17 +292,17 @@ it("checks again on demand, saying so while it looks", async () => {
 it("reuses a known answer, unless asked to look again when it mounts", async () => {
   host.find.mockResolvedValue({ installation: null });
   const queryClient = newClient();
-  const { result } = renderHook(() => useClaudeCode(), {
+  const { result } = renderHook(() => useClaudeLookup(), {
     wrapper: wrapperOf(queryClient),
   });
   await waitFor(() => {
     expect(result.current.lookup.status).toBe("missing");
   });
 
-  renderHook(() => useClaudeCode(), { wrapper: wrapperOf(queryClient) });
+  renderHook(() => useClaudeLookup(), { wrapper: wrapperOf(queryClient) });
   expect(host.find).toHaveBeenCalledOnce();
 
-  renderHook(() => useClaudeCode({ checkOnMount: true }), {
+  renderHook(() => useClaudeLookup({ checkOnMount: true }), {
     wrapper: wrapperOf(queryClient),
   });
   await waitFor(() => {
@@ -256,12 +327,12 @@ function aliasesNamed(...values: string[]) {
 
 const KEPT = {
   models: aliasesNamed("opus"),
-  source: "aliases",
+  complete: false,
   hooksOff: false,
 };
 const FRESH = {
   models: aliasesNamed("opus", "claude-opus-4-8"),
-  source: "claude-code",
+  complete: true,
   hooksOff: false,
 };
 
@@ -276,7 +347,7 @@ function answersFor(fresh: Promise<unknown>): void {
 it("shows the kept model list at once, with its source, then the fresh one Claude Code gives", async () => {
   const fresh = Promise.withResolvers<unknown>();
   answersFor(fresh.promise);
-  const { result } = renderHook(() => useClaudeModels(), {
+  const { result } = renderHook(() => useAgentModels(), {
     wrapper: wrapperOf(newClient()),
   });
 
@@ -284,8 +355,8 @@ it("shows the kept model list at once, with its source, then the fresh one Claud
     expect(result.current.data).toEqual(KEPT);
   });
   expect(host.models.mock.calls).toEqual([
-    [{ fresh: false }],
-    [{ fresh: true }],
+    [{ agent: "claude", fresh: false }],
+    [{ agent: "claude", fresh: true }],
   ]);
   fresh.resolve(FRESH);
 
@@ -297,7 +368,7 @@ it("shows the kept model list at once, with its source, then the fresh one Claud
 it("keeps the kept model list when the fresh read fails", async () => {
   const fresh = Promise.withResolvers<unknown>();
   answersFor(fresh.promise);
-  const { result } = renderHook(() => useClaudeModels(), {
+  const { result } = renderHook(() => useAgentModels(), {
     wrapper: wrapperOf(newClient()),
   });
   await waitFor(() => {
@@ -317,9 +388,9 @@ it("never asks Claude Code again on a later navigation, even with no screen show
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
 
-  await queryClient.query(claudeModelsQuery());
+  await queryClient.query(agentModelsQuery(TASK_AGENT));
   await new Promise((resolve) => setTimeout(resolve, 20));
-  await queryClient.query(claudeModelsQuery());
+  await queryClient.query(agentModelsQuery(TASK_AGENT));
 
   expect(host.models).toHaveBeenCalledTimes(2);
 });

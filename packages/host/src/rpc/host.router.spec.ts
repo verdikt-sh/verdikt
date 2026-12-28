@@ -207,14 +207,16 @@ describe("host router over a message port", () => {
     });
   });
 
-  it("answers claudeCode.find with the installation it finds", async () => {
-    await expect(client.claudeCode.find()).resolves.toEqual({
+  it("answers agentProvider.find with the installation it finds", async () => {
+    await expect(
+      client.agentProvider.find({ agent: "claude" }),
+    ).resolves.toEqual({
       installation: { path: "/usr/bin/claude", version: "2.4.1" },
     });
   });
 
-  it("answers claudeCode.models with the four aliases, fast mode on Opus alone", async () => {
-    const { models } = await client.claudeCode.models();
+  it("answers agentProvider.models of Claude Code with the four aliases, fast mode on Opus alone", async () => {
+    const { models } = await client.agentProvider.models({ agent: "claude" });
 
     expect(models.map((model) => model.value)).toEqual([
       "fable",
@@ -606,6 +608,7 @@ describe("host router over a message port", () => {
       await expect(client.session.create(SESSION)).resolves.toEqual({
         session: {
           id: SESSION.id,
+          agent: "claude",
           title: "Write the tests",
           status: "idle",
           markedUnread: false,

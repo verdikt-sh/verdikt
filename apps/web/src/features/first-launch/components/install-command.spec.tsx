@@ -25,7 +25,11 @@ afterEach(() => {
 function renderCommand(onCopied: () => void) {
   render(
     <TooltipProvider>
-      <InstallCommand onCopied={onCopied} />
+      <InstallCommand
+        agent="Claude Code"
+        command={COMMAND}
+        onCopied={onCopied}
+      />
     </TooltipProvider>,
   );
 }
@@ -41,7 +45,11 @@ it("copies the command, then says so", async () => {
   const onCopied = vi.fn();
   renderCommand(onCopied);
 
-  fireEvent.click(screen.getByRole("button", { name: "Copy install command" }));
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Copy the install command of Claude Code",
+    }),
+  );
 
   expect(writeText).toHaveBeenCalledWith(COMMAND);
   await vi.waitFor(() => {
@@ -54,7 +62,11 @@ it("says nothing was copied when the clipboard refuses", async () => {
   const onCopied = vi.fn();
   renderCommand(onCopied);
 
-  fireEvent.click(screen.getByRole("button", { name: "Copy install command" }));
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Copy the install command of Claude Code",
+    }),
+  );
 
   await vi.waitFor(() => {
     expect(writeText).toHaveBeenCalled();

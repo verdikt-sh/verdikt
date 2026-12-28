@@ -83,10 +83,8 @@ export interface FoundInstallation {
   version: string;
 }
 
-export type ModelSource = "aliases" | "claude-code";
-
 export interface MergedModels {
   models: readonly ClaudeModel[];
-  source: ModelSource;
+  complete: boolean;
   hooksOff: boolean;
 }

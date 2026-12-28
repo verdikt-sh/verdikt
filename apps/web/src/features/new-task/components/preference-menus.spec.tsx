@@ -1,4 +1,4 @@
-import type { ClaudeModel, Preferences } from "@repo/sdk";
+import type { AgentModel, Preferences } from "@repo/sdk";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
@@ -31,7 +31,7 @@ const PREFERENCES: Preferences = {
   currentOrganisation: null,
 };
 
-const OPUS: ClaudeModel = {
+const OPUS: AgentModel = {
   value: "opus",
   displayName: "Opus",
   description: "For complex tasks",
@@ -44,7 +44,7 @@ const OPUS: ClaudeModel = {
   resolvedModel: null,
 };
 
-const HAIKU: ClaudeModel = {
+const HAIKU: AgentModel = {
   value: "haiku",
   displayName: "Haiku",
   description: null,
@@ -57,12 +57,12 @@ const HAIKU: ClaudeModel = {
   resolvedModel: null,
 };
 
-const MODELS: ClaudeModel[] = [OPUS, HAIKU];
+const MODELS: AgentModel[] = [OPUS, HAIKU];
 
 const onEffort = vi.fn();
 
 function showMenus(
-  models: readonly ClaudeModel[] | undefined,
+  models: readonly AgentModel[] | undefined,
   kept: Partial<Preferences> = {},
 ): ReturnType<typeof vi.fn> {
   return showLaunching({ models, kept, effort: null });
@@ -73,7 +73,7 @@ function showLaunching({
   kept,
   effort,
 }: {
-  models: readonly ClaudeModel[] | undefined;
+  models: readonly AgentModel[] | undefined;
   kept: Partial<Preferences>;
   effort: Preferences["effort"] | null;
 }): ReturnType<typeof vi.fn> {
@@ -129,7 +129,7 @@ it("shows a kept model the host does not list by its own id, checked, beside the
   expect(screen.getByRole("menuitemradio", { name: "opus[1m]" })).toBeChecked();
 });
 
-const OLDER: ClaudeModel = {
+const OLDER: AgentModel = {
   ...HAIKU,
   value: "claude-opus-4-8",
   displayName: "Opus 4.8",
@@ -185,7 +185,7 @@ it("shows the kept model by its own id while the host's list has not arrived", a
   expect(offered()).toEqual(["opus"]);
 });
 
-const SONNET: ClaudeModel = {
+const SONNET: AgentModel = {
   value: "claude-sonnet-4-6",
   displayName: "Sonnet 4.6",
   description: null,
