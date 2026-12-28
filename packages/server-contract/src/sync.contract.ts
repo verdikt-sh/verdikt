@@ -144,6 +144,8 @@ export const taskActivitySaveArgsSchema = z.object({
 
 export const SYNC_FLOW_LEVEL_MAX = 32;
 
+export const SYNC_AGENT_MAX = 64;
+
 export const SYNC_TAKE_OVERS_MAX = 1_000_000;
 
 export const SYNC_LAUNCH_TEXT_MAX = 100_000;
@@ -151,6 +153,14 @@ export const SYNC_LAUNCH_TEXT_MAX = 100_000;
 export const SYNC_AUTOMATION_INPUT_MAX = 100_000;
 
 const automationInputNameSchema = z.string().min(1).max(SYNC_NAME_MAX);
+
+const automationAgentSchema = z.object({
+  id: z.string().min(1).max(SYNC_AGENT_MAX),
+  model: z.string().min(1).max(SYNC_NAME_MAX),
+  effort: z.string().min(1).max(SYNC_AGENT_MAX),
+  permissionMode: z.string().min(1).max(SYNC_AGENT_MAX),
+  fastMode: z.boolean(),
+});
 
 export const automationSaveArgsSchema = z.object({
   ...ownerRowSchema,
@@ -165,6 +175,7 @@ export const automationSaveArgsSchema = z.object({
     z.string().max(SYNC_AUTOMATION_INPUT_MAX),
   ),
   secretInputs: z.array(automationInputNameSchema),
+  agent: automationAgentSchema.nullable().optional(),
   cron: z.string().min(1).max(SYNC_NAME_MAX),
   enabled: z.boolean(),
   deviceId: z.string().min(1).max(SYNC_NAME_MAX),

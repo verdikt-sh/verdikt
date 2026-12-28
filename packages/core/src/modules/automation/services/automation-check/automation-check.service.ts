@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
 import type {
+  AutomationAgent,
   AutomationFlow,
   AutomationFlowLevel,
   AutomationInputFault,
@@ -72,6 +73,11 @@ type Look =
       nowSecret: string[];
     };
 
+interface Followed {
+  repo: RepoView;
+  agent: AutomationAgent | null;
+}
+
 interface LookInput {
   flow: NamedFlow;
   kept: KeptInputs;
@@ -127,7 +133,7 @@ export class AutomationCheckService {
     const [look = pausedFor("flow-missing")] = await this.looksAt(repo, [
       automation,
     ]);
-    return this.follow(look, repo);
+    return this.follow(look, { repo, agent: automation.agent });
   }
 
   public async pausesOf(
@@ -147,7 +153,10 @@ export class AutomationCheckService {
         if (look.kind === "unreadable" || automation.pause === null) {
           return automation.pause;
         }
-        const check = await this.follow(look, repo);
+        const check = await this.follow(look, {
+          repo,
+          agent: automation.agent,
+        });
         return check.kind === "paused" ? check.pause : null;
       }),
     );
@@ -169,7 +178,10 @@ export class AutomationCheckService {
     return flow?.kind === "found" ? flow.asksAt : null;
   }
 
-  private async follow(look: Look, repo: RepoView): Promise<AutomationCheck> {
+  private async follow(
+    look: Look,
+    { repo, agent }: Followed,
+  ): Promise<AutomationCheck> {
     if (look.kind === "paused") {
       return look;
     }
@@ -183,12 +195,13 @@ export class AutomationCheckService {
         ask: null,
       };
     }
-    const choice = await this.tasks.startChoice();
+    const choice = await this.tasks.startChoice(agent);
     const { model, effort, permissionMode, fastMode } = choice;
     const ask: LaunchAsk = {
       repoId: repo.id,
       prompt: look.prompt,
       choices: { model, effort, permissionMode, fastMode },
+      stepsAgent: agent?.id ?? null,
       inputs: look.inputs,
       from: "base",
       startRef: repo.startRef,

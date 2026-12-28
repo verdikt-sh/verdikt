@@ -1,10 +1,8 @@
 import type { Agent, AgentCapability, Effort } from "@repo/sdk";
 import {
-  type ChoiceChange,
   choiceSettingOf,
   keptChoiceOf,
   type StartChoice,
-  type StartPreferences,
 } from "@repo/sdk/start-choice";
 
 import {
@@ -15,6 +13,7 @@ import {
 } from "~/api/agent.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
+import type { ChosenInMenus } from "~/components/agent-menus/agent-menus";
 import {
   agentCan,
   type ChoosingAgent,
@@ -35,23 +34,12 @@ export type ChosenEffort = {
   onEffort: (effort: Effort | null) => void;
 };
 
-export type ChosenAgent = {
-  id: string;
-  agent: Agent | null;
-  offered: readonly Agent[];
-  fixed: boolean;
+export type ChosenAgent = ChosenInMenus & {
   problem: string | null;
   flowNote: string | null;
   listsSkills: boolean;
   calling: SkillCalling;
-  kept: StartPreferences | null;
   choice: StartChoice | null;
-  effort: Effort | null;
-  preferences: ReturnType<typeof usePreferences>;
-  models: ReturnType<typeof useAgentModels>;
-  pick: (agent: string) => void;
-  change: (change: ChoiceChange) => void;
-  chooseEffort: (effort: Effort) => void;
 };
 
 type AskedOfAgent = { needs: AgentCapability; flowStart: FlowStart };

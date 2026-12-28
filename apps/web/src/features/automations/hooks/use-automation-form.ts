@@ -21,6 +21,12 @@ import {
   useDraftActions,
   useKeptDraft,
 } from "~/features/automations/stores/automation-drafts";
+import {
+  type CalledSkills,
+  useCalledSkills,
+  useCallingOf,
+} from "~/hooks/use-called-skills";
+import { promptAgentOf } from "~/lib/agents";
 import { capitalized } from "~/lib/capitalized";
 import { repoOfFlow } from "~/lib/chosen-repo";
 import {
@@ -28,7 +34,9 @@ import {
   type FormValues,
   initialValuesOf,
   offersSkills,
+  takesPrompt,
 } from "~/lib/flow-form";
+import { recalled } from "~/lib/skill-tokens";
 import { startAskOf } from "~/lib/start-ask";
 import { defaultOf } from "~/lib/start-branches";
 
@@ -36,6 +44,12 @@ type EditedAutomation = {
   token: string;
   secrets: readonly string[];
   lost: readonly string[];
+};
+
+type FormSkills = {
+  skills: OfferedSkills;
+  called: CalledSkills;
+  valuesFor: (agent: string) => AutomationDraft["values"];
 };
 
 type SecretsOfForm = { kept: readonly string[]; lost: readonly string[] };
@@ -54,6 +68,7 @@ export type AutomationForm = {
   values: FormValues;
   keptSecrets: readonly string[];
   skills: OfferedSkills;
+  called: CalledSkills;
   preview: SchedulePreview | null;
   asksAt: number | null;
   problems: FormProblems;
@@ -144,14 +159,53 @@ function useAsksAt(flow: FlowEntry | null, repo: Repo | null): number | null {
   );
 }
 
-function useOfferedSkills(
-  flow: FlowEntry | null,
-  repo: Repo | null,
-): OfferedSkills {
-  return useSkills(
-    offersSkills(flow) ? (repo?.id ?? null) : null,
-    startAskOf(repo),
+function recalledIn(
+  values: FormValues,
+  { flow, ...calls }: { flow: FlowEntry } & Parameters<typeof recalled>[1],
+): FormValues {
+  const prompts = new Set([
+    LAUNCH_TEXT,
+    ...flow.inputs.filter(takesPrompt).map(({ name }) => name),
+  ]);
+  return Object.fromEntries(
+    Object.entries(values).map(([name, value]) => [
+      name,
+      prompts.has(name) ? recalled(value, calls) : value,
+    ]),
   );
+}
+
+function useFormSkills(
+  flow: FlowEntry | null,
+  {
+    repo,
+    draft,
+    read,
+  }: { repo: Repo | null; draft: AutomationDraft; read: FlowDetail | null },
+): FormSkills {
+  const callingOf = useCallingOf();
+  const repoId = offersSkills(flow) ? (repo?.id ?? null) : null;
+  const start = startAskOf(repo);
+  const agent = draft.agent?.id ?? promptAgentOf(read?.agents ?? []);
+  const called = useCalledSkills(repoId, { start, agent });
+  return {
+    skills: useSkills(repoId, start),
+    called,
+    valuesFor: (next) => {
+      const typed = flow === null ? undefined : draft.values[flow.id];
+      return flow === null || typed === undefined || next === agent
+        ? draft.values
+        : {
+            ...draft.values,
+            [flow.id]: recalledIn(typed, {
+              flow,
+              skills: called.skills,
+              from: called.calling.sign,
+              to: callingOf(next).sign,
+            }),
+          };
+    },
+  };
 }
 
 export function useAutomationForm(
@@ -171,8 +225,12 @@ export function useAutomationForm(
   const flow = flowOf(groups, draft.flowId);
   const repo = repoFor(flow, { repos, repoId: draft.repoId });
   const branch = useStartBranch(repo);
-  const skills = useOfferedSkills(flow, repo);
   const read = useFlow(flow?.id ?? null).flow;
+  const { skills, called, valuesFor } = useFormSkills(flow, {
+    repo,
+    draft,
+    read,
+  });
   const values = valuesOf(flow, { draft, read });
   const preview = useSchedulePreview(draft.cron);
   const asksAt = useAsksAt(flow, repo);
@@ -180,7 +238,9 @@ export function useAutomationForm(
   const name = draft.name ?? nameOfFlow(flow);
 
   const change = (changed: Partial<AutomationDraft>): void => {
-    keep(form, { draft: { ...draft, ...changed }, errors: null });
+    const { agent } = changed;
+    const typed = agent ? { values: valuesFor(agent.id) } : {};
+    keep(form, { draft: { ...draft, ...typed, ...changed }, errors: null });
   };
 
   const filled = {
@@ -206,6 +266,7 @@ export function useAutomationForm(
     values,
     keptSecrets: secrets.kept,
     skills,
+    called,
     preview,
     asksAt,
     problems: problemsOf({ ...filled, refused }),
@@ -235,6 +296,7 @@ export function fieldsOf({ flow, repo, name, values, draft }: AutomationForm) {
         launchText:
           flow.launchAsk === "text" ? (values[LAUNCH_TEXT] ?? "").trim() : null,
         inputs: filledOf(flow.inputs, values),
+        ...(draft.agent === null ? {} : { agent: draft.agent }),
         cron: draft.cron.trim(),
       };
 }

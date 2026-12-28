@@ -91,10 +91,6 @@ export function useAgentLabel(agent: string): string {
   return agentLabelOf(useAgents(), agent);
 }
 
-export function useTaskAgentName(): string {
-  return useAgentNames()(TASK_AGENT);
-}
-
 export function useAgentLookups({
   checkOnMount = false,
 }: AgentLookupsOptions = {}): readonly LookedUpAgent[] {

@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type {
+  Flow,
   FlowSnapshot,
   InputValue,
   ItemValue,
@@ -22,7 +23,6 @@ import {
   AGENT_NAMES,
   type AgentName,
   isAgentName,
-  TASK_AGENT,
 } from "@repo/core/modules/session/domain/session/agent.catalog";
 import {
   SESSION_EFFORTS,
@@ -146,13 +146,27 @@ export class ItemOverrideDomainService {
     ];
   }
 
+  public agentsDeclaredBy(
+    { definition }: Pick<Flow, "definition">,
+    offered: readonly Flow[],
+  ): AgentName[] {
+    const steps = definition?.steps ?? [];
+    const called = steps.flatMap((step) =>
+      step.kind === "flow"
+        ? (offered.find(({ ref }) => ref.name === step.flow)?.definition
+            ?.steps ?? [])
+        : [],
+    );
+    return [...new Set(this.agentsIn([...steps, ...called], []))];
+  }
+
   private agentsIn(
-    steps: readonly SnapshotStep[],
+    steps: readonly (SnapshotStep | Step)[],
     inputs: readonly InputValue[],
   ): AgentName[] {
     return steps.flatMap((step) => {
       if (step.kind === "merge") {
-        return [TASK_AGENT];
+        return [this.agents.agentOf(step.resolve.agent)];
       }
       return runsInSession(step) ? this.agentsPlaying(step, inputs) : [];
     });

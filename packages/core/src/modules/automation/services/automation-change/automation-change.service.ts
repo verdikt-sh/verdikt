@@ -7,6 +7,7 @@ import {
 import { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
 import { AutomationRepoNotConnectedException } from "@repo/core/modules/automation/domain/automation/automation.exceptions";
 import {
+  type AutomationAgent,
   type AutomationDraft,
   type AutomationErrors,
   type AutomationFlow,
@@ -41,6 +42,7 @@ export interface AutomationInput {
   repoId: string;
   launchText: string | null;
   inputs: Values;
+  agent: AutomationAgent | null;
   cron: string;
 }
 
@@ -66,9 +68,17 @@ interface CheckedFlow {
   flow: NamedFlow;
   repo: RepoView;
   filled: Values;
+  agent: AutomationAgent | null;
+}
+
+interface KeptOfBefore {
+  secrets: Values;
+  agent: AutomationAgent | null;
 }
 
 const NO_VALUES: Values = {};
+
+const NOTHING_BEFORE: KeptOfBefore = { secrets: NO_VALUES, agent: null };
 
 function filledIn(inputs: Values): Values {
   return Object.fromEntries(
@@ -149,7 +159,10 @@ export class AutomationChangeService {
     orgId,
     ...input
   }: CreateAutomationInput): Promise<AutomationSaved> {
-    const { errors, draft, secrets } = await this.checked(input, NO_VALUES);
+    const { errors, draft, secrets } = await this.checked(
+      input,
+      NOTHING_BEFORE,
+    );
     if (draft === null) {
       return { saved: null, errors };
     }
@@ -185,10 +198,10 @@ export class AutomationChangeService {
         const known = this.answersSameFlow(automation, input)
           ? before
           : NO_VALUES;
-        const { errors, draft, secrets } = await this.checked(
-          input,
-          known ?? NO_VALUES,
-        );
+        const { errors, draft, secrets } = await this.checked(input, {
+          secrets: known ?? NO_VALUES,
+          agent: automation.agent,
+        });
         if (known === null) {
           outcome.errors = notKept(errors);
           return false;
@@ -282,7 +295,7 @@ export class AutomationChangeService {
 
   private async checked(
     input: AutomationInput,
-    kept: Values,
+    { secrets: kept, agent }: KeptOfBefore,
   ): Promise<Checked> {
     const filled = filledIn({ ...kept, ...input.inputs });
     const repo = await this.checks.repoOf(input.repoId);
@@ -306,7 +319,15 @@ export class AutomationChangeService {
     };
     return repo === null || flow === null || isRefused(errors)
       ? { errors, draft: null, secrets: NO_VALUES }
-      : { errors, ...(await this.draftOf(input, { flow, repo, filled })) };
+      : {
+          errors,
+          ...(await this.draftOf(input, {
+            flow,
+            repo,
+            filled,
+            agent: input.agent ?? agent,
+          })),
+        };
   }
 
   private nameError(name: string): AutomationErrors["name"] {
@@ -355,7 +376,7 @@ export class AutomationChangeService {
 
   private async draftOf(
     { name, flow: ref, launchText, cron }: AutomationInput,
-    { flow, repo, filled }: CheckedFlow,
+    { flow, repo, filled, agent }: CheckedFlow,
   ): Promise<{ draft: AutomationDraft; secrets: Values }> {
     const inputs = flow.kind === "found" ? flow.inputs : [];
     const asked = new Set(inputs.map((input) => input.name));
@@ -378,6 +399,7 @@ export class AutomationChangeService {
           remote: await this.repos.remoteOf(repo).catch(() => null),
         },
         launchText: takesLaunchText(flow) ? launchText : null,
+        agent,
         inputs: {
           values: Object.fromEntries(
             entries.filter(([input]) => !secretNames.has(input)),

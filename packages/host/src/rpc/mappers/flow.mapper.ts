@@ -348,6 +348,7 @@ export function toFlowDetailRead(
     path: flow.path,
     defaults: toFlowDefaults(flow.defaults),
     steps: flow.steps.map(toFlowStep),
+    agents: [...flow.agents],
     problemDetail:
       flow.problemDetail === null
         ? null
@@ -360,6 +361,7 @@ export function toPrepareFlowQuery(input: PrepareFlowInput): PrepareFlowQuery {
     repoId: input.repoId,
     prompt: input.prompt,
     agent: input.agent ?? null,
+    stepsAgent: input.stepsAgent ?? null,
     inputs: input.inputs === null ? null : { ...input.inputs },
     from: input.from,
     choices: {
@@ -381,6 +383,7 @@ export function toTrustFlowScriptsCommand(
       repoId: input.repoId,
       prompt: input.prompt,
       agent: input.agent ?? null,
+      stepsAgent: input.stepsAgent ?? null,
       inputs: input.inputs === null ? null : { ...input.inputs },
       from: input.from,
       choices: {

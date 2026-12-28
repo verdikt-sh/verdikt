@@ -115,8 +115,14 @@ describe("SessionAgentService", () => {
     await bed.module.close();
   });
 
-  async function started(agent: StepStart["agent"]): Promise<SessionStart> {
-    await sessions.create(NEW_SESSION, stepOf(agent));
+  async function started(
+    agent: StepStart["agent"],
+    prompt = NEW_SESSION.prompt,
+  ): Promise<SessionStart> {
+    await sessions.create(
+      { ...NEW_SESSION, prompt },
+      { ...stepOf(agent), prompt },
+    );
     let start: SessionStart | null = null;
     await sessions.start({ sessionId: SESSION }, (given) => {
       start = given;
@@ -508,6 +514,14 @@ describe("SessionAgentService", () => {
     await expect(started("codex")).rejects.toBeInstanceOf(
       SessionSkillFileMissingException,
     );
+  });
+
+  it("gives a step that calls no skill its prompt alone, such as a merge to resolve", async () => {
+    skillFile = null;
+
+    const start = await started("codex", "Resolve the conflicts of docs");
+
+    expect(start.args.at(-1)).toBe("Resolve the conflicts of docs");
   });
 
   it("runs a Codex step once, refusing to start it again", async () => {

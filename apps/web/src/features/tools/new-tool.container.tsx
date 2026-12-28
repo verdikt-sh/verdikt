@@ -2,7 +2,6 @@ import type { Repo, ToolLevel } from "@repo/sdk";
 import { useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { useTaskAgentName } from "~/api/agent.queries";
 import { usePreferences } from "~/api/preference.queries";
 import { useRepos } from "~/api/repo.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
@@ -18,6 +17,7 @@ import {
   NewToolForm,
 } from "~/features/tools/components/new-tool-form";
 import { ToolsBreadcrumb } from "~/features/tools/components/tools-breadcrumb";
+import { useWritingAgent } from "~/hooks/use-writing-agent";
 import { chosenRepoOf } from "~/lib/chosen-repo";
 import { MESSAGES } from "~/lib/messages";
 
@@ -70,8 +70,14 @@ function NewToolBody() {
   );
 }
 
+function describedBy(agentName: string | null): string {
+  return agentName === null
+    ? "Write its script, then run it like any other tool."
+    : `Say what the script should do. ${agentName} writes it, then you run it like any other tool.`;
+}
+
 export function NewToolContainer() {
-  const agentName = useTaskAgentName();
+  const { agent, none } = useWritingAgent();
   return (
     <main
       aria-label="New tool"
@@ -84,7 +90,9 @@ export function NewToolContainer() {
         <PageHeader
           scale="view"
           title="New tool"
-          description={`Say what the script should do. ${agentName} writes it, then you run it like any other tool.`}
+          description={describedBy(
+            none ? null : (agent?.shortLabel ?? "An agent"),
+          )}
         />
         <NewToolBody />
       </div>

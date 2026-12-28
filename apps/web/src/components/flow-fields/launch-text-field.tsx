@@ -1,6 +1,5 @@
 import type { FlowDetail } from "@repo/sdk";
 
-import type { OfferedSkills } from "~/api/skill.queries";
 import { PromptInput } from "~/components/flow-fields/prompt-input";
 import {
   Field,
@@ -8,6 +7,7 @@ import {
   FieldError,
   FieldLabel,
 } from "~/components/ui/field";
+import type { CalledSkills } from "~/hooks/use-called-skills";
 import { LAUNCH_TEXT_LABEL } from "~/lib/launch-ask";
 
 const NUMBERS = new Intl.ListFormat("en");
@@ -26,14 +26,14 @@ export function LaunchTextField({
   id,
   value,
   error,
-  skills,
+  called,
   onChange,
 }: {
   steps: FlowDetail["steps"];
   id: string;
   value: string;
   error: string | undefined;
-  skills: OfferedSkills;
+  called: CalledSkills;
   onChange: (value: string) => void;
 }) {
   return (
@@ -49,7 +49,7 @@ export function LaunchTextField({
       </FieldDescription>
       <PromptInput
         id={id}
-        skills={skills}
+        called={called}
         aria-required
         aria-invalid={error !== undefined || undefined}
         aria-describedby={`${id}-about${error === undefined ? "" : ` ${id}-error`}`}

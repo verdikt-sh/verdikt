@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 
+import { AgentMenus } from "~/components/agent-menus/agent-menus";
 import { DraftLabels } from "~/components/app-shell/draft-labels";
 import { ErrorLine } from "~/components/error-line";
 import { PromptField } from "~/components/flow-fields/prompt-field";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
-import { AgentMenus } from "~/features/new-task/components/agent-menus";
 import { PaneHeader } from "~/features/new-task/components/flow-pane-header";
 import { FlowVersion } from "~/features/new-task/components/flow-version";
 import { LaunchAccount } from "~/features/new-task/components/launch-account";
@@ -46,7 +46,7 @@ type PromptFormProps = {
   back: BackToList;
   chosenEffort: ChosenEffort;
   starting: boolean;
-  onLaunch: (start: NewTask) => void;
+  onLaunch: (start: NewTask, agents: readonly string[]) => void;
 };
 
 export function PromptForm({
@@ -79,6 +79,7 @@ export function PromptForm({
     chooseRepo(id);
   });
   const version = useFlowVersion(prompt, { flows: flows.flows, start });
+  const agents = version.flow?.agents ?? [chosen.id];
   const localDraft = localDraftOf(prompt, flows.flows);
   const onCheckout = flowNamedIn(prompt, flows.flows)?.onCheckout ?? false;
   const tooLong = isTooLong(prompt);
@@ -116,13 +117,14 @@ export function PromptForm({
           agent: chosen.id,
         },
       ),
+      agents,
     );
   };
   useConfirm(launch, true);
 
   return (
     <>
-      <LaunchAccount agent={chosen.id} />
+      <LaunchAccount agents={agents} />
       <LaunchPane
         label="Your prompt"
         header={<FillHeader title="Your prompt" back={back} />}

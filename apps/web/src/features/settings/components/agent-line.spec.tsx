@@ -127,8 +127,6 @@ it("tells how to sign in to an agent that is signed out, and what it cannot do y
 
   expect(await screen.findByText("codex login")).toBeVisible();
   expect(
-    screen.getByText(
-      "In Verdikt: its skills are not listed, no picked-up tasks, one account.",
-    ),
+    screen.getByText("In Verdikt: no picked-up tasks, one account."),
   ).toBeVisible();
 });

@@ -2,7 +2,6 @@ import type { NewFlowLevel, Repo } from "@repo/sdk";
 import { useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { useTaskAgentName } from "~/api/agent.queries";
 import { usePreferences } from "~/api/preference.queries";
 import { useRepos } from "~/api/repo.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
@@ -18,6 +17,7 @@ import {
   type NewFlowDraft,
   NewFlowForm,
 } from "~/features/flows/components/new-flow-form";
+import { useWritingAgent } from "~/hooks/use-writing-agent";
 import { chosenRepoOf } from "~/lib/chosen-repo";
 import { MESSAGES } from "~/lib/messages";
 
@@ -76,8 +76,14 @@ function NewFlowBody() {
   );
 }
 
+function describedBy(agentName: string | null): string {
+  return agentName === null
+    ? "Write its file, then open it like any other flow."
+    : `Say what the flow should do. ${agentName} writes the file, then you open it like any other flow.`;
+}
+
 export function NewFlowContainer() {
-  const agentName = useTaskAgentName();
+  const { agent, none } = useWritingAgent();
   return (
     <main
       aria-label="New flow"
@@ -90,7 +96,9 @@ export function NewFlowContainer() {
         <PageHeader
           scale="view"
           title="New flow"
-          description={`Say what the flow should do. ${agentName} writes the file, then you open it like any other flow.`}
+          description={describedBy(
+            none ? null : (agent?.shortLabel ?? "An agent"),
+          )}
         />
         <NewFlowBody />
       </div>

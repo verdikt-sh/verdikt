@@ -3,7 +3,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { SquareArrowOutUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { useTaskAgentName } from "~/api/agent.queries";
 import { useCreateFlowFile } from "~/api/flow.mutations";
 import { useFlowGroups } from "~/api/flow.queries";
 import { useAskNewFlow } from "~/api/task.mutations";
@@ -49,10 +48,12 @@ function WriteItYourself({
   place: { level, repo },
   name,
   lock: { inFlight, begin, end },
+  alone,
 }: {
   place: Place;
   name: string | null;
   lock: ReturnType<typeof useInFlight>;
+  alone: boolean;
 }) {
   const navigate = useNavigate();
   const editor = useDefaultEditorName();
@@ -82,7 +83,9 @@ function WriteItYourself({
   };
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-note-muted">Or write it yourself:</span>
+      <span className="text-note-muted">
+        {alone ? "Write it yourself:" : "Or write it yourself:"}
+      </span>
       <Button
         variant="outline"
         size="sm"
@@ -108,9 +111,8 @@ export function NewFlowForm({
   children: ReactNode;
 }) {
   const { level, repo } = place;
-  const agentName = useTaskAgentName();
   const conversation = useOpenFlowConversation();
-  const { blocked, lock } = conversation;
+  const { writing, lock } = conversation;
   const ask = useAskNewFlow();
   const { typed, wanted, picked, request } = draft;
   const { groups } = useFlowGroups();
@@ -165,36 +167,43 @@ export function NewFlowForm({
           }}
         />
       </div>
-      <Card edge="border" size="sm">
-        <form
-          aria-label="Describe this flow"
-          className="flex flex-col gap-3 px-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            askAgent();
-          }}
-        >
-          <CardTitle>Describe this flow</CardTitle>
-          <Textarea
-            aria-label="What the flow should do"
-            text="body"
-            placeholder="e.g. list the PRs merged since the last tag, draft release notes, ask me to approve them, then publish the GitHub release."
-            value={request}
-            onChange={(event) => {
-              onDraft({ request: event.target.value });
+      {!writing.none && (
+        <Card edge="border" size="sm">
+          <form
+            aria-label="Describe this flow"
+            className="flex flex-col gap-3 px-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              askAgent();
             }}
-          />
-          <p className="text-note-muted">{whereWritten(agentName, repo)}</p>
-          <div>
-            <AskAgentButton
-              agentName={agentName}
-              ready={ready}
-              blocked={blocked}
+          >
+            <CardTitle>Describe this flow</CardTitle>
+            <Textarea
+              aria-label="What the flow should do"
+              text="body"
+              placeholder="e.g. list the PRs merged since the last tag, draft release notes, ask me to approve them, then publish the GitHub release."
+              value={request}
+              onChange={(event) => {
+                onDraft({ request: event.target.value });
+              }}
             />
-          </div>
-        </form>
-      </Card>
-      <WriteItYourself place={place} name={name} lock={lock} />
+            {writing.agent !== null && (
+              <p className="text-note-muted">
+                {whereWritten(writing.agent.shortLabel, repo)}
+              </p>
+            )}
+            <div>
+              <AskAgentButton writing={writing} ready={ready} />
+            </div>
+          </form>
+        </Card>
+      )}
+      <WriteItYourself
+        place={place}
+        name={name}
+        lock={lock}
+        alone={writing.none}
+      />
     </>
   );
 }

@@ -42,6 +42,7 @@ import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { LaneWorktreeReadyEvent } from "@repo/core/modules/worktree/domain/lane-worktree/lane-worktree-ready.event";
 import { LaneWorktreeRemovedEvent } from "@repo/core/modules/worktree/domain/lane-worktree/lane-worktree-removed.event";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+import { FAKE_CODEX, fakeShellOf } from "@repo/core/test-utils/codex-testing";
 import { FAKE_CLOCK_START } from "@repo/core/test-utils/fake-adapters";
 import {
   addFlowSession,
@@ -194,6 +195,11 @@ const PARTS_RESOLVED = PARTS.replace(
   "  - merge: all\n    resolve:\n      model: opus\n      effort: high\n",
 );
 
+const PARTS_BY_CODEX = PARTS.replace(
+  "  - merge: all\n",
+  "  - merge: all\n    resolve: { agent: codex }\n",
+);
+
 const SKILL_LANES = `steps:
   - skill: research
     then: goes-on
@@ -330,6 +336,7 @@ describe("FlowService", () => {
       { name: "skill-lanes", text: SKILL_LANES },
       { name: "parts", text: PARTS },
       { name: "parts-resolved", text: PARTS_RESOLVED },
+      { name: "parts-by-codex", text: PARTS_BY_CODEX },
       { name: "tried-first", text: TRIED_FIRST },
       { name: "budgeted", text: BUDGETED },
       { name: "tokened", text: TOKENED },
@@ -1510,7 +1517,12 @@ describe("FlowService", () => {
       ],
       next: { id: "check", does: "check" },
       failure: null,
-      resolve: { model: "sonnet", effort: "medium", always: false },
+      resolve: {
+        agent: null,
+        model: "sonnet",
+        effort: "medium",
+        always: false,
+      },
       agent: null,
     });
   });
@@ -1593,6 +1605,27 @@ describe("FlowService", () => {
       model: "opus",
       effort: "high",
       conversation: { kind: "new" },
+    });
+  });
+
+  it("starts the agent a merge step's resolve: names with its default model, and names it on the run", async () => {
+    fakeShellOf(bed.module).runnables.add(FAKE_CODEX);
+    const { resolving, flows } = await conflictingParts(
+      "/parts-by-codex add a button",
+    );
+
+    expect(resolving?.step).toMatchObject({
+      agent: "codex",
+      model: "default",
+      effort: "medium",
+    });
+    const [playing] = await flows.taskRuns([TASK_ID]);
+    expect(playing?.steps.map(({ agent }) => agent)).toContain("codex");
+    expect(
+      playing?.steps.find((step) => step.merge !== null)?.merge,
+    ).toMatchObject({
+      resolve: { agent: "codex" },
+      agent: { runsOnce: true },
     });
   });
 

@@ -201,6 +201,7 @@ const SHIP: FlowDetail = {
     permissions: "default",
     trustTools: false,
   },
+  agents: ["claude"],
   problemDetail: null,
   deletable: false,
   notReadyIn: [],
@@ -1063,7 +1064,7 @@ it("frames the error of a step above the steps, which stay in view, with its lin
     "The flow cannot be launched until this is fixed.",
   );
   expect(
-    within(problem).getByRole("button", { name: "Fix with Claude" }),
+    await within(problem).findByRole("button", { name: "Fix with Claude" }),
   ).toBeVisible();
   expect(screen.getByRole("list", { name: "Steps" })).toBeVisible();
 });

@@ -452,6 +452,7 @@ const CHECKED_DETAIL: FlowDetail = {
   label: "platform",
   path: ".verdikt/flows/checked.yaml",
   defaults: { model: null, effort: null, permissions: null, trustTools: false },
+  agents: ["claude"],
   problemDetail: null,
   localChanges: null,
   steps: [],

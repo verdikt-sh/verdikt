@@ -35,7 +35,7 @@ function nextOf({ automation }: AutomationDetail): string[] {
 }
 
 function shown(detail: AutomationDetail): string {
-  const { automation, launchText, inputs, secretInputs } = detail;
+  const { automation, launchText, inputs, secretInputs, agent } = detail;
   const { id, name, flow, repo, cron, nextRunAt, lastRun, missingSecrets } =
     automation;
   const pause = pauseText(automation);
@@ -48,6 +48,9 @@ function shown(detail: AutomationDetail): string {
       ["flow", flow.name],
       ["repo", repo.name],
       ["cron", cron],
+      ...(agent === null
+        ? []
+        : [["agent", `${agent.id}, ${agent.model}, ${agent.effort}`] as const]),
       ["next", nextRunAt === null ? null : momentText(nextRunAt)],
       [
         "last run",

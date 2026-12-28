@@ -1,5 +1,6 @@
 import type {
   LaneMerge,
+  MergeAgent,
   RunLane,
   RunMerge,
   StepsOfRunRead,
@@ -34,8 +35,20 @@ const MERGE_FAILURES = {
   choice: "FLOW_STEP.MERGE_CHOICE",
 } as const satisfies Record<MergeFailure, MessageCode>;
 
-export function mergeFailureText(failure: MergeFailure): string {
-  return messageText(MERGE_FAILURES[failure]);
+const ONE_RUN_FAILURES = {
+  markers: "FLOW_STEP.MERGE_MARKERS_ONE_RUN",
+  agent: "FLOW_STEP.MERGE_AGENT_FAILED_ONE_RUN",
+} as const satisfies Partial<Record<MergeFailure, MessageCode>>;
+
+export function mergeFailureText(
+  failure: MergeFailure,
+  agent: Pick<MergeAgent, "runsOnce"> | null = null,
+): string {
+  return messageText(
+    agent?.runsOnce === true && heldOnAgent(failure)
+      ? ONE_RUN_FAILURES[failure]
+      : MERGE_FAILURES[failure],
+  );
 }
 
 export function heldOnAgent(

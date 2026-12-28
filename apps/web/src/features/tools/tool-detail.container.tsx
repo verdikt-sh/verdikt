@@ -3,7 +3,6 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { SquareArrowOutUpRight } from "lucide-react";
 import { useState } from "react";
 
-import { useTaskAgentName } from "~/api/agent.queries";
 import { useToolDetail } from "~/api/tool.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { PageHeader, PageSection } from "~/components/app-shell/page";
@@ -24,22 +23,25 @@ import { useToolFile } from "~/features/tools/hooks/use-tool-file";
 import { type ToolRun, useToolRun } from "~/features/tools/hooks/use-tool-run";
 import { useClose } from "~/hooks/use-close";
 import { useToolOnScreen } from "~/hooks/use-tool-on-screen";
+import { useWritingAgent } from "~/hooks/use-writing-agent";
 import { MESSAGES } from "~/lib/messages";
 import { type ListedTool, toolKeyOf, toolSearchOf } from "~/lib/tool-ref";
 
 function ToolActions({ listed }: { listed: ListedTool }) {
   const file = useToolFile(listed);
-  const agentName = useTaskAgentName();
+  const { agent } = useWritingAgent();
   return (
     <HeaderPortal slot="actions">
-      <Link
-        to="/flows/tools/edit/$"
-        params={{ _splat: listed.tool.name }}
-        search={toolSearchOf(listed)}
-        className={buttonVariants({ variant: "outline", size: "sm" })}
-      >
-        Edit with {agentName}
-      </Link>
+      {agent !== null && (
+        <Link
+          to="/flows/tools/edit/$"
+          params={{ _splat: listed.tool.name }}
+          search={toolSearchOf(listed)}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          Edit with {agent.shortLabel}
+        </Link>
+      )}
       {file.editor !== null && (
         <Button
           variant="ghost-muted"

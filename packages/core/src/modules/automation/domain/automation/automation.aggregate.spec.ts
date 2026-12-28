@@ -1,5 +1,6 @@
 import { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
 import type {
+  AutomationAgent,
   AutomationCopy,
   AutomationDraft,
 } from "@repo/core/modules/automation/domain/automation/automation.types";
@@ -12,6 +13,7 @@ const DRAFT: AutomationDraft = {
   flow: { level: "project", name: "report" },
   repo: { id: "repo", name: "platform", remote: null },
   launchText: null,
+  agent: null,
   inputs: { values: { client: "acme" }, secrets: [] },
   cron: " 0  8 * * * ",
 };
@@ -40,6 +42,7 @@ function copyOf(changes: Partial<AutomationCopy> = {}): AutomationCopy {
     repo: { name: repo.name, remote: repo.remote },
     launchText,
     inputs,
+    agent: null,
     cron,
     enabled: true,
     deviceId: null,
@@ -48,7 +51,33 @@ function copyOf(changes: Partial<AutomationCopy> = {}): AutomationCopy {
   };
 }
 
+const CODEX: AutomationAgent = {
+  id: "codex",
+  model: "gpt-5",
+  effort: "high",
+  permissionMode: "ask",
+  fastMode: false,
+};
+
 describe("AutomationAggregate", () => {
+  it("keeps its agent when a copy names none, and takes the one a copy names", () => {
+    const mine = AutomationAggregate.receive(copyOf({ agent: CODEX }), {
+      repoId: null,
+      at: AT,
+    });
+
+    expect(mine.isSameAs(copyOf())).toBe(true);
+    mine.received(copyOf({ name: "Weekly" }), { repoId: null, at: AT });
+    expect(mine).toMatchObject({ name: "Weekly", agent: CODEX });
+
+    const claude = { ...CODEX, id: "claude", model: "opus" };
+    expect(mine.isSameAs(copyOf({ name: "Weekly", agent: claude }))).toBe(
+      false,
+    );
+    mine.received(copyOf({ agent: claude }), { repoId: null, at: AT });
+    expect(mine.agent).toEqual(claude);
+  });
+
   it("starts on, with a tidy name and schedule, and nothing of the past to run", () => {
     expect(automation()).toMatchObject({
       name: "Client report",

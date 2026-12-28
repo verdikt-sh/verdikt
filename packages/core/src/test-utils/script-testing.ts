@@ -96,6 +96,7 @@ export async function bootScripts({
           labels: [],
           withoutTools: [],
           askToolsOf: [],
+          stepsAgent: null,
           startRef: null,
           inputs: null,
           from: "base",

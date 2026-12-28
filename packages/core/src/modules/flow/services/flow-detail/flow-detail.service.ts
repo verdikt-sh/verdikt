@@ -4,6 +4,7 @@ import type {
   ItemValue,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import { hasConfirm } from "@repo/core/modules/flow/domain/flow/tool-step.types";
 import type { Budget } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
@@ -84,6 +85,11 @@ function stepOf({
       };
 }
 
+function agentIn(step: Step): AgentName | null {
+  if (step.kind === "merge") return step.resolve.agent;
+  return runsInSession(step) ? step.agent : null;
+}
+
 function argsOf(step: Step): string | null {
   if (step.kind === "flow") return step.argument;
   return step.kind === "workflow" ? step.args : null;
@@ -126,10 +132,7 @@ export class FlowDetailService {
           step.kind === "tool"
             ? this.toolSteps.writtenOf(step.given)
             : NOTHING_GIVEN,
-        agent:
-          step.kind === "skill" || step.kind === "workflow"
-            ? this.stepAgents.otherThanTask(step.agent)
-            : null,
+        agent: this.stepAgents.otherThanTask(agentIn(step)),
       }),
     );
   }

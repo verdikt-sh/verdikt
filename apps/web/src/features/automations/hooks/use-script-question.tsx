@@ -1,4 +1,5 @@
 import type {
+  AutomationAgent,
   FilledInputs,
   FlowSummary,
   PrepareFlowInput,
@@ -29,6 +30,7 @@ type AskedAbout = {
   repo: Repo;
   launchText: string | null;
   inputs: FilledInputs;
+  agent: AutomationAgent | null;
 };
 
 function noSignIn(): void {
@@ -48,10 +50,10 @@ export function useScriptQuestion(): {
   const left = useLeft();
 
   const approvedFirst = (
-    { flow, repo, launchText, inputs }: AskedAbout,
+    { flow, repo, launchText, inputs, agent }: AskedAbout,
     proceed: () => void,
   ): void => {
-    const choice = startChoiceOf(preferences, models);
+    const choice = agent ?? startChoiceOf(preferences, models);
     if (choice === null) {
       proceed();
       return;
@@ -66,6 +68,7 @@ export function useScriptQuestion(): {
       effort,
       permissionMode,
       fastMode,
+      stepsAgent: agent?.id ?? null,
       startRef: startRefOf(repo),
       taskId: null,
     };

@@ -174,7 +174,10 @@ export class SkillStepDomainService {
     return null;
   }
 
-  private mcpAgentProblem({ step, index }: SkillStepCheck): string | null {
+  public mcpAgentProblem({
+    step,
+    index,
+  }: Pick<SkillStepCheck, "step" | "index">): string | null {
     const agent = this.agents.agentOf(step.agent);
     const [server] = step.mcp;
     if (server === undefined || this.agents.has(agent, "mcp")) {

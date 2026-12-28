@@ -133,6 +133,7 @@ const snapshotMergeStepSchema = z.object({
   id: z.string(),
   joins: z.string(),
   resolve: z.object({
+    agent: z.string().nullable().default(null),
     model: z.string(),
     effort: z.enum(SESSION_EFFORTS),
     always: z.boolean(),
@@ -145,6 +146,7 @@ const snapshotMergeStepSchema = z.object({
 });
 
 const snapshotLaunchSchema = z.object({
+  agent: z.string().nullable().default(null),
   model: z.string().nullable().default(null),
   effort: z.enum(SESSION_EFFORTS).nullable().default(null),
   serverCode: z

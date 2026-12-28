@@ -228,6 +228,7 @@ export function toCreateTaskCommand(input: CreateTaskInput): CreateTaskCommand {
     startRef: input.startRef,
     withoutTools: input.withoutTools,
     askToolsOf: input.askToolsOf,
+    stepsAgent: input.stepsAgent ?? null,
     session: {
       id: input.session.id,
       agent: input.session.agent ?? null,

@@ -1,9 +1,9 @@
 import { routeSchema } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-route.schema";
+import { agentSchema } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-values.schema";
 import {
   MERGE_ALL,
   RESOLVE_EFFORT,
-  RESOLVE_MODEL,
-  type ResolvePolicy,
+  type WrittenResolve,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
 import { SESSION_EFFORTS } from "@repo/core/modules/session/session.service";
 import { z } from "zod";
@@ -16,21 +16,23 @@ export const MERGE_VALUE_PROBLEM =
 export const MERGE_KEYS_PROBLEM =
   "a merge: step takes only id:, merge:, resolve:, next: and max:";
 
-const DEFAULT_RESOLVE: ResolvePolicy = {
-  model: RESOLVE_MODEL,
+const DEFAULT_RESOLVE: WrittenResolve = {
+  agent: null,
+  model: null,
   effort: RESOLVE_EFFORT,
   always: false,
 };
 
 const RESOLVE_PROBLEM =
-  "resolve: is always, or holds model:, effort: and always:";
+  "resolve: is always, or holds agent:, model:, effort: and always:";
 
 const resolveSchema = z
   .preprocess(
     (raw) => (raw === "always" ? { always: true } : raw),
     z.strictObject(
       {
-        model: z.string().trim().min(1).default(RESOLVE_MODEL),
+        agent: agentSchema,
+        model: z.string().trim().min(1).nullable().default(null),
         effort: z.enum(SESSION_EFFORTS).default(RESOLVE_EFFORT),
         always: z.boolean().default(false),
       },

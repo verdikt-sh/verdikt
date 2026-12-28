@@ -75,6 +75,13 @@ export class SessionStartDomainService {
     );
   }
 
+  public callsSkill({
+    pendingPrompt,
+    prompt,
+  }: Pick<SessionAggregate, "pendingPrompt" | "prompt">): boolean {
+    return SKILL_CALL.test(pendingPrompt ?? prompt);
+  }
+
   public agentStartOf(
     session: SessionAggregate,
     { skills, conversationNamedBy, ...options }: StartOptions,

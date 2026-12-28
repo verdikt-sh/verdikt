@@ -57,7 +57,7 @@ function agentRow(
       key: sessionRowKey(run.taskId, target.sessionId),
       label: resolving.does,
       mark: agentLabelOf(resolving),
-      agent: null,
+      agent: agentShown(run, step),
       colour: null,
       open: { kind: "session", sessionId: target.sessionId },
       worktree: null,

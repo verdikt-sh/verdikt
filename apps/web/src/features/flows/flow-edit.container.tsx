@@ -4,7 +4,6 @@ import { Link, Navigate, useParams, useSearch } from "@tanstack/react-router";
 import { Archive, Plus } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { useTaskAgentName } from "~/api/agent.queries";
 import { useFlow } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
@@ -15,12 +14,14 @@ import { AskChange } from "~/features/flows/components/ask-change";
 import { FlowBeingEdited } from "~/features/flows/components/flow-being-edited";
 import { FlowsBreadcrumb } from "~/features/flows/components/flows-breadcrumb";
 import { useArchiveFlowConversation } from "~/hooks/use-archive-flow-conversation";
+import { useConversationAgentName } from "~/hooks/use-conversation-agent-name";
 import { openSessionAgain } from "~/hooks/use-session-statuses";
 import {
   NEW_CONVERSATION,
   useShownConversationId,
   useShownFlowConversation,
 } from "~/hooks/use-shown-flow-conversation";
+import { useWritingAgent } from "~/hooks/use-writing-agent";
 import { MESSAGES } from "~/lib/messages";
 import { askWake } from "~/lib/session-wake";
 
@@ -44,9 +45,10 @@ function EditActions({ flow }: { flow: FlowDetail | null }) {
   const conversation = useShownFlowConversation();
   const conversationId = useShownConversationId();
   const archive = useArchiveFlowConversation();
+  const { none } = useWritingAgent();
   return (
     <HeaderPortal slot="actions">
-      {conversationId !== null && flow !== null && (
+      {conversationId !== null && flow !== null && !none && (
         <NewConversation flowId={flow.id} />
       )}
       {conversation !== null && (
@@ -147,7 +149,6 @@ export function FlowEditContainer({
 }: {
   conversation: ReactNode;
 }) {
-  const editWithAgent = `Edit with ${useTaskAgentName()}`;
   const flowId = useParams({
     from: "/_app/flows/$flowId_/edit",
     select: (params) => params.flowId,
@@ -155,6 +156,8 @@ export function FlowEditContainer({
   const { flow, loading, failed } = useFlow(flowId);
   const conversationId = useShownConversationId();
   const shown = useShownFlowConversation();
+  const agentName = useConversationAgentName(shown);
+  const editWithAgent = agentName === null ? "Edit" : `Edit with ${agentName}`;
   const name = flow?.name ?? shown?.flowName ?? null;
   return (
     <main

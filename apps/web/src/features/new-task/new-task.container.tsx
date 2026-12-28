@@ -26,7 +26,6 @@ import { useDraftActions } from "~/features/new-task/stores/draft";
 import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
 import { useClose } from "~/hooks/use-close";
 import { useNewTaskLabelActions } from "~/hooks/use-new-task-labels";
-import { TASK_AGENT } from "~/lib/agents";
 import type { FlowView } from "~/lib/flow-view-storage";
 import {
   NO_FLOW,
@@ -37,6 +36,7 @@ import type { NewTask } from "~/lib/task-cache";
 
 type Started = {
   start: NewTask;
+  agents: readonly string[];
   onSent: () => void;
   onRefused: () => void;
   back: Partial<NewTaskSearch>;
@@ -71,10 +71,10 @@ function useLaunch(): Launch {
   return {
     starting,
     dialog,
-    launch: ({ start, onSent, onRefused, back }) => {
+    launch: ({ start, agents, onSent, onRefused, back }) => {
       arrive({
         space: start.orgId,
-        agent: start.session.agent ?? TASK_AGENT,
+        agents,
         at: { taskId: start.id, sessionId: start.session.id },
         flowWaitsOn: "task-page",
         asks: {
@@ -83,6 +83,7 @@ function useLaunch(): Launch {
           inputs: start.inputs,
           from: start.from,
           agent: start.session.agent,
+          stepsAgent: start.stepsAgent,
           startRef: start.startRef,
           taskId: null,
           model: start.session.model,
@@ -177,10 +178,11 @@ function ChoiceScreen({
             search: { flow: opened.id, from: opened.from, repo: opened.repo },
           });
         }}
-        onLaunch={(start, { id, from: launchedFrom, repo }) => {
+        onLaunch={(start, { id, from: launchedFrom, repo, agents }) => {
           const labelled = labels.read(id);
           launch({
             start,
+            agents,
             onSent: () => {
               labels.clearUnlessChanged(id, labelled);
             },
@@ -240,11 +242,12 @@ function FlowFormScreen({
         back={back}
         shown={shown}
         starting={starting}
-        onLaunch={(start) => {
+        onLaunch={(start, agents) => {
           const launched = fills.read(id);
           const labelled = labels.read(id);
           launch({
             start,
+            agents,
             onSent: () => {
               fills.clearUnlessChanged(id, launched);
               labels.clearUnlessChanged(id, labelled);
@@ -283,11 +286,12 @@ function PromptScreen({
         back={back}
         chosenEffort={chosenEffort}
         starting={starting}
-        onLaunch={(start) => {
+        onLaunch={(start, agents) => {
           draft.clear();
           labels.clear(NO_FLOW);
           launch({
             start,
+            agents,
             onSent: ignored,
             onRefused: () => {
               draft.restore(start.prompt);

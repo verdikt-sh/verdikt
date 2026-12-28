@@ -15,6 +15,7 @@ import {
   FieldLabel,
 } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import { AgentField } from "~/features/automations/components/agent-field";
 import {
   FlowChoice,
   RepositoryChoice,
@@ -118,7 +119,7 @@ function NameField({
 }
 
 function InputFields({
-  form: { flow, repo, steps, values, skills, keptSecrets, changeValue },
+  form: { flow, repo, steps, values, skills, called, keptSecrets, changeValue },
   errors,
   idOf,
 }: {
@@ -134,7 +135,7 @@ function InputFields({
         id={idOf(LAUNCH_TEXT)}
         value={values[LAUNCH_TEXT] ?? ""}
         error={errors.inputs[LAUNCH_TEXT]}
-        skills={skills}
+        called={called}
         onChange={(text) => {
           changeValue(LAUNCH_TEXT, text);
         }}
@@ -156,6 +157,7 @@ function InputFields({
         values={values}
         errors={errors.inputs}
         skills={skills}
+        called={called}
         keptSecrets={keptSecrets}
         idOf={idOf}
         onChange={changeValue}
@@ -241,8 +243,8 @@ export function AutomationForm({
     }
     const fields = fieldsOf(form);
     if (fields !== null && flow !== null && repo !== null) {
-      const { launchText, inputs } = fields;
-      approvedFirst({ flow, repo, launchText, inputs }, () => {
+      const { launchText, inputs, agent = null } = fields;
+      approvedFirst({ flow, repo, launchText, inputs, agent }, () => {
         onSave(fields, repo);
       });
     }
@@ -303,6 +305,12 @@ export function AutomationForm({
             />
           )}
           <InputFields form={form} errors={shown} idOf={idOf} />
+          <AgentField
+            agent={draft.agent}
+            onChange={(agent) => {
+              change({ agent });
+            }}
+          />
           <ScheduleFields
             cronId={ids.cron}
             schedule={draft}

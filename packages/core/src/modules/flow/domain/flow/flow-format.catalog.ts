@@ -176,7 +176,7 @@ steps:
 
 ### \`merge: all\`, keep every part
 
-It merges the worktrees of the nearest \`workspace: own\` step above. \`resolve: { model: opus, effort: high, always: true }\` sets the agent that resolves a conflict.
+It merges the worktrees of the nearest \`workspace: own\` step above. \`resolve: { model: opus, effort: high, always: true }\` sets the agent that resolves a conflict, and \`agent:\` there names another one, as on a \`skill:\` step.
 
 \`\`\`yaml
 version: 2

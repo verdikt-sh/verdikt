@@ -77,6 +77,7 @@ export class CodexService implements OnApplicationBootstrap {
         conversation: this.conversation,
         resumes: true,
         locksFolder: false,
+        runsCommand: false,
         skills: {
           sign: "$",
           source: {

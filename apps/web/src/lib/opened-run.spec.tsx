@@ -65,7 +65,7 @@ function merge(phase: Merge["phase"], failure: Merge["failure"]): Merge {
     lanes: [],
     next: null,
     failure,
-    resolve: { model: "sonnet", effort: "medium", always: false },
+    resolve: { agent: null, model: "sonnet", effort: "medium", always: false },
     agent: null,
   };
 }

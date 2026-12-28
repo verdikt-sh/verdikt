@@ -6,7 +6,7 @@ import type { StartAnswers } from "~/lib/start-check";
 
 export type SessionArrival = {
   space: Space;
-  agent: string;
+  agents: readonly string[];
   at: { taskId: string; sessionId: string };
   flowWaitsOn: "this-page" | "task-page";
   asks: PrepareFlowInput | null;

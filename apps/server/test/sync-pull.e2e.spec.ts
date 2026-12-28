@@ -458,6 +458,30 @@ describe("the changes an app pulls after a number", () => {
     ]);
   });
 
+  it("keeps the agent of an automation when an older app saves it without one", async () => {
+    const id = randomUUIDv7();
+    const agent = {
+      id: "codex",
+      model: "gpt-5",
+      effort: "high",
+      permissionMode: "ask",
+      fastMode: false,
+    };
+    const pushed = async (overrides: Record<string, unknown>) => {
+      const before = await sync.reached();
+      await push(owner, [automationSave(id, overrides)]);
+      const { changes } = await owner.sync.pull({ after: before });
+      return changes[0]?.row;
+    };
+
+    expect(await pushed({})).not.toHaveProperty("agent");
+    expect(await pushed({ agent })).toMatchObject({ agent });
+    expect(await pushed({ name: "Weekly report" })).toMatchObject({
+      name: "Weekly report",
+      agent,
+    });
+  });
+
   it("gives its owner back the thread another member resolved, with that member as the resolver", async () => {
     const taskId = randomUUIDv7();
     const threadId = randomUUIDv7();

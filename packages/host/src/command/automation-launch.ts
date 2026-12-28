@@ -24,6 +24,7 @@ export interface AutomationStart {
   readonly repo: Pick<Repo, "id" | "name" | "startBranch"> | null;
   readonly launchText: string | null;
   readonly inputs: Readonly<Record<string, string>>;
+  readonly agent: AutomationDetail["agent"];
 }
 
 export interface CheckedStart {
@@ -39,11 +40,9 @@ export class AutomationLaunch {
     repo,
     launchText,
     inputs,
+    agent,
   }: AutomationStart): Promise<CheckedStart> {
-    const [choices, { permissionMode }] = await Promise.all([
-      sessionChoices(this.at, AS_PREFERRED),
-      this.at.host.preference.get(),
-    ]);
+    const { choices, permissionMode } = await this.choicesOf(agent);
     const check =
       repo === null
         ? null
@@ -58,6 +57,7 @@ export class AutomationLaunch {
               from: "base",
               ...choices,
               permissionMode,
+              stepsAgent: agent?.id ?? null,
               startRef: startRefOf(repo, null),
               taskId: null,
             })
@@ -69,10 +69,23 @@ export class AutomationLaunch {
     };
   }
 
+  private async choicesOf(agent: AutomationDetail["agent"]) {
+    if (agent !== null) {
+      const { id: _id, ...choices } = agent;
+      return { choices, permissionMode: agent.permissionMode };
+    }
+    const [choices, { permissionMode }] = await Promise.all([
+      sessionChoices(this.at, AS_PREFERRED),
+      this.at.host.preference.get(),
+    ]);
+    return { choices, permissionMode };
+  }
+
   public async grantsOf({
     automation: { flow, repo },
     launchText,
     inputs,
+    agent,
   }: AutomationDetail): Promise<CheckedStart["grants"]> {
     const { repos } = await this.at.host.repo.list();
     const { grants } = await this.check({
@@ -80,6 +93,7 @@ export class AutomationLaunch {
       repo: repos.find(({ id }) => id === repo.id) ?? null,
       launchText,
       inputs,
+      agent,
     });
     return grants;
   }

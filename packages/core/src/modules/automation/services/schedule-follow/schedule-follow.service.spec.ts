@@ -624,6 +624,7 @@ describe("ScheduleFollowService", () => {
         repoId: bed.repoId,
         launchText: null,
         inputs: { client: "acme" },
+        agent: null,
         cron: "0 12 * * *",
       });
       const due = vi.spyOn(

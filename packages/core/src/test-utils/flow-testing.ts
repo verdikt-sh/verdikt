@@ -212,14 +212,16 @@ export function createFlowTask(
     labels = [],
     withoutTools = [],
     askToolsOf = [],
+    stepsAgent = null,
     ...props
   }: Omit<
     CreateTaskProps,
-    "repoId" | "labels" | "withoutTools" | "askToolsOf"
+    "repoId" | "labels" | "withoutTools" | "askToolsOf" | "stepsAgent"
   > & {
     labels?: CreateTaskProps["labels"];
     withoutTools?: CreateTaskProps["withoutTools"];
     askToolsOf?: CreateTaskProps["askToolsOf"];
+    stepsAgent?: CreateTaskProps["stepsAgent"];
   },
 ): Promise<CreateTaskResponseDto> {
   return bed.commands.execute(
@@ -228,6 +230,7 @@ export function createFlowTask(
       labels,
       withoutTools,
       askToolsOf,
+      stepsAgent,
       repoId: bed.repoId,
     }),
   );

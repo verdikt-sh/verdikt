@@ -1,11 +1,16 @@
 import type {
   AddedRepo,
+  Agent,
+  AgentList,
   AgentModels,
   FlowFileCreated,
   FlowGroups,
+  FoundAgent,
   OpenInList,
+  PreferenceDone,
   Preferences,
   RepoList,
+  SetPreferenceInput,
 } from "@repo/sdk";
 import type { FlowConversationTask, NewFlowInput } from "@repo/sdk/task";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -21,6 +26,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { AGENTS, CLAUDE, CODEX, INSTALLATION } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import {
   HeaderSlot,
@@ -42,6 +48,11 @@ const host = vi.hoisted(() => ({
   groups: vi.fn<() => Promise<FlowGroups>>(),
   repos: vi.fn<() => Promise<RepoList>>(),
   addRepo: vi.fn<() => Promise<AddedRepo>>(),
+  preferences: vi.fn<() => Promise<Preferences>>(),
+  setPreference:
+    vi.fn<(input: SetPreferenceInput) => Promise<PreferenceDone>>(),
+  agents: vi.fn<() => Promise<AgentList>>(),
+  findAgent: vi.fn<(input: { agent: string }) => Promise<FoundAgent>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -55,8 +66,15 @@ vi.mock("~/lib/host", async () => {
       newFlow: (input) => host.newFlowTask(input),
     },
     repo: { list: () => host.repos(), add: () => host.addRepo() },
-    preference: { get: () => Promise.resolve(PREFERENCES) },
-    agentProvider: { models: () => Promise.resolve(MODELS) },
+    preference: {
+      get: () => host.preferences(),
+      set: (input) => host.setPreference(input),
+    },
+    agentProvider: {
+      list: () => host.agents(),
+      find: (input) => host.findAgent(input),
+      models: () => Promise.resolve(MODELS),
+    },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
   });
 });
@@ -80,6 +98,11 @@ const WIDGET = {
 const OPEN_IN: OpenInList = {
   items: [{ id: "zed", kind: "editor", name: "Zed", hidden: false }],
   detected: true,
+};
+
+const WRITING_CODEX: Agent = {
+  ...CODEX,
+  capabilities: [...CODEX.capabilities, "command"],
 };
 
 const PREFERENCES: Preferences = {
@@ -169,6 +192,10 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.hasPointerCapture = () => false;
   for (const call of Object.values(host)) call.mockReset();
+  host.preferences.mockResolvedValue(PREFERENCES);
+  host.setPreference.mockResolvedValue(null);
+  host.agents.mockResolvedValue({ agents: AGENTS });
+  host.findAgent.mockResolvedValue({ installation: INSTALLATION });
   host.groups.mockResolvedValue({ groups: [] });
   host.repos.mockResolvedValue({ repos: [PLATFORM] });
 });
@@ -272,6 +299,78 @@ it("asks Claude for the flow with its name, place and request, then opens the co
       request: "Draft release notes.",
     }),
   );
+});
+
+it("asks the agent chosen in New task when it can write a flow, and offers the others found", async () => {
+  const user = userEvent.setup();
+  host.newFlowTask.mockImplementation((input) =>
+    Promise.resolve(conversationOf(input)),
+  );
+  host.preferences.mockResolvedValue({ ...PREFERENCES, agent: "codex" });
+  host.agents.mockResolvedValue({ agents: [CLAUDE, WRITING_CODEX] });
+  renderAt("/flows/new");
+
+  const ask = await screen.findByRole("button", { name: /^Ask Codex/u });
+  expect(
+    screen.getByText(/^Codex writes the flow and its scripts/u),
+  ).toBeVisible();
+  await user.type(
+    screen.getByRole("textbox", { name: "Name" }),
+    "release-notes",
+  );
+  await user.type(
+    screen.getByRole("textbox", { name: "What the flow should do" }),
+    "Draft release notes.",
+  );
+  await user.click(ask);
+  await vi.waitFor(() => {
+    expect(host.newFlowTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        session: expect.objectContaining({ agent: "codex", model: "default" }),
+      }),
+    );
+  });
+});
+
+it("keeps the agent picked for the flow as the chosen one", async () => {
+  const user = userEvent.setup();
+  host.agents.mockResolvedValue({ agents: [CLAUDE, WRITING_CODEX] });
+  renderAt("/flows/new");
+
+  await user.click(await screen.findByRole("button", { name: /^Agent/u }));
+  await user.click(await screen.findByRole("menuitemradio", { name: "Codex" }));
+
+  expect(host.setPreference).toHaveBeenCalledWith({
+    name: "agent",
+    value: "codex",
+  });
+});
+
+it("asks another agent than the chosen one when that one cannot write a flow, with no choice of one", async () => {
+  host.preferences.mockResolvedValue({ ...PREFERENCES, agent: "codex" });
+  renderAt("/flows/new");
+
+  expect(
+    await screen.findByRole("button", { name: /^Ask Claude/u }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: /^Agent/u }),
+  ).not.toBeInTheDocument();
+});
+
+it("asks no agent when none found here can write a flow, and leaves the empty file", async () => {
+  host.findAgent.mockImplementation(({ agent }) =>
+    Promise.resolve({ installation: agent === "codex" ? INSTALLATION : null }),
+  );
+  renderAt("/flows/new");
+
+  expect(await screen.findByText("Write it yourself:")).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: /^Ask/u }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("textbox", { name: "What the flow should do" }),
+  ).not.toBeInTheDocument();
 });
 
 const PLATFORM_FLOWS: FlowGroups = {

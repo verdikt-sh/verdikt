@@ -180,6 +180,7 @@ export const prepareFlowInputSchema = z.object({
   inputs: filledInputsSchema,
   from: launchFromSchema,
   agent: agentIdSchema.optional(),
+  stepsAgent: agentIdSchema.nullish(),
   model: modelSchema,
   effort: effortSchema,
   permissionMode: permissionModeSchema,
@@ -280,6 +281,8 @@ const againInNewTaskSchema = z.strictObject({
     permissionMode: permissionModeSchema,
     fastMode: z.boolean(),
   }),
+  stepsAgent: agentIdSchema.nullable(),
+  agents: z.array(z.string()),
   onCheckout: z.boolean(),
   secrets: z.array(z.string()),
 });

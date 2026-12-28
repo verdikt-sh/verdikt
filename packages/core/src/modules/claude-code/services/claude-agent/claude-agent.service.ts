@@ -62,6 +62,7 @@ export class ClaudeAgentService {
         conversation: this.conversation,
         resumes: true,
         locksFolder: true,
+        runsCommand: true,
         skills: {
           sign: "/",
           source: {

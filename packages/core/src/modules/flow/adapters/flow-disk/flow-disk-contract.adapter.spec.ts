@@ -1506,7 +1506,7 @@ describe.each([
     );
   });
 
-  it("reads a merge: all step that joins every lane, its resolve: as always or as a model and effort, and refuses another merge: value or effort", async () => {
+  it("reads a merge: all step that joins every lane, its resolve: as always or as an agent, a model and an effort, and refuses another merge: value, agent or effort", async () => {
     const flows = join(disk.root, "flows");
     const parts = [
       "  - run: ./bump.sh",
@@ -1544,6 +1544,22 @@ describe.each([
         ]),
       },
       {
+        name: "agent",
+        text: afterPlan([
+          ...parts,
+          "  - merge: all",
+          "    resolve: { agent: codex }",
+        ]),
+      },
+      {
+        name: "unknown-agent",
+        text: afterPlan([
+          ...parts,
+          "  - merge: all",
+          "    resolve: { agent: codx }",
+        ]),
+      },
+      {
         name: "value",
         text: afterPlan([...parts, "  - merge: some"]),
       },
@@ -1560,15 +1576,26 @@ describe.each([
     expect(stepOf("plain")).toMatchObject({
       kind: "merge",
       id: "join",
-      resolve: { model: "sonnet", effort: "medium", always: false },
+      resolve: { agent: null, model: null, effort: "medium", always: false },
     });
     expect(stepOf("always")).toMatchObject({
       kind: "merge",
       id: null,
-      resolve: { model: "sonnet", effort: "medium", always: true },
+      resolve: { agent: null, model: null, effort: "medium", always: true },
     });
+    expect(stepOf("agent")).toMatchObject({
+      resolve: {
+        agent: "codex",
+        model: null,
+        effort: "medium",
+        always: false,
+      },
+    });
+    expect(
+      files.find(({ name }) => name === "unknown-agent")?.problem?.reason,
+    ).toContain("Unknown agent `codx`. Did you mean `codex`?");
     expect(stepOf("tuned")).toMatchObject({
-      resolve: { model: "opus", effort: "high", always: true },
+      resolve: { agent: null, model: "opus", effort: "high", always: true },
     });
     expect(
       files

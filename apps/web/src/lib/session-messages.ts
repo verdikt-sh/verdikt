@@ -15,6 +15,9 @@ export const SESSION_EXCEPTION_MESSAGES = {
   "AGENT.MISSING": {
     text: "The agent of this session is not installed on this device.",
   },
+  "AGENT.WITHOUT_COMMAND": {
+    text: "This agent cannot write a flow or a tool: it does not run the verdikt command in a session.",
+  },
   "AGENT.CANNOT_LOCK": {
     text: "This agent cannot work on a task picked up from someone else.",
     detail:

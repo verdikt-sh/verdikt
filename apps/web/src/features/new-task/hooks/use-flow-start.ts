@@ -14,7 +14,7 @@ import { pickedBeside, takenKeys } from "~/lib/new-task-labels";
 import type { NewTask } from "~/lib/task-cache";
 
 type FlowStart = {
-  agent: string;
+  agentsOf: (flow: FlowDetail | null) => readonly string[];
   chosen: ReturnType<typeof useTaskRepo>;
   offered: boolean;
   loading: boolean;
@@ -39,7 +39,7 @@ export function useFlowStart(flowId: string): FlowStart {
       ? (preferences.data?.currentOrganisation ?? null)
       : like.space;
   return {
-    agent: TASK_AGENT,
+    agentsOf: (flow) => (flow === null ? [] : (like?.agents ?? flow.agents)),
     chosen,
     offered: choice?.offered !== false,
     loading: repos.isPending || preferences.isPending,
@@ -56,7 +56,13 @@ export function useFlowStart(flowId: string): FlowStart {
           flow,
           labels: pickedBeside(labels, takenKeys(flow)),
         },
-        { repo, choice, orgId, agent: TASK_AGENT },
+        {
+          repo,
+          choice,
+          orgId,
+          agent: TASK_AGENT,
+          stepsAgent: like?.stepsAgent ?? null,
+        },
       );
     },
   };

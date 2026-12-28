@@ -51,7 +51,10 @@ import {
   TaskPickUpService,
 } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.service";
 import type { PickUpInput } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.types";
-import { TaskStartChoiceService } from "@repo/core/modules/task/services/task-start-choice/task-start-choice.service";
+import {
+  type AgentChoice,
+  TaskStartChoiceService,
+} from "@repo/core/modules/task/services/task-start-choice/task-start-choice.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import type { StartChoice } from "@repo/sdk/start-choice";
 
@@ -177,8 +180,8 @@ export class TaskService implements OnApplicationBootstrap {
     return this.creation.create(props, options);
   }
 
-  public startChoice(): Promise<StartChoice> {
-    return this.startChoices.read();
+  public startChoice(chosen: AgentChoice | null): Promise<StartChoice> {
+    return this.startChoices.read(chosen);
   }
 
   public originOf(taskId: string): Promise<TaskOrigin | null> {

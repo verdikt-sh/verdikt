@@ -1343,7 +1343,12 @@ it("draws the join of a part in conflict in the destructive tone", async () => {
       ],
       next: null,
       failure: null,
-      resolve: { model: "sonnet", effort: "medium", always: false },
+      resolve: {
+        agent: null,
+        model: "sonnet",
+        effort: "medium",
+        always: false,
+      },
       agent: null,
     },
   };

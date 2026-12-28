@@ -3927,7 +3927,12 @@ it("offers no Next step while a file of the merge waits for a person to choose i
               ],
               next: null,
               failure: "choice",
-              resolve: { model: "sonnet", effort: "medium", always: false },
+              resolve: {
+                agent: null,
+                model: "sonnet",
+                effort: "medium",
+                always: false,
+              },
               agent: null,
             },
             sub: null,

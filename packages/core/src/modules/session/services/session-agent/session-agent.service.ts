@@ -205,7 +205,7 @@ export class SessionAgentService {
       );
     }
     const lockedFolder = this.sessionStart.lockedFolderOf(session.taskId, lock);
-    const skillFile = goesOn ? null : await this.skillFileOf(sessionId);
+    const skillFile = goesOn ? null : await this.skillFileOf(session);
     const keys = (await this.sink?.keysOf(sessionId)) ?? null;
     const mailbox =
       lockedFolder === null && runs.runsCommand
@@ -242,12 +242,12 @@ export class SessionAgentService {
     }
   }
 
-  private async skillFileOf(sessionId: string): Promise<string> {
-    const skillFile = await this.skillFiles.fileOf(sessionId);
-    if (skillFile === null) {
+  private async skillFileOf(session: SessionAggregate): Promise<string | null> {
+    const skillFile = await this.skillFiles.fileOf(session.id);
+    if (skillFile === null && this.sessionStart.callsSkill(session)) {
       throw new SessionSkillFileMissingException(
         "the skill of this step has no SKILL.md to read",
-        { metadata: { sessionId } },
+        { metadata: { sessionId: session.id } },
       );
     }
     return skillFile;

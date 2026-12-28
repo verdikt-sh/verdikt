@@ -3,7 +3,6 @@ import type { FlowConversation } from "@repo/sdk/task";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 
-import { useTaskAgentName } from "~/api/agent.queries";
 import { useFlowChanges } from "~/api/flow.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { buttonVariants } from "~/components/ui/button";
@@ -12,6 +11,7 @@ import { UploadingSpinner } from "~/components/uploading-spinner";
 import { FixWithAgent } from "~/features/flows/components/fix-with-agent";
 import { FlowChangeGraph } from "~/features/flows/components/flow-change-graph";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
+import { useConversationAgentName } from "~/hooks/use-conversation-agent-name";
 import { useConversationStatus } from "~/hooks/use-conversation-status";
 import { cn } from "~/lib/cn";
 import {
@@ -46,16 +46,17 @@ function useLastSound(
 
 function Bar({
   working,
+  agentName,
   purpose,
   line,
   flowId,
 }: {
   working: boolean;
+  agentName: string;
   purpose: FlowConversation["purpose"] | null;
   line: string | null;
   flowId: string | null;
 }) {
-  const agentName = useTaskAgentName();
   return (
     <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b px-4">
       {working ? (
@@ -154,6 +155,7 @@ export function FlowBeingEdited({
   conversation,
 }: FlowBeingEditedProps) {
   const working = useConversationStatus(conversation) === "working";
+  const agentName = useConversationAgentName(conversation);
   const { changes } = useFlowChanges({
     id: flowId,
     taskId: conversation?.task.id ?? null,
@@ -198,6 +200,7 @@ export function FlowBeingEdited({
       {(working || loading || flow !== null) && (
         <Bar
           working={working}
+          agentName={agentName ?? "The agent"}
           purpose={conversation?.purpose ?? null}
           line={
             flow === null || problem !== null ? null : (shown?.line ?? null)

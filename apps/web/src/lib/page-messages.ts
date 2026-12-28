@@ -67,6 +67,7 @@ export type PageCode =
   | "AGENTS.MISSING"
   | "AGENTS.NO_PICKED_UP_TASK"
   | "AGENTS.NONE_INSTALLED"
+  | "AGENTS.NONE_WRITES"
   | "AGENTS.NOT_FOUND"
   | "AGENTS.NOT_INSTALLED"
   | "AGENTS.NOT_LOOKED"
@@ -308,6 +309,9 @@ export const PAGE_MESSAGES = {
   },
   "AGENTS.NONE_INSTALLED": {
     text: "Needs a coding agent, and none is installed on this device.",
+  },
+  "AGENTS.NONE_WRITES": {
+    text: "No agent of this device can write flows and tools.",
   },
   "AGENTS.NOT_FOUND": {
     text: "No coding agent found",

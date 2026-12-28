@@ -79,6 +79,7 @@ export async function createTaskOwnedBy(
       labels: [],
       withoutTools: [],
       askToolsOf: [],
+      stepsAgent: null,
       startRef: null,
       inputs: null,
       from: "base",

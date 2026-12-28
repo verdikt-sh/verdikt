@@ -354,6 +354,7 @@ export async function bootUploads({
         labels: [],
         withoutTools: [],
         askToolsOf: [],
+        stepsAgent: null,
         startRef: null,
         inputs: null,
         from: "base",

@@ -1133,6 +1133,7 @@ describe("FlowExpansionDomainService", () => {
           },
         ],
         launch: {
+          agent: null,
           permissionMode: "accept-edits",
           fastMode: true,
           model: "sonnet",

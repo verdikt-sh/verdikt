@@ -52,20 +52,20 @@ function checkedOf({
   return `${lane}: ${formatCounted(conflicts, CONFLICT)} in ${paths.join(", ")}`;
 }
 
-function agentStepOf(merge: RunMerge): JoinStep | null {
+function agentStepOf(merge: RunMerge, name: string): JoinStep | null {
   const agent = merge.agent;
   const from = `${agentLabelOf(merge.resolve)}, from resolve:`;
   if (agent !== null && !agent.review) {
     return {
       kind: "agent",
-      title: `An agent resolves ${agent.paths.join(", ")}`,
+      title: `${name} resolves ${agent.paths.join(", ")}`,
       detail: `${from} · ${formatCounted(agent.hunks, HUNK)}`,
     };
   }
   return agent !== null || merge.resolve.always
     ? {
         kind: "agent",
-        title: "An agent reviews the merge",
+        title: `${name} reviews the merge`,
         detail: `${from} always`,
       }
     : null;
@@ -82,8 +82,8 @@ function choiceStepOf({ lanes }: RunMerge): JoinStep | null {
       };
 }
 
-function resolvingStepsOf(merge: RunMerge): JoinStep[] {
-  const agent = agentStepOf(merge);
+function resolvingStepsOf(merge: RunMerge, name: string): JoinStep[] {
+  const agent = agentStepOf(merge, name);
   const choice = choiceStepOf(merge);
   const resolves = merge.agent !== null && !merge.agent.review;
   return (resolves ? [agent, choice] : [choice, agent]).filter(
@@ -91,7 +91,7 @@ function resolvingStepsOf(merge: RunMerge): JoinStep[] {
   );
 }
 
-function stepsOf(merge: RunMerge): JoinStep[] {
+function stepsOf(merge: RunMerge, name: string): JoinStep[] {
   const merged = merge.lanes
     .filter(({ outcome }) => outcome === "merged")
     .map(({ lane }) => lane);
@@ -109,7 +109,7 @@ function stepsOf(merge: RunMerge): JoinStep[] {
           : `${formatNames(merged)} merged into the task`,
       detail: "no agent: nothing rewritten, costs nothing",
     },
-    ...resolvingStepsOf(merge),
+    ...resolvingStepsOf(merge, name),
   ];
   return merge.next === null
     ? steps
@@ -158,8 +158,14 @@ function stateOf(index: number, active: number): StepState {
   return index === active ? "active" : "next";
 }
 
-export function JoinBlock({ merge }: { merge: RunMerge }) {
-  const steps = stepsOf(merge);
+export function JoinBlock({
+  merge,
+  agentName = "An agent",
+}: {
+  merge: RunMerge;
+  agentName?: string | undefined;
+}) {
+  const steps = stepsOf(merge, agentName);
   const active = activeOf(merge, steps);
   return (
     <Card className="mx-4 my-3">

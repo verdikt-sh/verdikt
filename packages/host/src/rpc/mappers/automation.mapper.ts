@@ -84,6 +84,7 @@ export function toCreateAutomationCommand(
     flow: { level: input.flow.level, name: input.flow.name },
     repoId: input.repoId,
     launchText: input.launchText,
+    agent: input.agent ?? null,
     inputs: input.inputs,
     cron: input.cron,
   });
@@ -98,6 +99,7 @@ export function toUpdateAutomationCommand(
     flow: { level: input.flow.level, name: input.flow.name },
     repoId: input.repoId,
     launchText: input.launchText,
+    agent: input.agent ?? null,
     inputs: input.inputs,
     cron: input.cron,
   });
@@ -355,6 +357,7 @@ export function toAutomationDetail(
   return {
     automation: toAutomation(detail),
     launchText: detail.launchText,
+    agent: detail.agent,
     inputs: Object.fromEntries(Object.entries(detail.inputs)),
     secretInputs: detail.secretInputs.map(({ name, kept }) => ({
       name,

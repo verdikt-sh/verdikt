@@ -26,7 +26,7 @@ Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow
 
 **New flow**, on the Flows page, starts a flow from nothing. Choose where it is saved: **A repository** (its `.verdikt/flows/`, and which repository when you have several) or **Personal** (your `~/.verdikt/flows/`, offered in all your repositories, with no repository needed). Give it a name, start it empty or, when that place has flows, from a copy of one, and say what it should do. **Ask Claude**, or the name of the agent that writes it, opens the page where that agent edits the flow. **Or write it yourself**: **Open an empty file** creates the empty file and opens it in your editor.
 
-**Edit with Claude**, on the page of a project or a personal flow, asks what should change. The button names the agent that does it, Claude for now. The page then keeps the conversation with the agent on the left, its questions and permission requests included, and the graph of the flow on the right, with the steps added, changed and removed since your request. The agent works in your checkout, on the branch it is on, or in `~/.verdikt` for a personal flow, and checks its file with `"$VERDIKT_COMMAND" flow check <name>` until it passes. Nothing is pushed. When Verdikt cannot read a flow, its page shows the line at fault with **Fix with Claude**.
+**Edit with Claude**, on the page of a project or a personal flow, asks what should change. The button names the agent that does it: the one chosen in New task when it can run the `verdikt` command in its session, or else the first one found that can. Claude and Grok can, Codex cannot yet. When several can, a menu beside the button picks another; when none can, no button is shown and you write the file yourself. The page then keeps the conversation with the agent on the left, its questions and permission requests included, and the graph of the flow on the right, with the steps added, changed and removed since your request. The agent works in your checkout, on the branch it is on, or in `~/.verdikt` for a personal flow, and checks its file with `"$VERDIKT_COMMAND" flow check <name>` until it passes. Nothing is pushed. When Verdikt cannot read a flow, its page shows the line at fault with **Fix with Claude**.
 
 Each request opens a conversation of its own, listed under **Flow conversations** at the bottom of the sidebar, never among your tasks. Archive one when you are done with it, and bring it back from **Archived**. A flow conversation never goes to your organisation's server.
 
@@ -130,7 +130,7 @@ steps:
   - skill: code-review # no agent: Claude again
 ```
 
-A step without `agent:` runs with Claude, whatever agent is chosen in New task or New session: that choice is for a prompt that starts no flow.
+A step without `agent:` runs with Claude, whatever agent is chosen in New task or New session: that choice is for a prompt that starts no flow. Only an [automation](#run-a-flow-on-a-schedule-automations) can give these steps another agent.
 
 `agent:` takes `claude`, `codex` or `grok`. A step that names another agent is checked when the flow is read: it stays listed with its problem, and cannot start, when
 
@@ -264,7 +264,7 @@ A flow with no `inputs:` still needs the text its steps work on when one of them
 
 ### Skills in a field
 
-In a `prompt` input and in the text of the flow, typing `/` lists the skills to insert: those of the repo at the branch chosen under the form, then your own. The other types and a `secret: true` input have no such list. A skill named in a value is not frozen with the run: the session reads it as it is when the step runs.
+In a `prompt` input and in the text of the flow, typing `/` lists the skills to insert: those of the repo at the branch chosen under the form, then your own. They are the skills of the agent that plays the steps, called its way (`$name` for Codex): the agent of the automation when it has one, else Claude when it plays a step, else the first agent the flow names. An input of `type: skill` always lists the skills Verdikt can freeze, those of the repo and of Claude Code. The other types and a `secret: true` input have no such list. A skill named in a value is not frozen with the run: the session reads it as it is when the step runs.
 
 ### The title of the task
 
@@ -627,15 +627,18 @@ Parts keep every lane: each did a different piece of the work, and a later `merg
 
 The merge step checks each lane with `git merge-tree` against the task and the lanes merged before it, then merges them in the order of the file, with no agent: nothing is rewritten and it costs nothing. The task's branch, `HEAD` and index do not move: the merge lands in the task's worktree as uncommitted changes. The documents each lane wrote come back to the task folder in the same order; when two lanes wrote the same document, the first keeps its name and the next one's goes under `variants/<lane>/`. A lane that failed or was skipped is left out.
 
-When a lane changed the same lines as the task or a lane merged before it, git writes that lane with its conflict markers into the task's worktree, and an agent resolves them in a session of its own, titled `Resolve the conflicts of <lane>`, with the model and effort `resolve:` gives, `sonnet` and `medium` unless the step says otherwise. Each time the agent's reply ends, the step checks the files again: once no marker is left, it goes on with the next lane. When markers are left, or the agent's session stops on an error, the step waits for you: **Resolve in a session** opens that session for you to finish the work and press `Next step`, and **Leave <lane> out** puts the task's files back as they were before that lane and goes on without it. `resolve: always` also has an agent review the whole merge, from the commit the lanes started from to now, even when no lane conflicted.
+When a lane changed the same lines as the task or a lane merged before it, git writes that lane with its conflict markers into the task's worktree, and an agent resolves them in a session of its own, titled `Resolve the conflicts of <lane>`, with the agent, model and effort `resolve:` gives: Claude, `sonnet` and `medium` unless the step says otherwise. Each time the agent's reply ends, the step checks the files again: once no marker is left, it goes on with the next lane. When markers are left, or the agent's session stops on an error, the step waits for you: **Resolve in a session** opens that session for you to finish the work and press `Next step`, and **Leave <lane> out** puts the task's files back as they were before that lane and goes on without it. `resolve: always` also has an agent review the whole merge, from the commit the lanes started from to now, even when no lane conflicted.
 
 ```yaml
 - merge: all
   resolve:
-    model: opus # the agent that resolves a conflict; sonnet when not set
+    agent: claude # the agent that resolves a conflict; claude when not set
+    model: opus # sonnet when not set
     effort: high # medium when not set
     always: true # review every merge, clean or not
 ```
+
+`agent:` takes the same names as [on a skill step](#the-agent-of-a-step). Another agent than Claude uses its own default model when `model:` is not set, and its command is asked for before the flow starts, like that of any step. Codex and Grok run once, with nobody at their terminal: when one leaves markers or stops on an error, **Open its session** replaces **Resolve in a session**, and you finish the work in the files, then press `Next step` there.
 
 Git writes no marker for some conflicts: one lane deletes a file another changes, both change an image, or both rename the same file. No agent decides those, you do. The step waits and says what each side did, such as `docs deleted logo.svg, design changed it`, and you click the version to keep, or **Delete the file**. When the lane also conflicts in a text, the agent resolves the text first; when it does not, no session opens. Once each file has its version, the merge goes on by itself, and the merge step says what was kept. If you change such a file yourself while the step waits, your first click replaces nothing: the step says the file changed and offers to keep it as it is. When git has no two versions to offer, you keep the files as they are, after you put them right by hand if needed, or leave the lane out.
 
@@ -951,6 +954,7 @@ An **automation** starts a flow by itself, with inputs you give once. Create one
 - Verdikt must be open for a schedule to start anything. After a sleep, or a time when the app was closed, it starts the latest run it missed, once, and the history says how many others it missed.
 - The hours are those of the time zone your computer is in.
 - An automation reads its flow again at each start. A flow, an input or a repository that is missing or no longer fits pauses it, and its page says what to fix.
+- **Runs with**, shown when this computer has another agent than Claude, picks the agent, the model, the effort and the permission mode of the steps that name no `agent:`, and of a `merge:` step that names none. It replaces the `model:` those steps give, which is a Claude model. A step the agent cannot play pauses the automation; an agent this computer lacks holds the run, which names it, and no other agent starts in its place.
 - When a script of the flow changed since you approved it, the run is held until you read the script and approve it.
 - When the previous run is still working, the new one is skipped. A run that waits for you does not hold back the next one.
 - **Run now** starts it at any time, even turned off.

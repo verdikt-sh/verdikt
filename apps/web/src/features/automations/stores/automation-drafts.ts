@@ -1,4 +1,4 @@
-import type { AutomationErrors } from "@repo/sdk";
+import type { AutomationAgent, AutomationErrors } from "@repo/sdk";
 import { create } from "zustand";
 
 import type { FormValues } from "~/lib/flow-form";
@@ -10,6 +10,7 @@ export type AutomationDraft = {
   flowId: string | null;
   repoId: string | null;
   values: Readonly<Record<string, FormValues>>;
+  agent: AutomationAgent | null;
   cron: string;
   at: string;
   custom: boolean;

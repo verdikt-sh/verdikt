@@ -3,7 +3,6 @@ import { Link, Navigate, useSearch } from "@tanstack/react-router";
 import { Archive, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { useTaskAgentName } from "~/api/agent.queries";
 import { useTaskList } from "~/api/task.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -13,6 +12,7 @@ import { NoSuchTool } from "~/features/tools/components/no-such-tool";
 import { ToolBeingEdited } from "~/features/tools/components/tool-being-edited";
 import { ToolsBreadcrumb } from "~/features/tools/components/tools-breadcrumb";
 import { useArchiveToolConversation } from "~/hooks/use-archive-tool-conversation";
+import { useConversationAgentName } from "~/hooks/use-conversation-agent-name";
 import { openSessionAgain } from "~/hooks/use-session-statuses";
 import {
   NEW_CONVERSATION,
@@ -20,6 +20,7 @@ import {
 } from "~/hooks/use-shown-flow-conversation";
 import { useShownToolConversation } from "~/hooks/use-shown-tool-conversation";
 import { useToolOnScreen } from "~/hooks/use-tool-on-screen";
+import { useWritingAgent } from "~/hooks/use-writing-agent";
 import { askWake } from "~/lib/session-wake";
 import { isInToolSearch, type ListedTool, toolSearchIn } from "~/lib/tool-ref";
 
@@ -32,9 +33,10 @@ function EditActions({
 }) {
   const conversationId = useShownConversationId();
   const archive = useArchiveToolConversation();
+  const { none } = useWritingAgent();
   return (
     <HeaderPortal slot="actions">
-      {conversationId !== null && listed !== null && (
+      {conversationId !== null && listed !== null && !none && (
         <Link
           to="/flows/tools/edit/$"
           params={{ _splat: listed.tool.name }}
@@ -136,10 +138,11 @@ export function ToolEditContainer({
   conversation: ReactNode;
   script: ReactNode;
 }) {
-  const editWithAgent = `Edit with ${useTaskAgentName()}`;
   const { name, address, listed, loading, failed } = useToolOnScreen();
   const conversationId = useShownConversationId();
   const conversation = useShownToolConversation();
+  const agentName = useConversationAgentName(conversation);
+  const editWithAgent = agentName === null ? "Edit" : `Edit with ${agentName}`;
 
   const beside = (left: ReactNode): ReactNode => (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col @2xl:flex-row">

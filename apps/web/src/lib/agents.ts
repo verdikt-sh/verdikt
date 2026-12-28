@@ -15,6 +15,10 @@ export const UNREAD_TASK_AGENT: ChoosingAgent = {
 
 export type AgentNameOf = (id: string) => string;
 
+export function promptAgentOf(agents: readonly string[]): string {
+  return agents.includes(TASK_AGENT) ? TASK_AGENT : (agents[0] ?? TASK_AGENT);
+}
+
 export function agentIn(
   agents: readonly Agent[] | undefined,
   id: string,

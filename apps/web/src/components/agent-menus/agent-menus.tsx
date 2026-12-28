@@ -1,69 +1,57 @@
-import type { Agent } from "@repo/sdk";
+import type { Agent, AgentModels, Effort } from "@repo/sdk";
+import type { ChoiceChange, StartPreferences } from "@repo/sdk/start-choice";
 
 import { AgentIcon } from "~/components/agent-icon";
-import { ChoiceMenu } from "~/components/choice-menu";
+import {
+  AGENT_LABEL,
+  AgentPicker,
+} from "~/components/agent-menus/agent-picker";
 import {
   type MenusLayout,
   Preference,
   PreferenceMenus,
-} from "~/features/new-task/components/preference-menus";
-import type { ChosenAgent } from "~/features/new-task/hooks/use-agent-choice";
+} from "~/components/agent-menus/preference-menus";
 import {
+  type Loaded,
   placeholderOf,
   PREFERENCES_LOAD,
   retryOf,
-} from "~/features/new-task/lib/composer";
-import type { Choice } from "~/lib/choices";
-import { MESSAGES } from "~/lib/messages";
+} from "~/lib/loaded";
 
-const LABEL = "Agent";
+export type ChosenInMenus = {
+  id: string;
+  agent: Agent | null;
+  offered: readonly Agent[];
+  fixed: boolean;
+  kept: StartPreferences | null;
+  effort: Effort | null;
+  preferences: Loaded;
+  models: Loaded & { data: AgentModels | undefined };
+  pick: (agent: string) => void;
+  change: (change: ChoiceChange) => void;
+  chooseEffort: (effort: Effort) => void;
+};
 
-type AgentMenusProps = { chosen: ChosenAgent; layout?: MenusLayout };
-
-function choiceOf({ id, label, icon }: Agent): Choice<string> {
-  return {
-    value: id,
-    label,
-    icon: <AgentIcon path={icon} />,
-    description: null,
-  };
-}
-
-function choicesOf({ offered, agent }: ChosenAgent): Choice<string>[] {
-  const listed = offered.map(choiceOf);
-  return agent === null || offered.includes(agent)
-    ? listed
-    : [
-        ...listed,
-        {
-          ...choiceOf(agent),
-          description: MESSAGES["AGENTS.CANNOT_START"].text,
-        },
-      ];
-}
+type AgentMenusProps = { chosen: ChosenInMenus; layout?: MenusLayout };
 
 function AgentMenu({ chosen, layout }: Required<AgentMenusProps>) {
-  const icon = (
-    <AgentIcon
-      path={chosen.agent?.icon ?? null}
-      className="size-3.5 shrink-0"
-    />
-  );
   return (
-    <Preference label={LABEL} layout={layout}>
+    <Preference label={AGENT_LABEL} layout={layout}>
       {chosen.fixed ? (
         <span className="flex min-w-0 items-center gap-1.5 px-2 text-item">
-          {icon}
+          <AgentIcon
+            path={chosen.agent?.icon ?? null}
+            className="size-3.5 shrink-0"
+          />
           <span className="truncate">{chosen.agent?.label}</span>
         </span>
       ) : (
-        <ChoiceMenu
-          label={LABEL}
-          icon={icon}
-          choices={choicesOf(chosen)}
+        <AgentPicker
+          agent={chosen.agent}
           chosen={chosen.id}
+          offered={chosen.offered}
           placeholder={placeholderOf(chosen.preferences, PREFERENCES_LOAD)}
-          onChoose={chosen.pick}
+          onPick={chosen.pick}
         />
       )}
     </Preference>

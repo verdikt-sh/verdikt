@@ -24,6 +24,16 @@ const AUTOMATION_INPUTS = versionedJson(
   }),
 );
 
+const AUTOMATION_AGENT = versionedJson(
+  z.object({
+    id: z.string(),
+    model: z.string(),
+    effort: z.string(),
+    permissionMode: z.string(),
+    fastMode: z.boolean(),
+  }),
+);
+
 export const PRUNED_ANCHOR = ANCHOR.stringify({
   unit: "block",
   exact: "…",
@@ -292,6 +302,9 @@ export class SyncRowMapper {
             launchText: row.launch_text,
             inputs: values,
             secretInputs: secrets,
+            ...(row.agent === null
+              ? {}
+              : { agent: AUTOMATION_AGENT.parse(row.agent) }),
             cron: row.cron,
             enabled: row.enabled,
             deviceId: row.device_id,
@@ -373,6 +386,10 @@ export class SyncRowMapper {
             values: mutation.args.inputs,
             secrets: mutation.args.secretInputs,
           }),
+          agent:
+            mutation.args.agent === undefined || mutation.args.agent === null
+              ? null
+              : AUTOMATION_AGENT.stringify(mutation.args.agent),
           cron: mutation.args.cron,
           enabled: mutation.args.enabled,
           device_id: mutation.args.deviceId,

@@ -147,6 +147,7 @@ export class TaskCreationService {
       repoId: repo.id,
       prompt: props.prompt,
       choices: props.session,
+      stepsAgent: props.stepsAgent,
       inputs: props.inputs,
       from: props.from,
       startRef,

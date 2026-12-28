@@ -1,4 +1,4 @@
-import type { Agent } from "@repo/sdk";
+import type { Agent, AgentInstallation } from "@repo/sdk";
 
 export const CLAUDE: Agent = {
   id: "claude",
@@ -13,6 +13,7 @@ export const CLAUDE: Agent = {
     "status",
     "resume",
     "locks-folder",
+    "command",
     "skills",
     "accounts",
     "print",
@@ -78,3 +79,8 @@ export const CODEX: Agent = {
 };
 
 export const AGENTS: Agent[] = [CLAUDE, CODEX];
+
+export const INSTALLATION: AgentInstallation = {
+  path: "/fake/bin/agent",
+  version: "1.0.0",
+};

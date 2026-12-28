@@ -1,4 +1,3 @@
-import { useTaskAgentName } from "~/api/agent.queries";
 import { useToolGuide } from "~/api/tool.queries";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -17,8 +16,7 @@ import {
 } from "~/components/ui/dialog";
 import { MESSAGES } from "~/lib/messages";
 
-function Guide() {
-  const agentName = useTaskAgentName();
+function Guide({ agentName }: { agentName: string }) {
   const { text, failed } = useToolGuide();
   if (failed) {
     return (
@@ -45,8 +43,7 @@ function Guide() {
   );
 }
 
-export function ToldDialog() {
-  const agentName = useTaskAgentName();
+export function ToldDialog({ agentName }: { agentName: string }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -67,7 +64,7 @@ export function ToldDialog() {
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <Guide />
+          <Guide agentName={agentName} />
         </DialogBody>
         <DialogFooter>
           <DialogClose asChild>

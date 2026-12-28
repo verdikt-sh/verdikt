@@ -165,6 +165,7 @@ export async function bootRealArchives({
           labels: [],
           withoutTools: [],
           askToolsOf: [],
+          stepsAgent: null,
           startRef: startRef ?? null,
           inputs: null,
           from: "base",

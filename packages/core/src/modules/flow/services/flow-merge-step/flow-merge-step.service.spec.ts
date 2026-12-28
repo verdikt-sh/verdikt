@@ -9,6 +9,7 @@ import {
   RESOLVE_MODEL,
   type ResolvePolicy,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
+import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { FlowMergeStepService } from "@repo/core/modules/flow/services/flow-merge-step/flow-merge-step.service";
 import { describe, expect, it } from "vitest";
 
@@ -123,11 +124,16 @@ function mergingWith(resolve: ResolvePolicy, report: MergeReport) {
 }
 
 describe("FlowMergeStepService", () => {
-  const service = new FlowMergeStepService();
+  const service = new FlowMergeStepService(new StepAgentDomainService());
 
   it("starts the resolve agent in a new session, with the model and effort resolve: falls back to", () => {
     const run = mergingWith(
-      { model: RESOLVE_MODEL, effort: RESOLVE_EFFORT, always: false },
+      {
+        agent: null,
+        model: RESOLVE_MODEL,
+        effort: RESOLVE_EFFORT,
+        always: false,
+      },
       CONFLICT,
     );
 
@@ -149,7 +155,7 @@ describe("FlowMergeStepService", () => {
 
   it("starts the agent with the model and effort the step's resolve: names", () => {
     const run = mergingWith(
-      { model: "opus", effort: "high", always: false },
+      { agent: null, model: "opus", effort: "high", always: false },
       CONFLICT,
     );
 
@@ -161,7 +167,12 @@ describe("FlowMergeStepService", () => {
 
   it("asks the review agent of resolve: always to review the diff from the commit the lanes started from", () => {
     const run = mergingWith(
-      { model: RESOLVE_MODEL, effort: RESOLVE_EFFORT, always: true },
+      {
+        agent: null,
+        model: RESOLVE_MODEL,
+        effort: RESOLVE_EFFORT,
+        always: true,
+      },
       { checked: [], commit: "c9", failure: null },
     );
 
@@ -172,7 +183,12 @@ describe("FlowMergeStepService", () => {
 
   it("starts nothing for a step that is no resolve agent", () => {
     const run = mergingWith(
-      { model: RESOLVE_MODEL, effort: RESOLVE_EFFORT, always: false },
+      {
+        agent: null,
+        model: RESOLVE_MODEL,
+        effort: RESOLVE_EFFORT,
+        always: false,
+      },
       CONFLICT,
     );
 
