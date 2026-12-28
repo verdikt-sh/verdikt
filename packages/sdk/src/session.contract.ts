@@ -96,6 +96,7 @@ export const sessionStatusChangeSchema = z.strictObject({
   sessionId: z.uuid(),
   status: sessionStatusSchema,
   markedUnread: z.boolean(),
+  silent: z.boolean(),
 });
 
 export const sessionStatusChangesSchema = z.strictObject({

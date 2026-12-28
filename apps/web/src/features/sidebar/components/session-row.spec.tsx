@@ -159,13 +159,27 @@ it("shows the status the stream gives the session over the listed one, and its e
     .current;
 
   act(() => {
-    apply([{ sessionId: SESSION_ID, status: "working", markedUnread: false }]);
+    apply([
+      {
+        sessionId: SESSION_ID,
+        status: "working",
+        markedUnread: false,
+        silent: false,
+      },
+    ]);
   });
   expect(within(row).getByRole("img", { name: "Working" })).toBeVisible();
   expect(row).not.toHaveAttribute("data-bold");
 
   act(() => {
-    apply([{ sessionId: SESSION_ID, status: "unread", markedUnread: false }]);
+    apply([
+      {
+        sessionId: SESSION_ID,
+        status: "unread",
+        markedUnread: false,
+        silent: false,
+      },
+    ]);
   });
   expect(within(row).getByRole("img", { name: "Unread" })).toBeVisible();
   expect(row).toHaveAttribute("data-bold", "true");

@@ -1,0 +1,248 @@
+import type {
+  AgentHooks,
+  AgentStart,
+} from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import {
+  CodexMissingException,
+  CodexModelNotListedException,
+} from "@repo/core/modules/codex/adapters/codex/codex.port";
+import { type CodexBed, codexBed } from "@repo/core/test-utils/codex-testing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const CONVERSATION = "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b";
+
+const HOOKS: AgentHooks = {
+  url: "http://127.0.0.1:53124",
+  tokenVariable: "VERDIKT_HOOK_TOKEN",
+  commandVariable: "VERDIKT_COMMAND",
+};
+
+const INSTRUCTION = ["-c", String.raw`developer_instructions="Say \"hi\"."`];
+
+const START: AgentStart = {
+  conversation: { kind: "new", id: "minted-by-verdikt" },
+  prompt: "Fix the login",
+  model: "default",
+  permissionMode: "own",
+  instruction: 'Say "hi".',
+  isStep: false,
+  accountEnv: {},
+  lockedFolder: null,
+  hooks: null,
+  pluginFolders: [],
+  mcpConfig: null,
+  workflowScript: null,
+  skillsFolder: null,
+};
+
+const EVENTS = [
+  "SessionStart",
+  "UserPromptSubmit",
+  "PermissionRequest",
+  "PostToolUse",
+  "SubagentStop",
+  "Stop",
+  "Interrupt",
+  "SessionEnd",
+];
+
+describe("CodexService", () => {
+  let bed: CodexBed;
+
+  beforeEach(() => {
+    bed = codexBed();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function launched(
+    start: Partial<AgentStart> = {},
+    choice: { model: string; effort: "low" | "high" | "max" } = {
+      model: "default",
+      effort: "high",
+    },
+  ) {
+    const { sessions } = bed.service.agent();
+    if (sessions === null) {
+      throw new TypeError("Codex holds no session");
+    }
+    const ready = await sessions.prepare({ ...choice, fastMode: false });
+    return ready.launch({
+      ...START,
+      model: choice.model,
+      ...start,
+    });
+  }
+
+  it("starts with the settings of the user, the instruction, and the prompt last after --", async () => {
+    await expect(launched()).resolves.toEqual({
+      command: "/usr/bin/codex",
+      args: [...INSTRUCTION, "--", "Fix the login"],
+      env: {},
+      tellsStatus: false,
+    });
+  });
+
+  it.each([
+    { mode: "own", flags: [] },
+    { mode: "ask", flags: ["-s", "read-only", "-a", "on-request"] },
+    {
+      mode: "accept-edits",
+      flags: ["-s", "workspace-write", "-a", "on-request"],
+    },
+    { mode: "auto", flags: ["--approve-for-me"] },
+    { mode: "full-access", flags: ["-s", "danger-full-access", "-a", "never"] },
+  ] as const)("asks Codex for $flags in the mode $mode", async (row) => {
+    const { args } = await launched({ permissionMode: row.mode });
+
+    expect(args).toEqual([...row.flags, ...INSTRUCTION, "--", "Fix the login"]);
+  });
+
+  it("passes a listed model with the nearest effort it takes, and refuses one Codex does not list", async () => {
+    const { args } = await launched({}, { model: "gpt-5.5", effort: "max" });
+
+    expect(args.slice(0, 4)).toEqual([
+      "-m",
+      "gpt-5.5",
+      "-c",
+      'model_reasoning_effort="xhigh"',
+    ]);
+    await expect(
+      launched({}, { model: "opus", effort: "high" }),
+    ).rejects.toThrow(CodexModelNotListedException);
+  });
+
+  it("keeps the instructions of the user's own settings, before the one of Verdikt", async () => {
+    bed.cli.instructions = { text: "Answer in haiku." };
+
+    const { args } = await launched();
+
+    expect(args).toContain(
+      String.raw`developer_instructions="Answer in haiku.\n\nSay \"hi\"."`,
+    );
+  });
+
+  it("leaves the user's instructions alone when Codex does not tell them", async () => {
+    bed.cli.instructions = null;
+
+    const { args } = await launched();
+
+    expect(args.join(" ")).not.toContain("developer_instructions");
+  });
+
+  it("goes back to a known conversation, and lets the user pick an unknown one", async () => {
+    const known = await launched({
+      conversation: { kind: "resume", id: CONVERSATION },
+      prompt: null,
+    });
+    const unknown = await launched({
+      conversation: { kind: "resume", id: null },
+      prompt: null,
+    });
+
+    expect(known.args).toEqual(["resume", ...INSTRUCTION, "--", CONVERSATION]);
+    expect(unknown.args).toEqual(["resume", ...INSTRUCTION]);
+  });
+
+  it("subscribes to the events of a session with hooks Codex trusts, without the address or the token in the arguments", async () => {
+    const { args, tellsStatus } = await launched({
+      hooks: HOOKS,
+    });
+
+    expect(tellsStatus).toBe(true);
+    expect(args.filter((arg) => /^hooks\.[A-Z]/u.test(arg))).toEqual(
+      EVENTS.map(
+        (event) =>
+          `hooks.${event}=[{hooks=[{type="command",command="\\"$VERDIKT_COMMAND\\" hook ${event}",timeout=2}]}]`,
+      ),
+    );
+    expect(args.find((arg) => arg.startsWith("hooks.state="))).toContain(
+      '"/<session-flags>/config.toml:Stop:0:0"={trusted_hash="sha256:Stop"}',
+    );
+    expect(args.join(" ")).not.toContain("53124");
+    expect(args.join(" ")).not.toContain("bypass");
+  });
+
+  it("starts without hooks when Codex does not say how it trusts them", async () => {
+    bed.cli.trust = Promise.resolve("refused");
+
+    const { args, tellsStatus } = await launched({ hooks: HOOKS });
+
+    expect(tellsStatus).toBe(false);
+    expect(args.join(" ")).not.toContain("hooks.");
+  });
+
+  it("waits three seconds at most for that answer, then uses it for the next session", async () => {
+    vi.useFakeTimers();
+    const answer = Promise.withResolvers<"given">();
+    bed.cli.trust = answer.promise;
+
+    const first = launched({ hooks: HOOKS });
+    await vi.advanceTimersByTimeAsync(3000);
+
+    await expect(first).resolves.toMatchObject({ tellsStatus: false });
+    answer.resolve("given");
+    await vi.advanceTimersByTimeAsync(0);
+    await expect(launched({ hooks: HOOKS })).resolves.toMatchObject({
+      tellsStatus: true,
+    });
+    expect(bed.cli.asked.filter((asked) => asked === "trust")).toHaveLength(1);
+  });
+
+  it("asks nothing but its version until its models are wanted", async () => {
+    const agent = bed.service.agent();
+
+    await expect(agent.find()).resolves.toEqual({
+      path: "/usr/bin/codex",
+      version: "0.154.0",
+    });
+    await agent.find();
+    await expect(agent.models?.list({ fresh: false })).resolves.toMatchObject({
+      models: [{ value: "default", isDefault: true }],
+      complete: false,
+    });
+
+    expect(bed.cli.asked).toEqual([]);
+  });
+
+  it("lists its models behind the one of the user's settings, with the efforts Verdikt knows, and reads them once per binary", async () => {
+    const agent = bed.service.agent();
+
+    const { models, complete } = (await agent.models?.list({
+      fresh: true,
+    })) ?? { models: [], complete: false };
+    await agent.models?.list({ fresh: true });
+
+    expect(complete).toBe(true);
+    expect(models.map(({ value }) => value)).toEqual(["default", "gpt-5.5"]);
+    expect(models[1]).toMatchObject({
+      effortLevels: ["low", "medium", "high", "xhigh"],
+    });
+    expect(bed.cli.asked.filter((asked) => asked === "models")).toHaveLength(1);
+    bed.files.answersVersion("codex-cli 0.155.0");
+    await agent.models?.list({ fresh: true });
+    expect(bed.cli.asked.filter((asked) => asked === "models")).toHaveLength(2);
+  });
+
+  it("says when codex answers no version, and refuses to start without codex", async () => {
+    bed.files.answersVersion("");
+    await expect(bed.service.agent().find()).resolves.toMatchObject({
+      version: null,
+    });
+
+    bed.shell.runnables.clear();
+    await expect(launched()).rejects.toThrow(CodexMissingException);
+  });
+
+  it.each([
+    [true, "signed-in"],
+    [false, "signed-out"],
+    [null, "unknown"],
+  ] as const)("reads a sign-in of %s as %s", async (signedIn, state) => {
+    bed.cli.signedIn = signedIn;
+
+    await expect(bed.service.agent().signIn?.state()).resolves.toBe(state);
+  });
+});

@@ -1,10 +1,63 @@
 import type { INestApplicationContext } from "@nestjs/common";
+import { FakeCodexCliAdapter } from "@repo/core/modules/codex/adapters/codex-cli/fake-codex-cli.adapter";
 import { CODEX_PORT } from "@repo/core/modules/codex/adapters/codex/codex.port";
 import { FakeCodexAdapter } from "@repo/core/modules/codex/adapters/codex/fake-codex.adapter";
+import { CodexService } from "@repo/core/modules/codex/codex.service";
+import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
+import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
+import { CodexInstallationService } from "@repo/core/modules/codex/services/codex-installation/codex-installation.service";
+import { CodexLaunchService } from "@repo/core/modules/codex/services/codex-launch/codex-launch.service";
+import { CodexReportService } from "@repo/core/modules/codex/services/codex-report/codex-report.service";
+import { CoreConfigService } from "@repo/core/modules/config/config.service";
+import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { FakeShellEnvironmentAdapter } from "@repo/core/modules/shell-environment/adapters/shell-environment/fake-shell-environment.adapter";
 import { SHELL_ENVIRONMENT_PORT } from "@repo/core/modules/shell-environment/adapters/shell-environment/shell-environment.port";
+import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 export const FAKE_CODEX = "/fake/bin/codex";
+
+export interface CodexBed {
+  service: CodexService;
+  conversation: CodexConversationService;
+  cli: FakeCodexCliAdapter;
+  files: FakeCodexAdapter;
+  shell: FakeShellEnvironmentAdapter;
+}
+
+export function shellOver(
+  shell: FakeShellEnvironmentAdapter,
+): ShellEnvironmentService {
+  return new ShellEnvironmentService(
+    shell,
+    new CoreConfigService({ VERDIKT_SHELL_ENV: "skip" }),
+    new LoggingService(new FakeLoggerAdapter()),
+  );
+}
+
+export function codexBed(): CodexBed {
+  const shell = new FakeShellEnvironmentAdapter();
+  shell.runnables.add("/usr/bin/codex");
+  const environment = shellOver(shell);
+  const cli = new FakeCodexCliAdapter();
+  const files = new FakeCodexAdapter();
+  const conversation = new CodexConversationService(environment);
+  return {
+    service: new CodexService(
+      files,
+      new CodexStartDomainService(),
+      new CodexInstallationService(files, cli, environment),
+      new CodexLaunchService(),
+      new CodexReportService(),
+      conversation,
+      new LoggingService(new FakeLoggerAdapter()),
+    ),
+    conversation,
+    cli,
+    files,
+    shell,
+  };
+}
 
 export function fakeCodexOf(app: INestApplicationContext): FakeCodexAdapter {
   const adapter = app.get<symbol, unknown>(CODEX_PORT, { strict: false });

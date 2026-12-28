@@ -78,7 +78,7 @@ export const HOOK_TOKEN_VARIABLE = "VERDIKT_HOOK_TOKEN";
 
 export const HOOK_URL_VARIABLE = "VERDIKT_HOOK_URL";
 
-export const AGENT_COMMAND_VARIABLE = "VERDIKT_COMMAND";
+export { AGENT_COMMAND_VARIABLE } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 
 export const SKILL_CALLERS = ["person", "flow", "agent"] as const;
 

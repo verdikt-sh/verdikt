@@ -10,7 +10,11 @@ import {
 } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 
 export {
+  AGENT_COMMAND_VARIABLE,
+  AGENT_DEFAULT_MODEL,
   AGENT_DESCRIPTIONS,
+  AGENT_EFFORTS,
+  NO_HOOK_FACTS,
   PROJECT_SKILLS_FOLDER,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 
@@ -23,7 +27,9 @@ export type {
   AgentPrint,
   AgentProviderPort,
   AgentReport,
+  AgentSessionLaunch,
   AgentSessions,
+  AgentStart,
   AgentStatus,
   AgentUnattendedRuns,
   HookFacts,

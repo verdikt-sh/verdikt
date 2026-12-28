@@ -1505,7 +1505,12 @@ it("reads the status the session shows, a working session marked unread included
   const statuses = renderHook(() => useSessionStatusActions()).result.current;
   act(() => {
     statuses.apply([
-      { sessionId: SESSION, status: "working", markedUnread: true },
+      {
+        sessionId: SESSION,
+        status: "working",
+        markedUnread: true,
+        silent: false,
+      },
     ]);
   });
   renderSidebar();

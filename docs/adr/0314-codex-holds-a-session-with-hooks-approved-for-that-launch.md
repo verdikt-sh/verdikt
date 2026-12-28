@@ -1,0 +1,26 @@
+---
+status: accepted
+---
+
+# 0314 — Codex holds a session, with hooks approved for that launch alone
+
+[ADR-0313](0313-a-coding-agent-is-a-module-behind-one-port.md) put the agents behind one port, but Codex could only play a step of a flow. A person can now start a session with it, which needs what Claude Code already gives: a status, a conversation to go back to, and the instruction of Verdikt.
+
+**The hooks of a session are given on its command line, with the trust Codex asks for.** Codex runs a hook only once its user approved it, by a hash kept in their settings. Verdikt never writes there and never passes `--dangerously-bypass-hook-trust`, which would also run the hooks of the project unseen. It asks `codex app-server` for the hash of its own hooks (`hooks/list`), and hands the hooks and their hashes over with `-c`: they hold for that launch, and beside the approvals of the user. The answer is kept until the file of the program changes, and read ahead when the models are.
+
+**A hook runs the command of the session.** Its text is `"$VERDIKT_COMMAND" hook <event>`, the same for every session, so its hash is too; the address and the token stay in the environment. The command posts what it read, says nothing and always ends with 0, within the two seconds Codex gives it.
+
+**A question to Codex is asked in a home of Verdikt.** The models and the hashes are read with `CODEX_HOME` on an empty folder beside the database, so reading them neither starts the MCP servers of the user nor leaves a file among theirs. The instructions the user wrote in their settings are the one thing read in their own home: `developer_instructions` replaces, so Verdikt's instruction is added after theirs, or left out when theirs could not be read.
+
+**A start never waits more than three seconds for these answers.** Without the hashes the session starts without hooks, and says **No status**: the last status would be a guess. It is then counted as maybe at work when the app quits.
+
+**Codex names its own conversation.** Verdikt cannot impose an id, so the session takes the one the first hook gives. When none ever came, resuming opens Codex's own picker instead of guessing the latest conversation of the folder.
+
+**Codex does not take a locked task folder in a session.** Its sandbox can be lifted by an approval given in the terminal, so a picked-up task refuses it. Its unattended steps keep the `read-only` sandbox of [ADR-0227](0227-a-step-names-its-agent-and-codex-runs-unattended.md).
+
+**A flow keeps its agent.** A step without `agent:` runs with Claude Code whatever agent New task proposes, and a Codex step still runs `codex exec` once.
+
+## Consequences
+
+- `PreToolUse` is not subscribed to: each hook is a process, and the status needs only the tools that ended.
+- A change of the shape of `hooks/list` in a new Codex shows as No status, never as a session that does not start.

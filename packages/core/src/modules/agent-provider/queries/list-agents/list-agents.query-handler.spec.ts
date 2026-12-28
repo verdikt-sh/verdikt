@@ -35,7 +35,14 @@ it("lists each agent with its names, what installs it and what it can do", async
       id: "codex",
       label: "Codex",
       command: "codex",
-      capabilities: ["unattended"],
+      capabilities: [
+        "sessions",
+        "unattended",
+        "models",
+        "status",
+        "resume",
+        "sign-in",
+      ],
     },
   ]);
   await module.close();

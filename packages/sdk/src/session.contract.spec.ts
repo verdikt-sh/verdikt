@@ -222,6 +222,7 @@ describe("sessionStatusChangesSchema", () => {
     sessionId: "01890a5d-ac96-774b-bcce-b302099a8057",
     status: "needs-input",
     markedUnread: true,
+    silent: false,
   };
 
   it("carries the new status of each session that changed, and an empty batch", () => {

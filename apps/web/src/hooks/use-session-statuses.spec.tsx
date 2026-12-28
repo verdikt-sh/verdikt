@@ -63,7 +63,14 @@ describe("useSessionStatus", () => {
     const store = storeActions();
 
     act(() => {
-      store.apply([{ sessionId: ONE, status: "working", markedUnread: false }]);
+      store.apply([
+        {
+          sessionId: ONE,
+          status: "working",
+          markedUnread: false,
+          silent: false,
+        },
+      ]);
     });
 
     expect(result.current).toEqual({ one: "working", two: "idle" });
@@ -73,12 +80,24 @@ describe("useSessionStatus", () => {
     const { result } = twoSessions({ one: "idle", two: "idle" });
     const store = storeActions();
     act(() => {
-      store.apply([{ sessionId: ONE, status: "working", markedUnread: false }]);
+      store.apply([
+        {
+          sessionId: ONE,
+          status: "working",
+          markedUnread: false,
+          silent: false,
+        },
+      ]);
     });
 
     act(() => {
       store.replace([
-        { sessionId: TWO, status: "failed", markedUnread: false },
+        {
+          sessionId: TWO,
+          status: "failed",
+          markedUnread: false,
+          silent: false,
+        },
       ]);
     });
 
@@ -89,7 +108,14 @@ describe("useSessionStatus", () => {
     const { result } = twoSessions({ one: "idle", two: "unread" });
     const store = storeActions();
     act(() => {
-      store.apply([{ sessionId: ONE, status: "unread", markedUnread: false }]);
+      store.apply([
+        {
+          sessionId: ONE,
+          status: "unread",
+          markedUnread: false,
+          silent: false,
+        },
+      ]);
     });
 
     act(() => {
@@ -133,12 +159,26 @@ describe("useSessionStatus", () => {
     expect(result.current.one).toBe("idle");
 
     act(() => {
-      store.apply([{ sessionId: TWO, status: "working", markedUnread: false }]);
+      store.apply([
+        {
+          sessionId: TWO,
+          status: "working",
+          markedUnread: false,
+          silent: false,
+        },
+      ]);
     });
     expect(result.current.one).toBe("idle");
 
     act(() => {
-      store.apply([{ sessionId: ONE, status: "unread", markedUnread: false }]);
+      store.apply([
+        {
+          sessionId: ONE,
+          status: "unread",
+          markedUnread: false,
+          silent: false,
+        },
+      ]);
     });
     expect(result.current.one).toBe("unread");
   });
@@ -153,17 +193,29 @@ describe("useSessionStatus", () => {
     const store = storeActions();
     act(() => {
       store.view(ONE);
-      store.apply([{ sessionId: ONE, status: "idle", markedUnread: false }]);
+      store.apply([
+        { sessionId: ONE, status: "idle", markedUnread: false, silent: false },
+      ]);
     });
 
     act(() => {
       store.replace([
-        { sessionId: ONE, status: "unread", markedUnread: false },
+        {
+          sessionId: ONE,
+          status: "unread",
+          markedUnread: false,
+          silent: false,
+        },
       ]);
     });
     act(() => {
       store.replace([
-        { sessionId: ONE, status: "unread", markedUnread: false },
+        {
+          sessionId: ONE,
+          status: "unread",
+          markedUnread: false,
+          silent: false,
+        },
       ]);
     });
 
@@ -187,12 +239,21 @@ describe("a session marked unread", () => {
     const store = storeActions();
 
     act(() => {
-      store.apply([{ sessionId: ONE, status: "working", markedUnread: true }]);
+      store.apply([
+        {
+          sessionId: ONE,
+          status: "working",
+          markedUnread: true,
+          silent: false,
+        },
+      ]);
     });
     expect(result.current.one).toBe("unread");
 
     act(() => {
-      store.apply([{ sessionId: ONE, status: "idle", markedUnread: true }]);
+      store.apply([
+        { sessionId: ONE, status: "idle", markedUnread: true, silent: false },
+      ]);
     });
     expect(result.current.one).toBe("unread");
   });
@@ -203,13 +264,25 @@ describe("a session marked unread", () => {
 
     act(() => {
       store.apply([
-        { sessionId: ONE, status: "needs-input", markedUnread: true },
+        {
+          sessionId: ONE,
+          status: "needs-input",
+          markedUnread: true,
+          silent: false,
+        },
       ]);
     });
     expect(result.current.one).toBe("needs-input");
 
     act(() => {
-      store.apply([{ sessionId: ONE, status: "working", markedUnread: true }]);
+      store.apply([
+        {
+          sessionId: ONE,
+          status: "working",
+          markedUnread: true,
+          silent: false,
+        },
+      ]);
     });
     expect(result.current.one).toBe("unread");
   });
@@ -228,7 +301,14 @@ describe("a session marked unread", () => {
     expect(result.current.idle).toBe("unread");
 
     act(() => {
-      store.apply([{ sessionId: ONE, status: "working", markedUnread: true }]);
+      store.apply([
+        {
+          sessionId: ONE,
+          status: "working",
+          markedUnread: true,
+          silent: false,
+        },
+      ]);
     });
     expect(result.current.working).toBe("unread");
   });
@@ -261,7 +341,9 @@ describe("a session marked unread", () => {
     });
 
     act(() => {
-      store.replace([{ sessionId: ONE, status: "idle", markedUnread: true }]);
+      store.replace([
+        { sessionId: ONE, status: "idle", markedUnread: true, silent: false },
+      ]);
     });
 
     expect(result.current).toBe("unread");
@@ -297,7 +379,9 @@ describe("a session marked unread", () => {
     hooks.onSessionOpenedAgain(openedAgain);
     act(() => {
       store.view(ONE, true);
-      store.apply([{ sessionId: ONE, status: "idle", markedUnread: true }]);
+      store.apply([
+        { sessionId: ONE, status: "idle", markedUnread: true, silent: false },
+      ]);
     });
     expect(result.current).toBe("unread");
 
@@ -341,7 +425,14 @@ describe("readSessionWorking", () => {
   it("tells a session works under its mark, by the list or by the stream", () => {
     const store = storeActions();
     act(() => {
-      store.apply([{ sessionId: TWO, status: "working", markedUnread: true }]);
+      store.apply([
+        {
+          sessionId: TWO,
+          status: "working",
+          markedUnread: true,
+          silent: false,
+        },
+      ]);
     });
 
     expect({
@@ -387,13 +478,25 @@ describe("useSessionsWaitingOnYou", () => {
 
     act(() => {
       store.apply([
-        { sessionId: ONE, status: "needs-input", markedUnread: false },
+        {
+          sessionId: ONE,
+          status: "needs-input",
+          markedUnread: false,
+          silent: false,
+        },
       ]);
     });
     expect(result.current).toBe(1);
 
     act(() => {
-      store.apply([{ sessionId: ONE, status: "unread", markedUnread: false }]);
+      store.apply([
+        {
+          sessionId: ONE,
+          status: "unread",
+          markedUnread: false,
+          silent: false,
+        },
+      ]);
       store.view(ONE);
     });
     expect(result.current).toBe(0);
@@ -416,7 +519,14 @@ describe("useSessionsFailed", () => {
     });
 
     act(() => {
-      store.apply([{ sessionId: TWO, status: "failed", markedUnread: false }]);
+      store.apply([
+        {
+          sessionId: TWO,
+          status: "failed",
+          markedUnread: false,
+          silent: false,
+        },
+      ]);
     });
 
     expect(result.current.streamed).toBe(true);
@@ -431,7 +541,14 @@ describe("readSessionStatusEpoch", () => {
     expect(hooks.readSessionStatusEpoch()).toBe(0);
 
     act(() => {
-      store.apply([{ sessionId: ONE, status: "working", markedUnread: false }]);
+      store.apply([
+        {
+          sessionId: ONE,
+          status: "working",
+          markedUnread: false,
+          silent: false,
+        },
+      ]);
     });
     expect(hooks.readSessionStatusEpoch()).toBe(0);
     expect(replaced).not.toHaveBeenCalled();
@@ -455,7 +572,14 @@ describe("readSessionStatusEpoch", () => {
 
     act(() => {
       store.apply([]);
-      store.apply([{ sessionId: TWO, status: "working", markedUnread: false }]);
+      store.apply([
+        {
+          sessionId: TWO,
+          status: "working",
+          markedUnread: false,
+          silent: false,
+        },
+      ]);
     });
 
     expect(reads).toBe(readsBefore);
@@ -466,8 +590,22 @@ describe("readSessionStatus", () => {
   it("reads the same status a row shows, once, without subscribing", () => {
     const store = storeActions();
     act(() => {
-      store.apply([{ sessionId: ONE, status: "working", markedUnread: false }]);
-      store.apply([{ sessionId: TWO, status: "unread", markedUnread: false }]);
+      store.apply([
+        {
+          sessionId: ONE,
+          status: "working",
+          markedUnread: false,
+          silent: false,
+        },
+      ]);
+      store.apply([
+        {
+          sessionId: TWO,
+          status: "unread",
+          markedUnread: false,
+          silent: false,
+        },
+      ]);
       store.view(TWO);
     });
 

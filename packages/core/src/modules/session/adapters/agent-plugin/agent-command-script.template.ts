@@ -40,6 +40,8 @@ const SANDBOX_CODES = ["EPERM", "EACCES", "ENETUNREACH"];
 
 const CODEX_OFFLINE_VARIABLE = "CODEX_SANDBOX_NETWORK_DISABLED";
 
+const HOOK_TIMEOUT_MS = 1500;
+
 const FAILED_CODE = 1;
 
 const UNREACHED_CODE = 4;
@@ -260,8 +262,37 @@ async function tool(words) {
   return code;
 }
 
+async function hook(event) {
+  const url = process.env[${JSON.stringify(HOOK_URL_VARIABLE)}];
+  const token = process.env[${JSON.stringify(HOOK_TOKEN_VARIABLE)}];
+  const signal = AbortSignal.timeout(${String(HOOK_TIMEOUT_MS)});
+  signal.addEventListener("abort", () => process.stdin.destroy());
+  try {
+    const chunks = [];
+    for await (const chunk of process.stdin) {
+      chunks.push(chunk);
+    }
+    if (url && token) {
+      const response = await fetch(url + "/hook/" + event, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        body: Buffer.concat(chunks),
+        signal,
+      });
+      await response.arrayBuffer();
+    }
+  } catch {}
+  return 0;
+}
+
 async function main(args) {
   const [command, ...words] = args;
+  if (command === "hook" && /^[A-Za-z]+$/.test(words[0] ?? "")) {
+    return hook(words[0]);
+  }
   if (["help", "--help", "-h"].includes(command)) {
     said(process.stdout, ${JSON.stringify(AGENT_COMMAND_HELP)});
     return 0;

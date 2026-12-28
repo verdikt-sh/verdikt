@@ -176,12 +176,19 @@ it("asks about the sessions working by their live status, not the listed one, ma
         sessionId: session(1, "idle").id,
         status: "working",
         markedUnread: true,
+        silent: false,
       },
-      { sessionId: session(2, "idle").id, status: "idle", markedUnread: false },
+      {
+        sessionId: session(2, "idle").id,
+        status: "idle",
+        markedUnread: false,
+        silent: false,
+      },
       {
         sessionId: session(3, "idle").id,
         status: "working",
         markedUnread: false,
+        silent: false,
       },
     ]);
   });

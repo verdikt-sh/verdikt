@@ -4,41 +4,51 @@ import {
   type OnApplicationBootstrap,
 } from "@nestjs/common";
 import type {
-  AgentInstallation,
+  AgentChoice,
+  AgentEffort,
   AgentLaunch,
+  AgentModelList,
   AgentProviderPort,
+  AgentSessionLaunch,
+  AgentStart,
   AgentUnattendedRun,
   ClosingMessageReading,
+  ReadyAgent,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import {
+  AGENT_COMMAND_VARIABLE,
+  AGENT_DEFAULT_MODEL,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   CODEX_PORT,
   CodexMissingException,
+  CodexModelNotListedException,
   type CodexPort,
 } from "@repo/core/modules/codex/adapters/codex/codex.port";
 import { CODEX_AGENT } from "@repo/core/modules/codex/domain/codex-agent/codex-agent.catalog";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
+import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
+import { CodexInstallationService } from "@repo/core/modules/codex/services/codex-installation/codex-installation.service";
+import {
+  CodexLaunchService,
+  joinedInstruction,
+  type TrustedHooks,
+} from "@repo/core/modules/codex/services/codex-launch/codex-launch.service";
+import { CodexReportService } from "@repo/core/modules/codex/services/codex-report/codex-report.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
+import { effortUsedOf } from "@repo/sdk/start-choice";
 
-const COMMAND = CODEX_AGENT.command;
-
-const VERSION_TIMEOUT_MS = 2000;
-
-const VERSION = /\d+\.\d+\.\d+\S*/u;
-
-interface ReadVersion {
-  stamp: string;
-  version: string;
-}
+const ANSWER_WAIT_MS = 3000;
 
 @Injectable()
 export class CodexService implements OnApplicationBootstrap {
-  private readonly versions = new Map<string, ReadVersion>();
-
   public constructor(
     @Inject(CODEX_PORT) private readonly port: CodexPort,
     private readonly starts: CodexStartDomainService,
-    private readonly shellEnvironment: ShellEnvironmentService,
+    private readonly installation: CodexInstallationService,
+    private readonly launches: CodexLaunchService,
+    private readonly status: CodexReportService,
+    private readonly conversation: CodexConversationService,
     private readonly logger: LoggingService,
   ) {}
 
@@ -55,50 +65,149 @@ export class CodexService implements OnApplicationBootstrap {
   public agent(): AgentProviderPort {
     return {
       description: CODEX_AGENT,
-      find: () => this.find(),
-      models: null,
-      sessions: null,
+      find: () => this.installation.find(),
+      models: { list: ({ fresh }) => this.models(fresh) },
+      sessions: {
+        prepare: (choice) => this.ready(choice),
+        status: this.status,
+        conversation: this.conversation,
+        resumes: true,
+        locksFolder: false,
+        listsSkills: false,
+      },
       unattended: {
         start: (run) => this.start(run),
         closingMessage: (runId) => this.closingMessage(runId),
         discard: (runId) => this.discard(runId),
       },
-      signIn: null,
+      signIn: {
+        command: "codex login",
+        state: () => this.installation.signInState(),
+      },
       print: null,
     };
   }
 
-  private async find(): Promise<AgentInstallation | null> {
-    const path = await this.shellEnvironment.locate(COMMAND);
-    if (path === null) {
-      return null;
-    }
-    return { path, version: await this.versionOf(path) };
-  }
-
-  private async versionOf(path: string): Promise<string | null> {
-    const stamp = await this.port.stamp(path);
-    const read = this.versions.get(path) ?? null;
-    if (read?.stamp === stamp) {
-      return read.version;
-    }
-    const printed = await this.port.printedVersion(path, {
-      timeoutMs: VERSION_TIMEOUT_MS,
-    });
-    const version = printed?.match(VERSION)?.[0] ?? null;
-    if (version !== null && stamp !== null) {
-      this.versions.set(path, { stamp, version });
-    }
-    return version;
-  }
-
-  private async start(run: AgentUnattendedRun): Promise<AgentLaunch> {
-    const command = await this.shellEnvironment.locate(COMMAND);
-    if (command === null) {
+  private required<Found>(found: Found | null): Found {
+    if (found === null) {
       throw new CodexMissingException("no codex on the PATH", {
         metadata: { agent: CODEX_AGENT.label },
       });
     }
+    return found;
+  }
+
+  private async models(fresh: boolean): Promise<AgentModelList> {
+    const listed = await this.installation.list(fresh);
+    if (fresh) {
+      void this.readAhead();
+    }
+    return listed;
+  }
+
+  private async ready(choice: AgentChoice): Promise<ReadyAgent> {
+    const { path, version } = this.required(await this.installation.find());
+    const effort = await this.effortOf(path, choice);
+    return {
+      version,
+      effort,
+      launch: (start) => this.launch(path, { start, effort }),
+    };
+  }
+
+  private async effortOf(
+    path: string,
+    { model, effort }: AgentChoice,
+  ): Promise<AgentEffort | null> {
+    if (model === AGENT_DEFAULT_MODEL) {
+      return null;
+    }
+    const listed = await this.installation.modelsOf(path);
+    if (listed === null) {
+      return effort;
+    }
+    const row = listed.find(({ value }) => value === model) ?? null;
+    if (row === null) {
+      throw new CodexModelNotListedException(
+        "the list Codex gave does not hold this model",
+        { metadata: { agent: CODEX_AGENT.label, model } },
+      );
+    }
+    return effortUsedOf(effort, row);
+  }
+
+  private async launch(
+    command: string,
+    { start, effort }: { start: AgentStart; effort: AgentEffort | null },
+  ): Promise<AgentSessionLaunch> {
+    const variable = start.hooks?.commandVariable ?? null;
+    const [trusted, own] = await Promise.all([
+      variable === null ? null : this.inTime(this.trusted(command, variable)),
+      this.inTime(this.installation.instructionsOf(command)),
+    ]);
+    if (trusted === null) {
+      this.logger.warn("a Codex session starts without its hooks");
+    }
+    if (own === null) {
+      this.logger.warn(
+        "a Codex session starts without the Verdikt instruction",
+      );
+    }
+    return {
+      command,
+      args: this.launches.argumentsOf(start, {
+        effort,
+        trusted,
+        instruction:
+          own === null ? null : joinedInstruction(own.text, start.instruction),
+      }),
+      env: {},
+      tellsStatus: trusted !== null,
+    };
+  }
+
+  private async readAhead(): Promise<void> {
+    try {
+      const path = await this.installation.locate();
+      if (path !== null) {
+        await Promise.all([
+          this.trusted(path, AGENT_COMMAND_VARIABLE),
+          this.installation.instructionsOf(path),
+        ]);
+      }
+    } catch (error) {
+      this.logger.warn("what a Codex session needs could not be read ahead", {
+        error,
+      });
+    }
+  }
+
+  private async trusted(
+    path: string,
+    variable: string,
+  ): Promise<TrustedHooks | null> {
+    const hooks = this.launches.hooksOf(variable);
+    const trust = await this.installation.trustOf(path, hooks);
+    return trust === null ? null : { hooks, trust };
+  }
+
+  private async inTime<Read>(
+    reading: Promise<Read | null>,
+  ): Promise<Read | null> {
+    const late = Promise.withResolvers<null>();
+    const timer = setTimeout(late.resolve, ANSWER_WAIT_MS, null);
+    try {
+      return await Promise.race([reading, late.promise]);
+    } catch (error) {
+      this.logger.warn("a question to Codex failed", { error });
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async start(run: AgentUnattendedRun): Promise<AgentLaunch> {
+    const command = this.required(await this.installation.locate());
     const files = await this.port.writeSchema(
       run.runId,
       JSON.stringify(this.starts.schemaOf(run.outputs)),

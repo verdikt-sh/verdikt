@@ -1,10 +1,16 @@
 # Codex
 
-Capability: runs Codex once without a terminal user.
+Capability: holds a session with Codex, and runs it once without a terminal user.
 
-`CodexService.agent()` gives Codex to the rest of Verdikt as an [agent provider](../agent-provider/GLOSSARY.md) that only runs unattended (ADR-0313). Finding it looks for `codex` on the agent environment's PATH through `ShellEnvironmentService.locate`, which waits for the login shell's PATH before it calls a command missing, and which the flow's start check reaches through `AgentProviderService.missing`, and runs `codex --version` only for a file whose stamp changed. Each unattended run looks for it again, throws `CodexMissingException` when there is none, and writes the **Schema file** of the session. The run is one `codex exec` in its step's terminal; once the process ends, `closingMessage()` reads the session's **Closing message** (see [Session](../session/GLOSSARY.md)) from the file `codex exec` wrote it to, then removes both files, and `discard()` removes them without reading; a removal that fails is logged, never thrown, so the reply still ends and the error of a start that failed is the one kept. They sit in `codex-sessions/` beside `app.db`, emptied each time the host starts of what a quit or a crash left (ADR-0227).
+`CodexService.agent()` gives Codex to the rest of Verdikt as an [agent provider](../agent-provider/GLOSSARY.md) (ADR-0313): `CodexInstallationService` finds the program, its version, its models and what it asks before a start, `CodexLaunchService` writes its command line, `CodexReportService` reads its hooks and `CodexConversationService` its conversation files (ADR-0314). Finding it looks for `codex` on the agent environment's PATH through `ShellEnvironmentService.locate`, which waits for the login shell's PATH before it calls a command missing, and which the flow's start check reaches through `AgentProviderService.missing`, and runs `codex --version` only for a file whose stamp changed. Each unattended run looks for it again, throws `CodexMissingException` when there is none, and writes the **Schema file** of the session. The run is one `codex exec` in its step's terminal; once the process ends, `closingMessage()` reads the session's **Closing message** (see [Session](../session/GLOSSARY.md)) from the file `codex exec` wrote it to, then removes both files, and `discard()` removes them without reading; a removal that fails is logged, never thrown, so the reply still ends and the error of a start that failed is the one kept. They sit in `codex-sessions/` beside `app.db`, emptied each time the host starts of what a quit or a crash left (ADR-0227).
+
+A session carries the hooks of Verdikt on its command line with their **Hook trust**. `CodexCliPort` asks Codex for it, and for its models, in `codex-home/`, an empty folder beside `app.db`; only the sign-in and the user's own instructions are read in the user's home, and nothing is written there. A start waits three seconds at most for these answers, then goes without: the session has no hooks and is **Silent** (see [Session](../session/GLOSSARY.md)).
 
 ## Language
+
+**Hook trust**:
+The key and the hash by which Codex knows a hook its user approved, which Verdikt gives for its own hooks and for one launch alone.
+_Avoid_: hook approval, bypass
 
 **Schema file**:
 The JSON Schema a Codex session's **Closing message** must follow.

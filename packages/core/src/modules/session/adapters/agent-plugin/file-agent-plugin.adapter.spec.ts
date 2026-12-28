@@ -31,6 +31,7 @@ import {
 import { FileAgentPluginAdapter } from "@repo/core/modules/session/adapters/agent-plugin/file-agent-plugin.adapter";
 import type {
   FrictionArrival,
+  HookReport,
   OnAnswerArrival,
   ToolReply,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
@@ -70,6 +71,25 @@ function run(
       };
     },
   );
+}
+
+async function hooked(
+  command: string,
+  { env, body }: { env: Record<string, string>; body: string },
+): Promise<{ code: number | null; output: string }> {
+  const hook = spawn(command, ["hook", "Stop"], {
+    env: { PATH: process.env.PATH ?? "", ...env },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  let output = "";
+  for (const stream of [hook.stdout, hook.stderr]) {
+    stream.setEncoding("utf8").on("data", (said: string) => {
+      output += said;
+    });
+  }
+  hook.stdin.end(body);
+  const [code] = (await once(hook, "close")) as [number | null];
+  return { code, output };
 }
 
 describe("FileAgentPluginAdapter", () => {
@@ -122,6 +142,7 @@ describe("FileAgentPluginAdapter", () => {
     let receiver: NodeHttpHookReceiverAdapter;
     let url: string;
     let frictions: FrictionArrival[];
+    let reports: HookReport[];
     let command: string;
     let fails: boolean;
     let reply: ToolReply;
@@ -130,13 +151,16 @@ describe("FileAgentPluginAdapter", () => {
 
     beforeEach(async () => {
       frictions = [];
+      reports = [];
       fails = false;
       reply = { code: 0, out: "", err: "" };
       told = [];
       leaves = [];
       receiver = new NodeHttpHookReceiverAdapter();
       url = await receiver.listen({
-        onReport: () => undefined,
+        onReport: (report) => {
+          reports.push(report);
+        },
         onFriction: (arrival) => {
           if (arrival.text.trim() === "") {
             return {
@@ -211,6 +235,32 @@ describe("FileAgentPluginAdapter", () => {
       expect(frictions).toEqual([
         { token: TOKEN, text: "pnpm test:one ignores the filter" },
       ]);
+    });
+
+    it("tells Verdikt what a hook of the agent read, without a word of its own", async () => {
+      await expect(
+        hooked(command, { env: session(), body: '{"session_id":"abc"}' }),
+      ).resolves.toEqual({ code: 0, output: "" });
+
+      expect(reports).toMatchObject([
+        { token: TOKEN, event: "Stop", body: { session_id: "abc" } },
+      ]);
+    });
+
+    it("never fails a hook, whether Verdikt is gone or the session has ended", async () => {
+      receiver.revoke(TOKEN);
+      const env = session();
+
+      await expect(hooked(command, { env, body: "{}" })).resolves.toEqual({
+        code: 0,
+        output: "",
+      });
+      await receiver.close();
+      await expect(hooked(command, { env, body: "{}" })).resolves.toEqual({
+        code: 0,
+        output: "",
+      });
+      expect(reports).toEqual([]);
     });
 
     it("keeps its command off the PATH, so another verdikt there neither hides it nor is hidden by it", async () => {

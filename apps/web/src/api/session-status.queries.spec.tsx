@@ -132,15 +132,35 @@ afterEach(() => {
 it("replaces the statuses with the first batch, then applies the next ones", async () => {
   host.watchStatuses.mockResolvedValue(
     batches(
-      { changes: [{ sessionId: ONE, status: "working", markedUnread: false }] },
-      { changes: [{ sessionId: ONE, status: "unread", markedUnread: false }] },
+      {
+        changes: [
+          {
+            sessionId: ONE,
+            status: "working",
+            markedUnread: false,
+            silent: false,
+          },
+        ],
+      },
+      {
+        changes: [
+          {
+            sessionId: ONE,
+            status: "unread",
+            markedUnread: false,
+            silent: false,
+          },
+        ],
+      },
     ),
   );
 
   const { replace } = renderHook(() => hooks.useSessionStatusActions()).result
     .current;
   act(() => {
-    replace([{ sessionId: TWO, status: "failed", markedUnread: false }]);
+    replace([
+      { sessionId: TWO, status: "failed", markedUnread: false, silent: false },
+    ]);
   });
   const { result } = follow();
   const before = result.current.epoch;
@@ -165,7 +185,12 @@ it("rereads the task list and opens the stream once more when it breaks, logging
       Promise.resolve(
         hanging(options.signal, {
           changes: [
-            { sessionId: ONE, status: "needs-input", markedUnread: false },
+            {
+              sessionId: ONE,
+              status: "needs-input",
+              markedUnread: false,
+              silent: false,
+            },
           ],
         }),
       ),

@@ -1,4 +1,8 @@
-import type { AgentDescription } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
+import type {
+  AgentDescription,
+  AgentEffort,
+  HookFacts,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import { CLAUDE_AGENT } from "@repo/core/modules/claude-code/domain/claude-agent/claude-agent.catalog";
 import { CODEX_AGENT } from "@repo/core/modules/codex/domain/codex-agent/codex-agent.catalog";
 
@@ -21,6 +25,37 @@ export const PROJECT_SKILLS_FOLDER: string = TASK_DESCRIPTION.skillsFolder;
 export const AGENT_BEFORE_NAMES: AgentName = "claude";
 
 export const AGENT_DEFAULT_MODEL = "default";
+
+export const AGENT_COMMAND_VARIABLE = "VERDIKT_COMMAND";
+
+export const AGENT_EFFORTS: readonly AgentEffort[] = [
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+];
+
+export const NO_HOOK_FACTS: HookFacts = {
+  conversationId: null,
+  conversationFile: null,
+  toolUseId: null,
+  toolName: null,
+  toolInputDigest: null,
+  agentId: null,
+  asksUser: false,
+  waitsForUser: false,
+  interrupted: false,
+  writtenFile: null,
+  lastAssistantMessage: null,
+  promptId: null,
+  skillCall: null,
+  switchedModel: null,
+  effortLevel: null,
+  workflowRunId: null,
+  workflowScriptPath: null,
+  workflowRunning: false,
+};
 
 export function isAgentName(value: string | null): boolean {
   return AGENT_NAMES.some((name) => name === value);

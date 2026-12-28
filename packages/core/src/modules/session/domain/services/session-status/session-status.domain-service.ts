@@ -126,6 +126,10 @@ export class SessionStatusDomainService {
         return this.agentStopped(live, facts);
       case "reply-ended":
         return this.replyEnded(live, viewed);
+      case "reply-interrupted":
+        return isBusy(live.status)
+          ? { ...live, status: "idle", pending: [] }
+          : live;
       case "reply-failed":
         return { ...live, status: "failed", pending: [] };
       case "session-ended":
@@ -135,6 +139,7 @@ export class SessionStatusDomainService {
           pending: [],
           endAnnounced: true,
         };
+      case "session-started":
       case "prompt-expanded":
       case "model-switched":
         break;

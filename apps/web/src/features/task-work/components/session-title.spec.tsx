@@ -72,7 +72,12 @@ it("shows the listed status of the session beside its title, then the one the st
     .current;
   act(() => {
     apply([
-      { sessionId: SESSION.id, status: "needs-input", markedUnread: false },
+      {
+        sessionId: SESSION.id,
+        status: "needs-input",
+        markedUnread: false,
+        silent: false,
+      },
     ]);
   });
 

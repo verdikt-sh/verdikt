@@ -184,17 +184,11 @@ describe("SessionService", () => {
       );
     });
 
-    it.each([
-      ["codex", "AGENT.WITHOUT_SESSIONS"],
-      ["gone", "AGENT.NOT_SET_UP"],
-    ])(
-      "refuses a session of %s, which has none to give",
-      async (agent, code) => {
-        await expect(
-          sessions.create({ ...newSession(), agent }),
-        ).rejects.toMatchObject({ code });
-      },
-    );
+    it("refuses a session of an agent this app does not have", async () => {
+      await expect(
+        sessions.create({ ...newSession(), agent: "gone" }),
+      ).rejects.toMatchObject({ code: "AGENT.NOT_SET_UP" });
+    });
 
     it("keeps a rename over the short title that comes after it", async () => {
       const printed = Promise.withResolvers<{
@@ -368,6 +362,7 @@ describe("SessionService", () => {
             /^http:\/\/127\.0\.0\.1:\d+$/u,
           ),
         },
+        tellsStatus: true,
       });
       expect(start.args[1]).not.toBe(FIRST);
       expect(sessions.environmentNamesOf(FIRST)).toEqual(
@@ -1910,7 +1905,12 @@ describe("SessionService", () => {
         done: false,
         value: {
           changes: [
-            { sessionId: FIRST, status: "working", markedUnread: false },
+            {
+              sessionId: FIRST,
+              status: "working",
+              markedUnread: false,
+              silent: false,
+            },
           ],
         },
       });
@@ -1939,7 +1939,12 @@ describe("SessionService", () => {
         done: false,
         value: {
           changes: [
-            { sessionId: FIRST, status: "unread", markedUnread: false },
+            {
+              sessionId: FIRST,
+              status: "unread",
+              markedUnread: false,
+              silent: false,
+            },
           ],
         },
       });

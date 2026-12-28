@@ -2,6 +2,12 @@ import { dirname, join } from "node:path";
 
 import { Module } from "@nestjs/common";
 import {
+  CODEX_CLI_PORT,
+  type CodexCliPort,
+} from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
+import { FakeCodexCliAdapter } from "@repo/core/modules/codex/adapters/codex-cli/fake-codex-cli.adapter";
+import { NodeCodexCliAdapter } from "@repo/core/modules/codex/adapters/codex-cli/node-codex-cli.adapter";
+import {
   CODEX_PORT,
   type CodexPort,
 } from "@repo/core/modules/codex/adapters/codex/codex.port";
@@ -9,10 +15,17 @@ import { FakeCodexAdapter } from "@repo/core/modules/codex/adapters/codex/fake-c
 import { NodeCodexAdapter } from "@repo/core/modules/codex/adapters/codex/node-codex.adapter";
 import { CodexService } from "@repo/core/modules/codex/codex.service";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
+import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
+import { CodexInstallationService } from "@repo/core/modules/codex/services/codex-installation/codex-installation.service";
+import { CodexLaunchService } from "@repo/core/modules/codex/services/codex-launch/codex-launch.service";
+import { CodexReportService } from "@repo/core/modules/codex/services/codex-report/codex-report.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
+import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 const FILES_FOLDER = "codex-sessions";
+const HOME_FOLDER = "codex-home";
 
 @Module({
   providers: [
@@ -29,7 +42,34 @@ const FILES_FOLDER = "codex-sessions";
             }),
       inject: [CoreConfigService, ProcessService],
     },
+    {
+      provide: CODEX_CLI_PORT,
+      useFactory: (
+        config: CoreConfigService,
+        processes: ProcessService,
+        shell: ShellEnvironmentService,
+        logging: LoggingService,
+      ): CodexCliPort =>
+        config.getAdapterMode() === "fake"
+          ? new FakeCodexCliAdapter()
+          : new NodeCodexCliAdapter({
+              home: join(dirname(config.getSqlitePath()), HOME_FOLDER),
+              processes,
+              shell,
+              logger: logging.child({ context: "codex" }),
+            }),
+      inject: [
+        CoreConfigService,
+        ProcessService,
+        ShellEnvironmentService,
+        LoggingService,
+      ],
+    },
     CodexStartDomainService,
+    CodexInstallationService,
+    CodexLaunchService,
+    CodexReportService,
+    CodexConversationService,
     CodexService,
   ],
   exports: [CodexService],

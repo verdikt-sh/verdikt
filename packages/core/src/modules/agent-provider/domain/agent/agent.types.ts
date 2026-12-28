@@ -47,6 +47,7 @@ export interface SkillCallFacts {
 }
 
 export type AgentEvent =
+  | "session-started"
   | "prompt-expanded"
   | "prompt-submitted"
   | "tool-started"
@@ -59,6 +60,7 @@ export type AgentEvent =
   | "model-switched"
   | "reply-ended"
   | "reply-failed"
+  | "reply-interrupted"
   | "session-ended";
 
 export interface HookFacts {
@@ -108,12 +110,13 @@ export interface MessageUsage {
 
 export type AgentStartConversation =
   | { kind: "new"; id: string }
-  | { kind: "resume"; id: string }
+  | { kind: "resume"; id: string | null }
   | { kind: "fork"; from: string; id: string };
 
 export interface AgentHooks {
   url: string;
   tokenVariable: string;
+  commandVariable: string | null;
 }
 
 export interface AgentStart {

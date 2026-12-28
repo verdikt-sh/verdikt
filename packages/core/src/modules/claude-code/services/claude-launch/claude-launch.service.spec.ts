@@ -70,10 +70,15 @@ const builder = {
       agentStartOf(started, {
         ...options,
         pluginFolders: pluginDirs,
+        conversationNamedBy: "verdikt",
         hooks:
           hooksUrl === null
             ? null
-            : { url: hooksUrl, tokenVariable: "VERDIKT_HOOK_TOKEN" },
+            : {
+                url: hooksUrl,
+                tokenVariable: "VERDIKT_HOOK_TOKEN",
+                commandVariable: null,
+              },
       }),
       { effort, fastMode, theme, hookEvents },
     );

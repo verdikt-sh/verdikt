@@ -99,7 +99,7 @@ export class SessionProgramService {
         throw error;
       });
       this.endedByTurn.delete(sessionId);
-      await this.status.keepStarted(queued);
+      await this.status.keepStarted(queued, { silent: !start.tellsStatus });
       return { started };
     };
     return this.queue.start(sessionId, {

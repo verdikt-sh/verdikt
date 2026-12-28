@@ -98,12 +98,16 @@ describe("ListAgentModelsQueryHandler", () => {
     });
   });
 
-  it("answers no models for an agent that lists none", async () => {
+  it("answers only the model of the own settings of Codex when its program is not there", async () => {
     await expect(
       module
         .get(QueryBus)
         .execute(new ListAgentModelsQuery({ agent: "codex", fresh: true })),
-    ).resolves.toEqual({ models: [], complete: false, hooksOff: false });
+    ).resolves.toMatchObject({
+      models: [{ value: "default", isDefault: true }],
+      complete: false,
+      hooksOff: false,
+    });
   });
 
   it("hands out a list a caller cannot change for the next one", async () => {

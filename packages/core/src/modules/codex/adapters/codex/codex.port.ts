@@ -6,6 +6,10 @@ export class CodexMissingException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.AGENT_MISSING;
 }
 
+export class CodexModelNotListedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.AGENT_MODEL_NOT_LISTED;
+}
+
 export interface CodexFiles {
   schemaFile: string;
   messageFile: string;

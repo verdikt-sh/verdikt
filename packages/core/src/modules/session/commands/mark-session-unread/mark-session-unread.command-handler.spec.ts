@@ -134,7 +134,14 @@ describe("MarkSessionUnreadCommandHandler", () => {
     await expect(next).resolves.toEqual({
       done: false,
       value: {
-        changes: [{ sessionId: SESSION, status: "idle", markedUnread: true }],
+        changes: [
+          {
+            sessionId: SESSION,
+            status: "idle",
+            markedUnread: true,
+            silent: false,
+          },
+        ],
       },
     });
     await stream.return(undefined);

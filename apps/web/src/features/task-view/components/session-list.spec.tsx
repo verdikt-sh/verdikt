@@ -261,8 +261,18 @@ it("shows the status the stream gives a session over the listed one", async () =
 
   act(() => {
     replace([
-      { sessionId: TESTS.id, status: "working", markedUnread: false },
-      { sessionId: REVIEW.id, status: "idle", markedUnread: false },
+      {
+        sessionId: TESTS.id,
+        status: "working",
+        markedUnread: false,
+        silent: false,
+      },
+      {
+        sessionId: REVIEW.id,
+        status: "idle",
+        markedUnread: false,
+        silent: false,
+      },
     ]);
   });
 

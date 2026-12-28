@@ -1,0 +1,243 @@
+import { mkdir } from "node:fs/promises";
+
+import {
+  answerIdIn,
+  hookArgumentsOf,
+  hookTrustIn,
+  instructionsIn,
+  listedModelsIn,
+} from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.mapper";
+import type {
+  CodexCliPort,
+  CodexHook,
+  CodexHookTrust,
+  CodexInstructions,
+  CodexListedModel,
+} from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
+import type {
+  Dialogue,
+  OutputPiece,
+  ProcessOwner,
+  ProcessService,
+  RunOutput,
+} from "@repo/core/modules/process/process.service";
+import type { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
+
+export interface NodeCodexCliOptions {
+  home: string;
+  processes: Pick<ProcessService, "run" | "openDialogue" | "reap">;
+  shell: Pick<ShellEnvironmentService, "agentEnvironment">;
+  logger: Pick<LoggerPort, "warn">;
+}
+
+interface CodexRun {
+  id: string;
+  args: string[];
+  timeoutMs: number;
+  maxBytes: number;
+  env: Record<string, string>;
+}
+
+interface CodexQuestion<T> {
+  id: string;
+  args: string[];
+  env: Record<string, string>;
+  method: string;
+  params: Record<string, unknown>;
+  read: (line: string) => T | null;
+}
+
+const MODELS_TIMEOUT_MS = 10_000;
+const SIGN_IN_TIMEOUT_MS = 5000;
+const ANSWER_TIMEOUT_MS = 10_000;
+const SHORT_OUTPUT_BYTES = 64 * 1024;
+const MODELS_OUTPUT_BYTES = 8 * 1024 * 1024;
+const ANSWER_OUTPUT_BYTES = 1024 * 1024;
+
+const NOT_SIGNED_IN = "Not logged in";
+
+const QUESTION_ID = 2;
+
+function ownerOf(id: string): ProcessOwner {
+  return { kind: "agent", id: `codex-${id}` };
+}
+
+export class NodeCodexCliAdapter implements CodexCliPort {
+  public constructor(private readonly options: NodeCodexCliOptions) {}
+
+  public async listedModels(
+    executable: string,
+  ): Promise<readonly CodexListedModel[] | null> {
+    const ran = await this.run(executable, {
+      id: "models",
+      args: ["debug", "models", "--bundled"],
+      timeoutMs: MODELS_TIMEOUT_MS,
+      maxBytes: MODELS_OUTPUT_BYTES,
+      env: await this.ownHome(),
+    });
+    return ran?.exit.code === 0 ? listedModelsIn(textOf(ran.output)) : null;
+  }
+
+  public async isSignedIn(executable: string): Promise<boolean | null> {
+    const ran = await this.run(executable, {
+      id: "sign-in",
+      args: ["login", "status"],
+      timeoutMs: SIGN_IN_TIMEOUT_MS,
+      maxBytes: SHORT_OUTPUT_BYTES,
+      env: {},
+    });
+    if (ran === null) {
+      return null;
+    }
+    if (ran.exit.code === 0) {
+      return true;
+    }
+    const said = `${textOf(ran.output)}${textOf(ran.stderr)}`;
+    return said.includes(NOT_SIGNED_IN) ? false : null;
+  }
+
+  public async trustOf(
+    executable: string,
+    hooks: readonly CodexHook[],
+  ): Promise<readonly CodexHookTrust[] | null> {
+    return this.answered(executable, {
+      id: "trust",
+      args: hookArgumentsOf(hooks),
+      env: await this.ownHome(),
+      method: "hooks/list",
+      params: { cwds: [this.options.home] },
+      read: (line) => hookTrustIn(line, hooks),
+    });
+  }
+
+  public ownInstructions(
+    executable: string,
+  ): Promise<CodexInstructions | null> {
+    return this.answered(executable, {
+      id: "instructions",
+      args: [],
+      env: this.options.shell.agentEnvironment({}),
+      method: "config/read",
+      params: { includeLayers: false },
+      read: instructionsIn,
+    });
+  }
+
+  private async answered<T>(
+    executable: string,
+    { id, args, env, method, params, read }: CodexQuestion<T>,
+  ): Promise<T | null> {
+    const reading = this.reading(read);
+    let dialogue: Dialogue;
+    try {
+      await mkdir(this.options.home, { recursive: true });
+      dialogue = await this.options.processes.openDialogue({
+        owner: ownerOf(id),
+        command: executable,
+        args: [...args, "app-server"],
+        cwd: this.options.home,
+        env,
+        timeoutMs: ANSWER_TIMEOUT_MS,
+        onOutput: (piece) => {
+          reading.take(piece);
+        },
+      });
+    } catch (error) {
+      this.options.logger.warn("a question to Codex could not start", {
+        question: id,
+        err: error,
+      });
+      return null;
+    }
+    dialogue.write(this.requests(method, params));
+    const answer = await Promise.race([
+      reading.settled,
+      dialogue.exited.then(() => null),
+    ]);
+    dialogue.end();
+    void this.options.processes.reap(dialogue.id);
+    if (answer === null) {
+      this.options.logger.warn("a question to Codex got no answer", {
+        question: id,
+      });
+    }
+    return answer;
+  }
+
+  private requests(method: string, params: Record<string, unknown>): string {
+    return [
+      {
+        id: 1,
+        method: "initialize",
+        params: { clientInfo: { name: "verdikt", version: "1" } },
+      },
+      { method: "initialized" },
+      { id: QUESTION_ID, method, params },
+    ]
+      .map((request) => `${JSON.stringify(request)}\n`)
+      .join("");
+  }
+
+  private reading<T>(read: (line: string) => T | null): {
+    take: (piece: OutputPiece) => void;
+    settled: Promise<T | null>;
+  } {
+    const decoder = new TextDecoder();
+    const settled = Promise.withResolvers<T | null>();
+    let bytes = 0;
+    let pending = "";
+    return {
+      settled: settled.promise,
+      take: (piece) => {
+        if (piece.stream !== "out") {
+          return;
+        }
+        bytes += piece.bytes.length;
+        if (bytes > ANSWER_OUTPUT_BYTES) {
+          settled.resolve(null);
+          return;
+        }
+        const lines =
+          `${pending}${decoder.decode(piece.bytes, { stream: true })}`.split(
+            "\n",
+          );
+        pending = lines.pop() ?? "";
+        const answer = lines.find((line) => answerIdIn(line) === QUESTION_ID);
+        if (answer !== undefined) {
+          settled.resolve(read(answer));
+        }
+      },
+    };
+  }
+
+  private async run(
+    executable: string,
+    { id, env, ...run }: CodexRun,
+  ): Promise<RunOutput | null> {
+    try {
+      return await this.options.processes.run({
+        owner: ownerOf(id),
+        command: executable,
+        cwd: "/",
+        env: this.options.shell.agentEnvironment(env),
+        ...run,
+      });
+    } catch (error) {
+      this.options.logger.warn("a codex command could not run", {
+        command: id,
+        err: error,
+      });
+      return null;
+    }
+  }
+
+  private async ownHome(): Promise<Record<string, string>> {
+    await mkdir(this.options.home, { recursive: true });
+    return { CODEX_HOME: this.options.home };
+  }
+}
+
+function textOf(output: Uint8Array): string {
+  return new TextDecoder().decode(output);
+}

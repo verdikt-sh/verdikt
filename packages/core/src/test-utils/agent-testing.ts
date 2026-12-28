@@ -3,8 +3,6 @@ import {
   type AgentConversation,
   AgentProviderService,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
-import type { HookFacts } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
-import { hookFactsOf } from "@repo/core/modules/claude-code/adapters/claude-code/hook-body.mapper";
 import {
   messageSaidIn,
   transcriptMessageOf,
@@ -12,6 +10,7 @@ import {
 import { messageUsageOf } from "@repo/core/modules/claude-code/adapters/claude-code/transcript-usage.mapper";
 
 export const CLAUDE_CONVERSATION: AgentConversation = {
+  namedBy: "verdikt",
   folder: () => "/home/ada/.claude/projects",
   isNamed: (inside, conversationId) =>
     inside.length === 2 && inside[1] === `${conversationId}.jsonl`,
@@ -20,10 +19,7 @@ export const CLAUDE_CONVERSATION: AgentConversation = {
   usageIn: messageUsageOf,
 };
 
-export const NO_HOOK_FACTS: HookFacts = {
-  ...hookFactsOf({}),
-  asksUser: false,
-};
+export { NO_HOOK_FACTS } from "@repo/core/modules/agent-provider/agent-provider.service";
 
 export function conversationsOfAgent(
   app: INestApplicationContext,

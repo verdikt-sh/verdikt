@@ -5,8 +5,8 @@ import type {
   ClosingMessage,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import {
-  type AgentLaunch,
   AgentProviderService,
+  type AgentSessionLaunch,
   type AgentUnattendedRuns,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -74,7 +74,7 @@ export class SessionAgentService {
   public async startOf(
     session: SessionAggregate,
     { lock, accountEnv }: AgentStartInput,
-  ): Promise<AgentLaunch> {
+  ): Promise<AgentSessionLaunch> {
     const agent = this.agents.get(session.agent);
     const { sessions } = agent;
     if (sessions === null || this.runsUnattended(session, agent)) {
@@ -137,7 +137,7 @@ export class SessionAgentService {
   private async unattendedStartOf(
     session: SessionAggregate,
     { agent, lock }: { agent: AgentProviderPort; lock: TaskLock },
-  ): Promise<AgentLaunch> {
+  ): Promise<AgentSessionLaunch> {
     const sessionId = session.id;
     const runs = agent.unattended;
     if (session.started || runs === null) {
@@ -171,6 +171,7 @@ export class SessionAgentService {
           ...session.stepEnvironment,
           ...launch.env,
         }),
+        tellsStatus: true,
       };
     } catch (error) {
       await runs.discard(sessionId);

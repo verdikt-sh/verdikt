@@ -422,7 +422,14 @@ it("tells the host the user opened a session they went to before the stream open
   expect(viewed()).toEqual([]);
 
   await send(0, {
-    changes: [{ sessionId: SESSION_ID, status: "idle", markedUnread: true }],
+    changes: [
+      {
+        sessionId: SESSION_ID,
+        status: "idle",
+        markedUnread: true,
+        silent: false,
+      },
+    ],
   });
 
   await vi.waitFor(() => {
@@ -509,7 +516,14 @@ it("tells the host the viewed session again each time the stream opens, since a 
     host.streams[0]?.fail();
   });
   await send(1, {
-    changes: [{ sessionId: SESSION_ID, status: "unread", markedUnread: false }],
+    changes: [
+      {
+        sessionId: SESSION_ID,
+        status: "unread",
+        markedUnread: false,
+        silent: false,
+      },
+    ],
   });
 
   await vi.waitFor(() => {

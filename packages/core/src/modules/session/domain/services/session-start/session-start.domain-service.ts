@@ -26,6 +26,7 @@ export interface StartOptions {
   mcpConfig: string | null;
   workflowScript: string | null;
   skills: FrozenSkillsPlugin | null;
+  conversationNamedBy: "verdikt" | "agent";
 }
 
 export interface UnattendedOptions {
@@ -69,13 +70,13 @@ export class SessionStartDomainService {
 
   public agentStartOf(
     session: SessionAggregate,
-    { skills, ...options }: StartOptions,
+    { skills, conversationNamedBy, ...options }: StartOptions,
   ): AgentStart {
     const prompt =
       session.pendingPrompt ?? (session.started ? null : session.prompt);
     return {
       ...options,
-      conversation: this.conversationOf(session),
+      conversation: this.conversationOf(session, conversationNamedBy),
       prompt: prompt === null ? null : this.calling(prompt, skills),
       model: session.model,
       permissionMode: session.permissionMode,
@@ -113,9 +114,16 @@ export class SessionStartDomainService {
       : prompt;
   }
 
-  private conversationOf(session: SessionAggregate): AgentStartConversation {
+  private conversationOf(
+    session: SessionAggregate,
+    namedBy: StartOptions["conversationNamedBy"],
+  ): AgentStartConversation {
     const id = session.conversationId;
     const resumed = session.resumedConversationId;
+    const neverTold = namedBy === "agent" && session.conversationFile === null;
+    if (session.started && neverTold) {
+      return { kind: "resume", id: null };
+    }
     if (session.started || resumed === id) {
       return { kind: "resume", id };
     }

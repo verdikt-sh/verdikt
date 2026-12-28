@@ -65,7 +65,10 @@ export class ClaudeLaunchService {
       return ["--session-id", conversation.id];
     }
     if (conversation.kind === "resume") {
-      return ["--resume", conversation.id];
+      return [
+        "--resume",
+        ...(conversation.id === null ? [] : [conversation.id]),
+      ];
     }
     return [
       "--resume",

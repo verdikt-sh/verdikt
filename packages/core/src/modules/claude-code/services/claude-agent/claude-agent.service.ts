@@ -74,6 +74,7 @@ export class ClaudeAgentService {
           command: accepted.command,
           args: this.launches.argumentsOf(start, accepted),
           env: {},
+          tellsStatus: start.hooks !== null,
         }),
     };
   }

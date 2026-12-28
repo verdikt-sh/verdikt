@@ -1,0 +1,56 @@
+import type {
+  CodexCliPort,
+  CodexHook,
+  CodexHookTrust,
+  CodexInstructions,
+  CodexListedModel,
+} from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
+
+export const FAKE_CODEX_MODELS: readonly CodexListedModel[] = [
+  {
+    slug: "gpt-5.5",
+    displayName: "GPT-5.5",
+    description: "Frontier model for complex coding.",
+    efforts: ["low", "medium", "high", "xhigh", "ultra"],
+  },
+];
+
+export class FakeCodexCliAdapter implements CodexCliPort {
+  public readonly asked: string[] = [];
+  public models: readonly CodexListedModel[] | null = FAKE_CODEX_MODELS;
+  public signedIn: boolean | null = true;
+  public trust: Promise<"given" | "refused"> = Promise.resolve("given");
+  public instructions: CodexInstructions | null = { text: null };
+
+  public listedModels(
+    _executable: string,
+  ): Promise<readonly CodexListedModel[] | null> {
+    this.asked.push("models");
+    return Promise.resolve(this.models);
+  }
+
+  public isSignedIn(_executable: string): Promise<boolean | null> {
+    this.asked.push("sign-in");
+    return Promise.resolve(this.signedIn);
+  }
+
+  public ownInstructions(
+    _executable: string,
+  ): Promise<CodexInstructions | null> {
+    this.asked.push("instructions");
+    return Promise.resolve(this.instructions);
+  }
+
+  public async trustOf(
+    _executable: string,
+    hooks: readonly CodexHook[],
+  ): Promise<readonly CodexHookTrust[] | null> {
+    this.asked.push("trust");
+    return (await this.trust) === "refused"
+      ? null
+      : hooks.map(({ event }) => ({
+          key: `/<session-flags>/config.toml:${event}:0:0`,
+          hash: `sha256:${event}`,
+        }));
+  }
+}

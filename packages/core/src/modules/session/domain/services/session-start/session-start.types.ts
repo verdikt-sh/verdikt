@@ -26,6 +26,7 @@ export interface SessionStart {
   command: string;
   args: string[];
   env: Record<string, string>;
+  tellsStatus: boolean;
 }
 
 export interface NewSession extends SessionChoices {

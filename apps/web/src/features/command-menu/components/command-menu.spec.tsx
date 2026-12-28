@@ -844,7 +844,9 @@ it.each([
   async ({ markedUnread, disabled }) => {
     const statuses = renderHook(() => useSessionStatusActions()).result.current;
     act(() => {
-      statuses.replace([{ sessionId: "s1", status: "working", markedUnread }]);
+      statuses.replace([
+        { sessionId: "s1", status: "working", markedUnread, silent: false },
+      ]);
     });
 
     await renderMenu({

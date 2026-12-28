@@ -19,6 +19,8 @@ const CONVERSATION_EXTENSION = ".jsonl";
 
 @Injectable()
 export class ClaudeConversationService implements AgentConversation {
+  public readonly namedBy = "verdikt";
+
   public constructor(
     private readonly shellEnvironment: ShellEnvironmentService,
   ) {}

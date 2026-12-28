@@ -14,6 +14,8 @@ import type {
 } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 
 export type {
+  AgentAsk,
+  AgentEffort,
   AgentEvent,
   AgentHooks,
   AgentPermissionMode,
@@ -85,6 +87,10 @@ export interface AgentLaunch {
   env: Record<string, string>;
 }
 
+export interface AgentSessionLaunch extends AgentLaunch {
+  tellsStatus: boolean;
+}
+
 export interface AgentChoice {
   model: string;
   effort: AgentEffort;
@@ -94,7 +100,7 @@ export interface AgentChoice {
 export interface ReadyAgent {
   version: string | null;
   effort: AgentEffort | null;
-  launch(start: AgentStart): Promise<AgentLaunch>;
+  launch(start: AgentStart): Promise<AgentSessionLaunch>;
 }
 
 export interface AgentReport {
@@ -109,6 +115,7 @@ export interface AgentStatus {
 }
 
 export interface AgentConversation {
+  readonly namedBy: "verdikt" | "agent";
   folder(): string;
   isNamed(inside: readonly string[], conversationId: string): boolean;
   turnIn(line: string): TranscriptMessage | null;

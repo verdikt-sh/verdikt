@@ -148,6 +148,10 @@ _Avoid_: blocker, pending question
 The session the page shows in a focused window; `ViewSessionCommand` publishes `SessionViewedEvent` for a session it shows, for the notification module (ADR-0168).
 _Avoid_: active session, selected session, seen
 
+**Silent**:
+Said of a session that is on but whose agent took no hook, so that it will never tell its status; the screens show No status.
+_Avoid_: mute, unknown status
+
 **Session event**:
 One thing that happened to a session's agent, as the host kept it: a hook report, a status report that ended a reply or asked for the user before the first hook (ADR-0258), or the end of its process.
 _Avoid_: log line, audit entry

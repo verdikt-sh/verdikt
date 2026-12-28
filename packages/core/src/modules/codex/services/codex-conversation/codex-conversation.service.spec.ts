@@ -1,0 +1,73 @@
+import { codexBed } from "@repo/core/test-utils/codex-testing";
+import { describe, expect, it } from "vitest";
+
+const CONVERSATION = "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b";
+const FILE = `rollout-2026-12-25T10-00-00-${CONVERSATION}.jsonl`;
+
+function line(role: string, texts: string[]): string {
+  return typedLine("message", { role, texts });
+}
+
+function typedLine(
+  type: string,
+  { role, texts }: { role: string; texts: string[] },
+): string {
+  return JSON.stringify({
+    type: "response_item",
+    payload: {
+      type,
+      role,
+      content: texts.map((text) => ({ type: "text", text })),
+    },
+  });
+}
+
+describe("CodexConversationService", () => {
+  const { conversation, shell } = codexBed();
+
+  it("keeps its conversations under the sessions folder of the Codex home", () => {
+    shell.launchEnv = { HOME: "/home/ada" };
+    expect(conversation.folder()).toBe("/home/ada/.codex/sessions");
+
+    shell.launchEnv = { HOME: "/home/ada", CODEX_HOME: "/work/codex" };
+    expect(conversation.folder()).toBe("/work/codex/sessions");
+  });
+
+  it.each([
+    { inside: ["2026", "12", "25", FILE], named: true },
+    { inside: ["2026", "12", FILE], named: false },
+    { inside: ["2026", "12", "25", `${CONVERSATION}.jsonl`], named: false },
+    { inside: ["2026", "12", "25", "rollout-x-other.jsonl"], named: false },
+  ])("takes $inside for its file: $named", ({ inside, named }) => {
+    expect(conversation.isNamed(inside, CONVERSATION)).toBe(named);
+  });
+
+  it("reads what the user asked and what Codex answered", () => {
+    expect(conversation.saidIn(line("user", ["Fix the login"]))).toEqual({
+      from: "user",
+      text: "Fix the login",
+    });
+    expect(conversation.saidIn(line("assistant", ["One", "Two"]))).toEqual({
+      from: "assistant",
+      text: "One\n\nTwo",
+    });
+    expect(conversation.turnIn(line("assistant", ["One", "Two"]))).toEqual({
+      from: "assistant",
+      text: "Two",
+    });
+  });
+
+  it.each([
+    ["a line that is no JSON", "{"],
+    ["the context Codex adds", line("user", ["<environment_context>x"])],
+    ["the project instructions", line("user", ["# AGENTS.md instructions"])],
+    ["a developer message", line("developer", ["Rules"])],
+    [
+      "a tool call",
+      typedLine("function_call", { role: "assistant", texts: ["x"] }),
+    ],
+  ])("reads nothing in %s", (_name, text) => {
+    expect(conversation.saidIn(text)).toBeNull();
+    expect(conversation.turnIn(text)).toBeNull();
+  });
+});

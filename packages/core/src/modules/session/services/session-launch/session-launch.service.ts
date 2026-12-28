@@ -1,7 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import type {
-  AgentLaunch,
+  AgentSessionLaunch,
   AgentSessions,
+  AgentStart,
   ReadyAgent,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { AgentCannotLockException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
@@ -9,10 +10,19 @@ import { SessionStartDomainService } from "@repo/core/modules/session/domain/ser
 import type { TaskLock } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import { SessionRunsOnceException } from "@repo/core/modules/session/domain/session/session.exceptions";
-import { HOOK_TOKEN_VARIABLE } from "@repo/core/modules/session/domain/session/session.types";
+import {
+  AGENT_COMMAND_VARIABLE,
+  HOOK_TOKEN_VARIABLE,
+} from "@repo/core/modules/session/domain/session/session.types";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
-import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
-import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
+import {
+  type SessionHooks,
+  SessionHooksService,
+} from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
+import {
+  type SessionPlugins,
+  SessionPluginsService,
+} from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 
 export interface SessionLaunchInput {
   agent: AgentSessions;
@@ -29,6 +39,20 @@ function firstFailureOf(settled: PromiseSettledResult<unknown>[]): unknown {
     }
   }
   return null;
+}
+
+function agentHooksOf(
+  hooks: SessionHooks | null,
+  { env }: SessionPlugins,
+): AgentStart["hooks"] {
+  return hooks === null
+    ? null
+    : {
+        url: hooks.url,
+        tokenVariable: HOOK_TOKEN_VARIABLE,
+        commandVariable:
+          AGENT_COMMAND_VARIABLE in env ? AGENT_COMMAND_VARIABLE : null,
+      };
 }
 
 @Injectable()
@@ -63,7 +87,7 @@ export class SessionLaunchService {
   public async launchOf(
     session: SessionAggregate,
     { agent, ready, accountEnv, lock }: SessionLaunchInput,
-  ): Promise<AgentLaunch> {
+  ): Promise<AgentSessionLaunch> {
     const sessionId = session.id;
     const lockedFolder = this.sessionStart.lockedFolderOf(session.taskId, lock);
     if (lockedFolder !== null && !agent.locksFolder) {
@@ -108,15 +132,13 @@ export class SessionLaunchService {
       const launch = await ready.launch(
         this.sessionStart.agentStartOf(session, {
           accountEnv,
-          hooks:
-            hooks === null
-              ? null
-              : { url: hooks.url, tokenVariable: HOOK_TOKEN_VARIABLE },
+          hooks: agentHooksOf(hooks, plugins),
           lockedFolder,
           pluginFolders: plugins.folders,
           mcpConfig: tools?.config ?? null,
           workflowScript: tools?.workflowScript ?? null,
           skills: tools?.skills ?? null,
+          conversationNamedBy: agent.conversation?.namedBy ?? "verdikt",
         }),
       );
       return {

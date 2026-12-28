@@ -115,7 +115,12 @@ describe("SessionStatusService", () => {
       done: false,
       value: {
         changes: [
-          { sessionId: SESSION, status: "working", markedUnread: false },
+          {
+            sessionId: SESSION,
+            status: "working",
+            markedUnread: false,
+            silent: false,
+          },
         ],
       },
     });
@@ -142,7 +147,12 @@ describe("SessionStatusService", () => {
       done: false,
       value: {
         changes: [
-          { sessionId: SESSION, status: "unread", markedUnread: false },
+          {
+            sessionId: SESSION,
+            status: "unread",
+            markedUnread: false,
+            silent: false,
+          },
         ],
       },
     });
@@ -160,7 +170,12 @@ describe("SessionStatusService", () => {
       done: false,
       value: {
         changes: [
-          { sessionId: SESSION, status: "working", markedUnread: true },
+          {
+            sessionId: SESSION,
+            status: "working",
+            markedUnread: true,
+            silent: false,
+          },
         ],
       },
     });
@@ -234,7 +249,12 @@ describe("SessionStatusService", () => {
       done: false,
       value: {
         changes: [
-          { sessionId: SESSION, status: "working", markedUnread: true },
+          {
+            sessionId: SESSION,
+            status: "working",
+            markedUnread: true,
+            silent: false,
+          },
         ],
       },
     });
@@ -265,7 +285,14 @@ describe("SessionStatusService", () => {
     await expect(next).resolves.toEqual({
       done: false,
       value: {
-        changes: [{ sessionId: OTHER, status: "idle", markedUnread: true }],
+        changes: [
+          {
+            sessionId: OTHER,
+            status: "idle",
+            markedUnread: true,
+            silent: false,
+          },
+        ],
       },
     });
     await stream.return(undefined);
@@ -279,7 +306,12 @@ describe("SessionStatusService", () => {
       done: false,
       value: {
         changes: [
-          { sessionId: SESSION, status: "working", markedUnread: false },
+          {
+            sessionId: SESSION,
+            status: "working",
+            markedUnread: false,
+            silent: false,
+          },
         ],
       },
     });
