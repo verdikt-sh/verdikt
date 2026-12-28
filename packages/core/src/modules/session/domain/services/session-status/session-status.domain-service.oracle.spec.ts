@@ -80,9 +80,9 @@ const LAWS: Law[] = [
   {
     id: "a-request-waits-on-the-user",
     statement:
-      "a permission request, paired with the last tool in flight of the same agent, name and input, and an elicitation add one request to those pending",
+      "a permission request, paired with the last tool in flight of the same agent, name and input, or with the last one of the same agent when it names no tool, and an elicitation add one request to those pending",
     authority:
-      'ADR-0167 "A permission request is paired with the last tool of the same agent, name and input"; ADR-0054 "a permission request, a question, an elicitation [...] makes it need input"',
+      'ADR-0167 "A permission request is paired with the last tool of the same agent, name and input"; ADR-0328 "ties a request that names no tool to the last one started"; ADR-0054 "a permission request, a question, an elicitation [...] makes it need input"',
   },
   {
     id: "a-tool-that-ends-clears-its-request",
@@ -385,8 +385,9 @@ function pairOf(
   const matches = inFlight.filter(
     (tool) =>
       tool.agentId === wanted.agentId &&
-      tool.toolName === wanted.toolName &&
-      tool.toolInputDigest === wanted.toolInputDigest,
+      (wanted.toolName === null ||
+        (tool.toolName === wanted.toolName &&
+          tool.toolInputDigest === wanted.toolInputDigest)),
   );
   return matches.at(-1)?.toolUseId ?? null;
 }
