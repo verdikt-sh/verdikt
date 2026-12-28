@@ -8,6 +8,7 @@ import type {
   MemberAt,
   SessionsAt,
   AccountRepositoryPort,
+  AppVersionCount,
 } from "~/accounts/database/account.repository.port";
 import {
   ACCOUNTS_DB,
@@ -166,6 +167,23 @@ export class AccountRepository implements AccountRepositoryPort {
       .where(liveAt(at))
       .execute();
     return rows.map((row) => this.#devices.toDomain(row));
+  }
+
+  public async countAppVersions(at: Date): Promise<AppVersionCount[]> {
+    const rows = await this.db
+      .selectFrom("auth_session")
+      .select((eb) => [
+        "app_version",
+        eb.fn.count<string>("id").as("device_count"),
+      ])
+      .where(liveAt(at))
+      .groupBy("app_version")
+      .orderBy("app_version")
+      .execute();
+    return rows.map((row) => ({
+      version: row.app_version,
+      devices: Number(row.device_count),
+    }));
   }
 
   public async liveSessions({ ids, at }: SessionsAt): Promise<string[]> {

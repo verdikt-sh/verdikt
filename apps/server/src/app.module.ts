@@ -22,6 +22,7 @@ import { LinkPageModule } from "~/link-page/link-page.module";
 import { LoadModule } from "~/load/load.module";
 import { RpcModule } from "~/rpc/rpc.module";
 import { validateEnvironment } from "~/server-environment";
+import { ServerUpdateModule } from "~/server-update/server-update.module";
 import { SkillUsesModule } from "~/skill-uses/skill-uses.module";
 import { StartupModule } from "~/startup/startup.module";
 import { StorageModule } from "~/storage/storage.module";
@@ -68,6 +69,7 @@ export class AppModule {
         CostsModule,
         InsightsModule,
         StorageModule,
+        ServerUpdateModule,
         HealthModule,
         CompatibilityModule,
         LinkPageModule,

@@ -64,7 +64,7 @@
       "error",
       {
         "property": "listen",
-        "message": "Only `src/main.ts` calls `.listen()`, so the server opens its port in one place, with the host and port read from the config. Everywhere else build the app with `createApp()` from `~/app.factory` and leave listening to `main.ts`."
+        "message": "Only a program's entry file, `src/main.ts` or `src/updater.ts`, calls `.listen()`, so each program opens its port in one place. Everywhere else build the app with `createApp()` from `~/app.factory` and leave listening to `main.ts`."
       }
     ],
     "verdikt-server/controller-declares-one-execute-route": "error",
@@ -116,8 +116,10 @@
     {
       "files": [
         "src/main.ts",
+        "src/updater.ts",
         "scripts/**",
         "test/**",
+        "**/test-utils/**",
         "**/*.spec.ts",
         "**/*.e2e-spec.ts",
         "**/*.integration-spec.ts"

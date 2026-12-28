@@ -35,6 +35,7 @@ export const AUTOMATIONS_FEATURE = "automations";
 export const LABELS_FEATURE = "labels";
 export const COSTS_FEATURE = "costs";
 export const INSIGHTS_MINE_FEATURE = "insights-mine";
+export const SERVER_UPDATE_FEATURE = "server-update";
 
 export const FEATURES: readonly string[] = [
   "sync",
@@ -51,6 +52,7 @@ export const FEATURES: readonly string[] = [
   LABELS_FEATURE,
   COSTS_FEATURE,
   INSIGHTS_MINE_FEATURE,
+  SERVER_UPDATE_FEATURE,
 ];
 
 export const CONVERSATIONS_FEATURE = "conversations";

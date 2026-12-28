@@ -30,6 +30,13 @@ export const SERVER_ERROR_CODES = {
   STORAGE_CONFIRMATION_NEEDED: "STORAGE.CONFIRMATION_NEEDED",
   STORAGE_POLICY_CHANGED: "STORAGE.POLICY_CHANGED",
   SKILL_USES_PERSONAL: "SKILL_USES.PERSONAL",
+  SERVER_UPDATE_NOT_OFFERED: "SERVER_UPDATE.NOT_OFFERED",
+  SERVER_UPDATE_VERSION_REFUSED: "SERVER_UPDATE.VERSION_REFUSED",
+  SERVER_UPDATE_RUNNING: "SERVER_UPDATE.RUNNING",
+  SERVER_UPDATE_NOT_ALLOWED: "SERVER_UPDATE.NOT_ALLOWED",
+  SERVER_UPDATE_PINNED: "SERVER_UPDATE.PINNED",
+  SERVER_UPDATE_OTHER_IMAGE: "SERVER_UPDATE.OTHER_IMAGE",
+  SERVER_UPDATE_HOST_UNREACHABLE: "SERVER_UPDATE.HOST_UNREACHABLE",
 } as const;
 
 export type ServerErrorCode =
@@ -211,6 +218,38 @@ export const storagePolicyErrors = {
   [SERVER_ERROR_CODES.STORAGE_POLICY_CHANGED]: {
     status: 409,
     message: "This policy changed since it was read: read it again.",
+  },
+} as const;
+
+export const serverUpdateErrors = {
+  [SERVER_ERROR_CODES.SERVER_UPDATE_NOT_OFFERED]: {
+    status: 409,
+    message: "This server cannot update itself: update it by hand.",
+  },
+  [SERVER_ERROR_CODES.SERVER_UPDATE_VERSION_REFUSED]: {
+    status: 409,
+    message:
+      "The server only updates to a stable release above the one it runs.",
+  },
+  [SERVER_ERROR_CODES.SERVER_UPDATE_RUNNING]: {
+    status: 409,
+    message: "The server is already being updated.",
+  },
+  [SERVER_ERROR_CODES.SERVER_UPDATE_NOT_ALLOWED]: {
+    status: 409,
+    message: "What runs the server does not let it update itself.",
+  },
+  [SERVER_ERROR_CODES.SERVER_UPDATE_PINNED]: {
+    status: 409,
+    message: "The traffic of the server is held on one revision.",
+  },
+  [SERVER_ERROR_CODES.SERVER_UPDATE_OTHER_IMAGE]: {
+    status: 409,
+    message: "The server does not run the published image.",
+  },
+  [SERVER_ERROR_CODES.SERVER_UPDATE_HOST_UNREACHABLE]: {
+    status: 409,
+    message: "What runs the server did not answer.",
   },
 } as const;
 

@@ -39,12 +39,18 @@ export interface SessionsAt {
   at: Date;
 }
 
+export interface AppVersionCount {
+  version: string | null;
+  devices: number;
+}
+
 export interface AccountRepositoryPort {
   findLinkByTokenHash(tokenHash: string): Promise<LinkAggregate | null>;
   findOpenFirstAdminLink(): Promise<LinkAggregate | null>;
   ownerExists(): Promise<boolean>;
   listMembers(at: Date): Promise<MemberWithDevices[]>;
   listDevices(member: MemberAt): Promise<DeviceEntity[]>;
+  countAppVersions(at: Date): Promise<AppVersionCount[]>;
   liveSessions(sessions: SessionsAt): Promise<string[]>;
   saveLink(link: LinkAggregate): Promise<void>;
   replaceFirstAdminLink(link: LinkAggregate): Promise<boolean>;
