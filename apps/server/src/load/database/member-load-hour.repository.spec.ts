@@ -9,10 +9,8 @@ import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import type { LoadTables } from "./load.tables";
-import {
-  type MemberLoadHour,
-  MemberLoadHourRepository,
-} from "./member-load-hour.repository";
+import { MemberLoadHourRepository } from "./member-load-hour.repository";
+import type { MemberLoadHour } from "./member-load-hour.repository.port";
 
 const AT = new Date("2026-12-07T12:05:00.000Z");
 const HOUR = new Date("2026-12-07T11:00:00.000Z");

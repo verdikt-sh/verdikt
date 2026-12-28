@@ -12,6 +12,14 @@ import {
   sizeOfLeavingRows,
   sizeOfStoredRows,
 } from "~/libs/postgres/leaving-rows";
+import type {
+  SkillUseFilters,
+  FlowUseFilters,
+  SkillFigures,
+  DayUses,
+  SkillUseFiguresRepositoryPort,
+  CountedLevel,
+} from "~/skill-uses/database/skill-use-figures.repository.port";
 import {
   SKILL_USES_DB,
   type SkillUsesDb,
@@ -23,40 +31,6 @@ import type { RowPrune, StoredSize } from "~/storage/storage.service";
 const STORED_TABLES = ["skill_use", "flow_step_start"] as const;
 
 const COUNTED_LEVELS = ["organisation", "project"] as const;
-
-type CountedLevel = (typeof COUNTED_LEVELS)[number];
-
-type CountedCaller = "person" | "flow" | "agent";
-
-export interface SkillUseFilters {
-  organizationId: string;
-  since: Date;
-  until: Date | null;
-  repoName: string | null;
-  memberId: string | null;
-  level: CountedLevel | null;
-  caller: CountedCaller | null;
-}
-
-export type FlowUseFilters = Pick<
-  SkillUseFilters,
-  "organizationId" | "since" | "level"
->;
-
-export interface SkillFigures {
-  skill: string;
-  level: CountedLevel;
-  uses: number;
-  members: number;
-  byPerson: number;
-  byFlow: number;
-  byAgent: number;
-}
-
-export interface DayUses {
-  day: string;
-  uses: number;
-}
 
 function matching(
   eb: ExpressionBuilder<SkillUsesTables, "skill_use">,
@@ -87,7 +61,7 @@ function flowRepo(
 }
 
 @Injectable()
-export class SkillUseFiguresRepository {
+export class SkillUseFiguresRepository implements SkillUseFiguresRepositoryPort {
   public constructor(@Inject(SKILL_USES_DB) private readonly db: SkillUsesDb) {}
 
   public async skills(filters: SkillUseFilters): Promise<SkillFigures[]> {

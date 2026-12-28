@@ -6,7 +6,10 @@ import { isPersonalSkillUse } from "@repo/server-contract/shared-skill-use";
 import { AccountsService } from "~/accounts/accounts.service";
 import { AppendSkillUsesCommand } from "~/skill-uses/commands/append-skill-uses/append-skill-uses.command";
 import type { AppendSkillUsesResponseDto } from "~/skill-uses/commands/append-skill-uses/append-skill-uses.response.dto";
-import { SkillUseRepository } from "~/skill-uses/database/skill-use.repository";
+import {
+  SKILL_USE_REPOSITORY,
+  type SkillUseRepositoryPort,
+} from "~/skill-uses/database/skill-use.repository.port";
 import { PersonalSkillUseException } from "~/skill-uses/domain/skill-uses.exceptions";
 import { StorageService } from "~/storage/storage.service";
 
@@ -14,7 +17,8 @@ import { StorageService } from "~/storage/storage.service";
 @Injectable()
 export class AppendSkillUsesCommandHandler implements ICommandHandler<AppendSkillUsesCommand> {
   public constructor(
-    private readonly skillUses: SkillUseRepository,
+    @Inject(SKILL_USE_REPOSITORY)
+    private readonly skillUses: SkillUseRepositoryPort,
     private readonly accounts: AccountsService,
     private readonly clock: ClockService,
     @Inject(StorageService)

@@ -17,10 +17,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { AccountsService } from "~/accounts/accounts.service";
 import { LoadFiguresRepository } from "~/load/database/load-figures.repository";
 import { LoadSharingRepository } from "~/load/database/load-sharing.repository";
-import {
-  type MemberLoadHour,
-  MemberLoadHourRepository,
-} from "~/load/database/member-load-hour.repository";
+import { MemberLoadHourRepository } from "~/load/database/member-load-hour.repository";
+import type { MemberLoadHour } from "~/load/database/member-load-hour.repository.port";
 import { LoadService } from "~/load/load.service";
 import type { ChangeFeedLifecycle } from "~/sync/adapters/change-feed/change-feed.port";
 import { SharedContentRepository } from "~/sync/database/shared-content.repository";

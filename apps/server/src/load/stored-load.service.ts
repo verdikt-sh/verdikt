@@ -1,13 +1,17 @@
-import { Injectable, type OnModuleInit } from "@nestjs/common";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 
-import { MemberLoadHourRepository } from "~/load/database/member-load-hour.repository";
+import {
+  MEMBER_LOAD_HOUR_REPOSITORY,
+  type MemberLoadHourRepositoryPort,
+} from "~/load/database/member-load-hour.repository.port";
 import { StorageService } from "~/storage/storage.service";
 
 @Injectable()
 export class StoredLoadService implements OnModuleInit {
   public constructor(
-    private readonly hours: MemberLoadHourRepository,
+    @Inject(MEMBER_LOAD_HOUR_REPOSITORY)
+    private readonly hours: MemberLoadHourRepositoryPort,
     private readonly clock: ClockService,
     private readonly storage: StorageService,
   ) {}

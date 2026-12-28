@@ -1,7 +1,7 @@
 import { Command } from "@nestjs/cqrs";
 
 import type { AppendFlowStepStartsResponseDto } from "~/skill-uses/commands/append-flow-step-starts/append-flow-step-starts.response.dto";
-import type { ReceivedFlowStepStart } from "~/skill-uses/database/flow-step-start.repository";
+import type { ReceivedFlowStepStart } from "~/skill-uses/database/flow-step-start.repository.port";
 
 export interface AppendFlowStepStartsProps {
   memberId: string;
