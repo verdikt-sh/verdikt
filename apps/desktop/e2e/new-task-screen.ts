@@ -74,10 +74,18 @@ export function flowOption(page: Page, name: string): Locator {
     .getByRole("option", { name: new RegExp(`^${name}`, "u") });
 }
 
-export async function chooseFlowsFrom(page: Page, name: RegExp): Promise<void> {
-  await menuButton(page, "Flows from").click();
+export async function choose(
+  page: Page,
+  menu: string,
+  name: RegExp,
+): Promise<void> {
+  await menuButton(page, menu).click();
   await page.getByRole("menuitemradio", { name }).click();
   await expect(page.getByRole("menu")).toHaveCount(0);
+}
+
+export async function chooseFlowsFrom(page: Page, name: RegExp): Promise<void> {
+  await choose(page, "Flows from", name);
 }
 
 export function menuButton(page: Page, label: string): Locator {

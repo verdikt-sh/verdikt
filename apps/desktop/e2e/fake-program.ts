@@ -61,6 +61,10 @@ export function installFakeProgram(
   return bin;
 }
 
+export function finishSignIn(command: string, email: string): void {
+  writeFileSync(`${stateOf(command)}.browser`, email);
+}
+
 export function withoutInstalledAgents(searchPath: string): string {
   return searchPath
     .split(":")

@@ -6,6 +6,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import {
   accountShown,
+  accountsOf,
   addAccount,
   closeSettings,
   openAgents,
@@ -21,6 +22,7 @@ import { fakeGrok, grokRuns } from "./fake-grok.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
+  choose,
   heading,
   menuButton,
   openNewTask,
@@ -76,12 +78,6 @@ function writeSkill(root: string, path: string, description: string): void {
     join(root, path, "SKILL.md"),
     `---\ndescription: ${description}\n---\n`,
   );
-}
-
-async function choose(page: Page, menu: string, name: RegExp): Promise<void> {
-  await menuButton(page, menu).click();
-  await page.getByRole("menuitemradio", { name }).click();
-  await expect(page.getByRole("menu")).toHaveCount(0);
 }
 
 async function saysInTerminal(page: Page, line: string): Promise<void> {
@@ -161,9 +157,9 @@ test("with Codex alone, First launch lets the user in, New task starts it withou
       await page.goto(`${APP_URL}settings/agents`);
       await expect(effortOf(page, "Codex")).toBeVisible();
       await expect(effortOf(page, "Claude Code")).toHaveCount(0);
-      await expect(
-        page.getByRole("region", { name: "Agent accounts" }),
-      ).toHaveCount(0);
+      const accounts = page.getByRole("region", { name: "Agent accounts" });
+      await expect(accountsOf(page, "Codex")).toContainText(TERMINAL_ACCOUNT);
+      await expect(accounts).not.toContainText("Claude");
       await page.goto(`${APP_URL}settings/general`);
       await expect(
         page.getByRole("switch", { name: "Post with the GitHub CLI" }),
@@ -193,7 +189,7 @@ test("with several Claude accounts, New task and a session name an account for C
       await openAgents(page);
       await expect(effortOf(page, "Codex")).toBeVisible();
       await expect(effortOf(page, "Claude Code")).toBeVisible();
-      await addAccount(page, WORK_ACCOUNT);
+      await addAccount(page, WORK_ACCOUNT, { amongAgents: true });
       await closeSettings(page);
 
       await openNewTask(app, page);

@@ -15,11 +15,17 @@ export const SERVICES: readonly Reach[] = [
   {
     area: "agent accounts",
     paths: [
-      ...core("agent-account", "claude-account"),
+      ...core(
+        "account-folder",
+        "agent-account",
+        "claude-account",
+        "codex-account",
+        "grok-account",
+      ),
       ...settings("account", "agent-accounts", "space-account"),
     ],
     words: ["account", "sign", "space"],
-    specs: ["accounts-by-space", "several-organisations"],
+    specs: ["accounts-by-*", "agent-choice", "several-organisations"],
   },
   {
     area: "agents",
