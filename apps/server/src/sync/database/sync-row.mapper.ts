@@ -1,4 +1,5 @@
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
+import { writtenWithOf } from "@repo/core/libs/text/written-with";
 import { VISIBILITY } from "@repo/db/synced-table/synced-table";
 import {
   SYNC_MUTATION_NAMES,
@@ -184,6 +185,9 @@ export class SyncRowMapper {
             threadId: row.thread_id,
             body: row.body,
             editedAt: iso(row.edited_at),
+            ...(row.written_with === null
+              ? {}
+              : { writtenWith: row.written_with }),
           },
         };
       }
@@ -363,6 +367,7 @@ export class SyncRowMapper {
         thread_id: mutation.args.threadId,
         body: mutation.args.body,
         edited_at: instantOrNull(mutation.args.editedAt),
+        written_with: writtenWithOf(mutation.args.writtenWith),
       },
     };
   }

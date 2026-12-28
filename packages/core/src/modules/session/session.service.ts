@@ -20,10 +20,8 @@ import {
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { WorkflowPhase } from "@repo/core/modules/session/domain/services/workflow-journal/workflow-journal.types";
 import type { SessionEventMoment } from "@repo/core/modules/session/domain/session-event/session-event.types";
-import { AGENTS } from "@repo/core/modules/session/domain/session/agent.catalog";
 import {
   type FirstStart,
-  isBusy,
   type SessionConversation,
   type SessionExit,
   type SessionState,
@@ -58,6 +56,10 @@ import {
 } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import {
+  type SessionGestures,
+  SessionGestureService,
+} from "@repo/core/modules/session/services/session-gesture/session-gesture.service";
+import {
   type HookAnswersInput,
   SessionHookAnswersService,
 } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
@@ -69,11 +71,18 @@ import {
   SessionRecordService,
   type SessionRecordView,
 } from "@repo/core/modules/session/services/session-record/session-record.service";
+import {
+  type PersonAwaited,
+  type SessionModes,
+  type SessionRights,
+  SessionRightsService,
+} from "@repo/core/modules/session/services/session-rights/session-rights.service";
 import { SessionScreenService } from "@repo/core/modules/session/services/session-screen/session-screen.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import {
   type SessionStatusChanges,
   SessionStatusService,
+  type TypingInput,
   type WatchStatusesOptions,
 } from "@repo/core/modules/session/services/session-status/session-status.service";
 import {
@@ -84,6 +93,7 @@ import {
 import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
 import {
   type ArchivedSessionView,
+  type SessionCaller,
   type SessionView,
   SessionViewService,
 } from "@repo/core/modules/session/services/session-view/session-view.service";
@@ -96,10 +106,13 @@ import {
 export type {
   ConversationBroughtBack,
   DownloadedConversations,
+  PersonAwaited,
+  SessionCaller,
   SessionConversationView,
   SessionExit,
   SessionPlace,
   SessionRecordView,
+  SessionRights,
   SessionState,
   SessionStatus,
   SessionStatusChanges,
@@ -123,6 +136,13 @@ export type {
   NewSessionInput,
   SessionStart,
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
+export type { AwaitedAnswer } from "@repo/core/modules/session/services/session-status/session-status.service";
+export type { SessionGestures } from "@repo/core/modules/session/services/session-gesture/session-gesture.service";
+export {
+  type CommandActor,
+  commandActorKeyOf,
+} from "@repo/core/modules/session/domain/session/command-actor.types";
+export type { ActorArrival } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
 export type {
   FlowCheckVerdict,
   OnToolArrival,
@@ -137,12 +157,6 @@ export {
   TASK_AGENT,
 } from "@repo/core/modules/session/domain/session/agent.catalog";
 export { REPORT_ISSUE_SKILL } from "@repo/core/modules/session/domain/session/agent-skill.catalog";
-
-export interface SessionCaller {
-  taskId: string;
-  laneId: string | null;
-  agent: string;
-}
 
 @Injectable()
 export class SessionService implements OnApplicationBootstrap {
@@ -171,6 +185,8 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly channels: SessionCommandChannelService,
     private readonly usage: SessionUsageService,
     private readonly workflowRuns: SessionWorkflowRunService,
+    private readonly rights: SessionRightsService,
+    private readonly gestures: SessionGestureService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session" });
@@ -238,9 +254,8 @@ export class SessionService implements OnApplicationBootstrap {
     return this.views.forTasks(taskIds);
   }
 
-  public async busyIn(taskId: string): Promise<SessionView | null> {
-    const sessions = (await this.forTasks([taskId])).get(taskId) ?? [];
-    return sessions.find(({ status }) => isBusy(status)) ?? null;
+  public busyIn(taskId: string): Promise<SessionView | null> {
+    return this.views.busyIn(taskId);
   }
 
   public busyAmong(places: readonly SessionPlace[]): Promise<Set<string>> {
@@ -264,17 +279,12 @@ export class SessionService implements OnApplicationBootstrap {
     return this.prompts.firstPromptOf(taskId);
   }
 
-  public async unstartedTaskIds(): Promise<string[]> {
-    return (await this.sessions.findNeverStarted()).map(({ taskId }) => taskId);
+  public unstartedTaskIds(): Promise<string[]> {
+    return this.writer.unstartedTaskIds();
   }
 
-  public async forgetUnstarted(taskId: string): Promise<void> {
-    const unstarted = await this.sessions.findNeverStarted();
-    for (const session of unstarted) {
-      if (session.taskId === taskId) {
-        await this.sessions.delete(session);
-      }
-    }
+  public forgetUnstarted(taskId: string): Promise<void> {
+    return this.writer.forgetUnstarted(taskId);
   }
 
   public async titleOf(sessionId: string): Promise<string | null> {
@@ -285,15 +295,8 @@ export class SessionService implements OnApplicationBootstrap {
     return (await this.sessions.findAll()).map((session) => session.wording);
   }
 
-  public async callerOf(sessionId: string): Promise<SessionCaller | null> {
-    const session = await this.sessions.getById(sessionId);
-    return session === null
-      ? null
-      : {
-          taskId: session.taskId,
-          laneId: session.laneId,
-          agent: AGENTS[session.agent].label,
-        };
+  public callerOf(sessionId: string): Promise<SessionCaller | null> {
+    return this.views.callerOf(sessionId);
   }
 
   public eventsOf(sessionId: string): Promise<SessionEventMoment[]> {
@@ -316,31 +319,11 @@ export class SessionService implements OnApplicationBootstrap {
     return this.programs.stop(id);
   }
 
-  public async startStep(
+  public startStep(
     fromSessionId: string,
-    { sessionId, step, laneId = null }: StepSessionInput,
+    input: StepSessionInput,
   ): Promise<SessionView> {
-    const from = await this.writer.found(fromSessionId);
-    const created = await this.create(
-      {
-        id: sessionId,
-        taskId: from.taskId,
-        laneId,
-        prompt: step.prompt,
-        model: step.model,
-        effort: step.effort,
-        permissionMode: from.permissionMode,
-        fastMode: from.fastMode,
-      },
-      step,
-    );
-    await this.programs.turnOff(fromSessionId).catch((error: unknown) => {
-      this.logger.warn("the session of the previous step stays on", {
-        sessionId: fromSessionId,
-        err: error,
-      });
-    });
-    return created;
+    return this.opening.startStep(fromSessionId, input);
   }
 
   public continueStep(sessionId: string, prompt: string): Promise<void> {
@@ -365,6 +348,10 @@ export class SessionService implements OnApplicationBootstrap {
       return "none";
     }
     return session.isOn() ? "awaited" : "turned-off";
+  }
+
+  public taskToStart(sessionId: string): Promise<string | null> {
+    return this.writer.taskToStart(sessionId);
   }
 
   public isLeaving(sessionId: string): boolean {
@@ -465,6 +452,34 @@ export class SessionService implements OnApplicationBootstrap {
 
   public markUnread(sessionId: string): Promise<void> {
     return this.status.markUnread(sessionId);
+  }
+
+  public markRead(sessionId: string): Promise<void> {
+    return this.status.markRead(sessionId);
+  }
+
+  public typeInto<T>(sessionId: string, input: TypingInput<T>): Promise<T> {
+    return this.status.typeInto(sessionId, input);
+  }
+
+  public rightsOf(sessionId: string): Promise<SessionRights | null> {
+    return this.rights.rightsOf(sessionId, this.opening.folders);
+  }
+
+  public gesturesOf(sessionId: string): SessionGestures {
+    return this.gestures.of(sessionId);
+  }
+
+  public modes(): SessionModes {
+    return this.rights;
+  }
+
+  public awaitPerson(awaited: PersonAwaited): Promise<void> {
+    return this.rights.awaitPerson(awaited);
+  }
+
+  public personAnswered(sessionId: string): Promise<void> {
+    return this.rights.personAnswered(sessionId);
   }
 
   public watchStatuses(

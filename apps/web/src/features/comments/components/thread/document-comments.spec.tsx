@@ -115,6 +115,7 @@ function threadOf(id: string, body: string): CommentThread {
     resolvedAt: null,
     comments: [
       {
+        writtenWith: null,
         id: `${id.slice(0, -2)}c1`,
         author: ADA,
         body,
@@ -628,6 +629,7 @@ function answeredByGrace(): void {
         comments: [
           ...NEAR.comments,
           {
+            writtenWith: null,
             id: ANSWER,
             author: GRACE,
             body: "Agreed",

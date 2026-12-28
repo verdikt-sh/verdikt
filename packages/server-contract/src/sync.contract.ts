@@ -97,6 +97,7 @@ export const commentSaveArgsSchema = z.object({
   threadId: syncedIdSchema,
   body: z.string().max(SYNC_COMMENT_BODY_MAX),
   editedAt: instantSchema.nullable(),
+  writtenWith: z.string().max(SYNC_NAME_MAX).nullable().optional(),
 });
 
 export const documentSaveArgsSchema = z.object({

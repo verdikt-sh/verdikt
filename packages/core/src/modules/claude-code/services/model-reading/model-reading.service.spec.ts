@@ -83,6 +83,7 @@ function bedOf(
   const clock = new FakeClockAdapter();
   const logger = new FakeLoggerAdapter();
   const fullPort: ClaudeCodePort = {
+    label: "Claude",
     locate: () => Promise.resolve(null),
     stamp: () => Promise.resolve(null),
     printedVersion: () => Promise.resolve(null),

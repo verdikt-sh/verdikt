@@ -1,4 +1,5 @@
-import type { Preferences } from "@repo/sdk";
+import { ORPCError } from "@orpc/client";
+import type { CommandInstall, Preferences } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -10,7 +11,16 @@ import { GeneralContainer } from "~/features/settings/general.container";
 const host = vi.hoisted(() => ({
   get: vi.fn<() => Promise<Preferences>>(),
   set: vi.fn<(choice: unknown) => Promise<null>>(),
+  install: vi.fn<() => Promise<CommandInstall>>(),
 }));
+
+const NOT_INSTALLED: CommandInstall = {
+  name: "verdikt",
+  state: "absent",
+  file: "/home/ada/.local/bin/verdikt",
+  onPath: true,
+  pathLine: null,
+};
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
@@ -27,6 +37,11 @@ vi.mock("~/lib/host", async () => {
         }),
     },
     preference: { get: host.get, set: host.set },
+    commandInstall: {
+      get: () => Promise.resolve(NOT_INSTALLED),
+      install: host.install,
+      remove: () => Promise.resolve(NOT_INSTALLED),
+    },
   });
 });
 
@@ -131,4 +146,27 @@ it("names the version of the app, its release channel and its licence", async ()
   expect(
     await screen.findByText("Verdikt 0.4.2 · beta channel · MIT licence"),
   ).toBeInTheDocument();
+});
+
+it("installs the command, then offers to remove it", async () => {
+  host.install.mockResolvedValue({ ...NOT_INSTALLED, state: "installed" });
+  await shown();
+  fireEvent.click(await screen.findByRole("button", { name: "Install" }));
+
+  expect(
+    await screen.findByRole("button", { name: "Remove" }),
+  ).toBeInTheDocument();
+});
+
+it("says why the command was not installed, and offers it again", async () => {
+  host.install.mockRejectedValueOnce(
+    new ORPCError("COMMAND_INSTALL.NOT_WRITTEN"),
+  );
+  await shown();
+  fireEvent.click(await screen.findByRole("button", { name: "Install" }));
+
+  expect(
+    await screen.findByText("Verdikt cannot write in this folder."),
+  ).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Install" })).toBeEnabled();
 });

@@ -11,6 +11,9 @@ const SERVER_CLIENT = "@orpc/openapi-client";
 const SERVER_CONTRACT_FILE =
   /packages\/server-contract\/src\/[^/]+\.contract\.ts$/;
 
+const COMMAND_ENGINE =
+  /packages\/(?:host\/src\/command\/(?:command-server|command-tree|runners\/.+)|sdk\/src\/[^/]+\.commands)\.ts$/;
+
 const dist = fileURLToPath(new URL("../dist", import.meta.url));
 
 function sourcesOf(file: string): string[] {
@@ -84,22 +87,23 @@ function heavyRuntimeIn(entry: string): string[] {
   });
 }
 
-function serverClientAtBoot(): string[] {
-  return chunkClosure(BOOT_ENTRY).flatMap((file) =>
+function sourcesAtBoot(isEager: (source: string) => boolean): string[] {
+  const files = maps.length === 0 ? [] : chunkClosure(BOOT_ENTRY);
+  return files.flatMap((file) =>
     existsSync(join(dist, `${file}.map`))
       ? sourcesOf(`${file}.map`)
-          .filter(
-            (source) =>
-              packageOf(source) === SERVER_CLIENT ||
-              SERVER_CONTRACT_FILE.test(source),
-          )
+          .filter(isEager)
           .map((source) => `${BOOT_ENTRY} (through ${file}): ${source}`)
       : [],
   );
 }
 
 const heavy = maps.length === 0 ? [] : LIGHT_ENTRIES.flatMap(heavyRuntimeIn);
-const eager = maps.length === 0 ? [] : serverClientAtBoot();
+const eager = sourcesAtBoot(
+  (source) =>
+    packageOf(source) === SERVER_CLIENT || SERVER_CONTRACT_FILE.test(source),
+);
+const commands = sourcesAtBoot((source) => COMMAND_ENGINE.test(source));
 
 if (maps.length === 0) {
   console.error(`no source map in ${dist}: build the host first`);
@@ -114,6 +118,11 @@ if (maps.length === 0) {
     `the host loads the server client before it is called:\n${[...new Set(eager)].join("\n")}`,
   );
   process.exitCode = 1;
+} else if (commands.length > 0) {
+  console.error(
+    `the host loads the commands before the first one is typed:\n${[...new Set(commands)].join("\n")}`,
+  );
+  process.exitCode = 1;
 } else if (leaks.length > 0) {
   console.error(
     `the host bundle contains server-only packages:\n${[...new Set(leaks)].join("\n")}`,
@@ -121,6 +130,6 @@ if (maps.length === 0) {
   process.exitCode = 1;
 } else {
   console.log(
-    `host bundle free of ${SERVER_ONLY.join(", ")}, ${LIGHT_ENTRIES.join(", ")} free of Nest and koffi, ${BOOT_ENTRY} free of the server client (${maps.length} chunks)`,
+    `host bundle free of ${SERVER_ONLY.join(", ")}, ${LIGHT_ENTRIES.join(", ")} free of Nest and koffi, ${BOOT_ENTRY} free of the server client and of the commands (${maps.length} chunks)`,
   );
 }

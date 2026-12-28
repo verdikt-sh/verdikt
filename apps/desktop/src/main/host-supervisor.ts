@@ -1,4 +1,8 @@
 import {
+  type AppAnswer,
+  type AppRequestMessage,
+  HOST_APP_ANSWERED,
+  HOST_APP_REQUEST,
   HOST_CONNECT,
   HOST_ENV,
   HOST_FATAL,
@@ -111,6 +115,7 @@ export class HostSupervisor {
   private readonly testNotificationListeners = listeners<string>();
   private readonly notificationSettingsListeners = listeners();
   private readonly clearNotificationsListeners = listeners<NotificationScope>();
+  private readonly appRequestListeners = listeners<AppRequestMessage>();
   private readonly lostListeners = listeners();
   private readonly restartReadyListeners = listeners();
   private readonly exitListeners = listeners();
@@ -188,6 +193,14 @@ export class HostSupervisor {
 
   public folderPicked(requestId: string, path: string | null): void {
     this.child.post({ type: HOST_FOLDER_PICKED, requestId, path }, []);
+  }
+
+  public onAppRequest(listener: (message: AppRequestMessage) => void): void {
+    this.appRequestListeners.add(listener);
+  }
+
+  public appAnswered(requestId: string, answer: AppAnswer): void {
+    this.child.post({ type: HOST_APP_ANSWERED, requestId, answer }, []);
   }
 
   public onNotify(listener: (notification: Notification) => void): void {
@@ -305,6 +318,10 @@ export class HostSupervisor {
     }
     if (message.type === HOST_PICK_FOLDER) {
       this.pickFolderListeners.fire(message.requestId);
+      return;
+    }
+    if (message.type === HOST_APP_REQUEST) {
+      this.appRequestListeners.fire(message);
       return;
     }
     if (message.type === HOST_NOTIFY) {

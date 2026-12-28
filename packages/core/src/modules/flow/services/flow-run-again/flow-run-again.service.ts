@@ -34,6 +34,7 @@ import type {
   AgainLaunch,
   AgainPreviewed,
   BrokenFlow,
+  FlowStartAsked,
   FlowStartTarget,
   RunAgainView,
 } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.types";
@@ -140,7 +141,19 @@ export class FlowRunAgainService {
           from: target.from,
           goal: target.ab?.goal ?? null,
         })
-      : target;
+      : { ...target, repoId: await this.repoOf(target) };
+  }
+
+  private async repoOf({ taskId, repoId }: FlowStartAsked): Promise<string> {
+    const place =
+      taskId === null ? null : await this.worktrees.repoPlaceOf(taskId);
+    const own = place?.repoId ?? repoId;
+    if (own === null) {
+      throw new ArgumentInvalidException("a flow starts in a repo", {
+        metadata: { taskId },
+      });
+    }
+    return own;
   }
 
   public async expandOf(

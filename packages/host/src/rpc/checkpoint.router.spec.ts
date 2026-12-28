@@ -11,6 +11,7 @@ import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { ReadPutBackCommand } from "@repo/core/modules/checkpoint/commands/read-put-back/read-put-back.command";
 import { GetPutBackQuery } from "@repo/core/modules/checkpoint/queries/get-put-back/get-put-back.query";
+import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { WorkFromRunCommand } from "@repo/core/modules/flow/commands/work-from-run/work-from-run.command";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -27,6 +28,8 @@ import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 import { ListForegroundCommandsQuery } from "@repo/core/modules/terminal/queries/list-foreground-commands/list-foreground-commands.query";
 import { ToolService } from "@repo/core/modules/tool/tool.service";
+import { CommandQuestionFeed } from "@repo/host/command/command-question-feed";
+import { CommandWrites } from "@repo/host/command/command-writes";
 import { HostModule } from "@repo/host/host.module";
 import { hostRouter } from "@repo/host/rpc/host.router";
 import { HostRpcServer } from "@repo/host/rpc/rpc.server";
@@ -63,6 +66,9 @@ beforeEach(async () => {
     commandBus: app.get(CommandBus),
     scripts: app.get(ScriptService),
     sessions: app.get(SessionService),
+    commandQuestions: app.get(CommandQuestionService),
+    questionFeed: new CommandQuestionFeed(app.get(CommandQuestionService)),
+    commandWrites: new CommandWrites(),
     documents: app.get(DocumentService),
     archives: app.get(ArchiveService),
     sync: app.get(SyncService),

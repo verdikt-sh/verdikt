@@ -85,6 +85,7 @@ function rowsOf(overrides: Partial<StepWithRuns>, kept = NOTHING_KEPT) {
     run: {
       startedAt: "2026-11-12T10:00:00.000Z",
       source: null,
+      inputs: [],
       steps: [step],
     },
     scripts: [],

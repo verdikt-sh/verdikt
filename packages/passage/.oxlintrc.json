@@ -1,0 +1,96 @@
+{
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "extends": ["../../config/oxlint/browser.json"],
+  "env": {
+    "browser": true,
+    "builtin": true,
+    "es2024": true
+  },
+  "ignorePatterns": [
+    "**/*.d.ts",
+    "**/.turbo/**",
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/out/**"
+  ],
+  "settings": {
+    "import/resolver": {
+      "typescript": {
+        "alwaysTryTypes": true,
+        "project": ["packages/passage/tsconfig.json"]
+      }
+    },
+    "import-x/resolver": {
+      "typescript": {
+        "alwaysTryTypes": true,
+        "project": ["packages/passage/tsconfig.json"]
+      }
+    }
+  },
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": [
+              "*",
+              "!@mdit/plugin-alert",
+              "!@mdit/plugin-tasklist",
+              "!@repo/sdk",
+              "!./*",
+              "!markdown-it"
+            ],
+            "message": "@repo/passage imports only the Markdown parser, @repo/sdk and its own files, because the reader worker of the UI and the host both run it, so anything else would ship to both."
+          }
+        ]
+      }
+    ],
+    "no-unused-vars": [
+      "error",
+      {
+        "args": "all",
+        "argsIgnorePattern": "^_",
+        "caughtErrors": "all",
+        "caughtErrorsIgnorePattern": "^_",
+        "destructuredArrayIgnorePattern": "^_",
+        "ignoreRestSiblings": true,
+        "varsIgnorePattern": "^_"
+      }
+    ],
+    "typescript/explicit-module-boundary-types": [
+      "error",
+      {
+        "allowArgumentsExplicitlyTypedAsAny": false,
+        "allowDirectConstAssertionInArrowFunctions": true,
+        "allowHigherOrderFunctions": true,
+        "allowTypedFunctionExpressions": true
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["tsdown.config.ts", "vitest.config.ts"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
+    {
+      "files": ["**/*.spec.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["*", "!./*", "!vitest"],
+                "message": "A spec of @repo/passage imports only vitest and the package's own files."
+              }
+            ]
+          }
+        ],
+        "typescript/explicit-module-boundary-types": "off"
+      }
+    }
+  ]
+}

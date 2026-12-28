@@ -56,6 +56,7 @@ import {
   toTrustStepTestCommand,
   toPrepareRunAgainQuery,
   toPrepareStepQuery,
+  toPreparedStart,
   toStartCheck,
   toStepHandled,
   toStepRerun,
@@ -136,7 +137,9 @@ export const flowRouter = {
     toStepRerun(await context.commandBus.execute(toRunFlowAgainCommand(input))),
   ),
   prepareAgain: os.flow.prepareAgain.handler(async ({ context, input }) =>
-    toStartCheck(await context.queryBus.execute(toPrepareRunAgainQuery(input))),
+    toPreparedStart(
+      await context.queryBus.execute(toPrepareRunAgainQuery(input)),
+    ),
   ),
   trustAgain: os.flow.trustAgain.handler(async ({ context, input }) =>
     toFlowTrusted(
@@ -183,7 +186,7 @@ export const flowRouter = {
     context.flows.watchCatalog({ signal }),
   ),
   prepare: os.flow.prepare.handler(async ({ context, input }) =>
-    toStartCheck(await context.queryBus.execute(toPrepareFlowQuery(input))),
+    toPreparedStart(await context.queryBus.execute(toPrepareFlowQuery(input))),
   ),
   findLaunchScript: os.flow.findLaunchScript.handler(
     async ({ context, input }) =>

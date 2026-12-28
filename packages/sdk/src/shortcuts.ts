@@ -214,6 +214,14 @@ export const SHORTCUTS = [
     linux: null,
   },
   {
+    id: "answer-question",
+    label: "Go to the question of the agent",
+    group: "Tasks",
+    ...USUAL,
+    darwin: [{ ...command("a", "KeyA", "code"), alt: true }],
+    linux: null,
+  },
+  {
     id: "open-file",
     label: "Open a file in a tab",
     group: "Tabs",

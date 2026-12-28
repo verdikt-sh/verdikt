@@ -107,6 +107,17 @@ export function sdkSamples(pkg: SdkPackage): Sample[] {
       silent: [],
     },
     {
+      guards: "a card asks without saying what for, as a part of no command",
+      path: `${src}/lint-fixture-card.commands.ts`,
+      source: lines(
+        "export const lintFixtureCardCommands = {",
+        '  list: { partOf: "lint fixture", effect: "ask" },',
+        "};",
+      ),
+      fires: ["verdikt-sdk/procedure-has-a-command"],
+      silent: ["verdikt-sdk/src-holds-only-known-files"],
+    },
+    {
       guards: "a contract output is a loose object with an optional field",
       path: `${src}/lint-fixture-loose.contract.ts`,
       source: contract(

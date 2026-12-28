@@ -79,7 +79,7 @@ export interface StepText {
 }
 
 export interface StepSuspendedText extends StepText {
-  waitsFor: "answer" | "approval";
+  waitsFor: "answer" | "approval" | "permission";
   text: string;
 }
 
@@ -98,6 +98,12 @@ export interface RunEndedText extends StepText {
   status: "success" | "failed";
   at: Date;
 }
+
+const STEP_WAITS: Readonly<Record<StepSuspendedText["waitsFor"], string>> = {
+  answer: "Has a question",
+  approval: "Needs your approval",
+  permission: "Needs your permission",
+};
 
 export const STEP_FAILED_WITHOUT_REASON =
   "The run waits for you to rerun, skip or stop it.";
@@ -352,18 +358,12 @@ export class NotificationTextDomainService {
       kind: "needs-you",
       title: flow,
       subtitle: whatHappens({
-        happens:
-          text.waitsFor === "answer" ? "Has a question" : "Needs your approval",
+        happens: STEP_WAITS[text.waitsFor],
         task: text.task,
         session: flow,
       }),
       body: body === "" ? STEP_WITHOUT_DETAIL : body,
-      target: {
-        kind: "step",
-        taskId: text.taskId,
-        runId: text.runId,
-        seq: text.seq,
-      },
+      target: stepTargetOf(text),
       sound: text.sound,
     };
   }
@@ -380,12 +380,7 @@ export class NotificationTextDomainService {
         session: flow,
       }),
       body: "This variant stopped at its budget. The run went on.",
-      target: {
-        kind: "step",
-        taskId: text.taskId,
-        runId: text.runId,
-        seq: text.seq,
-      },
+      target: stepTargetOf(text),
       sound: text.sound,
     };
   }
@@ -408,12 +403,7 @@ export class NotificationTextDomainService {
         session: flow,
       }),
       body: failure === "" ? STEP_FAILED_WITHOUT_REASON : startOf(failure),
-      target: {
-        kind: "step",
-        taskId: text.taskId,
-        runId: text.runId,
-        seq: text.seq,
-      },
+      target: stepTargetOf(text),
       sound: text.sound,
     };
   }
@@ -431,12 +421,7 @@ export class NotificationTextDomainService {
         session: flow,
       }),
       body: finished ? "The run finished." : "The run ended failed.",
-      target: {
-        kind: "step",
-        taskId: text.taskId,
-        runId: text.runId,
-        seq: text.seq,
-      },
+      target: stepTargetOf(text),
       sound: text.sound,
     };
   }
@@ -479,6 +464,14 @@ export class NotificationTextDomainService {
 
 function limitOf({ max, target }: { max: number; target: string }): string {
   return `Went back to ${onOneLine(target)} ${String(max)} ${max === 1 ? "time" : "times"}, the most this flow allows.`;
+}
+
+function stepTargetOf({
+  taskId,
+  runId,
+  seq,
+}: StepText): Notification["target"] {
+  return { kind: "step", taskId, runId, seq };
 }
 
 function titleOf({ flow, trail }: StepText): string {

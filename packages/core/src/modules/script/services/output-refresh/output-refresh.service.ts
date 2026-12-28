@@ -91,7 +91,11 @@ export class OutputRefreshService {
     if (place === null) {
       return this.failed(key, "no-worktree");
     }
-    const verdict = await this.gate.verdictIn({ script, place: place.path });
+    const verdict = await this.gate.verdictIn({
+      script,
+      place: place.path,
+      secrets: [],
+    });
     if (verdict.kind !== "open") {
       return this.failed(
         key,

@@ -414,11 +414,16 @@ const ACTED_ON_IN_A_FLOW_RUN = [
   "toggle-flow-graph",
 ] as const satisfies readonly ShortcutId[];
 
+const ACTED_ON_IN_A_QUESTION = [
+  "answer-question",
+] as const satisfies readonly ShortcutId[];
+
 type WithTarget = Exclude<
   ShortcutId,
   | (typeof ACTED_ON_IN_THE_READER)[number]
   | (typeof ACTED_ON_IN_THE_TERMINAL)[number]
   | (typeof ACTED_ON_IN_A_FLOW_RUN)[number]
+  | (typeof ACTED_ON_IN_A_QUESTION)[number]
 >;
 
 type Scene = {
@@ -438,6 +443,7 @@ function hasTarget(id: ShortcutId): id is WithTarget {
     ...ACTED_ON_IN_THE_READER,
     ...ACTED_ON_IN_THE_TERMINAL,
     ...ACTED_ON_IN_A_FLOW_RUN,
+    ...ACTED_ON_IN_A_QUESTION,
   ].every((without) => without !== id);
 }
 
@@ -559,6 +565,7 @@ const ACTIONS: Record<WithTarget, (scene: Scene) => Promise<void>> = {
 test("every shortcut outside the reader does its action", async () => {
   expect(SHORTCUTS.map(({ id }) => id).filter((id) => !hasTarget(id))).toEqual([
     "find",
+    "answer-question",
     "open-file",
     "close-tab",
     "reopen-tab",

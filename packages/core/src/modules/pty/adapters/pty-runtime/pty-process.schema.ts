@@ -1,4 +1,8 @@
-import { PTY_STATUS_REPORTS } from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
+import {
+  PTY_KEYS,
+  PTY_STATUS_REPORTS,
+  PTY_TYPING_OUTCOMES,
+} from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
 import { z } from "zod";
 
 export const PTY_PROCESS_BEAT_MS = 5000;
@@ -33,6 +37,15 @@ export const hostToPtyProcessSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("freeze"), terminalId: z.string() }),
   z.object({ type: z.literal("dispose"), terminalId: z.string() }),
+  z.object({
+    type: z.literal("type"),
+    requestId: z.string(),
+    terminalId: z.string(),
+    typing: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("message"), text: z.string() }),
+      z.object({ kind: z.literal("keys"), keys: z.array(z.enum(PTY_KEYS)) }),
+    ]),
+  }),
 ]);
 
 export const ptyProcessToHostSchema = z.discriminatedUnion("type", [
@@ -72,6 +85,11 @@ export const ptyProcessToHostSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("frozen"), terminalId: z.string() }),
   z.object({ type: z.literal("beat") }),
+  z.object({
+    type: z.literal("typed"),
+    requestId: z.string(),
+    outcome: z.enum(PTY_TYPING_OUTCOMES),
+  }),
 ]);
 
 export type HostToPtyProcess = z.infer<typeof hostToPtyProcessSchema>;
@@ -79,3 +97,5 @@ export type HostToPtyProcess = z.infer<typeof hostToPtyProcessSchema>;
 export type PtyProcessToHost = z.infer<typeof ptyProcessToHostSchema>;
 
 export type PtySpawnRequest = Extract<HostToPtyProcess, { type: "spawn" }>;
+
+export type PtyTypingRequest = Extract<HostToPtyProcess, { type: "type" }>;

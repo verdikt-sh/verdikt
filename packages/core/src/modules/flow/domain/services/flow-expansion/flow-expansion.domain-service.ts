@@ -324,22 +324,6 @@ export class FlowExpansionDomainService {
     return values.length === 0 ? line : [line, "", ...values].join("\n");
   }
 
-  private givenOf(snapshot: FlowSnapshot): { name: string; value: string }[] {
-    const given =
-      snapshot.inputs.length === 0
-        ? [
-            {
-              name: "arguments",
-              value: this.references.shownArgument(snapshot),
-            },
-          ]
-        : snapshot.inputs.map(({ name, value, secret }) => ({
-            name,
-            value: secret && value !== "" ? MASK : value,
-          }));
-    return given.filter(({ value }) => value !== "");
-  }
-
   private confirmedOf(snapshot: FlowSnapshot, at: StepAt): StepCommand {
     const step = snapshot.steps[at.index] ?? null;
     if (step?.kind === "skill") {
@@ -353,7 +337,7 @@ export class FlowExpansionDomainService {
     return {
       line: `./${step.script.path}`,
       title: null,
-      inputs: this.givenOf(snapshot),
+      inputs: this.references.shownInputs(snapshot),
       data: Object.entries(at.outputs).flatMap(([id, { outputs }]) =>
         Object.entries(outputs).map(([key, value]) => ({
           step: id,

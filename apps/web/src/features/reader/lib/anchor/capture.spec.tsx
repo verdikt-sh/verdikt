@@ -1,10 +1,7 @@
+import type { AnchorUnit, UnitKind } from "@repo/passage/quote-anchor";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { captureAnchor } from "~/features/reader/lib/anchor/capture";
-import type {
-  AnchorUnit,
-  UnitKind,
-} from "~/features/reader/lib/anchor/quote-anchor";
 import {
   unitRootsOf,
   unitTextOf,

@@ -189,6 +189,9 @@ function serveHost(version: string): ServedHost {
   const router = os.router({
     system: {
       info: os.system.info.handler(() => hostInfo(version)),
+      watchCommandWrites: os.system.watchCommandWrites.handler(
+        async function* () {},
+      ),
     },
     terminal: {
       open: os.terminal.open.handler(() => null),

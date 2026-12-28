@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { EventBus, EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -14,6 +14,7 @@ import {
   SCRIPT_RUN_REPOSITORY,
   type ScriptRunRepositoryPort,
 } from "@repo/core/modules/script/database/script-run/script-run.repository.port";
+import { ScriptDeclinedEvent } from "@repo/core/modules/script/domain/script-run/script-declined.event";
 import {
   ScriptRunAggregate,
   scriptRunIdOf,
@@ -80,16 +81,14 @@ import {
 
 export type {
   ScriptName,
+  ShellPlace,
+  ShellPlaceInput,
   TaskRunning,
   TaskRunningChange,
   TaskRunningChanges,
   WatchRunningOptions,
 };
 
-export type {
-  ShellPlace,
-  ShellPlaceInput,
-} from "@repo/core/modules/script/services/shell-place/shell-place.service";
 export type { StepScriptRunResponseDto } from "@repo/core/modules/script/mappers/step-script-run.response.dto";
 export type {
   StepScriptInput,
@@ -142,6 +141,7 @@ export class ScriptService implements IEventHandler<
     private readonly steps: StepScriptViewService,
     private readonly tests: StepTestService,
     private readonly shells: ShellPlaceService,
+    private readonly events: EventBus,
     private readonly files: ScriptFileService,
     logging: LoggingService,
   ) {
@@ -232,6 +232,7 @@ export class ScriptService implements IEventHandler<
           ScriptRunAggregate.open({ taskId, script, at: this.clock.now() });
         run.decline(this.clock.now());
         await this.save(run);
+        this.events.publish(new ScriptDeclinedEvent(taskId, script));
       }
     } finally {
       this.watch.end(key);

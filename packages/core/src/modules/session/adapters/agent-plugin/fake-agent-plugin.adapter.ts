@@ -1,5 +1,8 @@
 import { AgentPluginFilesMapper } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin-files.mapper";
-import { AGENT_COMMAND_PATH } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.constants";
+import {
+  AGENT_COMMAND_PATH,
+  SESSION_COMMAND_FOLDER,
+} from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.constants";
 import type {
   AgentPluginPort,
   WrittenAgentPlugin,
@@ -13,6 +16,7 @@ export interface FakeAgentPluginFolder {
 export interface FakeAgentPluginOptions {
   folder: string;
   executable: string | null;
+  client: string | null;
   kept?: FakeAgentPluginFolder;
 }
 
@@ -26,7 +30,7 @@ export class FakeAgentPluginAdapter implements AgentPluginPort {
   }
 
   public ensure(): Promise<WrittenAgentPlugin | null> {
-    const { folder, executable } = this.options;
+    const { folder, executable, client } = this.options;
     if (executable === null) {
       return Promise.resolve(null);
     }
@@ -34,6 +38,7 @@ export class FakeAgentPluginAdapter implements AgentPluginPort {
       for (const { path, content } of this.files.filesOf({
         folder,
         executable,
+        client,
       })) {
         if (this.kept.files.get(path) !== content) {
           this.kept.files.set(path, content);
@@ -45,6 +50,8 @@ export class FakeAgentPluginAdapter implements AgentPluginPort {
     return Promise.resolve({
       folder,
       command: `${folder}/${AGENT_COMMAND_PATH}`,
+      commandFolder:
+        client === null ? null : `${folder}/${SESSION_COMMAND_FOLDER}`,
     });
   }
 }

@@ -7,10 +7,12 @@ import {
   type WrittenAgentPlugin,
 } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.port";
 import { AGENT_COMMAND_VARIABLE } from "@repo/core/modules/session/domain/session/session.types";
+import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 export interface SessionPlugins {
   folders: string[];
   env: Record<string, string>;
+  hasCommand: boolean;
 }
 
 @Injectable()
@@ -19,6 +21,7 @@ export class SessionPluginsService {
 
   public constructor(
     @Inject(AGENT_PLUGIN_PORT) private readonly agent: AgentPluginPort,
+    private readonly shellEnvironment: ShellEnvironmentService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-plugins" });
@@ -27,16 +30,27 @@ export class SessionPluginsService {
   public async plugins(): Promise<SessionPlugins> {
     const agent = await this.agentPlugin();
     return agent === null
-      ? { folders: [], env: {} }
+      ? { folders: [], env: {}, hasCommand: false }
       : {
           folders: [agent.folder],
           env: { [AGENT_COMMAND_VARIABLE]: agent.command },
+          hasCommand: agent.commandFolder !== null,
         };
   }
 
   public async commandEnv(): Promise<Record<string, string>> {
     const agent = await this.agentPlugin();
     return agent === null ? {} : { [AGENT_COMMAND_VARIABLE]: agent.command };
+  }
+
+  public async commandPath(): Promise<Record<string, string> | null> {
+    const folder = (await this.agentPlugin())?.commandFolder ?? null;
+    if (folder === null) {
+      return null;
+    }
+    await this.shellEnvironment.whenUsable();
+    const { PATH = "" } = this.shellEnvironment.agentEnvironment({});
+    return { PATH: PATH === "" ? folder : `${folder}:${PATH}` };
   }
 
   private async agentPlugin(): Promise<WrittenAgentPlugin | null> {

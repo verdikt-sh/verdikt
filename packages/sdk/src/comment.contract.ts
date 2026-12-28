@@ -1,6 +1,8 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { COMMENTED_TASKS_AT_MOST } from "./task-title.js";
+
 export const commentAnchorUnitSchema = z.enum([
   "block",
   "list-item",
@@ -25,6 +27,7 @@ export const commentSchema = z.strictObject({
   id: z.uuid(),
   author: commentAuthorSchema,
   body: z.string(),
+  writtenWith: z.string().nullable(),
   createdAt: z.iso.datetime(),
   editedAt: z.iso.datetime().nullable(),
   deleted: z.boolean(),
@@ -46,7 +49,11 @@ export const commentThreadListSchema = z.strictObject({
 
 export const listCommentThreadsInputSchema = z.object({
   taskId: z.uuid(),
-  path: z.string().min(1).max(1024),
+  path: z.string().min(1).max(1024).nullable(),
+});
+
+export const listTaskCommentThreadsInputSchema = z.object({
+  taskIds: z.array(z.uuid()).max(COMMENTED_TASKS_AT_MOST),
 });
 
 export const commentBodySchema = z.string().trim().min(1).max(10_000);
@@ -131,6 +138,9 @@ export const commentContract = {
   listThreads: oc
     .input(listCommentThreadsInputSchema)
     .output(commentThreadListSchema),
+  listTaskThreads: oc
+    .input(listTaskCommentThreadsInputSchema)
+    .output(commentThreadListSchema),
   createThread: oc
     .input(createCommentThreadInputSchema)
     .output(commentThreadSchema),
@@ -160,6 +170,9 @@ export type CommentAuthor = z.infer<typeof commentAuthorSchema>;
 export type Comment = z.infer<typeof commentSchema>;
 export type CommentThread = z.infer<typeof commentThreadSchema>;
 export type CommentThreadList = z.infer<typeof commentThreadListSchema>;
+export type ListTaskCommentThreadsInput = z.infer<
+  typeof listTaskCommentThreadsInputSchema
+>;
 export type ListCommentThreadsInput = z.infer<
   typeof listCommentThreadsInputSchema
 >;

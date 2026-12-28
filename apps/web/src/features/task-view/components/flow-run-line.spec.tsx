@@ -86,6 +86,7 @@ vi.mock("~/lib/host", async () => {
 const STEPS: StepsOfRun = {
   startedAt: "2026-12-18T10:15:00.000Z",
   source: { kind: "base", ref: "origin/main", commit: "c0ffee" },
+  inputs: [],
   steps: [
     {
       agent: "claude",
@@ -1520,6 +1521,7 @@ it("names no flow on a step that runs none", async () => {
 const CHILD_STEPS: StepsOfRun = {
   startedAt: "2026-12-18T10:59:00.000Z",
   source: null,
+  inputs: [],
   steps: [
     {
       agent: "claude",

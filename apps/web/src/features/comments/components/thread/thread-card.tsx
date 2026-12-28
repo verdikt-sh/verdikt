@@ -1,4 +1,5 @@
 import type { Comment, CommentThread } from "@repo/sdk";
+import { authorLine } from "@repo/sdk/author-line";
 import { Check } from "lucide-react";
 import { Fragment, useRef, useState } from "react";
 
@@ -196,7 +197,7 @@ export function ThreadCard({
             variant="cover"
             size="cover"
             className="cursor-pointer"
-            aria-label={`Open the thread by ${first?.author.name ?? "someone"}`}
+            aria-label={`Open the thread by ${first === undefined ? "someone" : authorLine(first)}`}
             onClick={onSelect}
           />
         )}

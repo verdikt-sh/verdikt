@@ -47,7 +47,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function open(asked: TrustQuestion) {
+async function open(asked: TrustQuestion, onClose?: () => void) {
   const onTrust = vi.fn();
   const onDecline = vi.fn();
   const router = createRouter({
@@ -58,6 +58,7 @@ async function open(asked: TrustQuestion) {
           question={asked}
           onTrust={onTrust}
           onDecline={onDecline}
+          {...(onClose === undefined ? {} : { onClose })}
         />
       ),
     }),
@@ -104,6 +105,16 @@ it("declines on Esc, and trusts on ⌘↵ or Trust and run", async () => {
 
   expect(onDecline).toHaveBeenCalledTimes(1);
   expect(onTrust).toHaveBeenCalledTimes(2);
+});
+
+it("declines nothing on Esc where the question can wait", async () => {
+  const onClose = vi.fn();
+  const { onDecline } = await open(question(), onClose);
+
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(onDecline).not.toHaveBeenCalled();
 });
 
 it("says a script changed since it was trusted, and a new script of a repo it knows", async () => {

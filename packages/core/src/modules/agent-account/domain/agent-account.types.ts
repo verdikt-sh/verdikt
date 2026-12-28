@@ -55,6 +55,7 @@ export interface SessionAccountView {
 
 export interface AgentAccountOverview {
   accounts: AgentAccountView[];
+  adding: string[];
   spaces: SpaceAccountView[];
   sessions: SessionAccountView[];
 }

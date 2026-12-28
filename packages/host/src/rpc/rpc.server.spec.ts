@@ -13,7 +13,7 @@ import {
   DatabaseDiskFullException,
 } from "@repo/core/libs/exceptions/exception";
 import { SessionAlreadyRunningException } from "@repo/core/modules/session/domain/session/session.exceptions";
-import type { HostContext } from "@repo/host/rpc/host.router";
+import type { HostServices } from "@repo/host/rpc/host.router";
 import {
   HostRpcServer,
   type RpcFailure,
@@ -32,7 +32,7 @@ const contract = {
   follow: oc,
 };
 
-const unusedContext = {} as HostContext;
+const unusedContext = {} as HostServices;
 
 function bytesOf(data: unknown): unknown {
   if (typeof data === "string") {

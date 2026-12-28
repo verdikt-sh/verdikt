@@ -5,6 +5,7 @@ export interface CommentArrival {
   path: string;
   author: string;
   body: string;
+  writtenWith: string | null;
   isReply: boolean;
   iWroteInThread: boolean;
   documentMine: boolean;

@@ -1061,7 +1061,11 @@ it("greys nothing out when Claude Code is installed", async () => {
     toolConversations: [],
   });
   host.find.mockResolvedValue({
-    installation: { path: "/opt/homebrew/bin/claude", version: "2.4.1" },
+    installation: {
+      agent: "Claude",
+      path: "/opt/homebrew/bin/claude",
+      version: "2.4.1",
+    },
   });
   renderSidebar();
 

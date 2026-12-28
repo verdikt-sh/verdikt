@@ -22,6 +22,10 @@ _Avoid_: child env, spawn env
 The shell a terminal or an Open in command runs in: the `SHELL` of the agent environment, or, when it has none, the last-resort shell of the host platform, `/bin/zsh` on macOS and `/bin/sh` on Linux, which has no zsh by default (ADR-0152).
 _Avoid_: default shell, user shell
 
+**Terminal environment**:
+The `PATH`, the home folder and the shell a terminal of the user has: those of the shell environment, or of the launch environment when it was not read, without the known folders the agent environment adds.
+_Avoid_: real PATH, user PATH
+
 **Read attempt**:
 One read of the login shell's variables, kept with its reason when it fails.
 _Avoid_: probe, try, fetch

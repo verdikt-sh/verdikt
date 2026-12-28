@@ -1,5 +1,4 @@
-import type { FrontmatterField } from "~/features/reader/lib/markdown/block";
-import { shownValue } from "~/features/reader/lib/markdown/frontmatter";
+import { type FrontmatterField, shownValue } from "@repo/passage/frontmatter";
 
 function FieldValue({ field }: { field: FrontmatterField }) {
   const value = shownValue(field);

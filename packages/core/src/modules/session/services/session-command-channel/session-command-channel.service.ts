@@ -16,12 +16,20 @@ import {
   HOOK_TOKEN_VARIABLE,
   HOOK_URL_VARIABLE,
 } from "@repo/core/modules/session/domain/session/session.types";
+import { SessionHookAnswersService } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
 import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
 import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 
 const TOKEN_BYTES = 32;
 
+export interface CommandChannelStep {
+  taskId: string;
+  runId: string;
+  seq: number;
+}
+
 export interface CommandChannelInput {
+  step: CommandChannelStep | null;
   declared: readonly string[] | null;
   onOutput: (output: StepOutput) => void;
   onAnswer: OnAnswerArrival | null;
@@ -40,12 +48,14 @@ export class SessionCommandChannelService {
     private readonly hooks: SessionHooksService,
     private readonly plugins: SessionPluginsService,
     private readonly outputs: StepOutputDomainService,
+    private readonly answers: SessionHookAnswersService,
   ) {}
 
   public async open(input: CommandChannelInput): Promise<CommandChannel> {
-    const [url, command] = await Promise.all([
+    const [url, command, path] = await Promise.all([
       this.hooks.listen(),
       this.plugins.commandEnv(),
+      input.step === null ? null : this.plugins.commandPath(),
     ]);
     if (url === null) {
       return { env: command, close: () => undefined };
@@ -54,16 +64,27 @@ export class SessionCommandChannelService {
     this.receiver.admitChannel(token, {
       onOutput: this.arrivals(input),
       onAnswer: input.onAnswer,
+      onCommand:
+        input.step === null
+          ? null
+          : this.answers.commandOf(
+              { kind: "step", ...input.step },
+              input.onTool,
+            ),
       onTool: input.onTool,
     });
     return {
       env: {
         ...command,
+        ...path,
         [HOOK_URL_VARIABLE]: url,
         [HOOK_TOKEN_VARIABLE]: token,
       },
       close: () => {
         this.receiver.revoke(token);
+        if (input.step !== null) {
+          this.answers.commandsEnded({ kind: "step", ...input.step });
+        }
       },
     };
   }

@@ -61,7 +61,11 @@ vi.mock("~/lib/host", async () => {
     claudeCode: {
       find: () =>
         Promise.resolve({
-          installation: { path: "/usr/local/bin/claude", version: "2.1.0" },
+          installation: {
+            agent: "Claude",
+            path: "/usr/local/bin/claude",
+            version: "2.1.0",
+          },
         }),
     },
   });
@@ -323,6 +327,7 @@ it("shows the steps of a run with what each took, and opens only what is kept", 
   host.stepsOfRun.mockResolvedValue({
     startedAt: "2026-11-12T10:00:00.000Z",
     source: null,
+    inputs: [],
     steps: STEPS,
   });
   host.scriptRuns.mockResolvedValue({
@@ -379,6 +384,7 @@ it.each(["scriptRuns", "toolCalls"] as const)(
     host.stepsOfRun.mockResolvedValue({
       startedAt: "2026-11-12T10:00:00.000Z",
       source: null,
+      inputs: [],
       steps: STEPS,
     });
     host[logs].mockRejectedValue(new Error("no answer"));
@@ -552,6 +558,7 @@ it("says once in a run that the organisation no longer has some of its conversat
   host.stepsOfRun.mockResolvedValue({
     startedAt: "2026-11-12T10:00:00.000Z",
     source: null,
+    inputs: [],
     steps: STEPS.filter(({ id }) => id === "write"),
   });
 

@@ -20,6 +20,8 @@ import type {
   PtyRuntimePort,
   PtyRuntimeSpawnInput,
   PtyStatusReport,
+  PtyTyping,
+  PtyTypingOutcome,
   SpawnedPty,
 } from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
 
@@ -40,6 +42,19 @@ export interface ChannelPtyRuntimeOptions {
 }
 
 type PtyAnswer = Extract<PtyProcessToHost, { requestId: string }>;
+
+type AnswerReading<T> =
+  | { kind: "answered"; value: T }
+  | { kind: "failed"; error: Error }
+  | { kind: "mismatched" };
+
+const MISMATCHED = { kind: "mismatched" } as const;
+
+interface AwaitedAnswer<T> {
+  requestId: string;
+  request: HostToPtyProcess["type"];
+  read: (answer: PtyAnswer) => AnswerReading<T>;
+}
 
 interface PendingAnswer {
   settle(answer: PtyAnswer): void;
@@ -63,6 +78,22 @@ interface PtyProcessLink {
   silentSince: number;
   warned: boolean;
   watch: NodeJS.Timeout | null;
+}
+
+function spawnAnswer(answer: PtyAnswer): AnswerReading<number> {
+  if (answer.type === "spawned") {
+    return { kind: "answered", value: answer.pid };
+  }
+  if (answer.type === "spawn-failed") {
+    return { kind: "failed", error: new Error(answer.error) };
+  }
+  return MISMATCHED;
+}
+
+function typingAnswer(answer: PtyAnswer): AnswerReading<PtyTypingOutcome> {
+  return answer.type === "typed"
+    ? { kind: "answered", value: answer.outcome }
+    : MISMATCHED;
 }
 
 export class ChannelPtyRuntimeAdapter
@@ -142,7 +173,11 @@ export class ChannelPtyRuntimeAdapter
       attachId: null,
     };
     link.running.set(terminalId, running);
-    const answered = this.awaitSpawn(link, requestId);
+    const answered = this.awaitAnswer(link, {
+      requestId,
+      request: "spawn",
+      read: spawnAnswer,
+    });
     const request: HostToPtyProcess = {
       type: "spawn",
       requestId,
@@ -187,6 +222,7 @@ export class ChannelPtyRuntimeAdapter
         dispose: () => {
           this.send(link, { type: "dispose", terminalId });
         },
+        type: (typing) => this.type(link, { terminalId, typing }),
       };
     } catch (error) {
       link.running.delete(terminalId);
@@ -208,8 +244,28 @@ export class ChannelPtyRuntimeAdapter
     clearTimeout(timer);
   }
 
-  private awaitSpawn(link: PtyProcessLink, requestId: string): Promise<number> {
-    const { promise, resolve, reject } = Promise.withResolvers<number>();
+  private type(
+    link: PtyProcessLink,
+    { terminalId, typing }: { terminalId: string; typing: PtyTyping },
+  ): Promise<PtyTypingOutcome> {
+    if (link.closed) {
+      return Promise.resolve("gone");
+    }
+    const requestId = randomUUID();
+    const answered = this.awaitAnswer(link, {
+      requestId,
+      request: "type",
+      read: typingAnswer,
+    });
+    this.send(link, { type: "type", requestId, terminalId, typing });
+    return answered;
+  }
+
+  private awaitAnswer<T>(
+    link: PtyProcessLink,
+    { requestId, request, read }: AwaitedAnswer<T>,
+  ): Promise<T> {
+    const { promise, resolve, reject } = Promise.withResolvers<T>();
     const timer = setTimeout(() => {
       link.pending.delete(requestId);
       reject(
@@ -222,11 +278,24 @@ export class ChannelPtyRuntimeAdapter
     link.pending.set(requestId, {
       settle: (answer) => {
         clearTimeout(timer);
-        if (answer.type === "spawned") {
-          resolve(answer.pid);
-        } else {
-          reject(new Error(answer.error));
+        const reading = read(answer);
+        if (reading.kind === "answered") {
+          resolve(reading.value);
+          return;
         }
+        if (reading.kind === "failed") {
+          reject(reading.error);
+          return;
+        }
+        this.logger.warn(
+          "the pty process answered a request with the wrong type",
+          { request, type: answer.type },
+        );
+        reject(
+          new Error(
+            `the pty process answered a ${request} request with ${answer.type}`,
+          ),
+        );
       },
       reject: (error) => {
         clearTimeout(timer);

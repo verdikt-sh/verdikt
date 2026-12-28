@@ -18,6 +18,7 @@ import { EXCEPTION_CODES as CORE_EXCEPTION_CODES } from "@repo/core/libs/excepti
 import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
+import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
@@ -35,8 +36,10 @@ import { TERMINAL_PROGRAMS } from "@repo/core/modules/terminal/terminal.config";
 import { TerminalService } from "@repo/core/modules/terminal/terminal.service";
 import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
+import { CommandQuestionFeed } from "@repo/host/command/command-question-feed";
+import { CommandWrites } from "@repo/host/command/command-writes";
 import { HostModule } from "@repo/host/host.module";
-import { type HostContext, hostRouter } from "@repo/host/rpc/host.router";
+import { type HostServices, hostRouter } from "@repo/host/rpc/host.router";
 import { HostRpcServer } from "@repo/host/rpc/rpc.server";
 import {
   type HostContract,
@@ -95,12 +98,15 @@ function unpinnedIds({ tasks }: TaskList): string[] {
   return tasks.filter((task) => !task.pinned).map((task) => task.id);
 }
 
-function contextOf(app: INestApplicationContext): HostContext {
+function contextOf(app: INestApplicationContext): HostServices {
   return {
     queryBus: app.get(QueryBus),
     commandBus: app.get(CommandBus),
     scripts: app.get(ScriptService),
     sessions: app.get(SessionService),
+    commandQuestions: app.get(CommandQuestionService),
+    questionFeed: new CommandQuestionFeed(app.get(CommandQuestionService)),
+    commandWrites: new CommandWrites(),
     documents: app.get(DocumentService),
     archives: app.get(ArchiveService),
     sync: app.get(SyncService),
@@ -120,7 +126,7 @@ describe("host router over a message port", () => {
   let client: ContractRouterClient<HostContract>;
   let failures: unknown[];
   let offeredTerminalIds: string[];
-  let context: HostContext;
+  let context: HostServices;
 
   async function start(env: Record<string, string>): Promise<void> {
     app = await NestFactory.createApplicationContext(
@@ -209,7 +215,11 @@ describe("host router over a message port", () => {
 
   it("answers claudeCode.find with the installation it finds", async () => {
     await expect(client.claudeCode.find()).resolves.toEqual({
-      installation: { path: "/usr/bin/claude", version: "2.4.1" },
+      installation: {
+        agent: "Claude",
+        path: "/usr/bin/claude",
+        version: "2.4.1",
+      },
     });
   });
 

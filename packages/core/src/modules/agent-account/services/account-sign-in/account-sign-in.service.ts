@@ -144,6 +144,10 @@ export class AccountSignInService {
     void this.follow(run, live);
   }
 
+  public live(): string[] {
+    return [...this.runs.keys()].filter((id) => this.isLive(id));
+  }
+
   public isLive(accountId: string): boolean {
     const run = this.runs.get(accountId);
     return run !== undefined && !isOver(run);

@@ -1,5 +1,6 @@
 import type { PersistenceMapper } from "@repo/core/libs/ddd/mapper.interface";
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
+import { writtenWithOf } from "@repo/core/libs/text/written-with";
 import type {
   PulledCommentThreads,
   StrayComment,
@@ -56,6 +57,7 @@ const REMOTE_COMMENT = z.object({
   threadId: z.string().min(1),
   body: z.string(),
   editedAt: instant.nullable(),
+  writtenWith: z.string().nullish().transform(writtenWithOf),
 });
 
 export interface RemoteComment {
@@ -114,6 +116,7 @@ export class CommentThreadMapper implements PersistenceMapper<
                 owner: comment.owner,
                 visibility: comment.visibility,
                 body: comment.body,
+                writtenWith: comment.written_with,
                 editedAt: comment.edited_at,
                 deletedAt: comment.deleted_at,
               },
@@ -245,6 +248,7 @@ export class CommentThreadMapper implements PersistenceMapper<
               : (memberNames.get(comment.owner) ?? UNKNOWN_AUTHOR),
         },
         body: comment.body,
+        writtenWith: comment.writtenWith,
         createdAt: comment.createdAt,
         editedAt: comment.editedAt,
         deleted: comment.deleted,
@@ -331,6 +335,7 @@ export class CommentThreadMapper implements PersistenceMapper<
       owner: comment.owner,
       threadId,
       body: comment.body,
+      writtenWith: comment.writtenWith,
       editedAt: comment.editedAt,
       createdAt: comment.createdAt,
       updatedAt: comment.updatedAt,
@@ -345,6 +350,7 @@ export class CommentThreadMapper implements PersistenceMapper<
       owner: stray.owner,
       thread_id: stray.threadId,
       body: stray.body,
+      written_with: stray.writtenWith,
       edited_at: stray.editedAt,
       created_at: stray.createdAt,
       updated_at: stray.updatedAt,
@@ -361,6 +367,7 @@ export class CommentThreadMapper implements PersistenceMapper<
       owner: row.owner,
       thread_id: row.thread_id,
       body: row.body,
+      written_with: row.written_with,
       edited_at: row.edited_at,
       created_at: row.created_at,
       updated_at: row.updated_at,
@@ -382,6 +389,7 @@ export class CommentThreadMapper implements PersistenceMapper<
       deleted_at: comment.deletedAt,
       thread_id: threadId,
       body: comment.body,
+      written_with: comment.writtenWith,
       edited_at: comment.editedAt,
     };
   }

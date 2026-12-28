@@ -3,6 +3,7 @@ import type { CommentThread } from "@repo/sdk";
 import { MemberAvatar } from "~/components/member-avatar";
 import { Button } from "~/components/ui/button";
 import { UnreadDot } from "~/components/unread-dot";
+import { CommentAuthor } from "~/features/comments/components/comment-author";
 import { CommentBody } from "~/features/comments/components/comment-body";
 import { MarkUnreadMenu } from "~/features/comments/components/thread/mark-unread-menu";
 import { formatAge } from "~/lib/age";
@@ -59,11 +60,10 @@ export function ThreadRow({
                     className="self-center"
                   />
                 )}
-                <span
-                  className={`truncate text-row ${unread ? "font-semibold" : "font-medium"}`}
-                >
-                  {first?.author.name ?? "Someone"}
-                </span>
+                <CommentAuthor
+                  comment={first}
+                  className={`text-row ${unread ? "font-semibold" : "font-medium"}`}
+                />
                 <span className="shrink-0 text-detail-muted tabular-nums">
                   {formatAge(new Date(thread.createdAt), now)}
                 </span>

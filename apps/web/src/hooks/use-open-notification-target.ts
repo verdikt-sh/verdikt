@@ -1,4 +1,5 @@
 import type { Server, TaskList } from "@repo/sdk";
+import type { PlaceAppLink } from "@repo/sdk/electron-bridge";
 import type { NotificationTarget } from "@repo/sdk/notification";
 import type { FlowConversation, ToolConversation } from "@repo/sdk/task";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
@@ -8,11 +9,10 @@ import { useCommentViewActions } from "~/hooks/use-comment-view";
 import { connectionOf } from "~/hooks/use-current-connection";
 import { useCurrentOrganisation } from "~/hooks/use-current-organisation";
 import { automationListQuery } from "~/lib/automation-queries";
+import { documentArrival } from "~/lib/doc-link";
 import { serverQuery, taskListQuery } from "~/lib/host-queries";
 import type { Space } from "~/lib/in-space";
-import { cleared, PANEL_KEYS, type PanelSearch } from "~/lib/panel-search";
 import { stepLink } from "~/lib/step-link";
-import { awaitArrival, linkedPanel } from "~/lib/task-panels";
 import { toolSearchIn } from "~/lib/tool-ref";
 
 type TaskNotificationTarget = Exclude<
@@ -20,18 +20,18 @@ type TaskNotificationTarget = Exclude<
   { kind: "storage" | "automation" | "held-run" }
 >;
 
-function spaceOfTarget(
+export function spaceOfTarget(
   queryClient: QueryClient,
-  target: TaskNotificationTarget,
+  target: TaskNotificationTarget | PlaceAppLink,
 ): Space | undefined {
   const server = queryClient.getQueryData<Server>(serverQuery().queryKey);
   const tasks = queryClient.getQueryData<TaskList>(taskListQuery().queryKey);
   const mine = tasks?.tasks.find((task) => task.id === target.taskId);
   const orgId =
-    target.kind === "thread"
+    target.kind === "thread" || target.kind === "place"
       ? target.memberTask
-        ? target.orgId
-        : (mine?.orgId ?? target.orgId)
+        ? (target.orgId ?? undefined)
+        : (mine?.orgId ?? target.orgId ?? undefined)
       : mine?.orgId;
   if (orgId === undefined || server === undefined) {
     return undefined;
@@ -155,15 +155,6 @@ export function useOpenNotificationTarget(): (
       path: target.path,
       threadId: target.threadId,
     });
-    awaitArrival({ taskId: target.taskId, path: target.path });
-    await router.navigate({
-      to: target.memberTask ? "/board/tasks/$taskId" : "/tasks/$taskId",
-      params: { taskId: target.taskId },
-      search: <Search extends PanelSearch>(previous: Search) => ({
-        ...previous,
-        ...cleared(PANEL_KEYS),
-        ...linkedPanel(target.taskId, target.path),
-      }),
-    });
+    await router.navigate(documentArrival(target));
   };
 }

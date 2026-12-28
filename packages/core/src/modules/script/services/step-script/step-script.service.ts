@@ -294,15 +294,18 @@ export class StepScriptService
   }
 
   private async refused(
-    { script }: StepStart,
+    step: StepStart,
     place: WorktreePlace,
   ): Promise<StepEnd | null> {
-    const verdict = await this.gate.verdictIn({ script, place: place.path });
+    const verdict = await this.gate.verdictIn({ ...step, place: place.path });
     if (verdict.kind === "changed") {
       return {
         ending: "changed",
         ...NOT_RUN,
-        diff: this.trust.diffBetween(script.content, verdict.content ?? ""),
+        diff: this.trust.diffBetween(
+          step.script.content,
+          verdict.content ?? "",
+        ),
       };
     }
     return verdict.kind === "untrusted"

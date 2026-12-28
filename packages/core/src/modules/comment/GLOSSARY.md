@@ -24,6 +24,10 @@ _Avoid_: segment, node, span
 The person who wrote a comment, shown by their name in the Member directory: the one who writes on this device is `You` in Personal or while the directory lacks them, another member `Unknown` (ADR-0134).
 _Avoid_: user, account
 
+**Written with**:
+The agent that wrote the words of a comment in the name of its **Comment author**, kept under its own name and shown after theirs, as in `Marie via Claude` (ADR-0314).
+_Avoid_: agent author, bot, on behalf of
+
 **Deleted comment**:
 A comment its author removed.
 _Avoid_: tombstone, removed comment

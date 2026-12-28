@@ -61,6 +61,7 @@ describe("SessionToolQuestionService", () => {
       status.report(queued, {
         event,
         facts: { ...hookFactsOf({}), ...facts },
+        ask: null,
       }),
     );
   }

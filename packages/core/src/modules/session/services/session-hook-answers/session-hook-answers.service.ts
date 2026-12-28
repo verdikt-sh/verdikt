@@ -3,15 +3,19 @@ import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logg
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type {
   CheckFlow,
+  CommandArrival,
   FlowCheckVerdict,
   OutputVerdict,
+  RunCommand,
   ToolArrival,
   ToolReply,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import type { OnToolRoute } from "@repo/core/modules/session/adapters/hook-receiver/tool-request.mapper";
 import {
   type StepOutput,
   StepOutputDomainService,
 } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
+import type { CommandActor } from "@repo/core/modules/session/domain/session/command-actor.types";
 
 export type AnswerDiagnostics = (sessionId: string) => Promise<string>;
 
@@ -25,12 +29,22 @@ export interface StepOutputSink {
   record(sessionId: string, output: StepOutput): Promise<void>;
 }
 
+export interface ActorArrival extends CommandArrival {
+  tool: OnToolRoute | null;
+}
+
+export interface ActorCommands {
+  run(actor: CommandActor, arrival: ActorArrival): Promise<void>;
+  ended(actor: CommandActor): Promise<void>;
+}
+
 export type AnswerTool = (
   sessionId: string,
   arrival: ToolArrival,
 ) => Promise<ToolReply>;
 
 export interface HookAnswersInput {
+  commands?: ActorCommands;
   tool?: AnswerTool;
   flowCheck?: CheckFlow;
   diagnostics?: AnswerDiagnostics;
@@ -46,6 +60,7 @@ export class SessionHookAnswersService {
   private answerDiagnostics: AnswerDiagnostics | null = null;
   private outputSink: StepOutputSink | null = null;
   private checkFlow: CheckFlow | null = null;
+  private actorCommands: ActorCommands | null = null;
   private answerTool: AnswerTool | null = null;
 
   public constructor(
@@ -59,8 +74,10 @@ export class SessionHookAnswersService {
     diagnostics,
     outputs,
     flowCheck,
+    commands,
     tool,
   }: HookAnswersInput): void {
+    this.actorCommands = commands ?? this.actorCommands;
     this.answerTool = tool ?? this.answerTool;
     this.checkFlow = flowCheck ?? this.checkFlow;
     this.answerDiagnostics = diagnostics ?? this.answerDiagnostics;
@@ -69,6 +86,28 @@ export class SessionHookAnswersService {
 
   public stepOutputRefusal(output: StepOutput): string | null {
     return this.outputs.refusalOf(output);
+  }
+
+  public commandOf(
+    actor: CommandActor,
+    ofStep: OnToolRoute | null = null,
+  ): RunCommand | null {
+    const commands = this.actorCommands;
+    const tool =
+      actor.kind === "session"
+        ? (arrival: ToolArrival) => this.toolOf(actor.sessionId, arrival)
+        : ofStep;
+    return commands === null
+      ? null
+      : (arrival) => commands.run(actor, { ...arrival, tool });
+  }
+
+  public commandsEnded(actor: CommandActor): void {
+    this.actorCommands?.ended(actor).catch((error: unknown) => {
+      this.logger.error("the commands of a step could not be ended", {
+        err: error,
+      });
+    });
   }
 
   public async diagnosticsOf(sessionId: string | null): Promise<string | null> {

@@ -52,6 +52,7 @@ function nextId(): string {
 
 function opened(author = LOCAL, at = OPENED): CommentThreadAggregate {
   return CommentThreadAggregate.open({
+    writtenWith: null,
     id: nextId(),
     taskId: "0190a3c2-7b1e-7c00-8000-0000000000c1",
     path: "docs/plan.md",

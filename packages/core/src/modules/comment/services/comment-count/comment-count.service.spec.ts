@@ -89,6 +89,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
     function replyToTheirs(): Promise<unknown> {
       return bed.commands.execute(
         new ReplyToCommentThreadCommand({
+          writtenWith: null,
           threadId: id(10),
           id: id(12),
           body: "Done.",
