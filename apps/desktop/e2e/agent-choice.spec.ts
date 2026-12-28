@@ -1,6 +1,17 @@
-import { type Page, test, expect } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
+import {
+  accountShown,
+  addAccount,
+  closeSettings,
+  openAgents,
+  WORK_ACCOUNT,
+} from "./accounts-screen.js";
+import {
+  fakeClaudeAccounts,
+  TERMINAL_ACCOUNT,
+} from "./fake-claude-accounts.js";
 import { fakeClaude } from "./fake-claude.js";
 import { codexRuns, fakeCodex } from "./fake-codex.js";
 import { fakeGrok, grokRuns } from "./fake-grok.js";
@@ -18,6 +29,7 @@ import { repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
 import { reopenApp } from "./server-screen.js";
 import { resumeButton } from "./session-screen.js";
 import { askToQuit, headerGlyph, quitDialog } from "./session-status-screen.js";
+import { stubOpenExternal } from "./terminal-links.js";
 import { expectTerminalText, focusTerminal } from "./terminal-screen.js";
 
 const APP_URL = "verdikt-app://app/";
@@ -42,6 +54,13 @@ function bothAgents(more: Record<string, string> = {}): Record<string, string> {
     ...more,
     PATH: [fakeCodex(), claude.PATH ?? ""].join(":"),
   };
+}
+
+function effortOf(page: Page, agent: string): Locator {
+  return page.getByRole("radiogroup", {
+    name: `Default effort of ${agent}`,
+    exact: true,
+  });
 }
 
 async function choose(page: Page, menu: string, name: RegExp): Promise<void> {
@@ -103,7 +122,7 @@ test("New task starts the agent chosen in it, keeps the choices of each agent an
   );
 });
 
-test("with Codex alone, First launch lets the user in, and New task starts it without asking for an agent", async () => {
+test("with Codex alone, First launch lets the user in, New task starts it without asking for an agent, and Settings offers nothing of Claude", async () => {
   const root = repository();
   await withApp(
     test.info().outputPath("user-data"),
@@ -117,11 +136,60 @@ test("with Codex alone, First launch lets the user in, and New task starts it wi
       await expect(menuButton(page, "Agent")).toHaveCount(0);
       await submitSession(page, "Fix the login");
       await expectTerminalText(page, "fake codex did: Fix the login");
+
+      await page.goto(`${APP_URL}settings/agents`);
+      await expect(effortOf(page, "Codex")).toBeVisible();
+      await expect(effortOf(page, "Claude Code")).toHaveCount(0);
+      await expect(
+        page.getByRole("region", { name: "Agent accounts" }),
+      ).toHaveCount(0);
+      await page.goto(`${APP_URL}settings/general`);
+      await expect(
+        page.getByRole("switch", { name: "Post with the GitHub CLI" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("radiogroup", { name: "Who writes the issue" }),
+      ).toHaveCount(0);
     },
     {
       env: {
         PATH: [fakeCodex(), PATH_WITHOUT_AGENTS].join(":"),
         VERDIKT_FIRST_LAUNCH: "ask",
+      },
+    },
+  );
+});
+
+test("with several Claude accounts, New task and a session name an account for Claude and none for Codex", async () => {
+  const root = repository();
+  const claude = fakeClaudeAccounts();
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await expect(heading(page)).toBeVisible();
+      await stubOpenExternal(app);
+      await openAgents(page);
+      await expect(effortOf(page, "Codex")).toBeVisible();
+      await expect(effortOf(page, "Claude Code")).toBeVisible();
+      await addAccount(page, WORK_ACCOUNT);
+      await closeSettings(page);
+
+      await openNewTask(app, page);
+      await addGitRepository(app, page, root);
+      await expect(accountShown(page, TERMINAL_ACCOUNT)).toBeVisible();
+      await choose(page, "Agent", /^Codex/u);
+      await expect(accountShown(page, TERMINAL_ACCOUNT)).toHaveCount(0);
+
+      await submitSession(page, "Fix the login");
+      await expectTerminalText(page, "fake codex did: Fix the login");
+      await expect(page.getByRole("banner").getByText("Codex")).toBeVisible();
+      await expect(accountShown(page, TERMINAL_ACCOUNT)).toHaveCount(0);
+    },
+    {
+      env: {
+        ...claude.env,
+        PATH: [fakeCodex(), claude.env.PATH ?? ""].join(":"),
       },
     },
   );

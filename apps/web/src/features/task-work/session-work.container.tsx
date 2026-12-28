@@ -273,7 +273,11 @@ function SessionWork({
         />
       </HeaderPortal>
       <HeaderPortal slot="actions">
-        <AccountLabel space={task.orgId} sessionId={sessionId} />
+        <AccountLabel
+          agent={session.agent}
+          space={task.orgId}
+          sessionId={sessionId}
+        />
         <TaskOpenIn taskId={taskId} />
       </HeaderPortal>
       <FlowStrip

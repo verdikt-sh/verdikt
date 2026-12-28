@@ -15,6 +15,7 @@ import {
   overviewOf,
   WORK_ACCOUNT,
 } from "~/__tests__/agent-accounts";
+import { CLAUDE } from "~/__tests__/agents";
 import { CONNECTED_TO_NORTHWIND, NORTHWIND_ID } from "~/__tests__/server-state";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { SpaceAccounts } from "~/features/settings/components/space-accounts";
@@ -43,7 +44,7 @@ function show(overview: AgentAccountOverview) {
   queryClient.setQueryData(agentAccountsQuery().queryKey, snapshot);
   render(
     <QueryClientProvider client={queryClient}>
-      <SpaceAccounts />
+      <SpaceAccounts agent={CLAUDE} />
       <ToasterMount />
     </QueryClientProvider>,
   );

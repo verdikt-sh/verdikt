@@ -9,6 +9,7 @@ import type {
 import { useState } from "react";
 
 import { usePreferences } from "~/api/preference.queries";
+import { useReportWriterAgent } from "~/api/report-writer.queries";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { Button } from "~/components/ui/button";
@@ -51,6 +52,8 @@ import { messageOf } from "~/lib/messages";
 import { REPORT_BUTTON_ID } from "~/lib/problem-report-ask";
 
 const CORNER = 16;
+
+const AN_AGENT = "an agent";
 
 type Asked = ReturnType<typeof useAskedReport>;
 
@@ -238,7 +241,12 @@ export function ReportFlow() {
   );
   const preferences = usePreferences();
   const [chosenWriter, setChosenWriter] = useState(start.writer);
-  const writer = chosenWriter ?? preferences.data?.reportWriter ?? "as-is";
+  const agent = useReportWriterAgent();
+  const agentName = agent?.shortLabel ?? AN_AGENT;
+  const writer =
+    agent === null
+      ? "as-is"
+      : (chosenWriter ?? preferences.data?.reportWriter ?? "as-is");
   const toWrite =
     step === "review" ? reportToWrite(writer, draft.data ?? null) : null;
   const writing = writingOf(toWrite, useReportWriting(toWrite));
@@ -267,8 +275,12 @@ export function ReportFlow() {
               session={sessionId !== null}
               actions={preferences.data?.reportAttachesActions ?? false}
             />
-            {preferences.data !== undefined && (
-              <WrittenBy writer={writer} onWriter={setChosenWriter} />
+            {preferences.data !== undefined && agent && (
+              <WrittenBy
+                agent={agentName}
+                writer={writer}
+                onWriter={setChosenWriter}
+              />
             )}
             {edited && <KeptEdits onDiscard={discardEdits} />}
           </>
@@ -291,6 +303,7 @@ export function ReportFlow() {
           <DraftWait failed={draft.isError} onBack={back} />
         ) : (
           <ReviewForm
+            agent={agentName}
             draft={draftAsked(draft.data, asked)}
             hidden={hiddenIn(draft.data, {
               diagnostics: diagnostics.data?.hidden ?? [],

@@ -37,6 +37,7 @@ import {
   useReportEdits,
   useReportSending,
 } from "~/hooks/use-problem-report";
+import { capitalized } from "~/lib/capitalized";
 import { writeClipboard } from "~/lib/clipboard";
 import {
   type Message,
@@ -53,6 +54,7 @@ export type Posting = "unknown" | "gh" | "signed-out" | "turned-off";
 export type Writing = ReportWriting | { kind: "as-is" } | { kind: "pending" };
 
 type ReviewFormProps = {
+  agent: string;
   draft: ReportDraft;
   hidden: readonly HiddenValue[];
   writing: Writing;
@@ -160,6 +162,7 @@ function notesOn(
 }
 
 export function ReviewForm({
+  agent,
   draft,
   hidden,
   writing,
@@ -232,6 +235,7 @@ export function ReviewForm({
   const section = (of: RenderedSection) =>
     of.kind === "duplicates" ? (
       <PossibleDuplicates
+        agent={agent}
         section={of}
         heading={of.headings[report.type]}
         duplicates={written?.duplicates ?? []}
@@ -242,6 +246,7 @@ export function ReviewForm({
       />
     ) : (
       <ReportSection
+        agent={agent}
         section={of}
         heading={of.headings[report.type]}
         writtenBy={
@@ -287,6 +292,7 @@ export function ReviewForm({
               {section(of)}
               {of.kind === "words" && writing.kind === "pending" && (
                 <WritingWait
+                  agent={agent}
                   heading={draft.writingHeadings[report.type]}
                   onAsIs={onAsIs}
                 />
@@ -329,7 +335,7 @@ export function ReviewForm({
         {error !== null && <ErrorLine id={ERROR_ID} text={errorText(error)} />}
         {notes.map((code) => (
           <p key={code} role="status" className="text-note-muted">
-            {messageOf(code).text}
+            {messageOf(code, { agent: capitalized(agent) }).text}
           </p>
         ))}
         <div className="flex flex-wrap items-start justify-between gap-2">

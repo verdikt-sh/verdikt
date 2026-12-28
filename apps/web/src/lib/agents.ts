@@ -6,8 +6,6 @@ export const AGENT_SEARCH_WORDS = "claude code codex grok";
 
 export const TASK_AGENT = "claude";
 
-export const ACCOUNT_AGENT = "claude";
-
 export type ChoosingAgent = Pick<Agent, "id" | "startsByDefault">;
 
 export const UNREAD_TASK_AGENT: ChoosingAgent = {

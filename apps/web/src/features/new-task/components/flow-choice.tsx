@@ -21,6 +21,7 @@ import {
   type ShownView,
 } from "~/features/new-task/components/flow-pane-header";
 import { FlowSteps } from "~/features/new-task/components/flow-steps";
+import { LaunchAccount } from "~/features/new-task/components/launch-account";
 import {
   LaunchFrame,
   LaunchPane,
@@ -248,7 +249,7 @@ export function FlowChoice({
   onLaunch,
 }: FlowChoiceProps) {
   const launchButton = useRef<HTMLButtonElement>(null);
-  const { list, previewed } = useFlowPick({
+  const { agent, list, previewed } = useFlowPick({
     pick,
     from,
     starting,
@@ -269,6 +270,7 @@ export function FlowChoice({
       breadcrumb={<span className="truncate text-item-title">New task</span>}
       intro="Pick a flow, or start a plain session."
     >
+      <LaunchAccount agent={agent} />
       <FlowList list={list} />
       {previewed !== null && (
         <FlowPreview

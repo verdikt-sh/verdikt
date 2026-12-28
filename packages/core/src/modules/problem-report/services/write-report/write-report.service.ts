@@ -125,6 +125,11 @@ export class WriteReportService {
     };
   }
 
+  public async agent(): Promise<string | null> {
+    const printer = await this.agents.foundPrinter();
+    return printer?.description.id ?? null;
+  }
+
   private async cleaner(): Promise<Cleaner | null> {
     try {
       return await this.cleaners.open();
@@ -181,9 +186,15 @@ export class WriteReportService {
     { system, prompt, timeoutMs }: Question,
     signal: AbortSignal | null,
   ): Promise<string | null> {
-    const print = this.agents.printer()?.print ?? null;
-    const env = await this.accounts.environmentShown();
-    if (print === null || env === null) {
+    const printer = await this.agents.foundPrinter();
+    const print = printer?.print ?? null;
+    if (printer === null || print === null) {
+      return null;
+    }
+    const env = printer.description.accounts
+      ? await this.accounts.environmentShown()
+      : {};
+    if (env === null) {
       return null;
     }
     return print({

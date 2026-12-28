@@ -1,3 +1,4 @@
+import type { Agent } from "@repo/sdk";
 import type {
   AgentAccount,
   AgentAccountOverview,
@@ -9,7 +10,7 @@ import {
   useChangeSpaceAccount,
   useSpaceChangeFacts,
 } from "~/api/agent-account.mutations";
-import { useAgentAccounts } from "~/api/agent-account.queries";
+import { useAccountsOfAgent } from "~/api/agent-account.queries";
 import {
   ChangeAccountDialog,
   type RunningChoice,
@@ -39,14 +40,20 @@ function notifyNotChanged(error: unknown): void {
   notifySaveRefused(error);
 }
 
-export function SpaceAccounts() {
-  const { overview } = useAgentAccounts();
+export function SpaceAccounts({ agent }: { agent: Agent }) {
+  const overview = useAccountsOfAgent()(agent.id);
   return hasSeveralAccounts(overview) ? (
-    <SpaceAccountList overview={overview} />
+    <SpaceAccountList agent={agent} overview={overview} />
   ) : null;
 }
 
-function SpaceAccountList({ overview }: { overview: AgentAccountOverview }) {
+function SpaceAccountList({
+  agent,
+  overview,
+}: {
+  agent: Agent;
+  overview: AgentAccountOverview;
+}) {
   const spaces = useNamedSpaces();
   const { mutate: readFacts } = useSpaceChangeFacts();
   const { mutate: change } = useChangeSpaceAccount(notifyNotChanged);
@@ -92,7 +99,7 @@ function SpaceAccountList({ overview }: { overview: AgentAccountOverview }) {
   return (
     <SettingGroup
       setting={SPACE_ACCOUNT_SETTINGS["space-accounts"]}
-      note="its sessions start with it"
+      note={`its ${agent.shortLabel} sessions start with it`}
     >
       <ul
         aria-label="Account of each space"
@@ -101,6 +108,7 @@ function SpaceAccountList({ overview }: { overview: AgentAccountOverview }) {
         {spaces.map((named) => (
           <SpaceAccountLine
             key={spaceIdOf(named.space)}
+            agentName={agent.shortLabel}
             named={named}
             accounts={accounts}
             shown={
