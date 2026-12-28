@@ -346,8 +346,11 @@ for (const { chooser, by } of CHOOSERS) {
       await resizeWindow(app, LARGE_WINDOW);
 
       const plan = taskDocumentRow(page, "plan.md");
-      await expect(plan).toHaveText(/^plan\.mdRun 1 · second2/u);
+      await expect(plan).toHaveText(/^plan\.md2/u);
       await plan.click();
+      await expect(
+        taskPanel(page).getByRole("combobox", { name: "Version" }),
+      ).toHaveText("Run 1 · second");
       await expect(reader(page, "plan.md")).toContainText("Plan of second");
     });
   });
