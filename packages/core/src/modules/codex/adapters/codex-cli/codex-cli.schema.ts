@@ -45,6 +45,10 @@ export const configAnswerSchema = z.object({
       service_tier: text,
       sandbox_mode: text,
       default_permissions: text,
+      model_provider: text,
+      openai_base_url: text,
+      chatgpt_base_url: text,
+      cli_auth_credentials_store: text,
       sandbox_workspace_write: z
         .object({ writable_roots: z.array(z.string()) })
         .nullable()

@@ -180,7 +180,10 @@ export interface AgentCost {
   readonly prices: AgentPrices;
 }
 
-export type AgentPrint = (request: AgentPrintRequest) => Promise<string | null>;
+export interface AgentPrint {
+  answer(request: AgentPrintRequest): Promise<string | null>;
+  readonly writesTitles: boolean;
+}
 
 export interface AgentProviderPort {
   readonly description: AgentDescription;

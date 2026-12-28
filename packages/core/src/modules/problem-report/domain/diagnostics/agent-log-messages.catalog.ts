@@ -12,6 +12,8 @@ export const AGENT_LOG_MESSAGES: ReadonlySet<string> = new Set([
   "a question to Codex could not start",
   "a question to Codex got no answer",
   "a codex command could not run",
+  "the codex print could not start",
+  "the codex print ended without an answer",
   "the closing message of a Grok session could not be read",
   "a Grok session starts without its hooks",
   "a question to Grok could not start",

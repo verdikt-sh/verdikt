@@ -82,22 +82,24 @@ export class SessionTitleService {
     session: SessionAggregate,
     taskTitled = false,
   ): Promise<void> {
-    const printer =
-      session.stepIndex === null
-        ? this.agents.find(session.agent)
-        : this.agents.printerFor(session.agent);
-    const print = printer?.print ?? null;
-    if (taskTitled || print === null || !session.asksShortTitle()) {
+    const agent = this.agents.find(session.agent);
+    const print = agent?.print ?? null;
+    if (
+      taskTitled ||
+      print === null ||
+      !print.writesTitles ||
+      !session.asksShortTitle()
+    ) {
       return;
     }
     const env =
-      printer?.description.accounts === true
+      agent?.description.accounts === true
         ? await this.accounts.environmentOfTask(session.taskId)
         : {};
     if (env === null) {
       return;
     }
-    const printed = await print({
+    const printed = await print.answer({
       size: "small",
       system: TITLE_INSTRUCTION,
       answerLanguage: TITLE_LANGUAGE,

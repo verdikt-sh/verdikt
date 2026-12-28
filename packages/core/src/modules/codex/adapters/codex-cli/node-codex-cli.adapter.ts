@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 
 import { lineAnswer } from "@repo/core/libs/process/line-answer";
@@ -12,9 +13,12 @@ import type {
   CodexCliPort,
   CodexHook,
   CodexHookTrust,
+  CodexPrinted,
+  CodexPrintRequest,
   CodexSettings,
   CodexListedModel,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
+import { printArgumentsOf } from "@repo/core/modules/codex/adapters/codex-cli/codex-print.constants";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type {
   Dialogue,
@@ -26,6 +30,7 @@ import type { ShellEnvironmentService } from "@repo/core/modules/shell-environme
 
 export interface NodeCodexCliOptions {
   home: string;
+  printFolder: string;
   processes: Pick<ProcessService, "run" | "openDialogue" | "reap">;
   shell: Pick<ShellEnvironmentService, "agentEnvironment">;
   logger: Pick<LoggerPort, "warn">;
@@ -53,6 +58,7 @@ const SIGN_IN_TIMEOUT_MS = 5000;
 const ANSWER_TIMEOUT_MS = 10_000;
 const SHORT_OUTPUT_BYTES = 64 * 1024;
 const MODELS_OUTPUT_BYTES = 8 * 1024 * 1024;
+const PRINT_OUTPUT_BYTES = 1024 * 1024;
 const ANSWER_OUTPUT_BYTES = 1024 * 1024;
 
 const NOT_SIGNED_IN = "Not logged in";
@@ -120,6 +126,43 @@ export class NodeCodexCliAdapter implements CodexCliPort {
       params: { includeLayers: false },
       read: settingsIn,
     });
+  }
+
+  public async printed(
+    executable: string,
+    { prompt, timeoutMs, maxBytes, env, signal, ...asked }: CodexPrintRequest,
+  ): Promise<CodexPrinted> {
+    if (signal?.aborted === true) {
+      return { kind: "stopped" };
+    }
+    const { printFolder, processes, shell, logger } = this.options;
+    try {
+      await mkdir(printFolder, { recursive: true });
+      const { exit, output } = await processes.run({
+        owner: ownerOf(`print-${randomUUID()}`),
+        command: executable,
+        args: printArgumentsOf(asked),
+        cwd: printFolder,
+        env: shell.agentEnvironment(env),
+        input: new TextEncoder().encode(prompt),
+        maxBytes: PRINT_OUTPUT_BYTES,
+        timeoutMs,
+        ...(signal === null ? {} : { signal }),
+      });
+      const text = exit.code === 0 ? textOf(output).trim() : "";
+      if (text !== "" && Buffer.byteLength(text) <= maxBytes) {
+        return { kind: "answered", text };
+      }
+      logger.warn("the codex print ended without an answer", {
+        code: exit.code,
+        signal: exit.signal,
+        error: exit.error,
+      });
+      return { kind: exit.signal === null ? "refused" : "stopped" };
+    } catch (error) {
+      logger.warn("the codex print could not start", { err: error });
+      return { kind: "stopped" };
+    }
   }
 
   private async answered<T>(

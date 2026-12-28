@@ -25,6 +25,7 @@ import { CodexConversationService } from "@repo/core/modules/codex/services/code
 import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
 import { CodexInstallationService } from "@repo/core/modules/codex/services/codex-installation/codex-installation.service";
 import { CodexLaunchService } from "@repo/core/modules/codex/services/codex-launch/codex-launch.service";
+import { CodexPrintService } from "@repo/core/modules/codex/services/codex-print/codex-print.service";
 import { CodexReportService } from "@repo/core/modules/codex/services/codex-report/codex-report.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -33,6 +34,7 @@ import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/sh
 
 const FILES_FOLDER = "codex-sessions";
 const HOME_FOLDER = "codex-home";
+const PRINT_FOLDER = "codex-print";
 
 @Module({
   providers: [
@@ -61,6 +63,7 @@ const HOME_FOLDER = "codex-home";
           ? new FakeCodexCliAdapter()
           : new NodeCodexCliAdapter({
               home: join(dirname(config.getSqlitePath()), HOME_FOLDER),
+              printFolder: join(dirname(config.getSqlitePath()), PRINT_FOLDER),
               processes,
               shell,
               logger: logging.child({ context: "codex" }),
@@ -91,6 +94,7 @@ const HOME_FOLDER = "codex-home";
     CodexLaunchService,
     CodexReportService,
     CodexConversationService,
+    CodexPrintService,
     CodexService,
   ],
   exports: [CodexService],

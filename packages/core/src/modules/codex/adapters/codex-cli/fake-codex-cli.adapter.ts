@@ -2,6 +2,8 @@ import type {
   CodexCliPort,
   CodexHook,
   CodexHookTrust,
+  CodexPrinted,
+  CodexPrintRequest,
   CodexSettings,
   CodexListedModel,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
@@ -29,7 +31,11 @@ export class FakeCodexCliAdapter implements CodexCliPort {
     sandboxMode: null,
     permissionProfile: null,
     writableRoots: [],
+    ownServer: false,
+    credentialStore: null,
   };
+  public answers: CodexPrinted[] = [];
+  public readonly prints: CodexPrintRequest[] = [];
 
   public listedModels(
     _executable: string,
@@ -46,6 +52,14 @@ export class FakeCodexCliAdapter implements CodexCliPort {
   public ownSettings(_executable: string): Promise<CodexSettings | null> {
     this.asked.push("settings");
     return Promise.resolve(this.settings);
+  }
+
+  public printed(
+    _executable: string,
+    request: CodexPrintRequest,
+  ): Promise<CodexPrinted> {
+    this.prints.push(request);
+    return Promise.resolve(this.answers.shift() ?? { kind: "refused" });
   }
 
   public async trustOf(

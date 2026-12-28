@@ -58,6 +58,8 @@ const OWN: CodexSettings = {
   sandboxMode: null,
   permissionProfile: null,
   writableRoots: [],
+  ownServer: false,
+  credentialStore: null,
 };
 
 const EVENTS = [

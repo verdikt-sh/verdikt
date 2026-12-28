@@ -39,6 +39,7 @@ import {
   CodexLaunchService,
   type TrustedHooks,
 } from "@repo/core/modules/codex/services/codex-launch/codex-launch.service";
+import { CodexPrintService } from "@repo/core/modules/codex/services/codex-print/codex-print.service";
 import { CodexReportService } from "@repo/core/modules/codex/services/codex-report/codex-report.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { effortUsedOf } from "@repo/sdk/start-choice";
@@ -63,6 +64,7 @@ export class CodexService implements OnApplicationBootstrap {
     private readonly speeds: CodexSpeedDomainService,
     private readonly status: CodexReportService,
     private readonly conversation: CodexConversationService,
+    private readonly print: CodexPrintService,
     private readonly clock: ClockService,
     private readonly logger: LoggingService,
   ) {}
@@ -102,7 +104,7 @@ export class CodexService implements OnApplicationBootstrap {
         command: "codex login",
         state: () => this.installation.signInState(),
       },
-      print: null,
+      print: this.print,
       cost: {
         tokens: this.tokens,
         prices: CODEX_PRICES,

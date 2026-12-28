@@ -61,8 +61,11 @@ export class ClaudeAgentService {
       },
       unattended: null,
       signIn: null,
-      print: ({ size, ...request }) =>
-        claude.print({ ...request, model: PRINT_MODELS[size] }),
+      print: {
+        answer: ({ size, ...request }) =>
+          claude.print({ ...request, model: PRINT_MODELS[size] }),
+        writesTitles: true,
+      },
       cost: {
         tokens: this.tokens,
         prices: CLAUDE_PRICES,

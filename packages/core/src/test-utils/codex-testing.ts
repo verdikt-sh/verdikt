@@ -13,6 +13,7 @@ import { CodexConversationService } from "@repo/core/modules/codex/services/code
 import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
 import { CodexInstallationService } from "@repo/core/modules/codex/services/codex-installation/codex-installation.service";
 import { CodexLaunchService } from "@repo/core/modules/codex/services/codex-launch/codex-launch.service";
+import { CodexPrintService } from "@repo/core/modules/codex/services/codex-print/codex-print.service";
 import { CodexReportService } from "@repo/core/modules/codex/services/codex-report/codex-report.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
@@ -54,18 +55,27 @@ export function codexBed(): CodexBed {
   const speeds = new CodexSpeedDomainService();
   const clock = new FakeClockAdapter();
   const conversation = new CodexConversationService(home);
+  const logger = new LoggingService(new FakeLoggerAdapter());
+  const installation = new CodexInstallationService(
+    files,
+    cli,
+    environment,
+    home,
+    speeds,
+  );
   return {
     service: new CodexService(
       files,
       new FakeCodexTokenSourceAdapter(),
       new CodexStartDomainService(),
-      new CodexInstallationService(files, cli, environment, home, speeds),
+      installation,
       new CodexLaunchService(new CodexSandboxDomainService()),
       speeds,
       new CodexReportService(),
       conversation,
+      new CodexPrintService(cli, installation, logger),
       new ClockService(clock),
-      new LoggingService(new FakeLoggerAdapter()),
+      logger,
     ),
     conversation,
     cli,

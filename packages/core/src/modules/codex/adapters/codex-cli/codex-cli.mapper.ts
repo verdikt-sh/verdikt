@@ -13,6 +13,8 @@ import {
 
 const LISTED = "list";
 
+const OPENAI = "openai";
+
 const FROM_THE_COMMAND_LINE = "sessionFlags";
 
 function parsed(text: string): unknown {
@@ -78,6 +80,11 @@ export function settingsIn(line: string): CodexSettings | null {
     sandboxMode: config.sandbox_mode,
     permissionProfile: config.default_permissions,
     writableRoots: config.sandbox_workspace_write?.writable_roots ?? [],
+    ownServer:
+      (config.model_provider ?? OPENAI) !== OPENAI ||
+      config.openai_base_url !== null ||
+      config.chatgpt_base_url !== null,
+    credentialStore: config.cli_auth_credentials_store,
   };
 }
 
