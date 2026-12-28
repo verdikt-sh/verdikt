@@ -364,3 +364,41 @@ describe("a notification's link", () => {
     expect(router.state.location.search).toMatchObject({ doc: PLAN });
   });
 });
+
+describe("a place the command shows", () => {
+  const PLACE = {
+    kind: "place",
+    taskId: MINE,
+    path: null,
+    orgId: null,
+    memberTask: false,
+  };
+
+  it("opens the task", async () => {
+    const { router } = openApp();
+    await screen.findByText("The app");
+
+    receive(PLACE);
+
+    expect(await screen.findByText("My task")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/tasks/${MINE}`);
+    expect(router.state.location.search).toEqual({});
+  });
+
+  it("opens a document of a member's task", async () => {
+    const { router } = openApp();
+    await screen.findByText("The app");
+
+    receive({
+      ...PLACE,
+      taskId: ALANS,
+      path: PLAN,
+      orgId: NORTHWIND_ID,
+      memberTask: true,
+    });
+
+    expect(await screen.findByText("A member's task")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/board/tasks/${ALANS}`);
+    expect(router.state.location.search).toMatchObject({ doc: PLAN });
+  });
+});

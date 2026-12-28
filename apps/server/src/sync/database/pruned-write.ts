@@ -50,7 +50,10 @@ export function upsertPruned(
         fields: { ...upsert.fields, ...pruned, anchor_json: PRUNED_ANCHOR },
       };
     case "comment":
-      return { ...upsert, fields: { ...upsert.fields, ...pruned, body: "" } };
+      return {
+        ...upsert,
+        fields: { ...upsert.fields, ...pruned, body: "", written_with: null },
+      };
     default:
       throw new TypeError("No pruned write for an unknown table", {
         cause: upsert satisfies never,

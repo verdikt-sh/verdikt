@@ -16,18 +16,31 @@ const AUTHORS = {
 type ReportSectionProps = {
   section: RenderedSection;
   heading: string;
+  writtenBy: string | null;
   disabled: boolean;
   onText: (text: string) => void;
 };
 
+function inSentence(asker: string): string {
+  return asker.replace(/^A /u, "a ");
+}
+
 export function ReportSection({
   section: { text, author, note },
   heading,
+  writtenBy,
   disabled,
   onText,
 }: ReportSectionProps) {
-  const { label, badge } = AUTHORS[author];
   const mine = author === "user";
+  const isYours = mine && writtenBy === null;
+  const { label, badge } =
+    mine && writtenBy !== null
+      ? {
+          label: `written by ${inSentence(writtenBy)}`,
+          badge: AUTHORS.claude.badge,
+        }
+      : AUTHORS[author];
   return (
     <section aria-label={heading} className="flex flex-col gap-2 p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -37,7 +50,7 @@ export function ReportSection({
       <div
         className={cn(
           "flex flex-col gap-1.5 border-l-2 pl-3",
-          mine ? "border-success" : "border-brand",
+          isYours ? "border-success" : "border-brand",
         )}
       >
         {note !== null && <p className="font-mono text-detail-muted">{note}</p>}

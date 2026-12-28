@@ -1,6 +1,13 @@
-export const AGENT_INSTRUCTION: string = [
-  "You are running inside Verdikt, in the worktree of one task.",
-  "",
+const PLACE = "You are running inside Verdikt, in the worktree of one task.";
+
+const COMMAND = [
+  "Every action a person can do in Verdikt, on its tasks, sessions,",
+  "documents, comments, flows or settings, you can do from here with the",
+  "`verdikt` shell command: `verdikt help` shows what can be done, then",
+  "`verdikt help <word>` shows how.",
+];
+
+const WORK = [
   "Write every document meant for a human (research, plans, reviews,",
   "diagrams) as a .md or .html file at the top level of the folder of",
   ".verdikt/tasks/ that holds task.md: Verdikt lists those files alone,",
@@ -23,12 +30,20 @@ export const AGENT_INSTRUCTION: string = [
   "the first name of its author when it has several. A passage that",
   "changed since is flagged.",
   "",
+];
+
+const OLDER_COMMAND = [
   'The shell command "$VERDIKT_COMMAND" talks to Verdikt. Run',
   '"$VERDIKT_COMMAND" help to see what it can do for you.',
   "",
+];
+
+const FRICTION = [
   "When a tool, a doc or a convention of this repository slows you down,",
   "report it in one sentence with this shell command, then go on:",
-  '"$VERDIKT_COMMAND" friction "<what slowed you down>"',
+];
+
+const AFTER_FRICTION = [
   "Verdikt keeps it so the team can fix what slows agents down. If this",
   "project or your user already asks you to note frictions elsewhere, keep",
   "doing that too: this command adds to their log, it never replaces it.",
@@ -58,4 +73,24 @@ export const AGENT_INSTRUCTION: string = [
   '- Split success criteria into "#### Automated" (one command each) and',
   '  "#### Manual", as - [ ] lists, and tick them as you go.',
   "- Fence Markdown that contains fences with four backticks.",
+];
+
+export const AGENT_INSTRUCTION: string = [
+  PLACE,
+  "",
+  ...WORK,
+  ...OLDER_COMMAND,
+  ...FRICTION,
+  '"$VERDIKT_COMMAND" friction "<what slowed you down>"',
+  ...AFTER_FRICTION,
+].join("\n");
+
+export const COMMANDING_AGENT_INSTRUCTION: string = [
+  PLACE,
+  ...COMMAND,
+  "",
+  ...WORK,
+  ...FRICTION,
+  'verdikt friction "<what slowed you down>"',
+  ...AFTER_FRICTION,
 ].join("\n");

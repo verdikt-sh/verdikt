@@ -36,6 +36,7 @@ export function toStepsOfRun(
   return {
     startedAt: read.startedAt,
     source: read.source === null ? null : { ...read.source },
+    inputs: read.inputs.map(({ name, value }) => ({ name, value })),
     steps: read.steps.map((step) => ({
       id: step.id,
       kind: step.kind,

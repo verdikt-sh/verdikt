@@ -60,7 +60,7 @@ const THREADS_PER_BATCH = 100;
 const EMPTIED: Record<PrunedTable, RawBuilder<unknown>> = {
   document: sql``,
   comment_thread: sql`, anchor_json = ${PRUNED_ANCHOR}`,
-  comment: sql`, body = ''`,
+  comment: sql`, body = '', written_with = null`,
 };
 
 function textArray(ids: readonly string[]): RawBuilder<unknown> {

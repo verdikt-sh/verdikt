@@ -9,7 +9,12 @@ import { createServerPeerHandleRequestFn } from "@orpc/server/standard-peer";
 import { type EncodedMessage, ServerPeer } from "@orpc/standard-server-peer";
 import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import { EXCEPTION_TO_STATUS_MAP } from "@repo/core/libs/exceptions/exception.codes";
-import type { HostContext, HostRouter } from "@repo/host/rpc/host.router";
+import { AT_THE_WINDOW } from "@repo/host/command/actor";
+import type {
+  HostContext,
+  HostRouter,
+  HostServices,
+} from "@repo/host/rpc/host.router";
 import {
   isExceptionCode,
   isStream,
@@ -157,6 +162,21 @@ async function exposeExceptionCode(options: {
   return isStream(output) ? streamRethrowing(output, rethrowWithCode) : output;
 }
 
+const TYPED_ONLY: ReadonlySet<string> = new Set(["repo.addFolder"]);
+
+async function refuseTypedOnly({
+  path,
+  next,
+}: {
+  path: readonly string[];
+  next: () => Promise<unknown>;
+}): Promise<unknown> {
+  if (TYPED_ONLY.has(path.join("."))) {
+    throw new ORPCError("FORBIDDEN");
+  }
+  return next();
+}
+
 export class HostRpcServer {
   private readonly handler: StandardRPCHandler<HostContext>;
   private terminalPorts: TerminalPortListener | null = null;
@@ -197,7 +217,7 @@ export class HostRpcServer {
             : result;
         },
       ],
-      clientInterceptors: [exposeExceptionCode],
+      clientInterceptors: [refuseTypedOnly, exposeExceptionCode],
     });
   }
 
@@ -205,12 +225,12 @@ export class HostRpcServer {
     this.terminalPorts = listener;
   }
 
-  public connect(port: ServerPort, context: HostContext): void {
+  public connect(port: ServerPort, services: HostServices): void {
     const peer = new ServerPeer((message) => {
       postMessagePortMessage(port, message);
     });
     const handleRequest = createServerPeerHandleRequestFn(this.handler, {
-      context,
+      context: { ...services, actor: AT_THE_WINDOW },
     });
     onRawMessage(port, (data, ports) => {
       if (isTerminalPortFrame(data)) {

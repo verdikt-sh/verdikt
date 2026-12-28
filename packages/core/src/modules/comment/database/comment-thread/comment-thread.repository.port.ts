@@ -8,6 +8,7 @@ export interface StrayComment {
   owner: string;
   threadId: string;
   body: string;
+  writtenWith: string | null;
   editedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -53,7 +54,7 @@ export interface CommentThreadRepositoryPort extends RepositoryPort<CommentThrea
     taskId: string,
     path: string,
   ): Promise<CommentThreadAggregate[]>;
-  findByTask(taskId: string): Promise<CommentThreadAggregate[]>;
+  findByTasks(taskIds: readonly string[]): Promise<CommentThreadAggregate[]>;
   applyRemote(pulled: PulledCommentThreads): Promise<void>;
   forgetMemberTasks(taskIds: readonly string[]): Promise<void>;
   followTasks(tasks: readonly TaskWriter[]): Promise<void>;

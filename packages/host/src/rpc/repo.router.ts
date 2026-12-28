@@ -6,6 +6,8 @@ import {
   toChooseStartBranchCommand,
   toListBranchesQuery,
   toAddRepoCommand,
+  toAddRepoFolderCommand,
+  toRepo,
   toDisconnectRepoCommand,
   toRepoDone,
   toListReposQuery,
@@ -21,6 +23,9 @@ export const repoRouter = {
   ),
   add: os.repo.add.handler(async ({ context }) =>
     toAddedRepo(await context.commandBus.execute(toAddRepoCommand())),
+  ),
+  addFolder: os.repo.addFolder.handler(async ({ context, input }) =>
+    toRepo(await context.commandBus.execute(toAddRepoFolderCommand(input))),
   ),
   disconnect: os.repo.disconnect.handler(async ({ context, input }) =>
     toRepoDone(

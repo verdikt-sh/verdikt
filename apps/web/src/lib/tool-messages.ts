@@ -64,6 +64,7 @@ export const TOOL_EXCEPTION_MESSAGES = {
     detail: "Open it from the page of the tool.",
   },
   "TOOL.CALL_NOT_FOUND": { text: "This run of the tool is no longer kept." },
+  "TOOL.TRUST_NEEDS_PERSON": { text: "Only you can trust a tool." },
 } as const satisfies Partial<Record<ExceptionCode, Message>>;
 
 export const TOOL_MESSAGES = {

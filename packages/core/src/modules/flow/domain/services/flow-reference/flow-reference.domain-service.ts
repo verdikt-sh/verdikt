@@ -3,7 +3,6 @@ import type {
   FlowInput,
   InputValue,
   ItemValue,
-  FlowSnapshot,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { VariantValues } from "@repo/core/modules/flow/domain/flow/variant.types";
@@ -17,6 +16,9 @@ import type {
   ReferenceValues,
   StepArgument,
   SecretSources,
+  ArgumentSource,
+  InputSource,
+  ShownInput,
   ListValues,
   OutputData,
   Substituted,
@@ -187,11 +189,19 @@ export class FlowReferenceDomainService {
         : this.isSecretOutput(one, snapshot.steps);
   }
 
-  public shownArgument({
-    argument,
-    argumentSecret,
-  }: Pick<FlowSnapshot, "argument" | "argumentSecret">): string {
+  public shownArgument({ argument, argumentSecret }: ArgumentSource): string {
     return argumentSecret ? MASK : argument;
+  }
+
+  public shownInputs(snapshot: InputSource): ShownInput[] {
+    const given =
+      snapshot.inputs.length === 0
+        ? [{ name: "arguments", value: this.shownArgument(snapshot) }]
+        : snapshot.inputs.map(({ name, value, secret }) => ({
+            name,
+            value: secret && value !== "" ? MASK : value,
+          }));
+    return given.filter(({ value }) => value !== "");
   }
 
   public argumentOf(

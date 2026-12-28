@@ -1,4 +1,5 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
+import { writtenWithOf } from "@repo/core/libs/text/written-with";
 import {
   readVisibility,
   type Visibility,
@@ -12,6 +13,7 @@ export interface CommentAuthorship {
 export interface CommentProps extends CommentAuthorship {
   visibility: string;
   body: string;
+  writtenWith: string | null;
   editedAt: Date | null;
   deletedAt: Date | null;
 }
@@ -19,7 +21,14 @@ export interface CommentProps extends CommentAuthorship {
 export interface WriteCommentInput {
   id: string;
   body: string;
+  writtenWith: string | null;
   author: CommentAuthorship;
+  at: Date;
+}
+
+export interface RewriteInput {
+  body: string;
+  writtenWith: string | null;
   at: Date;
 }
 
@@ -32,6 +41,7 @@ export class CommentEntity extends Entity<CommentProps> {
         owner: input.author.owner,
         visibility: "organization",
         body: input.body,
+        writtenWith: writtenWithOf(input.writtenWith),
         editedAt: null,
         deletedAt: null,
       },
@@ -60,6 +70,10 @@ export class CommentEntity extends Entity<CommentProps> {
     return this.props.body;
   }
 
+  public get writtenWith(): string | null {
+    return this.props.writtenWith;
+  }
+
   public get editedAt(): Date | null {
     return this.props.editedAt;
   }
@@ -72,7 +86,10 @@ export class CommentEntity extends Entity<CommentProps> {
     return this.props.deletedAt !== null;
   }
 
-  public edit(body: string, at: Date): void {
+  public edit({ body, writtenWith, at }: RewriteInput): void {
+    if (body !== this.props.body) {
+      this.props.writtenWith = writtenWithOf(writtenWith);
+    }
     this.props.body = body;
     this.props.editedAt = at;
     this.touch(at);
@@ -80,6 +97,7 @@ export class CommentEntity extends Entity<CommentProps> {
 
   public delete(at: Date): void {
     this.props.body = "";
+    this.props.writtenWith = null;
     this.props.deletedAt = at;
     this.touch(at);
   }

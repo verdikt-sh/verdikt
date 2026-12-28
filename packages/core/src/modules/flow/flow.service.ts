@@ -102,6 +102,7 @@ import type {
   OutputRefresher,
   PlayedStep,
   RunningStep,
+  RunStanding,
   RunStepInput,
   SessionPlayView,
   StepPlayPlace,
@@ -117,7 +118,7 @@ import { FlowSessionStartService } from "@repo/core/modules/flow/services/flow-s
 import {
   FlowStartCheckService,
   type McpSignInStart,
-  type StartCheck,
+  type PreparedStart,
   type TaskStartInput,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type {
@@ -278,6 +279,7 @@ export type { ScriptStepEndInput } from "@repo/core/modules/flow/services/flow-s
 export type { ShownTool } from "@repo/core/modules/tool/tool.service";
 export type {
   McpSignInStart,
+  PreparedStart,
   StartCheck,
   StartQuestion,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
@@ -445,7 +447,7 @@ export class FlowService implements OnApplicationBootstrap {
     return this.launches.expand(input);
   }
 
-  public async prepare(input: ExpandInput): Promise<StartCheck> {
+  public async prepare(input: ExpandInput): Promise<PreparedStart> {
     const launch = await this.expand(input);
     return launch === null
       ? this.startCheck.prepareTask(await this.byHand(input))
@@ -668,6 +670,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public trailOf(input: RunStepInput): Promise<string[]> {
     return this.reads.trailOf(input);
+  }
+
+  public standingOf(runId: string): Promise<RunStanding | null> {
+    return this.reads.standingOf(runId);
   }
 
   public waitsOnFailedStep(runId: string): Promise<boolean> {

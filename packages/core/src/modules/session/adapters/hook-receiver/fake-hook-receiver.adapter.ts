@@ -137,6 +137,21 @@ export class FakeHookReceiverAdapter implements HookReceiverPort {
     return onAnswer(text);
   }
 
+  public async deliverCommand(
+    { token, text }: FakeOutputArrival,
+    signal: AbortSignal = new AbortController().signal,
+  ): Promise<string[] | "unknown token"> {
+    const run = this.numbers.has(token)
+      ? (this.handlers?.commandOf(token) ?? null)
+      : (this.channels.get(token)?.onCommand ?? null);
+    if (run === null || this.handlers === null) {
+      return "unknown token";
+    }
+    const lines: string[] = [];
+    await run({ text, signal, write: (line) => lines.push(line) });
+    return lines;
+  }
+
   public async deliverSessionOutput({
     token,
     text,

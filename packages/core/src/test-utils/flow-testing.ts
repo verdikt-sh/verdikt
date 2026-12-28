@@ -329,17 +329,28 @@ export function addFlowSession(
   bed: Pick<FlowBed, "commands">,
   {
     from = "base",
+    inputs = null,
     withoutTools = [],
     askToolsOf = [],
     ...props
-  }: Omit<AddSessionProps, "from" | "withoutTools" | "askToolsOf"> & {
+  }: Omit<
+    AddSessionProps,
+    "from" | "inputs" | "withoutTools" | "askToolsOf"
+  > & {
     from?: AddSessionProps["from"];
+    inputs?: AddSessionProps["inputs"];
     withoutTools?: AddSessionProps["withoutTools"];
     askToolsOf?: AddSessionProps["askToolsOf"];
   },
 ): Promise<FlowStart> {
   return bed.commands.execute(
-    new AddSessionCommand({ from, withoutTools, askToolsOf, ...props }),
+    new AddSessionCommand({
+      from,
+      inputs,
+      withoutTools,
+      askToolsOf,
+      ...props,
+    }),
   );
 }
 

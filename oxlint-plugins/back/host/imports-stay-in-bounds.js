@@ -24,7 +24,7 @@ export const importsStayInBounds = {
     type: "problem",
     docs: {
       description:
-        "Keep packages/host/src imports inside the host's boundaries: no Electron, no Nest enhancers, never DatabaseService, core messages and exceptions only in the rpc layer, and no I/O in the rpc layer. Which files of a core module the host may import is verdikt-core/imports-only-public-api's job.",
+        "Keep packages/host/src imports inside the host's boundaries: no Electron, no Nest enhancers, never DatabaseService, core messages only in the rpc layer, core exceptions only there and in command/, and no I/O in the rpc layer. Which files of a core module the host may import is verdikt-core/imports-only-public-api's job.",
     },
     schema: [],
     messages: {
@@ -35,7 +35,7 @@ export const importsStayInBounds = {
       databaseService:
         "`DatabaseService` holds the whole database and stays in core's `database` module (ADR-0017). The host asks for a connection through a token: declare it in `src/host.module.ts`, provide it with `CoreDatabaseModule.provideTables(<TOKEN>)`, and get it with `app.get(<TOKEN>)`.",
       coreLibrary:
-        "The host takes nothing from `@repo/core/libs/` but the exceptions, and only in `rpc/`, which sends their code to the UI. `{{source}}` is core internals: reach what it does through a core module's service.",
+        "The host takes nothing from `@repo/core/libs/` but the exceptions, and only in `rpc/` and `command/`, which tell their code to whoever called. `{{source}}` is core internals: reach what it does through a core module's service.",
       messageOutsideRpc:
         "Only `rpc/` sends messages on the bus and maps their results, so a core `*.query`, `*.command` or `*.response.dto` such as `{{source}}` is imported there and nowhere else in the host.",
       messageOutOfSlot:
@@ -50,6 +50,7 @@ export const importsStayInBounds = {
     const spec = isSpecFile(place.fileName);
     const inRpcFolder = place.folders[0] === "rpc";
     const inRpc = inRpcFolder && !spec;
+    const tellsExceptions = inRpcFolder || place.folders[0] === "command";
 
     const check = (node, source, specifiers) => {
       if (electron.test(source)) {
@@ -67,7 +68,7 @@ export const importsStayInBounds = {
         return;
       }
       if (coreLibrary.test(source)) {
-        if (!(inRpcFolder && coreExceptions.test(source)))
+        if (!(tellsExceptions && coreExceptions.test(source)))
           context.report({ node, messageId: "coreLibrary", data: { source } });
         return;
       }

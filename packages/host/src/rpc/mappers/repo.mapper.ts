@@ -1,3 +1,4 @@
+import { AddRepoFolderCommand } from "@repo/core/modules/repo/commands/add-repo-folder/add-repo-folder.command";
 import { AddRepoCommand } from "@repo/core/modules/repo/commands/add-repo/add-repo.command";
 import type { AddRepoResponseDto } from "@repo/core/modules/repo/commands/add-repo/add-repo.response.dto";
 import { ChooseStartBranchCommand } from "@repo/core/modules/repo/commands/choose-start-branch/choose-start-branch.command";
@@ -6,8 +7,9 @@ import { ListBranchesQuery } from "@repo/core/modules/repo/queries/list-branches
 import type { ListBranchesResponseDto } from "@repo/core/modules/repo/queries/list-branches/list-branches.response.dto";
 import { ListReposQuery } from "@repo/core/modules/repo/queries/list-repos/list-repos.query";
 import type { ListReposResponseDto } from "@repo/core/modules/repo/queries/list-repos/list-repos.response.dto";
-import type { AddedRepo, RepoList } from "@repo/sdk";
+import type { AddedRepo, Repo, RepoList } from "@repo/sdk";
 import type {
+  AddRepoFolderInput,
   BranchList,
   ChooseStartBranchInput,
   DisconnectRepoInput,
@@ -38,8 +40,27 @@ export function toAddRepoCommand(): AddRepoCommand {
   return new AddRepoCommand();
 }
 
+export function toAddRepoFolderCommand(
+  input: AddRepoFolderInput,
+): AddRepoFolderCommand {
+  return new AddRepoFolderCommand({ path: input.path });
+}
+
 export function toAddedRepo(repo: AddRepoResponseDto | null): AddedRepo {
   if (repo === null) return null;
+  return {
+    id: repo.id,
+    name: repo.name,
+    firstName: repo.firstName,
+    root: repo.root,
+    startBranch: repo.startBranch && {
+      ref: repo.startBranch.ref,
+      name: repo.startBranch.name,
+    },
+  };
+}
+
+export function toRepo(repo: AddRepoResponseDto): Repo {
   return {
     id: repo.id,
     name: repo.name,

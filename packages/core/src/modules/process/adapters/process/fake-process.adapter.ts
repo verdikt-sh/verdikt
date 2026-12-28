@@ -281,6 +281,10 @@ export class FakeProcessAdapter implements ProcessPort {
     return this.details.get(pid) ?? { command: null, cwd: null, marker: null };
   }
 
+  public peerOf(): Promise<number | null> {
+    return Promise.resolve(null);
+  }
+
   public isDirectory(path: string): Promise<boolean> {
     return Promise.resolve(!this.notDirectories.has(path));
   }

@@ -543,6 +543,34 @@ describe("the changes an app pulls after a number", () => {
     },
   );
 
+  it("gives back the AI that wrote a comment, cut and cleaned, and keeps it for the same words only", async () => {
+    const [taskId, threadId] = [randomUUIDv7(), randomUUIDv7()];
+    const comment = commentSave(randomUUIDv7(), threadId);
+    const before = await sync.reached();
+    const pushed = async (
+      change: Record<string, unknown>,
+    ): Promise<Record<string, unknown> | undefined> => {
+      await push(owner, [{ ...comment, args: { ...comment.args, ...change } }]);
+      const { changes } = await owner.sync.pull({ after: before });
+      return changes.find(({ table }) => table === "comment")?.row;
+    };
+    await push(owner, [taskSave(taskId), commentThreadSave(threadId, taskId)]);
+
+    expect(await pushed({})).not.toHaveProperty("writtenWith");
+    expect(
+      await pushed({ writtenWith: `Cla\u001Bude${"x".repeat(100)}` }),
+    ).toMatchObject({ writtenWith: `Claude${"x".repeat(34)}` });
+    expect(await pushed({ writtenWith: "Claude" })).toMatchObject({
+      writtenWith: "Claude",
+    });
+    expect(await pushed({ editedAt: null })).toMatchObject({
+      writtenWith: "Claude",
+    });
+    expect(await pushed({ body: "Rewritten" })).not.toHaveProperty(
+      "writtenWith",
+    );
+  });
+
   it("never gives a number beyond what was reached when the page began, while a push commits", async () => {
     const taskId = randomUUIDv7();
     const threadId = randomUUIDv7();

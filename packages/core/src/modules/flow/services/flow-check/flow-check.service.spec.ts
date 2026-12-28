@@ -55,6 +55,7 @@ describe("FlowCheckService", () => {
 
   it("passes a flow the session may launch, named with or without its slash", async () => {
     await expect(check("build")).resolves.toEqual({
+      checked: true,
       passed: true,
       text: "/build passes the check: it can be launched.",
     });
@@ -70,6 +71,7 @@ describe("FlowCheckService", () => {
     ]);
 
     await expect(check("build")).resolves.toEqual({
+      checked: true,
       passed: false,
       text: [
         "/build cannot be launched: Unknown key `stpes`. Did you mean `steps`?",
@@ -115,6 +117,7 @@ describe("FlowCheckService", () => {
     const inNone = await check("read", { taskId: personalTask });
 
     expect(inOne).toEqual({
+      checked: true,
       passed: true,
       text: [
         "/read passes the check, but is not ready in every repo:",
@@ -142,6 +145,7 @@ describe("FlowCheckService", () => {
 
   it("says a flow is not written yet", async () => {
     await expect(check("ship")).resolves.toEqual({
+      checked: false,
       passed: false,
       text: "There is no flow /ship next to .verdikt/flows/build.yaml.",
     });
@@ -177,6 +181,7 @@ describe("FlowCheckService", () => {
     await expect(
       check("build", { sessionId: "another-session" }),
     ).resolves.toEqual({
+      checked: false,
       passed: false,
       text: NOT_WRITING_A_FLOW,
     });

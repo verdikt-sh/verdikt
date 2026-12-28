@@ -69,6 +69,8 @@ const statusProbe: {
 const LINK_TEXT = "open-the-link";
 const BRACKETED_COMMAND = "bracketed";
 const BRACKETED_PASTE_ON = "\u001B[?2004h";
+const PASTE_OPENS = "\u001B[200~";
+const PASTE_CLOSES = "\u001B[201~";
 const MOUSE_COMMAND = "mouse-reports";
 const MOUSE_CLICKS_ON = "\u001B[?1000h\u001B[?1006h";
 const MOUSE_REPORTS_ON = `\u001B[?1049h${MOUSE_CLICKS_ON}`;
@@ -753,7 +755,10 @@ function typedLine(line: string): void {
   if (statusProbeInput(line) || clipboardCommand(line)) {
     return;
   }
-  const typed = line.trimEnd();
+  const typed = line
+    .replaceAll(PASTE_OPENS, "")
+    .replaceAll(PASTE_CLOSES, "")
+    .trimEnd();
   const lines = LINES_COMMAND.exec(typed);
   const flooding = FLOOD_COMMAND.exec(typed);
   const floodingWhen = FLOOD_WHEN_COMMAND.exec(typed);

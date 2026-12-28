@@ -61,7 +61,7 @@ export class ToolCommandDomainService {
   }
 
   public givenOf(
-    inputs: readonly ToolInput[],
+    inputs: readonly Pick<ToolInput, "name" | "type">[],
     words: readonly string[],
   ): ReadToolWords {
     if (inputs.length === 0) {

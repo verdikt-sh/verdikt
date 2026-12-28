@@ -8,6 +8,13 @@ import {
   toGetAgentInstructionQuery,
   toGetSessionAdditionsQuery,
   toGetSessionScreenQuery,
+  toAwaitSessionStartQuery,
+  toInterruptSessionCommand,
+  toMarkSessionReadCommand,
+  toPressInSessionCommand,
+  toSendToSessionCommand,
+  toSessionStartOutcome,
+  toStartSessionCommand,
   toMarkSessionUnreadCommand,
   toRenameSessionCommand,
   toRestoreSessionCommand,
@@ -46,6 +53,36 @@ export const sessionRouter = {
   markUnread: os.session.markUnread.handler(async ({ context, input }) =>
     toSessionDone(
       await context.commandBus.execute(toMarkSessionUnreadCommand(input)),
+    ),
+  ),
+  markRead: os.session.markRead.handler(async ({ context, input }) =>
+    toSessionDone(
+      await context.commandBus.execute(toMarkSessionReadCommand(input)),
+    ),
+  ),
+  send: os.session.send.handler(async ({ context, input }) =>
+    toSessionDone(
+      await context.commandBus.execute(toSendToSessionCommand(input)),
+    ),
+  ),
+  interrupt: os.session.interrupt.handler(async ({ context, input }) =>
+    toSessionDone(
+      await context.commandBus.execute(toInterruptSessionCommand(input)),
+    ),
+  ),
+  press: os.session.press.handler(async ({ context, input }) =>
+    toSessionDone(
+      await context.commandBus.execute(toPressInSessionCommand(input)),
+    ),
+  ),
+  start: os.session.start.handler(async ({ context, input }) =>
+    toSessionDone(
+      await context.commandBus.execute(toStartSessionCommand(input)),
+    ),
+  ),
+  startSettled: os.session.startSettled.handler(async ({ context, input }) =>
+    toSessionStartOutcome(
+      await context.queryBus.execute(toAwaitSessionStartQuery(input)),
     ),
   ),
   archive: os.session.archive.handler(async ({ context, input }) =>

@@ -5,8 +5,8 @@ import {
   offeredFlowLevelSchema,
   shownFlowTrustsSchema,
   startFlowTrustSchema,
+  startQuestionSchema,
 } from "./flow-local.js";
-import { startQuestionSchema } from "./flow.contract.js";
 import { PROMPT_MAX_LENGTH } from "./task-title.js";
 import { shownToolSchema, startToolSchema } from "./tool.contract.js";
 

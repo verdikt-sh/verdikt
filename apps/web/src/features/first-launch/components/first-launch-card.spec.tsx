@@ -90,7 +90,11 @@ it("names the version and the path found, and opens Verdikt with ⌘↵ shown", 
   await renderCard(
     {
       status: "found",
-      installation: { path: "/opt/homebrew/bin/claude", version: "2.4.1" },
+      installation: {
+        agent: "Claude",
+        path: "/opt/homebrew/bin/claude",
+        version: "2.4.1",
+      },
     },
     { onEnter },
   );
@@ -109,7 +113,11 @@ it("names the version and the path found, and opens Verdikt with ⌘↵ shown", 
 it("names Open Verdikt and its keys in a tooltip, with the keys in the button's colour", async () => {
   await renderCard({
     status: "found",
-    installation: { path: "/opt/homebrew/bin/claude", version: "2.4.1" },
+    installation: {
+      agent: "Claude",
+      path: "/opt/homebrew/bin/claude",
+      version: "2.4.1",
+    },
   });
   const open = screen.getByRole("link", { name: /Open Verdikt/ });
 
@@ -129,7 +137,11 @@ it("names Open Verdikt and its keys in a tooltip, with the keys in the button's 
 it("says Claude Code alone when it gave no version", async () => {
   await renderCard({
     status: "found",
-    installation: { path: "/opt/homebrew/bin/claude", version: null },
+    installation: {
+      agent: "Claude",
+      path: "/opt/homebrew/bin/claude",
+      version: null,
+    },
   });
 
   expect(screen.getByRole("status")).toHaveTextContent(/^Claude Code$/);

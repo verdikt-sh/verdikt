@@ -198,7 +198,11 @@ async function renderMenu(server: unknown) {
     detected: true,
   });
   queryClient.setQueryData(claudeCodeQuery().queryKey, {
-    installation: { path: "/usr/local/bin/claude", version: "2.1.0" },
+    installation: {
+      agent: "Claude",
+      path: "/usr/local/bin/claude",
+      version: "2.1.0",
+    },
   });
   const rootRoute = createRootRoute({
     component: () => (

@@ -41,6 +41,7 @@ export class StepChannelService {
     };
     let isOver = false;
     const { env, close } = await this.sessions.commandChannel({
+      step: { taskId: step.taskId, runId: step.runId, seq: step.seq },
       declared: step.declared,
       onAnswer: null,
       onTool: this.toolCallers.ofScript(script, {

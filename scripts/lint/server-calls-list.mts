@@ -59,5 +59,7 @@ export const SERVER_CALLS: ServerCalls = {
       "the socket the server pokes the sync through",
     [`${MODULES}/session/adapters/hook-receiver/node-http-hook-receiver.adapter.ts`]:
       "receives on this machine what the agents report",
+    "packages/host/src/transport/command-socket.ts":
+      "serves the verdikt command of this machine's user through a socket file",
   },
 };

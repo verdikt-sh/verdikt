@@ -373,7 +373,7 @@ describe("the code of the runs of a task, on this device's git and disk", () => 
       expect.arrayContaining([
         ["src/build.ts", "modified", true],
         ["loose.ts", "added", false],
-        ["src/été à la mer/notes finales.txt", "deleted", true],
+        ["src/été à la mer/notes finales.txt", "deleted", null],
       ]),
     );
     expect(code.files.map(({ path }) => path)).not.toContain("src/plan.ts");
@@ -387,6 +387,23 @@ describe("the code of the runs of a task, on this device's git and disk", () => 
     await expect(
       fileOf(await read("r2", "r1"), "loose.ts"),
     ).resolves.toMatchObject({ after: "typed since\n" });
+  });
+
+  it("says a deletion is committed only when the run made it", async () => {
+    await firstRunThenSecond();
+    git(root, "rm", "--quiet", "--cached", "app.ts");
+    git(root, "commit", "--quiet", "-m", "app.ts goes");
+    await rm(join(root, "app.ts"));
+
+    const code = await read("r2", "r1");
+
+    expect(code.files).toContainEqual(
+      expect.objectContaining({
+        path: "app.ts",
+        change: "deleted",
+        committed: true,
+      }),
+    );
   });
 
   it("reads the worktree, not the older checkpoint, of a run gone back to", async () => {

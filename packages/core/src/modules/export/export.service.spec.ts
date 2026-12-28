@@ -159,6 +159,7 @@ describe("ExportService", () => {
       taskId: ARCHIVED_ID,
       path: `${folder}/plan.md`,
       commentIds: [id(21)],
+      writtenWith: "Codex",
     });
     await bed.module.get(TaskService).archive(ARCHIVED_ID, { documents: 2 });
     bed.disk.dropFolder(bed.worktreeOf("add-dark-mode"));
@@ -188,7 +189,17 @@ describe("ExportService", () => {
             { file: "plan.md", size: 12, sha256: hashOf("# Dark plan\n") },
             { file: "task.md" },
           ],
-          threads: [{ file: "plan.md", comments: [{ body: "Why now?" }] }],
+          threads: [
+            {
+              file: "plan.md",
+              comments: [
+                {
+                  author: expect.stringMatching(/^\S.* via Codex$/u),
+                  body: "Why now?",
+                },
+              ],
+            },
+          ],
         },
       ],
     });

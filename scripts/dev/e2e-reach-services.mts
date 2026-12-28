@@ -236,6 +236,17 @@ export const SERVICES: readonly Reach[] = [
     ],
   },
   {
+    area: "command line",
+    paths: [
+      ...core("command-install"),
+      ...core("command-question"),
+      "packages/cli/",
+      "packages/host/src/command/",
+    ],
+    words: ["command-question", "running-command", "command-install"],
+    specs: ["command-agent", "command-install", "command-person"],
+  },
+  {
     area: "tools",
     paths: [
       ...core("tool"),

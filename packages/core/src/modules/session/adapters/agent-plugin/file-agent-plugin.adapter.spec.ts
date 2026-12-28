@@ -97,7 +97,11 @@ describe("FileAgentPluginAdapter", () => {
   });
 
   it("keeps its folder private and its command executable", async () => {
-    await new FileAgentPluginAdapter({ folder, executable }).ensure();
+    await new FileAgentPluginAdapter({
+      folder,
+      executable,
+      client: null,
+    }).ensure();
 
     expect((await stat(folder)).mode & 0o777).toBe(0o700);
     expect((await stat(join(folder, AGENT_COMMAND_PATH))).mode & 0o777).toBe(
@@ -110,12 +114,46 @@ describe("FileAgentPluginAdapter", () => {
 
   it("tries again on the next ensure after a write failed", async () => {
     await writeFile(folder, "a file where the folder goes");
-    const plugin = new FileAgentPluginAdapter({ folder, executable });
+    const plugin = new FileAgentPluginAdapter({
+      folder,
+      executable,
+      client: null,
+    });
 
     await expect(plugin.ensure()).rejects.toThrow(/EEXIST|ENOTDIR/u);
     await rm(folder);
 
     await expect(plugin.ensure()).resolves.toMatchObject({ folder });
+  });
+
+  it("puts verdikt in the folder Claude Code adds to the PATH, run by the app's executable with the client of the app", async () => {
+    const client = join(root, "it's the client.cjs");
+    await writeFile(client, "console.log(process.argv.slice(2).join('|'));\n");
+
+    const written = await new FileAgentPluginAdapter({
+      folder,
+      executable,
+      client,
+    }).ensure();
+
+    expect(written?.commandFolder).toBe(join(folder, "bin"));
+    await expect(
+      run("verdikt", {
+        args: ["task", "list"],
+        env: { PATH: `${written?.commandFolder ?? ""}:/usr/bin:/bin` },
+      }),
+    ).resolves.toEqual({ code: 0, stdout: "task|list\n", stderr: "" });
+  });
+
+  it("writes no verdikt while the client of the app is unknown", async () => {
+    const written = await new FileAgentPluginAdapter({
+      folder,
+      executable,
+      client: null,
+    }).ensure();
+
+    expect(written?.commandFolder).toBeNull();
+    await expect(stat(join(folder, "bin"))).rejects.toThrow("ENOENT");
   });
 
   describe("its command", () => {
@@ -136,6 +174,7 @@ describe("FileAgentPluginAdapter", () => {
       leaves = [];
       receiver = new NodeHttpHookReceiverAdapter();
       url = await receiver.listen({
+        commandOf: () => null,
         onReport: () => undefined,
         onFriction: (arrival) => {
           if (arrival.text.trim() === "") {
@@ -168,8 +207,16 @@ describe("FileAgentPluginAdapter", () => {
             ? Promise.reject(new Error("no flow"))
             : Promise.resolve(
                 name === "good"
-                  ? { passed: true, text: "/good passes the check." }
-                  : { passed: false, text: "/bad cannot be launched." },
+                  ? {
+                      checked: true,
+                      passed: true,
+                      text: "/good passes the check.",
+                    }
+                  : {
+                      checked: true,
+                      passed: false,
+                      text: "/bad cannot be launched.",
+                    },
               ),
         onOutput: () =>
           Promise.resolve({
@@ -183,6 +230,7 @@ describe("FileAgentPluginAdapter", () => {
       const written = await new FileAgentPluginAdapter({
         folder,
         executable,
+        client: null,
       }).ensure();
       command = written?.command ?? "";
     });
@@ -492,6 +540,7 @@ describe("FileAgentPluginAdapter", () => {
           );
         };
         receiver.admitChannel(CHANNEL, {
+          onCommand: null,
           onOutput: (text) => {
             if (text.startsWith("1st")) {
               return { accepted: false, refusal: REFUSAL, reason: "invalid" };

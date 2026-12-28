@@ -34,6 +34,13 @@ export type AnswerAcceptance =
 
 export type OnAnswerArrival = (text: string) => Promise<AnswerAcceptance>;
 
+export interface CommandArrival {
+  text: string;
+  write: (line: string) => void;
+  signal: AbortSignal;
+}
+
+export type RunCommand = (arrival: CommandArrival) => Promise<void>;
 export interface ToolArrival {
   words: readonly string[];
   left: AbortSignal;
@@ -55,6 +62,7 @@ export type OnTool = (
 export interface ChannelArrivals {
   onOutput: OnOutputArrival;
   onAnswer: OnAnswerArrival | null;
+  onCommand: RunCommand | null;
   onTool: OnToolArrival | null;
 }
 
@@ -73,6 +81,7 @@ export interface FlowCheckArrival {
 }
 
 export interface FlowCheckVerdict {
+  checked: boolean;
   passed: boolean;
   text: string;
 }
@@ -98,6 +107,7 @@ export interface HookHandlers {
   onDiagnostics: OnDiagnostics;
   onOutput: OnOutput;
   onFlowCheck: OnFlowCheck;
+  commandOf: (token: string) => RunCommand | null;
   onTool: OnTool;
 }
 

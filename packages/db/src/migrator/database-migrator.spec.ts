@@ -393,6 +393,29 @@ describe("DatabaseMigrator", () => {
       expect(rows).toEqual([{ strict: 1 }]);
     });
 
+    it("adds who wrote a comment to a database that already has the automations", async () => {
+      const throughTheToolConversations = Object.fromEntries(
+        Object.entries(sqliteMigrations).filter(
+          ([name]) => name <= "0088-add-flow-conversation-kind",
+        ),
+      );
+      await new DatabaseMigrator(
+        db,
+        throughTheToolConversations,
+      ).migrateToLatest();
+
+      await expect(
+        new DatabaseMigrator(db, sqliteMigrations).migrateToLatest(),
+      ).resolves.toEqual(["0089-add-comment-written-with"]);
+
+      const { rows } = await sql<{
+        name: string;
+      }>`select name from pragma_table_info('comment') where name = 'written_with'`.execute(
+        db,
+      );
+      expect(rows).toHaveLength(1);
+    });
+
     it("creates the rows of other members apart, as STRICT tables", async () => {
       await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
 

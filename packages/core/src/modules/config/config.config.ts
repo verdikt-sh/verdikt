@@ -83,6 +83,7 @@ const coreEnvironmentSchema = z.object({
   VERDIKT_AGENT_COMMAND_EXECUTABLE: variable(
     z.string().startsWith("/").optional(),
   ),
+  VERDIKT_COMMAND_CLIENT: variable(z.string().startsWith("/").optional()),
   VERDIKT_PUBLIC_URL: variable(publicUrlSchema.optional()),
   VERDIKT_ORGANIZATION_NAME: variable(z.string().optional()),
   VERDIKT_CONVERSATIONS_MAX_GB: variable(z.coerce.number().min(0).default(20)),

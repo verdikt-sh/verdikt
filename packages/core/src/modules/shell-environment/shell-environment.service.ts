@@ -33,6 +33,12 @@ export interface ShellEnvironmentState {
   attempts: ShellReadAttempt[];
 }
 
+export interface TerminalEnvironment {
+  path: string;
+  home: string;
+  shell: string;
+}
+
 export const LAST_RESORT_SHELLS: Record<HostPlatform, string> = {
   darwin: "/bin/zsh",
   linux: "/bin/sh",
@@ -112,6 +118,16 @@ export class ShellEnvironmentService implements OnApplicationBootstrap {
       ...withoutAgentSession({ ...launchEnv, ...shell }),
       PATH: mergePaths(shell.PATH, launchEnv.PATH, knownPaths(home)),
       ...extra,
+    };
+  }
+
+  public async terminal(): Promise<TerminalEnvironment> {
+    await this.whenUsable();
+    const { launchEnv, home } = this.port.context();
+    return {
+      path: this.snapshot?.PATH ?? launchEnv.PATH ?? "",
+      home,
+      shell: this.loginShell(),
     };
   }
 

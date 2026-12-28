@@ -5,7 +5,8 @@ import {
   contextOf,
   occurrencesOf,
   splitsPair,
-} from "~/features/reader/lib/anchor/quote-anchor";
+} from "@repo/passage/quote-anchor";
+
 import {
   unitRootOf,
   unitRootsOf,

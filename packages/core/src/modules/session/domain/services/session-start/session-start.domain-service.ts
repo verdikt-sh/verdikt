@@ -1,6 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import type { TaskLock } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
-import { AGENT_INSTRUCTION } from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
+import {
+  AGENT_INSTRUCTION,
+  COMMANDING_AGENT_INSTRUCTION,
+} from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
   SessionLockNotReadyException,
@@ -30,6 +33,7 @@ export interface StartOptions {
   mcpConfig: string | null;
   workflowScript: string | null;
   skills: FrozenSkillsPlugin | null;
+  hasCommand: boolean;
 }
 
 const PERMISSION_MODE_FLAGS: Readonly<
@@ -41,6 +45,8 @@ const PERMISSION_MODE_FLAGS: Readonly<
   auto: "auto",
   "full-access": "bypassPermissions",
 };
+
+const COMMAND_RULES = ["verdikt", "verdikt *"] as const;
 
 const HOOK_TIMEOUT_SECONDS = 2;
 
@@ -81,6 +87,9 @@ export class SessionStartDomainService {
     session: SessionAggregate,
     options: StartOptions,
   ): string[] {
+    const instruction = options.hasCommand
+      ? COMMANDING_AGENT_INSTRUCTION
+      : AGENT_INSTRUCTION;
     const shared = [
       ...this.permissionOf(session.permissionMode),
       "--model",
@@ -96,8 +105,8 @@ export class SessionStartDomainService {
         : ["--mcp-config", options.mcpConfig]),
       "--append-system-prompt",
       session.stepInstruction === null
-        ? AGENT_INSTRUCTION
-        : `${AGENT_INSTRUCTION}\n\n${session.stepInstruction}`,
+        ? instruction
+        : `${instruction}\n\n${session.stepInstruction}`,
       ...(this.isStep(session) ? ["--system-prompt-snapshot", "off"] : []),
     ];
     if (session.started) {
@@ -156,6 +165,7 @@ export class SessionStartDomainService {
     lockedFolder,
     workflowScript,
     skills,
+    hasCommand,
   }: StartOptions): string[] {
     if (
       !fastMode &&
@@ -164,17 +174,20 @@ export class SessionStartDomainService {
       Object.keys(accountSettings).length === 0 &&
       lockedFolder === null &&
       workflowScript === null &&
-      skills === null
+      skills === null &&
+      !hasCommand
     ) {
       return [];
     }
     const allow = [
+      ...(hasCommand ? COMMAND_RULES.map((rule) => `Bash(${rule})`) : []),
       ...(workflowScript === null
         ? []
         : ["Workflow", `Read(/${workflowScript})`]),
       ...(skills === null ? [] : [`Read(/${skills.folder}/**)`]),
     ];
-    const lock = lockedFolder === null ? null : this.lockOf(lockedFolder);
+    const lock =
+      lockedFolder === null ? null : this.lockOf(lockedFolder, hasCommand);
     const settings = {
       ...(fastMode ? { fastMode: true } : {}),
       ...(theme === null ? {} : { theme }),
@@ -190,7 +203,10 @@ export class SessionStartDomainService {
     return ["--settings", JSON.stringify(settings)];
   }
 
-  private lockOf(folder: string): {
+  private lockOf(
+    folder: string,
+    hasCommand: boolean,
+  ): {
     permissions: { deny: string[] };
     sandbox: Record<string, unknown>;
   } {
@@ -201,6 +217,7 @@ export class SessionStartDomainService {
       sandbox: {
         enabled: true,
         allowUnsandboxedCommands: false,
+        ...(hasCommand ? { excludedCommands: [...COMMAND_RULES] } : {}),
         failIfUnavailable: true,
         filesystem: { denyWrite: [folder] },
         network: { allowedDomains: ["*"] },

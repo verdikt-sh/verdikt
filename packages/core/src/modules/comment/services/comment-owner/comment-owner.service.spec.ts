@@ -13,6 +13,7 @@ const THREAD_ID = "0190a3c2-7b1e-7c00-8000-0000000000b1";
 
 function opening() {
   return new CreateCommentThreadCommand({
+    writtenWith: null,
     id: THREAD_ID,
     taskId: COMMENT_TASK_ID,
     path: "docs/plan.md",
@@ -26,6 +27,7 @@ function opening() {
 
 function replying() {
   return new ReplyToCommentThreadCommand({
+    writtenWith: null,
     id: "0190a3c2-7b1e-7c00-8000-0000000000b3",
     threadId: THREAD_ID,
     body: "It is.",

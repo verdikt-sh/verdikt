@@ -18,6 +18,7 @@ import {
 import { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import type {
   SessionState,
+  StepSessionInput,
   StepStart,
   TurnedSession,
 } from "@repo/core/modules/session/domain/session/session.types";
@@ -50,6 +51,10 @@ export class SessionOpeningService {
     this.logger = logging.child({ context: "session" });
   }
 
+  public get folders(): LockedFolders {
+    return this.locks;
+  }
+
   public lockWith(locks: LockedFolders): void {
     this.locks = locks;
   }
@@ -78,6 +83,33 @@ export class SessionOpeningService {
       });
     });
     return this.views.viewOf(created, created);
+  }
+
+  public async startStep(
+    fromSessionId: string,
+    { sessionId, step, laneId = null }: StepSessionInput,
+  ): Promise<SessionView> {
+    const from = await this.writer.found(fromSessionId);
+    const created = await this.create(
+      {
+        id: sessionId,
+        taskId: from.taskId,
+        laneId,
+        prompt: step.prompt,
+        model: step.model,
+        effort: step.effort,
+        permissionMode: from.permissionMode,
+        fastMode: from.fastMode,
+      },
+      step,
+    );
+    await this.programs.turnOff(fromSessionId).catch((error: unknown) => {
+      this.logger.warn("the session of the previous step stays on", {
+        sessionId: fromSessionId,
+        err: error,
+      });
+    });
+    return created;
   }
 
   public async turn(id: string, state: SessionState): Promise<TurnedSession> {

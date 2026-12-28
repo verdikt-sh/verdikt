@@ -29,6 +29,7 @@ it("lists the commands the user left without a chord, those the menu lists by th
     "forward",
     "toggle-sidebar",
     "toggle-right-panel",
+    "answer-question",
     "open-file",
     "close-tab",
     "reopen-tab",

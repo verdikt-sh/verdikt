@@ -89,7 +89,11 @@ export class FlowStepTestService {
     const plan = await this.planOf(target);
     return plan === null
       ? 0
-      : this.startCheck.trustScript({ script: plan.script, questions });
+      : this.startCheck.trustScript({
+          script: plan.script,
+          secrets: plan.secrets,
+          questions,
+        });
   }
 
   public async planOf({

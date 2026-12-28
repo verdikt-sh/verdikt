@@ -65,7 +65,11 @@ export class SuggestRunService {
       const verdict =
         script === null || superseded()
           ? null
-          : await this.gate.verdict({ script, worktree: script.root });
+          : await this.gate.verdict({
+              script,
+              worktree: script.root,
+              secrets: [],
+            });
       if (superseded()) {
         return SUPERSEDED;
       }

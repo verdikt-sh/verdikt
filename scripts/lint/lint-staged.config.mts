@@ -2,6 +2,7 @@ import { relative } from "node:path";
 
 import type { Configuration } from "lint-staged";
 
+import { touchesCommands } from "./commands-page.mts";
 import { touchesFirstScreen } from "./first-screen.mts";
 import {
   type LintTarget,
@@ -45,6 +46,12 @@ function serverCallsCommands(files: readonly string[]): string[] {
     : [];
 }
 
+function commandsPageCommands(files: readonly string[]): string[] {
+  return files.some((path) => touchesCommands(relative(process.cwd(), path)))
+    ? ["pnpm --loglevel silent lint:commands"]
+    : [];
+}
+
 export function checksFor(files: readonly string[]): string[] {
   return [
     `oxfmt --no-error-on-unmatched-pattern ${files.join(" ")}`,
@@ -52,6 +59,7 @@ export function checksFor(files: readonly string[]): string[] {
     `tsx scripts/lint/personal-info.mts ${files.join(" ")}`,
     ...firstScreenCommands(files),
     ...serverCallsCommands(files),
+    ...commandsPageCommands(files),
     ...knipCommands(files),
   ];
 }

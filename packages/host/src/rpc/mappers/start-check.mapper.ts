@@ -1,4 +1,5 @@
 import type {
+  PreparedStart as PreparedStartDto,
   StartCheck as StartCheckDto,
   StartFlowTrust as StartFlowTrustDto,
   StartQuestion as StartQuestionDto,
@@ -6,6 +7,7 @@ import type {
 import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import { toToolDiff } from "@repo/host/rpc/mappers/tool.mapper";
 import type {
+  PreparedStart,
   StartCheck,
   StartFlowTrust,
   StartQuestion,
@@ -85,6 +87,24 @@ export function toStartCheck(check: StartCheckDto): StartCheck {
     questions: check.questions.map(toStartQuestion),
     tools: check.tools === null ? null : toStartTools(check.tools),
     flowTrusts: check.flowTrusts.map(toStartFlowTrust),
+  };
+}
+
+export function toPreparedStart(prepared: PreparedStartDto): PreparedStart {
+  return {
+    flow: prepared.flow,
+    refused: prepared.refused,
+    missing: [...prepared.missing],
+    secrets: prepared.secrets.map(toSecret),
+    signIns: prepared.signIns.map(({ server, url, signedIn }) => ({
+      server,
+      url,
+      signedIn,
+    })),
+    questions: prepared.questions.map(toStartQuestion),
+    tools: prepared.tools === null ? null : toStartTools(prepared.tools),
+    flowTrusts: prepared.flowTrusts.map(toStartFlowTrust),
+    permissionMode: prepared.permissionMode,
   };
 }
 

@@ -6,6 +6,8 @@ import type {
 const FAKE_FOLDER = "/fake/codex";
 
 export class FakeCodexAdapter implements CodexPort {
+  public readonly label = "Codex";
+
   private readonly schemas = new Map<string, string>();
   private readonly messages = new Map<string, string>();
   private discardFails = false;

@@ -326,6 +326,7 @@ afterAll(async () => {
 
 function arrivalOf({ id, seq, concerns }: Written): CommentArrival {
   return {
+    writtenWith: null,
     commentId: `comment-${String(id)}`,
     threadId: "thread",
     taskId: "task",

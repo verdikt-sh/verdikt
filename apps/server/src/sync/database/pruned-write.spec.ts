@@ -50,6 +50,7 @@ describe("a write the server accepts and does not keep", () => {
         thread_id: "thread-1",
         body: "Why this?",
         edited_at: null,
+        written_with: "Claude",
       },
     }) as const;
 
@@ -62,6 +63,7 @@ describe("a write the server accepts and does not keep", () => {
       fields: {
         ...comment(BEFORE).fields,
         body: "",
+        written_with: null,
         updated_at: NOW,
         deleted_at: NOW,
         pruned_through: BEFORE,

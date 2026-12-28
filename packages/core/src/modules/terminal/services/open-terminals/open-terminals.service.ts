@@ -16,6 +16,7 @@ export interface TerminalEntry {
   pty: ManagedPty | null;
   grace: NodeJS.Timeout | null;
   programEnded: boolean;
+  kept: boolean;
   closeOnArrival: PromiseWithResolvers<void> | null;
   closing: Promise<void> | null;
 }
@@ -59,7 +60,26 @@ export class OpenTerminalsService {
     return { entry, pty: entry.pty };
   }
 
-  public async arrives(entry: TerminalEntry): Promise<boolean> {
+  public async alreadyRuns(
+    sessionId: string,
+    { kept }: Pick<TerminalEntry, "kept">,
+  ): Promise<boolean> {
+    const running = this.running(sessionId);
+    if (running !== null) {
+      running.kept ||= kept;
+      if (await this.arrives(running)) {
+        return true;
+      }
+    }
+    await Promise.all(
+      this.ofSession(sessionId).flatMap(({ closing }) =>
+        closing === null ? [] : [closing],
+      ),
+    );
+    return false;
+  }
+
+  private async arrives(entry: TerminalEntry): Promise<boolean> {
     try {
       await entry.arrival.promise;
       return true;
@@ -100,6 +120,14 @@ export class OpenTerminalsService {
     );
   }
 
+  public running(sessionId: string): TerminalEntry | null {
+    return (
+      this.ofSession(sessionId).findLast(
+        ({ closing, programEnded }) => closing === null && !programEnded,
+      ) ?? null
+    );
+  }
+
   public unwatched(sessionId: string | null): TerminalEntry | null {
     const held = sessionId === null ? [] : this.ofSession(sessionId);
     return (
@@ -127,6 +155,7 @@ export class OpenTerminalsService {
       pty: null,
       grace: null,
       programEnded: false,
+      kept: false,
       closeOnArrival: null,
       closing: null,
     };

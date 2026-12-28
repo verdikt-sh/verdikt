@@ -8,10 +8,12 @@ import {
 import { REPORT_ISSUE_SKILL } from "@repo/core/modules/session/domain/session/agent-skill.catalog";
 import { describe, expect, it } from "vitest";
 
-const files = new AgentPluginFilesMapper().filesOf({
+const PLACE = {
   folder: "/data/agent plugin",
   executable: "/Applications/Verdikt's.app/verdikt",
-});
+};
+
+const files = new AgentPluginFilesMapper().filesOf({ ...PLACE, client: null });
 
 describe("AgentPluginFilesMapper", () => {
   it("writes only the manifest, the verdikt command and the skill that reports an issue: no slash command, other skill or hook that could hide one of the project's or the user's", () => {
@@ -26,6 +28,26 @@ describe("AgentPluginFilesMapper", () => {
         /^(?:commands|skills|hooks|agents)\//u.test(path),
       ),
     ).toEqual([expect.objectContaining({ path: REPORT_ISSUE_SKILL_PATH })]);
+  });
+
+  it("adds one verdikt to the PATH, and nothing else there, once the client of the app is known", () => {
+    const more = new AgentPluginFilesMapper().filesOf({
+      ...PLACE,
+      client: "/Applications/app.asar/dist/cli/verdikt.cjs",
+    });
+
+    expect(more.filter(({ path }) => path.startsWith("bin/"))).toEqual([
+      {
+        path: "bin/verdikt",
+        content: [
+          "#!/bin/sh",
+          `ELECTRON_RUN_AS_NODE=1 exec '/Applications/Verdikt'\\''s.app/verdikt' '/Applications/app.asar/dist/cli/verdikt.cjs' "$@"`,
+          "",
+        ].join("\n"),
+        mode: 0o755,
+      },
+    ]);
+    expect(more).toHaveLength(files.length + 1);
   });
 
   it("writes the skill where Claude Code reads the skills of a plugin, as the catalog has it", () => {

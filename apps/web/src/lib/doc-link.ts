@@ -2,10 +2,7 @@ import type { ServerConnection } from "@repo/sdk";
 import type { DocAppLink } from "@repo/sdk/electron-bridge";
 
 import { cleared, PANEL_KEYS, type PanelSearch } from "~/lib/panel-search";
-import {
-  MAX_SERVER_PAGE_URL_LENGTH,
-  parseServerPageUrl,
-} from "~/lib/server-page-url";
+import { parseServerPageUrl } from "~/lib/server-page-url";
 import { awaitArrival, linkedPanel } from "~/lib/task-panels";
 
 export type DocLink = Omit<DocAppLink, "kind"> & { schemeless?: true };
@@ -79,16 +76,6 @@ function isDocumentPath(path: string): boolean {
   );
 }
 
-function docPageOf(link: DocLink): string {
-  const path = link.path.split("/").map(encodeURIComponent).join("/");
-  return `/d/${encodeURIComponent(link.taskId)}/${path}`;
-}
-
-export function buildDocUrl(link: DocLink): string | null {
-  const url = `${link.server}${docPageOf(link)}`;
-  return url.length > MAX_SERVER_PAGE_URL_LENGTH ? null : url;
-}
-
 function decodedSegment(segment: string): string | null {
   try {
     const decoded = decodeURIComponent(segment);
@@ -155,18 +142,32 @@ export function refusalOf(
   return null;
 }
 
-export function docLinkArrival(link: DocLink, found: DocLinkFound) {
-  awaitArrival({ taskId: link.taskId, path: link.path });
+export function documentArrival({
+  taskId,
+  path,
+  memberTask,
+}: {
+  taskId: string;
+  path: string;
+  memberTask: boolean;
+}) {
+  awaitArrival({ taskId, path });
   return {
-    to:
-      found.owner === null
-        ? ("/tasks/$taskId" as const)
-        : ("/board/tasks/$taskId" as const),
-    params: { taskId: link.taskId },
+    to: memberTask
+      ? ("/board/tasks/$taskId" as const)
+      : ("/tasks/$taskId" as const),
+    params: { taskId },
     search: <Search extends PanelSearch>(previous: Search) => ({
       ...previous,
       ...cleared(PANEL_KEYS),
-      ...linkedPanel(link.taskId, link.path),
+      ...linkedPanel(taskId, path),
     }),
   };
+}
+
+export function docLinkArrival(
+  { taskId, path }: DocLink,
+  { owner }: DocLinkFound,
+) {
+  return documentArrival({ taskId, path, memberTask: owner !== null });
 }

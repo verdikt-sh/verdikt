@@ -486,6 +486,7 @@ it("launches with ⌘↵: the session is first under its task at once, the draft
     withoutTools: [],
     askToolsOf: [],
     taskId: TASK_ID,
+    inputs: null,
     prompt: "Add a test\nfor the expiry",
     from: "base",
     model: "opus",

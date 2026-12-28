@@ -23,6 +23,7 @@ import { NotificationTextDomainService } from "@repo/core/modules/notification/d
 import { NotificationService } from "@repo/core/modules/notification/notification.service";
 import { GetNotificationPermissionQueryHandler } from "@repo/core/modules/notification/queries/get-notification-permission/get-notification-permission.query-handler";
 import { AutomationNotificationService } from "@repo/core/modules/notification/services/automation-notification/automation-notification.service";
+import { CommandQuestionNotificationService } from "@repo/core/modules/notification/services/command-question-notification/command-question-notification.service";
 import { CommentNotificationService } from "@repo/core/modules/notification/services/comment-notification/comment-notification.service";
 import { NotificationDeliveryService } from "@repo/core/modules/notification/services/notification-delivery/notification-delivery.service";
 import { QuietTaskService } from "@repo/core/modules/notification/services/quiet-task/quiet-task.service";
@@ -89,6 +90,7 @@ export class CoreNotificationModule {
         StepClearanceService,
         AutomationNotificationService,
         QuietTaskService,
+        CommandQuestionNotificationService,
         CommentNotificationService,
         StorageNotificationService,
         NotificationService,

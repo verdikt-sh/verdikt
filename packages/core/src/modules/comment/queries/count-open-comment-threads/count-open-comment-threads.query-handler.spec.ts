@@ -25,6 +25,7 @@ describe("CountOpenCommentThreadsQueryHandler", () => {
     const commentId = `0190a3c2-7b1e-7c00-8000-${String(next + 1).padStart(12, "0")}`;
     await bed.commands.execute(
       new CreateCommentThreadCommand({
+        writtenWith: null,
         id: threadId,
         taskId,
         path,

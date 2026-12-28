@@ -34,6 +34,10 @@ export const repoListSchema = z.strictObject({
 
 export const addedRepoSchema = repoSchema.nullable();
 
+export const addRepoFolderInputSchema = z.strictObject({
+  path: z.string().min(1).max(4096),
+});
+
 export const disconnectRepoInputSchema = z.strictObject({ repoId: z.uuid() });
 
 export const repoDoneSchema = z.null();
@@ -60,6 +64,7 @@ export const chooseStartBranchInputSchema = z.strictObject({
 export const repoContract = {
   list: oc.output(repoListSchema),
   add: oc.output(addedRepoSchema),
+  addFolder: oc.input(addRepoFolderInputSchema).output(repoSchema),
   disconnect: oc.input(disconnectRepoInputSchema).output(repoDoneSchema),
   branches: oc.input(listBranchesInputSchema).output(branchListSchema),
   startFrom: oc.input(chooseStartBranchInputSchema).output(repoDoneSchema),
@@ -75,5 +80,6 @@ export type ChooseStartBranchInput = z.infer<
 >;
 export type RepoList = z.infer<typeof repoListSchema>;
 export type AddedRepo = z.infer<typeof addedRepoSchema>;
+export type AddRepoFolderInput = z.infer<typeof addRepoFolderInputSchema>;
 export type DisconnectRepoInput = z.infer<typeof disconnectRepoInputSchema>;
 export type RepoDone = z.infer<typeof repoDoneSchema>;

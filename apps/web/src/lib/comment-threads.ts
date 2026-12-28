@@ -189,7 +189,13 @@ export function withEdit(
             ...thread,
             comments: thread.comments.map((comment) =>
               comment.id === commentId
-                ? { ...comment, body, editedAt: at }
+                ? {
+                    ...comment,
+                    body,
+                    writtenWith:
+                      body === comment.body ? comment.writtenWith : null,
+                    editedAt: at,
+                  }
                 : comment,
             ),
           }
@@ -271,7 +277,12 @@ export function withEditReverted(
       ...thread,
       comments: thread.comments.map((comment) =>
         comment.id === commentId
-          ? { ...comment, body: old.body, editedAt: old.editedAt }
+          ? {
+              ...comment,
+              body: old.body,
+              writtenWith: old.writtenWith,
+              editedAt: old.editedAt,
+            }
           : comment,
       ),
     }),

@@ -164,7 +164,11 @@ beforeEach(() => {
   host.restoreRun.mockResolvedValue({ run: null, next: 0 });
   host.worktreePresence.mockResolvedValue(KEPT);
   host.find.mockResolvedValue({
-    installation: { path: "/usr/local/bin/claude", version: "2.1.0" },
+    installation: {
+      agent: "Claude",
+      path: "/usr/local/bin/claude",
+      version: "2.1.0",
+    },
   });
   vi.stubGlobal(
     "ResizeObserver",

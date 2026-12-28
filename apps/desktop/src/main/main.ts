@@ -1,8 +1,6 @@
 import { join } from "node:path";
-import { isatty } from "node:tty";
 import { fileURLToPath } from "node:url";
 
-import { HOST_ENV } from "@repo/host/host-protocol";
 import { keymapOf, type QuitDecision } from "@repo/sdk/electron-bridge";
 import {
   app,
@@ -22,6 +20,7 @@ import {
   serveAppProtocol,
   serveDocumentFrame,
 } from "./app-protocol.js";
+import { AppRequestDesk } from "./app-request-desk.js";
 import { appUpdates } from "./app-updates.js";
 import { readBuildInfo } from "./build-info.js";
 import { resolveChannel } from "./channel.js";
@@ -29,6 +28,7 @@ import { DeepLinkBroker } from "./deep-link-broker.js";
 import { appLinkOf, deepLinkOf, parseDeepLink } from "./deep-link.js";
 import { FolderPicker } from "./folder-picker.js";
 import { relayFullScreen } from "./full-screen-relay.js";
+import { hostEnvironment } from "./host-environment.js";
 import { hostFatalNotice } from "./host-fatal-notice.js";
 import { HostPortBroker } from "./host-port-broker.js";
 import {
@@ -56,7 +56,6 @@ import {
   hardenSession,
   openSystemSettings,
 } from "./security.js";
-import { shellEnvironmentMode } from "./shell-environment-mode.js";
 import { ShortcutBroker } from "./shortcut-broker.js";
 import { ThemeSource } from "./theme-source.js";
 import { stopInTurn } from "./utility-child-supervisor.js";
@@ -125,6 +124,7 @@ const paths = {
   host: join(distDir, "host", "host.mjs"),
   ptyProcess: join(distDir, "host", "pty-process.mjs"),
   web: join(distDir, "web"),
+  commandClient: join(distDir, "cli", "verdikt.cjs"),
 };
 
 const rendererSource = resolveRendererSource({
@@ -180,23 +180,12 @@ function start(): void {
     ...childSettings,
     policy: hostPolicy,
     entry: paths.host,
-    env: {
-      [HOST_ENV.nodeEnv]: dev ? "development" : "production",
-      [HOST_ENV.databasePath]: join(app.getPath("userData"), "app.db"),
-      [HOST_ENV.compileCacheDir]: join(
-        app.getPath("userData"),
-        "compile-cache",
-      ),
-      [HOST_ENV.version]: app.getVersion(),
-      [HOST_ENV.channel]: channel.name,
-      [HOST_ENV.logsDir]: app.getPath("logs"),
-      [HOST_ENV.agentCommandExecutable]: process.execPath,
-      [HOST_ENV.shellEnvironment]: shellEnvironmentMode({
-        requested: process.env[HOST_ENV.shellEnvironment],
-        platform: process.platform,
-        fromTerminal: [0, 1, 2].some((fd) => isatty(fd)),
-      }),
-    },
+    env: hostEnvironment({
+      app,
+      dev,
+      channel: channel.name,
+      commandClient: paths.commandClient,
+    }),
   });
   supervisor.onReady((event) => {
     logger.info("host ready", { ...event });
@@ -262,7 +251,11 @@ function start(): void {
       }
     },
   });
-  const { broker: updates, offerMove } = appUpdates({
+  const {
+    broker: updates,
+    offerMove,
+    move,
+  } = appUpdates({
     logger,
     isTrustedOrigin: isRendererOrigin,
     channel,
@@ -326,6 +319,25 @@ function start(): void {
     }
   };
 
+  new AppRequestDesk({
+    logger,
+    updates,
+    quits,
+    move,
+    reveal: () => {
+      revealMainWindow();
+      if (!inactive) {
+        app.focus({ steal: true });
+      }
+    },
+    offer: (link) => {
+      deepLinks.offer(link);
+    },
+    quit: () => {
+      app.quit();
+    },
+  }).listen(supervisor);
+
   const menu = new AppMenu({
     platform: process.platform,
     logger,
@@ -368,25 +380,7 @@ function start(): void {
     now: Date.now,
     logger,
   });
-  supervisor.onReady(() => {
-    supervisor.notificationPermission(notifier.permission());
-  });
-  supervisor.onNotify((notification) => {
-    notifier.notify(notification);
-  });
-  supervisor.onTestNotification((requestId) => {
-    void notifier.test().then((permission) => {
-      supervisor.notificationTested(requestId, permission);
-    });
-  });
-  supervisor.onClearNotifications((scope) => {
-    notifier.clear(scope);
-  });
-  supervisor.onOpenNotificationSettings(() => {
-    void notifier.openSystemSettings().catch((error: unknown) => {
-      logger.warn("could not open the notification settings", { err: error });
-    });
-  });
+  notifier.listen(supervisor);
 
   const receiveDeepLink = (raw: string): void => {
     const link = parseDeepLink(raw, channel.name);

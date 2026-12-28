@@ -152,6 +152,7 @@ function commentBy(id: string, author: CommentAuthor) {
     id,
     author,
     body: "A word",
+    writtenWith: null,
     createdAt: "2026-11-20T10:00:00.000Z",
     editedAt: null,
     deleted: false,

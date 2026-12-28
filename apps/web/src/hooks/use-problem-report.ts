@@ -1,4 +1,9 @@
-import type { ReportedFailure, ReportSection, ReportType } from "@repo/sdk";
+import type {
+  Report,
+  ReportedFailure,
+  ReportSection,
+  ReportType,
+} from "@repo/sdk";
 import { create } from "zustand";
 
 export type ProblemReportStep = "closed" | "describe" | "review";
@@ -19,7 +24,21 @@ type ProblemReportSubject = {
   opener: HTMLElement | null;
 };
 
+type AskedReport = {
+  questionId: string;
+  report: Report;
+  asker: string;
+  own: Kept;
+};
+
 type ProblemReportActions = {
+  review: (asked: {
+    questionId: string;
+    report: Report;
+    asker: string;
+    opener: HTMLElement | null;
+    toSession: () => void;
+  }) => void;
   open: (subject: ProblemReportSubject) => void;
   write: (words: string) => void;
   edit: (edits: Partial<ReportEdits>) => void;
@@ -37,6 +56,8 @@ type ProblemReportState = ProblemReportSubject & {
   edits: ReportEdits;
   sending: boolean;
   opening: number;
+  asked: AskedReport | null;
+  toSession: (() => void) | null;
   actions: ProblemReportActions;
 };
 
@@ -44,6 +65,18 @@ const NO_EDITS: ReportEdits = {
   title: null,
   type: null,
   texts: {},
+};
+
+type Kept = {
+  words: string;
+  wordsOfSubject: boolean;
+  edits: ReportEdits;
+};
+
+const NOTHING_KEPT: Kept = {
+  words: "",
+  wordsOfSubject: false,
+  edits: NO_EDITS,
 };
 
 const useProblemReportStore = create<ProblemReportState>()((set, get) => ({
@@ -58,19 +91,49 @@ const useProblemReportStore = create<ProblemReportState>()((set, get) => ({
   screen: "",
   opener: null,
   opening: 0,
+  asked: null,
+  toSession: null,
   actions: {
+    review: ({ opener, toSession, ...question }) => {
+      set((state) => {
+        if (state.sending) {
+          return state;
+        }
+        const { words, wordsOfSubject, edits } = {
+          ...state,
+          ...state.asked?.own,
+        };
+        return {
+          anchor: null,
+          failure: null,
+          sessionId: null,
+          screen: "",
+          opener,
+          toSession,
+          step: "review",
+          words: wordsIn(question.report),
+          wordsOfSubject: true,
+          edits: NO_EDITS,
+          opening: state.opening + 1,
+          asked: { ...question, own: { words, wordsOfSubject, edits } },
+        };
+      });
+    },
     open: (subject) => {
-      set((state) =>
-        state.sending
+      set((state) => {
+        const own = { ...state, ...state.asked?.own };
+        return state.sending
           ? state
           : {
               ...subject,
               opener: state.step === "closed" ? subject.opener : state.opener,
               step: "describe",
-              ...keptFor(subject, state),
+              ...keptFor(subject, own),
               opening: state.opening + 1,
-            },
-      );
+              asked: null,
+              toSession: null,
+            };
+      });
     },
     write: (words) => {
       set(({ step, failure }) => ({
@@ -85,9 +148,14 @@ const useProblemReportStore = create<ProblemReportState>()((set, get) => ({
       set({ edits: NO_EDITS });
     },
     goTo: (step) => {
-      set((state) =>
-        state.sending ? state : { step, edits: withoutWords(state.edits) },
-      );
+      set((state) => {
+        if (state.sending) {
+          return state;
+        }
+        return state.asked === null
+          ? { step, edits: withoutWords(state.edits) }
+          : { step: "closed", ...state.asked.own, asked: null };
+      });
     },
     startSending: () => {
       const { step, sending } = get();
@@ -99,18 +167,21 @@ const useProblemReportStore = create<ProblemReportState>()((set, get) => ({
       set({ sending: false });
     },
     sent: () => {
-      set({
+      set(({ asked }) => ({
         step: "closed",
-        words: "",
-        wordsOfSubject: false,
-        edits: NO_EDITS,
+        ...(asked?.own ?? NOTHING_KEPT),
         sending: false,
-      });
+        asked: null,
+      }));
     },
   },
 }));
 
-type Kept = Pick<ProblemReportState, "words" | "wordsOfSubject" | "edits">;
+function wordsIn({ sections }: Report): string {
+  return sections
+    .flatMap(({ kind, text }) => (kind === "words" ? [text] : []))
+    .join("\n\n");
+}
 
 function keptFor(
   { failure, sessionId }: ProblemReportSubject,
@@ -154,6 +225,10 @@ export function useReportOpening(): number {
   return useProblemReportStore((state) => state.opening);
 }
 
+export function useAskedReport(): AskedReport | null {
+  return useProblemReportStore((state) => state.asked);
+}
+
 export function useReportWords(): string {
   return useProblemReportStore((state) => state.words);
 }
@@ -175,6 +250,10 @@ export function useReportSending(): boolean {
 
 export function useReportOpener(): HTMLElement | null {
   return useProblemReportStore((state) => state.opener);
+}
+
+export function useReportSessionFocus(): (() => void) | null {
+  return useProblemReportStore((state) => state.toSession);
 }
 
 export function useReportAnchor(): DOMRect | null {

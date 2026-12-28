@@ -10,8 +10,12 @@ Which scripts of which repos the user has said Verdikt may run. `TrustService` a
 One version of a script the user approved under the root of its repo, kept with its exact content, so the same bytes never ask again.
 _Avoid_: whitelist entry, allowed script, approval
 
+**Approved text**:
+What an approval covers: the bytes of the script, after a line that names the flow secrets its step gives it, when it gives any (ADR-0317).
+_Avoid_: payload, signature
+
 **Fingerprint**:
-The SHA-256 of a script's exact bytes, which tells two versions of a script apart.
+The SHA-256 of an approved text, which tells two versions of a script apart, and the same script given other secrets.
 _Avoid_: hash, checksum, digest
 
 **Trusted workspace**:

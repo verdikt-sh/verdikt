@@ -1,7 +1,8 @@
-import type { QuoteAnchor } from "~/features/reader/lib/anchor/quote-anchor";
+import type { QuoteAnchor } from "@repo/passage/quote-anchor";
+import type { Placement } from "@repo/passage/resolve";
+
 import type { FindTally } from "~/features/reader/lib/find/tally";
 import type { ParsedDocument } from "~/features/reader/lib/markdown/block";
-import type { Placement } from "~/lib/comment-anchor";
 
 export type ParseRequest = {
   id: number;

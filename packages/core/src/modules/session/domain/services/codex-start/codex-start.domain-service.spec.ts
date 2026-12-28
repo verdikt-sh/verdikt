@@ -1,5 +1,8 @@
 import { CodexStartDomainService } from "@repo/core/modules/session/domain/services/codex-start/codex-start.domain-service";
-import { AGENT_INSTRUCTION } from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
+import {
+  AGENT_INSTRUCTION,
+  COMMANDING_AGENT_INSTRUCTION,
+} from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
 import {
   SessionAggregate,
   type SessionChoices,
@@ -14,6 +17,7 @@ const FILES = {
   schemaFile: "/data/codex-sessions/s1.schema.json",
   skillFile: SKILL_FILE,
   lockedFolder: null,
+  requestsFolder: null,
 };
 const UNATTENDED =
   "Nobody is at the terminal of this run: no one answers a question or an approval. Do the whole step, then end with the final message the output schema asks for: reply holds your answer to the step, and outputs holds a value for each output of the step, or null for one you have no value for.";
@@ -102,6 +106,29 @@ describe("CodexStartDomainService", () => {
     );
 
     expect(args.slice(2, 4)).toEqual(["--sandbox", "read-only"]);
+  });
+
+  it("lets the agent write its requests in their folder, and says what the command does, once it has the command", () => {
+    const args = codex.argumentsOf(codexStep(), {
+      ...FILES,
+      requestsFolder: "/data/command-mailbox/s1/requests",
+    });
+
+    expect(args.slice(2, 6)).toEqual([
+      "--sandbox",
+      "workspace-write",
+      "--add-dir",
+      "/data/command-mailbox/s1/requests",
+    ]);
+    const instruction = args.find((arg) =>
+      arg.startsWith("developer_instructions="),
+    );
+    expect(instruction).toContain(
+      JSON.stringify(COMMANDING_AGENT_INSTRUCTION).slice(1, -1),
+    );
+    expect(instruction).toContain(
+      "Only a question the `verdikt` command puts to the user is answered",
+    );
   });
 
   it("leaves the model to Codex when the step names none, and passes the effort it asks", () => {

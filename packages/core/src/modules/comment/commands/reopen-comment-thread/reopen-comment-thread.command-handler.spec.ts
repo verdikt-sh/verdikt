@@ -28,6 +28,7 @@ describe("ReopenCommentThreadCommandHandler", () => {
     bed.clock.set(OPENED);
     await bed.commands.execute(
       new CreateCommentThreadCommand({
+        writtenWith: null,
         id: THREAD_ID,
         taskId: COMMENT_TASK_ID,
         path: "docs/plan.md",

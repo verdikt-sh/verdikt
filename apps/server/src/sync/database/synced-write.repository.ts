@@ -324,13 +324,19 @@ function savePrunable(
     }
     case "comment": {
       const fields = { pruned_through: null, ...upsert.fields };
+      const { written_with } = fields;
       return trx
         .insertInto("comment")
         .values({ ...upsert.key, ...fields, sync_seq: UNNUMBERED })
         .onConflict((conflict) =>
           conflict
             .column("id")
-            .doUpdateSet(fields)
+            .doUpdateSet({
+              ...fields,
+              written_with: sql<
+                string | null
+              >`coalesce(${written_with}::text, case when comment.body = excluded.body then comment.written_with end)`,
+            })
             .whereRef("comment.owner", "=", "excluded.owner")
             .whereRef("comment.org_id", "=", "excluded.org_id"),
         )

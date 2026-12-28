@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 const rule = new SessionStatusDomainService();
 
 const NO_FACTS: HookFacts = {
+  permissionMode: null,
   conversationId: null,
   conversationFile: null,
   toolUseId: null,

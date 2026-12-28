@@ -28,6 +28,10 @@ export class CodexService implements OnApplicationBootstrap {
     private readonly logger: LoggingService,
   ) {}
 
+  public get label(): string {
+    return this.port.label;
+  }
+
   public async onApplicationBootstrap(): Promise<void> {
     try {
       await this.port.discardLeftovers();

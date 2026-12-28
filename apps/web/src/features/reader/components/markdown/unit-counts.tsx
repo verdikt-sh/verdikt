@@ -1,9 +1,9 @@
+import type { UnitKind } from "@repo/passage/quote-anchor";
 import { MessageSquare } from "lucide-react";
 import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "~/components/ui/button";
-import type { UnitKind } from "~/features/reader/lib/anchor/quote-anchor";
 import { unitRootsOf } from "~/features/reader/lib/anchor/unit-roots";
 import type { UnitCount } from "~/features/reader/lib/anchor/unit-threads";
 

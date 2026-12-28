@@ -1,3 +1,5 @@
+import type { Placement } from "@repo/passage/resolve";
+
 import {
   unitRootsOf,
   unitTextOf,
@@ -6,7 +8,6 @@ import {
   boundsOf,
   type VisibleText,
 } from "~/features/reader/lib/anchor/visible-text";
-import type { Placement } from "~/lib/comment-anchor";
 
 export type AnchorMark = { id: string; placement: Placement; exact: string };
 
