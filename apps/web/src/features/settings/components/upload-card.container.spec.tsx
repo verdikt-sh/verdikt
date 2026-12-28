@@ -48,7 +48,11 @@ function mount(status: SyncStatus, connection: typeof CONNECTION | null) {
   const queryClient = new QueryClient();
   seedCurrentConnection(queryClient, connection);
   queryClient.setQueryData(syncStatusQuery().queryKey, {
+    orgId: connection?.orgId ?? null,
     status,
+    unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+    unsentElsewhere: [],
+    live: true,
     pulled: 0,
     next: 1,
   });

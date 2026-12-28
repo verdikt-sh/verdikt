@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type {
   SyncOutbox,
   SyncOutboxEntry,
+  SyncOutboxPageInput,
   SyncSent,
   SyncUploadPageInput,
   SyncUploadScope,
@@ -36,6 +37,8 @@ type Gate = "sent" | "held" | "refused";
 @Injectable()
 export class TaskActivityOutboxService implements SyncOutbox<TaskActivitySaveArgs> {
   public readonly name = "taskActivity.save";
+
+  public readonly pageMax = null;
   private readonly logger: LoggerPort;
 
   public constructor(
@@ -127,7 +130,7 @@ export class TaskActivityOutboxService implements SyncOutbox<TaskActivitySaveArg
   }
 
   public async outboxPage(
-    writer: SyncWriter,
+    { ids, ...writer }: SyncOutboxPageInput,
     limit: number,
   ): Promise<SyncOutboxEntry<TaskActivitySaveArgs>[]> {
     const gate = this.gateOf(writer.orgId);
@@ -147,6 +150,9 @@ export class TaskActivityOutboxService implements SyncOutbox<TaskActivitySaveArg
       .select([...ACTIVITY_FIELDS, "task_activity_outbox.revision"])
       .where("task_activity_outbox.org_id", "=", writer.orgId)
       .where("task_activity.owner", "=", writer.owner)
+      .$if(ids !== undefined, (query) =>
+        query.where("task_activity_outbox.task_id", "in", ids ?? []),
+      )
       .orderBy("task_activity.updated_at")
       .orderBy("task_activity.id")
       .limit(limit)
@@ -190,6 +196,32 @@ export class TaskActivityOutboxService implements SyncOutbox<TaskActivitySaveArg
       .where("org_id", "=", writer.orgId)
       .where("task_id", "in", ids)
       .where("task_id", "in", this.activitiesOf(writer))
+      .execute();
+  }
+
+  public async requeue(
+    writer: SyncWriter,
+    ids: readonly string[],
+  ): Promise<void> {
+    if (ids.length === 0) {
+      return;
+    }
+    await this.db
+      .insertInto("task_activity_outbox")
+      .columns(["org_id", "task_id", "revision"])
+      .expression(
+        this.activitiesOf(writer)
+          .clearSelect()
+          .select([
+            "task_activity.org_id",
+            "task_activity.id",
+            sql.lit(1).as("revision"),
+          ])
+          .where("task_activity.id", "in", ids),
+      )
+      .onConflict((conflict) =>
+        conflict.columns(["org_id", "task_id"]).doNothing(),
+      )
       .execute();
   }
 

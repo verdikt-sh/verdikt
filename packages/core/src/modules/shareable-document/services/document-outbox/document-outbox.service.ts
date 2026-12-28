@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import type { SyncOutboxPageInput } from "@repo/core/libs/sync/sync-outbox";
 import {
   SHAREABLE_DOCUMENT_DB,
   type ShareableDocumentDb,
@@ -6,6 +7,7 @@ import {
 import type {
   DocumentOutboxEntry,
   DocumentPageInput,
+  DocumentReadInput,
   DocumentSaveArgs,
   DocumentSent,
   DocumentUploadKind,
@@ -19,11 +21,12 @@ import {
   type DocumentKind,
   type DocumentSettings,
 } from "@repo/server-contract/document-path";
-import type {
-  ExpressionBuilder,
-  Expression,
-  Selectable,
-  SqlBool,
+import {
+  type ExpressionBuilder,
+  type Expression,
+  type Selectable,
+  sql,
+  type SqlBool,
 } from "kysely";
 
 const DOCUMENT_FIELDS = [
@@ -206,8 +209,20 @@ export class DocumentOutboxService {
     return Number(row.count);
   }
 
+  public tooLarge(scope: DocumentUploadScope): Promise<DocumentReadInput[]> {
+    const { keptKinds, maxBytes } = this.settings.of(scope.orgId);
+    return this.inScope(scope)
+      .select(["document.task_id as taskId", "document.path"])
+      .where("document.deleted_at", "is", null)
+      .where("document.size", ">", maxBytes)
+      .where((where) =>
+        where.or(keptKinds.map((kind) => ofDocumentKind(where, kind))),
+      )
+      .execute();
+  }
+
   public async outboxPage(
-    { orgId, owner }: DocumentWriter,
+    { orgId, owner, ids }: SyncOutboxPageInput,
     limit: number,
   ): Promise<DocumentOutboxEntry[]> {
     const rows = await this.db
@@ -216,6 +231,9 @@ export class DocumentOutboxService {
       .select([...DOCUMENT_FIELDS, "document_outbox.revision"])
       .where("document_outbox.org_id", "=", orgId)
       .where("document.owner", "=", owner)
+      .$if(ids !== undefined, (query) =>
+        query.where("document_outbox.document_id", "in", ids ?? []),
+      )
       .orderBy("document.updated_at")
       .orderBy("document.id")
       .limit(limit)
@@ -262,6 +280,28 @@ export class DocumentOutboxService {
       .where("org_id", "=", writer.orgId)
       .where("document_id", "in", ids)
       .where("document_id", "in", this.documentsOf(writer))
+      .execute();
+  }
+
+  public async requeue(
+    writer: DocumentWriter,
+    ids: readonly string[],
+  ): Promise<void> {
+    if (ids.length === 0) {
+      return;
+    }
+    await this.db
+      .insertInto("document_outbox")
+      .columns(["org_id", "document_id", "revision"])
+      .expression(
+        this.documentsOf(writer)
+          .clearSelect()
+          .select(["document.org_id", "document.id", sql.lit(1).as("revision")])
+          .where("document.id", "in", ids),
+      )
+      .onConflict((conflict) =>
+        conflict.columns(["org_id", "document_id"]).doNothing(),
+      )
       .execute();
   }
 

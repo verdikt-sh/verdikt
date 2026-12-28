@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type {
   SyncOutbox,
   SyncOutboxEntry,
+  SyncOutboxPageInput,
   SyncSent,
   SyncUploadPageInput,
   SyncUploadScope,
@@ -26,6 +27,8 @@ const COPIED_FIELDS = COPIED_KEYS.map((key) => `automation.${key}` as const);
 @Injectable()
 export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
   public readonly name = "automation.save";
+
+  public readonly pageMax = null;
   readonly #mapper = new AutomationMapper();
 
   public constructor(
@@ -105,7 +108,7 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
   }
 
   public async outboxPage(
-    writer: SyncWriter,
+    { ids, ...writer }: SyncOutboxPageInput,
     limit: number,
   ): Promise<SyncOutboxEntry<AutomationSaveArgs>[]> {
     if (!this.isTaken(writer.orgId)) {
@@ -113,6 +116,9 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
     }
     const rows = await this.entriesOf(writer)
       .select([...COPIED_FIELDS, "automation_outbox.revision"])
+      .$if(ids !== undefined, (query) =>
+        query.where("automation.id", "in", ids ?? []),
+      )
       .orderBy("automation.updated_at")
       .orderBy("automation.id")
       .limit(limit)
@@ -157,6 +163,32 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
       .where("org_id", "=", writer.orgId)
       .where("automation_id", "in", ids)
       .where("automation_id", "in", this.automationsOf(writer))
+      .execute();
+  }
+
+  public async requeue(
+    writer: SyncWriter,
+    ids: readonly string[],
+  ): Promise<void> {
+    if (ids.length === 0) {
+      return;
+    }
+    await this.db
+      .insertInto("automation_outbox")
+      .columns(["org_id", "automation_id", "revision"])
+      .expression(
+        this.automationsOf(writer)
+          .clearSelect()
+          .select((eb) => [
+            "automation.org_id",
+            "automation.id",
+            eb.lit(1).as("revision"),
+          ])
+          .where("automation.id", "in", ids),
+      )
+      .onConflict((conflict) =>
+        conflict.columns(["org_id", "automation_id"]).doNothing(),
+      )
       .execute();
   }
 

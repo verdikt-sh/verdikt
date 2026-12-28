@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type {
   SyncOutbox,
+  SyncOutboxPageInput,
   SyncSent,
   SyncUploadPageInput,
   SyncUploadScope,
@@ -19,6 +20,8 @@ import type {
 @Injectable()
 export class CommentResolutionOutboxService implements SyncOutbox<CommentResolveArgs> {
   public readonly name = "commentThread.resolve";
+
+  public readonly pageMax = null;
 
   public constructor(
     @Inject(COMMENT_DB) private readonly db: CommentDb,
@@ -53,13 +56,16 @@ export class CommentResolutionOutboxService implements SyncOutbox<CommentResolve
   }
 
   public async outboxPage(
-    { orgId }: SyncWriter,
+    { orgId, ids }: SyncOutboxPageInput,
     limit: number,
   ): Promise<CommentResolutionEntry[]> {
     const rows = await this.db
       .selectFrom("comment_resolution_outbox")
       .selectAll()
       .where("org_id", "=", orgId)
+      .$if(ids !== undefined, (query) =>
+        query.where("thread_id", "in", ids ?? []),
+      )
       .orderBy("updated_at")
       .orderBy("thread_id")
       .limit(limit)
@@ -127,5 +133,9 @@ export class CommentResolutionOutboxService implements SyncOutbox<CommentResolve
       .where("org_id", "=", orgId)
       .where("thread_id", "in", ids)
       .execute();
+  }
+
+  public requeue(_writer: SyncWriter, _ids: readonly string[]): Promise<void> {
+    return Promise.resolve();
   }
 }

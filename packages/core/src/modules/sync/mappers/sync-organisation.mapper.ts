@@ -28,6 +28,7 @@ const unansweredSchema = z.object({
 
 const progressSchema = uploadV2Schema.extend({
   unanswered: z.array(unansweredSchema).optional(),
+  provenFrom: z.number().int().nonnegative().optional(),
 });
 
 type Progress = z.infer<typeof progressSchema>;
@@ -73,6 +74,7 @@ function uploadOf(
 function uploadColumnsOf({
   upload,
   unanswered,
+  provenFrom,
 }: SyncOrganisationAggregate): UploadColumns {
   return {
     upload_phase: upload?.phase ?? null,
@@ -85,6 +87,7 @@ function uploadColumnsOf({
       ...(unanswered === null
         ? {}
         : { unanswered: unanswered.map((number) => ({ ...number })) }),
+      ...(provenFrom === null ? {} : { provenFrom }),
     }),
   };
 }
@@ -107,6 +110,7 @@ export class SyncOrganisationMapper implements PersistenceMapper<
         upload: uploadOf(row, progress),
         lastMutationId: row.last_mutation_id,
         unanswered: progress?.unanswered ?? null,
+        provenFrom: progress?.provenFrom ?? null,
         cursor: row.cursor,
         lastSyncedAt: row.last_synced_at,
         detachedAt: row.detached_at,

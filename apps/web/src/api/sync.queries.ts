@@ -12,11 +12,13 @@ import {
 import { useEffect, useEffectEvent } from "react";
 
 import { connectionOf } from "~/hooks/use-current-connection";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
 import {
   archivedQuery,
+  invalidateServerState,
   serverQuery,
   syncStatusQuery,
   taskListQuery,
@@ -58,6 +60,17 @@ function watchUploads(onUploaded: (uploaded: SyncUploaded) => void): SeeStatus {
     }
     if (status.state === "solo") {
       upload = null;
+    }
+  };
+}
+
+function watchLink(queryClient: QueryClient): SeeStatus {
+  let offline = false;
+  return ({ state }) => {
+    const now = state === "offline";
+    if (now !== offline) {
+      offline = now;
+      void invalidateServerState(queryClient);
     }
   };
 }
@@ -113,7 +126,12 @@ export function useSyncStatusFeed(
       return;
     }
     const stop = new AbortController();
-    const see = watchUploads(uploaded);
+    const seeUpload = watchUploads(uploaded);
+    const seeLink = watchLink(queryClient);
+    const see: SeeStatus = (status) => {
+      seeUpload(status);
+      seeLink(status);
+    };
     void followAgainOnce(queryClient, {
       name: "sync status",
       signal: stop.signal,
@@ -190,11 +208,26 @@ export function useRefusalNotices(onRefused: Refused): void {
   }, [connection, queryClient]);
 }
 
+export function useShownSnapshot<Selected>(
+  select: (snapshot: SyncStatusSnapshot) => Selected,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
+  const { current } = useShownSpace();
+  return useQuery({
+    ...syncStatusQuery(),
+    enabled,
+    select: (snapshot) =>
+      snapshot.orgId === current ? select(snapshot) : null,
+  });
+}
+
 export function useSyncStatus<Selected>(
   select: (status: SyncStatus) => Selected,
 ) {
-  return useQuery({
-    ...syncStatusQuery(),
-    select: (snapshot) => select(snapshot.status),
-  });
+  return useShownSnapshot(({ status }) => select(status));
+}
+
+export function useLiveUpdates(): boolean {
+  const { data } = useShownSnapshot(({ live }) => live, { enabled: false });
+  return data ?? true;
 }

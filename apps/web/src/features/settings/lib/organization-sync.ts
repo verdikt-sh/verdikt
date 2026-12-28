@@ -1,5 +1,7 @@
 import type { SyncStatus } from "@repo/sdk";
 
+import { waitingHere } from "~/lib/sync-counts";
+
 export type OrganizationSync = {
   uploading: boolean;
   waiting: number;
@@ -15,10 +17,7 @@ export const NOT_SYNCING: OrganizationSync = {
 export function organizationSync(status: SyncStatus): OrganizationSync {
   return {
     uploading: status.state === "uploading",
-    waiting:
-      status.state === "offline" || status.state === "paused"
-        ? status.waiting
-        : 0,
+    waiting: waitingHere(status),
     lastSyncedAt: status.state === "offline" ? status.lastSyncedAt : null,
   };
 }

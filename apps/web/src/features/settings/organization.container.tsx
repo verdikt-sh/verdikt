@@ -10,6 +10,7 @@ import {
 } from "~/api/server.mutations";
 import { useDevices, useMembers, useServer } from "~/api/server.queries";
 import { useDisconnect, useLeaving } from "~/api/sync.mutations";
+import { useLiveUpdates } from "~/api/sync.queries";
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { DisconnectDialog } from "~/components/disconnect-dialog";
 import { ExportButton } from "~/components/export-button";
@@ -37,11 +38,12 @@ import {
   memberValuesOf,
   useMemberRefusal,
 } from "~/features/settings/hooks/use-member-refusal";
-import { useOrganizationSync } from "~/features/settings/hooks/use-organization-sync";
+import { useServerRowSync } from "~/features/settings/hooks/use-organization-sync";
 import { useReadFailure } from "~/features/settings/hooks/use-read-failure";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useShowSpace } from "~/hooks/use-current-organisation";
 import { useExport } from "~/hooks/use-export";
+import { useNotSent } from "~/hooks/use-not-sent";
 import {
   noticeSessionEnded,
   useServerCheck,
@@ -53,6 +55,12 @@ import { theirDevices } from "~/lib/device-count";
 import { deviceName } from "~/lib/device-name";
 import { notify, notifyFailure } from "~/lib/notify";
 import { ROLE_LABELS } from "~/lib/role-labels";
+import { NOTHING_NOT_SENT, notSentTotal } from "~/lib/unsent-item";
+
+type OrganizationContainerProps = {
+  upload: ReactNode;
+  notSent?: ReactNode;
+};
 
 type AccountNameProps = { orgId: string; name: string; host: string };
 
@@ -91,6 +99,7 @@ function AccountLine({ connection }: { connection: ServerConnection }) {
 
 function JoinOrLeave({ orgId, organisation }: JoinOrLeaveProps) {
   const disconnect = useDisconnect();
+  const notSent = useNotSent() ?? NOTHING_NOT_SENT;
   const [asking, setAsking] = useState(false);
   const confirm = (): void => {
     disconnect.mutateAsync(orgId).then(
@@ -131,6 +140,7 @@ function JoinOrLeave({ orgId, organisation }: JoinOrLeaveProps) {
       {asking && (
         <DisconnectDialog
           organisation={organisation}
+          notSent={notSentTotal(notSent)}
           busy={disconnect.isPending}
           onCancel={() => {
             setAsking(false);
@@ -142,7 +152,11 @@ function JoinOrLeave({ orgId, organisation }: JoinOrLeaveProps) {
   );
 }
 
-export function OrganizationContainer({ upload }: { upload: ReactNode }) {
+export function OrganizationContainer({
+  upload,
+  notSent,
+}: OrganizationContainerProps) {
+  const title = useRef<HTMLHeadingElement>(null);
   const current = useCurrentConnection();
   const { orgId, connection } = current;
   const [listedOrgId, setListedOrgId] = useState(orgId);
@@ -173,7 +187,8 @@ export function OrganizationContainer({ upload }: { upload: ReactNode }) {
   useSessionEndedNotice(members.error);
   const unreachable = useShownUnreachable(connection?.link ?? null);
   const { check, checking } = useServerCheck(unreachable);
-  const sync = useOrganizationSync();
+  const sync = useServerRowSync();
+  const live = useLiveUpdates();
 
   if (current.isPending) {
     return null;
@@ -238,10 +253,12 @@ export function OrganizationContainer({ upload }: { upload: ReactNode }) {
     return (
       <Page>
         <PageHeader
+          titleRef={title}
           title={connection.organisation.name}
           mark={<OrganisationTile name={connection.organisation.name} />}
         />
         {upload}
+        {notSent}
         {manages &&
           (pause === null ? (
             <MembersSection
@@ -275,6 +292,7 @@ export function OrganizationContainer({ upload }: { upload: ReactNode }) {
             retrying={checking}
             paused={paused}
             sync={sync}
+            live={live}
             onRetry={check}
           />
           <AccountLine connection={connection} />

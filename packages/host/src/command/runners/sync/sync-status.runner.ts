@@ -29,8 +29,19 @@ function statusText(status: SyncStatus): string {
   return `Paused, ${String(status.waiting)} changes wait.`;
 }
 
-function outputOf({ status }: SyncStatusSnapshot): CommandOutput {
-  return { data: status, text: statusText(status) };
+function outputOf({
+  status,
+  unsent: { count, waiting, trouble },
+}: SyncStatusSnapshot): CommandOutput {
+  const notSent = trouble ? count + waiting : count;
+  const text = statusText(status);
+  return {
+    data: { ...status, notSent },
+    text:
+      notSent === 0
+        ? text
+        : `${text}\n${String(notSent)} not sent. See why: verdikt sync unsent`,
+  };
 }
 
 interface FollowedSync {

@@ -1,11 +1,13 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
-import type {
-  SyncOutbox,
-  SyncOutboxEntry,
-  SyncRow,
-  SyncSent,
-  SyncWriter,
+import {
+  type SyncOutbox,
+  type SyncOutboxEntry,
+  type SyncOutboxPageInput,
+  type SyncRow,
+  type SyncSent,
+  type SyncWriter,
+  WITHDRAWN_REVISION,
 } from "@repo/core/libs/sync/sync-outbox";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import {
@@ -19,8 +21,6 @@ import {
 } from "@repo/server-contract/sync.contract";
 import { z } from "zod";
 
-const WITHDRAWN_REVISION = 0;
-
 const KEPT_AT_ONCE = 200;
 
 const WITHDRAWN_ROW = versionedJson(
@@ -31,6 +31,11 @@ export interface WithdrawnRows {
   name: SyncMutationName;
   rows: readonly SyncRow[];
   at: Date;
+}
+
+interface WithdrawnPage {
+  name: SyncMutationName;
+  limit: number;
 }
 
 function isWithdrawn({ revision }: SyncSent): boolean {
@@ -118,17 +123,19 @@ export class SyncWithdrawalOutboxService {
     const { name } = outbox;
     return {
       name,
+      pageMax: outbox.pageMax,
       open: (orgId) => outbox.open(orgId),
       close: (orgId) => outbox.close(orgId),
       uploadPage: (input) => outbox.uploadPage(input),
       uploadCount: (scope) => outbox.uploadCount(scope),
       waiting: async (writer) =>
         (await this.waiting(writer, name)) + (await outbox.waiting(writer)),
-      outboxPage: async (writer, limit) => {
-        const withdrawn = await this.page(writer, { name, limit });
-        return withdrawn.length > 0
-          ? withdrawn
-          : outbox.outboxPage(writer, limit);
+      outboxPage: async (input, limit) => {
+        const withdrawn = await this.page(input, { name, limit });
+        const left = limit - withdrawn.length;
+        return left > 0
+          ? [...withdrawn, ...(await outbox.outboxPage(input, left))]
+          : withdrawn;
       },
       acknowledge: async (writer, sent) => {
         await outbox.acknowledge(
@@ -137,6 +144,7 @@ export class SyncWithdrawalOutboxService {
         );
       },
       drop: (writer, ids) => outbox.drop(writer, ids),
+      requeue: (writer, ids) => outbox.requeue(writer, ids),
     };
   }
 
@@ -152,14 +160,15 @@ export class SyncWithdrawalOutboxService {
   }
 
   private async page(
-    writer: SyncWriter,
-    { name, limit }: { name: SyncMutationName; limit: number },
+    { ids, ...writer }: SyncOutboxPageInput,
+    { name, limit }: WithdrawnPage,
   ): Promise<SyncOutboxEntry[]> {
     if (!(await this.sendable(writer.orgId, name))) {
       return [];
     }
     const rows = await this.of(writer, name)
       .select("args_json")
+      .$if(ids !== undefined, (query) => query.where("row_id", "in", ids ?? []))
       .orderBy("row_id")
       .limit(limit)
       .execute();

@@ -154,6 +154,7 @@ export function useOpenNotificationTarget(): (
       taskId: target.taskId,
       path: target.path,
       threadId: target.threadId,
+      commentId: null,
     });
     await router.navigate(documentArrival(target));
   };

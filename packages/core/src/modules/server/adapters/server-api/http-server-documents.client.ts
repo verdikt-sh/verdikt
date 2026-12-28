@@ -1,3 +1,4 @@
+import type { SendOptions } from "@repo/core/modules/server/adapters/server-api/call-limits.mapper";
 import type {
   HttpOutcome,
   HttpSessionKey,
@@ -36,22 +37,25 @@ export class HttpServerDocumentsClient {
 
   public put(
     key: HttpSessionKey,
-    upload: HttpDocumentUpload,
+    { signal, sentBytes, ...upload }: HttpDocumentUpload & SendOptions,
   ): Promise<HttpOutcome<null>> {
     const body = new File([Buffer.from(upload.bytes)], "document", {
       type: isTextDocumentKind(upload.kind)
         ? DOCUMENT_CONTENT_TYPE
         : DOCUMENT_BYTES_CONTENT_TYPE,
     });
-    return this.http.call({
-      key,
-      send: (client, options) =>
-        client.documents.upload(
-          { query: { hash: upload.hash, kind: upload.kind }, body },
-          options,
-        ),
-      schemaOf: () => doneSchema,
-    });
+    return this.http.call(
+      {
+        key,
+        send: (client, options) =>
+          client.documents.upload(
+            { query: { hash: upload.hash, kind: upload.kind }, body },
+            options,
+          ),
+        schemaOf: () => doneSchema,
+      },
+      { signal, sentBytes: sentBytes ?? upload.bytes.byteLength },
+    );
   }
 
   public list(

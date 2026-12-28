@@ -45,7 +45,6 @@ import type {
   DeleteConversationCopiesRefusal,
   DirectoryMember,
   DocumentContent,
-  DocumentUpload,
   ForbiddenRefusal,
   FrictionsStored,
   FrictionUpload,
@@ -73,6 +72,7 @@ import type {
   SignInRefusal,
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import type { DocumentUpload } from "@repo/core/modules/server/domain/server/server-call.types";
 import type {
   ServerCompatibility,
   ServerIdentity,

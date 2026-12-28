@@ -25,7 +25,7 @@ export type HostClientProbe = {
     path: string,
     quotes: readonly string[],
   ): Promise<number>;
-  replyToCommentThread(threadId: string, body: string): Promise<void>;
+  replyToCommentThread(threadId: string, body: string): Promise<string>;
   resolveCommentThread(threadId: string): Promise<void>;
   commentThreads(taskId: string, path: string): Promise<ProbedCommentThread[]>;
   checkServer(): Promise<void>;
@@ -168,11 +168,9 @@ const probe: HostClientProbe = {
   createCommentThread,
   createCommentThreads,
   replyToCommentThread: async (threadId, body) => {
-    await connection.client.comment.reply({
-      threadId,
-      id: createUuidV7(),
-      body,
-    });
+    const id = createUuidV7();
+    await connection.client.comment.reply({ threadId, id, body });
+    return id;
   },
   resolveCommentThread: async (threadId) => {
     await connection.client.comment.resolve({ threadId });

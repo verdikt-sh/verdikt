@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
+import type { SyncTable } from "@repo/core/libs/sync/sync-table";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
@@ -10,7 +11,6 @@ import type { WriteIdentity } from "@repo/core/modules/preference/preference.ser
 import type {
   PullResult,
   SyncChange,
-  SyncTable,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import {
@@ -19,9 +19,11 @@ import {
 } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
 import { StorageSeqPulledEvent } from "@repo/core/modules/sync/domain/sync-organisation/storage-seq-pulled.event";
 import type { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
+import { isStopped } from "@repo/core/modules/sync/services/sync-engine/sync-engine.types";
 import { SyncReturnService } from "@repo/core/modules/sync/services/sync-return/sync-return.service";
 import { SyncReturnedTaskService } from "@repo/core/modules/sync/services/sync-returned-task/sync-returned-task.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
+import { SyncSettleService } from "@repo/core/modules/sync/services/sync-settle/sync-settle.service";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
 import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -42,9 +44,9 @@ function isDeleted(row: SyncChange["row"]): boolean {
 
 export interface SyncPullRun {
   organisation: SyncOrganisationAggregate;
-  open: () => boolean;
+  signal: AbortSignal;
   announced: (reached: number) => void;
-  busy: (retryAfterMs: number | null) => void;
+  failed: (retryAfterMs: number | null) => void;
 }
 
 @Injectable()
@@ -65,6 +67,7 @@ export class SyncPullService {
     private readonly server: ServerService,
     private readonly clock: ClockService,
     private readonly statuses: SyncStatusService,
+    private readonly settles: SyncSettleService,
     private readonly events: EventBus,
     private readonly returns: SyncReturnService,
     private readonly returned: SyncReturnedTaskService,
@@ -75,32 +78,48 @@ export class SyncPullService {
 
   public async pull({
     organisation,
-    open,
+    signal,
     announced,
-    busy,
+    failed,
   }: SyncPullRun): Promise<boolean> {
-    const identity = { orgId: organisation.orgId, owner: organisation.owner };
+    const identity = organisation.writer;
     let replay = false;
     let replayed = false;
-    while (open()) {
+    while (!signal.aborted) {
+      this.settles.pullStarts(organisation.orgId);
+      const after = organisation.cursor;
       const answer = await this.sync.pull({
         identity,
-        window: { after: organisation.cursor, limit: PULL_PAGE_SIZE },
+        window: { after, limit: PULL_PAGE_SIZE },
+        signal,
       });
       if (!answer.ok) {
-        this.logger.info("the sync engine waits for the next trigger", {
+        if (isStopped(signal)) {
+          return false;
+        }
+        this.logger.info("a pull did not go through", {
           failure: answer.failure,
         });
-        if (answer.failure === "busy") {
-          busy(answer.retryAfterMs);
-        }
+        failed(answer.failure === "busy" ? answer.retryAfterMs : null);
         return false;
       }
       announced(answer.value.reached);
       this.storageAt(organisation.orgId, answer.value.storage);
-      replay = (await this.apply(identity, answer.value)) || replay;
-      organisation.pulled(answer.value.cursor, this.clock.now());
+      const { value } = answer;
+      const replays = await this.settles.applying(identity, {
+        changes: value.changes,
+        apply: (changes) => this.apply(identity, { ...value, changes }),
+      });
+      if (replays === null) {
+        continue;
+      }
+      replay ||= replays;
+      if (organisation.cursor < after) {
+        continue;
+      }
+      organisation.pulled(value.cursor, this.clock.now());
       await this.organisations.save(organisation);
+      await this.statuses.showPulled();
       if (!answer.value.more) {
         if (!replay || replayed) {
           return true;

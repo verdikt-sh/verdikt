@@ -36,6 +36,7 @@ export interface SyncOrganisationProps {
   upload: SyncUploadState | null;
   lastMutationId: number;
   unanswered: readonly SyncUnansweredNumber[] | null;
+  provenFrom: number | null;
   cursor: number;
   lastSyncedAt: Date | null;
   detachedAt: Date | null;
@@ -64,6 +65,7 @@ export class SyncOrganisationAggregate extends Entity<SyncOrganisationProps> {
         upload: uploadFrom(null),
         lastMutationId: 0,
         unanswered: [],
+        provenFrom: null,
         cursor: 0,
         lastSyncedAt: null,
         detachedAt: null,
@@ -115,6 +117,14 @@ export class SyncOrganisationAggregate extends Entity<SyncOrganisationProps> {
 
   public get unanswered(): readonly SyncUnansweredNumber[] | null {
     return this.props.unanswered;
+  }
+
+  public get provenFrom(): number | null {
+    return this.props.provenFrom;
+  }
+
+  public get proofStart(): number {
+    return Math.min(this.provenFrom ?? this.props.cursor, this.props.cursor);
   }
 
   public get cursor(): number {
@@ -216,6 +226,18 @@ export class SyncOrganisationAggregate extends Entity<SyncOrganisationProps> {
     this.touch(at);
   }
 
+  public rewind(cursor: number): void {
+    this.props.cursor = Math.min(this.props.cursor, cursor);
+  }
+
+  public keepProof(): boolean {
+    if (this.provenFrom !== null) {
+      return false;
+    }
+    this.props.provenFrom = this.props.cursor;
+    return true;
+  }
+
   public sending(writes: readonly SyncNumberedWrite[]): boolean {
     if (this.props.unanswered === null) {
       return false;
@@ -247,6 +269,9 @@ export class SyncOrganisationAggregate extends Entity<SyncOrganisationProps> {
     this.props.unanswered = (this.props.unanswered ?? []).filter(
       ({ id }) => id > lastMutationId,
     );
+    if (this.props.unanswered.length === 0) {
+      this.props.provenFrom = null;
+    }
   }
 
   public detaching(at: Date): void {

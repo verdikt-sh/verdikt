@@ -5,6 +5,7 @@ import {
   DocumentThumbnail,
 } from "~/components/ui/document-thumbnail";
 import { VersionMark } from "~/components/version-mark";
+import { NotSentBadge } from "~/features/task-view/components/not-sent-badge";
 import { NotSharedBadge } from "~/features/task-view/components/not-shared-badge";
 import { OpenCommentCount } from "~/features/task-view/components/open-comment-count";
 import type { VersionedDocument } from "~/lib/document-versions";
@@ -18,6 +19,7 @@ type DocumentCardProps = {
   openComments: number;
   unreadComments: number;
   notShared: string | null;
+  notSent: string | null;
 };
 
 export function DocumentCard({
@@ -29,6 +31,7 @@ export function DocumentCard({
   openComments,
   unreadComments,
   notShared,
+  notSent,
 }: DocumentCardProps) {
   const { kind, excerpt, initialPrompt } = document.front.document;
   return (
@@ -56,6 +59,7 @@ export function DocumentCard({
               <VersionMark document={document} />
             </span>
             <NotSharedBadge text={notShared} />
+            <NotSentBadge text={notShared === null ? notSent : null} />
             <OpenCommentCount count={openComments} unread={unreadComments} />
             <span className="shrink-0 text-detail-muted">{age}</span>
           </div>

@@ -3,6 +3,7 @@ import { readList } from "@repo/core/libs/async/read-list";
 import type {
   SyncOutbox,
   SyncOutboxEntry,
+  SyncOutboxPageInput,
   SyncSent,
   SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
@@ -33,6 +34,8 @@ function pushedLabel(
 export class TaskLabelOutboxService implements SyncOutbox<TaskLabelArgs> {
   public readonly name = "task.label";
 
+  public readonly pageMax = null;
+
   public constructor(
     @Inject(LABEL_DB) private readonly db: LabelDb,
     private readonly server: ServerService,
@@ -55,6 +58,7 @@ export class TaskLabelOutboxService implements SyncOutbox<TaskLabelArgs> {
     if (!this.isTaken(orgId) && this.server.releaseOf(orgId) !== null) {
       return 0;
     }
+    const unsent = await this.tasks.waitingForServerIn(orgId);
     const row = await this.db
       .selectFrom("task_label_outbox")
       .select((eb) =>
@@ -62,6 +66,9 @@ export class TaskLabelOutboxService implements SyncOutbox<TaskLabelArgs> {
       )
       .where("org_id", "=", orgId)
       .where("member_id", "=", owner)
+      .$if(unsent.length > 0, (query) =>
+        query.where("task_id", "not in", unsent),
+      )
       .executeTakeFirstOrThrow();
     return Number(row.waiting);
   }
@@ -75,7 +82,7 @@ export class TaskLabelOutboxService implements SyncOutbox<TaskLabelArgs> {
   }
 
   public async outboxPage(
-    { orgId, owner }: SyncWriter,
+    { orgId, owner, ids: asked }: SyncOutboxPageInput,
     limit: number,
   ): Promise<SyncOutboxEntry<TaskLabelArgs>[]> {
     if (!this.isTaken(orgId)) {
@@ -91,6 +98,9 @@ export class TaskLabelOutboxService implements SyncOutbox<TaskLabelArgs> {
       ])
       .where("org_id", "=", orgId)
       .where("member_id", "=", owner)
+      .$if(asked !== undefined, (query) =>
+        query.where("task_id", "in", asked ?? []),
+      )
       .$if(unsent.length > 0, (query) =>
         query.where("task_id", "not in", unsent),
       )
@@ -206,6 +216,10 @@ export class TaskLabelOutboxService implements SyncOutbox<TaskLabelArgs> {
       .where("member_id", "=", owner)
       .where("task_id", "in", ids)
       .execute();
+  }
+
+  public requeue(_writer: SyncWriter, _ids: readonly string[]): Promise<void> {
+    return Promise.resolve();
   }
 
   private isTaken(orgId: string): boolean {

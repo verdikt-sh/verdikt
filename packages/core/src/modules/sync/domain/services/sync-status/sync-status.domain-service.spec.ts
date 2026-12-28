@@ -14,6 +14,9 @@ const CONNECTED: SyncFacts = {
   pending: false,
   behind: false,
   lastSyncedAt: null,
+  unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+  unsentElsewhere: [],
+  live: true,
 };
 
 function uploading(
@@ -131,6 +134,27 @@ describe("SyncStatusDomainService", () => {
       state: "syncing",
     });
   });
+
+  it.each([
+    { facts: { link: "unreachable" }, trouble: false, waiting: 4 },
+    { facts: { compatible: false }, trouble: false, waiting: 4 },
+    { facts: {}, trouble: true, waiting: 4 },
+    { facts: {}, trouble: false, waiting: 0 },
+  ] as const)(
+    "says what waits while $facts and trouble $trouble: $waiting",
+    ({ facts, trouble, waiting }) => {
+      const read: SyncFacts = {
+        ...CONNECTED,
+        ...facts,
+        unsent: { count: 1, waiting: 4, version: 2, trouble },
+      };
+
+      expect(sync.unsentOf(read, sync.statusOf(read))).toEqual({
+        ...read.unsent,
+        waiting,
+      });
+    },
+  );
 
   it("is synced once every outbox is empty and the pull reached what the server announced", () => {
     expect(sync.statusOf(CONNECTED)).toEqual({ state: "synced" });

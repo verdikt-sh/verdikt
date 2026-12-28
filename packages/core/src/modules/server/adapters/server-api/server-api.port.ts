@@ -1,3 +1,4 @@
+import type { SyncTable } from "@repo/core/libs/sync/sync-table";
 import type {
   AppendedSkillUses,
   AppendSkillUsesRefusal,
@@ -16,12 +17,14 @@ import type {
   ReadConversationChunkRefusal,
   ReadDocumentRefusal,
   SentConversationChunk,
+  SentDocument,
   SentFrictions,
   ServerConversationCopy,
   SetStoragePolicyRefusal,
   SignInRefusal,
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/domain/server/server-answer.types";
+import type { DocumentUpload } from "@repo/core/modules/server/domain/server/server-call.types";
 import type {
   PulledCosts,
   RemoteCostSlot,
@@ -52,6 +55,8 @@ import type {
 import type { ServerRole } from "@repo/core/modules/server/domain/server/server.catalog";
 import type {
   ServerAnswer,
+  ServerCallOptions,
+  UploadCallOptions,
   ServerCompatibility,
   ServerIdentity,
   SessionKey,
@@ -60,6 +65,9 @@ import type {
 export type {
   CommonRefusal,
   ServerAnswer,
+  ServerCallFailure,
+  ServerCallOptions,
+  UploadCallOptions,
   SessionKey,
 } from "@repo/core/modules/server/domain/server/server.types";
 import type { loadMachineSchema } from "@repo/server-contract/load.contract";
@@ -67,6 +75,8 @@ import type { SharedFlowStepStart } from "@repo/server-contract/shared-flow-step
 import type { z } from "zod";
 
 export const SERVER_API_PORT = Symbol("SERVER_API_PORT");
+
+export type { DocumentUpload };
 
 export type {
   AppendedSkillUses,
@@ -99,6 +109,7 @@ export type {
   ReadConversationChunkRefusal,
   ReadDocumentRefusal,
   SentConversationChunk,
+  SentDocument,
   SentFrictions,
   ServerConversationCopy,
   SignInRefusal,
@@ -197,6 +208,8 @@ export type PushBatch = {
   mutations: readonly SyncMutation[];
 };
 
+export type PushCall = PushBatch & ServerCallOptions;
+
 export type PushOutcome = "applied" | "already-applied" | "refused";
 
 export type PushedMutation = {
@@ -214,15 +227,6 @@ export type PushAnswer =
     }
   | { kind: "out-of-order"; lastMutationId: number };
 
-export type SyncTable =
-  | "task"
-  | "comment_thread"
-  | "comment"
-  | "document"
-  | "task_activity"
-  | "automation_copy"
-  | "label_name";
-
 export type SyncChange = {
   seq: number;
   table: SyncTable;
@@ -230,6 +234,8 @@ export type SyncChange = {
 };
 
 export type PullWindow = { after: number; limit: number };
+
+export type PullCall = PullWindow & ServerCallOptions;
 
 export type PullResult = {
   changes: readonly SyncChange[];
@@ -240,11 +246,7 @@ export type PullResult = {
   storage: number | null;
 };
 
-export type DocumentUpload = {
-  hash: string;
-  kind: DocumentKind;
-  bytes: Uint8Array;
-};
+export type UploadCall = DocumentUpload & UploadCallOptions;
 
 export type ServerDocument = {
   id: string;
@@ -458,16 +460,16 @@ export interface ServerApiPort {
   ): Promise<ServerAnswer<null, RevokeAccessLinkRefusal>>;
   pushMutations(
     session: SessionKey,
-    batch: PushBatch,
+    batch: PushCall,
   ): Promise<ServerAnswer<PushAnswer>>;
   pullChanges(
     session: SessionKey,
-    window: PullWindow,
+    window: PullCall,
   ): Promise<ServerAnswer<PullResult>>;
   watchPokes(session: SessionKey, listener: PokeListener): PokeWatch;
   putDocument(
     session: SessionKey,
-    upload: DocumentUpload,
+    upload: UploadCall,
   ): Promise<ServerAnswer<null, PutDocumentRefusal>>;
   listDocuments(
     session: SessionKey,

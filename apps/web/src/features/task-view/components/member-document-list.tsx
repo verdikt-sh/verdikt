@@ -4,11 +4,11 @@ import type { MemberTask } from "~/api/member-task.queries";
 import { DocumentList } from "~/features/task-view/components/document-list";
 import { memberDocumentsOf } from "~/lib/member-document";
 
-const NOTHING_HELD_BACK: ReadonlyMap<string, string> = new Map();
+const NOTHING: ReadonlyMap<string, string> = new Map();
 
 type MemberDocumentListProps = Omit<
   ComponentProps<typeof DocumentList>,
-  "documents" | "failed" | "notShared"
+  "documents" | "failed" | "notShared" | "notSent"
 > & { memberTask: MemberTask | null; failed: boolean };
 
 export function MemberDocumentList({
@@ -23,7 +23,8 @@ export function MemberDocumentList({
         memberTask === null ? null : memberDocumentsOf(memberTask.documents)
       }
       failed={failed}
-      notShared={NOTHING_HELD_BACK}
+      notShared={NOTHING}
+      notSent={NOTHING}
     />
   );
 }

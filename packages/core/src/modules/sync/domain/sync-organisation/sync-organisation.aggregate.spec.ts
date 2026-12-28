@@ -350,6 +350,39 @@ describe("SyncOrganisationAggregate", () => {
       expect(organisation.unanswered).toEqual([{ id: 2, write: "b" }]);
     });
 
+    it("proves a write from the cursor its first number left with, until every number is answered", () => {
+      const organisation = SyncOrganisationAggregate.attach({
+        ...NORTHWIND,
+        clientId: "client-1",
+        at: ATTACHED_AT,
+      });
+      organisation.pulled(4, ATTACHED_AT);
+
+      organisation.keepProof();
+      organisation.sending([{ id: 1, write: "a" }]);
+      organisation.pulled(9, ATTACHED_AT);
+      organisation.keepProof();
+      const unanswered = organisation.proofStart;
+      organisation.replay(ATTACHED_AT);
+      const replayed = organisation.proofStart;
+      organisation.pulled(9, ATTACHED_AT);
+      organisation.realign(1);
+
+      expect([unanswered, replayed, organisation.proofStart]).toEqual([
+        4, 0, 9,
+      ]);
+    });
+
+    it("goes back to read again what it skipped, and never forward", () => {
+      const organisation = attached();
+      organisation.pulled(9, ATTACHED_AT);
+
+      organisation.rewind(4);
+      organisation.rewind(7);
+
+      expect(organisation.cursor).toBe(4);
+    });
+
     it("doubts every number of a row an older version wrote, until the server answers once", () => {
       const organisation = new SyncOrganisationAggregate({
         id: "client-1",
@@ -360,6 +393,7 @@ describe("SyncOrganisationAggregate", () => {
           upload: null,
           lastMutationId: 4,
           unanswered: null,
+          provenFrom: null,
           cursor: 0,
           lastSyncedAt: null,
           detachedAt: null,
@@ -371,6 +405,9 @@ describe("SyncOrganisationAggregate", () => {
       const write = { id: 5, write: "a" };
 
       expect(organisation.sending([write])).toBe(false);
+      expect(organisation.keepProof()).toBe(true);
+      expect(organisation.keepProof()).toBe(false);
+      expect(organisation.provenFrom).toBe(0);
       expect(organisation.unanswered).toBeNull();
       expect(organisation.doubts(write)).toBe(true);
 

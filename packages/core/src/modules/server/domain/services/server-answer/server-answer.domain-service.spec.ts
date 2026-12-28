@@ -126,9 +126,9 @@ describe("ServerAnswerDomainService", () => {
   });
 
   it.each(["hash-mismatch", "not-text", "kind-not-kept", "too-large"] as const)(
-    "says a document the server refuses as %s was not kept",
+    "says why the server did not keep a document it refuses as %s",
     (reason) => {
-      expect(answers.refused(reason, PUT_DOCUMENT_REFUSALS)).toBe(false);
+      expect(answers.refused(reason, PUT_DOCUMENT_REFUSALS)).toBe(reason);
     },
   );
 

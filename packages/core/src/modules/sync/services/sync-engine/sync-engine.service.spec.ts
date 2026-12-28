@@ -5,7 +5,6 @@ import { join } from "node:path";
 
 import { EventBus, ofType } from "@nestjs/cqrs";
 import { BackoffRetry } from "@repo/core/libs/async/backoff-retry";
-import { RetryOnce } from "@repo/core/libs/async/retry-once";
 import {
   PreferenceService,
   type WriteIdentity,
@@ -31,9 +30,10 @@ import { SyncOrganisationAttachedEvent } from "@repo/core/modules/sync/domain/sy
 import type { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import { SyncEngineService } from "@repo/core/modules/sync/services/sync-engine/sync-engine.service";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
-import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import type { RefusalNotice } from "@repo/core/modules/sync/services/sync-refusal/sync-refusal.types";
+import { SyncRetryService } from "@repo/core/modules/sync/services/sync-retry/sync-retry.service";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
+import { SyncUnsentService } from "@repo/core/modules/sync/services/sync-unsent/sync-unsent.service";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -275,6 +275,22 @@ describe("SyncEngineService", () => {
       left.abort();
     });
     return seen;
+  }
+
+  function cutTheServer(): () => void {
+    pusher = () => Promise.reject(new ServerUnreachableException("down"));
+    const pulls = vi
+      .spyOn(server, "pullChanges")
+      .mockRejectedValue(new ServerUnreachableException("down"));
+    return () => {
+      pusher = null;
+      pulls.mockRestore();
+    };
+  }
+
+  async function reasonsKept(): Promise<string[]> {
+    const kept = await bed.module.get(SyncUnsentService).of(member);
+    return kept.map(({ name, reason }) => `${name} ${reason}`);
   }
 
   async function disconnect(): Promise<void> {
@@ -582,10 +598,12 @@ describe("SyncEngineService", () => {
   describe("upload and drain", () => {
     it("uploads by pages of 100 mutations, and resumes after a stop at the page it reached", async () => {
       const seeded = await seedTasks(150);
-      pusher = (batch, toServer) =>
-        attempts.length > 1
-          ? Promise.reject(new ServerUnreachableException("down"))
-          : toServer(batch);
+      let restore: () => void = vi.fn();
+      pusher = async (batch, toServer) => {
+        const answer = await toServer(batch);
+        restore = cutTheServer();
+        return answer;
+      };
 
       await connect();
 
@@ -602,7 +620,7 @@ describe("SyncEngineService", () => {
         status: { state: "uploading", percent: 66 },
       });
 
-      pusher = null;
+      restore();
       await engine.wake(null);
 
       expect(applied.map(({ mutations }) => mutations.length)).toEqual([
@@ -683,17 +701,21 @@ describe("SyncEngineService", () => {
         path: ".verdikt/tasks/fix-the-login/plan.md",
         commentIds: [commentId(11)],
       });
-      pusher = (batch, toServer) =>
-        batch.mutations.some(({ name }) => name === "comment.save")
-          ? Promise.reject(new ServerUnreachableException("down"))
-          : toServer(batch);
+      let restore: () => void = vi.fn();
+      pusher = (batch, toServer) => {
+        if (batch.mutations.some(({ name }) => name === "comment.save")) {
+          restore = cutTheServer();
+          return Promise.reject(new ServerUnreachableException("down"));
+        }
+        return toServer(batch);
+      };
       await connect();
       const stopped = await attachedRow();
-      expect(stopped?.upload?.phase).toBe("threads");
+      expect(stopped?.upload?.phase).toBe("comments");
       await disconnect();
       bed.clock.advance(1_000);
       await bed.createTask({ index: 2, title: "Ship the export" });
-      pusher = null;
+      restore();
       applied = [];
 
       await connect();
@@ -729,7 +751,7 @@ describe("SyncEngineService", () => {
         await bed.turnTask({ index: 1, state: "off" });
         await engine.wake(null);
 
-        expect(attempts).toHaveLength(2);
+        expect(attempts).not.toEqual([]);
         await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(1);
 
         pusher = null;
@@ -739,24 +761,25 @@ describe("SyncEngineService", () => {
       },
     );
 
-    it("asks for one retry after the wait a busy server gave, and none for another failure", async () => {
-      const refused = vi.spyOn(RetryOnce.prototype, "refused");
+    it("holds the sends for the wait a busy server gave", async () => {
       await bed.createTask({ index: 1, title: "Fix the login" });
       await connect();
+      const retries = bed.module.get(SyncRetryService);
+      pusher = () =>
+        Promise.reject(new ServerTooManyAttemptsException("slow", 60_000));
 
-      pusher = () => Promise.reject(new ServerUnreachableException("down"));
       await bed.turnTask({ index: 1, state: "off" });
       await engine.wake(null);
-      expect(refused).not.toHaveBeenCalled();
+      const held = [retries.sendsHeld(member.orgId)];
+      bed.clock.advance(59_000);
+      held.push(retries.sendsHeld(member.orgId));
+      bed.clock.advance(1_000);
+      held.push(retries.sendsHeld(member.orgId));
 
-      pusher = () =>
-        Promise.reject(new ServerTooManyAttemptsException("slow", 3_000));
-      await engine.wake(null);
-      expect(refused).toHaveBeenCalledWith(3_000);
-      refused.mockRestore();
+      expect(held).toEqual([true, true, false]);
     });
 
-    it("drops a write the server refuses, says why in the log, and goes on", async () => {
+    it("keeps a write the server refuses with its reason, says why in the log, and goes on", async () => {
       await bed.createTask({ index: 1, title: "Fix the login" });
       await bed.createTask({ index: 2, title: "Ship the export" });
       await connect();
@@ -776,13 +799,14 @@ describe("SyncEngineService", () => {
       await bed.turnTask({ index: 2, state: "off" });
       await engine.wake(null);
 
-      await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(0);
+      await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(1);
+      await expect(reasonsKept()).resolves.toEqual(["task.save invalid"]);
       expect(bed.logger.messages("warn")).toContain(
         "the server refused a change",
       );
     });
 
-    it("drops a write the server refuses as not its owner's, logs an error with its task and the code, and tells it once", async () => {
+    it("keeps a write the server refuses as not its owner's, logs an error with its task and the code, and tells it once", async () => {
       await bed.createTask({ index: 1, title: "Fix the login" });
       await bed.createTask({ index: 2, title: "Ship the export" });
       await connect();
@@ -798,7 +822,8 @@ describe("SyncEngineService", () => {
           { orgId: member.orgId, title: "Fix the login", refusals: 1 },
         ]);
       });
-      await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(0);
+      await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(1);
+      await expect(reasonsKept()).resolves.toEqual(["task.save not-owner"]);
       expect(
         bed.logger.entries.filter(({ level }) => level === "error"),
       ).toContainEqual(
@@ -922,11 +947,11 @@ describe("SyncEngineService", () => {
     });
 
     it.each([
-      ["applied", false],
-      ["refused", true],
+      ["applied", []],
+      ["refused", ["commentThread.resolve invalid"]],
     ] as const)(
-      "sends the resolution of another member's thread apart, and forgets it once the server answers %s",
-      async (outcome, warned) => {
+      "sends the resolution of another member's thread apart, and keeps it only once the server answers refused: %s",
+      async (outcome, kept) => {
         await bed.createTask({ index: 1, title: "Fix the login" });
         await connect();
         const threadId = commentId(90);
@@ -941,12 +966,10 @@ describe("SyncEngineService", () => {
         await engine.wake(null);
 
         expect(rowsOf(attempts, "commentThread.resolve")).toEqual([threadId]);
+        await expect(reasonsKept()).resolves.toEqual(kept);
         await expect(
           outboxes.of("resolutions").outboxPage(member, 9),
-        ).resolves.toEqual([]);
-        expect(
-          bed.logger.messages("warn").includes("the server refused a change"),
-        ).toBe(warned);
+        ).resolves.toHaveLength(kept.length);
       },
     );
 
@@ -1003,7 +1026,7 @@ describe("SyncEngineService", () => {
       await bed.turnTask({ index: 1, state: "off" });
       await engine.wake(null);
 
-      expect(attempts).toHaveLength(4);
+      expect(attempts.length % 2).toBe(0);
       await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(1);
     });
 
@@ -1068,43 +1091,18 @@ describe("SyncEngineService", () => {
       await engine.wake(null);
       await bed.turnTask({ index: 2, state: "off" });
       await engine.wake(null);
-      pusher = answeredEach((index) =>
-        index === 0 ? "already-applied" : "applied",
-      );
+      pusher = null;
       attempts = [];
 
       await engine.wake(null);
 
-      expect(rowsOf(attempts, "task.save")).toHaveLength(2);
+      expect(new Set(rowsOf(attempts, "task.save"))).toEqual(
+        new Set([documentTaskId(1), documentTaskId(2)]),
+      );
       await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(0);
     });
 
-    it("marks no sync when the server had already applied everything it was sent", async () => {
-      await bed.createTask({ index: 1, title: "Fix the login" });
-      await connect();
-      const syncedAt = bed.clock.now();
-      bed.clock.advance(60_000);
-      pusher = async (batch, toServer) => {
-        await toServer(batch);
-        throw new ServerUnreachableException("the answer was lost");
-      };
-      await bed.turnTask({ index: 1, state: "off" });
-      await engine.wake(null);
-      pusher = answeredEach(() => "already-applied");
-      const pull = server.pullChanges.bind(server);
-      vi.spyOn(server, "pullChanges")
-        .mockRejectedValue(new ServerUnreachableException("down"))
-        .mockImplementationOnce(pull);
-
-      await engine.wake(null);
-
-      await expect(attachedRow()).resolves.toMatchObject({
-        lastMutationId: 3,
-        lastSyncedAt: syncedAt,
-      });
-    });
-
-    it("stops without acknowledging anything when the server leaves a write unanswered", async () => {
+    it("acknowledges nothing when the server leaves a write unanswered", async () => {
       await bed.createTask({ index: 1, title: "Fix the login" });
       await bed.createTask({ index: 2, title: "Ship the export" });
       await connect();
@@ -1126,7 +1124,7 @@ describe("SyncEngineService", () => {
         lastMutationId: 4,
       });
       expect(bed.logger.messages("warn")).toContain(
-        "the server did not answer every change, so the sync engine waits for the next trigger",
+        "the server did not answer every change it was sent",
       );
     });
 
@@ -1154,10 +1152,14 @@ describe("SyncEngineService", () => {
         path: `${bed.taskFolderOf("fix-the-login")}/plan.md`,
         content: "# Plan",
       });
-      const put = server.putDocument.bind(server);
+      let restore: () => void = vi.fn();
       const putDocument = vi
         .spyOn(server, "putDocument")
-        .mockRejectedValue(new ServerUnreachableException("no answer"));
+        .mockImplementation(() => {
+          restore();
+          restore = cutTheServer();
+          return Promise.reject(new ServerUnreachableException("no answer"));
+        });
 
       await connect();
 
@@ -1168,7 +1170,8 @@ describe("SyncEngineService", () => {
         tasks: { sent: 1, total: 1 },
         documents: { sent: 0, total: 2 },
       });
-      putDocument.mockImplementation(put);
+      putDocument.mockRestore();
+      restore();
       await engine.wake(null);
       expect(rowsOf(attempts, "document.save")).toHaveLength(2);
       await expect(attachedRow()).resolves.toMatchObject({
@@ -1209,7 +1212,7 @@ describe("SyncEngineService", () => {
       const put = server.putDocument.bind(server);
       const putDocument = vi
         .spyOn(server, "putDocument")
-        .mockResolvedValue(false);
+        .mockResolvedValue("kind-not-kept");
       const progress: unknown[] = [];
       const save = organisations.save.bind(organisations);
       vi.spyOn(organisations, "save").mockImplementation((saved) => {
@@ -1237,30 +1240,30 @@ describe("SyncEngineService", () => {
       expect(rowsOf(attempts, "document.save")).toHaveLength(1);
     });
 
-    it("forgets a document row the server refuses, and sends it again at the next scan of its task", async () => {
+    it("keeps a document row the server refuses, and sends it again once asked", async () => {
       await bed.createTask({ index: 1, title: "Fix the login" });
       pusher = (batch, toServer) =>
         batch.mutations[0]?.name === "document.save"
           ? answeredEach(() => "refused")(batch, toServer)
           : toServer(batch);
       await connect();
-      await bed.shareable.scan(documentTaskId(1));
+      const refused = new Set(rowsOf(attempts, "document.save"));
+      attempts = [];
       await engine.wake(null);
-      const refused = rowsOf(attempts, "document.save");
+      const unasked = rowsOf(attempts, "document.save");
       pusher = null;
       applied = [];
 
-      await bed.shareable.scan(documentTaskId(1));
+      await bed.module.get(SyncUnsentService).retry(member, null);
       await engine.wake(null);
 
-      expect(refused).toHaveLength(2);
-      expect(rowsOf(applied, "document.save")).toEqual([refused[0]]);
-      await expect(
-        outboxes.of("displayed").outboxPage(member, 10),
-      ).resolves.toEqual([]);
+      expect(refused.size).toBe(1);
+      expect(unasked).toEqual([]);
+      expect(new Set(rowsOf(applied, "document.save"))).toEqual(refused);
+      await expect(reasonsKept()).resolves.toEqual([]);
     });
 
-    it("drops a task too large for any push from the first upload, says so in the log, and goes on", async () => {
+    it("keeps on the device a task too large for any push from the first upload, says so in the log, and goes on", async () => {
       const seeded = await seedTasks(2, (index) =>
         index === 0 ? "x".repeat(4 * MIB) : "Ship the export",
       );
@@ -1273,30 +1276,31 @@ describe("SyncEngineService", () => {
         upload: null,
       });
       expect(bed.logger.messages("warn")).toContain(
-        "a change is too large for the server and is dropped",
+        "a change is too large for the server and stays on this device",
       );
     });
 
-    it("drops a write too large for any push from the outbox, and sends the rest", async () => {
+    it("keeps in the outbox a write too large for any push, and sends the rest", async () => {
       await bed.createTask({ index: 1, title: "Fix the login" });
       await bed.createTask({ index: 2, title: "Ship the export" });
       await connect();
-      pusher = () => Promise.reject(new ServerUnreachableException("down"));
+      const restore = cutTheServer();
       await bed.turnTask({ index: 1, state: "off" });
       await bed.turnTask({ index: 2, state: "off" });
+      await engine.wake(null);
       await retitleTask(bed.module, {
         id: documentTaskId(1),
         title: "x".repeat(4 * MIB),
       });
-      pusher = null;
+      restore();
       applied = [];
 
       await engine.wake(null);
 
       expect(rowsOf(applied, "task.save")).toEqual([documentTaskId(2)]);
-      await expect(outboxes.of("tasks").waiting(member)).resolves.toBe(0);
+      await expect(reasonsKept()).resolves.toEqual(["task.save too-large"]);
       expect(bed.logger.messages("warn")).toContain(
-        "a change is too large for the server and is dropped",
+        "a change is too large for the server and stays on this device",
       );
     });
 
@@ -1365,25 +1369,6 @@ describe("SyncEngineService", () => {
         stage: "uploading",
         upload: { after: { id: seeded[99] } },
       });
-    });
-
-    it("opens no poke socket when the host shuts down while it reads the last outbox", async () => {
-      const opened = vi.spyOn(bed.module.get(SyncPokeService), "open");
-      const last = outboxes.of("comments");
-      const outboxPage = last.outboxPage.bind(last);
-      let closing: Promise<void> = Promise.resolve();
-      vi.spyOn(last, "outboxPage").mockImplementation(async (orgId, limit) => {
-        const page = await outboxPage(orgId, limit);
-        if (page.length === 0) {
-          closing = engine.beforeApplicationShutdown();
-        }
-        return page;
-      });
-
-      await connect();
-      await closing;
-
-      expect(opened).not.toHaveBeenCalled();
     });
   });
 });

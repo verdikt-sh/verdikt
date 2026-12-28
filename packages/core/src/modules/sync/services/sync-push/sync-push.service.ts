@@ -6,8 +6,6 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type {
   PushBatch,
   SyncMutation,
-  SyncMutationName,
-  SyncTable,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   SYNC_ORGANISATION_REPOSITORY,
@@ -15,15 +13,19 @@ import {
 } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
 import type { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import type { SyncNumberedWrite } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.types";
+import { SYNCED_KINDS } from "@repo/core/modules/sync/domain/synced-kind/synced-kind.catalog";
+import { PULL_PAGE_SIZE } from "@repo/core/modules/sync/services/sync-pull/sync-pull.service";
 import {
   type AnsweredPush,
+  HALF_ANSWERED,
   pairedAnswers,
   type Pushed,
   type PushInput,
-} from "@repo/core/modules/sync/services/sync-engine/sync-engine.types";
-import { PULL_PAGE_SIZE } from "@repo/core/modules/sync/services/sync-pull/sync-pull.service";
-import { SyncRefusalService } from "@repo/core/modules/sync/services/sync-refusal/sync-refusal.service";
-import { SyncRunnersService } from "@repo/core/modules/sync/services/sync-runners/sync-runners.service";
+  type SendFailure,
+  sendFailureOf,
+  STOPPED,
+  UNSETTLED,
+} from "@repo/core/modules/sync/services/sync-push/sync-push.types";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 
 function numberedWrite({ id, name, args }: SyncMutation): SyncNumberedWrite {
@@ -33,23 +35,14 @@ function numberedWrite({ id, name, args }: SyncMutation): SyncNumberedWrite {
   return { id, write };
 }
 
-const TABLES: Record<SyncMutationName, SyncTable> = {
-  "task.save": "task",
-  "commentThread.save": "comment_thread",
-  "commentThread.resolve": "comment_thread",
-  "comment.save": "comment",
-  "document.save": "document",
-  "taskActivity.save": "task_activity",
-  "automation.save": "automation_copy",
-  "task.label": "task",
-  "labelName.save": "label_name",
-};
-
-function seenBefore({ mutations }: PushBatch, pushed: Pushed): number {
+function seenBefore(
+  { mutations }: PushBatch,
+  { lastMutationId, answers }: Pushed,
+): number {
   const last = mutations.at(-1)?.id ?? 0;
-  return pushed.lastMutationId > last
+  return lastMutationId > last
     ? mutations.length
-    : pushed.outcomes.lastIndexOf("already-applied") + 1;
+    : answers.findLastIndex(({ outcome }) => outcome === "already-applied") + 1;
 }
 
 @Injectable()
@@ -60,8 +53,6 @@ export class SyncPushService {
     private readonly sync: SyncSessionService,
     @Inject(SYNC_ORGANISATION_REPOSITORY)
     private readonly organisations: SyncOrganisationRepositoryPort,
-    private readonly runners: SyncRunnersService,
-    private readonly refusals: SyncRefusalService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "sync" });
@@ -69,8 +60,9 @@ export class SyncPushService {
 
   public async push(
     organisation: SyncOrganisationAggregate,
-    { name, rows, realigned = false }: PushInput,
-  ): Promise<Pushed | null> {
+    input: PushInput,
+  ): Promise<Pushed | SendFailure> {
+    const { name, rows, signal, realigned = false } = input;
     const mutations: SyncMutation[] = rows.map((args, index) => ({
       id: organisation.lastMutationId + 1 + index,
       name,
@@ -79,147 +71,147 @@ export class SyncPushService {
     const batch = { clientId: organisation.clientId, mutations };
     const writes = mutations.map(numberedWrite);
     const firstGiven = writes.map((write) => organisation.doubts(write));
-    if (organisation.sending(writes)) {
+    const keptProof = organisation.keepProof();
+    if (organisation.sending(writes) || keptProof) {
       await this.organisations.save(organisation);
     }
     const answer = await this.sync.push({
-      identity: { orgId: organisation.orgId, owner: organisation.owner },
+      identity: organisation.writer,
       batch,
+      signal,
     });
     if (answer.ok) {
-      const { value } = answer;
-      const paired = pairedAnswers({ mutations, value });
-      if (!paired.ok) {
-        this.logger.warn(
-          "the server did not answer every change, so the sync engine waits for the next trigger",
-          { mutation: paired.unanswered },
-        );
-        return null;
+      const { lastMutationId, reached } = answer.value;
+      const answers = pairedAnswers(mutations, answer.value);
+      if (answers === null) {
+        this.logger.warn("the server did not answer every change it was sent", {
+          sent: mutations.length,
+          answered: answer.value.results.length,
+        });
+        return HALF_ANSWERED;
       }
-      const { answered } = paired;
-      const pushed: Pushed = {
-        lastMutationId: value.lastMutationId,
-        outcomes: answered.map(({ outcome }) => outcome),
-        applied: value.results.some(({ outcome }) => outcome === "applied"),
-        reached: value.reached,
-      };
       return this.pushDoubted(organisation, {
         batch,
-        rows,
-        answered,
-        pushed,
+        input,
+        pushed: {
+          ok: true,
+          lastMutationId,
+          answers,
+          reached,
+          replayFrom: null,
+        },
         firstGiven,
-        realigned,
       });
     }
     if (answer.failure === "out-of-order" && !realigned) {
       organisation.realign(answer.lastMutationId);
       await this.organisations.save(organisation);
-      return this.push(organisation, { name, rows, realigned: true });
+      return this.push(organisation, { ...input, realigned: true });
     }
-    if (answer.failure === "busy") {
-      this.runners.refused(organisation.orgId, answer.retryAfterMs);
-    }
-    this.logger.info("the sync engine waits for the next trigger", {
-      failure: answer.failure,
+    const failure = sendFailureOf(answer);
+    this.logger.info("a push did not go through", {
+      failure: failure.failure,
+      sent: mutations.length,
     });
-    return null;
+    return failure;
   }
 
   private async pushDoubted(
     organisation: SyncOrganisationAggregate,
-    { batch, rows, answered, pushed, firstGiven, realigned }: AnsweredPush,
-  ): Promise<Pushed | null> {
+    { batch, input, pushed, firstGiven }: AnsweredPush,
+  ): Promise<Pushed | SendFailure> {
+    const { rows, realigned = false } = input;
+    const outcomes = pushed.answers.map(({ outcome }) => outcome);
     const seen = seenBefore(batch, pushed);
     const carriedAnother = batch.mutations.map(
       (mutation, index) =>
-        pushed.outcomes[index] !== "applied" &&
+        outcomes[index] !== "applied" &&
         organisation.doubts(numberedWrite(mutation)),
     );
     const unproven = rows.filter(
       (_row, index) =>
-        pushed.outcomes[index] === "already-applied" &&
-        carriedAnother[index] !== true,
+        outcomes[index] === "already-applied" && carriedAnother[index] !== true,
     );
-    const name = batch.mutations[0]?.name;
     const held =
-      name === undefined || unproven.length === 0
+      unproven.length === 0
         ? new Set<string>()
-        : await this.heldByServer(organisation, { name, rows: unproven });
-    if (held === null) {
-      return null;
+        : await this.heldByServer(organisation, { ...input, rows: unproven });
+    if (!(held instanceof Set)) {
+      return held;
     }
     const reused = rows.map(({ id }, index) => {
       if (carriedAnother[index] === true) return false;
-      return pushed.outcomes[index] === "refused"
+      return outcomes[index] === "refused"
         ? index < seen && firstGiven[index] === true
-        : pushed.outcomes[index] === "already-applied" && !held.has(id);
+        : outcomes[index] === "already-applied" && !held.has(id);
     });
     const doubted = rows.map(
       (_row, index) => carriedAnother[index] === true || reused[index] === true,
     );
-    this.refusals.answered(
-      organisation.orgId,
-      answered.filter((_mutation, index) => doubted[index] !== true),
-    );
+    const replayFrom = held.size > 0 ? organisation.proofStart : null;
     organisation.realign(pushed.lastMutationId);
-    if (name === undefined || !doubted.includes(true)) {
-      return pushed;
+    if (replayFrom !== null) {
+      organisation.rewind(replayFrom);
     }
     await this.organisations.save(organisation);
+    if (!doubted.includes(true)) {
+      return { ...pushed, replayFrom };
+    }
     if (realigned && reused.includes(true)) {
       this.logger.warn(
-        "the server had already seen the number of a new change twice in a row, so the sync engine waits for the next trigger",
+        "the server had already seen the number of a new change twice in a row, so the sends wait",
       );
-      return null;
+      return UNSETTLED;
     }
     const again = await this.push(organisation, {
-      name,
+      ...input,
       rows: rows.filter((_row, index) => doubted[index] === true),
       realigned: true,
     });
-    if (again === null) {
-      return null;
+    if (!again.ok) {
+      return again;
     }
-    const outcomes = [...again.outcomes];
+    const answers = [...again.answers];
     return {
       ...again,
-      outcomes: pushed.outcomes.map((outcome, index) =>
-        doubted[index] === true ? (outcomes.shift() ?? outcome) : outcome,
+      replayFrom: replayFrom ?? again.replayFrom,
+      answers: pushed.answers.map((answer, index) =>
+        doubted[index] === true ? (answers.shift() ?? answer) : answer,
       ),
-      applied: pushed.applied || again.applied,
     };
   }
 
   private async heldByServer(
     organisation: SyncOrganisationAggregate,
-    { name, rows }: Pick<PushInput, "name" | "rows">,
-  ): Promise<ReadonlySet<string> | null> {
+    { name, rows, signal }: PushInput,
+  ): Promise<Set<string> | SendFailure> {
     const held = new Set<string>();
+    if (!SYNCED_KINDS[name].dated) {
+      return held;
+    }
     const writtenAt = new Map(
       rows.map(({ id, updatedAt }) => [id, Date.parse(updatedAt)]),
     );
-    let after = organisation.cursor;
+    let after = organisation.proofStart;
     let more = true;
     while (more && held.size < writtenAt.size) {
-      if (this.runners.isClosed) return null;
+      if (signal?.aborted === true) return STOPPED;
       const answer = await this.sync.pull({
-        identity: { orgId: organisation.orgId, owner: organisation.owner },
+        identity: organisation.writer,
         window: { after, limit: PULL_PAGE_SIZE },
+        signal,
       });
       if (!answer.ok) {
-        if (answer.failure === "busy") {
-          this.runners.refused(organisation.orgId, answer.retryAfterMs);
-        }
-        this.logger.info("the sync engine waits for the next trigger", {
-          failure: answer.failure,
+        const failure = sendFailureOf(answer);
+        this.logger.info("a pull that proves a push did not go through", {
+          failure: failure.failure,
         });
-        return null;
+        return failure.failure === "failed" ? UNSETTLED : failure;
       }
       for (const { table, row } of answer.value.changes) {
         const at = writtenAt.get(String(row.id));
         if (
-          table === TABLES[name] &&
+          table === SYNCED_KINDS[name].table &&
           at !== undefined &&
           Date.parse(String(row.updatedAt)) >= at
         ) {

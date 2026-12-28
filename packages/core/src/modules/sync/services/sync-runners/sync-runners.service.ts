@@ -1,17 +1,22 @@
 import { Injectable } from "@nestjs/common";
 import { CoalescedRun } from "@repo/core/libs/async/coalesced-run";
-import { RetryOnce } from "@repo/core/libs/async/retry-once";
+import { Nudge } from "@repo/core/libs/async/nudge";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import type { SyncRun } from "@repo/core/modules/sync/services/sync-engine/sync-engine.types";
 
-const BUSY_RETRY = { unsaidMs: 5_000, ceilingMs: 120_000 };
-
-export type SyncWork = (orgId: string) => Promise<void>;
+export type SyncWork = (run: SyncRun) => Promise<void>;
 
 interface Runner {
   readonly run: CoalescedRun;
-  readonly busy: RetryOnce;
+  readonly nudge: Nudge;
+  current: AbortController;
   latest: Promise<void>;
+}
+
+function stop(runner: Runner): void {
+  runner.current.abort();
+  runner.nudge.ring();
 }
 
 @Injectable()
@@ -38,15 +43,11 @@ export class SyncRunnersService {
       return Promise.resolve();
     }
     const runner = this.runnerOf(orgId);
-    runner.busy.triggered();
     runner.latest = runner.run.run().catch((error: unknown) => {
       this.logger.warn("the sync engine could not run", { err: error });
     });
+    runner.nudge.ring();
     return runner.latest;
-  }
-
-  public refused(orgId: string, retryAfterMs: number | null): void {
-    this.runners.get(orgId)?.busy.refused(retryAfterMs);
   }
 
   public async remove(orgId: string): Promise<void> {
@@ -54,13 +55,12 @@ export class SyncRunnersService {
     if (runner === undefined) {
       return;
     }
+    stop(runner);
     let awaited: Promise<void> | null = null;
     while (awaited !== runner.latest) {
-      runner.busy.stop();
       awaited = runner.latest;
       await awaited;
     }
-    runner.busy.stop();
     if (this.runners.get(orgId) === runner) {
       this.runners.delete(orgId);
     }
@@ -70,7 +70,7 @@ export class SyncRunnersService {
     this.closed = true;
     const runners = [...this.runners.values()];
     for (const runner of runners) {
-      runner.busy.stop();
+      stop(runner);
     }
     await Promise.all(runners.map((runner) => runner.latest));
   }
@@ -81,20 +81,21 @@ export class SyncRunnersService {
       return known;
     }
     const runner: Runner = {
-      run: new CoalescedRun(() => this.runFor(orgId)),
-      busy: new RetryOnce(() => {
-        void this.wake(orgId);
-      }, BUSY_RETRY),
+      run: new CoalescedRun(() => this.runFor(orgId, runner)),
+      nudge: new Nudge(),
+      current: new AbortController(),
       latest: Promise.resolve(),
     };
     this.runners.set(orgId, runner);
     return runner;
   }
 
-  private runFor(orgId: string): Promise<void> {
+  private async runFor(orgId: string, runner: Runner): Promise<void> {
     if (this.closed || this.work === null) {
-      return Promise.resolve();
+      return;
     }
-    return this.work(orgId);
+    runner.current = new AbortController();
+    const { signal } = runner.current;
+    await this.work({ orgId, signal, nudge: runner.nudge });
   }
 }

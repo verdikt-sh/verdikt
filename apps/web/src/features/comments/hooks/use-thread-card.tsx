@@ -9,6 +9,7 @@ import {
   useUnreadThread,
 } from "~/api/comment.queries";
 import type { CommentSurface } from "~/components/app-shell/comment-surface";
+import { NotSentMark } from "~/components/app-shell/not-sent-mark";
 import { CopyForAgentAction } from "~/features/comments/components/thread/copy-for-agent-action";
 import { ThreadCard } from "~/features/comments/components/thread/thread-card";
 import { copyForAgent } from "~/features/comments/lib/copy-for-agent";
@@ -143,6 +144,22 @@ export function useThreadCard({
       outdated={outdated}
       now={now}
       me={author?.id ?? null}
+      markOf={(commentId) => (
+        <>
+          <NotSentMark
+            kind="comment"
+            rowId={commentId}
+            className="relative z-10"
+          />
+          {commentId === thread.comments[0]?.id && (
+            <NotSentMark
+              kind="thread"
+              rowId={thread.id}
+              className="relative z-10"
+            />
+          )}
+        </>
+      )}
       newFrom={newFrom(thread.id)}
       onMarkUnread={(commentId) => {
         unreadFrom(thread.id, commentId);

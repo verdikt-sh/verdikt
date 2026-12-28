@@ -1,5 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { SyncOutbox, SyncWriter } from "@repo/core/libs/sync/sync-outbox";
+import type {
+  SyncOutbox,
+  SyncOutboxPageInput,
+  SyncWriter,
+} from "@repo/core/libs/sync/sync-outbox";
 import {
   TASK_DB,
   type TaskDb,
@@ -12,7 +16,7 @@ import type {
   TaskUploadScope,
 } from "@repo/core/modules/task/services/task-outbox/task-outbox.types";
 import type { TaskTable } from "@repo/db/synced/tables/task.table";
-import type { Selectable } from "kysely";
+import { type Selectable, sql } from "kysely";
 
 const TASK_FIELDS = [
   "task.id",
@@ -55,6 +59,8 @@ function argsOf(row: TaskFields): TaskSaveArgs {
 @Injectable()
 export class TaskOutboxService implements SyncOutbox<TaskSaveArgs> {
   public readonly name = "task.save";
+
+  public readonly pageMax = null;
 
   public constructor(@Inject(TASK_DB) private readonly db: TaskDb) {}
 
@@ -150,7 +156,7 @@ export class TaskOutboxService implements SyncOutbox<TaskSaveArgs> {
   }
 
   public async outboxPage(
-    { orgId, owner }: SyncWriter,
+    { orgId, owner, ids }: SyncOutboxPageInput,
     limit: number,
   ): Promise<TaskOutboxEntry[]> {
     const rows = await this.db
@@ -159,6 +165,9 @@ export class TaskOutboxService implements SyncOutbox<TaskSaveArgs> {
       .select([...TASK_FIELDS, "task_outbox.revision"])
       .where("task_outbox.org_id", "=", orgId)
       .where("task.owner", "=", owner)
+      .$if(ids !== undefined, (query) =>
+        query.where("task_outbox.task_id", "in", ids ?? []),
+      )
       .orderBy("task.updated_at")
       .orderBy("task.id")
       .limit(limit)
@@ -202,6 +211,28 @@ export class TaskOutboxService implements SyncOutbox<TaskSaveArgs> {
       .where("org_id", "=", writer.orgId)
       .where("task_id", "in", ids)
       .where("task_id", "in", this.tasksOf(writer))
+      .execute();
+  }
+
+  public async requeue(
+    writer: SyncWriter,
+    ids: readonly string[],
+  ): Promise<void> {
+    if (ids.length === 0) {
+      return;
+    }
+    await this.db
+      .insertInto("task_outbox")
+      .columns(["org_id", "task_id", "revision"])
+      .expression(
+        this.tasksOf(writer)
+          .clearSelect()
+          .select(["task.org_id", "task.id", sql.lit(1).as("revision")])
+          .where("task.id", "in", ids),
+      )
+      .onConflict((conflict) =>
+        conflict.columns(["org_id", "task_id"]).doNothing(),
+      )
       .execute();
   }
 

@@ -73,6 +73,8 @@ vi.mock("~/lib/host", async () => {
     },
     sync: {
       mode: () => Promise.resolve({ mode: "organisation" }),
+      status: () => new Promise(() => undefined),
+      listUnsent: () => new Promise(() => undefined),
     },
     openIn: {
       list: () => Promise.resolve({ items: [], detected: true }),

@@ -6,6 +6,8 @@ status: accepted
 
 [ADR-0039](0039-the-server-numbers-synced-changes-per-organisation.md) gave the server the numbering of synced changes and each machine an outbox. A network can drop the answer to a push the server already applied, so the app sends it again; this ADR fixes how the server tells a new mutation from one it has seen, and what it writes for each.
 
+The app keeps a write the server refused and may send it again under a new number, since [ADR-0323](0323-a-write-the-server-does-not-take-stays-on-the-device-and-holds-nothing-back.md).
+
 **A client is an outbox, minted by the app and bound to a member.** The app mints a `clientId` (a UUID) once per outbox and sends it with every push. The server keeps one `sync_client` row per `clientId`, bound to the member who pushed first; another member's push on that client is refused (`SYNC.CLIENT_NOT_YOURS`, 403). A client is not a session: signing in again creates a session, and the outbox, with its numbers, must survive it.
 
 **Mutations are numbered from 1, consecutively, per client.** The server keeps the last number it handled for each client. A number at or below it was seen and is answered as it was the first time, without writing anything again. The next number is applied. Any other number is a gap, and the whole request is refused (`SYNC.MUTATION_OUT_OF_ORDER`, 409) with the last number the server handled, in the error's `data`, so the app resends from there. Each mutation is its own transaction, which locks the client's row first, then the row it writes, then the organisation's counter, always in that order; two pushes of one batch write it once.

@@ -104,7 +104,7 @@ export function replyToCommentThread(
   page: Page,
   threadId: string,
   body: string,
-): Promise<void> {
+): Promise<string> {
   return page.evaluate(
     ([thread, text]) =>
       globalThis.hostClientProbe.replyToCommentThread(thread, text),

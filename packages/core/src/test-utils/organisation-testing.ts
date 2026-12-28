@@ -187,9 +187,9 @@ export async function pullPage(
   });
   await bed.module.get(SyncPullService).pull({
     organisation,
-    open: () => true,
+    signal: new AbortController().signal,
     announced: () => undefined,
-    busy: () => undefined,
+    failed: () => undefined,
   });
 }
 

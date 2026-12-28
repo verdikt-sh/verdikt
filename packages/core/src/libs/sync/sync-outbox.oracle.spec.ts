@@ -750,6 +750,7 @@ const AS_IT_IS: Wrap = (outbox) => outbox;
 function wrapping(changes: Partial<SyncOutbox>): Wrap {
   return (outbox) => ({
     name: outbox.name,
+    pageMax: outbox.pageMax,
     open: changes.open ?? ((orgId) => outbox.open(orgId)),
     close: changes.close ?? ((orgId) => outbox.close(orgId)),
     waiting: changes.waiting ?? ((writer) => outbox.waiting(writer)),
@@ -760,6 +761,7 @@ function wrapping(changes: Partial<SyncOutbox>): Wrap {
     acknowledge:
       changes.acknowledge ?? ((orgId, sent) => outbox.acknowledge(orgId, sent)),
     drop: changes.drop ?? ((writer, ids) => outbox.drop(writer, ids)),
+    requeue: changes.requeue ?? ((writer, ids) => outbox.requeue(writer, ids)),
   });
 }
 

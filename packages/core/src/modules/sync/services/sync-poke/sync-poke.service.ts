@@ -6,13 +6,14 @@ import type {
   PokeWatch,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerService } from "@repo/core/modules/server/server.service";
+import {
+  atLeast,
+  LIVE_UPDATES_OFF_AFTER,
+  SOCKET_RETRY_DELAYS_MS,
+  SOCKET_RETRY_LAST_MS,
+  spread,
+} from "@repo/core/modules/sync/domain/sync-pace/sync-pace.catalog";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
-
-const CHECKED_ON: ReadonlySet<PokeClosure> = new Set(["signed-out", "lost"]);
-
-const RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 30_000, 60_000];
-
-const RETRY_AFTER_CEILING_MS = 120_000;
 
 interface Retrying {
   attempts: number;
@@ -36,7 +37,6 @@ class PokeChannel {
   private current: Watched | null = null;
   private highest = 0;
   private unpulled = true;
-  private recovering = false;
   private retrying: Retrying | null = null;
 
   public constructor(
@@ -46,6 +46,17 @@ class PokeChannel {
 
   public get latestSeq(): number {
     return this.highest;
+  }
+
+  public get reconnecting(): boolean {
+    return this.retrying !== null && this.current?.openedOn == null;
+  }
+
+  public get hears(): boolean {
+    return (
+      !this.reconnecting ||
+      (this.retrying?.attempts ?? 0) < LIVE_UPDATES_OFF_AFTER
+    );
   }
 
   public behind(cursor: number): boolean {
@@ -60,7 +71,7 @@ class PokeChannel {
     this.highest = Math.max(this.highest, seq);
   }
 
-  public open(wake: () => void): void {
+  public open(wake: (firstHeard: boolean) => void): void {
     if (this.current !== null) {
       return;
     }
@@ -74,8 +85,7 @@ class PokeChannel {
           if (current.ended) {
             return;
           }
-          this.heard(current, seq);
-          wake();
+          wake(this.heard(current, seq));
         },
         closed: (why, retryAfterMs) => {
           if (current.ended) {
@@ -91,7 +101,6 @@ class PokeChannel {
   public close(): void {
     this.highest = 0;
     this.unpulled = true;
-    this.recovering = false;
     this.stopRetrying();
     if (this.current === null) {
       return;
@@ -101,14 +110,16 @@ class PokeChannel {
     current.watch?.close();
   }
 
-  private heard(current: Watched, seq: number): void {
+  private heard(current: Watched, seq: number): boolean {
     this.highest = Math.max(this.highest, seq);
     if (current.openedOn === null) {
       current.openedOn = seq;
-    } else if (seq > current.openedOn) {
-      this.recovering = false;
+      return true;
+    }
+    if (seq > current.openedOn) {
       this.stopRetrying();
     }
+    return false;
   }
 
   private end(current: Watched): void {
@@ -120,45 +131,25 @@ class PokeChannel {
 
   private closed(why: PokeClosure, retryAfterMs: number | null): void {
     this.deps.logger.info("the poke socket closed", { why });
+    if (this.retrying === null) {
+      this.retrying = { attempts: 0, timer: null, dueAt: 0 };
+      this.attempt(this.retrying);
+    }
     if (retryAfterMs !== null) {
       this.waitBeforeRetry(retryAfterMs);
     }
-    if (!CHECKED_ON.has(why)) {
-      return;
-    }
-    if (this.recovering) {
-      this.deps.logger.info(
-        "the poke socket a check reopened closed before it heard a change, so it stays closed until the next trigger",
-        { why },
-      );
-      return;
-    }
-    this.recovering = true;
-    if (why === "lost") {
-      this.retrying = { attempts: 0, timer: null, dueAt: 0 };
-    }
-    this.attempt();
   }
 
-  private attempt(): void {
+  private attempt(retrying: Retrying): void {
     this.deps.server.check(this.orgId).catch((error: unknown) => {
       this.deps.logger.warn("the server could not be checked", { err: error });
     });
-    const retrying = this.retrying;
-    if (retrying === null) {
-      return;
-    }
+    const delay = SOCKET_RETRY_DELAYS_MS[retrying.attempts];
     retrying.attempts += 1;
-    const delay = RETRY_DELAYS_MS[retrying.attempts - 1];
-    if (delay === undefined) {
-      this.deps.logger.info(
-        "the server was checked six times since the poke socket was lost, so it stays closed until the next trigger",
-      );
-      this.retrying = null;
-      this.recovering = false;
-      return;
-    }
-    this.schedule(retrying, delay);
+    this.schedule(
+      retrying,
+      delay ?? spread(SOCKET_RETRY_LAST_MS, Math.random()),
+    );
   }
 
   private schedule(retrying: Retrying, delay: number): void {
@@ -179,10 +170,7 @@ class PokeChannel {
       return;
     }
     const due = Math.max(0, retrying.dueAt - Date.now());
-    this.schedule(
-      retrying,
-      Math.max(due, Math.min(retryAfterMs, RETRY_AFTER_CEILING_MS)),
-    );
+    this.schedule(retrying, atLeast(due, retryAfterMs));
   }
 
   private retry(retrying: Retrying): void {
@@ -191,10 +179,9 @@ class PokeChannel {
     }
     if (this.current !== null && this.current.openedOn !== null) {
       this.retrying = null;
-      this.recovering = false;
       return;
     }
-    this.attempt();
+    this.attempt(retrying);
   }
 
   private stopRetrying(): void {
@@ -222,6 +209,14 @@ export class SyncPokeService {
     return this.channels.get(orgId)?.latestSeq ?? 0;
   }
 
+  public reconnecting(orgId: string): boolean {
+    return this.channels.get(orgId)?.reconnecting ?? false;
+  }
+
+  public hears(orgId: string): boolean {
+    return this.channels.get(orgId)?.hears ?? true;
+  }
+
   public behind(orgId: string, cursor: number): boolean {
     return this.channels.get(orgId)?.behind(cursor) ?? true;
   }
@@ -234,7 +229,7 @@ export class SyncPokeService {
     this.channelOf(orgId).announced(seq);
   }
 
-  public open(orgId: string, wake: () => void): void {
+  public open(orgId: string, wake: (firstHeard: boolean) => void): void {
     this.channelOf(orgId).open(wake);
   }
 

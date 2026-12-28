@@ -126,12 +126,14 @@ export function hostServicesOf(app: INestApplicationContext): HostServices {
 export interface CommandBedOptions {
   readonly runners?: ReadonlyMap<string, AnyRunner>;
   readonly testServerFile?: string | null;
+  readonly testSyncFile?: string | null;
   readonly cipher?: SecretCipher;
 }
 
 export async function bootCommands({
   runners = new Map<string, AnyRunner>(),
   testServerFile = null,
+  testSyncFile = null,
   cipher = SILENT_KEYCHAIN,
 }: CommandBedOptions = {}): Promise<CommandBed> {
   const app = await NestFactory.createApplicationContext(
@@ -140,6 +142,7 @@ export async function bootCommands({
       run: null,
       cipher,
       testServerFile,
+      testSyncFile,
     }),
     { logger: false },
   );

@@ -1,49 +1,29 @@
 import { Injectable } from "@nestjs/common";
-import type {
-  SyncOutbox,
-  SyncRow,
-  SyncSent,
-  SyncUploadScope,
-  SyncWriter,
+import {
+  type SyncOutbox,
+  type SyncOutboxEntry,
+  syncOutboxNamed,
+  type SyncUploadScope,
+  type SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { LabelService } from "@repo/core/modules/label/label.service";
-import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
-import {
-  type DocumentSaveArgs,
-  ShareableDocumentService,
-} from "@repo/core/modules/shareable-document/shareable-document.service";
+import type { SyncMutationName } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import { ShareableDocumentService } from "@repo/core/modules/shareable-document/shareable-document.service";
 import {
   SYNC_UPLOAD_PHASES,
   type SyncUploadPhase,
   type SyncUploadTotals,
 } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.types";
-import { SyncDocumentCarryService } from "@repo/core/modules/sync/services/sync-document-carry/sync-document-carry.service";
-import type { Carried } from "@repo/core/modules/sync/services/sync-engine/sync-engine.types";
 import { SyncWithdrawalOutboxService } from "@repo/core/modules/sync/services/sync-withdrawal-outbox/sync-withdrawal-outbox.service";
 import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import type { DocumentSettings } from "@repo/server-contract/document-path";
 
-const WAITING_PHASES: readonly SyncUploadPhase[] = [
-  "tasks",
-  "threads",
-  "comments",
-];
-
-export interface SyncCarryInput {
-  outbox: SyncOutbox;
-  rows: readonly SyncRow[];
-}
-
-export interface SyncRefusedInput {
-  outbox: SyncOutbox;
-  sent: readonly SyncSent[];
-}
-
-function isDocumentSave(row: SyncRow): row is DocumentSaveArgs {
-  return "contentHash" in row;
+export interface SyncEntriesInput {
+  name: SyncMutationName;
+  ids: readonly string[];
 }
 
 @Injectable()
@@ -55,10 +35,9 @@ export class SyncOutboxesService {
     labels: LabelService,
     comments: CommentService,
     private readonly documents: ShareableDocumentService,
-    private readonly carrier: SyncDocumentCarryService,
     activities: TaskActivityService,
     automations: AutomationService,
-    private readonly withdrawals: SyncWithdrawalOutboxService,
+    withdrawals: SyncWithdrawalOutboxService,
   ) {
     const outboxes = [
       ...tasks.syncOutboxes(),
@@ -86,6 +65,22 @@ export class SyncOutboxesService {
     return outbox;
   }
 
+  public named(name: SyncMutationName): SyncOutbox {
+    return syncOutboxNamed(this.outboxes, name);
+  }
+
+  public async entriesOf(
+    writer: SyncWriter,
+    { name, ids }: SyncEntriesInput,
+  ): Promise<SyncOutboxEntry[]> {
+    const pages = await Promise.all(
+      this.outboxes
+        .filter((outbox) => outbox.name === name)
+        .map((outbox) => outbox.outboxPage({ ...writer, ids }, ids.length)),
+    );
+    return pages.flat();
+  }
+
   public all(): readonly SyncOutbox[] {
     return this.outboxes;
   }
@@ -106,48 +101,16 @@ export class SyncOutboxesService {
     }
   }
 
-  public async waiting(writer: SyncWriter): Promise<number> {
-    const counts = await Promise.all(
-      WAITING_PHASES.map((phase) => this.of(phase).waiting(writer)),
-    );
-    return counts.reduce((sum, count) => sum + count, 0);
-  }
-
-  public async pending(writer: SyncWriter): Promise<boolean> {
+  public async waitingInAll(writer: SyncWriter): Promise<number> {
     const counts = await Promise.all(
       this.outboxes.map((outbox) => outbox.waiting(writer)),
     );
-    return counts.some((count) => count > 0);
-  }
-
-  public async refused(
-    writer: SyncWriter,
-    { outbox, sent }: SyncRefusedInput,
-  ): Promise<void> {
-    if (outbox.name === "document.save") {
-      const { name } = outbox;
-      await this.documents.refusedByServer(
-        writer,
-        await this.withdrawals.settled(writer, { name, sent }),
-      );
-      return;
-    }
-    await outbox.acknowledge(writer, sent);
+    return counts.reduce((sum, count) => sum + count, 0);
   }
 
   public async totals(input: SyncUploadScope): Promise<SyncUploadTotals> {
     const documents = await this.documents.inventory(input);
     const tasks = await this.of("tasks").uploadCount(input);
     return { tasks, documents };
-  }
-
-  public carry(
-    identity: WriteIdentity,
-    { outbox, rows }: SyncCarryInput,
-  ): Promise<Carried | null> {
-    if (outbox.name !== "document.save") {
-      return Promise.resolve({ rows, refused: 0 });
-    }
-    return this.carrier.carry({ identity, rows: rows.filter(isDocumentSave) });
   }
 }

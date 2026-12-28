@@ -430,6 +430,7 @@ const driver: Driver<History> = async (history, observe) => {
         await bed.shareable.refuse({
           taskId,
           path: initial.replace("task.md", action.name),
+          notShared: "size",
         });
         break;
       case "follow":

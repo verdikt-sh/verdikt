@@ -44,6 +44,10 @@ vi.mock("~/lib/host", async () => {
       readDocument: (input: unknown) => host.readMemberDocument(input),
       readDocumentBytes: (input: unknown) => host.readMemberBytes(input),
     },
+    sync: {
+      status: () => new Promise(() => undefined),
+      listUnsent: () => new Promise(() => undefined),
+    },
     openIn: {
       list: () => Promise.resolve({ items: [], detected: true }),
       openFile: () => Promise.resolve({ name: "Preview" }),

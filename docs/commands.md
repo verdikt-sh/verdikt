@@ -979,12 +979,16 @@ verdikt member revoke-link 7f3a
 
 ## `device`, `sync`
 
-| Command                    | What it does                                                  | Effect     | Undo |
-| -------------------------- | ------------------------------------------------------------- | ---------- | ---- |
-| `device list`              | List the devices signed in with your account                  | Reads      |      |
-| `device sign-out <device>` | Sign one of your devices out of an organization               | Asks first |      |
-| `sync status`              | Say whether your tasks are up to date with your organizations | Reads      |      |
-| `sync now`                 | Send and fetch what changed now                               | Acts       |      |
+| Command                    | What it does                                                   | Effect     | Undo |
+| -------------------------- | -------------------------------------------------------------- | ---------- | ---- |
+| `device list`              | List the devices signed in with your account                   | Reads      |      |
+| `device sign-out <device>` | Sign one of your devices out of an organization                | Asks first |      |
+| `sync status`              | Say whether your tasks are up to date with your organizations  | Reads      |      |
+| `sync unsent`              | List the changes your organizations did not receive, and why   | Reads      |      |
+| `sync show <change>`       | Print the text of a change that was not sent, to keep a copy   | Reads      |      |
+| `sync retry [change]`      | Try again to send one change that was not sent, or all of them | Acts       |      |
+| `sync dismiss <change>`    | Forget a change that nothing can send again                    | Asks first |      |
+| `sync now`                 | Send and fetch what changed now                                | Acts       |      |
 
 Options:
 
@@ -995,6 +999,12 @@ Options:
   - `--yes`: Do it without the y/N question, for a script. An agent is asked all the same
 - `verdikt sync status`
   - `--watch`: Keep printing as it changes
+- `verdikt sync unsent`
+  - `--organization <name>`: The organization, the one shown when left out
+- `verdikt sync retry [change]`
+  - `--organization <name>`: The organization, the one shown when left out
+- `verdikt sync dismiss <change>`
+  - `--yes`: Do it without the y/N question, for a script. An agent is asked all the same
 - `verdikt sync now`
   - `--organization <name>`: The organization, the one shown when left out
 
@@ -1004,6 +1014,11 @@ Examples:
 verdikt device list
 verdikt device sign-out 7f3a
 verdikt sync status
+verdikt sync unsent
+verdikt sync show 7f3a
+verdikt sync retry
+verdikt sync retry 7f3a
+verdikt sync dismiss 7f3a
 verdikt sync now
 ```
 

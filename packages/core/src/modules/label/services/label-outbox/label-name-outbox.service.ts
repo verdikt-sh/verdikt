@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type {
   SyncOutbox,
   SyncOutboxEntry,
+  SyncOutboxPageInput,
   SyncSent,
   SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
@@ -32,6 +33,8 @@ function argsOf(row: LabelNameRow): LabelNameSaveArgs {
 @Injectable()
 export class LabelNameOutboxService implements SyncOutbox<LabelNameSaveArgs> {
   public readonly name = "labelName.save";
+
+  public readonly pageMax = null;
 
   public constructor(
     @Inject(LABEL_DB) private readonly db: LabelDb,
@@ -70,7 +73,7 @@ export class LabelNameOutboxService implements SyncOutbox<LabelNameSaveArgs> {
   }
 
   public async outboxPage(
-    writer: SyncWriter,
+    { ids, ...writer }: SyncOutboxPageInput,
     limit: number,
   ): Promise<SyncOutboxEntry<LabelNameSaveArgs>[]> {
     if (!this.isTaken(writer.orgId)) {
@@ -79,6 +82,9 @@ export class LabelNameOutboxService implements SyncOutbox<LabelNameSaveArgs> {
     const rows = await this.entriesOf(writer)
       .selectAll("known_label_name")
       .select("known_label_name_outbox.revision")
+      .$if(ids !== undefined, (query) =>
+        query.where("known_label_name.id", "in", ids ?? []),
+      )
       .orderBy("known_label_name.updated_at")
       .orderBy("known_label_name.id")
       .limit(limit)
@@ -123,6 +129,10 @@ export class LabelNameOutboxService implements SyncOutbox<LabelNameSaveArgs> {
       .where("name_id", "in", ids)
       .where("name_id", "in", this.namesOf(writer))
       .execute();
+  }
+
+  public requeue(_writer: SyncWriter, _ids: readonly string[]): Promise<void> {
+    return Promise.resolve();
   }
 
   private isTaken(orgId: string): boolean {
