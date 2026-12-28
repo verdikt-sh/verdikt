@@ -2,7 +2,7 @@ import type { CommandsOf } from "./command-card.js";
 import type { serverUpdateContract } from "./server-update.contract.js";
 
 export const serverUpdateCommands = {
-  list: {
+  read: {
     command: "organization updates",
     help: "Say which servers you administer have a newer version, and what it breaks",
     also: ["server version", "server behind"],

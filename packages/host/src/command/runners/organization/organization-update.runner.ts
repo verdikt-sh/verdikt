@@ -19,8 +19,7 @@ export class OrganizationUpdateRunner implements CommandRunner<"organization upd
     at,
   }: RunnerInput<"organization update">): Promise<CommandPlan> {
     const { id, title } = await at.names.organization(words.organization);
-    const { updates } = await at.host.serverUpdate.list();
-    const update = updates.find(({ orgId }) => orgId === id) ?? null;
+    const update = await at.host.serverUpdate.read({ orgId: id });
     if (update === null) {
       throw new CommandRefusal({
         code: "COMMAND.NOT_ADMIN",
@@ -32,6 +31,13 @@ export class OrganizationUpdateRunner implements CommandRunner<"organization upd
       throw new CommandRefusal({
         code: "COMMAND.NO_UPDATE",
         message: `Verdikt knows no newer version for the server of ${quoted(title)}.`,
+        help: "verdikt organization updates",
+      });
+    }
+    if (way === "unknown") {
+      throw new CommandRefusal({
+        code: "COMMAND.UPDATE_UNREAD",
+        message: `The server of ${quoted(title)} did not say how it updates. Try again in a moment.`,
         help: "verdikt organization updates",
       });
     }

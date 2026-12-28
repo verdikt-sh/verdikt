@@ -2,17 +2,19 @@ import type { OrganisationServerUpdate } from "@repo/sdk";
 
 import { Button } from "~/components/ui/button";
 import { SettingLine } from "~/features/settings/components/setting-line";
-import { MESSAGES } from "~/lib/messages";
+import { MESSAGES, messageOf } from "~/lib/messages";
 import { isUpdating, serverUpdateMessage } from "~/lib/server-update-state";
 
 type ServerVersionLineProps = {
   update: OrganisationServerUpdate;
+  rereading: boolean;
   onAsk: (opener: HTMLElement) => void;
+  onReread: () => void;
   onDismiss: () => void;
 };
 
 function detailOf(update: OrganisationServerUpdate): string {
-  const { version, offered, progress } = update;
+  const { organisation, version, way, offered, progress } = update;
   if (progress !== null) {
     const message = serverUpdateMessage(update);
     return [message?.text, message?.detail]
@@ -20,15 +22,23 @@ function detailOf(update: OrganisationServerUpdate): string {
       .join(". ");
   }
   const runs = version ?? "Unknown";
-  return offered === null ? runs : `${runs} · ${offered.version} is out`;
+  if (offered === null) {
+    return runs;
+  }
+  const behind = `${runs} · ${offered.version} is out`;
+  return way === "unknown"
+    ? `${behind}. ${messageOf("SERVER_UPDATE.WAY_UNREAD", { organisation }).text}`
+    : behind;
 }
 
 export function ServerVersionLine({
   update,
+  rereading,
   onAsk,
+  onReread,
   onDismiss,
 }: ServerVersionLineProps) {
-  const { offered, progress } = update;
+  const { way, offered, progress } = update;
   const updating = isUpdating(update);
   return (
     <SettingLine title="Server version" detail={detailOf(update)}>
@@ -37,7 +47,17 @@ export function ServerVersionLine({
           Dismiss
         </Button>
       )}
-      {offered !== null && (
+      {offered !== null && way === "unknown" && !updating && (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={rereading}
+          onClick={onReread}
+        >
+          {MESSAGES["SERVER_UPDATE.WAY_UNREAD"].action}
+        </Button>
+      )}
+      {offered !== null && (way !== "unknown" || updating) && (
         <Button
           size="sm"
           variant="outline"

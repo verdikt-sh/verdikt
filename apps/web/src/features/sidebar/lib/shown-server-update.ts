@@ -27,8 +27,9 @@ export function shownServerUpdate({
   return (
     currentFirst.find(({ progress }) => progress !== null) ??
     currentFirst.find(
-      ({ orgId, version, offered }) =>
+      ({ orgId, version, way, offered }) =>
         version !== null &&
+        way !== "unknown" &&
         offered !== null &&
         !paused.has(orgId) &&
         dismissed[orgId] !== offered.version,

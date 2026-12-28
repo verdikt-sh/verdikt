@@ -21,7 +21,12 @@ afterEach(() => {
 
 function renderBanner(
   outdated: "app" | "server",
-  overrides: { checking?: boolean; onCheck?: () => void } = {},
+  overrides: {
+    checking?: boolean;
+    onCheck?: () => void;
+    onUpdate?: () => void;
+    updating?: boolean;
+  } = {},
 ) {
   render(
     <CompatibilityBanner
@@ -42,6 +47,8 @@ function renderBanner(
       }
       checking={overrides.checking ?? false}
       onCheck={overrides.onCheck ?? (() => undefined)}
+      onUpdate={overrides.onUpdate ?? null}
+      updating={overrides.updating ?? false}
     />,
   );
 }
@@ -103,4 +110,27 @@ it("greys out Check again while a check runs", () => {
   renderBanner("app", { checking: true });
 
   expect(screen.getByRole("button", { name: "Check again" })).toBeDisabled();
+});
+
+it("lets an admin update the server that is too old from the banner", () => {
+  const onUpdate = vi.fn();
+  renderBanner("server", { onUpdate });
+  expect(buttonNames()).toEqual(["Update server", "Docs", "Check again"]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Update server" }));
+
+  expect(onUpdate).toHaveBeenCalledOnce();
+  expect(open).not.toHaveBeenCalled();
+});
+
+it("does not let the update start twice", () => {
+  renderBanner("server", { onUpdate: vi.fn(), updating: true });
+
+  expect(screen.getByRole("button", { name: "Updating…" })).toBeDisabled();
+});
+
+it("keeps the way to the newer app when the app is the one too old", () => {
+  renderBanner("app", { onUpdate: vi.fn() });
+
+  expect(buttonNames()).toEqual(["Get 0.4.0", "Docs", "Check again"]);
 });

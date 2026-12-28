@@ -4,6 +4,7 @@ import type { ServerUpdateProgress } from "@repo/core/modules/server-update/doma
 import type { ServerUpdateStatus } from "@repo/core/modules/server/domain/server/server-update.types";
 
 const LATE_AFTER_MS = 15 * 60_000;
+const WATCHED_FOR_MS = 60 * 60_000;
 
 export interface ObservedUpdate {
   from: string;
@@ -24,7 +25,7 @@ export class UpdatePhaseDomainService {
     status,
     isIncompatible,
   }: ObservedUpdate): ServerUpdateProgress {
-    const progress = { from, to, failure: null };
+    const progress = { from, to, failure: null, isWatched: false };
     const isInstalled = version !== null && !this.isAbove(to, version);
     if (isInstalled && (status !== null || isIncompatible)) {
       return { ...progress, phase: "done" };
@@ -36,10 +37,22 @@ export class UpdatePhaseDomainService {
     ) {
       return { ...progress, phase: "failed", failure: run.failure };
     }
-    if (elapsedMs > LATE_AFTER_MS) {
-      return { ...progress, phase: "late" };
+    if (this.isLate(elapsedMs)) {
+      return {
+        ...progress,
+        phase: "late",
+        isWatched: elapsedMs <= WATCHED_FOR_MS,
+      };
     }
-    return { ...progress, phase: isInstalled ? "migrating" : "updating" };
+    return {
+      ...progress,
+      phase: isInstalled ? "migrating" : "updating",
+      isWatched: true,
+    };
+  }
+
+  public isLate(elapsedMs: number): boolean {
+    return elapsedMs > LATE_AFTER_MS;
   }
 
   private isAbove(one: string, other: string): boolean {

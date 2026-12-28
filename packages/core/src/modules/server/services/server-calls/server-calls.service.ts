@@ -17,7 +17,6 @@ import {
 } from "@repo/core/modules/server/domain/server/server-call.types";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
-import type { ServerUpdatesPort } from "@repo/core/modules/server/domain/server/server-update.types";
 import { sameIdentity } from "@repo/core/modules/server/domain/server/server.catalog";
 import {
   ServerCallFailedException,
@@ -42,10 +41,7 @@ import { MemberDirectoryService } from "@repo/core/modules/server/services/membe
 import { ServerConnectionsService } from "@repo/core/modules/server/services/server-connections/server-connections.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
 import { SessionSecretService } from "@repo/core/modules/server/services/session-secret/session-secret.service";
-import {
-  INSIGHTS_FEATURE,
-  SERVER_UPDATE_FEATURE,
-} from "@repo/server-contract/protocol";
+import { INSIGHTS_FEATURE } from "@repo/server-contract/protocol";
 
 interface OfferedCall<Port, Value, Refusal extends string> {
   orgId: string;
@@ -58,12 +54,6 @@ interface OfferedCall<Port, Value, Refusal extends string> {
 
 export type InsightsCall<Value, Refusal extends string> = OfferedCall<
   ServerInsightsPort,
-  Value,
-  Refusal
->;
-
-export type UpdatesCall<Value, Refusal extends string> = OfferedCall<
-  ServerUpdatesPort,
   Value,
   Refusal
 >;
@@ -299,16 +289,6 @@ export class ServerCallsService {
       feature: INSIGHTS_FEATURE,
       port: this.api.insights,
       missing: "The server does not offer Insights",
-    });
-  }
-
-  public callUpdates<Value, Refusal extends string = never>(
-    call: UpdatesCall<Value, Refusal>,
-  ): Promise<Value> {
-    return this.callOffered(call, {
-      feature: SERVER_UPDATE_FEATURE,
-      port: this.api.updates,
-      missing: "The server cannot be updated from the app",
     });
   }
 

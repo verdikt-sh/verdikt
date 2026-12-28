@@ -121,7 +121,7 @@ vi.mock("~/lib/host", async () => {
       disconnect: host.never,
     },
     export: { run: host.never, reveal: host.never },
-    serverUpdate: { list: () => Promise.resolve({ updates: [] }) },
+    serverUpdate: { read: () => Promise.resolve(null) },
   };
   return fakeHost(client as never);
 });

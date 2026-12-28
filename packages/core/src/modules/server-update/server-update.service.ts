@@ -7,7 +7,10 @@ import {
   type PreferenceValues,
 } from "@repo/core/modules/preference/preference.service";
 import { ReleaseService } from "@repo/core/modules/release/release.service";
-import { UPDATE_REFUSALS } from "@repo/core/modules/server-update/domain/server-update/server-update.exceptions";
+import {
+  ServerUpdateRefusedException,
+  UPDATE_REFUSALS,
+} from "@repo/core/modules/server-update/domain/server-update/server-update.exceptions";
 import type {
   OfferedServerRelease,
   OrganisationServerUpdate,
@@ -16,11 +19,10 @@ import type {
 import { UpdatePhaseDomainService } from "@repo/core/modules/server-update/domain/services/update-phase/update-phase.domain-service";
 import { appFloorOfThisApp } from "@repo/core/modules/server-update/server-update.config";
 import {
-  ServerNotAllowedException,
+  ServerSessionEndedException,
   ServerUnreachableException,
 } from "@repo/core/modules/server/domain/server/server.exceptions";
 import {
-  type ServerConnection,
   ServerService,
   type ServerUpdateStatus,
 } from "@repo/core/modules/server/server.service";
@@ -28,6 +30,19 @@ import {
 const UNVERSIONED = "0.0.0";
 
 type StartedUpdate = PreferenceValues["serverUpdates"][string];
+
+type Way = OrganisationServerUpdate["way"];
+
+interface Known {
+  version: string | null;
+  way: Way;
+}
+
+interface Sight extends Known {
+  isAnswering: boolean;
+  isIncompatible: boolean;
+  status: ServerUpdateStatus | null;
+}
 
 function isAbove(one: string, other: string): boolean {
   const left = ReleaseVersionVO.parse(one);
@@ -37,6 +52,8 @@ function isAbove(one: string, other: string): boolean {
 
 @Injectable()
 export class ServerUpdateService {
+  readonly #known = new Map<string, Known>();
+  readonly #ended = new Map<string, string>();
   #writing: Promise<unknown> = Promise.resolve();
 
   public constructor(
@@ -48,58 +65,30 @@ export class ServerUpdateService {
     private readonly phases: UpdatePhaseDomainService,
   ) {}
 
-  public async list(): Promise<OrganisationServerUpdate[]> {
-    const [connections, started] = await Promise.all([
-      this.server.connections(),
-      this.preferences.get("serverUpdates"),
-    ]);
-    return Promise.all(
-      connections
-        .filter(({ session }) => session.role !== "member")
-        .map((connection) =>
-          this.of(connection, started[connection.orgId] ?? null),
-        ),
-    );
-  }
-
-  public async start(orgId: string, version: string): Promise<void> {
-    const from = await this.versionOf(orgId);
-    if (from === null) {
-      throw new ServerUnreachableException("The server did not answer");
+  public async read(orgId: string): Promise<OrganisationServerUpdate | null> {
+    const connection = await this.server.connection(orgId);
+    if (connection === null || connection.session.role === "member") {
+      return null;
     }
-    await this.server.callUpdates({
-      orgId,
-      send: (updates, session) => updates.start(session, version),
-      refusals: UPDATE_REFUSALS,
-    });
-    const startedAt = this.clock.now().toISOString();
-    await this.keep(orgId, { from, to: version, startedAt });
-  }
-
-  public acknowledge(orgId: string): Promise<void> {
-    return this.keep(orgId, null);
-  }
-
-  private async of(
-    connection: ServerConnection,
-    started: StartedUpdate | null,
-  ): Promise<OrganisationServerUpdate> {
-    const { orgId, session } = connection;
-    if (started !== null) {
-      await this.check(orgId);
+    const sight = await this.look(orgId);
+    if (sight === null) {
+      return null;
     }
-    const version = await this.versionOf(orgId);
+    const { version, way, status } = sight;
+    const started = await this.followed(orgId, sight);
+    const progress = started === null ? null : this.progressOf(started, sight);
+    if (progress?.phase === "done" || progress?.phase === "failed") {
+      this.checkOnce(orgId, progress);
+    }
     const release =
       version === null || version === UNVERSIONED
         ? null
         : await this.releases.stableAbove(version);
-    const status =
-      release === null && started === null ? null : await this.statusOf(orgId);
     return {
       orgId,
-      organisation: session.organisation,
+      organisation: connection.session.organisation,
       version,
-      way: status?.way ?? "none",
+      way,
       offered:
         release === null
           ? null
@@ -107,45 +96,131 @@ export class ServerUpdateService {
               ...release,
               outdatedDevices: this.outdatedDevices(release.version, status),
             },
-      progress:
-        started === null
-          ? this.startedElsewhere(version, status)
-          : await this.progressOf(orgId, { started, version, status }),
+      progress,
     };
   }
 
-  private async progressOf(
+  public async start(orgId: string, version: string): Promise<void> {
+    const sight = await this.look(orgId);
+    if (sight === null) {
+      throw new ServerSessionEndedException("No session is kept");
+    }
+    if (!sight.isAnswering || sight.version === null) {
+      throw new ServerUnreachableException("The server did not answer");
+    }
+    if (sight.way === "none") {
+      throw new ServerUpdateRefusedException("not-offered");
+    }
+    const started: StartedUpdate = {
+      from: sight.version,
+      to: version,
+      startedAt: this.clock.now().toISOString(),
+    };
+    this.#ended.delete(orgId);
+    const before = await this.keep(orgId, () => started);
+    try {
+      await this.server.updates.start({
+        orgId,
+        version,
+        refusals: UPDATE_REFUSALS,
+      });
+    } catch (error) {
+      if (error instanceof ServerUnreachableException) {
+        return;
+      }
+      await this.keep(orgId, (current) =>
+        current?.startedAt === started.startedAt ? before : current,
+      );
+      throw error;
+    }
+  }
+
+  public async acknowledge(orgId: string): Promise<void> {
+    await this.keep(orgId, () => null);
+  }
+
+  private async look(orgId: string): Promise<Sight | null> {
+    const glance = await this.server.updates.glance(orgId);
+    if (glance === null) {
+      this.#known.delete(orgId);
+      return null;
+    }
+    const { isIncompatible, status } = glance;
+    const known = this.#known.get(orgId) ?? null;
+    const seen: Known = {
+      version: glance.version ?? known?.version ?? this.server.releaseOf(orgId),
+      way: this.wayOf(status, known?.way ?? "unknown"),
+    };
+    this.#known.set(orgId, seen);
+    return {
+      ...seen,
+      isAnswering: glance.version !== null,
+      isIncompatible,
+      status: typeof status === "string" ? null : status,
+    };
+  }
+
+  private wayOf(
+    status: ServerUpdateStatus | "not-offered" | "unread",
+    known: Way,
+  ): Way {
+    if (status === "not-offered") {
+      return "none";
+    }
+    return status === "unread" ? known : status.way;
+  }
+
+  private async followed(
     orgId: string,
-    {
-      started,
-      version,
-      status,
-    }: {
-      started: StartedUpdate;
-      version: string | null;
-      status: ServerUpdateStatus | null;
-    },
-  ): Promise<ServerUpdateProgress> {
-    const connection = await this.server.connection(orgId);
+    { version, status }: Sight,
+  ): Promise<StartedUpdate | null> {
+    const { [orgId]: kept = null } =
+      await this.preferences.get("serverUpdates");
+    const run = status?.run ?? null;
+    if (
+      kept !== null ||
+      version === null ||
+      run?.state !== "updating" ||
+      !isAbove(run.version, version)
+    ) {
+      return kept;
+    }
+    const now = this.clock.now().getTime();
+    const startedAt =
+      run.startedAt === null
+        ? now
+        : Math.min(now, new Date(run.startedAt).getTime());
+    if (this.phases.isLate(now - startedAt)) {
+      return null;
+    }
+    const seen: StartedUpdate = {
+      from: version,
+      to: run.version,
+      startedAt: new Date(startedAt).toISOString(),
+    };
+    return (await this.keep(orgId, (current) => current ?? seen)) ?? seen;
+  }
+
+  private progressOf(
+    { from, to, startedAt }: StartedUpdate,
+    { version, status, isIncompatible }: Sight,
+  ): ServerUpdateProgress {
     return this.phases.of({
-      from: started.from,
-      to: started.to,
-      elapsedMs:
-        this.clock.now().getTime() - new Date(started.startedAt).getTime(),
+      from,
+      to,
+      elapsedMs: this.clock.now().getTime() - new Date(startedAt).getTime(),
       version,
       status,
-      isIncompatible: (connection?.incompatibility ?? null) !== null,
+      isIncompatible,
     });
   }
 
-  private startedElsewhere(
-    version: string | null,
-    status: ServerUpdateStatus | null,
-  ): ServerUpdateProgress | null {
-    const run = status?.run ?? null;
-    return version !== null && run?.state === "updating"
-      ? { from: version, to: run.version, phase: "updating", failure: null }
-      : null;
+  private checkOnce(orgId: string, { to, phase }: ServerUpdateProgress): void {
+    const ended = `${phase} ${to}`;
+    if (this.#ended.get(orgId) !== ended) {
+      this.#ended.set(orgId, ended);
+      this.server.check(orgId).catch(() => undefined);
+    }
   }
 
   private outdatedDevices(
@@ -161,53 +236,33 @@ export class ServerUpdateService {
       .reduce((sum, { devices }) => sum + devices, 0);
   }
 
-  private async versionOf(orgId: string): Promise<string | null> {
-    if (this.server.releaseOf(orgId) === null) {
-      await this.check(orgId);
-    }
-    return this.server.releaseOf(orgId);
-  }
-
-  private async check(orgId: string): Promise<void> {
-    try {
-      await this.server.check(orgId);
-    } catch {
-      return;
-    }
-  }
-
-  private async statusOf(orgId: string): Promise<ServerUpdateStatus | null> {
-    try {
-      return await this.server.callUpdates({
-        orgId,
-        send: (updates, session) => updates.read(session),
-        refusals: {
-          forbidden: () =>
-            new ServerNotAllowedException("The server no longer allows this"),
-        },
-      });
-    } catch {
-      return null;
-    }
-  }
-
-  private keep(orgId: string, started: StartedUpdate | null): Promise<void> {
-    const before = this.#writing;
-    const written = this.keepAfter(before, { orgId, started });
+  private keep(
+    orgId: string,
+    next: (current: StartedUpdate | null) => StartedUpdate | null,
+  ): Promise<StartedUpdate | null> {
+    const written = this.keepAfter(this.#writing, { orgId, next });
     this.#writing = written.catch(() => undefined);
     return written;
   }
 
   private async keepAfter(
     before: Promise<unknown>,
-    { orgId, started }: { orgId: string; started: StartedUpdate | null },
-  ): Promise<void> {
+    {
+      orgId,
+      next,
+    }: {
+      orgId: string;
+      next: (current: StartedUpdate | null) => StartedUpdate | null;
+    },
+  ): Promise<StartedUpdate | null> {
     await before;
-    const { [orgId]: _replaced, ...others } =
+    const { [orgId]: current = null, ...others } =
       await this.preferences.get("serverUpdates");
+    const kept = next(current);
     await this.preferences.set(
       "serverUpdates",
-      started === null ? others : { ...others, [orgId]: started },
+      kept === null ? others : { ...others, [orgId]: kept },
     );
+    return current;
   }
 }

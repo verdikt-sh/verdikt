@@ -3,14 +3,18 @@ import type { OrganisationServerUpdate } from "@repo/sdk";
 import { useStartServerUpdate } from "~/api/server-update.mutations";
 import { notifyFailure } from "~/lib/notify";
 
-export function useUpdateServer(): (update: OrganisationServerUpdate) => void {
-  const { mutate } = useStartServerUpdate();
-  return ({ orgId, organisation, offered }) => {
-    if (offered === null) {
+export function useUpdateServer(
+  update: OrganisationServerUpdate | null,
+): (version: string) => void {
+  const orgId = update?.orgId ?? "";
+  const { mutate } = useStartServerUpdate(orgId);
+  return (version) => {
+    if (update === null) {
       return;
     }
+    const { organisation } = update;
     mutate(
-      { orgId, version: offered.version },
+      { orgId, version },
       {
         onError: (error) => {
           notifyFailure(error, {

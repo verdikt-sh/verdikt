@@ -24,6 +24,7 @@ const RUNNING: OrganisationServerUpdate = {
     to: "0.9.0",
     phase: "updating",
     failure: null,
+    isWatched: true,
   },
 };
 
@@ -58,4 +59,8 @@ it("shows an update that runs before anything else, dismissed or not", () => {
 
 it("says nothing when the server is up to date", () => {
   expect(shown([{ ...ACME, offered: null }])).toBeNull();
+});
+
+it("offers nothing while the server has not said how it updates", () => {
+  expect(shown([{ ...ACME, way: "unknown" }])).toBeNull();
 });

@@ -9,7 +9,11 @@ import {
 } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { SHOWING_NORTHWIND, serverWith } from "~/__tests__/server-state";
+import {
+  NORTHWIND_ID,
+  SHOWING_NORTHWIND,
+  serverWith,
+} from "~/__tests__/server-state";
 import {
   BannerPortal,
   BannerSlot,
@@ -34,6 +38,26 @@ const APP_TOO_OLD = {
   neededVersion: "0.4.0",
 };
 
+const SERVER_TOO_OLD = {
+  outdated: "server",
+  version: "0.8.0",
+  neededVersion: "0.9.0",
+};
+
+const OFFER = {
+  orgId: NORTHWIND_ID,
+  organisation: "Northwind",
+  version: "0.8.0",
+  way: "compose",
+  offered: {
+    version: "0.9.0",
+    url: "https://example.com/0.9.0",
+    breaking: { changes: [], isComplete: true },
+    outdatedDevices: 0,
+  },
+  progress: null,
+};
+
 const UPDATE_VERDIKT =
   "Update Verdikt to 0.4.0 or later to sync with Northwind.";
 
@@ -41,6 +65,8 @@ const host = vi.hoisted(() => ({
   get: vi.fn<() => Promise<unknown>>(),
   check: vi.fn<() => Promise<null>>(),
   notify: vi.fn(),
+  readUpdate: vi.fn<(input: unknown) => Promise<unknown>>(),
+  startUpdate: vi.fn<(input: unknown) => Promise<null>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -53,9 +79,16 @@ vi.mock("~/lib/host", async () => {
       listDevices: () => Promise.resolve({ devices: [] }),
       listMembers: () => Promise.resolve({ members: [] }),
     },
+    serverUpdate: {
+      read: (input: unknown) => host.readUpdate(input),
+      start: (input: unknown) => host.startUpdate(input),
+    },
     sync: { mode: () => Promise.resolve({ mode: "solo" }) },
   };
-  return { orpc: createTanstackQueryUtils(client as never) };
+  return {
+    hostPlatform: "darwin",
+    orpc: createTanstackQueryUtils(client as never),
+  };
 });
 
 vi.mock("~/lib/notify", async () => {
@@ -69,6 +102,10 @@ beforeEach(() => {
   host.check.mockReset();
   host.check.mockResolvedValue(null);
   host.notify.mockReset();
+  host.readUpdate.mockReset();
+  host.readUpdate.mockResolvedValue(null);
+  host.startUpdate.mockReset();
+  host.startUpdate.mockResolvedValue(null);
 });
 
 function Screen({ name }: { name: string }) {
@@ -253,4 +290,42 @@ it("says nothing when a check fails for another reason", async () => {
 
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(host.notify).not.toHaveBeenCalled();
+});
+
+it("leads an admin from the banner of a server too old to the question that updates it", async () => {
+  host.get.mockResolvedValue(
+    serverWith({
+      ...CONNECTION,
+      account: { ...CONNECTION.account, role: "admin" },
+      incompatibility: SERVER_TOO_OLD,
+    }),
+  );
+  host.readUpdate.mockResolvedValue(OFFER);
+  renderRoot();
+  fireEvent.click(await screen.findByRole("button", { name: "Update server" }));
+  const dialog = await screen.findByRole("dialog", {
+    name: "Update Northwind's server to 0.9.0?",
+  });
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: /^Update server/u }),
+  );
+
+  await waitFor(() => {
+    expect(host.startUpdate).toHaveBeenCalledWith({
+      orgId: NORTHWIND_ID,
+      version: "0.9.0",
+    });
+  });
+});
+
+it("leaves a member of a server too old the guide, and asks nothing about its update", async () => {
+  host.get.mockResolvedValue(
+    serverWith({ ...CONNECTION, incompatibility: SERVER_TOO_OLD }),
+  );
+  renderRoot();
+
+  expect(
+    await screen.findByRole("button", { name: "Update guide" }),
+  ).toBeInTheDocument();
+  expect(host.readUpdate).not.toHaveBeenCalled();
 });

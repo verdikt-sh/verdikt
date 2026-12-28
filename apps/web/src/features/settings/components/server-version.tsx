@@ -1,16 +1,16 @@
 import { useState } from "react";
 
 import { useAcknowledgeServerUpdate } from "~/api/server-update.mutations";
-import { useServerUpdates } from "~/api/server-update.queries";
-import { ServerUpdateDialog } from "~/components/server-update-dialog";
+import { useServerUpdate } from "~/api/server-update.queries";
+import { ServerUpdateQuestion } from "~/components/server-update-question";
 import { ServerVersionLine } from "~/features/settings/components/server-version-line";
 import { useUpdateServer } from "~/hooks/use-update-server";
 
 export function ServerVersion({ orgId }: { orgId: string }) {
-  const update = useServerUpdates().find((one) => one.orgId === orgId) ?? null;
+  const { update, rereading, reread } = useServerUpdate(orgId);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const acknowledge = useAcknowledgeServerUpdate();
-  const start = useUpdateServer();
+  const acknowledge = useAcknowledgeServerUpdate(orgId);
+  const start = useUpdateServer(update);
   if (update === null) {
     return null;
   }
@@ -18,24 +18,21 @@ export function ServerVersion({ orgId }: { orgId: string }) {
     <>
       <ServerVersionLine
         update={update}
+        rereading={rereading}
         onAsk={setOpener}
+        onReread={reread}
         onDismiss={() => {
           acknowledge.mutate({ orgId });
         }}
       />
-      {opener !== null && update.offered !== null && (
-        <ServerUpdateDialog
-          update={update}
-          offered={update.offered}
-          focus={{ opener, moveOn: () => undefined }}
-          onClose={() => {
-            setOpener(null);
-          }}
-          onUpdate={() => {
-            start(update);
-          }}
-        />
-      )}
+      <ServerUpdateQuestion
+        update={update}
+        opener={opener}
+        onClose={() => {
+          setOpener(null);
+        }}
+        onUpdate={start}
+      />
     </>
   );
 }

@@ -1,21 +1,24 @@
 import { AcknowledgeServerUpdateCommand } from "@repo/core/modules/server-update/commands/acknowledge-server-update/acknowledge-server-update.command";
 import { StartServerUpdateCommand } from "@repo/core/modules/server-update/commands/start-server-update/start-server-update.command";
-import { ListServerUpdatesQuery } from "@repo/core/modules/server-update/queries/list-server-updates/list-server-updates.query";
-import type { ListServerUpdatesResponseDto } from "@repo/core/modules/server-update/queries/list-server-updates/list-server-updates.response.dto";
+import { GetServerUpdateQuery } from "@repo/core/modules/server-update/queries/get-server-update/get-server-update.query";
+import type { GetServerUpdateResponseDto } from "@repo/core/modules/server-update/queries/get-server-update/get-server-update.response.dto";
 import { toBreakingChanges } from "@repo/host/rpc/mappers/release.mapper";
 import type {
   AcknowledgeServerUpdateInput,
   OfferedServerUpdate,
+  ReadServerUpdateInput,
   ServerUpdateDone,
   ServerUpdateProgress,
-  ServerUpdates,
+  ServerUpdateRead,
   StartServerUpdateInput,
 } from "@repo/sdk";
 
-type Listed = ListServerUpdatesResponseDto[number];
+type Read = NonNullable<GetServerUpdateResponseDto>;
 
-export function toListServerUpdatesQuery(): ListServerUpdatesQuery {
-  return new ListServerUpdatesQuery();
+export function toGetServerUpdateQuery({
+  orgId,
+}: ReadServerUpdateInput): GetServerUpdateQuery {
+  return new GetServerUpdateQuery({ orgId });
 }
 
 export function toStartServerUpdateCommand({
@@ -31,7 +34,7 @@ export function toAcknowledgeServerUpdateCommand({
   return new AcknowledgeServerUpdateCommand({ orgId });
 }
 
-function toOffered(offered: Listed["offered"]): OfferedServerUpdate {
+function toOffered(offered: Read["offered"]): OfferedServerUpdate {
   if (offered === null) return null;
   return {
     version: offered.version,
@@ -41,28 +44,28 @@ function toOffered(offered: Listed["offered"]): OfferedServerUpdate {
   };
 }
 
-function toProgress(progress: Listed["progress"]): ServerUpdateProgress {
+function toProgress(progress: Read["progress"]): ServerUpdateProgress {
   if (progress === null) return null;
   return {
     from: progress.from,
     to: progress.to,
     phase: progress.phase,
     failure: progress.failure,
+    isWatched: progress.isWatched,
   };
 }
 
-export function toServerUpdates(
-  listed: ListServerUpdatesResponseDto,
-): ServerUpdates {
+export function toServerUpdateRead(
+  update: GetServerUpdateResponseDto,
+): ServerUpdateRead {
+  if (update === null) return null;
   return {
-    updates: listed.map((update) => ({
-      orgId: update.orgId,
-      organisation: update.organisation,
-      version: update.version,
-      way: update.way,
-      offered: toOffered(update.offered),
-      progress: toProgress(update.progress),
-    })),
+    orgId: update.orgId,
+    organisation: update.organisation,
+    version: update.version,
+    way: update.way,
+    offered: toOffered(update.offered),
+    progress: toProgress(update.progress),
   };
 }
 

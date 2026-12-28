@@ -8,7 +8,7 @@ import {
 } from "@repo/host/command/command-plan";
 import { quoted } from "@repo/host/command/command-text";
 
-type Update = OutputAt<"serverUpdate.list">["updates"][number];
+type Update = NonNullable<OutputAt<"serverUpdate.read">>;
 
 function updateText({
   organisation,
@@ -36,7 +36,13 @@ export class OrganizationUpdatesRunner implements CommandRunner<"organization up
   public async plan({
     at,
   }: RunnerInput<"organization updates">): Promise<CommandPlan> {
-    const { updates } = await at.host.serverUpdate.list();
+    const { connections } = await at.host.server.get();
+    const read = await Promise.all(
+      connections
+        .filter(({ account }) => account.role !== "member")
+        .map(({ orgId }) => at.host.serverUpdate.read({ orgId })),
+    );
+    const updates = read.filter((update) => update !== null);
     return show(
       updates,
       updates.length === 0

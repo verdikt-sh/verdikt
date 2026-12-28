@@ -18,24 +18,34 @@ import { openOutside } from "~/lib/open-outside";
 
 type Offered = NonNullable<OrganisationServerUpdate["offered"]>;
 
+type KnownWay = Exclude<OrganisationServerUpdate["way"], "unknown">;
+
 type ServerUpdateDialogProps = {
-  update: OrganisationServerUpdate;
+  organisation: string;
+  version: string | null;
+  way: KnownWay;
   offered: Offered;
   focus: ConfirmFocus;
   onClose: () => void;
   onUpdate: () => void;
 };
 
-type ServerHost = Exclude<OrganisationServerUpdate["way"], "none">;
+type ServerHost = "source" | "compose" | "cloud-run";
 
 const SERVER_HOSTS = [
-  { host: "compose", label: "Docker" },
+  { host: "source", label: "Docker, built here" },
+  { host: "compose", label: "Docker, published image" },
   { host: "cloud-run", label: "Google Cloud" },
 ] as const satisfies readonly { host: ServerHost; label: string }[];
 
+const PUBLISHED_IMAGE = "ghcr.io/verdikt-sh/verdikt-server";
+
+const COMPOSE_BACKUP_COMMAND =
+  "docker compose exec -T postgres pg_dump -U verdikt verdikt > verdikt.sql";
+
 const BACKUP_COMMANDS = {
-  compose:
-    "docker compose exec -T postgres pg_dump -U verdikt verdikt > verdikt.sql",
+  source: COMPOSE_BACKUP_COMMAND,
+  compose: COMPOSE_BACKUP_COMMAND,
   "cloud-run":
     "gcloud sql backups create --instance=verdikt-pg --project=<project>",
 } as const satisfies Record<ServerHost, string>;
@@ -52,9 +62,23 @@ const DATABASE_POINT: DialogPoint = {
 };
 
 function updateCommand(host: ServerHost, version: string): string {
-  return host === "compose"
-    ? "git pull\ndocker compose up --detach --build --wait"
-    : `PROJECT=<project> DOMAIN=<domain> ORG_NAME="<name>" \\\n  VERSION=${version} scripts/gcp/deploy.sh`;
+  switch (host) {
+    case "source": {
+      return "git pull\ndocker compose up --detach --build --wait";
+    }
+    case "compose": {
+      const image = `${PUBLISHED_IMAGE}:${version}`;
+      return [
+        "git pull",
+        `docker pull ${image}`,
+        `docker tag ${image} verdikt-server:installed`,
+        "docker compose up --detach --wait",
+      ].join("\n");
+    }
+    case "cloud-run": {
+      return `PROJECT=<project> DOMAIN=<domain> ORG_NAME="<name>" \\\n  VERSION=${version} scripts/gcp/deploy.sh`;
+    }
+  }
 }
 
 function devicesPoint({ version, outdatedDevices }: Offered): DialogPoint {
@@ -83,7 +107,7 @@ function pointsOf(offered: Offered): DialogPoint[] {
 }
 
 function ByHand({ version }: { version: string }) {
-  const [host, setHost] = useState<ServerHost>("compose");
+  const [host, setHost] = useState<ServerHost>("source");
   return (
     <div className="flex flex-col gap-3">
       <SegmentedControl
@@ -127,7 +151,9 @@ function ByHand({ version }: { version: string }) {
 }
 
 export function ServerUpdateDialog({
-  update: { organisation, version, way },
+  organisation,
+  version,
+  way,
   offered,
   focus,
   onClose,
@@ -145,6 +171,7 @@ export function ServerUpdateDialog({
       }
       confirmLabel={byHand ? "Done" : "Update server"}
       variant="default"
+      cancels={!byHand}
       focus={focus}
       other={{
         label: "Release notes",

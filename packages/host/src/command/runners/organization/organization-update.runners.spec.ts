@@ -62,6 +62,19 @@ describe("the commands that update the server of an organization", () => {
     });
   });
 
+  it("asks to try again when the server does not say how it updates", async () => {
+    await serve({
+      ...ABLE,
+      serverUpdate: { way: "compose", migrating: true },
+    });
+    await expect(
+      connected.bed.run(["organization", "update", "northwind", "--yes"]),
+    ).resolves.toMatchObject({
+      exit: 1,
+      err: expect.stringContaining("Try again in a moment"),
+    });
+  });
+
   it("has the server update itself, and follows it", async () => {
     await serve(ABLE);
     await expect(

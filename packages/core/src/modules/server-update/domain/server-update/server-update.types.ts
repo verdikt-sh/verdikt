@@ -11,6 +11,7 @@ export interface ServerUpdateProgress {
   to: string;
   phase: UpdatePhase;
   failure: ServerUpdateFailure | null;
+  isWatched: boolean;
 }
 
 export interface OfferedServerRelease {
@@ -24,7 +25,7 @@ export interface OrganisationServerUpdate {
   orgId: string;
   organisation: string;
   version: string | null;
-  way: ServerUpdateWay;
+  way: ServerUpdateWay | "unknown";
   offered: OfferedServerRelease | null;
   progress: ServerUpdateProgress | null;
 }

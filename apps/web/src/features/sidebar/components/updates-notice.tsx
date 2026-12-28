@@ -5,6 +5,7 @@ import { useNewerRelease } from "~/api/release.queries";
 import { useAcknowledgeServerUpdate } from "~/api/server-update.mutations";
 import { useServerUpdates } from "~/api/server-update.queries";
 import { useServer } from "~/api/server.queries";
+import { ServerUpdateQuestion } from "~/components/server-update-question";
 import { Card } from "~/components/ui/card";
 import { NewerReleaseNotice } from "~/features/sidebar/components/newer-release-notice";
 import { ServerUpdateRow } from "~/features/sidebar/components/server-update-row";
@@ -15,17 +16,6 @@ import {
 } from "~/features/sidebar/stores/dismissed-server-updates";
 import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useUpdateServer } from "~/hooks/use-update-server";
-import { loadedCode, loadedComponent } from "~/lib/loaded-code";
-
-const ServerUpdateDialog = loadedComponent(
-  loadedCode(
-    () =>
-      import("~/components/server-update-dialog").then(
-        (module) => module.ServerUpdateDialog,
-      ),
-    "server update question",
-  ),
-);
 
 function useShownServerUpdate(): OrganisationServerUpdate | null {
   const updates = useServerUpdates();
@@ -37,37 +27,33 @@ function useShownServerUpdate(): OrganisationServerUpdate | null {
 
 function ServerPart({ update }: { update: OrganisationServerUpdate }) {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const acknowledge = useAcknowledgeServerUpdate();
   const { dismiss } = useDismissedServerUpdatesActions();
-  const start = useUpdateServer();
   const { orgId, offered, progress } = update;
+  const start = useUpdateServer(update);
+  const acknowledge = useAcknowledgeServerUpdate(orgId);
   return (
     <>
       <ServerUpdateRow
         update={update}
         onAsk={setOpener}
         onDismiss={() => {
-          if (offered !== null) {
-            dismiss(orgId, offered.version);
+          const refused = progress === null ? offered?.version : progress.to;
+          if (refused !== undefined && progress?.phase !== "done") {
+            dismiss(orgId, refused);
           }
           if (progress !== null) {
             acknowledge.mutate({ orgId });
           }
         }}
       />
-      {opener !== null && offered !== null && (
-        <ServerUpdateDialog
-          update={update}
-          offered={offered}
-          focus={{ opener, moveOn: () => undefined }}
-          onClose={() => {
-            setOpener(null);
-          }}
-          onUpdate={() => {
-            start(update);
-          }}
-        />
-      )}
+      <ServerUpdateQuestion
+        update={update}
+        opener={opener}
+        onClose={() => {
+          setOpener(null);
+        }}
+        onUpdate={start}
+      />
     </>
   );
 }

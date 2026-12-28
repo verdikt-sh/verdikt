@@ -38,6 +38,17 @@ function status(version: string, run: Partial<ServerUpdateRun> | null = null) {
   };
 }
 
+function isWatched(minutes: number, version = "0.8.0") {
+  return phases.of({
+    from: "0.8.0",
+    to: "0.9.0",
+    elapsedMs: minutes * 60_000,
+    version,
+    status: version === "0.9.0" ? status(version) : null,
+    isIncompatible: false,
+  }).isWatched;
+}
+
 describe("UpdatePhaseDomainService", () => {
   it("updates while the old server answers, or no server does", () => {
     expect(phaseOf({ status: status("0.8.0", {}) })).toBe("updating");
@@ -78,5 +89,12 @@ describe("UpdatePhaseDomainService", () => {
     expect(
       phaseOf({ elapsedMs, version: "0.9.0", status: status("0.9.0") }),
     ).toBe("done");
+  });
+
+  it("is watched while it goes on and for an hour, then no longer", () => {
+    expect(isWatched(1)).toBe(true);
+    expect(isWatched(59)).toBe(true);
+    expect(isWatched(61)).toBe(false);
+    expect(isWatched(1, "0.9.0")).toBe(false);
   });
 });

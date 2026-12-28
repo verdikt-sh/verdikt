@@ -21,10 +21,17 @@ const UPDATE: OrganisationServerUpdate = {
 function renderLine(update: OrganisationServerUpdate) {
   const onAsk = vi.fn();
   const onDismiss = vi.fn();
+  const onReread = vi.fn();
   render(
-    <ServerVersionLine update={update} onAsk={onAsk} onDismiss={onDismiss} />,
+    <ServerVersionLine
+      update={update}
+      rereading={false}
+      onAsk={onAsk}
+      onDismiss={onDismiss}
+      onReread={onReread}
+    />,
   );
-  return { onAsk, onDismiss };
+  return { onAsk, onDismiss, onReread };
 }
 
 it("names the version and offers the newer one", () => {
@@ -51,6 +58,7 @@ it("cannot start a second update while one runs", () => {
       to: "0.9.0",
       phase: "updating",
       failure: null,
+      isWatched: true,
     },
   });
 
@@ -65,6 +73,7 @@ it("says why it failed, and is dismissed", () => {
       to: "0.9.0",
       phase: "failed",
       failure: "image-missing",
+      isWatched: true,
     },
   });
   expect(screen.getByText(/could not be downloaded/u)).toBeInTheDocument();
@@ -72,4 +81,16 @@ it("says why it failed, and is dismissed", () => {
   fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
 
   expect(onDismiss).toHaveBeenCalledOnce();
+});
+
+it("asks the server again when it did not say how it updates", () => {
+  const { onReread } = renderLine({ ...UPDATE, way: "unknown" });
+  expect(
+    screen.queryByRole("button", { name: "Update server" }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByText(/did not say how it updates/u)).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+
+  expect(onReread).toHaveBeenCalledOnce();
 });

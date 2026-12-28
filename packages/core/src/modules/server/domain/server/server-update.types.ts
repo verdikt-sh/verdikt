@@ -27,6 +27,12 @@ export interface ServerUpdateStatus {
   appVersions: { version: string | null; devices: number }[];
 }
 
+export interface ServerGlance {
+  version: string | null;
+  isIncompatible: boolean;
+  status: ServerUpdateStatus | "not-offered" | "unread";
+}
+
 export type StartServerUpdateRefusal =
   | "forbidden"
   | "not-offered"

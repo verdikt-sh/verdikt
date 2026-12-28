@@ -1,15 +1,50 @@
-import type { OrganisationServerUpdate } from "@repo/sdk";
-import { useQuery } from "@tanstack/react-query";
+import type { OrganisationServerUpdate, ServerUpdateRead } from "@repo/sdk";
+import {
+  type UseQueryResult,
+  useQueries,
+  useQuery,
+} from "@tanstack/react-query";
 
 import { useKnownConnections } from "~/api/server.queries";
-import { serverUpdatesQuery } from "~/lib/server-updates-query";
+import { serverUpdateQuery } from "~/lib/server-update-query";
 
-const NONE: readonly OrganisationServerUpdate[] = [];
+export type ReadServerUpdate = {
+  update: OrganisationServerUpdate | null;
+  rereading: boolean;
+  reread: () => void;
+};
+
+function useAdministered(): string[] {
+  const { connections } = useKnownConnections();
+  return (connections ?? [])
+    .filter(({ account }) => account.role !== "member")
+    .map(({ orgId }) => orgId);
+}
+
+function updatesOf(
+  results: UseQueryResult<ServerUpdateRead>[],
+): OrganisationServerUpdate[] {
+  return results.flatMap(({ data }) => data ?? []);
+}
 
 export function useServerUpdates(): readonly OrganisationServerUpdate[] {
-  const { connections } = useKnownConnections();
-  const administers =
-    connections?.some(({ account }) => account.role !== "member") ?? false;
-  const { data } = useQuery({ ...serverUpdatesQuery(), enabled: administers });
-  return administers ? (data?.updates ?? NONE) : NONE;
+  return useQueries({
+    queries: useAdministered().map(serverUpdateQuery),
+    combine: updatesOf,
+  });
+}
+
+export function useServerUpdate(orgId: string | null): ReadServerUpdate {
+  const administers = useAdministered().some((one) => one === orgId);
+  const { data, isFetching, refetch } = useQuery({
+    ...serverUpdateQuery(orgId ?? ""),
+    enabled: administers,
+  });
+  return {
+    update: administers ? (data ?? null) : null,
+    rereading: isFetching,
+    reread: () => {
+      void refetch();
+    },
+  };
 }

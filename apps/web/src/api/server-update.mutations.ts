@@ -1,66 +1,54 @@
 import type {
   AcknowledgeServerUpdateInput,
-  ServerUpdates,
+  ServerUpdateRead,
   StartServerUpdateInput,
 } from "@repo/sdk";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
-import { serverUpdatesQuery } from "~/lib/server-updates-query";
+import { serverUpdateQuery } from "~/lib/server-update-query";
 
-type Progress = ServerUpdates["updates"][number]["progress"];
+type Progress = NonNullable<ServerUpdateRead>["progress"];
 
 function withProgress(
-  { updates }: ServerUpdates,
-  { orgId, progress }: { orgId: string; progress: Progress },
-): ServerUpdates {
-  return {
-    updates: updates.map((update) =>
-      update.orgId === orgId ? { ...update, progress } : update,
-    ),
-  };
+  update: ServerUpdateRead,
+  progress: Progress,
+): ServerUpdateRead {
+  return update === null ? null : { ...update, progress };
 }
 
-function progressBefore(before: ServerUpdates, orgId: string): Progress {
-  return (
-    before.updates.find((update) => update.orgId === orgId)?.progress ?? null
-  );
-}
-
-export function useStartServerUpdate() {
+export function useStartServerUpdate(orgId: string) {
   return useMutation(
     optimisticMutation(useQueryClient(), {
-      queryKey: serverUpdatesQuery().queryKey,
-      mutationKey: orpc.serverUpdate.start.mutationKey(),
+      queryKey: serverUpdateQuery(orgId).queryKey,
+      mutationKey: [...orpc.serverUpdate.start.mutationKey(), orgId],
       call: (input: StartServerUpdateInput) =>
         orpc.serverUpdate.start.call(input),
-      apply: (list: ServerUpdates, { orgId, version }) => {
-        const from =
-          list.updates.find((update) => update.orgId === orgId)?.version ??
-          version;
-        return withProgress(list, {
-          orgId,
-          progress: { from, to: version, phase: "updating", failure: null },
-        });
-      },
-      revert: (list, { input: { orgId }, before }) =>
-        withProgress(list, { orgId, progress: progressBefore(before, orgId) }),
+      apply: (update: ServerUpdateRead, { version }) =>
+        withProgress(update, {
+          from: update?.version ?? version,
+          to: version,
+          phase: "updating",
+          failure: null,
+          isWatched: true,
+        }),
+      revert: (update, { before }) =>
+        withProgress(update, before?.progress ?? null),
     }),
   );
 }
 
-export function useAcknowledgeServerUpdate() {
+export function useAcknowledgeServerUpdate(orgId: string) {
   return useMutation(
     optimisticMutation(useQueryClient(), {
-      queryKey: serverUpdatesQuery().queryKey,
-      mutationKey: orpc.serverUpdate.acknowledge.mutationKey(),
+      queryKey: serverUpdateQuery(orgId).queryKey,
+      mutationKey: [...orpc.serverUpdate.acknowledge.mutationKey(), orgId],
       call: (input: AcknowledgeServerUpdateInput) =>
         orpc.serverUpdate.acknowledge.call(input),
-      apply: (list: ServerUpdates, { orgId }) =>
-        withProgress(list, { orgId, progress: null }),
-      revert: (list, { input: { orgId }, before }) =>
-        withProgress(list, { orgId, progress: progressBefore(before, orgId) }),
+      apply: (update: ServerUpdateRead) => withProgress(update, null),
+      revert: (update, { before }) =>
+        withProgress(update, before?.progress ?? null),
     }),
   );
 }

@@ -1,12 +1,12 @@
 import { TriangleAlert } from "lucide-react";
 
-import { Banner } from "~/components/ui/banner";
+import { Banner, type BannerAction } from "~/components/ui/banner";
 import {
   COMPATIBILITY_GUIDE_URL,
   RELEASES_URL,
   SERVER_UPDATE_GUIDE_URL,
 } from "~/config/links";
-import { messageOf } from "~/lib/messages";
+import { MESSAGES, messageOf } from "~/lib/messages";
 import { openOutside } from "~/lib/open-outside";
 import type { SharingPause } from "~/lib/sharing-pause";
 
@@ -14,12 +14,16 @@ type CompatibilityBannerProps = {
   pause: SharingPause;
   checking: boolean;
   onCheck: () => void;
+  updating: boolean;
+  onUpdate: ((opener: HTMLElement) => void) | null;
 };
 
 export function CompatibilityBanner({
   pause,
   checking,
   onCheck,
+  updating,
+  onUpdate,
 }: CompatibilityBannerProps) {
   const appTooOld = pause.outdated === "app";
   const message = messageOf(
@@ -31,6 +35,24 @@ export function CompatibilityBanner({
     },
   );
   const url = appTooOld ? RELEASES_URL : SERVER_UPDATE_GUIDE_URL;
+  const wayOut: BannerAction =
+    appTooOld || onUpdate === null
+      ? {
+          label: message.action,
+          external: true,
+          onClick: () => {
+            openOutside(url);
+          },
+        }
+      : {
+          label: updating
+            ? "Updating…"
+            : MESSAGES["SERVER_UPDATE.OFFERED"].action,
+          disabled: updating,
+          onClick: ({ currentTarget }) => {
+            onUpdate(currentTarget);
+          },
+        };
   return (
     <Banner
       tone="warning"
@@ -40,13 +62,7 @@ export function CompatibilityBanner({
       title={message.text}
       detail={message.detail}
       actions={[
-        {
-          label: message.action,
-          external: true,
-          onClick: () => {
-            openOutside(url);
-          },
-        },
+        wayOut,
         {
           label: "Docs",
           external: true,

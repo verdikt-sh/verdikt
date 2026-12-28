@@ -11,6 +11,7 @@ export const serverUpdateProgressSchema = z
     failure: z
       .enum(["image-missing", "not-ready", "stopped", "interrupted", "unknown"])
       .nullable(),
+    isWatched: z.boolean(),
   })
   .nullable();
 
@@ -25,14 +26,16 @@ export const organisationServerUpdateSchema = z.strictObject({
   orgId: z.string(),
   organisation: z.string(),
   version: z.string().nullable(),
-  way: z.enum(["none", "compose", "cloud-run"]),
+  way: z.enum(["unknown", "none", "compose", "cloud-run"]),
   offered: offeredServerUpdateSchema,
   progress: serverUpdateProgressSchema,
 });
 
-export const serverUpdatesSchema = z.strictObject({
-  updates: z.array(organisationServerUpdateSchema),
+export const readServerUpdateInputSchema = z.strictObject({
+  orgId: z.string(),
 });
+
+export const serverUpdateReadSchema = organisationServerUpdateSchema.nullable();
 
 export const serverUpdateDoneSchema = z.null();
 
@@ -46,7 +49,7 @@ export const acknowledgeServerUpdateInputSchema = z.strictObject({
 });
 
 export const serverUpdateContract = {
-  list: oc.output(serverUpdatesSchema),
+  read: oc.input(readServerUpdateInputSchema).output(serverUpdateReadSchema),
   start: oc.input(startServerUpdateInputSchema).output(serverUpdateDoneSchema),
   acknowledge: oc
     .input(acknowledgeServerUpdateInputSchema)
@@ -61,7 +64,9 @@ export type OrganisationServerUpdate = z.infer<
   typeof organisationServerUpdateSchema
 >;
 
-export type ServerUpdates = z.infer<typeof serverUpdatesSchema>;
+export type ReadServerUpdateInput = z.infer<typeof readServerUpdateInputSchema>;
+
+export type ServerUpdateRead = z.infer<typeof serverUpdateReadSchema>;
 
 export type ServerUpdateDone = z.infer<typeof serverUpdateDoneSchema>;
 

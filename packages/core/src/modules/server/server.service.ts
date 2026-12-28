@@ -78,13 +78,13 @@ import { MemberDirectoryService } from "@repo/core/modules/server/services/membe
 import {
   type InsightsCall,
   ServerCallsService,
-  type UpdatesCall,
 } from "@repo/core/modules/server/services/server-calls/server-calls.service";
 import {
   type ConnectionState,
   ServerConnectionsService,
 } from "@repo/core/modules/server/services/server-connections/server-connections.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
+import { ServerUpdatesService } from "@repo/core/modules/server/services/server-updates/server-updates.service";
 import {
   type HolderSource,
   SessionAdoptionService,
@@ -125,6 +125,7 @@ export class ServerService {
     private readonly features: ServerFeaturesService,
     private readonly preferences: PreferenceService,
     private readonly copies: ConversationCopiesService,
+    public readonly updates: ServerUpdatesService,
   ) {}
 
   public async connections(): Promise<ServerConnection[]> {
@@ -484,12 +485,6 @@ export class ServerService {
     call: InsightsCall<Value, Refusal>,
   ): Promise<Value> {
     return this.calls.callInsights(call);
-  }
-
-  public callUpdates<Value, Refusal extends string = never>(
-    call: UpdatesCall<Value, Refusal>,
-  ): Promise<Value> {
-    return this.calls.callUpdates(call);
   }
 
   public call<Value, Refusal extends string = never>(

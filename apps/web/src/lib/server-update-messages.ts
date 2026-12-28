@@ -2,6 +2,7 @@ import type { Message } from "~/lib/page-messages";
 
 export type ServerUpdateCode =
   | "SERVER_UPDATE.OFFERED"
+  | "SERVER_UPDATE.WAY_UNREAD"
   | "SERVER_UPDATE.UPDATING"
   | "SERVER_UPDATE.MIGRATING"
   | "SERVER_UPDATE.DONE"
@@ -53,6 +54,10 @@ export const SERVER_UPDATE_MESSAGES = {
     text: "{organisation}'s server can be updated",
     detail: "From {from} to {to}",
     action: "Update server",
+  },
+  "SERVER_UPDATE.WAY_UNREAD": {
+    text: "{organisation}'s server did not say how it updates",
+    action: "Check again",
   },
   "SERVER_UPDATE.UPDATING": {
     text: "Updating {organisation}'s server",
