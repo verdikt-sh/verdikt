@@ -4,4 +4,5 @@ export type SyncTable =
   | "comment"
   | "document"
   | "task_activity"
-  | "automation_copy";
+  | "automation_copy"
+  | "label_name";

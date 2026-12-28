@@ -65,6 +65,7 @@ function threadOf(id: string, quote: string): CommentThread {
     resolvedAt: null,
     comments: [
       {
+        writtenWith: null,
         id: `${id}-c1`,
         author: ADA,
         body: `On ${quote}`,

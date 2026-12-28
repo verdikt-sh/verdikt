@@ -98,6 +98,8 @@ test("an admin finds the alert from the mark on Insights to the Storage tab, in 
       await entry.click();
 
       const main = page.getByRole("main", { name: "Insights" });
+      await expect(memberBanner(page)).toBeVisible();
+      await main.getByRole("tab", { name: "Overview" }).click();
       const banner = adminBanner(page);
       await expect(banner).toContainText("(34 GB of 40 GB).");
       await expect(banner).toContainText(
@@ -132,10 +134,7 @@ test("a member is asked to contact an admin, with no mark and no figure", async 
       );
       await expect(adminBanner(page)).toHaveCount(0);
 
-      await expect(
-        sidebar(page).getByRole("link", { name: "Board" }),
-      ).toBeVisible();
-      await expect(insightsRow(page)).toHaveCount(0);
+      await expect(insightsRow(page)).toBeVisible();
       await expect(warningMark(sidebar(page))).toHaveCount(0);
 
       await banner.getByRole("button", { name: "Dismiss" }).click();

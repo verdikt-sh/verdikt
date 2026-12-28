@@ -1,19 +1,11 @@
-import { alert } from "@mdit/plugin-alert";
-import { tasklist } from "@mdit/plugin-tasklist";
-import markdownIt from "markdown-it";
+import type { DiffLine } from "@repo/passage/diff-lines";
+import { markdownParser } from "@repo/passage/markdown-parser";
+import { diffUnit, unitsOf } from "@repo/passage/units";
 import { describe, expect, it } from "vitest";
 
-import type { DiffLine } from "~/features/reader/lib/markdown/block";
 import { parseDocument } from "~/features/reader/lib/markdown/parse-document";
-import { diffUnit, unitsOf } from "~/features/reader/lib/markdown/units";
 
-const markdown = markdownIt({
-  html: false,
-  linkify: false,
-  typographer: false,
-})
-  .use(alert)
-  .use(tasklist);
+const markdown = markdownParser();
 
 function units(text: string) {
   return unitsOf(markdown.parse(text, {}));

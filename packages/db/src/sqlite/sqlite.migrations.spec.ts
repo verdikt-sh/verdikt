@@ -41,6 +41,41 @@ function changePrompt(
   ].join("\n");
 }
 
+function storedLabel(taskId: string, orgId: string) {
+  return {
+    task_id: taskId,
+    key: "client",
+    org_id: orgId,
+    value: "Acme",
+    origin_kind: "hand",
+    set_by: "me",
+    set_at: AT,
+  };
+}
+
+function storedName(id: string, orgId: string) {
+  return {
+    id,
+    org_id: orgId,
+    key: "client",
+    value: "Acme",
+    set_by: "me",
+    created_at: AT,
+    updated_at: AT,
+  };
+}
+
+function queuedLabel(taskId: string, orgId: string) {
+  return {
+    org_id: orgId,
+    task_id: taskId,
+    key: "client",
+    member_id: "me",
+    revision: 1,
+    changed_at: AT,
+  };
+}
+
 describe("the SQLite migrations, for several organisations (ADR-0183)", () => {
   let db: Kysely<any>;
 
@@ -146,6 +181,84 @@ describe("the SQLite migrations, for several organisations (ADR-0183)", () => {
     await expect(
       db.selectFrom("sync_organisation").select("cursor").distinct().execute(),
     ).resolves.toEqual([{ cursor: 0 }]);
+  });
+
+  it("queues the labels and the label names of every organisation joined, signed out ones included, and leaves those of Personal here (ADR-0319)", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0095")).migrateToLatest();
+    await db
+      .insertInto("sync_organisation")
+      .values([
+        { ...organisation(NORTHWIND, true), cursor: 12 },
+        organisation(CONTOSO, false),
+      ])
+      .execute();
+    await db
+      .insertInto("task_label")
+      .values([
+        storedLabel("shared", NORTHWIND),
+        storedLabel("signed-out", CONTOSO),
+        storedLabel("personal", "personal-space"),
+      ])
+      .execute();
+    await db
+      .insertInto("known_label_name")
+      .values([
+        storedName("theirs", NORTHWIND),
+        storedName("mine", "personal-space"),
+      ])
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db
+        .selectFrom("task_label_outbox")
+        .selectAll()
+        .orderBy("task_id")
+        .execute(),
+    ).resolves.toEqual([
+      queuedLabel("shared", NORTHWIND),
+      queuedLabel("signed-out", CONTOSO),
+    ]);
+    await expect(
+      db.selectFrom("known_label_name_outbox").selectAll().execute(),
+    ).resolves.toEqual([{ org_id: NORTHWIND, name_id: "theirs", revision: 1 }]);
+    await expect(
+      db.selectFrom("label_outbox_target").selectAll().execute(),
+    ).resolves.toHaveLength(2);
+    await expect(
+      db.selectFrom("sync_organisation").select("cursor").distinct().execute(),
+    ).resolves.toEqual([{ cursor: 0 }]);
+  });
+
+  it("keeps the names of the tasks of other members, so their costs still say what they were for (ADR-0320)", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0095")).migrateToLatest();
+    await db
+      .insertInto("member_task")
+      .values({
+        id: "theirs",
+        org_id: NORTHWIND,
+        owner: "sam",
+        title: "Shard the store",
+        repo_name: "platform",
+        state: "working",
+        created_at: AT,
+        updated_at: AT,
+      })
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db.selectFrom("shared_task_name").selectAll().execute(),
+    ).resolves.toEqual([
+      {
+        task_id: "theirs",
+        org_id: NORTHWIND,
+        title: "Shard the store",
+        repo_name: "platform",
+      },
+    ]);
   });
 
   it("pulls every organisation again from the start, so the documents of every kind an older app was not handed come down (ADR-0191)", async () => {

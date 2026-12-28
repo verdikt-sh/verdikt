@@ -13,6 +13,7 @@ export interface CreateCommentThreadProps {
   path: string;
   anchor: CommentAnchorProps;
   comment: CreateCommentThreadFirstComment;
+  writtenWith: string | null;
 }
 
 export class CreateCommentThreadCommand extends Command<CreateCommentThreadResponseDto> {

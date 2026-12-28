@@ -402,6 +402,7 @@ const REAL: Handlers<
 > = {
   reply: ({ thread, step }, { comment: index, by, at }) => {
     thread.reply({
+      writtenWith: null,
       id: commentAt(index),
       body: bodyAt(step),
       author: { orgId: ORG, owner: memberAt(by) },
@@ -410,6 +411,7 @@ const REAL: Handlers<
   },
   edit: ({ thread, step }, { comment: index, by, at }) => {
     thread.editComment({
+      writtenWith: null,
       commentId: commentAt(index),
       body: bodyAt(step),
       by: memberAt(by),
@@ -445,6 +447,7 @@ function driverWith(load: Loaded): Driver<History> {
   return ({ opener, openedAt, actions }, observe) => {
     let thread = load(
       CommentThreadAggregate.open({
+        writtenWith: null,
         id: THREAD,
         taskId: "task",
         path: "plan.md",

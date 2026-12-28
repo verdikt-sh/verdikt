@@ -14,11 +14,13 @@ import {
 export interface GateInput {
   script: FrozenScript;
   worktree: string;
+  secrets: readonly string[];
 }
 
 export interface PlacedGateInput {
   script: FrozenScript;
   place: string;
+  secrets: readonly string[];
 }
 
 export type GateVerdict =
@@ -33,7 +35,10 @@ export class FrozenScriptGateService {
     private readonly trust: TrustService,
   ) {}
 
-  public folderOf({ script, place }: PlacedGateInput): string {
+  public folderOf({
+    script,
+    place,
+  }: Pick<PlacedGateInput, "script" | "place">): string {
     return script.level === "project" ? place : script.root;
   }
 
@@ -41,6 +46,7 @@ export class FrozenScriptGateService {
     return this.verdict({
       script: input.script,
       worktree: this.folderOf(input),
+      secrets: input.secrets,
     });
   }
 
@@ -65,14 +71,22 @@ export class FrozenScriptGateService {
     }
   }
 
-  public async verdict({ script, worktree }: GateInput): Promise<GateVerdict> {
+  public async verdict({
+    script,
+    worktree,
+    secrets,
+  }: GateInput): Promise<GateVerdict> {
     const file = await this.disk.read({ worktree, path: script.path });
     const content =
       file.kind === "found" ? file.content : this.contentLeftOf(script);
     if (content === null) {
       return { kind: "changed", content: null };
     }
-    const verdict = await this.trust.frozenVerdict({ script, content });
+    const verdict = await this.trust.frozenVerdict({
+      script,
+      content,
+      secrets,
+    });
     return verdict.kind === "changed" ? { kind: "changed", content } : verdict;
   }
 

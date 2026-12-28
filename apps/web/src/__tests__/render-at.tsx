@@ -7,7 +7,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 
 import { TooltipProvider } from "~/components/ui/tooltip";
@@ -22,7 +22,7 @@ export function renderAt({
   at?: string;
   queryClient: QueryClient;
   screen: ReactNode;
-}): { unmount: () => void } {
+}): { unmount: () => void; go: (path: string) => Promise<void> } {
   const root = createRootRoute({ component: Outlet });
   const router = createRouter({
     history: createMemoryHistory({ initialEntries: [at] }),
@@ -34,11 +34,19 @@ export function renderAt({
       }),
     ]),
   });
-  return render(
+  const { unmount } = render(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <RouterProvider router={router} />
       </TooltipProvider>
     </QueryClientProvider>,
   );
+  return {
+    unmount,
+    go: (to) =>
+      act(async () => {
+        router.history.push(to);
+        await router.load();
+      }),
+  };
 }

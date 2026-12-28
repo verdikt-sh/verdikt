@@ -245,6 +245,7 @@ it("passes the first session's choices into the command, and its sessions out wi
       permissionMode: "ask",
       fastMode: true,
     },
+    labels: [{ key: "client", value: "acme" }],
   };
   Reflect.set(input.session, "smuggled", true);
 
@@ -255,6 +256,9 @@ it("passes the first session's choices into the command, and its sessions out wi
   expect(toCreateTaskCommand(input).props.inputs).toStrictEqual({
     goal: "Fix the login",
   });
+  expect(toCreateTaskCommand(input).props.labels).toStrictEqual([
+    { key: "client", value: "acme" },
+  ]);
   expect(toCreateTaskCommand(input).props.session).toStrictEqual({
     id: "0190a3c2-7b1e-7c00-9000-000000000001",
     model: "sonnet",

@@ -5,6 +5,7 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { LaunchAsk } from "@repo/core/modules/flow/domain/flow/launch-ask.types";
 import type { Budget } from "@repo/core/modules/flow/domain/flow/variant.types";
+import type { FlowLabelValue } from "@repo/sdk/label";
 
 export interface ListedItemResponseDto {
   value: ItemValue;
@@ -30,6 +31,11 @@ export interface FlowInputResponseDto {
   budget: Budget | null;
 }
 
+export interface FlowLabelResponseDto {
+  key: string;
+  value: FlowLabelValue;
+}
+
 export interface NotReadyInResponseDto {
   repo: string;
   repoPath: string;
@@ -46,6 +52,7 @@ export interface FlowSummaryResponseDto {
   stepCount: number;
   launchAsk: LaunchAsk;
   inputs: FlowInputResponseDto[];
+  labels: FlowLabelResponseDto[];
   onCheckout: boolean;
   launchable: boolean;
   problem: string | null;

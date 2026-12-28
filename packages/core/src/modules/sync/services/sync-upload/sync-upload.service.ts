@@ -97,6 +97,7 @@ export class SyncUploadService {
         outbox,
         passed: settle,
         dropped: settle,
+        givenBack: (refused) => settle(refused.map(({ entry }) => entry)),
         answered: () => {},
         unsent: async (unsent) => {
           const ids = unsent.map(({ entry: { args } }) => args.id);

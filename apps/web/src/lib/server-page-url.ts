@@ -1,4 +1,4 @@
-export const MAX_SERVER_PAGE_URL_LENGTH = 2048;
+import { MAX_SERVER_PAGE_URL_LENGTH } from "@repo/sdk/doc-url";
 
 const HTTP_PROTOCOLS: ReadonlySet<string> = new Set(["https:", "http:"]);
 

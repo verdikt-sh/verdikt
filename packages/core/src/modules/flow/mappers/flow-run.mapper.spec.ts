@@ -256,6 +256,7 @@ describe("FlowRunMapper", () => {
       argument: "add a button",
       argumentSecret: false,
       inputs: [],
+      labels: [],
       launch: null,
       skills: null,
       brought: [],
@@ -293,6 +294,30 @@ describe("FlowRunMapper", () => {
       mapper.toDomain(storedWith(mapper.toPersistence(run).run.flow_snapshot))
         .snapshot.toolTrust,
     ).toEqual(trust);
+  });
+
+  it("reads a run saved before a flow had labels as one with none, and keeps them through a save and a read", () => {
+    const labels = [
+      { key: "client", value: { kind: "input", name: "client" } },
+      { key: "owner", value: { kind: "output", step: "a", key: "owner" } },
+      { key: "internal", value: { kind: "text", text: null } },
+    ];
+    const before = SAVED.replace(/"labels":\[\],?/u, "");
+    const run = mapper.toDomain(
+      storedWith(
+        before.replace(
+          '"toolTrust":null',
+          `"toolTrust":null,"labels":${JSON.stringify(labels)}`,
+        ),
+      ),
+    );
+
+    expect(before).not.toContain("labels");
+    expect(mapper.toDomain(storedWith(before)).snapshot.labels).toEqual([]);
+    expect(
+      mapper.toDomain(storedWith(mapper.toPersistence(run).run.flow_snapshot))
+        .snapshot.labels,
+    ).toEqual(labels);
   });
 
   it("reads a skill step saved before tools: as one that names none", () => {
@@ -667,6 +692,7 @@ describe("FlowRunMapper", () => {
         name: "ship",
         argument: "add a button",
         argumentSecret: false,
+        labels: [],
         inputs: [],
         steps: [
           ...(skill === undefined ? [] : [skill]),

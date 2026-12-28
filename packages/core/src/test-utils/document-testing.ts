@@ -18,6 +18,7 @@ import {
   type TaskCreationBed,
   type TaskCreationBedOptions,
 } from "@repo/core/test-utils/task-creation-testing";
+import type { Label } from "@repo/sdk/label";
 import { vi } from "vitest";
 
 const DOCUMENT_TEST_ROOT = "/code/platform";
@@ -31,6 +32,7 @@ export interface DocumentBed extends TaskCreationBed {
     index: number;
     title: string;
     orgId?: string | null;
+    labels?: readonly Label[];
   }) => Promise<void>;
   turnTask: (input: { index: number; state: TaskState }) => Promise<void>;
   settled: () => Promise<void>;
@@ -85,9 +87,10 @@ export async function bootDocuments({
     repoId: repo.id,
     documents: bed.module.get(DocumentService),
     shareable: bed.module.get(ShareableDocumentService),
-    createTask: async ({ index, title, orgId }) => {
+    createTask: async ({ index, title, orgId, labels = [] }) => {
       await bed.commands.execute(
         new CreateTaskCommand({
+          labels,
           withoutTools: [],
           askToolsOf: [],
           startRef: null,

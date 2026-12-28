@@ -7,6 +7,8 @@ import {
   type HookReceiverPort,
   type AnswerAcceptance,
   type ChannelArrivals,
+  type LabelArrival,
+  type LabelVerdict,
   type OutputVerdict,
   type ToolArrival,
   type ToolReply,
@@ -102,6 +104,17 @@ export class FakeHookReceiverAdapter implements HookReceiverPort {
     return this.handlers.onFlowCheck(arrival);
   }
 
+  public async askLabel(arrival: LabelArrival): Promise<LabelVerdict | null> {
+    const channel = this.channels.get(arrival.token);
+    if (channel !== undefined) {
+      return (await channel.onLabel?.(arrival.text)) ?? null;
+    }
+    if (!this.numbers.has(arrival.token) || this.handlers === null) {
+      return null;
+    }
+    return this.handlers.onLabel(arrival);
+  }
+
   public async askTool(
     token: string,
     arrival: ToolArrival,
@@ -135,6 +148,21 @@ export class FakeHookReceiverAdapter implements HookReceiverPort {
       return "unknown token";
     }
     return onAnswer(text);
+  }
+
+  public async deliverCommand(
+    { token, text }: FakeOutputArrival,
+    signal: AbortSignal = new AbortController().signal,
+  ): Promise<string[] | "unknown token"> {
+    const run = this.numbers.has(token)
+      ? (this.handlers?.commandOf(token) ?? null)
+      : (this.channels.get(token)?.onCommand ?? null);
+    if (run === null || this.handlers === null) {
+      return "unknown token";
+    }
+    const lines: string[] = [];
+    await run({ text, signal, write: (line) => lines.push(line) });
+    return lines;
   }
 
   public async deliverSessionOutput({

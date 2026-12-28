@@ -51,6 +51,17 @@ export const SERVICES: readonly Reach[] = [
     ],
   },
   {
+    area: "costs",
+    paths: [
+      ...core("cost"),
+      ...feature("insights"),
+      ...server("costs"),
+      "apps/web/src/routes/_app/insights",
+    ],
+    words: ["cost"],
+    specs: ["costs", "insights", "server-live-costs", "task-cost"],
+  },
+  {
     area: "export",
     paths: core("export"),
     words: ["export"],
@@ -234,6 +245,17 @@ export const SERVICES: readonly Reach[] = [
       "trust-tools",
       "turn-off-on",
     ],
+  },
+  {
+    area: "command line",
+    paths: [
+      ...core("command-install"),
+      ...core("command-question"),
+      "packages/cli/",
+      "packages/host/src/command/",
+    ],
+    words: ["command-question", "running-command", "command-install"],
+    specs: ["command-agent", "command-install", "command-person"],
   },
   {
     area: "tools",

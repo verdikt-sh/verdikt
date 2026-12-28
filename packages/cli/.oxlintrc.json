@@ -1,0 +1,53 @@
+{
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "extends": ["../../config/oxlint/node.json"],
+  "env": {
+    "builtin": true,
+    "es2024": true,
+    "node": true
+  },
+  "ignorePatterns": [
+    "**/*.d.ts",
+    "**/.turbo/**",
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/out/**"
+  ],
+  "settings": {
+    "import/resolver": {
+      "typescript": {
+        "alwaysTryTypes": true,
+        "project": ["packages/cli/tsconfig.json"]
+      }
+    },
+    "import-x/resolver": {
+      "typescript": {
+        "alwaysTryTypes": true,
+        "project": ["packages/cli/tsconfig.json"]
+      }
+    }
+  },
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": [
+              "@repo/host/**",
+              "!@repo/host/command",
+              "!@repo/host/command/command-completion",
+              "!@repo/host/command/command-exit",
+              "!@repo/host/command/command-frames",
+              "!@repo/host/command/command-help",
+              "!@repo/host/command/command-tree",
+              "!@repo/host/command/command-voice"
+            ],
+            "message": "The verdikt command is a thin client: it shares with the host only the frames, the exit codes, the way a text or an error is written, the help and the completion, so it never holds a rule of its own and starts fast."
+          }
+        ]
+      }
+    ],
+    "unicorn/no-process-exit": "error"
+  }
+}

@@ -1,9 +1,11 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { EventBus } from "@nestjs/cqrs";
 import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 import { ServerCallFailedException } from "@repo/core/modules/server/domain/server/server.exceptions";
 import { RetryUnsentCommand } from "@repo/core/modules/sync/commands/retry-unsent/retry-unsent.command";
 import { WakeSyncCommand } from "@repo/core/modules/sync/commands/wake-sync/wake-sync.command";
+import { OrganisationReachedEvent } from "@repo/core/modules/sync/domain/sync-organisation/organisation-reached.event";
 import type { UnsentItemResponseDto } from "@repo/core/modules/sync/queries/list-unsent/list-unsent.response.dto";
 import { SyncEngineService } from "@repo/core/modules/sync/services/sync-engine/sync-engine.service";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
@@ -142,6 +144,21 @@ describe("SyncEngineService never stops at a write that does not go", () => {
 
     expect(titles()).toEqual(["Renamed 1", "Renamed 2", "Renamed 3"]);
     await expect(records()).resolves.toEqual([]);
+  });
+
+  it("tells the costs that the organisation is reached while one write does not go", async () => {
+    await tasks(1);
+    const reached: number[] = [];
+    bed.core.module.get(EventBus).subscribe((event) => {
+      if (event instanceof OrganisationReachedEvent) {
+        reached.push(event.cursor);
+      }
+    });
+    bed.pushThrough(failingOn(documentTaskId(1)));
+    await rename(1);
+    await bed.settle();
+
+    expect(reached.length).toBeGreaterThan(0);
   });
 
   it("gives up on the write a push hangs on, not on the ones beside it", async () => {
@@ -556,7 +573,7 @@ describe("SyncEngineService never stops at a write that does not go", () => {
       row: { id: THREAD, updatedAt: "2026-11-14T09:00:00.000Z" },
     };
     const entries = [{ args: { id: THREAD, updatedAt: at }, revision: 1 }];
-    const applied = (): Promise<number> =>
+    const applied = (): Promise<number | null> =>
       settles.applying(member, {
         changes: [older],
         apply: (changes) => Promise.resolve(changes.length),

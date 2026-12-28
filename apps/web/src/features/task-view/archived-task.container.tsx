@@ -12,6 +12,7 @@ import {
   WithArchivedTask,
 } from "~/components/app-shell/archived-page-state";
 import { Page, PageHeader, PageSection } from "~/components/app-shell/page";
+import { ArchivedTitleDetails } from "~/components/app-shell/title-details";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { ArchivedDocuments } from "~/features/task-view/components/archived-documents";
 import { ArchivedSessions } from "~/features/task-view/components/archived-sessions";
@@ -114,6 +115,7 @@ function ArchivedTaskPage({ task }: { task: ArchivedTaskView }) {
             {messageText(FILES[task.files], { device: THIS_DEVICE.device })}
           </span>
         </TaskMeta>
+        <ArchivedTitleDetails task={task} />
         <div className="mt-7 flex flex-col gap-8">
           <RunsAndSessions task={task} />
           <ArchivedDocuments task={task} scrollParent={scroll} />

@@ -118,6 +118,26 @@ describe.each([
     expect(added.folder).not.toBe(own.folder);
   });
 
+  it("says where the conversations of every account are, those of a removed one included", async () => {
+    const port = await open();
+    const [added, own] = await Promise.all([
+      port.conversationsOf(ACCOUNT),
+      port.conversationsOf(OWN),
+    ]);
+    await expect(port.everyConversations()).resolves.toStrictEqual([own]);
+    await signedIn(port, ACCOUNT);
+
+    await expect(port.everyConversations()).resolves.toStrictEqual([
+      own,
+      added,
+    ]);
+    await port.remove(ACCOUNT);
+    await expect(port.everyConversations()).resolves.toStrictEqual([
+      own,
+      added,
+    ]);
+  });
+
   it("signs an added account out and removes it, never the own one", async () => {
     const port = await open();
     await signedIn(port, ACCOUNT);

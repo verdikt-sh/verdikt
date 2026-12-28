@@ -8,6 +8,7 @@ import {
 } from "@repo/core/libs/sync/sync-outbox";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
+import { LabelService } from "@repo/core/modules/label/label.service";
 import type { SyncMutationName } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ShareableDocumentService } from "@repo/core/modules/shareable-document/shareable-document.service";
 import {
@@ -37,6 +38,7 @@ export class SyncOutboxesService {
 
   public constructor(
     tasks: TaskService,
+    labels: LabelService,
     comments: CommentService,
     private readonly documents: ShareableDocumentService,
     activities: TaskActivityService,
@@ -45,6 +47,7 @@ export class SyncOutboxesService {
   ) {
     const outboxes = [
       ...tasks.syncOutboxes(),
+      ...labels.syncOutboxes(),
       ...comments.syncOutboxes(),
       ...documents.syncOutboxes(),
       ...activities.syncOutboxes(),

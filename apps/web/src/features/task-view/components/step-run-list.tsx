@@ -1,8 +1,10 @@
 import type {
+  Amount,
   StepWithRuns,
   StepsOfRun,
   StepTarget,
   SubFlowRun,
+  TaskCost,
   TaskRunStep,
 } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
@@ -10,6 +12,7 @@ import { Lock, SquareTerminal } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 
 import { OutputChips } from "~/components/app-shell/output-chips";
+import { RowAmount } from "~/components/row-amount";
 import { RunGlyph } from "~/components/run-glyph";
 import { Badge } from "~/components/ui/badge";
 import { VariantDot } from "~/components/variant-dot";
@@ -30,6 +33,7 @@ import {
   type StepLine,
 } from "~/lib/step-runs";
 import type { VariantLine } from "~/lib/step-variants";
+import { attemptAmount, lineAmounts, summedAmount } from "~/lib/task-amount";
 
 type StepRunListProps = {
   taskId: string;
@@ -39,6 +43,7 @@ type StepRunListProps = {
   lines: readonly StepLine[];
   current: number | null;
   now: Date;
+  cost: TaskCost | null;
 };
 
 const VARIANT_ROW = "flex h-9 items-center gap-3 border-t pr-3 pl-9 text-item";
@@ -49,6 +54,7 @@ type RunRow = Pick<
 > & {
   live: boolean;
   at: string | null;
+  amount: Amount | null;
 };
 
 const INDENT = {
@@ -124,6 +130,7 @@ function StepRunRow({
       >
         {row.note}
       </span>
+      <RowAmount amount={row.amount} />
       <span className="shrink-0 text-detail-muted tabular-nums">
         {ageText(row, now)}
       </span>
@@ -144,10 +151,12 @@ function StepRunRow({
 function VariantRunRow({
   taskId,
   variant,
+  amount,
   now,
 }: {
   taskId: string;
   variant: VariantLine;
+  amount: Amount | null;
   now: Date;
 }) {
   const content = (
@@ -165,6 +174,7 @@ function VariantRunRow({
       >
         {variant.note}
       </span>
+      <RowAmount amount={amount} />
       <span className="shrink-0 text-detail-muted tabular-nums">
         {ageText(variant, now)}
       </span>
@@ -186,11 +196,13 @@ function SubSteps({
   taskId,
   stepId,
   sub,
+  cost,
   now,
 }: {
   taskId: string;
   stepId: string;
   sub: SubFlowRun | null;
+  cost: TaskCost | null;
   now: Date;
 }) {
   if (sub === null) return null;
@@ -208,6 +220,12 @@ function SubSteps({
               attempt: null,
               live: false,
               at: null,
+              amount: attemptAmount(cost, {
+                runId: sub.runId,
+                seq: step.seq,
+                attempt: null,
+                earlier: [],
+              }),
             }}
             now={now}
             indent="sub"
@@ -254,6 +272,7 @@ function StepRow({
   line,
   current,
   now,
+  cost,
   subOf,
 }: {
   taskId: string;
@@ -262,10 +281,12 @@ function StepRow({
   line: StepLine;
   current: boolean;
   now: Date;
+  cost: TaskCost | null;
   subOf: (seq: number) => SubFlowRun | null;
 }) {
   const subs = line.stepRuns.map(({ seq }) => subOf(seq));
   const flowName = subs.find((sub) => sub !== null)?.flowName ?? null;
+  const amounts = lineAmounts(cost, { runId, stepRuns: line.stepRuns });
   return (
     <li data-step={line.id} className="border-t first:border-t-0">
       <StepHead
@@ -277,10 +298,10 @@ function StepRow({
           {formatCount(line.index + 1)}
         </span>
         <KindIcon kind={line.kind} />
-        <span className="max-w-64 min-w-36 shrink-9999 truncate font-mono">
+        <span className="max-w-64 min-w-20 shrink-9999 truncate font-mono">
           {line.name}
         </span>
-        <span className="flex min-w-0 flex-auto items-center gap-1.5 text-detail-muted">
+        <span className="flex min-w-14 flex-auto items-center gap-1.5 text-detail-muted">
           <RunGlyph look={line.look} />
           <span className="truncate">
             <span className={cn(failureClass(line.look))}>{line.state}</span>
@@ -288,24 +309,39 @@ function StepRow({
           </span>
         </span>
         {step !== undefined && step.agent !== null && (
-          <Badge variant="tag">{agentLabel(step.agent)}</Badge>
-        )}
-        {flowName !== null && (
-          <Badge variant="tag">
-            {messageText("FLOW_STEP.SUB_FLOW", { flow: flowName })}
+          <Badge variant="tag" className="hidden @md:inline-flex">
+            {agentLabel(step.agent)}
           </Badge>
         )}
-        {line.pill !== null && <Badge variant="outline">{line.pill}</Badge>}
+        {flowName !== null && (
+          <Badge
+            variant="tag"
+            className="hidden min-w-0 shrink @lg:inline-flex"
+          >
+            <span className="truncate">
+              {messageText("FLOW_STEP.SUB_FLOW", { flow: flowName })}
+            </span>
+          </Badge>
+        )}
+        {line.pill !== null && (
+          <Badge
+            variant="outline"
+            className={line.listsRuns ? "hidden @md:inline-flex" : undefined}
+          >
+            {line.pill}
+          </Badge>
+        )}
+        <RowAmount amount={summedAmount(amounts)} />
         <span className="w-12 shrink-0 text-right text-detail-muted tabular-nums">
           {ageText(line, now)}
         </span>
       </StepHead>
       {line.listsRuns
-        ? line.stepRuns.map((stepRun) => (
+        ? line.stepRuns.map((stepRun, index) => (
             <Fragment key={stepRun.key}>
               <StepRunRow
                 taskId={taskId}
-                row={stepRun}
+                row={{ ...stepRun, amount: amounts[index] ?? null }}
                 now={now}
                 indent="run"
               />
@@ -313,6 +349,7 @@ function StepRow({
                 taskId={taskId}
                 stepId={stepRun.label}
                 sub={stepRun.attempt === null ? subOf(stepRun.seq) : null}
+                cost={cost}
                 now={now}
               />
             </Fragment>
@@ -323,12 +360,27 @@ function StepRow({
               taskId={taskId}
               stepId={line.id}
               sub={subOf(stepRun.seq)}
+              cost={cost}
               now={now}
             />
           ))}
       {line.variants?.map((variant) => (
         <Fragment key={variant.rank}>
-          <VariantRunRow taskId={taskId} variant={variant} now={now} />
+          <VariantRunRow
+            taskId={taskId}
+            variant={variant}
+            amount={
+              variant.seq === null
+                ? null
+                : attemptAmount(cost, {
+                    runId,
+                    seq: variant.seq,
+                    attempt: null,
+                    earlier: [],
+                  })
+            }
+            now={now}
+          />
           <FailureLine failure={variant.failure} />
         </Fragment>
       ))}
@@ -377,10 +429,11 @@ export function StepRunList({
   lines,
   current,
   now,
+  cost,
 }: StepRunListProps) {
   const subOf = (seq: number): SubFlowRun | null => subFlowAt(runSteps, seq);
   return (
-    <ol aria-label="Steps" className="border-t">
+    <ol aria-label="Steps" className="@container border-t">
       {lines.map((line) => (
         <StepRow
           key={line.id}
@@ -390,6 +443,7 @@ export function StepRunList({
           line={line}
           current={line.index === current}
           now={now}
+          cost={cost}
           subOf={subOf}
         />
       ))}

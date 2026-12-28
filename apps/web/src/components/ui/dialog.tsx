@@ -132,7 +132,7 @@ const dialogTitleVariants = cva("font-heading", {
   variants: {
     scale: {
       default: "text-base leading-none font-medium",
-      dialog: "",
+      dialog: "wrap-anywhere",
       script: "leading-5.5",
       canvas: "min-w-0 truncate",
     },
@@ -146,7 +146,7 @@ const dialogDescriptionVariants = cva(
     variants: {
       scale: {
         default: "text-sm text-muted-foreground",
-        dialog: "mt-1",
+        dialog: "mt-1 wrap-anywhere",
         script: "mt-1",
         canvas: "",
       },

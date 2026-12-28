@@ -13,6 +13,7 @@ export interface ServerConnectionDto {
   incompatibility: ServerIncompatibility | null;
   copiesConversations: boolean | null;
   deletesConversations: boolean | null;
+  membersReadInsights: boolean | null;
 }
 
 export interface GetServerResponseDto {

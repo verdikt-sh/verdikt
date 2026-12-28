@@ -2,7 +2,10 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { FakeServerScriptInput } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
+import {
+  type FakeServerScriptInput,
+  memberIdOf,
+} from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import type {
   InsightsComments,
   InsightsConversations,
@@ -21,6 +24,7 @@ import {
   closeReachedServers,
   SERVER_API_IMPLEMENTATIONS,
 } from "@repo/core/test-utils/server-api-implementations";
+import { INSIGHTS_MINE_FEATURE } from "@repo/server-contract/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const PASSWORD = "correct-horse";
@@ -562,7 +566,42 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       });
     });
 
-    it("refuses a member", async () => {
+    it("gives a member their own part, whoever they ask for, and refuses them the storage", async () => {
+      const own = memberIdOf("alex@northwind.dev");
+      await script({
+        features: ["insights", INSIGHTS_MINE_FEATURE],
+        insights: {
+          ...SCRIPT.insights,
+          frictions: [RECENT, { ...OLDER, memberId: own }],
+        },
+      });
+      const member = await signIn("alex@northwind.dev");
+
+      expect(await api.insights.filters(member)).toMatchObject({
+        value: { members: [] },
+      });
+      expect(
+        await api.insights.frictions(member, { ...ALL, member: "member-alex" }),
+      ).toEqual({
+        ok: true,
+        value: { total: 1, rows: [{ ...OLDER, memberId: own }] },
+      });
+      expect(
+        await api.insights.conversations(member, EVERYTHING),
+      ).toMatchObject({ value: { conversations: 0 } });
+      expect(await api.insights.comments(member, EVERYTHING)).toMatchObject({
+        value: { comments: 0 },
+      });
+      expect(await api.insights.load(member, EVERYTHING)).toMatchObject({
+        value: { sharing: [] },
+      });
+      expect(await api.insights.overview(member, EVERYTHING)).toMatchObject({
+        value: { stored: null },
+      });
+      expect(await api.insights.storage(member, EVERYTHING)).toEqual(FORBIDDEN);
+    });
+
+    it("refuses a member while the server gives them no part of their own", async () => {
       const member = await signIn("alex@northwind.dev");
 
       expect(await api.insights.filters(member)).toEqual(FORBIDDEN);

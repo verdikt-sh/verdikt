@@ -78,6 +78,12 @@ const buttonVariants = cva(
           "text-left font-normal text-muted-foreground focus-visible:border-transparent focus-visible:ring-0 active:not-aria-[haspopup]:translate-y-0 aria-pressed:font-medium aria-pressed:text-foreground",
         caution:
           "border-warning/25 bg-warning/8 text-warning hover:border-warning/60 aria-expanded:border-warning/60",
+        "table-row":
+          "border-0 text-foreground after:absolute after:inset-0 focus-visible:ring-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset active:not-aria-[haspopup]:translate-none!",
+        "chart-bar":
+          "group/bar rounded-t-sm rounded-b-none border-0 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-0 aria-disabled:cursor-default aria-disabled:opacity-100",
+        "table-row-action":
+          "relative z-10 text-muted-foreground opacity-0 group-hover/row:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100",
         cover:
           "absolute inset-0 cursor-zoom-in rounded-[inherit] border-0 active:not-aria-[haspopup]:translate-y-0",
       },
@@ -94,6 +100,7 @@ const buttonVariants = cva(
         "icon-sm":
           "size-7 rounded-[min(var(--radius-md),12px)] text-sm in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-9 text-sm",
+        "chart-bar": "h-full px-px py-0",
         "nav-row":
           "h-7 w-full justify-start gap-2 rounded-md border-0 px-2 text-left font-normal",
         note: "h-6 min-w-6 gap-1 rounded-md px-1 font-normal [&_svg:not([class*='size-'])]:size-3",
@@ -117,6 +124,8 @@ const buttonVariants = cva(
           "h-auto w-full flex-col items-stretch gap-2 rounded-md border-0 p-0",
         cover: "h-auto p-0",
         chip: "h-auto max-w-72 gap-1.5 rounded-md px-1.5 py-0.5 [&_svg:not([class*='size-'])]:size-3",
+        "label-chip":
+          "h-6 max-w-56 min-w-0 shrink justify-start gap-1 rounded-md px-2 [&_svg:not([class*='size-'])]:size-3",
         keys: "h-7 justify-end gap-1.5 rounded-md border-0 px-0 font-normal",
         "graph-node":
           "size-full flex-col items-stretch justify-center gap-0.5 rounded-md px-2.5",
@@ -140,6 +149,7 @@ const TEXT_ROLES: Partial<Record<ButtonSize, string>> = {
   "folder-row": "text-item",
   "run-row": "text-item",
   chip: "text-tag",
+  "label-chip": "text-tag",
   note: "text-label",
 };
 

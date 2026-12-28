@@ -109,6 +109,8 @@ export type UpdateContents = {
   ): void;
 };
 
+export type UpdatePrepared = "done" | "failed" | UpdateBlock;
+
 export type UpdateBrokerOptions = {
   logger: Pick<Logger, "info" | "warn" | "error">;
   isTrustedOrigin(origin: string): boolean;
@@ -124,6 +126,7 @@ export class UpdateBroker {
   private next: string | null = null;
   private downloaded: string | null = null;
   private installing = false;
+  private running: Promise<void> = Promise.resolve();
   private blocked: UpdateBlock | null = null;
 
   public constructor(private readonly options: UpdateBrokerOptions) {}
@@ -164,6 +167,26 @@ export class UpdateBroker {
     this.contents?.send(UPDATE_CHECK_MESSAGE);
   }
 
+  public blockedBy(): Promise<UpdateBlock | null> {
+    return this.options.block;
+  }
+
+  public async prepareInstall(version: string): Promise<UpdatePrepared> {
+    const block = await this.options.block;
+    if (block !== null) {
+      return block;
+    }
+    this.fetch(version);
+    while (this.downloading !== null) {
+      await this.running;
+    }
+    if (this.downloaded !== version) {
+      return "failed";
+    }
+    this.installing = true;
+    return "done";
+  }
+
   public kept(): void {
     this.installing = false;
   }
@@ -196,6 +219,13 @@ export class UpdateBroker {
       this.contents?.send(UPDATE_READY_MESSAGE, version);
       return;
     }
+    this.fetch(version);
+  }
+
+  private fetch(version: string): void {
+    if (this.downloaded === version) {
+      return;
+    }
     if (this.downloading === null) {
       this.start(version);
     } else if (this.downloading !== version) {
@@ -216,7 +246,7 @@ export class UpdateBroker {
 
   private start(version: string): void {
     this.downloading = version;
-    void this.download(version).finally(() => {
+    this.running = this.download(version).finally(() => {
       this.downloading = null;
       const next = this.next;
       this.next = null;

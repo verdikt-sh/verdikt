@@ -280,6 +280,7 @@ describe("ToolStepDomainService", () => {
       name: "ship",
       argument: "",
       argumentSecret: false,
+      labels: [],
       inputs: [
         { name: "client", value: "Ada", type: "text", secret: false },
         { name: "token", value: "s3cret", type: "text", secret: true },

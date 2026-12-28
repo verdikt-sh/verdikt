@@ -11,6 +11,7 @@ const SOMEONE_ELSE = "0190a3c2-7b1e-7c00-8000-0000000000a3";
 
 function opened(): CommentThreadAggregate {
   const thread = CommentThreadAggregate.open({
+    writtenWith: null,
     id: "0190a3c2-7b1e-7c00-8000-0000000000b1",
     taskId: "0190a3c2-7b1e-7c00-8000-0000000000c1",
     path: "docs/plan.md",
@@ -20,6 +21,7 @@ function opened(): CommentThreadAggregate {
     at: AT,
   });
   thread.reply({
+    writtenWith: null,
     id: "0190a3c2-7b1e-7c00-8000-0000000000b3",
     body: "Friday.",
     author: { orgId: AUTHOR.orgId, owner: SOMEONE_ELSE },

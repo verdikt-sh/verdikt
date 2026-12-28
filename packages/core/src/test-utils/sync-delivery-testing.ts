@@ -77,6 +77,8 @@ export interface Pulling {
   reaches: (after: number) => boolean;
 }
 
+type RemoteWrite = Pick<SyncMutation, "name" | "args">;
+
 export class SyncDeliveryBed {
   public readonly orgId = CONNECTED_ORGANISATION_ID;
   public mostInFlight = 0;
@@ -235,36 +237,28 @@ export class SyncDeliveryBed {
     );
   }
 
-  public writeAsAColleague(
-    writes: readonly Pick<SyncMutation, "name" | "args">[],
-  ): void {
-    this.ledger.push({
-      orgId: this.orgId,
-      owner: COLLEAGUE_ID,
-      batch: {
-        clientId: randomUUID(),
-        mutations: writes.map((write, index) => ({ ...write, id: index + 1 })),
-      },
-    });
+  public writeAsAColleague(writes: readonly RemoteWrite[]): void {
+    this.writeAs(COLLEAGUE_ID, writes);
     this.poke();
+  }
+
+  public writeOnAnotherDevice(writes: readonly RemoteWrite[]): void {
+    this.writeAs(this.owner, writes);
+    this.poke();
+  }
+
+  public letManageLabels(): void {
+    this.ledger.labelManagers.add(this.owner);
   }
 
   public resolveAsAColleague(threadId: string): void {
     const at = this.app.clock.now().toISOString();
-    this.ledger.push({
-      orgId: this.orgId,
-      owner: COLLEAGUE_ID,
-      batch: {
-        clientId: randomUUID(),
-        mutations: [
-          {
-            id: 1,
-            name: "commentThread.resolve",
-            args: { id: threadId, resolvedAt: at, updatedAt: at },
-          },
-        ],
+    this.writeAs(COLLEAGUE_ID, [
+      {
+        name: "commentThread.resolve",
+        args: { id: threadId, resolvedAt: at, updatedAt: at },
       },
-    });
+    ]);
   }
 
   public renameOnAnotherDevice(task: number, title: string): void {
@@ -274,25 +268,10 @@ export class SyncDeliveryBed {
       .find((held) => held.id === id);
     if (row === undefined) throw new Error(`no task ${id} on the server`);
     const { owner, ...args } = row;
-    this.ledger.push({
-      orgId: this.orgId,
-      owner: String(owner),
-      batch: {
-        clientId: randomUUID(),
-        mutations: [
-          {
-            id: 1,
-            name: "task.save",
-            args: {
-              ...args,
-              id,
-              title,
-              updatedAt: this.app.clock.now().toISOString(),
-            },
-          },
-        ],
-      },
-    });
+    const updatedAt = this.app.clock.now().toISOString();
+    this.writeAs(String(owner), [
+      { name: "task.save", args: { ...args, id, title, updatedAt } },
+    ]);
     this.poke();
   }
 
@@ -359,6 +338,17 @@ export class SyncDeliveryBed {
 
   private backupFile(): string {
     return join(this.outside.directory, `${DATABASE_FILE}.bak`);
+  }
+
+  private writeAs(owner: string, writes: readonly RemoteWrite[]): void {
+    this.ledger.push({
+      orgId: this.orgId,
+      owner,
+      batch: {
+        clientId: randomUUID(),
+        mutations: writes.map((write, index) => ({ ...write, id: index + 1 })),
+      },
+    });
   }
 
   private poke(): void {

@@ -1,5 +1,6 @@
 import type {
   ArchiveTaskInput,
+  LabelledTasks,
   MoveTaskToOrganisationInput,
   MoveTaskToPersonalInput,
   RenameTaskInput,
@@ -32,6 +33,9 @@ import {
   restoreRunQuery,
   taskListQuery,
 } from "~/lib/host-queries";
+import type { Space } from "~/lib/in-space";
+import { withTaskLabels } from "~/lib/label-cache";
+import { taskLabelsQuery } from "~/lib/label-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
 import {
   creatingTask,
@@ -51,6 +55,23 @@ import { withNewTitle, withOldTitle } from "~/lib/title-cache";
 
 export type TaskPin = { taskId: string; pinned: boolean };
 
+async function changeLabels(
+  queryClient: QueryClient,
+  {
+    space,
+    change,
+  }: { space: Space; change: (tasks: LabelledTasks) => LabelledTasks },
+): Promise<void> {
+  const { queryKey } = taskLabelsQuery(space);
+  if (queryClient.getQueryData(queryKey) === undefined) {
+    return;
+  }
+  await queryClient.cancelQueries({ queryKey });
+  queryClient.setQueryData<LabelledTasks>(queryKey, (tasks) =>
+    tasks === undefined ? tasks : change(tasks),
+  );
+}
+
 export function useCreateTask() {
   const queryClient = useQueryClient();
   const { queryKey } = taskListQuery();
@@ -69,6 +90,7 @@ export function useCreateTask() {
         askToolsOf,
         orgId,
         session,
+        labels,
       }: NewTask) =>
         orpc.task.create.call({
           id,
@@ -81,6 +103,7 @@ export function useCreateTask() {
           askToolsOf,
           orgId,
           session,
+          labels,
         }),
       apply: (list: TaskList, task) => ({
         ...list,
@@ -92,6 +115,25 @@ export function useCreateTask() {
       queryClient.setQueryData<TaskList>(queryKey, (list) =>
         list === undefined ? list : withWorktreeMade(list, created),
       );
+    },
+    onMutate: async ({ id, orgId, labels }: NewTask) => {
+      if (labels.length > 0) {
+        await changeLabels(queryClient, {
+          space: orgId,
+          change: (tasks) =>
+            withTaskLabels(tasks, { taskId: id, set: labels, remove: [] }),
+        });
+      }
+    },
+    onError: async (_error, { id, orgId, labels }) => {
+      if (labels.length > 0) {
+        await changeLabels(queryClient, {
+          space: orgId,
+          change: ({ tasks }) => ({
+            tasks: tasks.filter(({ taskId }) => taskId !== id),
+          }),
+        });
+      }
     },
   });
 }

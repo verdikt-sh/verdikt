@@ -16,6 +16,7 @@ export interface CommentResponseDto {
   id: string;
   author: CommentAuthorResponseDto;
   body: string;
+  writtenWith: string | null;
   createdAt: Date;
   editedAt: Date | null;
   deleted: boolean;

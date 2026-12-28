@@ -1,25 +1,19 @@
 import { Injectable, type OnModuleDestroy } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
-import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
 import { FlowRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-changed.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import {
+  codeOf,
+  LaunchWaitService,
+} from "@repo/core/modules/terminal/services/launch-wait/launch-wait.service";
 import {
   type UnwatchedTerminalInput,
   TerminalService,
 } from "@repo/core/modules/terminal/terminal.service";
-import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
-
-type StepPlace = "ready" | "none" | "worktree-failed";
-
-interface StepWait {
-  taskId: string;
-  signal: AbortSignal;
-}
 
 const NOT_STARTED = "The session of this step could not start.";
 const NO_WORKTREE =
@@ -62,10 +56,6 @@ const TURNED_OFF: ReadonlySet<string> = new Set<string>([
   EXCEPTION_CODES.TERMINAL_GONE,
 ]);
 
-function codeOf(error: unknown): string {
-  return error instanceof ExceptionBase ? error.code : "";
-}
-
 @EventsHandler(FlowRunChangedEvent)
 @Injectable()
 export class StepTerminalService
@@ -79,8 +69,7 @@ export class StepTerminalService
     private readonly terminals: TerminalService,
     private readonly flows: FlowService,
     private readonly sessions: SessionService,
-    private readonly scripts: ScriptService,
-    private readonly worktrees: WorktreeService,
+    private readonly launches: LaunchWaitService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "terminal" });
@@ -133,7 +122,7 @@ export class StepTerminalService
     const { runId, taskId, seq } = step;
     try {
       while (await this.awaitsStart(sessionId)) {
-        const place = await this.placeOf({ taskId, signal });
+        const place = await this.launches.placeOf({ taskId, signal });
         if (place === "worktree-failed") {
           await this.flows.stepFailed({
             runId,
@@ -147,7 +136,7 @@ export class StepTerminalService
           await this.turnedOff(sessionId, signal);
           return;
         }
-        if (await this.opened({ sessionId, runId, signal })) {
+        if (await this.opened({ sessionId, runId, kept: false, signal })) {
           return;
         }
       }
@@ -208,45 +197,6 @@ export class StepTerminalService
     step.signal.throwIfAborted();
     try {
       await this.terminals.startUnwatched(step);
-      return true;
-    } catch (error) {
-      if (codeOf(error) === EXCEPTION_CODES.SCRIPT_LAUNCH_NOT_PASSED) {
-        return false;
-      }
-      throw error;
-    }
-  }
-
-  private async placeOf({ taskId, signal }: StepWait): Promise<StepPlace> {
-    const settled = await this.worktrees.settled(taskId, signal);
-    if (settled === null) {
-      return "none";
-    }
-    if (settled.kind === "failed") {
-      return "worktree-failed";
-    }
-    const passed = new AbortController();
-    try {
-      const end = await this.scripts.launchEnded(taskId, {
-        signal: AbortSignal.any([signal, passed.signal]),
-        start: async () => {
-          if (await this.launchPassed(taskId)) {
-            passed.abort();
-          }
-        },
-      });
-      return end === "off" ? "none" : "ready";
-    } catch (error) {
-      if (passed.signal.aborted && !signal.aborted) {
-        return "ready";
-      }
-      throw error;
-    }
-  }
-
-  private async launchPassed(taskId: string): Promise<boolean> {
-    try {
-      await this.scripts.shellPlace({ taskId, laneId: null });
       return true;
     } catch (error) {
       if (codeOf(error) === EXCEPTION_CODES.SCRIPT_LAUNCH_NOT_PASSED) {

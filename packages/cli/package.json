@@ -1,17 +1,33 @@
 {
-  "name": "@verdikt-sh/cli",
-  "version": "0.0.1",
+  "name": "@repo/cli",
+  "version": "0.0.0",
+  "private": true,
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
       "onFail": "error"
     }
   },
-  "description": "Verdikt — agents write, you decide. Work in progress.",
   "license": "MIT",
-  "homepage": "https://github.com/verdikt-sh/verdikt#readme",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/verdikt-sh/verdikt.git"
+  "type": "module",
+  "exports": {
+    "./bundle": "./dist/verdikt.cjs",
+    "./package.json": "./package.json",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit",
+    "test:watch": "vitest --silent=false --project unit",
+    "lint": "cd ../.. && oxlint --format=default --deny-warnings --report-unused-disable-directives-severity=error -c packages/cli/.oxlintrc.json packages/cli"
+  },
+  "devDependencies": {
+    "@repo/host": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "catalog:",
+    "tsdown": "catalog:",
+    "vitest": "catalog:"
   }
 }

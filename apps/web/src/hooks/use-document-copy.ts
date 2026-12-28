@@ -1,3 +1,4 @@
+import { buildDocUrl } from "@repo/sdk/doc-url";
 import { Copy, Folder, Link2, type LucideIcon } from "lucide-react";
 
 import { useCachedDocumentListed } from "~/api/document.queries";
@@ -5,7 +6,6 @@ import { useCachedWorktreePath } from "~/api/task-list.queries";
 import { useMemberDocumentPath } from "~/api/team.queries";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { type ClipboardContent, writeClipboard } from "~/lib/clipboard";
-import { buildDocUrl } from "~/lib/doc-link";
 import { ownDocumentPath } from "~/lib/doc-path";
 import { type Message, messageOf } from "~/lib/messages";
 import { notify, notifyFailure } from "~/lib/notify";

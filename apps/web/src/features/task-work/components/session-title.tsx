@@ -1,4 +1,5 @@
 import type { Session } from "@repo/sdk";
+import { CircleSlash } from "lucide-react";
 
 import { StatusGlyph } from "~/components/status-glyph";
 import { Badge } from "~/components/ui/badge";
@@ -44,7 +45,11 @@ export function SessionTitle({
         <Tooltip>
           <TooltipTrigger asChild>
             <Badge variant="hint" tabIndex={0} className="app-no-drag">
-              {NO_STATUS}
+              <CircleSlash
+                aria-hidden="true"
+                className="hidden @max-md/header:block"
+              />
+              <span className="@max-md/header:sr-only">{NO_STATUS}</span>
             </Badge>
           </TooltipTrigger>
           <TooltipContent>

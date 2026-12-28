@@ -67,6 +67,7 @@ const PLATFORM_MODULES: readonly PlainModule[] = [
 const appDir = fileURLToPath(new URL("..", import.meta.url));
 const distDir = join(appDir, "dist");
 const hostOut = join(distDir, "host");
+const commandOut = join(distDir, "cli");
 const webOut = join(distDir, "web");
 const webDist = join(appDir, "..", "web", "dist");
 const platform = process.env.VERDIKT_TARGET_PLATFORM ?? process.platform;
@@ -80,6 +81,7 @@ if (libc === null) {
 
 const requireFromApp = createRequire(join(appDir, "package.json"));
 const hostDir = dirname(requireFromApp.resolve("@repo/host/package.json"));
+const commandDir = dirname(requireFromApp.resolve("@repo/cli/package.json"));
 const requireFromHost = createRequire(join(hostDir, "package.json"));
 
 function stageHostBundle(): void {
@@ -94,6 +96,17 @@ function stageHostBundle(): void {
   for (const file of readdirSync(bundleDir)) {
     cpSync(join(bundleDir, file), join(hostOut, file));
   }
+}
+
+function stageCommand(): void {
+  const bundle = join(commandDir, "dist");
+  if (!existsSync(join(bundle, "verdikt.cjs"))) {
+    throw new Error(
+      `missing ${join(bundle, "verdikt.cjs")}, build @repo/cli first`,
+    );
+  }
+  rmSync(commandOut, { recursive: true, force: true });
+  cpSync(bundle, commandOut, { recursive: true });
 }
 
 function stageNativeModule(name: string): string {
@@ -299,6 +312,7 @@ function stageBuildInfo(): void {
 }
 
 stageHostBundle();
+stageCommand();
 const staged = [
   ...NATIVE_MODULES.map(stageNativeModule),
   stageKoffi(),

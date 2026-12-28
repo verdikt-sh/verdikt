@@ -198,6 +198,7 @@ describe.each([
           version: 1,
           description: "From research to a reviewed change",
           title: null,
+          labels: [],
           model: "opus",
           effort: null,
           permissions: "auto",
@@ -946,6 +947,7 @@ describe.each([
           version: 1,
           description: null,
           title: null,
+          labels: [],
           model: null,
           effort: null,
           permissions: null,
@@ -2331,6 +2333,94 @@ describe.each([
         ].join("\n"),
       })?.problem,
     ).toMatchObject({ reason, place: { line: 2 } });
+  });
+
+  it("reads the labels: of a flow, a text, one input, one step output or a key alone", () => {
+    const flow = disk.port.parsed({
+      file: "report.yaml",
+      text: [
+        "inputs:",
+        "  client: { type: text }",
+        "labels:",
+        "  Client: ${{ inputs.client }}",
+        "  owner: ${{ steps.identify.outputs.owner }}",
+        "  project: reports",
+        "  urgent:",
+        "steps:",
+        "  - skill: identify",
+        "",
+      ].join("\n"),
+    });
+
+    expect(flow?.definition?.labels).toEqual([
+      {
+        key: "client",
+        value: { kind: "input", name: "client" },
+        place: expect.anything(),
+      },
+      {
+        key: "owner",
+        value: { kind: "output", step: "identify", key: "owner" },
+        place: expect.anything(),
+      },
+      {
+        key: "project",
+        value: { kind: "text", text: "reports" },
+        place: expect.anything(),
+      },
+      {
+        key: "urgent",
+        value: { kind: "text", text: null },
+        place: expect.anything(),
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      "client: ${{ inputs.clent }}",
+      'The label client reads ${{ inputs.clent }}, but the flow has no input "clent".',
+    ],
+    [
+      "client: ${{ inputs.token }}",
+      "The label client reads ${{ inputs.token }}, but token is secret and a label is shown.",
+    ],
+    [
+      "client: for ${{ inputs.client }}",
+      "The label client reads for ${{ inputs.client }}, but a label takes a text, one ${{ inputs.<name> }} or one ${{ steps.<id>.outputs.<key> }}.",
+    ],
+    [
+      "9lives: yes",
+      "The label 9lives is not valid. A key starts with a letter.",
+    ],
+  ])("refuses the label %s, at its line", (label, reason) => {
+    expect(
+      disk.port.parsed({
+        file: "report.yaml",
+        text: [
+          "inputs:",
+          "  client: { type: text }",
+          "  token: { type: text, secret: true }",
+          "labels:",
+          `  ${label}`,
+          "steps:",
+          "  - skill: plan",
+          "",
+        ].join("\n"),
+      })?.problem,
+    ).toMatchObject({ reason, place: { line: 5 } });
+  });
+
+  it("refuses labels: in a step, and says where they go", () => {
+    expect(
+      disk.port.parsed({
+        file: "report.yaml",
+        text: "steps:\n  - skill: plan\n    labels:\n      client: acme\n",
+      })?.problem,
+    ).toMatchObject({
+      reason: expect.stringContaining("at the top level of the flow") as string,
+      place: { line: 3 },
+    });
   });
 
   it("reports a flow: step out of shape: an empty name, a key of another kind, beside skill:, a max_parallel: other than 1, an unknown key", () => {

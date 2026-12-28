@@ -79,13 +79,35 @@ export const HOOK_EVENTS = [
   "SubagentStop",
 ] as const;
 
+export type HookEvent = (typeof HOOK_EVENTS)[number];
+
+export const PROMPT_EVENT: HookEvent = "UserPromptSubmit";
+
+export const CONVERSATION_END_EVENT: HookEvent = "SessionEnd";
+
+export const REPLY_END_EVENT: HookEvent = "Stop";
+
+export const REPLY_EVENTS: readonly HookEvent[] = [
+  "PreToolUse",
+  "PermissionRequest",
+  "PostToolUse",
+  "PostToolUseFailure",
+  "SubagentStop",
+  REPLY_END_EVENT,
+];
+
 export const HOOK_TOKEN_VARIABLE = "VERDIKT_HOOK_TOKEN";
 
 export const HOOK_URL_VARIABLE = "VERDIKT_HOOK_URL";
 
 export const AGENT_COMMAND_VARIABLE = "VERDIKT_COMMAND";
 
+export const COMMAND_REQUESTS_VARIABLE = "VERDIKT_COMMAND_REQUESTS";
+
+export const COMMAND_ANSWERS_VARIABLE = "VERDIKT_COMMAND_ANSWERS";
+
 export interface HookFacts {
+  permissionMode: SessionPermissionMode | null;
   conversationId: string | null;
   conversationFile: string | null;
   toolUseId: string | null;
@@ -164,6 +186,7 @@ export type StatusChange =
   | { kind: "exited"; exit: SessionExit | null; asked: boolean }
   | { kind: "viewed"; opened: boolean }
   | { kind: "marked-unread" }
+  | { kind: "marked-read" }
   | { kind: "blocked" }
   | { kind: "went-on" }
   | { kind: "interrupted" }
@@ -188,6 +211,42 @@ export function isSessionPermissionMode(
 ): value is SessionPermissionMode {
   return SESSION_PERMISSION_MODES.some((mode) => mode === value);
 }
+
+export interface SessionConversationPlace {
+  sessionId: string;
+  taskId: string;
+  agent: AgentName;
+  conversationId: string;
+  conversationFile: string | null;
+  startedAt: Date;
+  lastActiveAt: Date;
+}
+
+export interface ConversationHold {
+  sessionId: string;
+  conversationId: string;
+  from: Date;
+  to: Date | null;
+}
+
+export interface HeardConversation {
+  sessionId: string;
+  conversationId: string;
+  lastReplyAt: Date | "never" | "unknown";
+  lastEndAt: Date | null;
+}
+
+export interface ChangedConversation {
+  sessionId: string;
+  taskId: string;
+  conversationId: string;
+  conversationFile: string | null;
+  changedAt: Date;
+}
+
+export type ConversationPlacesAsk =
+  | { sessionIds: readonly string[] }
+  | { conversationIds: readonly string[] };
 
 export interface SessionConversation {
   sessionId: string;

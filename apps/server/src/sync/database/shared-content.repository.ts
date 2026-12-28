@@ -14,6 +14,11 @@ export interface SharedTasks {
   ids: readonly string[];
 }
 
+export interface SharedRepoNames {
+  organizationId: string;
+  memberId: string | null;
+}
+
 export interface CommentFilters {
   organizationId: string;
   since: Date;
@@ -66,12 +71,16 @@ export class SharedContentRepository {
     }));
   }
 
-  public async repoNames(organizationId: string): Promise<string[]> {
+  public async repoNames({
+    organizationId,
+    memberId,
+  }: SharedRepoNames): Promise<string[]> {
     const rows = await this.db
       .selectFrom("task")
       .select("repo_name")
       .distinct()
       .where(shared(organizationId))
+      .$if(memberId !== null, (query) => query.where("owner", "=", memberId))
       .execute();
     return rows.map((row) => row.repo_name);
   }

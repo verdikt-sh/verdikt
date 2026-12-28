@@ -1,5 +1,30 @@
-import { AGENT_INSTRUCTION } from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
+import {
+  AGENT_INSTRUCTION,
+  COMMANDING_AGENT_INSTRUCTION,
+} from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
 import { describe, expect, it } from "vitest";
+
+describe("COMMANDING_AGENT_INSTRUCTION", () => {
+  const added = COMMANDING_AGENT_INSTRUCTION.split("\n").filter(
+    (line) => !AGENT_INSTRUCTION.split("\n").includes(line),
+  );
+
+  it("adds that every action can be done from here and where to look it up, and names the command its own way", () => {
+    expect(added.join(" ")).toBe(
+      'Every action a person can do in Verdikt, on its tasks, sessions, documents, comments, flows or settings, you can do from here with the `verdikt` shell command: `verdikt help` shows what can be done, then `verdikt help <word>` shows how. verdikt friction "<what slowed you down>" verdikt label set <key>=<value>',
+    );
+  });
+
+  it("grows the text a session receives by less than 260 characters", () => {
+    expect(
+      COMMANDING_AGENT_INSTRUCTION.length - AGENT_INSTRUCTION.length,
+    ).toBeLessThan(260);
+  });
+
+  it("no longer names the variable of the older command", () => {
+    expect(COMMANDING_AGENT_INSTRUCTION).not.toContain("VERDIKT_COMMAND");
+  });
+});
 
 describe("AGENT_INSTRUCTION", () => {
   const lines = AGENT_INSTRUCTION.split("\n");
@@ -14,8 +39,8 @@ describe("AGENT_INSTRUCTION", () => {
     expect(AGENT_INSTRUCTION.endsWith("\n")).toBe(false);
   });
 
-  it("holds the 59 lines of the text Settings shows, eleven of them formatting rules", () => {
-    expect(lines).toHaveLength(59);
+  it("holds the 64 lines of the text Settings shows, eleven of them formatting rules", () => {
+    expect(lines).toHaveLength(64);
     expect(lines.filter((line) => line.startsWith("- "))).toHaveLength(11);
   });
 

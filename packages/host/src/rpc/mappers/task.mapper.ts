@@ -234,6 +234,7 @@ export function toCreateTaskCommand(input: CreateTaskInput): CreateTaskCommand {
       permissionMode: input.session.permissionMode,
       fastMode: input.session.fastMode,
     },
+    labels: input.labels.map(({ key, value }) => ({ key, value })),
   });
 }
 

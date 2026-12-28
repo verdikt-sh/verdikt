@@ -3,30 +3,35 @@ import { implement } from "@orpc/server";
 import type { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import type { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import type { AutomationService } from "@repo/core/modules/automation/automation.service";
+import type { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
+import type { CostService } from "@repo/core/modules/cost/cost.service";
 import type { DocumentService } from "@repo/core/modules/document/document.service";
 import type { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { InsightsService } from "@repo/core/modules/insights/insights.service";
+import type { LabelService } from "@repo/core/modules/label/label.service";
 import type { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import type { ScriptService } from "@repo/core/modules/script/script.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 import type { SyncService } from "@repo/core/modules/sync/sync.service";
 import type { TeamService } from "@repo/core/modules/team/team.service";
 import type { ToolService } from "@repo/core/modules/tool/tool.service";
+import type { CallingActor } from "@repo/host/command/actor";
+import type { CommandQuestionFeed } from "@repo/host/command/command-question-feed";
+import type { CommandWrites } from "@repo/host/command/command-writes";
 import { agentAccountRouter } from "@repo/host/rpc/agent-account.router";
 import { archiveRouter } from "@repo/host/rpc/archive.router";
 import { automationRouter } from "@repo/host/rpc/automation.router";
 import { checkpointRouter } from "@repo/host/rpc/checkpoint.router";
+import { claudeCodeRouter } from "@repo/host/rpc/claude-code.router";
+import { commandInstallRouter } from "@repo/host/rpc/command-install.router";
+import { commandQuestionRouter } from "@repo/host/rpc/command-question.router";
+import { costRouter } from "@repo/host/rpc/cost.router";
 import { documentRouter } from "@repo/host/rpc/document.router";
 import { exportRouter } from "@repo/host/rpc/export.router";
 import { flowSecretRouter } from "@repo/host/rpc/flow-secret.router";
 import { flowRouter } from "@repo/host/rpc/flow.router";
 import { insightsRouter } from "@repo/host/rpc/insights.router";
-import {
-  toClaudeCode,
-  toClaudeModels,
-  toFindClaudeCodeQuery,
-  toListClaudeModelsQuery,
-} from "@repo/host/rpc/mappers/claude-code.mapper";
+import { labelRouter } from "@repo/host/rpc/label.router";
 import {
   toCommentAuthor,
   toCommentThread,
@@ -44,21 +49,12 @@ import {
   toEditCommentCommand,
   toGetCommentAuthorQuery,
   toListCommentThreadsQuery,
+  toListTaskCommentThreadsQuery,
   toOpenCommentCounts,
   toReopenCommentThreadCommand,
   toReplyToCommentThreadCommand,
   toResolveCommentThreadCommand,
 } from "@repo/host/rpc/mappers/comment.mapper";
-import {
-  toListOpenInQuery,
-  toOpenFileCommand,
-  toOpenFileResult,
-  toOpenInDone,
-  toOpenInList,
-  toOpenInOpened,
-  toOpenTaskCommand,
-  toSaveOpenInCommand,
-} from "@repo/host/rpc/mappers/open-in.mapper";
 import {
   toCheckReleasesNowQuery,
   toFindNewerReleaseQuery,
@@ -131,6 +127,7 @@ import {
 } from "@repo/host/rpc/mappers/terminal.mapper";
 import { mcpServerRouter } from "@repo/host/rpc/mcp-server.router";
 import { notificationRouter } from "@repo/host/rpc/notification.router";
+import { openInRouter } from "@repo/host/rpc/open-in.router";
 import { preferenceRouter } from "@repo/host/rpc/preference.router";
 import { problemReportRouter } from "@repo/host/rpc/problem-report.router";
 import { repoRouter } from "@repo/host/rpc/repo.router";
@@ -146,15 +143,20 @@ import { toolRouter } from "@repo/host/rpc/tool.router";
 import { variantRouter } from "@repo/host/rpc/variant.router";
 import { hostContract } from "@repo/sdk";
 
-export type HostContext = {
+export type HostServices = {
   queryBus: QueryBus;
   commandBus: CommandBus;
   scripts: ScriptService;
   sessions: SessionService;
+  commandQuestions: CommandQuestionService;
+  commandWrites: CommandWrites;
+  questionFeed: CommandQuestionFeed;
   documents: DocumentService;
   archives: ArchiveService;
   sync: SyncService;
   insights: InsightsService;
+  labels: LabelService;
+  costs: CostService;
   team: TeamService;
   flows: FlowService;
   tools: ToolService;
@@ -163,12 +165,17 @@ export type HostContext = {
   automations: AutomationService;
 };
 
+export type HostContext = HostServices & { actor: CallingActor };
+
 const os = implement(hostContract).$context<HostContext>();
 
 export const hostRouter = os.router({
   system: {
     info: os.system.info.handler(async ({ context }) =>
       toHostInfo(await context.queryBus.execute(toGetHostInfoQuery())),
+    ),
+    watchCommandWrites: os.system.watchCommandWrites.handler(
+      ({ context, signal }) => context.commandWrites.watch({ signal }),
     ),
   },
   release: {
@@ -278,36 +285,8 @@ export const hostRouter = os.router({
   sync: syncRouter,
   notification: notificationRouter,
   preference: preferenceRouter,
-  openIn: {
-    list: os.openIn.list.handler(async ({ context }) =>
-      toOpenInList(await context.queryBus.execute(toListOpenInQuery())),
-    ),
-    save: os.openIn.save.handler(async ({ context, input }) =>
-      toOpenInDone(
-        await context.commandBus.execute(toSaveOpenInCommand(input)),
-      ),
-    ),
-    openTask: os.openIn.openTask.handler(async ({ context, input }) =>
-      toOpenInOpened(
-        await context.commandBus.execute(toOpenTaskCommand(input)),
-      ),
-    ),
-    openFile: os.openIn.openFile.handler(async ({ context, input }) =>
-      toOpenFileResult(
-        await context.commandBus.execute(toOpenFileCommand(input)),
-      ),
-    ),
-  },
-  claudeCode: {
-    find: os.claudeCode.find.handler(async ({ context }) =>
-      toClaudeCode(await context.queryBus.execute(toFindClaudeCodeQuery())),
-    ),
-    models: os.claudeCode.models.handler(async ({ context, input }) =>
-      toClaudeModels(
-        await context.queryBus.execute(toListClaudeModelsQuery(input)),
-      ),
-    ),
-  },
+  openIn: openInRouter,
+  claudeCode: claudeCodeRouter,
   server: {
     get: os.server.get.handler(async ({ context }) =>
       toServer(await context.queryBus.execute(toGetServerQuery())),
@@ -408,19 +387,31 @@ export const hostRouter = os.router({
         await context.queryBus.execute(toListCommentThreadsQuery(input)),
       ),
     ),
+    listTaskThreads: os.comment.listTaskThreads.handler(
+      async ({ context, input }) =>
+        toCommentThreadList(
+          await context.queryBus.execute(toListTaskCommentThreadsQuery(input)),
+        ),
+    ),
     createThread: os.comment.createThread.handler(async ({ context, input }) =>
       toCommentThread(
-        await context.commandBus.execute(toCreateCommentThreadCommand(input)),
+        await context.commandBus.execute(
+          toCreateCommentThreadCommand(input, context.actor),
+        ),
       ),
     ),
     reply: os.comment.reply.handler(async ({ context, input }) =>
       toCommentThread(
-        await context.commandBus.execute(toReplyToCommentThreadCommand(input)),
+        await context.commandBus.execute(
+          toReplyToCommentThreadCommand(input, context.actor),
+        ),
       ),
     ),
     edit: os.comment.edit.handler(async ({ context, input }) =>
       toCommentThread(
-        await context.commandBus.execute(toEditCommentCommand(input)),
+        await context.commandBus.execute(
+          toEditCommentCommand(input, context.actor),
+        ),
       ),
     ),
     delete: os.comment.delete.handler(async ({ context, input }) =>
@@ -466,6 +457,8 @@ export const hostRouter = os.router({
   },
   export: exportRouter,
   insights: insightsRouter,
+  label: labelRouter,
+  cost: costRouter,
   flow: flowRouter,
   flowSecret: flowSecretRouter,
   mcpServer: mcpServerRouter,
@@ -476,6 +469,8 @@ export const hostRouter = os.router({
   checkpoint: checkpointRouter,
   automation: automationRouter,
   problemReport: problemReportRouter,
+  commandQuestion: commandQuestionRouter,
+  commandInstall: commandInstallRouter,
   agentAccount: agentAccountRouter,
 });
 

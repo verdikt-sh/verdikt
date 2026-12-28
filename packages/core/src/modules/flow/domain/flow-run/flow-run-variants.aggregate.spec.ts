@@ -96,6 +96,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
     name: "try-ab",
     argument: "",
     argumentSecret: false,
+    labels: [],
     inputs: [],
     steps,
     launch: null,

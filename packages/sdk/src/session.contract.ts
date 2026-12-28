@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import {
   askToolsOfSchema,
+  filledInputsSchema,
   launchFromSchema,
   withoutToolsSchema,
 } from "./flow-local.js";
@@ -51,6 +52,7 @@ export const createSessionInputSchema = sessionChoicesSchema.extend({
   id: z.uuidv7(),
   taskId: z.uuid(),
   prompt: sessionPromptSchema,
+  inputs: filledInputsSchema,
   from: launchFromSchema,
   withoutTools: withoutToolsSchema,
   askToolsOf: askToolsOfSchema,
@@ -79,6 +81,62 @@ export const viewSessionInputSchema = z.object({
 export const markSessionUnreadInputSchema = z.object({
   sessionId: z.uuid(),
 });
+
+export const markSessionReadInputSchema = z.object({
+  sessionId: z.uuid(),
+});
+
+export const sendToSessionInputSchema = z.object({
+  sessionId: z.uuid(),
+  text: sessionPromptSchema,
+});
+
+export const interruptSessionInputSchema = z.object({
+  sessionId: z.uuid(),
+});
+
+export const sessionKeySchema = z.enum([
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "Enter",
+  "Escape",
+  "Tab",
+  "Shift+Tab",
+  "Space",
+  "Up",
+  "Down",
+  "Left",
+  "Right",
+]);
+
+export const pressInSessionInputSchema = z.object({
+  sessionId: z.uuid(),
+  keys: z.array(sessionKeySchema).min(1).max(20),
+});
+
+export const startSessionInputSchema = z.object({
+  sessionId: z.uuid(),
+});
+
+export const sessionStartOutcomeSchema = z
+  .strictObject({
+    kind: z.enum([
+      "started",
+      "played-by-flow",
+      "off",
+      "worktree-failed",
+      "failed",
+    ]),
+    code: z.string().nullable(),
+  })
+  .nullable();
 
 export const archiveSessionInputSchema = z.object({
   sessionId: z.uuid(),
@@ -147,6 +205,14 @@ export const sessionContract = {
   rename: oc.input(renameSessionInputSchema).output(sessionDoneSchema),
   view: oc.input(viewSessionInputSchema).output(sessionDoneSchema),
   markUnread: oc.input(markSessionUnreadInputSchema).output(sessionDoneSchema),
+  markRead: oc.input(markSessionReadInputSchema).output(sessionDoneSchema),
+  send: oc.input(sendToSessionInputSchema).output(sessionDoneSchema),
+  interrupt: oc.input(interruptSessionInputSchema).output(sessionDoneSchema),
+  press: oc.input(pressInSessionInputSchema).output(sessionDoneSchema),
+  start: oc.input(startSessionInputSchema).output(sessionDoneSchema),
+  startSettled: oc
+    .input(startSessionInputSchema)
+    .output(sessionStartOutcomeSchema),
   archive: oc.input(archiveSessionInputSchema).output(sessionDoneSchema),
   restore: oc.input(restoreSessionInputSchema).output(sessionSchema),
   watchStatuses: oc.output(eventIterator(sessionStatusChangesSchema)),
@@ -169,6 +235,13 @@ export type ViewSessionInput = z.infer<typeof viewSessionInputSchema>;
 export type MarkSessionUnreadInput = z.infer<
   typeof markSessionUnreadInputSchema
 >;
+export type MarkSessionReadInput = z.infer<typeof markSessionReadInputSchema>;
+export type SendToSessionInput = z.infer<typeof sendToSessionInputSchema>;
+export type InterruptSessionInput = z.infer<typeof interruptSessionInputSchema>;
+export type SessionKey = z.infer<typeof sessionKeySchema>;
+export type PressInSessionInput = z.infer<typeof pressInSessionInputSchema>;
+export type StartSessionInput = z.infer<typeof startSessionInputSchema>;
+export type SessionStartOutcome = z.infer<typeof sessionStartOutcomeSchema>;
 export type ArchiveSessionInput = z.infer<typeof archiveSessionInputSchema>;
 export type RestoreSessionInput = z.infer<typeof restoreSessionInputSchema>;
 export type SessionStatusChange = z.infer<typeof sessionStatusChangeSchema>;

@@ -2,6 +2,7 @@ import { FakeAccessLinks } from "@repo/core/modules/server/adapters/server-api/f
 import { FakeAccounts } from "@repo/core/modules/server/adapters/server-api/fake-accounts.fixture";
 import { FakeConversationCopies } from "@repo/core/modules/server/adapters/server-api/fake-conversation-copies.fixture";
 import { FakeConversationShelf } from "@repo/core/modules/server/adapters/server-api/fake-conversation-shelf.fixture";
+import { FakeCostShelf } from "@repo/core/modules/server/adapters/server-api/fake-cost-shelf.fixture";
 import { FakeDocumentShelf } from "@repo/core/modules/server/adapters/server-api/fake-document-shelf.fixture";
 import { FakeFrictionShelf } from "@repo/core/modules/server/adapters/server-api/fake-friction-shelf.fixture";
 import { FakeInsightsShelf } from "@repo/core/modules/server/adapters/server-api/fake-insights-shelf.fixture";
@@ -44,7 +45,6 @@ import type {
   DeleteConversationCopiesRefusal,
   DirectoryMember,
   DocumentContent,
-  DocumentUpload,
   ForbiddenRefusal,
   FrictionsStored,
   FrictionUpload,
@@ -72,6 +72,7 @@ import type {
   SignInRefusal,
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import type { DocumentUpload } from "@repo/core/modules/server/domain/server/server-call.types";
 import type {
   ServerCompatibility,
   ServerIdentity,
@@ -90,6 +91,10 @@ export class FakeServerApiAdapter implements ServerApiPort {
   );
   public readonly conversations = new FakeConversationShelf();
   private readonly frictions = new FakeFrictionShelf();
+  public readonly costs = new FakeCostShelf(
+    (key) => this.member(key),
+    this.ledger,
+  );
   public readonly load = new FakeLoadShelf((key) => this.member(key));
   public readonly skillUses = new FakeSkillUseShelf((key) => this.member(key));
   public readonly conversationCopies = new FakeConversationCopies(
@@ -122,13 +127,10 @@ export class FakeServerApiAdapter implements ServerApiPort {
     if ("failure" in script) {
       return script === BUSY ? { ...BUSY, retryAfterMs: null } : script;
     }
-    const account =
-      this.accounts
-        .of(script)
-        .find(
-          ({ email, password }) =>
-            email === input.email && password === input.password,
-        ) ?? null;
+    const accounts = this.accounts.of(script);
+    const isTheirs = (one: Account) =>
+      one.email === input.email && one.password === input.password;
+    const account = accounts.find(isTheirs) ?? null;
     return account === null
       ? refused(signInRefusalOf(input.email))
       : { ok: true, value: { token: sessionTokenOf(account.email, input) } };
@@ -483,10 +485,8 @@ export class FakeServerApiAdapter implements ServerApiPort {
     ) {
       return null;
     }
-    return (
-      this.accounts.of(script).find(({ email }) => email === token.email) ??
-      null
-    );
+    const accounts = this.accounts.of(script);
+    return accounts.find(({ email }) => email === token.email) ?? null;
   }
 
   private async script(): Promise<FakeServerScript | Unanswered> {

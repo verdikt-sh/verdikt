@@ -6,6 +6,7 @@ import {
   AGENT_COMMAND_PATH,
   AGENT_PLUGIN_FOLDER_MODE,
   type AgentPluginFile,
+  SESSION_COMMAND_FOLDER,
 } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.constants";
 import type {
   AgentPluginPort,
@@ -15,6 +16,7 @@ import type {
 export interface FileAgentPluginOptions {
   folder: string;
   executable: string | null;
+  client: string | null;
 }
 
 export class FileAgentPluginAdapter implements AgentPluginPort {
@@ -32,16 +34,21 @@ export class FileAgentPluginAdapter implements AgentPluginPort {
   }
 
   private async written(): Promise<WrittenAgentPlugin | null> {
-    const { folder, executable } = this.options;
+    const { folder, executable, client } = this.options;
     if (executable === null) {
       return null;
     }
     await mkdir(folder, { recursive: true, mode: AGENT_PLUGIN_FOLDER_MODE });
     await chmod(folder, AGENT_PLUGIN_FOLDER_MODE);
-    for (const file of this.files.filesOf({ folder, executable })) {
+    for (const file of this.files.filesOf({ folder, executable, client })) {
       await this.kept(file);
     }
-    return { folder, command: join(folder, AGENT_COMMAND_PATH) };
+    return {
+      folder,
+      command: join(folder, AGENT_COMMAND_PATH),
+      commandFolder:
+        client === null ? null : join(folder, SESSION_COMMAND_FOLDER),
+    };
   }
 
   private async kept({ path, content, mode }: AgentPluginFile): Promise<void> {

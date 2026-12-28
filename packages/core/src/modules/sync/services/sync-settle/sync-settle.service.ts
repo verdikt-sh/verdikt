@@ -46,6 +46,7 @@ export interface ReceivedWrites {
 export class SyncSettleService {
   private readonly turns = new KeyedQueue();
   private readonly settled = new Map<string, Map<string, number>>();
+  private readonly undated = new Map<string, Set<string>>();
 
   public constructor(
     private readonly outboxes: SyncOutboxesService,
@@ -61,8 +62,16 @@ export class SyncSettleService {
     }
     return this.turns.run(writer.orgId, async () => {
       const settled = this.settledOf(writer.orgId);
+      const { table, dated } = SYNCED_KINDS[name];
       for (const { args } of entries) {
-        const key = keyOf(SYNCED_KINDS[name].table, args.id);
+        const key = keyOf(table, args.id);
+        if (!dated) {
+          this.undated.set(
+            writer.orgId,
+            (this.undated.get(writer.orgId) ?? new Set()).add(key),
+          );
+          continue;
+        }
         const at = dateOf(args.updatedAt);
         settled.set(key, Math.max(settled.get(key) ?? 0, at));
       }
@@ -78,6 +87,7 @@ export class SyncSettleService {
 
   public pullStarts(orgId: string): void {
     this.settled.delete(orgId);
+    this.undated.delete(orgId);
   }
 
   public applying<Applied>(
@@ -89,8 +99,17 @@ export class SyncSettleService {
       changes: readonly SyncChange[];
       apply: (changes: readonly SyncChange[]) => Promise<Applied>;
     },
-  ): Promise<Applied> {
+  ): Promise<Applied | null> {
     return this.turns.run(writer.orgId, async () => {
+      const undated = this.undated.get(writer.orgId);
+      if (
+        changes.some(
+          ({ table, row }) =>
+            undated?.has(keyOf(table, String(row.id))) === true,
+        )
+      ) {
+        return null;
+      }
       await this.echoed(writer, changes);
       const settled = this.settledOf(writer.orgId);
       return apply(
@@ -139,7 +158,9 @@ export class SyncSettleService {
   ): Promise<void> {
     const unsent = (await this.unsent.of(writer)).filter(
       ({ name, overtaken }) =>
-        overtaken === null && name !== "commentThread.resolve",
+        overtaken === null &&
+        name !== "commentThread.resolve" &&
+        SYNCED_KINDS[name].dated,
     );
     if (unsent.length === 0) {
       return;

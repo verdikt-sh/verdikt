@@ -1,6 +1,8 @@
 import {
   type Keymap,
   changesOn,
+  isChanged,
+  listedOn,
   SHORTCUT_GROUPS,
   type ShortcutId,
   type ShortcutChanges,
@@ -12,11 +14,7 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { ShortcutRow } from "~/features/settings/components/shortcut-row";
 import type { ShortcutEdit } from "~/features/settings/hooks/use-shortcut-edit";
-import {
-  isChanged,
-  listedOn,
-  shortcutMatches,
-} from "~/features/settings/lib/shortcut-changes";
+import { shortcutMatches } from "~/features/settings/lib/shortcut-matches";
 
 type ShortcutsListProps = {
   keymap: Keymap;

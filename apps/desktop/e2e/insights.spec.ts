@@ -9,13 +9,7 @@ import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { sendKeys, shortcut } from "./key-events.js";
 import { withApp } from "./launch-app.js";
-import {
-  APP_URL,
-  connectedApp,
-  EMAIL,
-  insightsRow,
-  sidebar,
-} from "./server-screen.js";
+import { APP_URL, connectedApp, EMAIL, insightsRow } from "./server-screen.js";
 import { NORTHWIND, TestServer, type TestServerScript } from "./test-server.js";
 
 const LEA = "0193f5a0-7c1e-7a00-8000-0000000000a1";
@@ -266,6 +260,11 @@ async function openInsights(page: Page): Promise<void> {
   await expect(insights(page)).toBeVisible();
 }
 
+async function openOverview(page: Page): Promise<void> {
+  await openInsights(page);
+  await insights(page).getByRole("tab", { name: "Overview" }).click();
+}
+
 async function openStorage(page: Page): Promise<Locator> {
   await openInsights(page);
   await insights(page).getByRole("tab", { name: "Storage" }).click();
@@ -332,10 +331,17 @@ test("an admin opens Insights from the organization menu, filters and searches t
   });
 });
 
-test("an admin opens on the overview, and goes from it to the skills and the frictions", async () => {
+test("an admin opens on their costs, and goes from the overview to the skills and the frictions", async () => {
   await withServer(READ_BY_AN_ADMIN, async (page) => {
     await openInsights(page);
     const main = insights(page);
+    await expect(main.getByRole("tab", { name: "Costs" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(main.getByText("No work in this period.")).toBeVisible();
+    await expectNoAccessibilityViolations(page, { electron: true });
+    await main.getByRole("tab", { name: "Overview" }).click();
 
     await expect(main.getByRole("group", { name: "Skill uses" })).toContainText(
       "+50% vs previous period",
@@ -482,7 +488,7 @@ test("an admin sees who shares, and that no load came yet", async () => {
 
 test("an admin reads what the server stores, and cannot narrow it to a repo or a member", async () => {
   await withServer(READ_BY_AN_ADMIN, async (page) => {
-    await openInsights(page);
+    await openOverview(page);
     const main = insights(page);
     await expect(
       main.getByRole("group", { name: "Stored on the server" }),
@@ -613,6 +619,7 @@ test("an admin opens Insights from the command menu, in the dark theme too", asy
   await withServer(READ_BY_AN_ADMIN, async (page, app) => {
     const entry = await typeInsights(page, app);
     await entry.click();
+    await insights(page).getByRole("tab", { name: "Overview" }).click();
 
     await expect(insights(page).getByText("Skill uses per day")).toBeVisible();
     await page.emulateMedia({ colorScheme: "dark" });
@@ -620,20 +627,59 @@ test("an admin opens Insights from the command menu, in the dark theme too", asy
   });
 });
 
-test("a member finds no way to Insights, and is refused at its address", async () => {
+test("a member finds their own costs in Insights, and nothing else, on a server that gives them no part of the rest", async () => {
   await withServer(
     { ...READ_BY_AN_ADMIN, accounts: NORTHWIND.accounts },
-    async (page, app) => {
+    async (page) => {
+      await openInsights(page);
       await expect(
-        sidebar(page).getByRole("link", { name: "Board" }),
+        insights(page).getByText("No work in this period."),
       ).toBeVisible();
-      await expect(insightsRow(page)).toHaveCount(0);
-      await expect(await typeInsights(page, app)).toHaveCount(0);
+      await expect(page.getByText("Northwind · Your work")).toBeVisible();
+      await expect(insights(page).getByRole("tab")).toHaveCount(0);
+    },
+  );
+});
 
-      await page.goto(`${APP_URL}insights`);
+test("a member reads their own part of every tab but the storage, whatever the address asks", async () => {
+  await withServer(
+    {
+      ...READ_BY_AN_ADMIN,
+      features: ["insights", "insights-mine"],
+      accounts: NORTHWIND.accounts,
+    },
+    async (page, app) => {
+      const entry = await typeInsights(page, app);
+      await entry.click();
+      const tabs = insights(page).getByRole("tab");
+      await expect(tabs).toHaveText([
+        "Costs",
+        "Overview",
+        "Skills & flows",
+        "Frictions",
+        "Conversations",
+        "Comments",
+        "Load",
+      ]);
 
+      await tabs.filter({ hasText: "Overview" }).click();
+      await expect(page.getByText("Northwind · Your work")).toBeVisible();
       await expect(
-        insights(page).getByText("Owners and admins only"),
+        insights(page).getByText("Skill uses per day"),
+      ).toBeVisible();
+      await expect(
+        insights(page).getByText("Stored on the server"),
+      ).toHaveCount(0);
+      await expect(
+        insights(page).getByRole("combobox", { name: /^Member/u }),
+      ).toHaveCount(0);
+
+      await page.goto(`${APP_URL}insights?tab=frictions&member=${LEA}`);
+      await expect(insights(page).getByText("No frictions yet")).toBeVisible();
+
+      await page.goto(`${APP_URL}insights?tab=storage`);
+      await expect(
+        insights(page).getByText("No work in this period."),
       ).toBeVisible();
     },
   );
@@ -641,7 +687,7 @@ test("a member finds no way to Insights, and is refused at its address", async (
 
 test("Insights say a server too old for them has to be updated", async () => {
   await withServer({ ...READ_BY_AN_ADMIN, features: [] }, async (page) => {
-    await openInsights(page);
+    await openOverview(page);
 
     await expect(
       insights(page).getByText("This server has no Insights yet"),

@@ -16,6 +16,8 @@ import {
   PTY_RUNTIME_PORT,
   type PtyRuntimePort,
   type PtyStatusReport,
+  type PtyTyping,
+  type PtyTypingOutcome,
   type SpawnedPty,
   type TerminalPort,
 } from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
@@ -39,6 +41,7 @@ export interface ManagedPty extends ManagedProcess {
   resize(size: PtySize): void;
   attach(terminalPort: TerminalPort): void;
   dispose(): void;
+  type(typing: PtyTyping): Promise<PtyTypingOutcome>;
 }
 
 @Injectable()

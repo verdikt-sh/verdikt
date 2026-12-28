@@ -9,6 +9,7 @@ import { CoreAutomationModule } from "@repo/core/modules/automation/automation.m
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreCommentModule } from "@repo/core/modules/comment/comment.module";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreLabelModule } from "@repo/core/modules/label/label.module";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
@@ -69,6 +70,8 @@ import { ActivityUnsentSubjectService } from "@repo/core/modules/sync/services/u
 import { AutomationUnsentSubjectService } from "@repo/core/modules/sync/services/unsent-subject/automation-unsent-subject.service";
 import { CommentUnsentSubjectService } from "@repo/core/modules/sync/services/unsent-subject/comment-unsent-subject.service";
 import { DocumentUnsentSubjectService } from "@repo/core/modules/sync/services/unsent-subject/document-unsent-subject.service";
+import { LabelNameUnsentSubjectService } from "@repo/core/modules/sync/services/unsent-subject/label-name-unsent-subject.service";
+import { LabelUnsentSubjectService } from "@repo/core/modules/sync/services/unsent-subject/label-unsent-subject.service";
 import { ResolutionUnsentSubjectService } from "@repo/core/modules/sync/services/unsent-subject/resolution-unsent-subject.service";
 import { TaskUnsentSubjectService } from "@repo/core/modules/sync/services/unsent-subject/task-unsent-subject.service";
 import { ThreadUnsentSubjectService } from "@repo/core/modules/sync/services/unsent-subject/thread-unsent-subject.service";
@@ -90,6 +93,8 @@ const UNSENT_SUBJECT_SERVICES: Record<SyncedName, Type<UnsentSubjectPort>> = {
   "document.save": DocumentUnsentSubjectService,
   "taskActivity.save": ActivityUnsentSubjectService,
   "automation.save": AutomationUnsentSubjectService,
+  "task.label": LabelUnsentSubjectService,
+  "labelName.save": LabelNameUnsentSubjectService,
 };
 
 export interface SyncModuleOptions {
@@ -143,6 +148,7 @@ export class CoreSyncModule {
         CoreTeamModule,
         CoreShareableDocumentModule,
         CoreCommentModule,
+        CoreLabelModule,
         CorePreferenceModule,
         CoreWorktreeModule,
       ],

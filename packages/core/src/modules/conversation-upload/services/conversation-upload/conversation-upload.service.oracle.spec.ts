@@ -978,6 +978,7 @@ async function worldOf(
           provide: ClockService,
           useValue: new ClockService({
             now: () => new Date(clock.ms),
+            timeZone: () => "UTC",
             timer: () => ({ cancel: ignore }),
           }),
         },

@@ -12,6 +12,8 @@ Putting back a missing worktree: `ArchiveService.worktreePresence` reads whether
 
 Reading what is archived, without restoring it: `ArchivedTaskService` gives the facts of an archived task, the state of its files, and its sessions with whether their conversation can be read here, and `ArchivedDocumentService` lists and reads its documents from the task folder, else from the kept copy, else from the organisation's server. `ArchivedConversationService` gives what was said in a session, from this computer or else from its [Downloaded conversation](../conversation-download/GLOSSARY.md), without the [Step-done marker](../flow/GLOSSARY.md) that ends a step's reply; it says which archived conversations, those on a flow or a tool included, are on this computer, for the list of the archives, without the server; it says apart which conversations of a task the organisation's server holds, or why it gives none, and downloads one when the user opens it. None of them starts or recreates anything, and a download is all they write (ADR-0291, ADR-0292).
 
+An archived task keeps its [Labels](../label/GLOSSARY.md) and its costs: its page shows them without a way to change them, a row of Costs opens that page without restoring the task, and the list of the archives shows the labels and finds a task by them.
+
 ## Language
 
 **Unattended archive**:

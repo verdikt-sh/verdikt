@@ -89,6 +89,7 @@ describe("ListFlowGroupsQuery", () => {
         repoPath: FLOW_BED_ROOT,
         stepCount: 2,
         launchAsk: "text",
+        labels: [],
         inputs: [],
         onCheckout: false,
         inputCount: 0,

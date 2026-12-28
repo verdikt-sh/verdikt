@@ -6,6 +6,7 @@ import { StatusGlyph } from "~/components/status-glyph";
 import { WorkHere } from "~/components/work-title";
 import { WorktreeFailed } from "~/components/worktree-failed";
 import { useStepScriptRun } from "~/features/task-work/api/script.queries";
+import { CommandQuestionBar } from "~/features/task-work/components/command-question-bar";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { ScriptLog } from "~/features/task-work/components/script-log";
 import { StepLaunch } from "~/features/task-work/components/step-launch";
@@ -89,6 +90,9 @@ export function StepScriptWork({
         offersNextStep={false}
       />
       <section aria-label="Step" className="flex min-h-0 flex-1 flex-col">
+        {step.status === "running" && attempt === null ? (
+          <CommandQuestionBar place={{ kind: "step", runId, seq }} />
+        ) : null}
         {worktree.status === "failed" ? (
           <WorkLine>
             <WorktreeFailed failure={worktree.failure} {...worktreeRetry} />

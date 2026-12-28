@@ -33,6 +33,7 @@ export class EditCommentCommandHandler implements ICommandHandler<EditCommentCom
     thread.editComment({
       commentId: props.commentId,
       body: props.body,
+      writtenWith: props.writtenWith,
       by: author.id,
       at,
     });

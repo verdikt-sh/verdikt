@@ -1,6 +1,7 @@
 import { accountContract } from "./account.contract.js";
 import { compatibilityContract } from "./compatibility.contract.js";
 import { conversationsContract } from "./conversations.contract.js";
+import { costsContract } from "./costs.contract.js";
 import { devicesContract } from "./devices.contract.js";
 import { documentsContract } from "./documents.contract.js";
 import { flowStepStartsContract } from "./flow-step-starts.contract.js";
@@ -28,6 +29,7 @@ export const serverContract = {
   skillUses: skillUsesContract,
   flowStepStarts: flowStepStartsContract,
   frictions: frictionsContract,
+  costs: costsContract,
   insights: insightsContract,
   storage: storageContract,
 };

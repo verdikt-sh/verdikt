@@ -30,6 +30,7 @@ import type {
   ToolProblemResponseDto,
   ToolResponseDto,
 } from "@repo/core/modules/tool/queries/list-tool-groups/list-tool-groups.response.dto";
+import type { CallingActor } from "@repo/host/command/actor";
 import { toSecretSet } from "@repo/host/rpc/mappers/flow-secret.mapper";
 import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import type {
@@ -253,13 +254,17 @@ export function toToolDone(_done: void): ToolDone {
   return null;
 }
 
-export function toRunToolCommand(input: RunToolInput): RunToolCommand {
+export function toRunToolCommand(
+  input: RunToolInput,
+  actor: CallingActor,
+): RunToolCommand {
   return new RunToolCommand({
     repoId: input.repoId,
     name: input.name,
     given: input.given,
     shown: { ...input.shown },
     trusts: input.trusts,
+    byPerson: actor.kind === "person",
     conversationId: input.conversationId ?? null,
   });
 }

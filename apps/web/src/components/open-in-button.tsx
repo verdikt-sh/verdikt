@@ -61,8 +61,13 @@ export function OpenInButton({
           <DropdownMenuTrigger asChild>
             <Button ref={trigger} variant="ghost-muted" size="sm">
               <SquareArrowOutUpRight aria-hidden="true" />
-              <span className="max-md:sr-only">Open in</span>
-              <ChevronDown aria-hidden="true" className="max-md:hidden" />
+              <span className="max-md:sr-only @max-lg/header:sr-only">
+                Open in
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className="max-md:hidden @max-lg/header:hidden"
+              />
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>

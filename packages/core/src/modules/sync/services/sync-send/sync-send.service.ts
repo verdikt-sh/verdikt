@@ -151,6 +151,16 @@ export class SyncSendService {
       outbox,
       passed: (entries) => this.settles.acknowledge(writer, { name, entries }),
       dropped: (entries) => this.settles.drop(writer, { name, entries }),
+      givenBack: async (refused) => {
+        await this.settles.drop(writer, {
+          name,
+          entries: refused.map(({ entry }) => entry),
+        });
+        this.refusals.answered(
+          orgId,
+          refused.flatMap(({ answer }) => answer ?? []),
+        );
+      },
       answered: () => {},
       unsent: async (failed) => {
         if (failed.length === 0) {

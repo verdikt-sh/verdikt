@@ -80,6 +80,12 @@ suite(rule, {
         'import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";',
     },
     {
+      title: "a command telling the code of a core exception",
+      file: inHost("command/command-failure.ts"),
+      source:
+        'import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";',
+    },
+    {
       title: "an rpc spec comparing the exception codes",
       file: inHost("rpc/host.router.spec.ts"),
       source:

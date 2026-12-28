@@ -43,6 +43,7 @@ vi.mock("~/lib/host", async () => {
 
 const TOOL_RUN: NonNullable<StepsOfRunRead> = {
   startedAt: "2026-11-12T10:00:00.000Z",
+  inputs: [],
   source: null,
   steps: [
     {

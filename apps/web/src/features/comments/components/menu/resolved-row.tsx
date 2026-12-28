@@ -3,6 +3,7 @@ import { RotateCcw } from "lucide-react";
 
 import { MemberAvatar } from "~/components/member-avatar";
 import { Button } from "~/components/ui/button";
+import { CommentAuthor } from "~/features/comments/components/comment-author";
 import { CommentBody } from "~/features/comments/components/comment-body";
 import { formatAge } from "~/lib/age";
 
@@ -24,9 +25,10 @@ export function ResolvedRow({ thread, now, onReopen }: ResolvedRowProps) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-1.5">
-          <span className="truncate text-row-muted font-medium">
-            {first?.author.name ?? "Someone"}
-          </span>
+          <CommentAuthor
+            comment={first}
+            className="text-row-muted font-medium"
+          />
           <span className="shrink-0 text-detail-muted tabular-nums">
             {formatAge(new Date(thread.createdAt), now)}
           </span>

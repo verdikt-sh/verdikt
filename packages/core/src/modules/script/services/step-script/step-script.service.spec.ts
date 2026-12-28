@@ -114,12 +114,20 @@ describe("StepScriptService", () => {
     };
   }
 
-  async function trusted(script: FrozenScript): Promise<void> {
-    await bed.module.get(TrustService).approve({
+  async function trusted(
+    script: FrozenScript,
+    secrets: string[] = [],
+  ): Promise<void> {
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
       root: script.root,
       script: script.path,
       content: script.content,
-      fingerprint: script.fingerprint,
+      secrets,
+      fingerprint: trust.approvalFingerprintOf({
+        content: script.content,
+        secrets,
+      }),
     });
   }
 
@@ -1382,7 +1390,7 @@ describe("StepScriptService", () => {
       });
       const script = frozen();
       bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
-      await trusted(script);
+      await trusted(script, ["SLACK_BOT_TOKEN"]);
 
       start(script, { secrets: ["SLACK_BOT_TOKEN"] });
       await spawned();
@@ -1416,7 +1424,7 @@ describe("StepScriptService", () => {
       await boot();
       const script = frozen();
       bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
-      await trusted(script);
+      await trusted(script, ["SLACK_BOT_TOKEN"]);
 
       start(script, { secrets: ["SLACK_BOT_TOKEN"] });
       const step = await settled();
@@ -1446,7 +1454,7 @@ describe("StepScriptService", () => {
       await kept();
       const script = frozen();
       bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
-      await trusted(script);
+      await trusted(script, ["SLACK_BOT_TOKEN"]);
       const base64 = Buffer.from(`Bearer ${TOKEN}`).toString("base64");
       const url = encodeURIComponent(`${TOKEN}&x=1`);
 
@@ -1499,7 +1507,7 @@ describe("StepScriptService", () => {
       });
       const script = frozen();
       bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
-      await trusted(script);
+      await trusted(script, ["SLACK_BOT_TOKEN"]);
 
       start(script, { secrets: ["SLACK_BOT_TOKEN"] });
       await spawned();

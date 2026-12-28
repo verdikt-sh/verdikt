@@ -44,6 +44,7 @@ export interface SendTarget {
   outbox: SyncOutbox;
   passed(entries: readonly SyncOutboxEntry[]): Promise<void>;
   dropped(entries: readonly SyncOutboxEntry[]): Promise<void>;
+  givenBack(refused: readonly UnsentEntry[]): Promise<void>;
   unsent(unsent: readonly UnsentEntry[]): Promise<void>;
   answered(): void;
   saved(): Promise<void>;
@@ -248,12 +249,16 @@ export class SyncIsolateService {
     const passed: SyncOutboxEntry[] = [];
     const dropped: SyncOutboxEntry[] = [];
     const unsent: UnsentEntry[] = [];
+    const givenBack: UnsentEntry[] = [];
+    const { whenRefused } = SYNCED_KINDS[name];
     for (const [index, entry] of sent.entries()) {
       const answer = pushed.answers[index] ?? null;
       const reason =
         answer?.outcome === "refused" ? refusalReasonOf(answer.code) : null;
       if (reason === null) {
         passed.push(entry);
+      } else if (whenRefused === "given-back") {
+        givenBack.push({ entry, reason, answer });
       } else if (isIgnored({ name, reason, deletes: deletesRow(entry) })) {
         this.logger.warn("the server refused a change", {
           mutation: answer?.id,
@@ -267,6 +272,10 @@ export class SyncIsolateService {
     await target.unsent(unsent);
     await target.passed(passed);
     await target.dropped(dropped);
+    if (givenBack.length > 0) {
+      await target.givenBack(givenBack);
+      organisation.replay(at);
+    }
     if (saves) {
       await target.saved();
     }

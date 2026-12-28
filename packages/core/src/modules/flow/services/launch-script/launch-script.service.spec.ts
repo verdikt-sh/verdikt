@@ -129,6 +129,7 @@ describe("LaunchScriptService, through FlowService", () => {
   it("asks about launch.sh alone for a prompt that starts no flow", async () => {
     await expect(flows.prepare(asked("fix the logout"))).resolves.toEqual({
       flow: null,
+      permissionMode: null,
       refused: null,
       missing: [],
       questions: [launchQuestion()],

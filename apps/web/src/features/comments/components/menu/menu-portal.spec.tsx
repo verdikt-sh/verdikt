@@ -84,6 +84,7 @@ function threadOf(
     resolvedAt,
     comments: [
       {
+        writtenWith: null,
         id: `${id}-c1`,
         author,
         body: `On ${quote}`,

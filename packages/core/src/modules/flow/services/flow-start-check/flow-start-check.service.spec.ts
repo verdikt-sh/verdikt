@@ -124,6 +124,67 @@ describe("FlowStartCheckService, through FlowService", () => {
     });
   }
 
+  it("asks again when a trusted script would receive a secret, and names it", async () => {
+    const secrets = bed.module.get(FlowSecretService);
+    await secrets.set({
+      flows: null,
+      tools: [],
+      name: "NPM_TOKEN",
+      value: TOKEN,
+    });
+    const write = (named: string) => {
+      bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+        {
+          name: "checked",
+          text: `steps:\n  - run: ./scripts/check.sh\n${named}  - skill: implement\n`,
+        },
+      ]);
+    };
+    const start = {
+      startRef: null,
+      inputs: null,
+      from: "base",
+      taskId: null,
+      repoId: bed.repoId,
+      prompt: "/checked",
+      choices: CHOICES,
+    } as const;
+    write("");
+    const first = await prepared("/checked");
+    await flows.trust({ ...start, questions: first.questions });
+    expect((await prepared("/checked")).questions).toEqual([]);
+
+    write("    secrets: [NPM_TOKEN]\n");
+    const again = await prepared("/checked");
+
+    expect(again.questions).toMatchObject([
+      {
+        script: "scripts/check.sh",
+        reason: "changed",
+        content: `Receives these flow secrets: NPM_TOKEN\n\n${CHECK}`,
+      },
+    ]);
+    await flows.trust({ ...start, questions: again.questions });
+    expect((await prepared("/checked")).questions).toEqual([]);
+  });
+
+  it("says the permission a flow declares, and none for a plain prompt", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "wide",
+        text: "permissions: full-access\nsteps:\n  - skill: implement\n",
+      },
+    ]);
+    await expect(prepared("/wide")).resolves.toMatchObject({
+      flow: "wide",
+      permissionMode: "full-access",
+    });
+    await expect(prepared("fix the logout")).resolves.toMatchObject({
+      flow: null,
+      permissionMode: null,
+    });
+  });
+
   async function runsAndTasks() {
     const db = bed.module.get<symbol, FlowDb>(FLOW_DB);
     return {
@@ -142,6 +203,7 @@ describe("FlowStartCheckService, through FlowService", () => {
         questions: [],
         secrets: [],
         signIns: [],
+        permissionMode: null,
         tools: null,
         flowTrusts: [],
       });
@@ -169,6 +231,7 @@ describe("FlowStartCheckService, through FlowService", () => {
       ],
       secrets: [],
       signIns: [],
+      permissionMode: "accept-edits",
       tools: null,
       flowTrusts: [],
     });
@@ -300,6 +363,7 @@ steps:
       questions: [],
       secrets: [],
       signIns: [],
+      permissionMode: "accept-edits",
       tools: null,
       flowTrusts: [],
     });
@@ -351,6 +415,7 @@ steps:
       questions: [],
       secrets: [],
       signIns: [],
+      permissionMode: "accept-edits",
       tools: null,
       flowTrusts: [],
     });
@@ -498,6 +563,7 @@ steps:
       questions: [],
       secrets: [],
       signIns: [],
+      permissionMode: "accept-edits",
       tools: null,
       flowTrusts: [],
     });
@@ -668,6 +734,11 @@ steps:
   });
 
   describe("with a step that names its secrets", () => {
+    const RECEIVED = {
+      content: CHECK,
+      secrets: ["SLACK_BOT_TOKEN", "NPM_TOKEN"],
+    };
+
     beforeEach(async () => {
       bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
         { name: "secreted", text: SECRETED },
@@ -676,8 +747,8 @@ steps:
       await trust.approve({
         root: FLOW_BED_ROOT,
         script: "scripts/check.sh",
-        content: CHECK,
-        fingerprint: trust.fingerprintOf(CHECK),
+        ...RECEIVED,
+        fingerprint: trust.approvalFingerprintOf(RECEIVED),
       });
     });
 

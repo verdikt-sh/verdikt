@@ -2,6 +2,7 @@ import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/sessi
 import { SessionPromptSubmittedEvent } from "@repo/core/modules/session/domain/session/session-prompt-submitted.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import { SessionReplyFailedEvent } from "@repo/core/modules/session/domain/session/session-reply-failed.event";
+import { SessionSubagentEndedEvent } from "@repo/core/modules/session/domain/session/session-subagent-ended.event";
 import type { HookFacts } from "@repo/core/modules/session/domain/session/session.types";
 
 export interface HookEventSource {
@@ -15,7 +16,8 @@ export type HookEvent =
   | SessionFileWrittenEvent
   | SessionPromptSubmittedEvent
   | SessionReplyEndedEvent
-  | SessionReplyFailedEvent;
+  | SessionReplyFailedEvent
+  | SessionSubagentEndedEvent;
 
 export function hookEventsOf(
   event: string,
@@ -42,6 +44,9 @@ export function hookEventsOf(
         stepIndex,
       ),
     ];
+  }
+  if (event === "SubagentStop") {
+    return [new SessionSubagentEndedEvent(taskId, sessionId)];
   }
   if (event === "StopFailure") {
     return [new SessionReplyFailedEvent(taskId, sessionId, stepIndex)];

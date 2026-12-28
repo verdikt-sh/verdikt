@@ -280,6 +280,7 @@ function model({ cases }: History): Observation[] {
       name: FLOW_NAME,
       argument: text,
       argumentSecret: false,
+      labels: [],
       inputs: [],
       steps: [first, second],
       launch: {
@@ -364,6 +365,7 @@ function flowsOf(tried: Case): Flow[] {
     file: `${FLOW_NAME}.yaml`,
     definition: {
       version: 1,
+      labels: [],
       title: null,
       description: null,
       inputs: [],

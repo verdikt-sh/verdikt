@@ -17,6 +17,7 @@ export function toClaudeCode(found: FindClaudeCodeResponseDto): ClaudeCode {
       found.installation === null
         ? null
         : {
+            agent: found.installation.agent,
             path: found.installation.path,
             version: found.installation.version,
           },

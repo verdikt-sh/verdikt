@@ -23,7 +23,7 @@ export class FakeSystemAdapter implements SystemPort {
   };
 
   public constructor(
-    private readonly process: SystemProcess = {
+    public process: SystemProcess = {
       pid: 4242,
       parentPid: 4241,
       platform: "fake",

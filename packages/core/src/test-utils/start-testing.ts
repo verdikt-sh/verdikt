@@ -11,7 +11,7 @@ import { vi } from "vitest";
 const QUIET_MS = 1000;
 const POLL_MS = 50;
 const SETTLES_MS = 30_000;
-const AT = "2026-12-01T09:00:00.000Z";
+const AT = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
 export interface StartOptions {
   module: DynamicModule;
@@ -151,10 +151,24 @@ export function seedStart(
         state: archived ? "archived" : leftOn ? "on" : "off",
         archived_at: archived ? AT : null,
       });
-      insert("session", {
-        id: randomUUID(),
-        task_id: taskId,
+      const heard = {
+        session_id: randomUUID(),
         conversation_id: randomUUID(),
+      };
+      insert("session_event", {
+        id: randomUUID(),
+        ...heard,
+        n: 1,
+        event: "Stop",
+        status: "idle",
+        payload_json: "null",
+        payload_bytes: 4,
+        ...dated,
+      });
+      insert("session", {
+        id: heard.session_id,
+        task_id: taskId,
+        conversation_id: heard.conversation_id,
         title: "Write the plan",
         prompt: "Write the plan",
         state: "off",
@@ -163,6 +177,7 @@ export function seedStart(
         effort: "high",
         permission_mode: "own",
         fast_mode: 0,
+        conversation_file: `/conversations/${String(index)}.jsonl`,
         last_active_at: AT,
         ...dated,
       });
@@ -186,6 +201,15 @@ export function seedStart(
         path: `docs/${String(index)}/plan.md`,
         content_hash: "0".repeat(64),
         size: 1,
+      });
+      insert("task_label", {
+        task_id: taskId,
+        key: "client",
+        org_id: orgId,
+        value: "Acme",
+        origin_kind: "hand",
+        set_by: owner,
+        set_at: AT,
       });
       insert("worktree", {
         task_id: taskId,
@@ -247,6 +271,20 @@ export function recordedTasksIn(filename: string): string[] {
       .pluck()
       .all()
       .map(String);
+  } finally {
+    database.close();
+  }
+}
+
+export function costGapsIn(filename: string): number {
+  const database = new Database(filename, { readonly: true });
+  try {
+    return Number(
+      database
+        .prepare("select count(*) from cost_gap where reason = 'file-gone'")
+        .pluck()
+        .get(),
+    );
   } finally {
     database.close();
   }

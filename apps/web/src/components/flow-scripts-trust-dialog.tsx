@@ -5,9 +5,12 @@ import type {
   StartSignIn,
 } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
-import { type RefObject, useRef } from "react";
+import { useRef } from "react";
 
-import { ScriptQuestionDialog } from "~/components/script-question-dialog";
+import {
+  type FocusTarget,
+  ScriptQuestionDialog,
+} from "~/components/script-question-dialog";
 import { StartAsks } from "~/components/start-asks";
 import {
   focusSecret,
@@ -35,13 +38,13 @@ import {
   unsignedServersOf,
 } from "~/lib/start-check";
 
-type About = "start" | "test" | "automation";
+type About = "start" | "test" | "trust" | "automation";
 
 const GO_VERBS = {
   start: "start",
   test: "run",
   automation: "save",
-} as const satisfies Record<About, string>;
+} as const satisfies Record<Exclude<About, "trust">, string>;
 
 type FlowScriptsTrustDialogProps = {
   check: StartCheck;
@@ -53,7 +56,7 @@ type FlowScriptsTrustDialogProps = {
   onCancel: () => void;
   onSignIn: (server: string) => void;
   signingIn: string | null;
-  focusWithoutOpener?: RefObject<HTMLElement | null>;
+  focusWithoutOpener?: FocusTarget | undefined;
 };
 
 const SECRET_CHIPS = {
@@ -80,7 +83,13 @@ function readsNoSecret(check: StartCheck): boolean {
   return lackingSecretsOf(check).some(({ found }) => found === "unreadable");
 }
 
-function toolsTitleOf(scripts: number, tools: number): string {
+function toolsTitleOf(
+  { scripts, tools }: { scripts: number; tools: number },
+  about: About,
+): string {
+  if (about === "trust" && scripts > 0) {
+    return `Trust ${formatCounted(scripts, SCRIPTS)} and ${formatCounted(tools, TOOLS)}?`;
+  }
   return scripts === 0
     ? `Trust ${formatCounted(tools, TOOLS)} of this branch?`
     : `Run ${formatCounted(scripts, SCRIPTS)} and trust ${formatCounted(tools, TOOLS)}?`;
@@ -126,9 +135,14 @@ function titleOf(check: StartCheck, about: About): string {
   }
   const tools = toolsAskedOf(check).length;
   if (tools > 0) {
-    return toolsTitleOf(questions.length, tools);
+    return toolsTitleOf({ scripts: questions.length, tools }, about);
   }
   const owner = questions.some(preparesWorktree) ? "task" : "flow";
+  if (about === "trust") {
+    return questions.length === 1
+      ? `Trust the script of this ${owner}?`
+      : `Trust the ${formatCount(questions.length)} scripts of this ${owner}?`;
+  }
   return questions.length === 1
     ? `Run the script of this ${owner}?`
     : `Run the ${formatCount(questions.length)} scripts of this ${owner}?`;
@@ -295,6 +309,9 @@ function goLabelOf({
   questions: number;
   about: About;
 }): string {
+  if (about === "trust") {
+    return "Trust";
+  }
   const verb = GO_VERBS[about];
   if (secrets === 0) {
     return `Trust and ${verb}`;

@@ -109,6 +109,9 @@ export class AccountOverviewService implements OnModuleInit {
           signingIn: this.signIns.isLive(id),
         };
       }),
+      adding: this.signIns
+        .live()
+        .filter((id) => !accounts.some((account) => account.id === id)),
       spaces: spaceIds.map((spaceId) => ({
         spaceId,
         provider: CLAUDE_PROVIDER,

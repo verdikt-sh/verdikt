@@ -1,6 +1,7 @@
 import { MessageChannel } from "node:worker_threads";
 
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { DetachedStartService } from "@repo/core/modules/terminal/services/detached-start/detached-start.service";
 import { SessionRestartService } from "@repo/core/modules/terminal/services/session-restart/session-restart.service";
 import {
   createFlowTask,
@@ -117,6 +118,22 @@ describe("SessionRestartService", () => {
     expect(bed.ptys.spawned).toHaveLength(2);
     await expect(stateOf()).resolves.toBe("on");
     await expect(accountRunning()).resolves.toBe(work);
+  });
+
+  it("keeps a session a command started running with no page, once moved to its new account", async () => {
+    await createTask("add a button");
+    const starts = bed.module.get(DetachedStartService);
+    starts.ask({ sessionId: SESSION_ID, taskId: TASK_ID });
+    await expect(starts.settled(SESSION_ID)).resolves.toEqual({
+      kind: "started",
+    });
+
+    await changeTo("restart");
+    await bed.claudeAt(1);
+    bed.terminals.pageGone();
+    await pause(GRACE_MS * 3);
+
+    expect(sessions.isLive(SESSION_ID)).toBe(true);
   });
 
   it("moves a session whose program is only starting", async () => {

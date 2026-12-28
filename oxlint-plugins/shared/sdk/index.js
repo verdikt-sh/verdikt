@@ -5,6 +5,7 @@ import { contractNamesACoreModule } from "./contract-names-a-core-module.js";
 import { contractOutputFieldsRequired } from "./contract-output-fields-required.js";
 import { noReservedContractKey } from "./no-reserved-contract-key.js";
 import { procedureDeclaresAnOutput } from "./procedure-declares-an-output.js";
+import { procedureHasACommand } from "./procedure-has-a-command.js";
 import { srcHoldsOnlyKnownFiles } from "./src-holds-only-known-files.js";
 
 export default definePlugin("verdikt-sdk", [
@@ -13,6 +14,7 @@ export default definePlugin("verdikt-sdk", [
   contractNamesACoreModule,
   contractIsMountedInHostContract,
   procedureDeclaresAnOutput,
+  procedureHasACommand,
   contractOutputFieldsRequired,
   noReservedContractKey,
 ]);

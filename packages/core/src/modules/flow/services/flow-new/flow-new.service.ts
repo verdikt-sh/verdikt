@@ -107,9 +107,12 @@ export class FlowNewService {
   private async freePlaceOf({ repoId, level, name }: NewFlowFileInput) {
     const named = new NewFlowNameVO({ name });
     if (!named.isValid()) {
-      throw new FlowNameRefusedException("a flow name is not valid", {
-        metadata: { name },
-      });
+      throw new FlowNameRefusedException(
+        "a flow name holds letters, digits, dots, dashes and underscores, starts with a letter or a digit, and has 64 characters at most",
+        {
+          metadata: { name },
+        },
+      );
     }
     const place = await this.places.placeOf({
       repoId,

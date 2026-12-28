@@ -20,3 +20,9 @@ export interface StrayMemberDocument {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export interface SharedTaskNames {
+  orgId: string;
+  named: readonly { taskId: string; title: string; repoName: string | null }[];
+  gone: readonly string[];
+}

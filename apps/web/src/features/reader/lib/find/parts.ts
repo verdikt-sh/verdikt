@@ -1,5 +1,6 @@
+import { shownValue } from "@repo/passage/frontmatter";
+
 import type { ParsedDocument } from "~/features/reader/lib/markdown/block";
-import { shownValue } from "~/features/reader/lib/markdown/frontmatter";
 
 export function sourceLines(text: string): string[] {
   return text.replace(/\n$/, "").split("\n");

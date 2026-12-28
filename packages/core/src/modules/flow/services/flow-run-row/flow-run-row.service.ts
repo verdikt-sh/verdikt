@@ -18,6 +18,7 @@ import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/
 import { FlowRunMergeViewService } from "@repo/core/modules/flow/services/flow-run-merge-view/flow-run-merge-view.service";
 import type {
   LanedRun,
+  OutputRefresher,
   RunVariantView,
   StepOutputView,
   SubStepView,
@@ -126,6 +127,25 @@ export class FlowRunRowService {
             },
           ];
     });
+  }
+
+  public refresherOf(
+    run: FlowRunAggregate,
+    { seq, key }: { seq: number; key: string },
+  ): OutputRefresher | null {
+    const play = run.stepAt(seq);
+    const step = run.path().snapshotStep(seq);
+    if (play === null || step === null) {
+      return null;
+    }
+    const shown =
+      this.outputsOf(step, play).find((output) => output.key === key) ?? null;
+    const refresh =
+      step.outputs?.find((output) => output.key === key)?.refresh ?? null;
+    if (shown === null || refresh === null) {
+      return null;
+    }
+    return { taskId: run.taskId, script: refresh, value: shown.value };
   }
 
   private failureOf(run: FlowRunAggregate, step: StepRunEntity): string | null {

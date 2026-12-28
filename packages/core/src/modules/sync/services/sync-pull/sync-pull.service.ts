@@ -4,6 +4,7 @@ import type { SyncTable } from "@repo/core/libs/sync/sync-table";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
+import { LabelService } from "@repo/core/modules/label/label.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
@@ -59,6 +60,7 @@ export class SyncPullService {
     private readonly organisations: SyncOrganisationRepositoryPort,
     private readonly tasks: TaskService,
     private readonly comments: CommentService,
+    private readonly labels: LabelService,
     private readonly team: TeamService,
     private readonly activities: TaskActivityService,
     private readonly automations: AutomationService,
@@ -108,6 +110,9 @@ export class SyncPullService {
         changes: value.changes,
         apply: (changes) => this.apply(identity, { ...value, changes }),
       });
+      if (replays === null) {
+        continue;
+      }
       replay ||= replays;
       if (organisation.cursor < after) {
         continue;
@@ -168,6 +173,15 @@ export class SyncPullService {
       ),
     });
     const { here } = await this.myTasks(identity.orgId);
+    await this.labels.receive({
+      orgId: identity.orgId,
+      tasks: rowsOf(changes, "task").filter((row) => !isDeleted(row)),
+      names: rowsOf(changes, "label_name"),
+    });
+    await this.team.learnTaskNames({
+      orgId: identity.orgId,
+      rows: rowsOf(changes, "task"),
+    });
     const conversations = new Set(
       (await this.tasks.conversationOwners()).map(({ taskId }) => taskId),
     );
@@ -196,6 +210,15 @@ export class SyncPullService {
       documents: rowsOf(theirs, "document"),
     });
     await this.comments.forgetMemberTasks(applied.dropped);
+    await this.labels.forgetMemberTasks({
+      orgId: identity.orgId,
+      taskIds: new Set([
+        ...applied.withdrawn,
+        ...rowsOf(mine, "task")
+          .filter(isDeleted)
+          .map(({ id }) => String(id)),
+      ]),
+    });
     const active = await this.activities.applyRemote({
       orgId: identity.orgId,
       rows: rowsOf(theirs, "task_activity"),

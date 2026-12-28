@@ -60,7 +60,7 @@ export function InsightsProblem({
   );
 }
 
-export function OwnersAndAdminsOnly() {
+function OwnersAndAdminsOnly() {
   return (
     <InsightsNotice
       icon={<Lock aria-hidden="true" className="size-4.5" />}

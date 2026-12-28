@@ -71,6 +71,19 @@ describe("ShellEnvironmentService", () => {
     expect(path).toContain("/home/fake/.local/bin");
   });
 
+  it("tells the PATH a terminal has, without the folders it adds for agents", async () => {
+    port.results.push({ ok: true, env: { PATH: "/shell", SHELL: "/bin/zsh" } });
+
+    await expect(service().terminal()).resolves.toEqual({
+      path: "/shell",
+      home: "/home/fake",
+      shell: "/bin/zsh",
+    });
+    await expect(service({ mode: "skip" }).terminal()).resolves.toMatchObject({
+      path: "/usr/bin",
+    });
+  });
+
   it("gives the agent environment's SHELL as the login shell", () => {
     port.launchEnv = { PATH: "/usr/bin", SHELL: "/usr/bin/fish" };
 

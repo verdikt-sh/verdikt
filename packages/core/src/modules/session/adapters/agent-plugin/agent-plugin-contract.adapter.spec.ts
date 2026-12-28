@@ -14,6 +14,7 @@ import {
   AGENT_COMMAND_PATH,
   AGENT_COMMAND_SCRIPT_PATH,
   AGENT_PLUGIN_MANIFEST,
+  SESSION_COMMAND_PATH,
 } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.constants";
 import type { AgentPluginPort } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.port";
 import {
@@ -24,10 +25,12 @@ import { FileAgentPluginAdapter } from "@repo/core/modules/session/adapters/agen
 import { afterEach, describe, expect, it } from "vitest";
 
 const EXECUTABLE = "/Applications/Verdikt.app/Contents/MacOS/Verdikt";
+const CLIENT = "/Applications/Verdikt.app/cli/verdikt.cjs";
 const FILES = [
   AGENT_PLUGIN_MANIFEST,
   AGENT_COMMAND_PATH,
   AGENT_COMMAND_SCRIPT_PATH,
+  SESSION_COMMAND_PATH,
 ];
 const LONG_AGO = new Date("2001-01-01T00:00:00.000Z");
 
@@ -55,7 +58,8 @@ async function realPlace(): Promise<PluginPlace> {
   };
   return {
     folder,
-    open: (executable) => new FileAgentPluginAdapter({ folder, executable }),
+    open: (executable) =>
+      new FileAgentPluginAdapter({ folder, executable, client: CLIENT }),
     read,
     change: (path, content) => writeFile(join(folder, path), content),
     forgetWrites: async () => {
@@ -85,7 +89,12 @@ function fakePlace(): Promise<PluginPlace> {
   return Promise.resolve({
     folder,
     open: (executable) =>
-      new FakeAgentPluginAdapter({ folder, executable, kept }),
+      new FakeAgentPluginAdapter({
+        folder,
+        executable,
+        client: CLIENT,
+        kept,
+      }),
     read: (path) => Promise.resolve(kept.files.get(path) ?? null),
     change: (path, content) => {
       kept.files.set(path, content);
@@ -117,6 +126,7 @@ describe.each([
     await expect(place.open(EXECUTABLE).ensure()).resolves.toEqual({
       folder: place.folder,
       command: `${place.folder}/${AGENT_COMMAND_PATH}`,
+      commandFolder: `${place.folder}/bin`,
     });
     const manifest = await place.read(AGENT_PLUGIN_MANIFEST);
     expect(JSON.parse(manifest ?? "{}")).toMatchObject({ name: "verdikt" });
@@ -159,7 +169,10 @@ describe.each([
 
     await place.open("/opt/Verdikt/verdikt").ensure();
 
-    expect(await place.written()).toEqual([AGENT_COMMAND_PATH]);
+    expect(await place.written()).toEqual([
+      AGENT_COMMAND_PATH,
+      SESSION_COMMAND_PATH,
+    ]);
     expect(await place.read(AGENT_COMMAND_PATH)).toContain(
       "'/opt/Verdikt/verdikt'",
     );

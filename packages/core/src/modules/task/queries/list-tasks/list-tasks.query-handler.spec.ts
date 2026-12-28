@@ -43,6 +43,7 @@ describe("ListTasksQueryHandler", () => {
       ] as const) {
         await bed.commands.execute(
           new CreateTaskCommand({
+            labels: [],
             withoutTools: [],
             askToolsOf: [],
             startRef: null,
@@ -98,6 +99,7 @@ describe("ListTasksQueryHandler", () => {
       const laterId = "0190a3c2-7b1e-7c00-a000-000000000001";
       await bed.commands.execute(
         new CreateTaskCommand({
+          labels: [],
           withoutTools: [],
           askToolsOf: [],
           startRef: null,
@@ -139,6 +141,7 @@ describe("ListTasksQueryHandler", () => {
       for (const id of ids) {
         await bed.commands.execute(
           new CreateTaskCommand({
+            labels: [],
             withoutTools: [],
             askToolsOf: [],
             startRef: null,
@@ -175,6 +178,7 @@ describe("ListTasksQueryHandler", () => {
       for (const id of ids) {
         await bed.commands.execute(
           new CreateTaskCommand({
+            labels: [],
             withoutTools: [],
             askToolsOf: [],
             startRef: null,

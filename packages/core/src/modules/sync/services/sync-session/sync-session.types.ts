@@ -1,6 +1,5 @@
 import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 import type {
-  DocumentUpload,
   PokeListener,
   PullWindow,
   PushBatch,
@@ -8,6 +7,7 @@ import type {
   ServerCallFailure,
   ServerCallOptions,
   UploadCallOptions,
+  DocumentUpload,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import type {
   SyncLinkFacts,

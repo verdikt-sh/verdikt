@@ -1,6 +1,10 @@
+import type { INestApplicationContext } from "@nestjs/common";
 import { CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
-import { ACCOUNT_PROVIDER_PORT } from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
+import {
+  ACCOUNT_PROVIDER_PORT,
+  type AccountProviderPort,
+} from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
 import { FakeAccountProviderAdapter } from "@repo/core/modules/agent-account/adapters/account-provider/fake-account-provider.adapter";
 import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-account.module";
 import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
@@ -27,6 +31,18 @@ export interface AgentAccountBed {
   join(orgId: string): Promise<void>;
   leave(orgId: string): Promise<void>;
   addAccount(email: string): Promise<string>;
+}
+
+export function fakeAccountProviderOf(
+  app: Pick<INestApplicationContext, "get">,
+): FakeAccountProviderAdapter {
+  const provider = app.get<symbol, AccountProviderPort>(ACCOUNT_PROVIDER_PORT, {
+    strict: false,
+  });
+  if (!(provider instanceof FakeAccountProviderAdapter)) {
+    throw new TypeError("the accounts of this app are not the fake ones");
+  }
+  return provider;
 }
 
 export async function addSignedInAccount(

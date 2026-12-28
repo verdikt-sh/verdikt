@@ -1,4 +1,4 @@
-import { oc } from "@orpc/contract";
+import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
 export const releaseChannelSchema = z.enum(["stable", "beta", "test", "dev"]);
@@ -14,6 +14,9 @@ export const hostInfoSchema = z.strictObject({
 
 export const systemContract = {
   info: oc.output(hostInfoSchema),
+  watchCommandWrites: oc.output(
+    eventIterator(z.strictObject({ modules: z.array(z.string()) })),
+  ),
 };
 
 export type ReleaseChannel = z.infer<typeof releaseChannelSchema>;

@@ -17,6 +17,7 @@ import { CountOpenCommentThreadsQueryHandler } from "@repo/core/modules/comment/
 import { GetCommentAuthorQueryHandler } from "@repo/core/modules/comment/queries/get-comment-author/get-comment-author.query-handler";
 import { HasMemberCommentsQueryHandler } from "@repo/core/modules/comment/queries/has-member-comments/has-member-comments.query-handler";
 import { ListCommentThreadsQueryHandler } from "@repo/core/modules/comment/queries/list-comment-threads/list-comment-threads.query-handler";
+import { ListTaskCommentThreadsQueryHandler } from "@repo/core/modules/comment/queries/list-task-comment-threads/list-task-comment-threads.query-handler";
 import { ListUnreadCommentsQueryHandler } from "@repo/core/modules/comment/queries/list-unread-comments/list-unread-comments.query-handler";
 import { CommentAuthorService } from "@repo/core/modules/comment/services/comment-author/comment-author.service";
 import { CommentCountService } from "@repo/core/modules/comment/services/comment-count/comment-count.service";
@@ -49,6 +50,7 @@ import { CoreTaskModule } from "@repo/core/modules/task/task.module";
     CommentArrivalDomainService,
     CommentReadService,
     ListCommentThreadsQueryHandler,
+    ListTaskCommentThreadsQueryHandler,
     GetCommentAuthorQueryHandler,
     CreateCommentThreadCommandHandler,
     ReplyToCommentThreadCommandHandler,

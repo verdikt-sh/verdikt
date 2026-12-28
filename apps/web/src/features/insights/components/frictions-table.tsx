@@ -10,6 +10,7 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { MemberCell } from "~/features/insights/components/member-cell";
+import { useShowsMembers } from "~/features/insights/hooks/use-shows-members";
 import { useNow } from "~/hooks/use-now";
 import { formatAgo } from "~/lib/date-format";
 
@@ -21,13 +22,16 @@ export function FrictionsTable({
   rows: readonly InsightsFriction[];
 }) {
   const now = useNow().getTime();
+  const showsMembers = useShowsMembers();
   return (
     <Table>
       <TableHeader>
         <TableRow>
           <TableHead>Friction</TableHead>
           <TableHead className="hidden @2xl:table-cell">Repo</TableHead>
-          <TableHead className="hidden @2xl:table-cell">Member</TableHead>
+          {showsMembers && (
+            <TableHead className="hidden @2xl:table-cell">Member</TableHead>
+          )}
           <TableHead className="text-right">When</TableHead>
         </TableRow>
       </TableHeader>
@@ -37,6 +41,7 @@ export function FrictionsTable({
             key={`${friction.memberId}/${friction.id}`}
             friction={friction}
             now={now}
+            showsMembers={showsMembers}
           />
         ))}
       </TableBody>
@@ -47,9 +52,11 @@ export function FrictionsTable({
 function FrictionRow({
   friction,
   now,
+  showsMembers,
 }: {
   friction: InsightsFriction;
   now: number;
+  showsMembers: boolean;
 }) {
   const { sentence, taskTitle, repo, memberName, at } = friction;
   return (
@@ -61,15 +68,17 @@ function FrictionRow({
         )}
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 @2xl:hidden">
           <span className="font-mono text-item-detail-muted">{repo}</span>
-          <MemberCell name={memberName} />
+          {showsMembers && <MemberCell name={memberName} />}
         </div>
       </TableCell>
       <TableCell className="hidden @2xl:table-cell">
         <span className="font-mono text-item-detail-muted">{repo}</span>
       </TableCell>
-      <TableCell className="hidden @2xl:table-cell">
-        <MemberCell name={memberName} />
-      </TableCell>
+      {showsMembers && (
+        <TableCell className="hidden @2xl:table-cell">
+          <MemberCell name={memberName} />
+        </TableCell>
+      )}
       <TableCell className="text-right align-top @2xl:align-middle">
         <time dateTime={at} className="text-muted-foreground">
           {formatAgo(now - Date.parse(at))}

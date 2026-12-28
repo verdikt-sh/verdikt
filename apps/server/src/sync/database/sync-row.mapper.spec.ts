@@ -94,6 +94,7 @@ const threadRow = {
 };
 
 const commentArgs = {
+  writtenWith: "Claude",
   ...synced,
   id: COMMENT_ID,
   deletedAt: DELETED_AT,
@@ -103,6 +104,7 @@ const commentArgs = {
 };
 
 const commentRow = {
+  written_with: "Claude",
   ...syncedRow,
   id: COMMENT_ID,
   sync_seq: "9",
@@ -169,10 +171,96 @@ describe("a synced row, from the pushed arguments to the pulled change", () => {
       ...taskRow,
       sync_seq: undefined,
     });
-    expect(rows.toChange({ table: "task", row: taskRow })).toEqual({
+    expect(rows.toChange({ table: "task", row: taskRow, labels: [] })).toEqual({
       seq: 7,
       table: "task",
-      row: { ...taskArgs, owner: OWNER },
+      row: { ...taskArgs, owner: OWNER, labels: [] },
+    });
+  });
+
+  it("gives a task with its labels, each with the member who set it", () => {
+    const { mutation } = registry.read("task.label", {
+      id: TASK_ID,
+      updatedAt: UPDATED_AT,
+      set: [
+        {
+          key: "client",
+          value: "Acme",
+          originKind: "flow",
+          originName: "ship",
+          setAt: CREATED_AT,
+        },
+      ],
+      remove: ["project"],
+    });
+    if (mutation === null) {
+      throw new Error("task.label does not read its own arguments");
+    }
+    const label = {
+      task_id: TASK_ID,
+      key: "client",
+      org_id: ORGANIZATION_ID,
+      value: "Acme",
+      origin_kind: "flow",
+      origin_name: "ship",
+      set_by: OWNER,
+      set_at: new Date(CREATED_AT),
+    };
+
+    expect(rows.toWrite(mutation, stamp)).toEqual({
+      kind: "label",
+      labels: {
+        table: "task",
+        key: { id: TASK_ID, org_id: ORGANIZATION_ID, owner: OWNER },
+        set: [label],
+        remove: ["project"],
+      },
+    });
+    expect(
+      rows.toChange({ table: "task", row: taskRow, labels: [label] }).row
+        .labels,
+    ).toEqual([
+      {
+        key: "client",
+        value: "Acme",
+        originKind: "flow",
+        originName: "ship",
+        setBy: OWNER,
+        setAt: CREATED_AT,
+      },
+    ]);
+  });
+
+  it("writes a label name for the whole organization, whatever its visibility says, and gives it back", () => {
+    const id = "01970000-0000-7000-8000-000000000004";
+    const args = {
+      ...synced,
+      id,
+      key: "client",
+      value: "acme",
+      toKey: null,
+      toValue: "Acme",
+      hiddenBefore: CREATED_AT,
+    };
+    const row = {
+      ...syncedRow,
+      id,
+      key: "client",
+      value: "acme",
+      to_key: null,
+      to_value: "Acme",
+      hidden_before: new Date(CREATED_AT),
+    };
+
+    expect(
+      written("labelName.save", { ...args, visibility: "private" }),
+    ).toEqual({ table: "label_name", ...row });
+    expect(
+      rows.toChange({ table: "label_name", row: { ...row, sync_seq: "12" } }),
+    ).toEqual({
+      seq: 12,
+      table: "label_name",
+      row: { ...args, owner: OWNER },
     });
   });
 

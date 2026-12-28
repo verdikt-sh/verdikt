@@ -41,6 +41,7 @@ export const SYNC_TABLES: readonly SyncTable[] = [
   "document",
   "task_activity",
   "automation_copy",
+  "label_name",
 ];
 
 export const BUSY: RefusalRule<CommonRefusal> = { when: 429, reason: "busy" };

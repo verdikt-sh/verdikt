@@ -74,6 +74,7 @@ function thread(): CommentThread {
     resolvedAt: null,
     comments: [
       {
+        writtenWith: null,
         id: "0190a4c0-0000-7000-8000-0000000000c1",
         author: ADA,
         body: "Is this right?",

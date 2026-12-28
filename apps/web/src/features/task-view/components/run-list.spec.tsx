@@ -1,4 +1,4 @@
-import type { ForegroundCommands, TaskRun } from "@repo/sdk";
+import type { ForegroundCommands, TaskCostRead, TaskRun } from "@repo/sdk";
 import type {
   RunCodeCountsRead,
   RunCodeFileDiffRead,
@@ -38,13 +38,16 @@ const host = vi.hoisted(() => ({
 const terminals = vi.hoisted(() => ({
   foregroundCommands: vi.fn<() => Promise<ForegroundCommands>>(),
 }));
+const costs = vi.hoisted(() => ({
+  ofTask: vi.fn<() => Promise<TaskCostRead>>(),
+}));
 const toasts = vi.hoisted(() => ({ notifyFailure: vi.fn<() => void>() }));
 
 vi.mock("~/lib/notify", () => toasts);
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
-  return fakeHost({ checkpoint: host, terminal: terminals });
+  return fakeHost({ checkpoint: host, terminal: terminals, cost: costs });
 });
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
@@ -135,6 +138,7 @@ function row(title: string): Promise<HTMLElement> {
 }
 
 beforeEach(() => {
+  costs.ofTask.mockResolvedValue(null);
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(28);
@@ -584,6 +588,31 @@ it("compares a run with what it was before its restart", async () => {
     beforeRestart: null,
     against: { runId: "run-2", beforeRestart: 1 },
   });
+});
+
+it("says what a run cost on the run, and not on what it was before its restart", async () => {
+  host.runCodes.mockResolvedValue(RESTARTED);
+  costs.ofTask.mockResolvedValue({
+    total: { usd: 7, notKnown: [] },
+    runs: [
+      { runId: "run-1", parent: null, amount: { usd: 1, notKnown: [] } },
+      {
+        runId: "failed sub-flow of run-1",
+        parent: { runId: "run-1", seq: 0, attempt: 0 },
+        amount: { usd: 4, notKnown: [] },
+      },
+      { runId: "run-2", parent: null, amount: { usd: 2, notKnown: [] } },
+    ],
+    steps: [],
+    sessions: [],
+  });
+  show();
+
+  await screen.findByText("$2.00");
+  const rows = screen.getAllByRole("listitem");
+  expect(
+    rows.map((item) => within(item).queryByText(/^\$/)?.textContent ?? null),
+  ).toEqual(["$2.00", null, "$5.00"]);
 });
 
 it("lists a first run once a restart kept what it was", async () => {

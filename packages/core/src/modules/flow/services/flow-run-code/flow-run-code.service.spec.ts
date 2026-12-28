@@ -301,11 +301,10 @@ describe("the code of a flow run, on this device's git and disk", () => {
       prompt: "Tidy up",
     });
     const sessions = bed.module.get(SessionService);
-    const views = (await sessions.forTasks([TASK_ID])).get(TASK_ID) ?? [];
-    vi.spyOn(sessions, "forTasks").mockResolvedValue(
-      new Map([
-        [TASK_ID, views.map((view) => ({ ...view, status: "working" }))],
-      ]),
+    const [working = null] =
+      (await sessions.forTasks([TASK_ID])).get(TASK_ID) ?? [];
+    vi.spyOn(sessions, "busyIn").mockResolvedValue(
+      working && { ...working, status: "working" },
     );
 
     await expect(again(first)).rejects.toThrow(

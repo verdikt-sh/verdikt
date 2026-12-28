@@ -4,6 +4,7 @@ import { z } from "zod";
 import { effortSchema } from "./preference.contract.js";
 
 export const claudeCodeInstallationSchema = z.strictObject({
+  agent: z.string(),
   path: z.string(),
   version: z.string().nullable(),
 });

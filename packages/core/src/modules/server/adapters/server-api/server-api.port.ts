@@ -24,6 +24,14 @@ import type {
   SignInRefusal,
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/domain/server/server-answer.types";
+import type { DocumentUpload } from "@repo/core/modules/server/domain/server/server-call.types";
+import type {
+  PulledCosts,
+  RemoteCostSlot,
+  ServerCosts,
+  SharedCostSession,
+  SharedCostSlot,
+} from "@repo/core/modules/server/domain/server/server-costs.types";
 import type {
   InsightsComments,
   InsightsConversations,
@@ -68,6 +76,8 @@ import type { z } from "zod";
 
 export const SERVER_API_PORT = Symbol("SERVER_API_PORT");
 
+export type { DocumentUpload };
+
 export type {
   AppendedSkillUses,
   AppendSkillUsesRefusal,
@@ -110,6 +120,10 @@ export type {
   StoragePolicyPreview,
   StoragePolicySet,
   StorageStatus,
+  PulledCosts,
+  RemoteCostSlot,
+  SharedCostSession,
+  SharedCostSlot,
 };
 
 export type InspectAccessLinkRefusal = "link-unknown";
@@ -179,7 +193,9 @@ export type SyncMutationName =
   | "comment.save"
   | "document.save"
   | "taskActivity.save"
-  | "automation.save";
+  | "automation.save"
+  | "task.label"
+  | "labelName.save";
 
 export type SyncMutation = {
   id: number;
@@ -228,12 +244,6 @@ export type PullResult = {
   more: boolean;
   directory: number | null;
   storage: number | null;
-};
-
-export type DocumentUpload = {
-  hash: string;
-  kind: DocumentKind;
-  bytes: Uint8Array;
 };
 
 export type UploadCall = DocumentUpload & UploadCallOptions;
@@ -397,6 +407,7 @@ export interface ServerInsightsPort {
 }
 
 export interface ServerApiPort {
+  readonly costs: ServerCosts;
   readonly insights: ServerInsightsPort;
   readonly load: ServerLoadPort;
   readonly skillUses: ServerSkillUsesPort;

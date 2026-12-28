@@ -56,6 +56,7 @@ const NORTHWIND: ServerConnection = {
   incompatibility: null,
   copiesConversations: true,
   deletesConversations: true,
+  membersReadInsights: true,
 };
 
 const STORAGE = {
@@ -162,10 +163,11 @@ it("leaves Insights to the detailed banner of an owner or an admin", async () =>
 
 it.each([
   ["elsewhere than in Insights", "/", NORTHWIND, [ALERT]],
-  ["in Insights without the detail", "/insights", NORTHWIND, null],
+  ["on the costs of Insights", "/insights", NORTHWIND, [ALERT]],
+  ["in Insights without the detail", "/insights?tab=overview", NORTHWIND, null],
   [
     "in Insights while sharing is paused",
-    "/insights",
+    "/insights?tab=overview",
     {
       ...NORTHWIND,
       incompatibility: {

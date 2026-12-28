@@ -40,6 +40,12 @@ vi.mock("~/lib/host", async () => {
           toolConversations: [],
         }),
     },
+    system: {
+      watchCommandWrites: (
+        _input: unknown,
+        options: { signal?: AbortSignal },
+      ) => Promise.resolve(silent(options.signal)),
+    },
     session: {
       view: (input: unknown) => host.view(input),
       watchStatuses: (_input: unknown, options: { signal?: AbortSignal }) =>

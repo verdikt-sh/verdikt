@@ -25,6 +25,7 @@ import {
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
 import { fakeScriptsOf } from "@repo/core/test-utils/script-testing";
+import { sessionCreationOf } from "@repo/core/test-utils/session-creation-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -271,9 +272,10 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
         ),
       );
       const gate = Promise.withResolvers<void>();
-      const create = sessions.create.bind(sessions);
+      const creation = sessionCreationOf(bed.module);
+      const create = creation.create.bind(creation);
       const creating = vi
-        .spyOn(sessions, "create")
+        .spyOn(creation, "create")
         .mockImplementation(async (...input) => {
           await gate.promise;
           return create(...input);
