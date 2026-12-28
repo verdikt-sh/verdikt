@@ -22,7 +22,7 @@ import { ToolsUsedContainer } from "~/features/tools/tools-used.container";
 import { useRememberAppScreen } from "~/hooks/use-remember-app-screen";
 import { useRememberLastPlace } from "~/hooks/use-remember-last-place";
 import { agentModelsQuery } from "~/lib/agent-queries";
-import { TASK_AGENT } from "~/lib/agents";
+import { agentsPromptedBy, TASK_AGENT } from "~/lib/agents";
 import { automationListQuery } from "~/lib/automation-queries";
 import { chosenRepoOf } from "~/lib/chosen-repo";
 import { guardFirstLaunch } from "~/lib/first-launch";
@@ -155,8 +155,10 @@ export const Route = createFileRoute("/_app")({
           ? null
           : Promise.all([
               context.queryClient.query(branchListQuery(repo.id)),
-              context.queryClient.query(
-                skillListQuery(repo.id, startAskOf(repo)),
+              ...agentsPromptedBy(preferences).map((agent) =>
+                context.queryClient.query(
+                  skillListQuery(repo.id, { ...startAskOf(repo), agent }),
+                ),
               ),
               context.queryClient.query(
                 flowListQuery(repo.id, startAskOf(repo)),

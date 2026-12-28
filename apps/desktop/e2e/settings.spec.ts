@@ -309,15 +309,20 @@ test("the effort picked in Settings is the one New task proposes, and an effort 
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await openApp(app);
     await openSettings(app, page, "general");
+    const efforts = page.getByRole("radiogroup", {
+      name: "Default effort of Claude Code",
+    });
     const nav = page.getByRole("navigation", { name: "Settings" });
     await nav.getByRole("link", { name: "Agents" }).click();
     await expect(
-      page.getByRole("radio", { name: "High", exact: true }),
+      efforts.getByRole("radio", { name: "High", exact: true }),
     ).toBeChecked();
 
-    await page.getByRole("radio", { name: "Extra high", exact: true }).click();
+    await efforts
+      .getByRole("radio", { name: "Extra high", exact: true })
+      .click();
     await expect(
-      page.getByRole("radio", { name: "Extra high", exact: true }),
+      efforts.getByRole("radio", { name: "Extra high", exact: true }),
     ).toBeChecked();
     await page.getByRole("link", { name: "Back to app" }).click();
     await openWithoutFlow(page);
@@ -337,7 +342,7 @@ test("the effort picked in Settings is the one New task proposes, and an effort 
 
     await openSettings(app, page, "agents");
     await expect(
-      page.getByRole("radio", { name: "Extra high", exact: true }),
+      efforts.getByRole("radio", { name: "Extra high", exact: true }),
     ).toBeChecked();
     await page.getByRole("link", { name: "Back to app" }).click();
     await expect(effort).toHaveAccessibleName("Effort: Extra high");
@@ -426,7 +431,7 @@ test("Problem reports decides who writes a report, where it goes and what it car
     const actions = page.getByRole("switch", {
       name: "Attach your last actions",
     });
-    await expect(writer.getByRole("radio", { name: "An agent" })).toBeChecked();
+    await expect(writer.getByRole("radio", { name: "Claude" })).toBeChecked();
     await expect(posts).toBeChecked();
     await expect(actions).toBeChecked();
     await expect(
@@ -447,7 +452,7 @@ test("Problem reports decides who writes a report, where it goes and what it car
       .click();
 
     await expect(
-      page.getByRole("button", { name: "Let an agent write it" }),
+      page.getByRole("button", { name: "Let Claude write it" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "View", exact: true }).click();
     const attached = page.getByRole("region", { name: "Attached diagnostics" });

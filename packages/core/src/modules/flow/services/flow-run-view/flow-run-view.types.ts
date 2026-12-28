@@ -449,6 +449,7 @@ export interface FlowStepOf {
   step: number;
   steps: number;
   skill: string;
+  callsSkill: boolean;
 }
 
 export interface FlowRunStepRead {

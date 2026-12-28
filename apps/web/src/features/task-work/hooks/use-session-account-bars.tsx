@@ -5,7 +5,7 @@ import type {
 } from "@repo/sdk/agent-account";
 import type { ReactNode } from "react";
 
-import { useAgentAccounts } from "~/api/agent-account.queries";
+import { useAccountsOfAgent } from "~/api/agent-account.queries";
 import {
   AccountChoiceBar,
   NotChosenBar,
@@ -27,6 +27,7 @@ type SessionAccountBars = {
 };
 
 type WaitingFacts = {
+  agent: string;
   overview: AgentAccountOverview;
   kept: SessionAccount;
   space: Space;
@@ -36,6 +37,7 @@ type WaitingFacts = {
 const nothing = (): void => undefined;
 
 function waitingBarOf({
+  agent,
   overview,
   kept,
   space,
@@ -50,7 +52,7 @@ function waitingBarOf({
   return kept.waiting === "signed-out" && account !== null ? (
     <SignedOutBar account={account} />
   ) : (
-    <NotChosenBar space={space} onChoose={onChoose} />
+    <NotChosenBar agent={agent} space={space} onChoose={onChoose} />
   );
 }
 
@@ -61,10 +63,12 @@ export function useSessionAccountBars({
   task: Task;
   session: Session;
 }): SessionAccountBars {
-  const { overview } = useAgentAccounts();
+  const { agent } = session;
+  const overview = useAccountsOfAgent()(agent);
   const question = useAccountQuestion();
   const askThen = (onChosen: () => void): void => {
     question.ask({
+      agent,
       space,
       confirmLabel: "Resume",
       onChosen,
@@ -78,7 +82,7 @@ export function useSessionAccountBars({
   return {
     dialog: question.dialog,
     askThen: (resume) => {
-      if (question.missesAccount(space)) {
+      if (question.missesAccount({ agent, space })) {
         askThen(resume);
       } else {
         resume();
@@ -88,6 +92,7 @@ export function useSessionAccountBars({
       overview === null || kept === null
         ? null
         : waitingBarOf({
+            agent,
             overview,
             kept,
             space,

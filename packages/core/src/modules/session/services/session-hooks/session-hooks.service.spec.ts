@@ -748,6 +748,7 @@ describe("SessionHooksService, with the real receiver", () => {
         sessionId: SESSION,
         conversationId: CONVERSATION,
         skill: "zebra-note",
+        level: null,
         caller: "person",
         stepIndex: null,
         model: "opus",

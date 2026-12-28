@@ -11,6 +11,7 @@ export interface AgentResponseDto {
   capabilities: AgentCapability[];
   permissionModes: AgentPermissionModeOption[];
   newLineKeys: string | null;
+  skillSign: string | null;
   skillsFolder: string | null;
   startsByDefault: boolean;
 }

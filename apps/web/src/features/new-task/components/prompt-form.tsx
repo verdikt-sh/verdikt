@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
 
-import { useSkills } from "~/api/skill.queries";
 import { DraftLabels } from "~/components/app-shell/draft-labels";
 import { ErrorLine } from "~/components/error-line";
 import { PromptField } from "~/components/flow-fields/prompt-field";
@@ -9,6 +8,7 @@ import { Button } from "~/components/ui/button";
 import { AgentMenus } from "~/features/new-task/components/agent-menus";
 import { PaneHeader } from "~/features/new-task/components/flow-pane-header";
 import { FlowVersion } from "~/features/new-task/components/flow-version";
+import { LaunchAccount } from "~/features/new-task/components/launch-account";
 import {
   type BackToList,
   FillHeader,
@@ -23,12 +23,10 @@ import {
 } from "~/features/new-task/hooks/use-agent-choice";
 import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
 import { useFlowVersion } from "~/features/new-task/hooks/use-flow-version";
+import { usePromptSkills } from "~/features/new-task/hooks/use-prompt-skills";
 import { useStartBranch } from "~/features/new-task/hooks/use-start-branch";
 import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
-import {
-  NO_SKILLS,
-  PROMPT_PLACEHOLDER,
-} from "~/features/new-task/lib/composer";
+import { PROMPT_PLACEHOLDER } from "~/features/new-task/lib/composer";
 import { branchGoneOf } from "~/features/new-task/lib/start-branch-problem";
 import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
 import { useConfirm } from "~/hooks/use-confirm";
@@ -68,16 +66,18 @@ export function PromptForm({
   const start = startAskOf(repo);
   const startBranch = useStartBranch(repo);
   const gone = branchGoneOf(repo, flows);
-  const chosen = useAgentChoice(chosenEffort, {
-    needs: "sessions",
-    flowStart: flowStartOf(prompt, flows),
-  });
+  const { skills, chosen } = usePromptSkills(
+    useAgentChoice(chosenEffort, {
+      needs: "sessions",
+      flowStart: flowStartOf(prompt, flows),
+    }),
+    { repoId: repo?.id ?? null, start, prompt, onPrompt: draft.change },
+  );
   const { choice, problem } = chosen;
   const chooseRepo = useChooseRepo();
   const addRepository = useConnectRepo(({ id }) => {
     chooseRepo(id);
   });
-  const skills = useSkills(repo?.id ?? null, start);
   const version = useFlowVersion(prompt, { flows: flows.flows, start });
   const localDraft = localDraftOf(prompt, flows.flows);
   const onCheckout = flowNamedIn(prompt, flows.flows)?.onCheckout ?? false;
@@ -122,6 +122,7 @@ export function PromptForm({
 
   return (
     <>
+      <LaunchAccount agent={chosen.id} />
       <LaunchPane
         label="Your prompt"
         header={<FillHeader title="Your prompt" back={back} />}
@@ -165,8 +166,9 @@ export function PromptForm({
               aria-describedby={missing ? errorId : undefined}
               value={prompt}
               onChange={draft.change}
-              skills={chosen.listsSkills ? skills.skills : NO_SKILLS}
+              skills={skills.skills}
               flows={flows.flows}
+              calling={chosen.calling}
               onListOpen={() => {
                 skills.reread();
                 flows.reread();

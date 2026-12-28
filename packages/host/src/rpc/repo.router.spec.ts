@@ -486,7 +486,7 @@ describe("the repos and the real tasks over the host router", () => {
     ]);
 
     await expect(
-      client.skill.list({ repoId: repo?.id ?? "" }),
+      client.skill.list({ repoId: repo?.id ?? "", agent: "claude" }),
     ).resolves.toEqual({
       skills: [
         { name: "tdd", description: "Red, then green.", level: "project" },
@@ -501,7 +501,9 @@ describe("the repos and the real tasks over the host router", () => {
   });
 
   it("refuses the skills of a repo that is gone with a code the sdk knows", async () => {
-    const { error } = await safe(client.skill.list({ repoId: TASK_ID }));
+    const { error } = await safe(
+      client.skill.list({ repoId: TASK_ID, agent: "claude" }),
+    );
 
     expect(asError(error).code).toBe("REPO.GONE");
   });

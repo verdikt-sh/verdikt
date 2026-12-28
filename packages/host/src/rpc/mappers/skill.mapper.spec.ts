@@ -16,6 +16,7 @@ it("describes a list of skills the same way in core and in the contract", () => 
 it("asks for the skills of the repo the page chose", () => {
   const query = toListSkillsQuery({
     repoId: REPO_ID,
+    agent: "codex",
     startRef: "refs/remotes/origin/next",
     taskId: null,
   });
@@ -23,6 +24,7 @@ it("asks for the skills of the repo the page chose", () => {
   expect(query).toBeInstanceOf(ListSkillsQuery);
   expect(query.props).toEqual({
     repoId: REPO_ID,
+    agent: "codex",
     startRef: "refs/remotes/origin/next",
     taskId: null,
   });

@@ -110,6 +110,10 @@ export class ProblemReportService implements OnModuleInit {
     }
   }
 
+  public writerAgent(): Promise<string | null> {
+    return this.writer.agent();
+  }
+
   public signedIn(): Promise<boolean> {
     return this.tracker.signedIn();
   }

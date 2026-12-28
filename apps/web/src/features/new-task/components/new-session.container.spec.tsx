@@ -800,6 +800,7 @@ it("lists the skills of the task's repo from what is loaded, without asking the 
   ).toEqual(["/code-reviewReview a branch.", "/tdd"]);
   expect(host.listSkills).toHaveBeenCalledWith({
     repoId: WIDGET.id,
+    agent: "claude",
     startRef: null,
     taskId: TASK_ID,
   });

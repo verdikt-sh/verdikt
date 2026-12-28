@@ -140,13 +140,36 @@ export interface AgentConversation {
   usageIn(line: string): MessageUsage | null;
 }
 
+export interface AgentSkill {
+  name: string;
+  description: string | null;
+  level: "project" | "personal";
+  file: string | null;
+}
+
+export type AgentSkillSource =
+  | {
+      from: "folders";
+      project: string;
+      personal(home: string): Promise<string>;
+    }
+  | {
+      from: "agent";
+      list(folder: string): Promise<readonly AgentSkill[] | null>;
+    };
+
+export interface AgentSkills {
+  readonly sign: string;
+  readonly source: AgentSkillSource;
+}
+
 export interface AgentSessions {
   prepare(choice: AgentChoice): Promise<ReadyAgent>;
   readonly status: AgentStatus | null;
   readonly conversation: AgentConversation | null;
   readonly resumes: boolean;
   readonly locksFolder: boolean;
-  readonly listsSkills: boolean;
+  readonly skills: AgentSkills | null;
 }
 
 export interface EndedRun {

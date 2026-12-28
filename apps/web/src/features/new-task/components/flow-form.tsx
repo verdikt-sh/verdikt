@@ -12,6 +12,7 @@ import { Button } from "~/components/ui/button";
 import { FlowNotLoaded } from "~/features/new-task/components/flow-asks";
 import type { ShownView } from "~/features/new-task/components/flow-pane-header";
 import { FormRepository } from "~/features/new-task/components/form-repository";
+import { LaunchAccount } from "~/features/new-task/components/launch-account";
 import {
   type BackToList,
   FillHeader,
@@ -254,7 +255,7 @@ export function FlowForm({
 }: FlowFormProps) {
   const known = flow ?? summary;
   const from = known === null ? chosenFrom : launchFromOf(known, chosenFrom);
-  const { chosen, offered, loading, startOf } = useFlowStart(id);
+  const { agent, chosen, offered, loading, startOf } = useFlowStart(id);
   const skills = useSkills(
     offersSkills(known) ? (chosen.repo?.id ?? null) : null,
     startAskOf(chosen.repo),
@@ -353,6 +354,7 @@ export function FlowForm({
 
   return (
     <>
+      <LaunchAccount agent={agent} />
       <form
         ref={form}
         aria-label={known === null ? "Your inputs" : `Inputs of ${known.token}`}

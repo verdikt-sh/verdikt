@@ -29,6 +29,7 @@ export async function openedHookToken(
       agent: null,
       attended: true,
       goesOn: false,
+      folder: () => Promise.resolve(null),
     });
   if (hooks === null) {
     throw new Error("the hook receiver does not listen");

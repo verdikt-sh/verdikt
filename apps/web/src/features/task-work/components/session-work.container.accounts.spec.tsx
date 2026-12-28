@@ -445,3 +445,22 @@ it("warns that switching interrupts the reply under way", async () => {
     await screen.findByText("Switching interrupts its reply."),
   ).toBeInTheDocument();
 });
+
+it("resumes a session of an agent without accounts at once, and names no account", async () => {
+  await openSession(
+    overviewOf({
+      spaces: { personal: HOME_ACCOUNT.id, [NORTHWIND_ID]: null },
+    }),
+    { state: "off", agent: "codex" },
+  );
+
+  await userEvent.click(await screen.findByRole("button", { name: "Resume" }));
+
+  await waitFor(() => {
+    expect(host.turnSession).toHaveBeenCalledOnce();
+  });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: /account:/u }),
+  ).not.toBeInTheDocument();
+});

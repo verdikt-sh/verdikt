@@ -1,4 +1,8 @@
 import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
+import {
+  type AgentPrint,
+  AgentProviderService,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
 import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { DIAGNOSTIC_FILE_PORT } from "@repo/core/modules/problem-report/adapters/diagnostic-file/diagnostic-file.port";
@@ -391,6 +395,33 @@ describe("WriteReportService", () => {
     expect(grok.prints).toHaveLength(1);
     expect(bed.claudeCode.asked).toEqual([]);
     expect(environment).not.toHaveBeenCalled();
+  });
+
+  it("asks an agent without accounts whatever the account of the space on screen", async () => {
+    await boot(false);
+    const agents = bed.module.get(AgentProviderService);
+    const answer = vi.fn<AgentPrint["answer"]>().mockResolvedValue(WRITTEN);
+    const claude = agents.get("claude");
+    vi.spyOn(agents, "printer").mockResolvedValue({
+      description: { ...claude.description, accounts: false },
+      print: { answer, writesTitles: false },
+    });
+    vi.spyOn(
+      bed.module.get(AgentAccountService),
+      "environmentShown",
+    ).mockResolvedValue(null);
+
+    await expect(write()).resolves.toMatchObject({ kind: "written" });
+    expect(answer.mock.calls[0]?.[0].env).toEqual({});
+  });
+
+  it("is unavailable when no installed agent can print", async () => {
+    await boot(false);
+    bed.claudeCode.answerPrintsInTurn(WRITTEN);
+    vi.spyOn(bed.claudeCode, "locate").mockResolvedValue(null);
+
+    await expect(write()).resolves.toEqual({ kind: "unavailable" });
+    expect(bed.claudeCode.asked).toEqual([]);
   });
 
   it("asks Claude nothing and searches nothing when it cannot tell what to hide", async () => {

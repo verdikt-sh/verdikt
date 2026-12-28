@@ -1,6 +1,7 @@
 import type {
   GrokHook,
   GrokListedModel,
+  GrokSkill,
 } from "@repo/core/modules/grok/adapters/grok/grok.port";
 import {
   answerIdSchema,
@@ -8,6 +9,7 @@ import {
   initializeAnswerSchema,
   inspectAnswerSchema,
   printAnswerSchema,
+  inspectedSchema,
 } from "@repo/core/modules/grok/adapters/grok/grok.schema";
 
 const PLUGIN_NAME = "verdikt";
@@ -68,6 +70,20 @@ export function listedModelsIn(line: string): GrokListedModel[] | null {
       efforts: reasoningEfforts.map(({ value }) => value),
     }),
   );
+}
+
+export function listedSkillsIn(text: string): GrokSkill[] | null {
+  const read = inspectedSchema.safeParse(parsed(text));
+  return read.success
+    ? read.data.skills
+        .filter(({ userInvocable }) => userInvocable)
+        .map(({ name, invocableAs, description, source }) => ({
+          name: invocableAs ?? name,
+          description,
+          source: source.type,
+          file: source.path,
+        }))
+    : null;
 }
 
 export function pluginFilesOf(

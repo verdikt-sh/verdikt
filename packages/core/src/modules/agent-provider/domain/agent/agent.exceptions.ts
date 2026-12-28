@@ -21,6 +21,10 @@ export function stepRefusalOf(error: unknown): string | null {
   return error instanceof AgentCannotPlayStepException ? error.reason : null;
 }
 
+export class AgentSkillsUnreadException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.AGENT_SKILLS_UNREAD;
+}
+
 export class AgentNotSetUpException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.AGENT_NOT_SET_UP;
 }

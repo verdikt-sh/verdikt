@@ -20,6 +20,17 @@ export function spaceIdOf(space: Space): string {
   return space ?? PERSONAL_SPACE_ID;
 }
 
+export function accountsOfAgent(
+  { accounts, spaces, ...overview }: AgentAccountOverview,
+  agent: string,
+): AgentAccountOverview {
+  return {
+    ...overview,
+    accounts: accounts.filter(({ provider }) => provider === agent),
+    spaces: spaces.filter(({ provider }) => provider === agent),
+  };
+}
+
 export function listedAccounts({
   accounts,
 }: AgentAccountOverview): AgentAccount[] {

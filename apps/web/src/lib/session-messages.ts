@@ -24,6 +24,9 @@ export const SESSION_EXCEPTION_MESSAGES = {
     text: "The agent of this session cannot play this step.",
     detail: "The step says why in its flow.",
   },
+  "AGENT.SKILLS_UNREAD": {
+    text: "The agent did not give its list of skills.",
+  },
   "AGENT.WITHOUT_SESSIONS": {
     text: "This agent only plays the steps of a flow.",
     detail: "Start the session with another agent.",

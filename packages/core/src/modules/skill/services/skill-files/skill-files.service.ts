@@ -1,7 +1,11 @@
 import { join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
-import { PROJECT_SKILLS_FOLDER } from "@repo/core/modules/agent-provider/agent-provider.service";
+import {
+  AgentProviderService,
+  PROJECT_SKILLS_FOLDER,
+  TASK_AGENT,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   RepoService,
   type RepoStartInput,
@@ -33,6 +37,7 @@ export class SkillFilesService {
     @Inject(SKILL_DISK_PORT) private readonly disk: SkillDiskPort,
     private readonly repos: RepoService,
     private readonly shellEnvironment: ShellEnvironmentService,
+    private readonly agents: AgentProviderService,
   ) {}
 
   public async configFolder(): Promise<string> {
@@ -41,7 +46,10 @@ export class SkillFilesService {
   }
 
   public async personalFolder(): Promise<string> {
-    return join(await this.configFolder(), SKILLS_FOLDER);
+    const source = this.agents.get(TASK_AGENT).sessions?.skills?.source;
+    return source?.from === "folders"
+      ? source.personal(this.disk.home())
+      : join(await this.configFolder(), SKILLS_FOLDER);
   }
 
   public async personal(): Promise<SkillFile[]> {

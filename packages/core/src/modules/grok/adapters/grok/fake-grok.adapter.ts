@@ -5,6 +5,7 @@ import type {
   GrokPort,
   GrokPrintRequest,
   GrokServersFolder,
+  GrokSkill,
 } from "@repo/core/modules/grok/adapters/grok/grok.port";
 
 export const FAKE_GROK_MODELS: readonly GrokListedModel[] = [
@@ -29,6 +30,7 @@ export class FakeGrokAdapter implements GrokPort {
   public readonly deleted: string[] = [];
   public readonly untrusted = new Set<string>();
   public readonly keptServers = new Map<string, string>();
+  public skills: readonly GrokSkill[] | null = [];
   private readonly conversations = new Map<string, readonly string[]>();
   private readonly places = new Map<string, GrokConversationPlace>();
 
@@ -108,6 +110,14 @@ export class FakeGrokAdapter implements GrokPort {
   ): Promise<void> {
     this.deleted.push(conversationId);
     return Promise.resolve();
+  }
+
+  public listedSkills(
+    _executable: string,
+    folder: string,
+  ): Promise<readonly GrokSkill[] | null> {
+    this.asked.push(`skills ${folder}`);
+    return Promise.resolve(this.skills);
   }
 
   public keepHooks(hooks: readonly GrokHook[]): Promise<string> {

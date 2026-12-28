@@ -381,7 +381,7 @@ test.describe("against a real server", () => {
             .getByRole("menuitem", { name: "Move to Personal" })
             .click();
           await expect(moveQuestion(page, "Personal")).toContainText(
-            `From their next start, its sessions use ${TERMINAL_ACCOUNT}, the account of Personal.`,
+            `From their next start, its Claude sessions use ${TERMINAL_ACCOUNT}, the account of Personal.`,
           );
           await confirmMove(page, "Personal");
           await page

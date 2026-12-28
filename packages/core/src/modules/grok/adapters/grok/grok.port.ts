@@ -44,6 +44,13 @@ export interface GrokServersFolder {
   config: string;
 }
 
+export interface GrokSkill {
+  name: string;
+  description: string | null;
+  source: string;
+  file: string | null;
+}
+
 export interface GrokPort {
   stamp(executable: string): Promise<string | null>;
   printedVersion(executable: string): Promise<string | null>;
@@ -62,6 +69,10 @@ export interface GrokPort {
     request: GrokPrintRequest,
   ): Promise<string | null>;
   deleteConversation(executable: string, conversationId: string): Promise<void>;
+  listedSkills(
+    executable: string,
+    folder: string,
+  ): Promise<readonly GrokSkill[] | null>;
   keepHooks(hooks: readonly GrokHook[]): Promise<string>;
   conversationLines(
     home: string,

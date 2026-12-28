@@ -15,7 +15,7 @@ import {
   type MenuRow,
   type MenuSection,
   menuSectionsOf,
-  SKILL_PREFIX,
+  type SkillCalling,
 } from "~/lib/skill-tokens";
 
 const INSERT_KEYS = [
@@ -51,6 +51,7 @@ const SECTIONS: Record<
 type SkillMenuProps = {
   id: string;
   rows: readonly MenuRow[];
+  calling: SkillCalling | undefined;
   field: RefObject<HTMLElement | null>;
   at: () => DOMRect;
   optionProps: (index: number) => ListOptionProps;
@@ -68,12 +69,14 @@ function descriptionOf(row: MenuRow): string | null {
 export function SkillMenu({
   id,
   rows,
+  calling,
   field,
   at,
   optionProps,
   onClose,
 }: SkillMenuProps) {
-  const folder = useAgent()?.skillsFolder ?? null;
+  const agent = useAgent();
+  const { folder } = calling ?? { folder: agent?.skillsFolder ?? null };
   const sourceOf = (of: MenuSection["of"]): string | null => {
     const { under } = SECTIONS[of];
     return under === null || folder === null ? null : `${under}${folder}/`;
@@ -98,10 +101,8 @@ export function SkillMenu({
           {section.rows.map(({ row, index }) => {
             const description = descriptionOf(row);
             return (
-              <FieldListOption key={row.name} {...optionProps(index)}>
-                <span className="shrink-0 font-mono text-row">
-                  {`${SKILL_PREFIX}${row.name}`}
-                </span>
+              <FieldListOption key={row.call} {...optionProps(index)}>
+                <span className="shrink-0 font-mono text-row">{row.call}</span>
                 {row.kind === "flow" ? <FlowVersionBadge flow={row} /> : null}
                 {description === null ? null : (
                   <span className="min-w-0 truncate text-note-muted">

@@ -1,7 +1,6 @@
 import type { AgentAccount } from "@repo/sdk/agent-account";
 import { useId } from "react";
 
-import { useAccountAgentName } from "~/api/agent.queries";
 import { OrganisationTile } from "~/components/organisation-tile";
 import { PersonalTile } from "~/components/personal-tile";
 import {
@@ -15,6 +14,7 @@ import type { NamedSpace } from "~/hooks/use-named-spaces";
 import { accountName, planOf } from "~/lib/agent-accounts";
 
 type SpaceAccountLineProps = {
+  agentName: string;
   named: NamedSpace;
   accounts: readonly AgentAccount[];
   shown: AgentAccount | null;
@@ -37,13 +37,13 @@ function shownText(shown: AgentAccount | null): string {
 }
 
 export function SpaceAccountLine({
+  agentName,
   named: { space, name },
   accounts,
   shown,
   onPick,
 }: SpaceAccountLineProps) {
   const id = useId();
-  const agentName = useAccountAgentName();
   return (
     <li className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2 py-2">
       <span className="flex min-w-0 flex-[1_1_10rem] items-center gap-2">

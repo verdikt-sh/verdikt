@@ -1,11 +1,13 @@
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
+import { SessionStepStartedEvent } from "@repo/core/modules/session/domain/session/session-step-started.event";
 import type { SkillCaller } from "@repo/core/modules/session/session.service";
 import { InMemorySkillUseFileAdapter } from "@repo/core/modules/skill-use/adapters/skill-use-file/in-memory-skill-use-file.adapter";
 import { SKILL_USE_FILE_PORT } from "@repo/core/modules/skill-use/adapters/skill-use-file/skill-use-file.port";
 import { SkillUseRecordedEvent } from "@repo/core/modules/skill-use/domain/skill-use/skill-use-recorded.event";
 import { CoreSkillUseModule } from "@repo/core/modules/skill-use/skill-use.module";
+import type { SkillLevel } from "@repo/core/modules/skill/skill.service";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
@@ -88,6 +90,7 @@ describe("SkillUseService", () => {
 
   function called(props: {
     skill: string;
+    level?: SkillLevel;
     caller: SkillCaller;
     stepIndex: number | null;
   }): void {
@@ -99,7 +102,22 @@ describe("SkillUseService", () => {
         model: "opus",
         effort: "high",
         at: AT,
+        level: null,
         ...props,
+      }),
+    );
+  }
+
+  function stepStarted(stepIndex: number): void {
+    bed.events.publish(
+      new SessionStepStartedEvent({
+        taskId: TASK_ID,
+        sessionId: SESSION_ID,
+        conversationId: CONVERSATION_ID,
+        model: "opus",
+        effort: "high",
+        at: AT,
+        stepIndex,
       }),
     );
   }
@@ -163,25 +181,30 @@ describe("SkillUseService", () => {
     ]);
   });
 
-  it("writes the flow, its step and its run for the step's own skill a flow calls", async () => {
+  it("writes the skill of a step from the flow, once, whether the agent reports it or not", async () => {
     await createTask("/ship the login");
 
+    stepStarted(0);
     called({ skill: "research", caller: "flow", stepIndex: 0 });
+    called({ skill: "research", caller: "person", stepIndex: 0 });
     const step = await bed.module.get(FlowService).stepOf(SESSION_ID, 0);
 
     expect(step?.run).not.toBe(SESSION_ID);
-    await expect(written(1)).resolves.toMatchObject([
-      {
-        skill: "research",
-        level: "project",
-        caller: "flow",
-        flow: "ship",
-        flowLevel: "project",
-        flowRun: step?.run,
-        flowStep: 0,
-        flowSteps: 2,
-      },
-    ]);
+    const inTheFlow = {
+      skill: "research",
+      level: "project",
+      flow: "ship",
+      flowLevel: "project",
+      flowRun: step?.run,
+      flowStep: 0,
+      flowSteps: 2,
+    };
+    await expect(written(2)).resolves.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ ...inTheFlow, caller: "flow" }),
+        expect.objectContaining({ ...inTheFlow, caller: "person" }),
+      ]),
+    );
   });
 
   it("writes one flow step start line for each step a flow starts, with its flow, level, run and task, and its repo once the worktree is ready", async () => {
@@ -251,6 +274,21 @@ describe("SkillUseService", () => {
 
     await expect(written(1)).resolves.toMatchObject([
       { caller: "person", ...outsideAFlow },
+    ]);
+  });
+
+  it("keeps the level the agent gives a skill", async () => {
+    await createTask("Fix the login");
+
+    called({
+      skill: "of-codex",
+      level: "project",
+      caller: "person",
+      stepIndex: null,
+    });
+
+    await expect(written(1)).resolves.toMatchObject([
+      { skill: "of-codex", level: "project" },
     ]);
   });
 

@@ -71,7 +71,13 @@ export class GrokService {
         conversation: this.conversation,
         resumes: true,
         locksFolder: false,
-        listsSkills: false,
+        skills: {
+          sign: "/",
+          source: {
+            from: "agent",
+            list: (folder) => this.installation.skillsIn(folder),
+          },
+        },
       },
       unattended: {
         start: (run) => this.start(run),

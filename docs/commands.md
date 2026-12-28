@@ -864,6 +864,7 @@ Options:
   - `--pick`: Choose the folder in the app instead
 - `verdikt skill list`
   - `--repo <repo>`: The repo, the one of the task by default
+  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the one that starts by default
   - `--task <task>`: The task, your own or the one of this folder when left out
 
 Examples:

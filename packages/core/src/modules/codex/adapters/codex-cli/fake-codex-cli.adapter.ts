@@ -4,6 +4,7 @@ import type {
   CodexHookTrust,
   CodexInstructions,
   CodexListedModel,
+  CodexSkill,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 
 export const FAKE_CODEX_MODELS: readonly CodexListedModel[] = [
@@ -21,6 +22,7 @@ export class FakeCodexCliAdapter implements CodexCliPort {
   public signedIn: boolean | null = true;
   public trust: Promise<"given" | "refused"> = Promise.resolve("given");
   public instructions: CodexInstructions | null = { text: null };
+  public skills: readonly CodexSkill[] | null = [];
 
   public listedModels(
     _executable: string,
@@ -32,6 +34,14 @@ export class FakeCodexCliAdapter implements CodexCliPort {
   public isSignedIn(_executable: string): Promise<boolean | null> {
     this.asked.push("sign-in");
     return Promise.resolve(this.signedIn);
+  }
+
+  public listedSkills(
+    _executable: string,
+    folder: string,
+  ): Promise<readonly CodexSkill[] | null> {
+    this.asked.push(`skills ${folder}`);
+    return Promise.resolve(this.skills);
   }
 
   public ownInstructions(
