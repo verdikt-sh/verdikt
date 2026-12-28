@@ -124,8 +124,61 @@ function serveHooks(): void {
   });
 }
 
+function tellerOf(
+  id: string,
+  rollout: string,
+): (event: string, fields?: Record<string, unknown>) => void {
+  const hooks = trustedHooks();
+  return (event, fields = {}) => {
+    for (const hook of hooks.filter((given) => given.event === event)) {
+      spawnSync("/bin/sh", ["-c", hook.command], {
+        input: JSON.stringify({
+          session_id: id,
+          transcript_path: rollout,
+          cwd: process.cwd(),
+          hook_event_name: event,
+          ...fields,
+        }),
+        stdio: ["pipe", "ignore", "ignore"],
+      });
+    }
+  };
+}
+
+function countAnswer(id: string, rollout: string): void {
+  const line = {
+    timestamp: new Date().toISOString(),
+    type: "token_usage_record",
+    payload: {
+      thread_id: id,
+      response_id: randomUUID(),
+      model: "gpt-5.5",
+      usage: {
+        input_tokens: 1000,
+        cached_input_tokens: 0,
+        cache_write_input_tokens: 0,
+        output_tokens: 100,
+      },
+    },
+  };
+  appendFileSync(rollout, `${JSON.stringify(line)}\n`);
+}
+
 function runOnce(): void {
-  record({ args, cwd: process.cwd() });
+  const separator = args.indexOf("--");
+  const goesOn = separator === -1 ? "" : args[separator - 1];
+  const resumed = goesOn === "resume" ? (args[separator + 1] ?? null) : null;
+  const id = resumed ?? randomUUID();
+  const rollout = rolloutOf(id);
+  const tell = tellerOf(id, rollout);
+  record({ args, cwd: process.cwd(), conversation: id });
+  if (resumed === null) {
+    appendFileSync(
+      rollout,
+      `${JSON.stringify({ timestamp: new Date().toISOString(), type: "session_meta", payload: { id } })}\n`,
+    );
+  }
+  tell("SessionStart", { source: resumed === null ? "startup" : "resume" });
   const shell = process.env.FAKE_CODEX_SHELL ?? "";
   if (shell !== "") {
     spawnSync("/bin/sh", ["-c", shell], { stdio: "inherit" });
@@ -137,6 +190,9 @@ function runOnce(): void {
       process.env.FAKE_CODEX_ANSWER ?? readFileSync(answer, "utf8"),
     );
   }
+  countAnswer(id, rollout);
+  tell("Stop");
+  tell("SessionEnd", { reason: "exit" });
 }
 
 function positionals(): string[] {
@@ -174,23 +230,9 @@ function say(text: string): void {
 function interact(): void {
   const { id, prompt } = openConversation();
   const rollout = rolloutOf(id);
-  const hooks = trustedHooks();
   let working: NodeJS.Timeout | null = null;
 
-  const tell = (event: string, fields: Record<string, unknown> = {}): void => {
-    for (const hook of hooks.filter((given) => given.event === event)) {
-      spawnSync("/bin/sh", ["-c", hook.command], {
-        input: JSON.stringify({
-          session_id: id,
-          transcript_path: rollout,
-          cwd: process.cwd(),
-          hook_event_name: event,
-          ...fields,
-        }),
-        stdio: ["pipe", "ignore", "ignore"],
-      });
-    }
-  };
+  const tell = tellerOf(id, rollout);
   const write = (role: "user" | "assistant", text: string): void => {
     const type = role === "user" ? "input_text" : "output_text";
     appendFileSync(

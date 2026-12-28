@@ -4,7 +4,7 @@ import { installFakeProgram, runsOf } from "./fake-program.js";
 
 const COMMAND = "codex";
 
-export type CodexRun = { args: string[]; cwd: string };
+export type CodexRun = { args: string[]; cwd: string; conversation: string };
 
 export function fakeCodex(
   answer: unknown = {},
@@ -25,5 +25,6 @@ export function codexRuns(): CodexRun[] {
   return runsOf(COMMAND).map((run) => ({
     args: (Reflect.get(run, "args") as unknown[]).map(String),
     cwd: String(Reflect.get(run, "cwd")),
+    conversation: String(Reflect.get(run, "conversation")),
   }));
 }

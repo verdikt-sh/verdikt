@@ -1350,6 +1350,71 @@ test("a Grok step runs grok once in the task's new worktree, and the outputs of 
   );
 });
 
+const GOES_ON = `description: Go on from conversations
+steps:
+  - skill: review
+    agent: codex
+    then: goes-on
+  - skill: ship
+    agent: codex
+    session: reuse
+    then: goes-on
+  - skill: review
+    agent: grok
+    then: goes-on
+  - skill: ship
+    agent: grok
+    session: fork
+`;
+
+test("a Codex step goes on in the conversation of the step before, in a sandbox again, and a Grok step that forks says how to trust the folder", async () => {
+  const platform = repoWithReviewedFlow();
+  scratch.push(platform);
+  const flows = join(platform.root, ".verdikt", "flows");
+  writeFileSync(join(flows, "goes-on.yaml"), GOES_ON);
+  commitAll(platform.root, "add a flow that goes on");
+  const done = { reply: "Done.\n<verdikt-step-done/>", outputs: {} };
+  const codexBin = fakeCodex(done);
+  const grokBin = fakeGrok(done, { FAKE_GROK_UNTRUSTED: "1" });
+  const claude = fakeClaude();
+  const env = {
+    ...claude,
+    PATH: `${codexBin}:${grokBin}:${claude.PATH ?? ""}`,
+  };
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      const { taskId } = await submitSession(page, `/goes-on ${ARGUMENT}`);
+
+      await expect(
+        page.getByRole("alert").filter({ hasText: "Step 4 failed" }),
+      ).toBeVisible();
+      await openTaskView(page, taskId);
+      const line = flowRunLine(page);
+      await line.getByRole("button", { name: /\/goes-on/u }).click();
+      await expect(
+        line.getByRole("list", { name: "Steps", exact: true }),
+      ).toContainText("Run grok --trust once in the main folder");
+      const [first, second] = codexRuns();
+      expect(codexRuns()).toHaveLength(2);
+      expect(second?.args.slice(-4, -1)).toEqual([
+        "resume",
+        "--",
+        first?.conversation,
+      ]);
+      expect(argumentAfter(second?.args ?? [], "--sandbox")).toBe(
+        "workspace-write",
+      );
+      expect(grokRuns()).toHaveLength(1);
+      await expectNoAccessibilityViolations(page, { electron: true });
+    },
+    { env },
+  );
+});
+
 const GROK_ALONE = `description: Review with Grok
 steps:
   - skill: review

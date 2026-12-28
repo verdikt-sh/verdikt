@@ -131,6 +131,47 @@ function hooksGiven(): HookFile["hooks"] {
       ).hooks;
 }
 
+function tellerOf(
+  id: string,
+  file: string,
+): (event: string, fields?: Record<string, unknown>) => void {
+  const hooks = hooksGiven();
+  return (event, fields = {}) => {
+    for (const { hooks: commands } of hooks[event] ?? []) {
+      for (const { command } of commands) {
+        spawnSync("/bin/sh", ["-c", command], {
+          input: JSON.stringify({
+            session_id: id,
+            transcript_path: file,
+            hook_event_name: event,
+            ...fields,
+          }),
+          stdio: ["pipe", "ignore", "ignore"],
+        });
+      }
+    }
+  };
+}
+
+function resumedId(): string | null {
+  return args.includes("--fork-session") ? null : valueOf("--resume");
+}
+
+function keepPlace(id: string): void {
+  const added = valueOf("--add-dir");
+  mkdirSync(sessionFolderOf(id), { recursive: true });
+  writeFileSync(
+    join(sessionFolderOf(id), "meta.json"),
+    JSON.stringify({
+      workspacePaths: [process.cwd(), ...(added === null ? [] : [added])],
+    }),
+  );
+  writeFileSync(
+    join(sessionFolderOf(id), "grok-sandbox-profile"),
+    valueOf("--sandbox") ?? "off",
+  );
+}
+
 async function released(): Promise<void> {
   const file = process.env.FAKE_GROK_UNTIL;
   if (file === undefined) return;
@@ -140,14 +181,22 @@ async function released(): Promise<void> {
 }
 
 async function runOnce(prompt: string): Promise<void> {
-  const id = valueOf("--session-id") ?? randomUUID();
+  const resumed = resumedId();
+  const id = valueOf("--session-id") ?? resumed ?? randomUUID();
   record(id);
   const file = transcriptOf(id);
+  const tell = tellerOf(id, file);
+  if (resumed === null) keepPlace(id);
+  tell("SessionStart", {
+    source: valueOf("--resume") === null ? "new" : "load",
+  });
   await released();
   write(file, { role: "user", text: prompt });
   write(file, { role: "assistant", text: "I read the skill first." });
   write(file, { role: "assistant", text: readFileSync(answer, "utf8") });
   countTurn(id);
+  tell("Stop");
+  tell("SessionEnd");
 }
 
 function serveModels(): void {
@@ -163,29 +212,14 @@ function say(text: string): void {
 }
 
 function interact(): void {
-  const resumed = args.includes("--fork-session") ? null : valueOf("--resume");
+  const resumed = resumedId();
   const id = valueOf("--session-id") ?? resumed ?? randomUUID();
   const separator = args.indexOf("--");
   const prompt = separator === -1 ? null : (args[separator + 1] ?? null);
   const file = transcriptOf(id);
-  const hooks = hooksGiven();
   let working: NodeJS.Timeout | null = null;
 
-  const tell = (event: string, fields: Record<string, unknown> = {}): void => {
-    for (const { hooks: commands } of hooks[event] ?? []) {
-      for (const { command } of commands) {
-        spawnSync("/bin/sh", ["-c", command], {
-          input: JSON.stringify({
-            session_id: id,
-            transcript_path: file,
-            hook_event_name: event,
-            ...fields,
-          }),
-          stdio: ["pipe", "ignore", "ignore"],
-        });
-      }
-    }
-  };
+  const tell = tellerOf(id, file);
   const turn = (text: string): void => {
     say(`> ${text}`);
     tell("UserPromptSubmit", { prompt: text });
