@@ -1,4 +1,5 @@
 import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
+import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { DIAGNOSTIC_FILE_PORT } from "@repo/core/modules/problem-report/adapters/diagnostic-file/diagnostic-file.port";
 import { FakeDiagnosticFileAdapter } from "@repo/core/modules/problem-report/adapters/diagnostic-file/fake-diagnostic-file.adapter";
@@ -16,7 +17,9 @@ import {
   REPORT_ISSUE_SKILL,
   SessionService,
 } from "@repo/core/modules/session/session.service";
+import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import { CoreSystemModule } from "@repo/core/modules/system/system.module";
+import { fakeGrokOf } from "@repo/core/test-utils/grok-testing";
 import {
   bootTaskCreation,
   createTaskInRepo,
@@ -364,6 +367,30 @@ describe("WriteReportService", () => {
     environment.mockResolvedValue(null);
     await expect(write()).resolves.toEqual({ kind: "unavailable" });
     expect(bed.claudeCode.asked).toHaveLength(asked);
+  });
+
+  it("has the first installed agent that prints write the report, without the account of another", async () => {
+    await boot(false);
+    vi.spyOn(bed.module.get(ClaudeCodeService), "find").mockResolvedValue(null);
+    vi.spyOn(
+      bed.module.get(ShellEnvironmentService),
+      "locate",
+    ).mockResolvedValue("/usr/bin/grok");
+    const environment = vi.spyOn(
+      bed.module.get(AgentAccountService),
+      "environmentShown",
+    );
+    const grok = fakeGrokOf(bed.module);
+    grok.printAnswer = WRITTEN;
+
+    await expect(write()).resolves.toMatchObject({
+      kind: "written",
+      draft: { title: "The terminal freezes" },
+    });
+
+    expect(grok.prints).toHaveLength(1);
+    expect(bed.claudeCode.asked).toEqual([]);
+    expect(environment).not.toHaveBeenCalled();
   });
 
   it("asks Claude nothing and searches nothing when it cannot tell what to hide", async () => {

@@ -51,9 +51,9 @@ One thing that happened in a session, named by a word from a closed list no agen
 _Avoid_: hook event, hook name
 
 **Unattended run**:
-One start of an agent with nobody at its terminal, which ends by itself and leaves a closing message.
+One start of an agent with nobody at its terminal, which ends by itself and leaves a closing message. The agent may have one sentence to tell about the folder it runs in, which the terminal shows above what it prints.
 _Avoid_: headless run, batch run
 
 **Print**:
-One answer asked of an agent outside any session, for a short title or a report.
+One answer asked of an agent outside any session, for a report, or for a short title when the agent answers fast and cheaply enough to write them. An agent never titles the session of another.
 _Avoid_: one-shot, completion

@@ -27,6 +27,7 @@ export interface SessionStart {
   args: string[];
   env: Record<string, string>;
   tellsStatus: boolean;
+  noticeIn: (folder: string) => Promise<string | null>;
 }
 
 export interface NewSession extends SessionChoices {

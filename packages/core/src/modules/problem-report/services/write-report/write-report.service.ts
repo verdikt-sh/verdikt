@@ -181,12 +181,17 @@ export class WriteReportService {
     { system, prompt, timeoutMs }: Question,
     signal: AbortSignal | null,
   ): Promise<string | null> {
-    const print = this.agents.printer()?.print ?? null;
-    const env = await this.accounts.environmentShown();
-    if (print === null || env === null) {
+    const printer = await this.agents.printer();
+    if (printer === null) {
       return null;
     }
-    return print({
+    const env = printer.description.accounts
+      ? await this.accounts.environmentShown()
+      : {};
+    if (env === null) {
+      return null;
+    }
+    return printer.print.answer({
       size: "medium",
       system,
       prompt,

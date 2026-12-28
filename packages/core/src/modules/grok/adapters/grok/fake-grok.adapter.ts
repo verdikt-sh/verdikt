@@ -2,6 +2,7 @@ import type {
   GrokHook,
   GrokListedModel,
   GrokPort,
+  GrokPrintRequest,
 } from "@repo/core/modules/grok/adapters/grok/grok.port";
 
 export const FAKE_GROK_MODELS: readonly GrokListedModel[] = [
@@ -21,6 +22,10 @@ export class FakeGrokAdapter implements GrokPort {
   public version: string | null = "grok 2.0.25 (d45bc0d81417) [unified]";
   public keptHooks: readonly GrokHook[] | null = null;
   public keepsHooks = true;
+  public printAnswer: string | null = null;
+  public readonly prints: GrokPrintRequest[] = [];
+  public readonly deleted: string[] = [];
+  public readonly untrusted = new Set<string>();
   private readonly conversations = new Map<string, readonly string[]>();
 
   public wrote(conversationId: string, lines: readonly string[]): void {
@@ -44,6 +49,29 @@ export class FakeGrokAdapter implements GrokPort {
   ): Promise<readonly GrokListedModel[] | null> {
     this.asked.push("models");
     return Promise.resolve(this.models);
+  }
+
+  public skipsInstructions(
+    _executable: string,
+    folder: string,
+  ): Promise<boolean> {
+    return Promise.resolve(this.untrusted.has(folder));
+  }
+
+  public printed(
+    _executable: string,
+    request: GrokPrintRequest,
+  ): Promise<string | null> {
+    this.prints.push(request);
+    return Promise.resolve(this.printAnswer);
+  }
+
+  public deleteConversation(
+    _executable: string,
+    conversationId: string,
+  ): Promise<void> {
+    this.deleted.push(conversationId);
+    return Promise.resolve();
   }
 
   public keepHooks(hooks: readonly GrokHook[]): Promise<string> {

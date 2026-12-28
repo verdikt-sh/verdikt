@@ -20,9 +20,18 @@ Grok is the third agent behind the port of [ADR-0326](0326-a-coding-agent-is-a-m
 
 **A fork takes the name Grok gives.** Verdikt names a new conversation, but Grok refuses a name for a fork: the session takes the one its first hook gives.
 
+**The tokens come from the file Grok counts a conversation in.** `usage.json` has one entry for each turn, written when the turn ends, and a fork copies the ones of its parent, so an entry is counted by its id. An entry adds up the calls of its turn, while Grok asks the double from 200,000 tokens in one prompt: the prompt is estimated as the average of the turn. The prices are the ones of the public pages, a model without one there has none, and its tokens still show. Grok tells neither a fast reply nor what a compaction used, so the first is priced as a standard one and the second is missing.
+
+**Grok writes reports, not titles.** One print takes 15,000 tokens and 8 seconds and leaves a conversation, which Verdikt deletes with Grok's own command. That is fair for a report and not for a few words, so a print says whether it writes titles, and a session of Grok keeps the first line of its prompt.
+
+**An untrusted folder is told, never trusted.** `grok --single` skips the `AGENTS.md` of a project in a folder the user never trusted, and says nothing. Verdikt asks `grok inspect --json` before a step, writes one sentence above what the step prints when instructions are skipped, and leaves the choice to the user. A check that fails says nothing and stops nothing.
+
+**The plugin folder never moves.** A resumed conversation keeps the plugin folders it was created with, so the folder stays beside the database across starts and updates of the app, and is rewritten in place.
+
 ## Consequences
 
 - A folder Grok does not know is asked about in the terminal before anything runs, and the hooks start only once the user said yes.
 - Grok creates empty settings files in its own home the first time it runs in a sandbox.
 - Grok does not take a locked task folder in a session, no MCP server in a step, and goes on from no conversation there.
+- A limit in tokens cannot stop a Grok step, whose tokens are known only once it ended.
 - `PreToolUse` is one more process per tool, which Codex does without since its request names its tool.

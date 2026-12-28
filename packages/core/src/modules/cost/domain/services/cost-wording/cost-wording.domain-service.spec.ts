@@ -10,6 +10,9 @@ describe("CostWordingDomainService", () => {
     ["claude-haiku-4-5-20251001", "Haiku 4.5"],
     ["gpt-5.6", "GPT-5.6"],
     ["gpt-5.6-codex", "GPT-5.6 Codex"],
+    ["grok-4.7", "Grok 4.7"],
+    ["grok-4.5-latest", "Grok 4.5"],
+    ["composer-2.5", "Composer 2.5"],
     ["claude-preview-7", "Preview 7"],
     ["some-model", "some-model"],
   ])("reads the model %s as %s", (model, name) => {

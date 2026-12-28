@@ -83,6 +83,7 @@ export class CodexService implements OnApplicationBootstrap {
         closingMessage: (runId) => this.closingMessage(runId),
         discard: (runId) => this.discard(runId),
         confinesOf: (mode) => this.starts.confinesOf(mode),
+        noticeIn: () => Promise.resolve(null),
         runsCommand: true,
       },
       signIn: {

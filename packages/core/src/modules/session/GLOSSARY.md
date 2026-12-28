@@ -29,7 +29,7 @@ What a session is read by: the first non-empty line of its prompt, cut at 120 ch
 _Avoid_: name, label
 
 **Short title**:
-The few words a small model of the agent writes once from a session's prompt, unless that prompt is only a command, which title it and its task; for a flow's first step they title only the task, and a later step gets none.
+The few words the session's own agent writes once, when its print writes titles, from a session's prompt, unless that prompt is only a command, which title it and its task; for a flow's first step they title only the task, and a later step gets none.
 _Avoid_: summary, generated title
 
 **Session status**:

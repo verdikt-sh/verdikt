@@ -17,6 +17,8 @@ export const AGENT_LOG_MESSAGES: ReadonlySet<string> = new Set([
   "a question to Grok could not start",
   "a question to Grok got no answer",
   "a grok command could not run",
+  "the grok print could not start",
+  "the grok print ended without an answer",
   "the outputs of an unattended run could not be recorded",
   "claude --version failed",
   "the claude model probe could not start",

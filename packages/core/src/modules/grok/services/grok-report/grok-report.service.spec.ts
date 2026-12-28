@@ -44,7 +44,7 @@ describe("GrokReportService", () => {
     });
 
     expect(ask).toBeNull();
-    expect(facts.asksUser).toBe(false);
+    expect(facts).toMatchObject({ asksUser: false, waitsForUser: true });
   });
 
   it("gives the conversation, its file, and the file a tool wrote", () => {

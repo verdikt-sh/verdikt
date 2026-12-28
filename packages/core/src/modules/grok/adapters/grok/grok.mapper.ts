@@ -5,9 +5,18 @@ import type {
 import {
   answerIdSchema,
   initializeAnswerSchema,
+  inspectAnswerSchema,
+  printAnswerSchema,
 } from "@repo/core/modules/grok/adapters/grok/grok.schema";
 
 const PLUGIN_NAME = "verdikt";
+
+const PROJECT_SCOPE = "project";
+
+export interface GrokFolder {
+  trusted: boolean;
+  hasInstructions: boolean;
+}
 
 function parsed(text: string): unknown {
   try {
@@ -20,6 +29,23 @@ function parsed(text: string): unknown {
 export function answerIdIn(line: string): number | null {
   const read = answerIdSchema.safeParse(parsed(line));
   return read.success ? read.data.id : null;
+}
+
+export function printedTextIn(output: string): string | null {
+  const read = printAnswerSchema.safeParse(parsed(output));
+  return read.success && !read.data.is_error ? read.data.text : null;
+}
+
+export function folderIn(output: string): GrokFolder | null {
+  const read = inspectAnswerSchema.safeParse(parsed(output));
+  return read.success
+    ? {
+        trusted: read.data.projectTrusted,
+        hasInstructions: read.data.projectInstructions.some(
+          ({ scope }) => scope === PROJECT_SCOPE,
+        ),
+      }
+    : null;
 }
 
 export function listedModelsIn(line: string): GrokListedModel[] | null {

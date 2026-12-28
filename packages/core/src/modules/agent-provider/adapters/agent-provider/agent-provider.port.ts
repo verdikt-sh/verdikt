@@ -152,6 +152,7 @@ export interface AgentUnattendedRuns {
   closingMessage(runId: string): Promise<ClosingMessageReading>;
   discard(runId: string): Promise<void>;
   confinesOf(mode: AgentPermissionMode): AgentPermissionMode | null;
+  noticeIn(folder: string): Promise<string | null>;
   readonly runsCommand: boolean;
 }
 
@@ -175,7 +176,10 @@ export interface AgentCost {
   readonly prices: AgentPrices;
 }
 
-export type AgentPrint = (request: AgentPrintRequest) => Promise<string | null>;
+export interface AgentPrint {
+  answer(request: AgentPrintRequest): Promise<string | null>;
+  readonly writesTitles: boolean;
+}
 
 export interface AgentProviderPort {
   readonly description: AgentDescription;

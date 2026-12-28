@@ -19,6 +19,12 @@ import {
   readingsOf,
   replyTokens,
 } from "@repo/core/test-utils/cost-testing";
+import {
+  GROK_CONVERSATION,
+  grokConversationIn,
+  grokTokenSource,
+  writeGrokTurns,
+} from "@repo/core/test-utils/grok-usage-testing";
 import { afterEach, describe, expect, it } from "vitest";
 
 interface Bed {
@@ -60,6 +66,19 @@ const CODEX_REPLY: Partial<ReplyTokens> = {
   speed: "fast",
 };
 
+const GROK_REPLY: Partial<ReplyTokens> = {
+  model: "grok-4.7",
+  tokens: {
+    input: 10,
+    cacheRead: 400,
+    cacheWriteShort: 70,
+    cacheWriteLong: 0,
+    output: 90,
+  },
+  promptTokens: 480,
+  subagent: null,
+};
+
 async function claude(): Promise<Bed> {
   const root = await mkdtemp(join(tmpdir(), "verdikt-token-source-"));
   const file = join(root, "conversation.jsonl");
@@ -94,6 +113,21 @@ async function codex(): Promise<Bed> {
   };
 }
 
+async function grok(): Promise<Bed> {
+  const root = await mkdtemp(join(tmpdir(), "verdikt-token-source-"));
+  const written: ReplyTokens[] = [];
+  return {
+    source: grokTokenSource(root),
+    file: grokConversationIn(root, GROK_CONVERSATION),
+    reply: GROK_REPLY,
+    write: async (...replies) => {
+      written.push(...replies);
+      await writeGrokTurns(root, written);
+    },
+    close: () => rm(root, { recursive: true, force: true }),
+  };
+}
+
 function inMemory(): Promise<Bed> {
   const source = inMemoryTokenSource();
   const file = "/home/ada/conversation.jsonl";
@@ -112,6 +146,7 @@ function inMemory(): Promise<Bed> {
 describe.each([
   { name: "ClaudeTokenSourceAdapter", agent: "claude", create: claude },
   { name: "CodexTokenSourceAdapter", agent: "codex", create: codex },
+  { name: "GrokTokenSourceAdapter", agent: "grok", create: grok },
   {
     name: "InMemoryClaudeTokenSourceAdapter",
     agent: "claude",

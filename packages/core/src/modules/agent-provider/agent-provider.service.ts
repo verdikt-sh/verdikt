@@ -3,6 +3,7 @@ import {
   AGENT_PROVIDERS,
   type AgentCost,
   type AgentEvent,
+  type AgentPrint,
   type AgentProviderPort,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import type { AgentCapability } from "@repo/core/modules/agent-provider/domain/agent/agent-capability.types";
@@ -46,6 +47,10 @@ export interface MissingAgent {
   label: string;
   installCommand: string | null;
 }
+
+export type AgentPrinter = Pick<AgentProviderPort, "description"> & {
+  print: AgentPrint;
+};
 
 const CAPABILITIES: readonly AgentCapability[] = [
   "sessions",
@@ -163,12 +168,13 @@ export class AgentProviderService {
     ];
   }
 
-  public printerFor(id: string): AgentProviderPort | null {
-    const own = this.find(id);
-    return own !== null && own.print !== null ? own : this.printer();
-  }
-
-  public printer(): AgentProviderPort | null {
-    return this.providers.find(({ print }) => print !== null) ?? null;
+  public async printer(): Promise<AgentPrinter | null> {
+    for (const agent of this.providers) {
+      const { description, print } = agent;
+      if (print !== null && (await agent.find()) !== null) {
+        return { description, print };
+      }
+    }
+    return null;
   }
 }
