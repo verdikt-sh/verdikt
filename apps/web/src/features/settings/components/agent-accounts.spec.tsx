@@ -18,6 +18,7 @@ import {
   sessionAccount,
   WORK_ACCOUNT,
 } from "~/__tests__/agent-accounts";
+import { CLAUDE } from "~/__tests__/agents";
 import { CONNECTED_TO_NORTHWIND, NORTHWIND_ID } from "~/__tests__/server-state";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
@@ -88,7 +89,7 @@ function show(overview: AgentAccountOverview) {
   render(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <AgentAccounts />
+        <AgentAccounts agent={CLAUDE} />
         <ToasterMount />
       </TooltipProvider>
     </QueryClientProvider>,

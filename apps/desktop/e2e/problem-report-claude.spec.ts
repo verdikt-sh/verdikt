@@ -70,7 +70,7 @@ async function reviewed(page: Page): Promise<Locator> {
     .getByRole("button", { name: "Report a problem", exact: true })
     .click();
   await page.getByRole("textbox", { name: "What happened?" }).fill(WORDS);
-  await expect(page.getByText("an agent, from your text")).toBeVisible();
+  await expect(page.getByText("Claude, from your text")).toBeVisible();
   await page.getByRole("button", { name: "Review", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Review the issue" });
   await expect(dialog.getByRole("textbox", { name: "Title" })).toBeVisible();
@@ -97,7 +97,7 @@ async function writingStopped(page: Page, leave: () => Promise<void>) {
   await leave();
   await expect.poll(() => runs(pid)).toBe(false);
   expect(reportStarts()).toHaveLength(1);
-  await expect(page.getByText("An agent is writing…")).toHaveCount(0);
+  await expect(page.getByText("Claude is writing…")).toHaveCount(0);
 }
 
 test("Claude writes the issue from the words and finds its duplicates, and gh posts what the review showed", async () => {
@@ -167,7 +167,7 @@ test("the Claude that writes has no tool, no project and no MCP server", async (
 test("what the user edits while Claude writes stays theirs, and the duplicates can be removed", async () => {
   await withClaude("signed-in", { reportDelayMs: 5000 }, async (page, gh) => {
     const dialog = await reviewed(page);
-    await expect(dialog.getByText("An agent is writing…")).toBeVisible();
+    await expect(dialog.getByText("Claude is writing…")).toBeVisible();
     await expect(create(dialog)).toBeDisabled();
     await expectNoAccessibilityViolations(page, { electron: true });
     await dialog.getByRole("textbox", { name: "Title" }).fill("My title");
@@ -232,7 +232,7 @@ test("Send as is stops Claude, for this report only", async () => {
       await page
         .getByRole("button", { name: "Report a problem", exact: true })
         .click();
-      await expect(page.getByText("an agent, from your text")).toBeVisible();
+      await expect(page.getByText("Claude, from your text")).toBeVisible();
     },
   );
 });

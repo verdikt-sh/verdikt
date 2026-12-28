@@ -9,6 +9,7 @@ import { Button } from "~/components/ui/button";
 import { AgentMenus } from "~/features/new-task/components/agent-menus";
 import { PaneHeader } from "~/features/new-task/components/flow-pane-header";
 import { FlowVersion } from "~/features/new-task/components/flow-version";
+import { LaunchAccount } from "~/features/new-task/components/launch-account";
 import {
   type BackToList,
   FillHeader,
@@ -122,6 +123,7 @@ export function PromptForm({
 
   return (
     <>
+      <LaunchAccount agent={chosen.id} />
       <LaunchPane
         label="Your prompt"
         header={<FillHeader title="Your prompt" back={back} />}

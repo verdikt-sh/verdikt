@@ -4,7 +4,6 @@ import { type ReactNode, useState } from "react";
 
 import { useAnyAgentLaunchBlock } from "~/api/agent.queries";
 import { useCreateTask } from "~/api/task.mutations";
-import { AccountLabel } from "~/components/app-shell/account-label";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle } from "~/components/app-shell/page";
 import { FlowChoice } from "~/features/new-task/components/flow-choice";
@@ -26,7 +25,6 @@ import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { useDraftActions } from "~/features/new-task/stores/draft";
 import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
 import { useClose } from "~/hooks/use-close";
-import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useNewTaskLabelActions } from "~/hooks/use-new-task-labels";
 import { TASK_AGENT } from "~/lib/agents";
 import type { FlowView } from "~/lib/flow-view-storage";
@@ -54,14 +52,8 @@ const ignored = (): void => undefined;
 
 export function NewTaskContainer() {
   const agentLaunchBlock = useAnyAgentLaunchBlock();
-  const { current } = useShownSpace();
   return agentLaunchBlock === null ? (
-    <>
-      <HeaderPortal slot="actions">
-        <AccountLabel space={current} />
-      </HeaderPortal>
-      <NewTaskScreen />
-    </>
+    <NewTaskScreen />
   ) : (
     <>
       <HeaderPortal slot="title">

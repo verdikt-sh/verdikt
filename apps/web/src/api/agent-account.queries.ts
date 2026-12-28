@@ -1,3 +1,4 @@
+import type { Agent } from "@repo/sdk";
 import type {
   AgentAccountOverview,
   AgentAccountOverviewSnapshot,
@@ -9,8 +10,11 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useEffectEvent } from "react";
 
+import { useAgentCan, useInstalledAgents } from "~/api/agent.queries";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
+import { accountsOfAgent, hasSeveralAccounts } from "~/lib/agent-accounts";
 import { agentAccountsQuery } from "~/lib/agent-accounts-query";
+import { agentCan } from "~/lib/agents";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
 
@@ -73,4 +77,25 @@ export function useAgentAccounts(): {
     overview: data?.overview ?? null,
     failed: isError && data === undefined,
   };
+}
+
+export function useAccountsOfAgent(): (
+  agent: string,
+) => AgentAccountOverview | null {
+  const { overview } = useAgentAccounts();
+  const agentHas = useAgentCan();
+  return (agent) =>
+    overview === null || !agentHas(agent, "accounts")
+      ? null
+      : accountsOfAgent(overview, agent);
+}
+
+export function useAgentsWithAccounts(): readonly Agent[] {
+  const accountsOf = useAccountsOfAgent();
+  const { found, missing, unread } = useInstalledAgents();
+  return [
+    ...found,
+    ...unread,
+    ...missing.filter(({ id }) => hasSeveralAccounts(accountsOf(id))),
+  ].filter((agent) => agentCan(agent, "accounts"));
 }

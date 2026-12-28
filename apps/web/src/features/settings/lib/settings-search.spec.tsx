@@ -10,6 +10,7 @@ const SETTINGS = searchableSettings({
   organization: "Northwind",
   inOrganisation: true,
   severalAccounts: true,
+  absent: [],
 });
 
 function titles(query: string): string[] {
@@ -48,6 +49,7 @@ it("leaves out what only an organization can tell when there is none", () => {
     organization: "Connect…",
     inOrganisation: false,
     severalAccounts: false,
+    absent: [],
   }).map(({ title }) => title);
 
   expect(alone).toContain("Needs you");
@@ -64,6 +66,7 @@ it("finds the account of each space only when there are several accounts", () =>
       organization: "Northwind",
       inOrganisation: true,
       severalAccounts: false,
+      absent: [],
     }).map(({ title }) => title),
   ).not.toContain("Account of each space");
 });
@@ -78,6 +81,7 @@ function titlesOn(platform: string): string[] {
     organization: "Northwind",
     inOrganisation: true,
     severalAccounts: true,
+    absent: [],
   }).map(({ title }) => title);
 }
 
@@ -85,4 +89,20 @@ it("leaves out the shortcuts the platform does not have", () => {
   expect(titlesOn("linux")).toContain("Paste in the terminal");
   expect(titlesOn("darwin")).not.toContain("Paste in the terminal");
   expect(titlesOn("darwin")).toContain("Command menu");
+});
+
+it("leaves out a setting its page does not show", () => {
+  const scope = {
+    platform: "darwin",
+    organization: "Northwind",
+    inOrganisation: true,
+    severalAccounts: true,
+  };
+  const all = searchableSettings({ ...scope, absent: [] });
+  const writer = all.find(({ title }) => title === "Who writes the issue");
+
+  expect(writer).toBeDefined();
+  expect(
+    searchableSettings({ ...scope, absent: [writer?.id ?? ""] }),
+  ).not.toContain(writer);
 });

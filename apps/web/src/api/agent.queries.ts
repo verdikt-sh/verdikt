@@ -4,7 +4,7 @@ import type {
   AgentInstallation,
   FoundAgent,
 } from "@repo/sdk";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import {
@@ -14,7 +14,6 @@ import {
   agentsQuery,
 } from "~/lib/agent-queries";
 import {
-  ACCOUNT_AGENT,
   agentCan,
   agentIn,
   agentLabelOf,
@@ -23,6 +22,13 @@ import {
   TASK_AGENT,
 } from "~/lib/agents";
 import { MESSAGES, messageOf } from "~/lib/messages";
+import { reportWriterQuery } from "~/lib/report-writer-query";
+
+export type InstalledAgents = {
+  found: readonly Agent[];
+  missing: readonly Agent[];
+  unread: readonly Agent[];
+};
 
 export type AgentLookup =
   | { status: "checking" }
@@ -76,12 +82,13 @@ export function useAgent(id: string = TASK_AGENT): Agent | null {
   return agentIn(useAgents(), id);
 }
 
-export function useAgentLabel(agent: string): string {
-  return agentLabelOf(useAgents(), agent);
+export function useAgentOf(): (id: string) => Agent | null | undefined {
+  const agents = useAgents();
+  return (id) => (agents === undefined ? undefined : agentIn(agents, id));
 }
 
-export function useAccountAgentName(): string {
-  return useAgentNames()(ACCOUNT_AGENT);
+export function useAgentLabel(agent: string): string {
+  return agentLabelOf(useAgents(), agent);
 }
 
 export function useTaskAgentName(): string {
@@ -91,6 +98,7 @@ export function useTaskAgentName(): string {
 export function useAgentLookups({
   checkOnMount = false,
 }: AgentLookupsOptions = {}): readonly LookedUpAgent[] {
+  const queryClient = useQueryClient();
   const agents = useAgents() ?? NO_AGENTS;
   const queries = useQueries({
     queries: agents.map(({ id }) => ({
@@ -117,11 +125,25 @@ export function useAgentLookups({
               setRelaunched((ids) => [...ids, agent.id]);
               void query.refetch().finally(() => {
                 setRelaunched((ids) => ids.filter((id) => id !== agent.id));
+                void queryClient.invalidateQueries(reportWriterQuery());
               });
             },
           },
         ];
   });
+}
+
+export function useInstalledAgents(): InstalledAgents {
+  const agents = useAgents() ?? NO_AGENTS;
+  const installations = useQueries({
+    queries: agents.map(({ id }) => agentQuery(id)),
+    combine: (queries) => queries.map(({ data }) => data?.installation),
+  });
+  return {
+    found: agents.filter((_, index) => (installations[index] ?? null) !== null),
+    missing: agents.filter((_, index) => installations[index] === null),
+    unread: agents.filter((_, index) => installations[index] === undefined),
+  };
 }
 
 export function useAgentLaunchBlocks(): AgentLaunchBlocks {

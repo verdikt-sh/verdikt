@@ -16,6 +16,9 @@ import { useAccountSignInRun } from "~/api/account-sign-in.mutations";
 import { NEW_ACCOUNT, useAccountSignIns } from "~/hooks/use-account-sign-ins";
 import { agentAccountsQuery } from "~/lib/agent-accounts-query";
 
+const NEW = { key: NEW_ACCOUNT, agent: "claude" };
+const WORK = { key: "work", agent: "claude" };
+
 const LINK = {
   kind: "link",
   url: "https://claude.example.com/authorize?local",
@@ -91,7 +94,7 @@ it("waits at once, then opens the link a single time", async () => {
   const page = open();
 
   act(() => {
-    page.current.run.begin(NEW_ACCOUNT, { onLink });
+    page.current.run.begin(NEW, { onLink });
   });
   expect(page.current.signIns[NEW_ACCOUNT]).toEqual({
     accountId: null,
@@ -122,7 +125,7 @@ it("lists the account as soon as the browser signed it in", async () => {
   const page = open();
 
   act(() => {
-    page.current.run.begin(NEW_ACCOUNT, { onSignedIn });
+    page.current.run.begin(NEW, { onSignedIn });
   });
 
   await waitFor(() => {
@@ -147,7 +150,7 @@ it.each([
   const page = open();
 
   act(() => {
-    page.current.run.begin("work", {});
+    page.current.run.begin(WORK, {});
   });
 
   await waitFor(() => {
@@ -164,7 +167,7 @@ it("shows a sign-in the host refused to start as failed", async () => {
   const page = open();
 
   act(() => {
-    page.current.run.begin(NEW_ACCOUNT, {});
+    page.current.run.begin(NEW, {});
   });
 
   await waitFor(() => {
@@ -179,7 +182,7 @@ it("cancels at once, even before the host named the account", async () => {
   host.add.mockReturnValue(added.promise);
   const page = open();
   act(() => {
-    page.current.run.begin(NEW_ACCOUNT, {});
+    page.current.run.begin(NEW, {});
   });
 
   act(() => {
@@ -198,7 +201,7 @@ it("dismisses a failed sign-in without a call", async () => {
   tells([{ kind: "failed", reason: "exited", email: null }]);
   const page = open();
   act(() => {
-    page.current.run.begin("work", {});
+    page.current.run.begin(WORK, {});
   });
   await waitFor(() => {
     expect(page.current.signIns.work?.failure).toBeTruthy();
@@ -217,8 +220,8 @@ it("takes up a running sign-in once, without starting another", async () => {
   const page = open();
 
   act(() => {
-    page.current.run.resume("work", "work");
-    page.current.run.resume("work", "work");
+    page.current.run.resume(WORK, "work");
+    page.current.run.resume(WORK, "work");
   });
 
   await waitFor(() => {

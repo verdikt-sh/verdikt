@@ -426,7 +426,7 @@ test("Problem reports decides who writes a report, where it goes and what it car
     const actions = page.getByRole("switch", {
       name: "Attach your last actions",
     });
-    await expect(writer.getByRole("radio", { name: "An agent" })).toBeChecked();
+    await expect(writer.getByRole("radio", { name: "Claude" })).toBeChecked();
     await expect(posts).toBeChecked();
     await expect(actions).toBeChecked();
     await expect(
@@ -447,7 +447,7 @@ test("Problem reports decides who writes a report, where it goes and what it car
       .click();
 
     await expect(
-      page.getByRole("button", { name: "Let an agent write it" }),
+      page.getByRole("button", { name: "Let Claude write it" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "View", exact: true }).click();
     const attached = page.getByRole("region", { name: "Attached diagnostics" });

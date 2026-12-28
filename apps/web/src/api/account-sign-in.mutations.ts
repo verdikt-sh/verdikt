@@ -12,7 +12,6 @@ import {
   useAccountSignInActions,
 } from "~/hooks/use-account-sign-ins";
 import { agentAccountsQuery } from "~/lib/agent-accounts-query";
-import { ACCOUNT_AGENT } from "~/lib/agents";
 import { orpc } from "~/lib/host";
 
 type Heard = {
@@ -20,8 +19,9 @@ type Heard = {
   onSignedIn?: (accountId: string) => void;
 };
 
-type Run = {
-  key: string;
+export type SignInPlace = { key: string; agent: string };
+
+type Run = SignInPlace & {
   signal: AbortSignal;
   store: ReturnType<typeof useAccountSignInActions>;
   queryClient: QueryClient;
@@ -57,7 +57,7 @@ function takeOver(key: string): AbortSignal {
 }
 
 function showSignedIn(
-  queryClient: QueryClient,
+  { queryClient, agent }: Run,
   { accountId, email }: SignedIn,
 ): void {
   queryClient.setQueryData<AgentAccountOverviewSnapshot>(
@@ -70,7 +70,7 @@ function showSignedIn(
       const before = accounts.find(({ id }) => id === accountId);
       const signedIn = {
         id: accountId,
-        provider: ACCOUNT_AGENT,
+        provider: agent,
         own: false,
         plan: null,
         ...before,
@@ -93,7 +93,7 @@ function showSignedIn(
 }
 
 async function follow(accountId: string, run: Run): Promise<void> {
-  const { key, signal, store, queryClient, heard } = run;
+  const { key, signal, store, heard } = run;
   const changes = await orpc.agentAccount.watchSignIn.call(
     { accountId },
     { signal },
@@ -117,7 +117,7 @@ async function follow(accountId: string, run: Run): Promise<void> {
         break;
       }
       case "signed-in": {
-        showSignedIn(queryClient, change);
+        showSignedIn(run, change);
         store.drop(key);
         heard.onSignedIn?.(change.accountId);
         return;
@@ -167,7 +167,7 @@ async function start(run: Run, accountId: string | null): Promise<void> {
     await follow(accountId, run);
     return;
   }
-  const added = await orpc.agentAccount.add.call({ provider: ACCOUNT_AGENT });
+  const added = await orpc.agentAccount.add.call({ provider: run.agent });
   if (run.signal.aborted) {
     await callOff(added.accountId);
     return;
@@ -177,33 +177,36 @@ async function start(run: Run, accountId: string | null): Promise<void> {
 }
 
 export function useAccountSignInRun(): {
-  begin: (key: string, heard: Heard) => void;
-  resume: (key: string, accountId: string) => void;
+  begin: (place: SignInPlace, heard: Heard) => void;
+  resume: (place: SignInPlace, accountId: string) => void;
   cancel: (key: string) => void;
 } {
   const queryClient = useQueryClient();
   const store = useAccountSignInActions();
-  const runOf = (key: string, heard: Heard): Run => ({
+  const runOf = ({ key, agent }: SignInPlace, heard: Heard): Run => ({
     key,
+    agent,
     heard,
     store,
     queryClient,
     signal: takeOver(key),
   });
   return {
-    begin: (key, heard) => {
-      const run = runOf(key, heard);
+    begin: (place, heard) => {
+      const { key } = place;
+      const run = runOf(place, heard);
       const accountId = key === NEW_ACCOUNT ? null : key;
       store.put(key, { ...OPENING, accountId });
       void start(run, accountId).catch((error: unknown) => {
         failed(error, run);
       });
     },
-    resume: (key, accountId) => {
+    resume: (place, accountId) => {
+      const { key } = place;
       if (store.read(key) !== null) {
         return;
       }
-      const run = runOf(key, {});
+      const run = runOf(place, {});
       store.put(key, { ...OPENING, accountId });
       void follow(accountId, run).catch((error: unknown) => {
         failed(error, run);

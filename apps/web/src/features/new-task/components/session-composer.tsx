@@ -247,7 +247,7 @@ export function SessionComposer({
         </span>
       </HeaderPortal>
       <HeaderPortal slot="actions">
-        <AccountLabel space={space} />
+        <AccountLabel agent={chosen.id} space={space} />
       </HeaderPortal>
       <PromptStage
         header={

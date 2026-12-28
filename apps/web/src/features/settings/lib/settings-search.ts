@@ -24,6 +24,7 @@ export type SearchScope = {
   organization: string;
   inOrganisation: boolean;
   severalAccounts: boolean;
+  absent: readonly string[];
 };
 
 function pageId(section: Setting["section"]): string {
@@ -51,6 +52,7 @@ export function searchableSettings({
   organization,
   inOrganisation,
   severalAccounts,
+  absent,
 }: SearchScope): readonly Setting[] {
   return [
     ...Object.values(GENERAL_SETTINGS),
@@ -65,7 +67,7 @@ export function searchableSettings({
     ...Object.values(ADDITION_SETTINGS),
     ...Object.values(SCRIPT_SETTINGS),
     ...pages(organization),
-  ];
+  ].filter(({ id }) => !absent.includes(id));
 }
 
 export function settingsMatching(
