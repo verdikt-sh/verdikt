@@ -20,6 +20,7 @@ import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 import { VariantTable } from "~/components/variant-table";
+import type { CalledSkills } from "~/hooks/use-called-skills";
 import type { InputSuggestions } from "~/hooks/use-input-suggestions";
 import { useVariantRows } from "~/hooks/use-variant-rows";
 import { modelChoicesOf, olderModelChoicesOf } from "~/lib/choices";
@@ -58,6 +59,7 @@ type FlowInputRowProps = {
   suggested: InputSuggestions;
   feedsLabel?: boolean;
   skills: OfferedSkills;
+  called: CalledSkills;
   flowLevel: FlowSummary["level"];
   kept?: boolean;
   onEdited?: (() => void) | undefined;
@@ -272,7 +274,7 @@ function Control(props: ControlProps) {
     return (
       <PromptInput
         {...shared}
-        skills={props.skills}
+        called={props.called}
         placeholder={defaultOf(input) ?? undefined}
         onChange={onChange}
       />

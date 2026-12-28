@@ -20,4 +20,6 @@ status: accepted
 
 **A launch asks for the accounts of the agents its steps run.** The page of a flow and a run again tell which agents play their steps, sub-flows and merge steps included. New task names in its header, and asks for, the account of those agents only, so a flow played by an agent without accounts asks for none.
 
+**A skill typed in a field is one of the agent that reads it.** A prompt field of a flow lists the skills of the automation's agent, or else of Claude when it plays a step, or else of the first agent of the flow, with that agent's sign ([ADR-0330](0330-an-agent-gives-its-skills-and-the-sign-that-calls-them.md)). An input of `type: skill` keeps the list Verdikt reads itself, whatever the agent, because the run freezes that skill from those folders ([ADR-0276](0276-a-flow-may-ask-which-skill-to-run.md)).
+
 Set aside: an agent for a whole flow in its file, which would say the same as `agent:` on each step in a second place; one preference that would change who plays every flow, since the same flow would then play differently for two people; starting Claude when the chosen agent is missing.

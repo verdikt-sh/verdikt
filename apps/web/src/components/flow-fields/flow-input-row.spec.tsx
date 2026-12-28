@@ -7,6 +7,7 @@ import { AGENTS } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { FlowInputRow } from "~/components/flow-fields/flow-input-row";
 import { agentsQuery } from "~/lib/agent-queries";
+import type { SkillCalling } from "~/lib/skill-tokens";
 
 const NOTHING_SUGGESTED = {
   suggestions: [],
@@ -20,6 +21,8 @@ const NO_SKILLS = {
   failed: false,
   reread: () => {},
 };
+const SLASH = { sign: "/", folder: null };
+const NO_CALLS = { skills: [], reread: () => {}, calling: SLASH };
 
 function listInput(
   items: FlowInput["items"],
@@ -55,6 +58,7 @@ function rowed(input: FlowInput) {
       flowLevel="project"
       suggested={NOTHING_SUGGESTED}
       skills={NO_SKILLS}
+      called={NO_CALLS}
       note={null}
     />,
   );
@@ -190,6 +194,7 @@ it("wraps a long text on several lines, takes a pasted line break as a space, an
         flowLevel="project"
         suggested={NOTHING_SUGGESTED}
         skills={NO_SKILLS}
+        called={NO_CALLS}
         note={null}
       />
     </form>,
@@ -248,6 +253,7 @@ it("never sends the form from the buttons of a field, only changes the value", (
           flowLevel="project"
           suggested={NOTHING_SUGGESTED}
           skills={NO_SKILLS}
+          called={NO_CALLS}
           note={null}
         />
       ))}
@@ -270,7 +276,10 @@ const TYPED = { ...listInput(null), name: "request", items: null };
 
 const ADA = { value: "ada", label: "Ada" };
 
-function typeSlashIn(input: FlowInput): HTMLInputElement | HTMLTextAreaElement {
+function typeSlashIn(
+  input: FlowInput,
+  calling: SkillCalling = SLASH,
+): HTMLInputElement | HTMLTextAreaElement {
   const queryClient = new QueryClient();
   queryClient.setQueryData(agentsQuery().queryKey, { agents: AGENTS });
   render(
@@ -282,9 +291,11 @@ function typeSlashIn(input: FlowInput): HTMLInputElement | HTMLTextAreaElement {
         error={undefined}
         flowLevel="project"
         suggested={{ ...NOTHING_SUGGESTED, suggestions: [ADA] }}
-        skills={{
-          ...NO_SKILLS,
+        skills={NO_SKILLS}
+        called={{
+          ...NO_CALLS,
           skills: [{ name: "tdd", description: null, level: "project" }],
+          calling,
         }}
         note={null}
       />
@@ -308,6 +319,17 @@ it("lists the skills under a / in a prompt input", () => {
   );
   expect(field).toHaveAccessibleName(/^request/u);
   expect(field).toBeRequired();
+});
+
+it("offers the skills with the sign of the agent the field is given to", () => {
+  typeSlashIn(
+    { ...TYPED, types: ["prompt"] },
+    { sign: "$", folder: ".agents/skills" },
+  );
+
+  expect(screen.getByRole("listbox", { name: "Skills" })).toHaveTextContent(
+    "$tdd",
+  );
 });
 
 it("lists no skill in a text input", () => {

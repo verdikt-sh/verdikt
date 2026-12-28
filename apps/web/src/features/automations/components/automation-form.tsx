@@ -119,7 +119,7 @@ function NameField({
 }
 
 function InputFields({
-  form: { flow, repo, steps, values, skills, keptSecrets, changeValue },
+  form: { flow, repo, steps, values, skills, called, keptSecrets, changeValue },
   errors,
   idOf,
 }: {
@@ -135,7 +135,7 @@ function InputFields({
         id={idOf(LAUNCH_TEXT)}
         value={values[LAUNCH_TEXT] ?? ""}
         error={errors.inputs[LAUNCH_TEXT]}
-        skills={skills}
+        called={called}
         onChange={(text) => {
           changeValue(LAUNCH_TEXT, text);
         }}
@@ -157,6 +157,7 @@ function InputFields({
         values={values}
         errors={errors.inputs}
         skills={skills}
+        called={called}
         keptSecrets={keptSecrets}
         idOf={idOf}
         onChange={changeValue}

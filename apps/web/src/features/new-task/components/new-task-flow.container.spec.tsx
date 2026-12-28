@@ -26,11 +26,12 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
-import { agentModelsQuery } from "~/lib/agent-queries";
+import { agentModelsQuery, agentsQuery } from "~/lib/agent-queries";
 import { TASK_AGENT } from "~/lib/agents";
 import {
   flowGroupsQuery,
@@ -42,7 +43,7 @@ import {
   taskListQuery,
 } from "~/lib/host-queries";
 import { NO_FLOW, validateNewTaskSearch } from "~/lib/new-task-search";
-import { startAskAt } from "~/lib/start-ask";
+import { AT_DEFAULT, startAskAt } from "~/lib/start-ask";
 
 const host = vi.hoisted(() => ({
   create: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -273,12 +274,14 @@ function openNewTask({
   localDetail = detail,
   loading = false,
   skills = [],
+  codexSkills = [],
   startRef = null,
   before = () => undefined,
 }: {
   startRef?: string | null;
   before?: () => void;
   skills?: Skill[];
+  codexSkills?: Skill[];
   loading?: boolean;
   flows?: FlowSummary[];
   lastRepo?: string | null;
@@ -306,6 +309,11 @@ function openNewTask({
     skills,
     outranked: [],
   });
+  queryClient.setQueryData(agentsQuery().queryKey, { agents: AGENTS });
+  queryClient.setQueryData(
+    skillListQuery(PLATFORM.id, { ...AT_DEFAULT, agent: "codex" }).queryKey,
+    { skills: codexSkills, outranked: [] },
+  );
   queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, MODELS);
   if (!loading) {
     queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, { flows });
@@ -1985,4 +1993,22 @@ it("opens filled in like another start, asks for its secret again, and starts fr
       }),
     );
   });
+});
+
+it("lists the skills of the agent that plays the steps, with its sign", async () => {
+  openNewTask({
+    detail: { ...SHIP, agents: ["codex"] },
+    skills: [RETITLE],
+    codexSkills: [{ ...RETITLE, name: "deploy" }],
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+  });
+
+  await userEvent.type(
+    await screen.findByRole("textbox", { name: /^Goal/u }),
+    "/",
+  );
+
+  const list = screen.getByRole("listbox", { name: "Skills" });
+  expect(within(list).getAllByRole("option")).toHaveLength(1);
+  expect(list).toHaveTextContent("$deploy");
 });

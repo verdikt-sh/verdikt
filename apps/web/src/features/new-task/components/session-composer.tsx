@@ -32,8 +32,10 @@ import {
   useSessionDraft,
   useSessionDraftActions,
 } from "~/features/new-task/stores/session-drafts";
+import { useCalledSkills } from "~/hooks/use-called-skills";
 import { useClose } from "~/hooks/use-close";
 import { useConfirm } from "~/hooks/use-confirm";
+import { promptAgentOf } from "~/lib/agents";
 import { pathOfFile } from "~/lib/dropped-file";
 import { givenByName } from "~/lib/flow-in-task";
 import type { Space } from "~/lib/in-space";
@@ -100,6 +102,10 @@ export function SessionComposer({
   );
   const { choice, problem, flowNote } = chosen;
   const agents = version.flow?.agents ?? [chosen.id];
+  const called = useCalledSkills(repo?.id ?? null, {
+    start,
+    agent: promptAgentOf(agents),
+  });
   const canCreate =
     prompt.trim() !== "" &&
     !tooLong &&
@@ -304,6 +310,7 @@ export function SessionComposer({
           start={labelled}
           repo={repo}
           skills={skills}
+          called={called}
           onEdited={() => {
             setHeld(false);
           }}

@@ -3,6 +3,7 @@ import type { FlowInput, FlowSummary, Repo, SuggestAnswer } from "@repo/sdk";
 import type { OfferedSkills } from "~/api/skill.queries";
 import { FlowInputRow } from "~/components/flow-fields/flow-input-row";
 import { FieldGroup } from "~/components/ui/field";
+import type { CalledSkills } from "~/hooks/use-called-skills";
 import { type FedLabel, useFedLabel } from "~/hooks/use-fed-label";
 import { useInputSuggestions } from "~/hooks/use-input-suggestions";
 import type { FormValues } from "~/lib/flow-form";
@@ -41,6 +42,7 @@ function SuggestedInputRow({
   value,
   error,
   skills,
+  called,
   kept,
   onChange,
   onEdited,
@@ -52,6 +54,7 @@ function SuggestedInputRow({
   value: string;
   error: string | undefined;
   skills: OfferedSkills;
+  called: CalledSkills;
   kept: boolean;
   onChange: (value: string) => void;
   onEdited: () => void;
@@ -85,6 +88,7 @@ function SuggestedInputRow({
       }
       feedsLabel={fed !== null}
       skills={skills}
+      called={called}
       flowLevel={flow.level}
       kept={kept}
       onEdited={onEdited}
@@ -104,6 +108,7 @@ export function FlowFields({
   values,
   errors,
   skills,
+  called,
   keptSecrets = NOTHING_KEPT,
   idOf,
   onChange,
@@ -114,6 +119,7 @@ export function FlowFields({
   values: FormValues;
   errors: Readonly<Record<string, string | undefined>>;
   skills: OfferedSkills;
+  called: CalledSkills;
   keptSecrets?: readonly string[];
   idOf: (input: string) => string;
   onChange: (input: string, value: string) => void;
@@ -131,6 +137,7 @@ export function FlowFields({
           value={values[input.name] ?? ""}
           error={errors[input.name]}
           skills={skills}
+          called={called}
           kept={keptSecrets.includes(input.name)}
           onEdited={onEdited}
           onChange={(value) => {

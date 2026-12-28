@@ -248,7 +248,7 @@ A flow with no `inputs:` still needs the text its steps work on when one of them
 
 ### Skills in a field
 
-In a `prompt` input and in the text of the flow, typing `/` lists the skills to insert: those of the repo at the branch chosen under the form, then your own. The other types and a `secret: true` input have no such list. A skill named in a value is not frozen with the run: the session reads it as it is when the step runs.
+In a `prompt` input and in the text of the flow, typing `/` lists the skills to insert: those of the repo at the branch chosen under the form, then your own. They are the skills of the agent that plays the steps, called its way (`$name` for Codex): the agent of the automation when it has one, else Claude when it plays a step, else the first agent the flow names. An input of `type: skill` always lists the skills Verdikt can freeze, those of the repo and of Claude Code. The other types and a `secret: true` input have no such list. A skill named in a value is not frozen with the run: the session reads it as it is when the step runs.
 
 ### The title of the task
 

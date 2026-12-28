@@ -73,6 +73,7 @@ const host = vi.hoisted(() => ({
   flow: vi.fn<() => Promise<null>>(),
   found: vi.fn<(agent: string) => boolean>(),
   groups: vi.fn<() => Promise<FlowGroups>>(),
+  skills: vi.fn<(agent: string) => string[]>(),
   notice: vi.fn<(code: string, values?: object) => void>(),
   action: vi.fn<(code: string, options: { onAction: () => void }) => void>(),
 }));
@@ -117,6 +118,15 @@ vi.mock("~/lib/host", async () => {
       get: () => host.flow(),
       prepare: (input) => host.prepare(input),
       trust: () => host.trust(),
+    },
+    skill: {
+      list: ({ agent }) =>
+        Promise.resolve({
+          skills: host
+            .skills(agent)
+            .map((name) => ({ name, description: null, level: "project" })),
+          outranked: [],
+        }),
     },
     repo: {
       list: () => Promise.resolve({ repos: [REPO] }),
@@ -441,6 +451,7 @@ beforeEach(() => {
   host.server.mockResolvedValue({ connections: [], shown: null });
   host.changes.mockReturnValue(new Promise(() => undefined));
   host.groups.mockResolvedValue(GROUPS);
+  host.skills.mockReturnValue([]);
   host.flowAsks.mockResolvedValue({ step: null });
   host.prepare.mockResolvedValue(NOTHING_TO_ASK);
   host.trust.mockResolvedValue({ trusted: 1 });
@@ -615,6 +626,51 @@ it("keeps the agent it is given, with its choices, and leaves an untouched one o
   expect(host.prepare).toHaveBeenCalledWith(
     expect.objectContaining({ stepsAgent: "codex", model: "default" }),
   );
+});
+
+it("lists the skills of the agent it runs with, and calls the ones already written its way", async () => {
+  host.found.mockReturnValue(true);
+  host.skills.mockImplementation((agent) =>
+    agent === "codex" ? ["tdd", "deploy"] : ["tdd"],
+  );
+  host.groups.mockResolvedValue({
+    groups: GROUPS.groups.map((group) => ({
+      ...group,
+      flows: [
+        {
+          ...FLOW,
+          inputs: [
+            { ...PLAIN_INPUT, types: ["prompt"], options: [], strict: false },
+          ],
+        },
+      ],
+    })),
+  });
+  host.get.mockResolvedValue({
+    automation: detailOf(
+      {},
+      { inputs: { client: "use /tdd" }, secretInputs: [] },
+    ),
+  });
+  openAt(`/automations/${ID}/edit`);
+  const field = await screen.findByRole("textbox", { name: /^Client/u });
+  await waitFor(() => {
+    expect(host.skills).toHaveBeenCalledWith("claude");
+  });
+  const group = await screen.findByRole("group", { name: "Runs with" });
+
+  await userEvent.click(
+    await within(group).findByRole("button", { name: /^Agent: Claude/u }),
+  );
+  await userEvent.click(
+    await screen.findByRole("menuitemradio", { name: /^Codex/u }),
+  );
+  expect(field).toHaveValue("use $tdd");
+  await userEvent.type(field, " $dep");
+
+  expect(
+    await screen.findByRole("option", { name: /^\$deploy/u }),
+  ).toBeVisible();
 });
 
 it("says plainly that the agent of an automation is not on this device", async () => {
