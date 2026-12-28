@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
@@ -178,6 +178,63 @@ test("with Codex alone, First launch lets the user in, New task starts it withou
         VERDIKT_FIRST_LAUNCH: "ask",
       },
     },
+  );
+});
+
+test("with Codex alone, a flow that names no agent and asks for a model of Claude plays with Codex, and says so before the launch", async () => {
+  const root = repository();
+  writeSkill(root, ".claude/skills/tidy", "Tidies the code.");
+  mkdirSync(join(root, ".verdikt/flows"), { recursive: true });
+  writeFileSync(
+    join(root, ".verdikt/flows/clean.yaml"),
+    "description: Tidy up\nmodel: opus\nsteps:\n  - skill: tidy\n",
+  );
+  commitAll(root, "add the flow");
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, root);
+      await prompt(page).fill("/clean the login");
+      await expect(
+        page.getByText(
+          "This flow asks for opus, which Codex does not have. It runs with its default model instead.",
+        ),
+      ).toBeVisible();
+      await scanBothThemes(page);
+
+      await submitSession(page, "/clean the login");
+      await expect.poll(() => codexRuns().length).toBe(1);
+      expect(codexRuns()[0]?.args).not.toContain("opus");
+    },
+    { env: { PATH: [fakeCodex(), PATH_WITHOUT_AGENTS].join(":") } },
+  );
+});
+
+test("an agent installed while the app runs is found when its window comes back, and can then be the default one", async () => {
+  const bin = test.info().outputPath("bin");
+  mkdirSync(bin, { recursive: true });
+  const env = fakeClaude();
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await page.goto(`${APP_URL}settings/agents`);
+      const others = page.getByRole("region", { name: "Add an agent" });
+      await expect(others.getByText("Codex", { exact: true })).toBeVisible();
+      const choice = page.getByRole("radiogroup", { name: "Default agent" });
+      await expect(choice).toHaveCount(0);
+
+      symlinkSync(join(fakeCodex(), "codex"), join(bin, "codex"));
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+      await expect(choice.getByRole("radio", { name: "Claude" })).toBeChecked();
+      await choice.getByRole("radio", { name: "Codex" }).click();
+      await expect(choice.getByRole("radio", { name: "Codex" })).toBeChecked();
+      await scanBothThemes(page);
+    },
+    { env: { ...env, PATH: [bin, env.PATH ?? ""].join(":") } },
   );
 });
 
