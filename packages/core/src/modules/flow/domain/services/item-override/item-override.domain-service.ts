@@ -140,12 +140,11 @@ export class ItemOverrideDomainService {
   ): AgentName[] {
     const own = this.agents.agentOf(step.agent);
     const items = this.itemsKnownAtStart(step.foreach, inputs);
-    return items === null || items.length === 0
+    return items === null
       ? [own]
-      : items.map((item) => {
-          const named = this.textOf(item, "agent");
-          return named !== null && isAgentName(named) ? named : own;
-        });
+      : items
+          .map((item) => this.overrideOf(item).agent ?? own)
+          .filter(isAgentName);
   }
 
   private itemsKnownAtStart(

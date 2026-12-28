@@ -18,7 +18,7 @@ function permissionsOf({ defaults, agent }: FlowDefaultsProps): string {
   return kept === null || kept === "default"
     ? DEFAULT_PERMISSIONS
     : (permissionChoicesOf(agent).find(({ value }) => value === kept)?.label ??
-        DEFAULT_PERMISSIONS);
+        kept);
 }
 
 function summaryOf(shown: FlowDefaultsProps): string {

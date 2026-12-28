@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
+import { PROJECT_SKILLS_FOLDER } from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   RepoService,
   type StartRefAsk,
@@ -35,7 +36,6 @@ import {
   SkillChangeService,
 } from "@repo/core/modules/skill/services/skill-change/skill-change.service";
 import {
-  PROJECT_SKILLS,
   type ProjectSkillsInput,
   SKILL_FILE,
   SkillFilesService,
@@ -139,7 +139,7 @@ export class SkillService {
     workTree: string | null,
   ): Promise<string | null> {
     const roots: Record<ListedSkillLevel, string | null> = {
-      project: workTree === null ? null : join(workTree, PROJECT_SKILLS),
+      project: workTree === null ? null : join(workTree, PROJECT_SKILLS_FOLDER),
       personal: await this.files.personalFolder(),
     };
     const filesAt = async (root: string | null): Promise<SkillFile[]> =>

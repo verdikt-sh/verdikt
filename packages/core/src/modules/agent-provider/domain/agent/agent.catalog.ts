@@ -12,15 +12,13 @@ export const AGENT_DESCRIPTIONS: readonly AgentDescription[] = DESCRIBED;
 
 export const AGENT_NAMES: readonly AgentName[] = DESCRIBED.map(({ id }) => id);
 
-export const TASK_AGENT: AgentName = "claude";
+const TASK_DESCRIPTION = CLAUDE_AGENT;
+
+export const TASK_AGENT: AgentName = TASK_DESCRIPTION.id;
+
+export const PROJECT_SKILLS_FOLDER: string = TASK_DESCRIPTION.skillsFolder;
 
 export const AGENT_BEFORE_NAMES: AgentName = "claude";
-
-const SHARED_SKILLS_FOLDER = ".agents/skills";
-
-export const PROJECT_SKILLS_FOLDER: string =
-  AGENT_DESCRIPTIONS.find(({ id }) => id === TASK_AGENT)?.skillsFolder ??
-  SHARED_SKILLS_FOLDER;
 
 export const AGENT_DEFAULT_MODEL = "default";
 

@@ -137,7 +137,7 @@ steps:
 - it gives that agent an MCP server it cannot use yet, `Step 2 gives Codex the MCP server sentry, but Codex can't use MCP servers yet; only Claude does.`;
 - it says `session: reuse` or `fork` while that agent cannot go on from a conversation yet, or after a step that runs with another agent.
 
-Codex can do none of this yet: it takes no MCP server and goes on from no conversation. A step with another agent takes its own `model:`, or that agent's default model, never the flow's nor the New task bar's. Its agent's command is required like a command of `requires:`: the question at Start names it when it is missing.
+Codex can do none of this yet: it takes no MCP server and goes on from no conversation. A step with another agent takes its own `model:`, or that agent's default model, never the flow's nor the New task bar's. Its agent's command is required like a command of `requires:`: the question at Start names it when it is missing, with those of the items of a `foreach:` list that is known by then, and Claude's for a `merge:` step, whose conflicts it resolves.
 
 A variant names its own agent with an `agent` field on its item, beside `skill`, `model` and `effort`: the same skill can run with Claude and with Codex, and a `choose:` step picks between them. The variant then takes its item's `model`, or its agent's default model. An item's agent is read when the variant starts, not when the flow is: an unknown agent, one that cannot do what the step asks, or one whose command is missing fails that variant.
 
@@ -147,7 +147,7 @@ A variant names its own agent with an `agent` field on its item, beside `skill`,
     [{ "label": "claude" }, { "label": "codex", "agent": "codex" }]
 ```
 
-The task view shows the agent of each session step, and the sidebar names it after a step whose agent is not the task's, as `implement · Codex`.
+The task view shows the agent of each session step, and the sidebar names it after a step whose agent is not Claude, as `implement · Codex`.
 
 A Codex step runs `codex exec` once, in the step's terminal, with nobody to answer it: it reads the `SKILL.md` of its skill, as it was when the flow started, does the step, and ends with its reply and a value for each output the step declares. Once it exits, the outputs are recorded as if the step had posted them, and the reply ends the step as in a session: the step goes on when it carries the done marker, and waits otherwise. A Codex step that fails, or whose skill has no `SKILL.md`, waits; retry it to run it again, since it does not start twice.
 

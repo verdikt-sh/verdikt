@@ -15,7 +15,7 @@ What one agent gives the rest of Verdikt: its description, how to find it, and e
 _Avoid_: driver, integration, backend
 
 **Description**:
-What is known of an agent before anything runs: its id, its names, its icon, how it is installed, its permission modes and what a step of a flow may ask of it.
+What is known of an agent before anything runs: its id, its names, its icon, how it is installed, its permission modes, where its skills and settings are and what a step of a flow may ask of it.
 _Avoid_: manifest, metadata
 
 **Capability**:
@@ -43,7 +43,7 @@ What one hook call of an agent says once that agent has read it: the event, the 
 _Avoid_: hook payload, raw event
 
 **Agent event**:
-What happened in a session, in a word no agent owns and from a list that is closed: a prompt submitted, a tool started, a reply ended. The agent translates its own hook names into it; a hook with no such word is kept in the log and changes nothing.
+One thing that happened in a session, named by a word from a closed list no agent owns, such as a prompt submitted, a tool started or a reply ended.
 _Avoid_: hook event, hook name
 
 **Unattended run**:

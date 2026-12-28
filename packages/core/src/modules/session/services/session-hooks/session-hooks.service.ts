@@ -53,7 +53,7 @@ import {
 
 const TOKEN_BYTES = 32;
 
-const SUBAGENT_STOP = "subagent-ended";
+const SUBAGENT_ENDED = "subagent-ended";
 
 export interface SessionHooks {
   url: string;
@@ -258,7 +258,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         this.reports.forget(sessionId);
         this.lastReplies.forget(sessionId);
       }
-      if (event !== SUBAGENT_STOP) {
+      if (event !== SUBAGENT_ENDED) {
         this.finishes.heard(sessionId, { n: told.n, startsWork });
       }
     }

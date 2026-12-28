@@ -74,7 +74,7 @@ describe("MarkSessionUnreadCommandHandler", () => {
           toolInputDigest: null,
           agentId: null,
           asksUser: false,
-          notice: null,
+          waitsForUser: false,
           interrupted: false,
           writtenFile: null,
           lastAssistantMessage: null,

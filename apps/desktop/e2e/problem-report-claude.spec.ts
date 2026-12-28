@@ -191,7 +191,9 @@ test("what the user edits while Claude writes stays theirs, and the duplicates c
 test("the words go as they are when Claude fails", async () => {
   await withClaude("signed-in", { writing: null }, async (page, gh) => {
     const dialog = await reviewed(page);
-    await expect(dialog.getByText(/Claude couldn't write it/u)).toBeVisible();
+    await expect(
+      dialog.getByText(/The agent couldn't write it/u),
+    ).toBeVisible();
     await create(dialog).click();
 
     await expect(dialog).toHaveCount(0);

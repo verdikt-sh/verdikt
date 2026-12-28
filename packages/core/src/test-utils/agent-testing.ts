@@ -20,7 +20,10 @@ export const CLAUDE_CONVERSATION: AgentConversation = {
   usageIn: messageUsageOf,
 };
 
-export const NO_HOOK_FACTS: HookFacts = hookFactsOf({});
+export const NO_HOOK_FACTS: HookFacts = {
+  ...hookFactsOf({}),
+  asksUser: false,
+};
 
 export function conversationsOfAgent(
   app: INestApplicationContext,

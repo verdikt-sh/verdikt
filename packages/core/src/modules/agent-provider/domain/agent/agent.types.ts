@@ -61,8 +61,6 @@ export type AgentEvent =
   | "reply-failed"
   | "session-ended";
 
-export type AgentNotice = "asks" | "waits";
-
 export interface HookFacts {
   conversationId: string | null;
   conversationFile: string | null;
@@ -71,7 +69,7 @@ export interface HookFacts {
   toolInputDigest: string | null;
   agentId: string | null;
   asksUser: boolean;
-  notice: AgentNotice | null;
+  waitsForUser: boolean;
   interrupted: boolean;
   writtenFile: string | null;
   lastAssistantMessage: string | null;

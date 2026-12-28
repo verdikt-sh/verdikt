@@ -150,7 +150,7 @@ _Avoid_: active session, selected session, seen
 
 **Session event**:
 One thing that happened to a session's agent, as the host kept it: a hook report, a status report that ended a reply or asked for the user before the first hook (ADR-0258), or the end of its process.
-_Avoid_: log line, agent event, audit entry
+_Avoid_: log line, audit entry
 
 **Skill call**:
 A hook report that says a session called a skill: a slash command of a skill expanded in a prompt, or the agent's use of its Skill tool, which the session module publishes with its caller.

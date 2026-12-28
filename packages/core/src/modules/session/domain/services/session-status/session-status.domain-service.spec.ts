@@ -19,7 +19,7 @@ const NO_FACTS: HookFacts = {
   toolInputDigest: null,
   agentId: null,
   asksUser: false,
-  notice: null,
+  waitsForUser: false,
   interrupted: false,
   writtenFile: null,
   lastAssistantMessage: null,
@@ -444,7 +444,7 @@ describe("SessionStatusDomainService", () => {
       expect(
         statusAfter([
           report("prompt-submitted"),
-          report("notified", { notice: "asks" }),
+          report("notified", { asksUser: true }),
         ]),
       ).toBe("needs-input");
     });
@@ -453,7 +453,7 @@ describe("SessionStatusDomainService", () => {
       "a late permission notification leaves a session %s as it is",
       (status) => {
         expect(
-          statusAfter([report("notified", { notice: "asks" })], fresh(status)),
+          statusAfter([report("notified", { asksUser: true })], fresh(status)),
         ).toBe(status);
       },
     );
@@ -462,10 +462,10 @@ describe("SessionStatusDomainService", () => {
       expect(
         statusAfter([
           report("prompt-submitted"),
-          report("notified", { notice: "waits" }),
+          report("notified", { waitsForUser: true }),
         ]),
       ).toBe("unread");
-      expect(statusAfter([report("notified", { notice: "waits" })])).toBe(
+      expect(statusAfter([report("notified", { waitsForUser: true })])).toBe(
         "idle",
       );
     });
@@ -539,7 +539,7 @@ describe("SessionStatusDomainService", () => {
     it.each([
       ["tool-ended", {}],
       ["tool-failed", {}],
-      ["notified", { notice: "asks" }],
+      ["notified", { asksUser: true }],
       ["reply-ended", {}],
       ["reply-failed", {}],
       ["session-ended", {}],
@@ -834,7 +834,7 @@ describe("SessionStatusDomainService", () => {
           toolName: "Bash",
           toolInputDigest: "input-a",
         }),
-        report("notified", { notice: "asks" }),
+        report("notified", { asksUser: true }),
         report("tool-ended", { toolUseId: "a" }),
         report("reply-ended"),
       ].reduce((live, change) => {
@@ -858,7 +858,7 @@ describe("SessionStatusDomainService", () => {
         statusAfter([
           report("prompt-submitted"),
           report("tool-started", tool("a")),
-          report("notified", { notice: "waits" }),
+          report("notified", { waitsForUser: true }),
         ]),
       ).toBe("unread");
     });

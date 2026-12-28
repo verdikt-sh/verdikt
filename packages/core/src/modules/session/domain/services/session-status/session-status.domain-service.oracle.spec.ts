@@ -1,7 +1,4 @@
-import type {
-  AgentEvent,
-  AgentNotice,
-} from "@repo/core/modules/agent-provider/domain/agent/agent.types";
+import type { AgentEvent } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import { SessionStatusDomainService } from "@repo/core/modules/session/domain/services/session-status/session-status.domain-service";
 import type {
   HookFacts,
@@ -45,7 +42,7 @@ type Action =
       agentId: string | null;
       interrupted: boolean;
     }
-  | { kind: "notification"; notice: AgentNotice | null; viewed: boolean }
+  | { kind: "notification"; notice: "asks" | "waits" | null; viewed: boolean }
   | { kind: "agent-stops"; agentId: string | null }
   | { kind: "stop"; viewed: boolean }
   | { kind: "stop-failure" }
@@ -621,7 +618,7 @@ const NO_FACTS: HookFacts = {
   toolInputDigest: null,
   agentId: null,
   asksUser: false,
-  notice: null,
+  waitsForUser: false,
   interrupted: false,
   writtenFile: null,
   lastAssistantMessage: null,
@@ -659,7 +656,8 @@ const CHANGE: Handlers<Action, null, StatusChange> = {
     }),
   notification: (_, action) =>
     report("notified", {
-      notice: action.notice,
+      asksUser: action.notice === "asks",
+      waitsForUser: action.notice === "waits",
       viewed: action.viewed,
     }),
   "agent-stops": (_, action) =>

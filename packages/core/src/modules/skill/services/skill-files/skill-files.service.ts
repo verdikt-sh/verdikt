@@ -17,8 +17,6 @@ import type { SkillFile } from "@repo/core/modules/skill/domain/skill/skill.type
 export const SKILLS_FOLDER = "skills";
 export const SKILL_FILE = "SKILL.md";
 
-export const PROJECT_SKILLS = PROJECT_SKILLS_FOLDER;
-
 export interface ProjectSkillsInput {
   root: string;
   commit: string | null;
@@ -60,12 +58,12 @@ export class SkillFilesService {
         : await this.repos.baseFiles({
             root,
             commit,
-            folder: PROJECT_SKILLS,
+            folder: PROJECT_SKILLS_FOLDER,
             keep: isSkillFile,
             maxBytes: SKILL_FILE_MAX_BYTES,
           });
     return atBase === null
-      ? this.disk.files(join(root, PROJECT_SKILLS))
+      ? this.disk.files(join(root, PROJECT_SKILLS_FOLDER))
       : atBase.map(({ path, text }) => ({
           folder: path.slice(0, path.indexOf("/")),
           text,

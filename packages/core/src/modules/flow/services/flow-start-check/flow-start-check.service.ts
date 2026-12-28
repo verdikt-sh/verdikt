@@ -391,14 +391,14 @@ export class FlowStartCheckService {
 
   private agentsOf({ flow }: FlowLaunch): string[] {
     return [
-      ...this.agentsPlaying(flow.steps, flow.inputs),
+      ...this.agentsIn(flow.steps, flow.inputs),
       ...flow.steps.flatMap((step) =>
-        step.kind === "flow" ? this.agentsPlaying(step.flow.steps, []) : [],
+        step.kind === "flow" ? this.agentsIn(step.flow.steps, []) : [],
       ),
     ];
   }
 
-  private agentsPlaying(
+  private agentsIn(
     steps: readonly SnapshotStep[],
     inputs: readonly InputValue[],
   ): string[] {

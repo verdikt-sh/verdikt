@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
+import { PROJECT_SKILLS_FOLDER } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import {
@@ -31,7 +32,6 @@ import type {
   UnreadSkill,
 } from "@repo/core/modules/skill/domain/skill/skill-version.types";
 import {
-  PROJECT_SKILLS,
   SKILL_FILE,
   SKILLS_FOLDER,
   SkillFilesService,
@@ -193,7 +193,7 @@ export class SkillVersionService {
     const { root, commit } = shelf;
     if (commit === null) {
       return this.disk.folder({
-        path: join(root, PROJECT_SKILLS, folder),
+        path: join(root, PROJECT_SKILLS_FOLDER, folder),
         linksWithin: root,
       });
     }
@@ -201,7 +201,7 @@ export class SkillVersionService {
     const read = await this.repos.baseFiles({
       root,
       commit,
-      folder: PROJECT_SKILLS,
+      folder: PROJECT_SKILLS_FOLDER,
       keep: (path) => path.startsWith(inside),
       maxBytes: SKILL_FILE_MAX_BYTES,
     });

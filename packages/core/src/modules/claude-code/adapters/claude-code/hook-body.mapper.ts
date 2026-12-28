@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { isAbsolute } from "node:path";
 
 import type {
-  AgentNotice,
   HookFacts,
   SkillCallFacts,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
@@ -10,15 +9,7 @@ import { z } from "zod";
 
 const WRITING_TOOLS: readonly string[] = ["Write", "Edit", "MultiEdit"];
 
-const NOTICES: ReadonlyMap<string, AgentNotice> = new Map([
-  ["permission_prompt", "asks"],
-  ["elicitation_dialog", "asks"],
-  ["elicitation_url_dialog", "asks"],
-  ["agent_needs_input", "asks"],
-  ["idle_prompt", "waits"],
-]);
-
-const QUESTION_TOOL = "AskUserQuestion";
+const IDLE_NOTIFICATION = "idle_prompt";
 
 const SKILL_TOOL = "Skill";
 
@@ -71,15 +62,16 @@ const backgroundTasksSchema = z
   )
   .catch([]);
 
-const NO_FACTS: HookFacts = {
+export type BodyFacts = Omit<HookFacts, "asksUser">;
+
+const NO_FACTS: BodyFacts = {
   conversationId: null,
   conversationFile: null,
   toolUseId: null,
   toolName: null,
   toolInputDigest: null,
   agentId: null,
-  asksUser: false,
-  notice: null,
+  waitsForUser: false,
   interrupted: false,
   writtenFile: null,
   lastAssistantMessage: null,
@@ -92,7 +84,7 @@ const NO_FACTS: HookFacts = {
   workflowRunning: false,
 };
 
-export function hookFactsOf(body: unknown): HookFacts {
+export function hookFactsOf(body: unknown): BodyFacts {
   const read = hookBodySchema.safeParse(body);
   if (!read.success) {
     return NO_FACTS;
@@ -110,8 +102,7 @@ export function hookFactsOf(body: unknown): HookFacts {
             .update(JSON.stringify(data.tool_input))
             .digest("hex"),
     agentId: data.agent_id,
-    asksUser: data.tool_name === QUESTION_TOOL,
-    notice: noticeOf(data.notification_type),
+    waitsForUser: data.notification_type === IDLE_NOTIFICATION,
     interrupted: data.is_interrupt,
     writtenFile: writtenFileOf(data.tool_name, data.tool_input),
     lastAssistantMessage: data.last_assistant_message,
@@ -121,10 +112,6 @@ export function hookFactsOf(body: unknown): HookFacts {
     effortLevel: data.effort?.level ?? null,
     ...workflowFactsOf(data),
   };
-}
-
-function noticeOf(notification: string | null): AgentNotice | null {
-  return notification === null ? null : (NOTICES.get(notification) ?? null);
 }
 
 function workflowFactsOf(

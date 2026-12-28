@@ -230,10 +230,10 @@ export class SessionStatusDomainService {
   }
 
   private notified(live: LiveStatus, { facts, viewed }: Report): LiveStatus {
-    if (live.status !== "working" || facts.notice === null) {
+    if (live.status !== "working" || !(facts.asksUser || facts.waitsForUser)) {
       return live;
     }
-    return facts.notice === "asks"
+    return facts.asksUser
       ? this.asking(live, this.requestOf(facts, null))
       : this.replyEnded(live, viewed);
   }

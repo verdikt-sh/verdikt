@@ -16,7 +16,6 @@ import type {
 export type {
   AgentEvent,
   AgentHooks,
-  AgentNotice,
   AgentPermissionMode,
   AgentStart,
   AgentStop,
