@@ -223,6 +223,7 @@ describe("CreateTaskCommandHandler", () => {
         VERDIKT_HOOK_TOKEN: expect.any(String),
         VERDIKT_HOOK_URL: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/u),
       },
+      tellsStatus: true,
     });
   });
 
