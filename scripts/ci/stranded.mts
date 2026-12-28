@@ -5,6 +5,8 @@ import {
   isJsonObject,
   type JsonObject,
   objectField,
+  objectsField,
+  parseJsonArray,
   parseJsonObject,
   stringField,
 } from "../lib/json.mts";
@@ -62,28 +64,30 @@ function namesOf(jobs: readonly Job[]): string {
   return jobs.map(({ name }) => name).join(", ");
 }
 
+function isOfMain({ branch, event }: EndedRun): boolean {
+  return branch === MAIN && event !== PULL_REQUEST;
+}
+
 function closingOf(
   run: EndedRun,
   stranded: readonly Job[],
 ): { gate: number; job: string } | null {
-  if (run.branch !== MAIN || run.event === PULL_REQUEST) return null;
+  if (!isOfMain(run)) return null;
   const closing = MACOS_CLOSINGS[run.workflow];
   if (closing === undefined) return null;
   if (stranded.some(({ name }) => name !== closing.job)) return null;
-  const gate = run.jobs.find(
-    ({ name, conclusion }) => name === closing.gate && conclusion === PASSED,
-  );
-  return gate === undefined ? null : { gate: gate.id, job: closing.job };
+  const gate =
+    run.jobs.find(
+      ({ name, conclusion }) => name === closing.gate && conclusion === PASSED,
+    ) ?? null;
+  return gate === null ? null : { gate: gate.id, job: closing.job };
 }
 
 function decideWithoutFailure(run: EndedRun): Decision {
   const passed = run.jobs.some(
     ({ name, conclusion }) => name === CI_OK && conclusion === PASSED,
   );
-  return passed &&
-    run.workflow === CI &&
-    run.branch === MAIN &&
-    run.event !== PULL_REQUEST
+  return passed && run.workflow === CI && isOfMain(run)
     ? { action: "verified", why: `${CI_OK} passed` }
     : leave("no job failed");
 }
@@ -135,11 +139,6 @@ function get(path: string): JsonObject {
   return parseJsonObject(gh(["api", path]), path);
 }
 
-function listField(object: JsonObject, key: string): JsonObject[] {
-  const value = object[key];
-  return Array.isArray(value) ? value.filter(isJsonObject) : [];
-}
-
 function numberField(object: JsonObject, key: string): number {
   const value = object[key];
   if (typeof value !== "number") throw new Error(`${key} is not a number`);
@@ -154,9 +153,7 @@ function textField(object: JsonObject, key: string): string {
 
 function annotationsOf(repo: string, job: number): string[] {
   const path = `repos/${repo}/check-runs/${job}/annotations`;
-  const answer: unknown = JSON.parse(gh(["api", path]));
-  if (!Array.isArray(answer)) return [];
-  return answer
+  return parseJsonArray(gh(["api", path]), path)
     .filter(isJsonObject)
     .map((annotation) => stringField(annotation, "message") ?? "");
 }
@@ -168,14 +165,12 @@ function newestRun(
   const branch = encodeURIComponent(textField(event, "head_branch"));
   const workflow = numberField(event, "workflow_id");
   const isPullRequest = textField(event, "event") === PULL_REQUEST;
-  const { workflow_runs: runs } = get(
+  const answer = get(
     `repos/${repo}/actions/workflows/${workflow}/runs?per_page=30&branch=${branch}`,
   );
-  const newest = (Array.isArray(runs) ? runs : [])
-    .filter(isJsonObject)
-    .find(
-      (run) => (stringField(run, "event") === PULL_REQUEST) === isPullRequest,
-    );
+  const newest = objectsField(answer, "workflow_runs").find(
+    (run) => (stringField(run, "event") === PULL_REQUEST) === isPullRequest,
+  );
   const found = newest ?? event;
   return { id: numberField(found, "id"), sha: textField(found, "head_sha") };
 }
@@ -194,7 +189,7 @@ function readRun(repo: string, event: JsonObject): EndedRun {
     sha: textField(event, "head_sha"),
     attempt,
     newest: newestRun(repo, event),
-    jobs: listField(answer, "jobs").map((job) => {
+    jobs: objectsField(answer, "jobs").map((job) => {
       const jobId = numberField(job, "id");
       const conclusion = stringField(job, "conclusion") ?? "";
       return {
@@ -231,7 +226,7 @@ function markCommit(
 
 function isMarkedUnverified(repo: string, sha: string): boolean {
   const status = get(`repos/${repo}/commits/${sha}/status?per_page=100`);
-  return listField(status, "statuses").some(
+  return objectsField(status, "statuses").some(
     (mark) =>
       stringField(mark, "context") === MACOS_STATUS &&
       stringField(mark, "state") !== PASSED,
@@ -252,8 +247,6 @@ function apply(repo: string, run: EndedRun, decision: Decision): void {
     );
   }
   if (decision.action === "close") {
-    const gate = `repos/${repo}/actions/jobs/${decision.gate}/rerun`;
-    gh(["api", "--method", "POST", gate]);
     if (run.workflow === CI) {
       markCommit(
         { repo, run },
@@ -263,6 +256,8 @@ function apply(repo: string, run: EndedRun, decision: Decision): void {
         },
       );
     }
+    const gate = `repos/${repo}/actions/jobs/${decision.gate}/rerun`;
+    gh(["api", "--method", "POST", gate]);
   }
 }
 
@@ -276,7 +271,7 @@ if (process.argv[1] === import.meta.filename) {
   const decision = decide(run);
   const line = `${run.workflow} run ${run.id}, attempt ${run.attempt}: ${decision.action}, ${decision.why}`;
   console.log(`${NAME}: ${line}`);
-  const summary = process.env.GITHUB_STEP_SUMMARY;
-  if (summary !== undefined) appendFileSync(summary, `${line}\n`);
+  const summary = process.env.GITHUB_STEP_SUMMARY ?? null;
+  if (summary !== null) appendFileSync(summary, `${line}\n`);
   apply(repo, run, decision);
 }

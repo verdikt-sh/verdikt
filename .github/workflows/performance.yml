@@ -151,10 +151,13 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # When the macOS job fails before it measures, the figures of Linux are kept
+  # all the same, and the commit still counts as not measured. A cancelled one got
+  # no runner: its rerun writes the report.
   perf-report:
     name: performance report
     needs: [gate, server, perf, size]
-    if: ${{ !cancelled() && needs.perf.result == 'success' }}
+    if: ${{ !cancelled() && needs.gate.outputs.due == 'true' && needs.perf.result != 'cancelled' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -215,6 +218,7 @@ jobs:
   perf-record:
     name: record performance on main
     needs: [perf-report]
+    if: ${{ !cancelled() && needs.perf-report.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

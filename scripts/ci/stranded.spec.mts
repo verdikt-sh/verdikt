@@ -246,12 +246,12 @@ function played({ attempt, macos }: { attempt: number; macos: string }) {
   return calls.filter((call) => /POST|^run /u.test(call));
 }
 
-test("the first attempts rerun the failed jobs, and the last one runs the gate again and marks the commit", () => {
+test("the first attempts rerun the failed jobs, and the last one marks the commit, then runs the gate again", () => {
   assert.deepEqual(played({ attempt: 1, macos: "cancelled" }), [
     "run rerun 1 --failed --repo acme/app",
   ]);
 
-  const [gate, mark, ...others] = played({ attempt: 3, macos: "cancelled" });
+  const [mark, gate, ...others] = played({ attempt: 3, macos: "cancelled" });
 
   assert.deepEqual(others, []);
   assert.equal(

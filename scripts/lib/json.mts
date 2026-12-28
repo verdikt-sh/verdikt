@@ -30,6 +30,11 @@ export function stringField(object: JsonObject, key: string): string | null {
   return typeof value === "string" ? value : null;
 }
 
+export function objectsField(object: JsonObject, key: string): JsonObject[] {
+  const value = object[key];
+  return Array.isArray(value) ? value.filter(isJsonObject) : [];
+}
+
 export function stringsField(object: JsonObject, key: string): string[] {
   const value = object[key];
   return Array.isArray(value)

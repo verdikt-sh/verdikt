@@ -2,6 +2,7 @@ import {
   isJsonObject,
   type JsonObject,
   objectField,
+  objectsField,
   stringField,
 } from "../lib/json.mts";
 
@@ -36,6 +37,7 @@ export interface MissingFigure {
 }
 
 const SIZES_GROUP = "Sizes";
+export const DESKTOP_GROUP = "Desktop times";
 const BYTES = "bytes";
 const SIZE_NOISE = 0.01;
 const RUNNER_NOISE = 0.2;
@@ -91,7 +93,7 @@ export function recordedFigures(jsonLines: string, group: string): Figure[] {
     .flatMap((line) => figureOfLine(line, group) ?? []);
 }
 
-const GROUP_ORDER = [SIZES_GROUP, "Desktop times", "Server"];
+const GROUP_ORDER = [SIZES_GROUP, DESKTOP_GROUP, "Server"];
 
 function groupRank(group: string): number {
   const rank = GROUP_ORDER.indexOf(group);
@@ -166,10 +168,17 @@ function recordedRuns(dataJs: string, benchmark: string): JsonObject[] {
   return Array.isArray(runs) ? runs.filter(isJsonObject) : [];
 }
 
-export function recordedCommits(dataJs: string, benchmark: string): string[] {
-  return recordedRuns(dataJs, benchmark).flatMap(
-    (run) => stringField(objectField(run, "commit"), "id") ?? [],
-  );
+export function commitsWithFiguresOf(
+  group: string,
+  { dataJs, benchmark }: { dataJs: string; benchmark: string },
+): string[] {
+  return recordedRuns(dataJs, benchmark)
+    .filter((run) =>
+      objectsField(run, "benches").some(
+        (entry) => figureOfEntry(entry)?.group === group,
+      ),
+    )
+    .flatMap((run) => stringField(objectField(run, "commit"), "id") ?? []);
 }
 
 function runsIn(
