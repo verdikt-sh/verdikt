@@ -10,6 +10,9 @@ export const CODEX_AGENT = {
   permissionModes: [],
   newLineKeys: null,
   accounts: false,
+  environmentPrefix: "CODEX",
+  skillsFolder: null,
+  projectSettings: [],
   step: {
     runs: "unattended",
     capabilities: [],

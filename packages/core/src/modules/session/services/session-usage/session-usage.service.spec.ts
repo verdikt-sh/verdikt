@@ -1,4 +1,5 @@
 import type { EventBus } from "@nestjs/cqrs";
+import type { AgentEvent } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { InMemoryTranscriptAdapter } from "@repo/core/modules/session/adapters/transcript/in-memory-transcript.adapter";
 import { SessionTokensReachedEvent } from "@repo/core/modules/session/domain/session/session-tokens-reached.event";
@@ -51,7 +52,7 @@ describe("SessionUsageService", () => {
     );
   });
 
-  function heard(event = "PostToolUse"): Promise<void> {
+  function heard(event: AgentEvent = "tool-ended"): Promise<void> {
     return usage.heard(SESSION, {
       event,
       file: FILE,
@@ -71,7 +72,7 @@ describe("SessionUsageService", () => {
     expect(published).toEqual([]);
 
     transcript.append(FILE, assistant("msg_2", { input: 250, output: 250 }));
-    await heard("Stop");
+    await heard("reply-ended");
     transcript.append(FILE, assistant("msg_3", { input: 500, output: 500 }));
     await heard();
 
@@ -99,9 +100,9 @@ describe("SessionUsageService", () => {
     usage.limit(SESSION, 100);
     transcript.append(FILE, assistant("msg_1", { input: 100, output: 100 }));
 
-    await heard("UserPromptSubmit");
+    await heard("prompt-submitted");
     expect(published).toEqual([]);
-    await heard("Stop");
+    await heard("reply-ended");
 
     expect(published).toHaveLength(1);
   });

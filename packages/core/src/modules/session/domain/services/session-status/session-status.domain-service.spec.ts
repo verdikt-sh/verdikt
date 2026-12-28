@@ -1,3 +1,4 @@
+import type { AgentEvent } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import { SessionStatusDomainService } from "@repo/core/modules/session/domain/services/session-status/session-status.domain-service";
 import {
   type HookFacts,
@@ -17,7 +18,8 @@ const NO_FACTS: HookFacts = {
   toolName: null,
   toolInputDigest: null,
   agentId: null,
-  notificationType: null,
+  asksUser: false,
+  notice: null,
   interrupted: false,
   writtenFile: null,
   lastAssistantMessage: null,
@@ -29,6 +31,8 @@ const NO_FACTS: HookFacts = {
   workflowScriptPath: null,
   workflowRunning: false,
 };
+
+const QUESTION_TOOL = "AskUserQuestion";
 
 function fresh(status: SessionStatus = "idle"): LiveStatus {
   return {
@@ -46,7 +50,7 @@ function marked(status: SessionStatus = "idle"): LiveStatus {
 }
 
 function report(
-  event: string,
+  event: AgentEvent,
   { viewed = false, ...facts }: Partial<HookFacts> & { viewed?: boolean } = {},
 ): StatusChange {
   return { kind: "report", event, facts: { ...NO_FACTS, ...facts }, viewed };
@@ -57,6 +61,7 @@ function tool(id: string, name = "Bash") {
     toolUseId: id,
     toolName: name,
     toolInputDigest: `input-${id}`,
+    asksUser: name === QUESTION_TOOL,
     agentId: null,
   };
 }
@@ -80,7 +85,7 @@ describe("SessionStatusDomainService", () => {
     it.each(["idle", "unread", "failed", "needs-input"] as const)(
       "turns a session %s to working, and forgets its requests",
       (status) => {
-        const after = replay([report("UserPromptSubmit")], {
+        const after = replay([report("prompt-submitted")], {
           ...fresh(status),
           pending: [{ toolUseId: null, agentId: null }],
         });
@@ -96,7 +101,7 @@ describe("SessionStatusDomainService", () => {
       "turns a session %s to working",
       (status) => {
         expect(
-          statusAfter([report("PreToolUse", tool("a"))], fresh(status)),
+          statusAfter([report("tool-started", tool("a"))], fresh(status)),
         ).toBe("working");
       },
     );
@@ -104,32 +109,32 @@ describe("SessionStatusDomainService", () => {
     it("clears a request when the next tool starts", () => {
       expect(
         statusAfter([
-          report("PreToolUse", tool("a")),
-          report("PermissionRequest", {
+          report("tool-started", tool("a")),
+          report("permission-asked", {
             toolName: "Bash",
             toolInputDigest: "input-a",
           }),
-          report("PreToolUse", tool("b", "Read")),
+          report("tool-started", tool("b", "Read")),
         ]),
       ).toBe("working");
     });
 
     it("needs input when the tool asks the user a question, until that tool is done", () => {
       const asked = replay([
-        report("UserPromptSubmit"),
-        report("PreToolUse", tool("q", "AskUserQuestion")),
+        report("prompt-submitted"),
+        report("tool-started", tool("q", QUESTION_TOOL)),
       ]);
 
       expect(asked.status).toBe("needs-input");
       expect(asked.pending).toEqual([{ toolUseId: "q", agentId: null }]);
       expect(
-        statusAfter([report("PostToolUse", { toolUseId: "q" })], asked),
+        statusAfter([report("tool-ended", { toolUseId: "q" })], asked),
       ).toBe("working");
     });
 
     it("keeps at most 32 tools in mind", () => {
       const changes = Array.from({ length: 40 }, (_, index) =>
-        report("PreToolUse", tool(String(index))),
+        report("tool-started", tool(String(index))),
       );
 
       expect(replay(changes).tools).toHaveLength(32);
@@ -139,11 +144,11 @@ describe("SessionStatusDomainService", () => {
   describe("the requests of several agents", () => {
     it("keeps a question waiting while a subagent runs a tool", () => {
       const after = replay([
-        report("UserPromptSubmit"),
-        report("PreToolUse", tool("s1", "Task")),
-        report("PreToolUse", tool("q", "AskUserQuestion")),
-        report("PreToolUse", { ...tool("b", "Bash"), agentId: "sub" }),
-        report("PostToolUse", { toolUseId: "b", agentId: "sub" }),
+        report("prompt-submitted"),
+        report("tool-started", tool("s1", "Task")),
+        report("tool-started", tool("q", QUESTION_TOOL)),
+        report("tool-started", { ...tool("b", "Bash"), agentId: "sub" }),
+        report("tool-ended", { toolUseId: "b", agentId: "sub" }),
       ]);
 
       expect(after.status).toBe("needs-input");
@@ -152,14 +157,14 @@ describe("SessionStatusDomainService", () => {
 
     it("adds a question to a subagent's permission request instead of replacing it", () => {
       const after = replay([
-        report("UserPromptSubmit"),
-        report("PreToolUse", { ...tool("b", "Bash"), agentId: "sub" }),
-        report("PermissionRequest", {
+        report("prompt-submitted"),
+        report("tool-started", { ...tool("b", "Bash"), agentId: "sub" }),
+        report("permission-asked", {
           toolName: "Bash",
           toolInputDigest: "input-b",
           agentId: "sub",
         }),
-        report("PreToolUse", tool("q", "AskUserQuestion")),
+        report("tool-started", tool("q", QUESTION_TOOL)),
       ]);
 
       expect(after.status).toBe("needs-input");
@@ -171,24 +176,24 @@ describe("SessionStatusDomainService", () => {
 
     it("needs input until the last request is answered", () => {
       const asked = replay([
-        report("UserPromptSubmit"),
-        report("PreToolUse", { ...tool("b", "Bash"), agentId: "sub" }),
-        report("PermissionRequest", {
+        report("prompt-submitted"),
+        report("tool-started", { ...tool("b", "Bash"), agentId: "sub" }),
+        report("permission-asked", {
           toolName: "Bash",
           toolInputDigest: "input-b",
           agentId: "sub",
         }),
-        report("PreToolUse", tool("q", "AskUserQuestion")),
+        report("tool-started", tool("q", QUESTION_TOOL)),
       ]);
       const answered = replay(
-        [report("PostToolUse", { toolUseId: "q" })],
+        [report("tool-ended", { toolUseId: "q" })],
         asked,
       );
 
       expect(answered.status).toBe("needs-input");
       expect(
         statusAfter(
-          [report("PostToolUse", { toolUseId: "b", agentId: "sub" })],
+          [report("tool-ended", { toolUseId: "b", agentId: "sub" })],
           answered,
         ),
       ).toBe("working");
@@ -196,45 +201,45 @@ describe("SessionStatusDomainService", () => {
 
     it("clears only the requests of the agent whose next tool starts", () => {
       const after = replay([
-        report("UserPromptSubmit"),
-        report("Elicitation"),
-        report("PreToolUse", { ...tool("c", "Bash"), agentId: "other" }),
-        report("PermissionRequest", {
+        report("prompt-submitted"),
+        report("answer-asked"),
+        report("tool-started", { ...tool("c", "Bash"), agentId: "other" }),
+        report("permission-asked", {
           toolName: "Write",
           toolInputDigest: "x",
           agentId: "sub",
         }),
-        report("PreToolUse", { ...tool("d", "Read"), agentId: "sub" }),
+        report("tool-started", { ...tool("d", "Read"), agentId: "sub" }),
       ]);
 
       expect(after.status).toBe("needs-input");
       expect(after.pending).toEqual([{ toolUseId: null, agentId: null }]);
       expect(
-        statusAfter([report("PreToolUse", tool("e", "Read"))], after),
+        statusAfter([report("tool-started", tool("e", "Read"))], after),
       ).toBe("working");
     });
 
     it("keeps another agent's unpaired request when a subagent's tool ends", () => {
       expect(
         statusAfter([
-          report("UserPromptSubmit"),
-          report("PreToolUse", { ...tool("b", "Bash"), agentId: "sub" }),
-          report("Elicitation"),
-          report("PostToolUseFailure", { toolUseId: "b", agentId: "sub" }),
+          report("prompt-submitted"),
+          report("tool-started", { ...tool("b", "Bash"), agentId: "sub" }),
+          report("answer-asked"),
+          report("tool-failed", { toolUseId: "b", agentId: "sub" }),
         ]),
       ).toBe("needs-input");
     });
 
     it("works again once a subagent whose request was refused stops", () => {
       const after = replay([
-        report("UserPromptSubmit"),
-        report("PreToolUse", { ...tool("b", "Bash"), agentId: "sub" }),
-        report("PermissionRequest", {
+        report("prompt-submitted"),
+        report("tool-started", { ...tool("b", "Bash"), agentId: "sub" }),
+        report("permission-asked", {
           toolName: "Bash",
           toolInputDigest: "input-b",
           agentId: "sub",
         }),
-        report("SubagentStop", { agentId: "sub" }),
+        report("subagent-ended", { agentId: "sub" }),
       ]);
 
       expect(after.status).toBe("working");
@@ -243,10 +248,10 @@ describe("SessionStatusDomainService", () => {
 
     it("keeps the requests of the other agents when a subagent stops", () => {
       const after = replay([
-        report("UserPromptSubmit"),
-        report("PreToolUse", tool("q", "AskUserQuestion")),
-        report("PreToolUse", { ...tool("b", "Bash"), agentId: "sub" }),
-        report("SubagentStop", { agentId: "sub" }),
+        report("prompt-submitted"),
+        report("tool-started", tool("q", QUESTION_TOOL)),
+        report("tool-started", { ...tool("b", "Bash"), agentId: "sub" }),
+        report("subagent-ended", { agentId: "sub" }),
       ]);
 
       expect(after.status).toBe("needs-input");
@@ -256,9 +261,9 @@ describe("SessionStatusDomainService", () => {
     it("keeps the main agent's requests on a SubagentStop that names no agent", () => {
       expect(
         statusAfter([
-          report("UserPromptSubmit"),
-          report("PreToolUse", tool("q", "AskUserQuestion")),
-          report("SubagentStop"),
+          report("prompt-submitted"),
+          report("tool-started", tool("q", QUESTION_TOOL)),
+          report("subagent-ended"),
         ]),
       ).toBe("needs-input");
     });
@@ -268,7 +273,7 @@ describe("SessionStatusDomainService", () => {
       (status) => {
         expect(
           statusAfter(
-            [report("SubagentStop", { agentId: "sub" })],
+            [report("subagent-ended", { agentId: "sub" })],
             fresh(status),
           ),
         ).toBe(status);
@@ -277,12 +282,12 @@ describe("SessionStatusDomainService", () => {
 
     it("pairs a permission request with a tool of the same agent", () => {
       const after = replay([
-        report("PreToolUse", { ...tool("a", "Bash"), agentId: "sub" }),
-        report("PreToolUse", {
+        report("tool-started", { ...tool("a", "Bash"), agentId: "sub" }),
+        report("tool-started", {
           ...tool("m"),
           toolInputDigest: "input-a",
         }),
-        report("PermissionRequest", {
+        report("permission-asked", {
           toolName: "Bash",
           toolInputDigest: "input-a",
           agentId: "sub",
@@ -296,8 +301,8 @@ describe("SessionStatusDomainService", () => {
   describe("a permission request", () => {
     it("needs input, paired with the last tool of the same name and input", () => {
       const after = replay([
-        report("PreToolUse", tool("a")),
-        report("PermissionRequest", {
+        report("tool-started", tool("a")),
+        report("permission-asked", {
           toolName: "Bash",
           toolInputDigest: "input-a",
         }),
@@ -309,8 +314,8 @@ describe("SessionStatusDomainService", () => {
 
     it("needs input, unpaired, when no tool matches it", () => {
       const after = replay([
-        report("PreToolUse", tool("a")),
-        report("PermissionRequest", {
+        report("tool-started", tool("a")),
+        report("permission-asked", {
           toolName: "Write",
           toolInputDigest: "x",
         }),
@@ -323,14 +328,14 @@ describe("SessionStatusDomainService", () => {
     it("keeps needing input when another tool started in parallel ends first", () => {
       expect(
         statusAfter([
-          report("UserPromptSubmit"),
-          report("PreToolUse", tool("a", "Read")),
-          report("PreToolUse", tool("b")),
-          report("PermissionRequest", {
+          report("prompt-submitted"),
+          report("tool-started", tool("a", "Read")),
+          report("tool-started", tool("b")),
+          report("permission-asked", {
             toolName: "Bash",
             toolInputDigest: "input-b",
           }),
-          report("PostToolUse", { toolUseId: "a" }),
+          report("tool-ended", { toolUseId: "a" }),
         ]),
       ).toBe("needs-input");
     });
@@ -338,12 +343,12 @@ describe("SessionStatusDomainService", () => {
     it("works again once the paired tool is done", () => {
       expect(
         statusAfter([
-          report("PreToolUse", tool("b")),
-          report("PermissionRequest", {
+          report("tool-started", tool("b")),
+          report("permission-asked", {
             toolName: "Bash",
             toolInputDigest: "input-b",
           }),
-          report("PostToolUse", { toolUseId: "b" }),
+          report("tool-ended", { toolUseId: "b" }),
         ]),
       ).toBe("working");
     });
@@ -351,12 +356,12 @@ describe("SessionStatusDomainService", () => {
     it("works again once a tool failed, and an unpaired request goes with it", () => {
       expect(
         statusAfter([
-          report("PreToolUse", tool("b")),
-          report("PermissionRequest", {
+          report("tool-started", tool("b")),
+          report("permission-asked", {
             toolName: "Other",
             toolInputDigest: "z",
           }),
-          report("PostToolUseFailure", { toolUseId: "b" }),
+          report("tool-failed", { toolUseId: "b" }),
         ]),
       ).toBe("working");
     });
@@ -364,7 +369,7 @@ describe("SessionStatusDomainService", () => {
 
   it("needs input on an elicitation", () => {
     expect(
-      statusAfter([report("UserPromptSubmit"), report("Elicitation")]),
+      statusAfter([report("prompt-submitted"), report("answer-asked")]),
     ).toBe("needs-input");
   });
 
@@ -374,7 +379,7 @@ describe("SessionStatusDomainService", () => {
       (status) => {
         expect(
           statusAfter(
-            [report("PostToolUse", { toolUseId: "a" })],
+            [report("tool-ended", { toolUseId: "a" })],
             fresh(status),
           ),
         ).toBe(status);
@@ -384,20 +389,20 @@ describe("SessionStatusDomainService", () => {
     it("leaves working for idle when the user interrupted the tool", () => {
       expect(
         statusAfter([
-          report("PreToolUse", tool("a")),
-          report("PostToolUseFailure", { toolUseId: "a", interrupted: true }),
+          report("tool-started", tool("a")),
+          report("tool-failed", { toolUseId: "a", interrupted: true }),
         ]),
       ).toBe("idle");
     });
 
     it("leaves needs input for idle when the user interrupted the tool, and forgets its requests", () => {
       const after = replay([
-        report("PreToolUse", tool("a")),
-        report("PermissionRequest", {
+        report("tool-started", tool("a")),
+        report("permission-asked", {
           toolName: "Bash",
           toolInputDigest: "input-a",
         }),
-        report("PostToolUseFailure", { toolUseId: "a", interrupted: true }),
+        report("tool-failed", { toolUseId: "a", interrupted: true }),
       ]);
 
       expect(after.status).toBe("idle");
@@ -408,7 +413,7 @@ describe("SessionStatusDomainService", () => {
       "a late interruption leaves a session %s as it is",
       (status) => {
         const after = replay(
-          [report("PostToolUseFailure", { toolUseId: "a", interrupted: true })],
+          [report("tool-failed", { toolUseId: "a", interrupted: true })],
           { ...fresh(status), tools: [tool("a")] },
         );
 
@@ -435,16 +440,11 @@ describe("SessionStatusDomainService", () => {
   });
 
   describe("a notification", () => {
-    it.each([
-      "permission_prompt",
-      "elicitation_dialog",
-      "elicitation_url_dialog",
-      "agent_needs_input",
-    ])("%s needs input while working", (notificationType) => {
+    it("that asks needs input while working", () => {
       expect(
         statusAfter([
-          report("UserPromptSubmit"),
-          report("Notification", { notificationType }),
+          report("prompt-submitted"),
+          report("notified", { notice: "asks" }),
         ]),
       ).toBe("needs-input");
     });
@@ -453,56 +453,45 @@ describe("SessionStatusDomainService", () => {
       "a late permission notification leaves a session %s as it is",
       (status) => {
         expect(
-          statusAfter(
-            [report("Notification", { notificationType: "permission_prompt" })],
-            fresh(status),
-          ),
+          statusAfter([report("notified", { notice: "asks" })], fresh(status)),
         ).toBe(status);
       },
     );
 
-    it("idle_prompt ends a reply nobody saw as unread, and never needs input", () => {
+    it("that waits ends a reply nobody saw as unread, and never needs input", () => {
       expect(
         statusAfter([
-          report("UserPromptSubmit"),
-          report("Notification", { notificationType: "idle_prompt" }),
+          report("prompt-submitted"),
+          report("notified", { notice: "waits" }),
         ]),
       ).toBe("unread");
-      expect(
-        statusAfter([
-          report("Notification", { notificationType: "idle_prompt" }),
-        ]),
-      ).toBe("idle");
+      expect(statusAfter([report("notified", { notice: "waits" })])).toBe(
+        "idle",
+      );
     });
 
-    it.each(["auth_success", "agent_completed"])(
-      "%s changes nothing",
-      (notificationType) => {
-        expect(
-          statusAfter([
-            report("UserPromptSubmit"),
-            report("Notification", { notificationType }),
-          ]),
-        ).toBe("working");
-      },
-    );
+    it("that neither asks nor waits changes nothing", () => {
+      expect(
+        statusAfter([report("prompt-submitted"), report("notified")]),
+      ).toBe("working");
+    });
   });
 
   describe("the end of a reply", () => {
     it("is idle on the session the user looks at", () => {
       expect(
         statusAfter([
-          report("UserPromptSubmit"),
-          report("Stop", { viewed: true }),
+          report("prompt-submitted"),
+          report("reply-ended", { viewed: true }),
         ]),
       ).toBe("idle");
     });
 
     it("is unread on a session nobody looks at, and forgets its requests", () => {
       const after = replay([
-        report("UserPromptSubmit"),
-        report("Elicitation"),
-        report("Stop"),
+        report("prompt-submitted"),
+        report("answer-asked"),
+        report("reply-ended"),
       ]);
 
       expect(after.status).toBe("unread");
@@ -511,16 +500,16 @@ describe("SessionStatusDomainService", () => {
 
     it("fails on StopFailure", () => {
       expect(
-        statusAfter([report("UserPromptSubmit"), report("StopFailure")]),
+        statusAfter([report("prompt-submitted"), report("reply-failed")]),
       ).toBe("failed");
     });
   });
 
-  describe("SessionEnd", () => {
+  describe("session-ended", () => {
     it.each(["working", "needs-input"] as const)(
       "turns a session %s idle and is kept in mind",
       (status) => {
-        const after = replay([report("SessionEnd")], fresh(status));
+        const after = replay([report("session-ended")], fresh(status));
 
         expect(after.status).toBe("idle");
         expect(after.endAnnounced).toBe(true);
@@ -528,7 +517,7 @@ describe("SessionStatusDomainService", () => {
     );
 
     it("keeps an unread session unread", () => {
-      expect(statusAfter([report("SessionEnd")], fresh("unread"))).toBe(
+      expect(statusAfter([report("session-ended")], fresh("unread"))).toBe(
         "unread",
       );
     });
@@ -536,11 +525,11 @@ describe("SessionStatusDomainService", () => {
 
   describe("a report that starts work", () => {
     it.each([
-      ["UserPromptSubmit", {}],
-      ["PreToolUse", { toolName: "Bash" }],
-      ["PreToolUse", { toolName: "AskUserQuestion" }],
-      ["PermissionRequest", { toolName: "Bash" }],
-      ["Elicitation", {}],
+      ["prompt-submitted", {}],
+      ["tool-started", { toolName: "Bash" }],
+      ["tool-started", { asksUser: true }],
+      ["permission-asked", { toolName: "Bash" }],
+      ["answer-asked", {}],
     ] as const)("is %s, which leaves nothing at rest", (event, facts) => {
       expect(rule.startsWork({ event, facts: { ...NO_FACTS, ...facts } })).toBe(
         true,
@@ -548,13 +537,13 @@ describe("SessionStatusDomainService", () => {
     });
 
     it.each([
-      ["PostToolUse", {}],
-      ["PostToolUseFailure", {}],
-      ["Notification", { notificationType: "permission_prompt" }],
-      ["Stop", {}],
-      ["StopFailure", {}],
-      ["SessionEnd", {}],
-      ["SubagentStop", {}],
+      ["tool-ended", {}],
+      ["tool-failed", {}],
+      ["notified", { notice: "asks" }],
+      ["reply-ended", {}],
+      ["reply-failed", {}],
+      ["session-ended", {}],
+      ["subagent-ended", {}],
     ] as const)("is not %s", (event, facts) => {
       expect(rule.startsWork({ event, facts: { ...NO_FACTS, ...facts } })).toBe(
         false,
@@ -562,9 +551,9 @@ describe("SessionStatusDomainService", () => {
     });
   });
 
-  it("ignores an event it does not know", () => {
+  it("ignores an event that says nothing of the work", () => {
     expect(
-      statusAfter([report("UserPromptSubmit"), report("CwdChanged")]),
+      statusAfter([report("prompt-submitted"), report("model-switched")]),
     ).toBe("working");
   });
 
@@ -589,7 +578,7 @@ describe("SessionStatusDomainService", () => {
     });
   });
 
-  describe("a claude that has not started yet", () => {
+  describe("an agent that has not started yet", () => {
     it("needs input while it is blocked, and is idle once it went on", () => {
       expect(statusAfter([{ kind: "started" }, { kind: "blocked" }])).toBe(
         "needs-input",
@@ -619,7 +608,7 @@ describe("SessionStatusDomainService", () => {
       expect(
         statusAfter([
           { kind: "started" },
-          report("UserPromptSubmit"),
+          report("prompt-submitted"),
           { kind: "blocked" },
         ]),
       ).toBe("working");
@@ -664,8 +653,8 @@ describe("SessionStatusDomainService", () => {
     it("never fails a session that announced its end first", () => {
       expect(
         statusAfter([
-          report("UserPromptSubmit"),
-          report("SessionEnd"),
+          report("prompt-submitted"),
+          report("session-ended"),
           { kind: "exited", exit: CRASH, asked: false },
         ]),
       ).toBe("idle");
@@ -743,49 +732,49 @@ describe("SessionStatusDomainService", () => {
     it.each([
       {
         name: "a prompt",
-        change: report("UserPromptSubmit"),
+        change: report("prompt-submitted"),
         from: "idle",
         to: "working",
       },
       {
         name: "a tool that starts",
-        change: report("PreToolUse", tool("a")),
+        change: report("tool-started", tool("a")),
         from: "idle",
         to: "working",
       },
       {
         name: "a tool that ends",
-        change: report("PostToolUse", tool("a")),
+        change: report("tool-ended", tool("a")),
         from: "working",
         to: "working",
       },
       {
         name: "a request",
-        change: report("Elicitation"),
+        change: report("answer-asked"),
         from: "working",
         to: "needs-input",
       },
       {
         name: "a reply that ends unseen",
-        change: report("Stop"),
+        change: report("reply-ended"),
         from: "working",
         to: "unread",
       },
       {
         name: "a reply that ends on screen",
-        change: report("Stop", { viewed: true }),
+        change: report("reply-ended", { viewed: true }),
         from: "working",
         to: "idle",
       },
       {
         name: "a reply that fails",
-        change: report("StopFailure"),
+        change: report("reply-failed"),
         from: "working",
         to: "failed",
       },
       {
-        name: "SessionEnd",
-        change: report("SessionEnd"),
+        name: "session-ended",
+        change: report("session-ended"),
         from: "working",
         to: "idle",
       },
@@ -839,15 +828,15 @@ describe("SessionStatusDomainService", () => {
     it("a reply with a tool that asks permission, in order", () => {
       const statuses: SessionStatus[] = [];
       [
-        report("UserPromptSubmit"),
-        report("PreToolUse", tool("a")),
-        report("PermissionRequest", {
+        report("prompt-submitted"),
+        report("tool-started", tool("a")),
+        report("permission-asked", {
           toolName: "Bash",
           toolInputDigest: "input-a",
         }),
-        report("Notification", { notificationType: "permission_prompt" }),
-        report("PostToolUse", { toolUseId: "a" }),
-        report("Stop"),
+        report("notified", { notice: "asks" }),
+        report("tool-ended", { toolUseId: "a" }),
+        report("reply-ended"),
       ].reduce((live, change) => {
         const next = rule.next(live, change);
         statuses.push(next.status);
@@ -867,9 +856,9 @@ describe("SessionStatusDomainService", () => {
     it("a reply interrupted by the user, with no Stop, leaves working at idle_prompt", () => {
       expect(
         statusAfter([
-          report("UserPromptSubmit"),
-          report("PreToolUse", tool("a")),
-          report("Notification", { notificationType: "idle_prompt" }),
+          report("prompt-submitted"),
+          report("tool-started", tool("a")),
+          report("notified", { notice: "waits" }),
         ]),
       ).toBe("unread");
     });

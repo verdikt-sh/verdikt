@@ -22,6 +22,7 @@ import type {
   FlowLaunch,
   FlowLevel,
   FrozenScript,
+  InputValue,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { LaunchTools } from "@repo/core/modules/flow/domain/flow/launch-tools.types";
@@ -29,7 +30,7 @@ import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.
 import type { ShownFlowTrust } from "@repo/core/modules/flow/domain/flow/tool-trust.types";
 import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
 import { AskedScriptsDomainService } from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
-import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
+import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import {
   type StartFlowTrust,
   FlowToolTrustService,
@@ -134,7 +135,7 @@ export class FlowStartCheckService {
     private readonly asked: AskedScriptsDomainService,
     private readonly flowSecrets: FlowSecretService,
     private readonly mcp: McpServerService,
-    private readonly agents: StepAgentDomainService,
+    private readonly overrides: ItemOverrideDomainService,
     private readonly providers: AgentProviderService,
     private readonly startTools: StartToolsService,
     private readonly toolTrusts: FlowToolTrustService,
@@ -388,10 +389,27 @@ export class FlowStartCheckService {
     );
   }
 
-  private agentsOf(launch: FlowLaunch): string[] {
-    return this.playedOf(launch).flatMap((step) =>
-      runsInSession(step) ? [this.agents.agentOf(step.agent)] : [],
-    );
+  private agentsOf({ flow }: FlowLaunch): string[] {
+    return [
+      ...this.agentsPlaying(flow.steps, flow.inputs),
+      ...flow.steps.flatMap((step) =>
+        step.kind === "flow" ? this.agentsPlaying(step.flow.steps, []) : [],
+      ),
+    ];
+  }
+
+  private agentsPlaying(
+    steps: readonly SnapshotStep[],
+    inputs: readonly InputValue[],
+  ): string[] {
+    return steps.flatMap((step) => {
+      if (step.kind === "merge") {
+        return [TASK_AGENT];
+      }
+      return runsInSession(step)
+        ? this.overrides.agentsPlaying(step, inputs)
+        : [];
+    });
   }
 
   private askedOf(launch: FlowLaunch): FrozenScript[] {

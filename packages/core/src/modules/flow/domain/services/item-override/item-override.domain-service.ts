@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type {
+  InputValue,
   ItemValue,
   SnapshotSkillStep,
   SnapshotStep,
@@ -131,6 +132,35 @@ export class ItemOverrideDomainService {
     return budget.error === null
       ? null
       : `The item ${label} has a wrong budget: ${budget.error}.`;
+  }
+
+  public agentsPlaying(
+    step: Pick<SnapshotSkillStep, "agent" | "foreach">,
+    inputs: readonly InputValue[],
+  ): AgentName[] {
+    const own = this.agents.agentOf(step.agent);
+    const items = this.itemsKnownAtStart(step.foreach, inputs);
+    return items === null || items.length === 0
+      ? [own]
+      : items.map((item) => {
+          const named = this.textOf(item, "agent");
+          return named !== null && isAgentName(named) ? named : own;
+        });
+  }
+
+  private itemsKnownAtStart(
+    list: string | null,
+    inputs: readonly InputValue[],
+  ): ItemValue[] | null {
+    const names = new Set(inputs.map(({ name }) => name));
+    const known =
+      list !== null &&
+      this.references
+        .referencesOf(list)
+        .every(({ ref }) => ref?.kind === "input" && names.has(ref.name));
+    return known
+      ? this.references.listed(list, { inputs, outputs: {}, round: 1 })
+      : null;
   }
 
   private agentProblem(

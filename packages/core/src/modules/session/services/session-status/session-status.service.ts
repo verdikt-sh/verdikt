@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import type { AgentEvent } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionStatusDomainService } from "@repo/core/modules/session/domain/services/session-status/session-status.domain-service";
@@ -107,7 +108,7 @@ export class SessionStatusService {
 
   public report(
     queued: QueuedSession,
-    report: { event: string; facts: HookFacts },
+    report: { event: AgentEvent; facts: HookFacts },
   ): Promise<SessionStatus> {
     return this.apply(queued, {
       kind: "report",
@@ -116,7 +117,7 @@ export class SessionStatusService {
     });
   }
 
-  public startsWork(report: { event: string; facts: HookFacts }): boolean {
+  public startsWork(report: { event: AgentEvent; facts: HookFacts }): boolean {
     return this.rule.startsWork(report);
   }
 

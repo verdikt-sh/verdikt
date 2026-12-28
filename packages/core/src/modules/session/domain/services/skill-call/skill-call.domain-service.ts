@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import type { AgentEvent } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import type {
   SkillCall,
   SkillCallFacts,
@@ -15,7 +16,7 @@ export interface StepPrompt {
 }
 
 export interface SkillCallReport {
-  event: string;
+  event: AgentEvent;
   promptId: string | null;
   skillCall: SkillCallFacts | null;
   step: StepPrompt;
@@ -32,13 +33,13 @@ export class SkillCallDomainService {
     if (skillCall === null) {
       return null;
     }
-    if (event === "PreToolUse") {
+    if (event === "tool-started") {
       return skillCall.toolSkill === null || skillCall.toolSkill === ""
         ? null
         : { skill: skillOfCall(skillCall.toolSkill), caller: "agent" };
     }
     if (
-      event !== "UserPromptExpansion" ||
+      event !== "prompt-expanded" ||
       skillCall.expansionType !== SKILL_EXPANSION ||
       skillCall.commandSource === BUILT_IN_COMMAND ||
       skillCall.commandName === null ||
@@ -59,7 +60,7 @@ export class SkillCallDomainService {
   }: Omit<SkillCallReport, "skillCall">): StepPrompt {
     if (
       !step.pending ||
-      (event !== "UserPromptSubmit" && event !== "UserPromptExpansion")
+      (event !== "prompt-submitted" && event !== "prompt-expanded")
     ) {
       return step;
     }

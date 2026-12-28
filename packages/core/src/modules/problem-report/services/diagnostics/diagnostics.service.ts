@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
   type AgentProviderPort,
+  AGENT_DESCRIPTIONS,
   AgentProviderService,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
@@ -41,7 +42,11 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import type { HiddenValue } from "@repo/logging/scrub";
 
 const BYTES_PER_GB = 1024 ** 3;
-const AGENT_VARIABLE = /^(?:CLAUDE|CODEX|ORCA|VERDIKT)_/u;
+const AGENT_PREFIXES = [
+  ...AGENT_DESCRIPTIONS.map(({ environmentPrefix }) => environmentPrefix),
+  "ORCA",
+  "VERDIKT",
+].map((prefix) => `${prefix}_`);
 const NOT_AVAILABLE = "not available";
 
 export interface DiagnosticsRequest {
@@ -183,7 +188,9 @@ export class DiagnosticsService {
       sessionId === null
         ? Object.keys(this.shellEnvironment.agentEnvironment({}))
         : this.sessions.environmentNamesOf(sessionId);
-    const ofAgents = names.filter((name) => AGENT_VARIABLE.test(name));
+    const ofAgents = names.filter((name) =>
+      AGENT_PREFIXES.some((prefix) => name.startsWith(prefix)),
+    );
     const ofProject =
       sessionId === null ? [] : await this.projectEnvironmentOf(sessionId);
     return [...new Set([...ofAgents, ...ofProject])]

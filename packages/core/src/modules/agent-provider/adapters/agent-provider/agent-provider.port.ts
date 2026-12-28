@@ -2,6 +2,7 @@ import type {
   AgentAsk,
   AgentDescription,
   AgentEffort,
+  AgentEvent,
   AgentStart,
   AgentStop,
   AgentUnattendedRun,
@@ -13,7 +14,9 @@ import type {
 } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 
 export type {
+  AgentEvent,
   AgentHooks,
+  AgentNotice,
   AgentPermissionMode,
   AgentStart,
   AgentStop,
@@ -96,7 +99,7 @@ export interface ReadyAgent {
 }
 
 export interface AgentReport {
-  event: string;
+  event: AgentEvent | null;
   facts: HookFacts;
   ask: AgentAsk | null;
   stop: AgentStop;

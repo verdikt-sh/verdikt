@@ -1,4 +1,5 @@
 import type { Skill } from "@repo/sdk";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
   createEvent,
@@ -9,7 +10,9 @@ import {
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import { PromptField } from "~/components/flow-fields/prompt-field";
+import { agentsQuery } from "~/lib/agent-queries";
 import type { MenuFlow } from "~/lib/skill-tokens";
 
 const SKILLS: Skill[] = [
@@ -66,13 +69,17 @@ function open(
 ) {
   const onListOpen = vi.fn<() => void>();
   const onNoPath = vi.fn<() => void>();
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(agentsQuery().queryKey, { agents: AGENTS });
   render(
-    <Field
-      skills={skills}
-      flows={flows}
-      onListOpen={onListOpen}
-      onNoPath={onNoPath}
-    />,
+    <QueryClientProvider client={queryClient}>
+      <Field
+        skills={skills}
+        flows={flows}
+        onListOpen={onListOpen}
+        onNoPath={onNoPath}
+      />
+    </QueryClientProvider>,
   );
   const prompt = screen.getByRole<HTMLTextAreaElement>("textbox", {
     name: "Prompt",

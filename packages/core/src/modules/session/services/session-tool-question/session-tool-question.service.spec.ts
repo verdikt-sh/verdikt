@@ -1,3 +1,4 @@
+import type { AgentEvent } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import type {
   HookFacts,
@@ -55,7 +56,7 @@ describe("SessionToolQuestionService", () => {
     await bed.module.close();
   });
 
-  function report(event: string, facts: Partial<HookFacts> = {}) {
+  function report(event: AgentEvent, facts: Partial<HookFacts> = {}) {
     const status = bed.module.get(SessionStatusService);
     return bed.module.get(SessionWriteService).run(SESSION, (queued) =>
       status.report(queued, {
@@ -98,19 +99,19 @@ describe("SessionToolQuestionService", () => {
   }
 
   it("shows that the session needs input whatever its hooks report, then its real status", async () => {
-    await report("UserPromptSubmit");
+    await report("prompt-submitted");
     await opened("one");
     expect(await shown()).toBe("needs-input");
 
-    await report("PreToolUse", { toolUseId: "a", toolName: "Bash" });
-    await report("PostToolUse", { toolUseId: "a" });
-    await report("UserPromptSubmit");
+    await report("tool-started", { toolUseId: "a", toolName: "Bash" });
+    await report("tool-ended", { toolUseId: "a" });
+    await report("prompt-submitted");
     expect([await shown(), await streamed()]).toEqual([
       "needs-input",
       "needs-input",
     ]);
 
-    await report("Stop");
+    await report("reply-ended");
     expect(await streamed()).toBe("needs-input");
 
     await closed("one");

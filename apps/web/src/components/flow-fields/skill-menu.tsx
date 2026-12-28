@@ -1,5 +1,6 @@
 import { Fragment, type RefObject } from "react";
 
+import { useAgent } from "~/api/agent.queries";
 import { FlowVersionBadge } from "~/components/flow-version-badge";
 import {
   FieldList,
@@ -40,11 +41,11 @@ const INSERT_HINT = (
 
 const SECTIONS: Record<
   MenuSection["of"],
-  { title: string; source: string | null }
+  { title: string; under: string | null }
 > = {
-  flow: { title: "Flows", source: null },
-  project: { title: SKILL_LEVEL_TITLES.project, source: ".claude/skills/" },
-  personal: { title: SKILL_LEVEL_TITLES.personal, source: "~/.claude/skills/" },
+  flow: { title: "Flows", under: null },
+  project: { title: SKILL_LEVEL_TITLES.project, under: "" },
+  personal: { title: SKILL_LEVEL_TITLES.personal, under: "~/" },
 };
 
 type SkillMenuProps = {
@@ -72,6 +73,11 @@ export function SkillMenu({
   optionProps,
   onClose,
 }: SkillMenuProps) {
+  const folder = useAgent()?.skillsFolder ?? null;
+  const sourceOf = (of: MenuSection["of"]): string | null => {
+    const { under } = SECTIONS[of];
+    return under === null || folder === null ? null : `${under}${folder}/`;
+  };
   const sections = menuSectionsOf(rows);
   return (
     <FieldList
@@ -85,7 +91,8 @@ export function SkillMenu({
       {sections.map((section, order) => (
         <FieldListGroup
           key={section.of}
-          {...SECTIONS[section.of]}
+          title={SECTIONS[section.of].title}
+          source={sourceOf(section.of)}
           hint={order === 0 ? INSERT_HINT : null}
         >
           {section.rows.map(({ row, index }) => {

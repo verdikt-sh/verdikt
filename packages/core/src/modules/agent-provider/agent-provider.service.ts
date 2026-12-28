@@ -9,7 +9,13 @@ import {
   AgentWithoutSessionsException,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 
+export {
+  AGENT_DESCRIPTIONS,
+  PROJECT_SKILLS_FOLDER,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
+
 export type {
+  AgentEvent,
   AgentConversation,
   AgentInstallation,
   AgentLaunch,
@@ -20,6 +26,7 @@ export type {
   AgentSessions,
   AgentStatus,
   AgentUnattendedRuns,
+  HookFacts,
   ReadyAgent,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 

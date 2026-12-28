@@ -1,9 +1,12 @@
 import type { FlowInput } from "@repo/sdk";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { FlowInputRow } from "~/components/flow-fields/flow-input-row";
+import { agentsQuery } from "~/lib/agent-queries";
 
 const NOTHING_SUGGESTED = {
   suggestions: [],
@@ -268,20 +271,24 @@ const TYPED = { ...listInput(null), name: "request", items: null };
 const ADA = { value: "ada", label: "Ada" };
 
 function typeSlashIn(input: FlowInput): HTMLInputElement | HTMLTextAreaElement {
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(agentsQuery().queryKey, { agents: AGENTS });
   render(
-    <FlowInputRow
-      input={input}
-      value="/"
-      onChange={() => {}}
-      error={undefined}
-      flowLevel="project"
-      suggested={{ ...NOTHING_SUGGESTED, suggestions: [ADA] }}
-      skills={{
-        ...NO_SKILLS,
-        skills: [{ name: "tdd", description: null, level: "project" }],
-      }}
-      note={null}
-    />,
+    <QueryClientProvider client={queryClient}>
+      <FlowInputRow
+        input={input}
+        value="/"
+        onChange={() => {}}
+        error={undefined}
+        flowLevel="project"
+        suggested={{ ...NOTHING_SUGGESTED, suggestions: [ADA] }}
+        skills={{
+          ...NO_SKILLS,
+          skills: [{ name: "tdd", description: null, level: "project" }],
+        }}
+        note={null}
+      />
+    </QueryClientProvider>,
   );
   const field = screen.getByLabelText<HTMLInputElement>(/^request/u);
   act(() => {

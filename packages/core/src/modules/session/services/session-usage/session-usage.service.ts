@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
+import type { AgentEvent } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import type { AgentConversation } from "@repo/core/modules/agent-provider/agent-provider.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -11,12 +12,15 @@ import {
 } from "@repo/core/modules/session/adapters/transcript/transcript.port";
 import { SessionTokensReachedEvent } from "@repo/core/modules/session/domain/session/session-tokens-reached.event";
 
-const COUNTED_EVENTS: ReadonlySet<string> = new Set(["PostToolUse", "Stop"]);
+const COUNTED_EVENTS: ReadonlySet<AgentEvent> = new Set([
+  "tool-ended",
+  "reply-ended",
+]);
 
 const LINES_PER_READ = 1000;
 
 export interface UsageHeard {
-  event: string;
+  event: AgentEvent;
   file: string | null;
   taskId: string;
   conversation: AgentConversation;

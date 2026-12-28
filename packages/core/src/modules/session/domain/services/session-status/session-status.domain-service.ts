@@ -11,17 +11,6 @@ import {
 
 const TOOLS_KEPT = 32;
 
-const QUESTION_TOOL = "AskUserQuestion";
-
-const ASKING_NOTIFICATIONS: ReadonlySet<string> = new Set([
-  "permission_prompt",
-  "elicitation_dialog",
-  "elicitation_url_dialog",
-  "agent_needs_input",
-]);
-
-const IDLE_NOTIFICATION = "idle_prompt";
-
 const NOTHING_UNDER_WAY: LiveStatus = {
   status: "idle",
   markedUnread: false,
@@ -117,38 +106,40 @@ export class SessionStatusDomainService {
     { event, facts, viewed }: Report,
   ): LiveStatus {
     switch (event) {
-      case "UserPromptSubmit":
+      case "prompt-submitted":
         return { ...live, status: "working", pending: [], endAnnounced: false };
-      case "PreToolUse":
+      case "tool-started":
         return this.toolStarted(live, facts);
-      case "PermissionRequest":
+      case "permission-asked":
         return this.asking(
           live,
           this.requestOf(facts, this.pairedTool(live, facts)),
         );
-      case "Elicitation":
+      case "answer-asked":
         return this.asking(live, this.requestOf(facts, null));
-      case "PostToolUse":
-      case "PostToolUseFailure":
+      case "tool-ended":
+      case "tool-failed":
         return this.toolEnded(live, facts);
-      case "Notification":
+      case "notified":
         return this.notified(live, { event, facts, viewed, kind: "report" });
-      case "SubagentStop":
+      case "subagent-ended":
         return this.agentStopped(live, facts);
-      case "Stop":
+      case "reply-ended":
         return this.replyEnded(live, viewed);
-      case "StopFailure":
+      case "reply-failed":
         return { ...live, status: "failed", pending: [] };
-      case "SessionEnd":
+      case "session-ended":
         return {
           ...live,
           status: isBusy(live.status) ? "idle" : live.status,
           pending: [],
           endAnnounced: true,
         };
-      default:
-        return live;
+      case "prompt-expanded":
+      case "model-switched":
+        break;
     }
+    return live;
   }
 
   private toolStarted(live: LiveStatus, facts: HookFacts): LiveStatus {
@@ -162,10 +153,9 @@ export class SessionStatusDomainService {
       },
     ].slice(-TOOLS_KEPT);
     const othersPending = this.othersPending(live, facts);
-    const pending =
-      facts.toolName === QUESTION_TOOL
-        ? [...othersPending, this.requestOf(facts, facts.toolUseId)]
-        : othersPending;
+    const pending = facts.asksUser
+      ? [...othersPending, this.requestOf(facts, facts.toolUseId)]
+      : othersPending;
     return {
       ...live,
       status: pending.length > 0 ? "needs-input" : "working",
@@ -240,16 +230,12 @@ export class SessionStatusDomainService {
   }
 
   private notified(live: LiveStatus, { facts, viewed }: Report): LiveStatus {
-    if (live.status !== "working" || facts.notificationType === null) {
+    if (live.status !== "working" || facts.notice === null) {
       return live;
     }
-    if (ASKING_NOTIFICATIONS.has(facts.notificationType)) {
-      return this.asking(live, this.requestOf(facts, null));
-    }
-    if (facts.notificationType === IDLE_NOTIFICATION) {
-      return this.replyEnded(live, viewed);
-    }
-    return live;
+    return facts.notice === "asks"
+      ? this.asking(live, this.requestOf(facts, null))
+      : this.replyEnded(live, viewed);
   }
 
   private replyEnded(live: LiveStatus, viewed: boolean): LiveStatus {

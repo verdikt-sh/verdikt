@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { PROJECT_SKILLS_FOLDER } from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   CheckpointService,
   type LeftPlace,
@@ -54,7 +55,6 @@ interface CodePoint {
   at: LeftPlace | null;
 }
 
-const PROJECT_SKILLS = ".claude/skills";
 const PROJECT_SERVERS = ".mcp.json";
 
 const RUN_PLAYS =
@@ -364,7 +364,7 @@ export class FlowRunCodeService implements IEventHandler<FlowStepStartedEvent> {
         ...suggestScripts,
       ].flatMap(({ level, path }) => (level === "project" ? [path] : [])),
       ...skills.flatMap(({ level, skill }) =>
-        level === "project" ? [`${PROJECT_SKILLS}/${skill}`] : [],
+        level === "project" ? [`${PROJECT_SKILLS_FOLDER}/${skill}`] : [],
       ),
       PROJECT_SERVERS,
     ];

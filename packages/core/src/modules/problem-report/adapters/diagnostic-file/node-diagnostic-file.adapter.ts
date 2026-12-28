@@ -2,6 +2,7 @@ import { open, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { isMissing } from "@repo/core/libs/fs/fs-errors";
+import { AGENT_DESCRIPTIONS } from "@repo/core/modules/agent-provider/agent-provider.service";
 import type {
   DiagnosticFilePort,
   DiagnosticLog,
@@ -9,7 +10,9 @@ import type {
 import { z } from "zod";
 
 const MAX_BYTES = 256 * 1024;
-const PROJECT_SETTINGS = ["settings.json", "settings.local.json"];
+const PROJECT_SETTINGS = AGENT_DESCRIPTIONS.flatMap(
+  ({ projectSettings }) => projectSettings,
+);
 
 const settingsSchema = z.object({
   env: z.record(z.string(), z.unknown()).default({}),
@@ -60,7 +63,7 @@ export class NodeDiagnosticFileAdapter implements DiagnosticFilePort {
   ): Promise<readonly string[]> {
     const names = await Promise.all(
       PROJECT_SETTINGS.map((file) =>
-        environmentNamesOf(join(worktreePath, ".claude", file)),
+        environmentNamesOf(join(worktreePath, file)),
       ),
     );
     return [...new Set(names.flat())];

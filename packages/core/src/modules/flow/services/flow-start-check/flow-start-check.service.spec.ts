@@ -896,6 +896,26 @@ describe("FlowStartCheckService, on a device with Codex and no Claude Code", () 
         name: "mixed",
         text: "steps:\n  - skill: implement\n    agent: codex\n  - skill: implement\n",
       },
+      {
+        name: "codex-items",
+        text: "steps:\n  - skill: implement\n    foreach:\n      - { label: one, agent: codex }\n      - { label: two, agent: codex }\n",
+      },
+      {
+        name: "claude-item",
+        text: "steps:\n  - skill: implement\n    agent: codex\n    foreach:\n      - { label: one }\n      - { label: two, agent: claude }\n",
+      },
+      {
+        name: "asked-items",
+        text: 'inputs:\n  lanes:\n    default: \'[{ "label": "one", "agent": "claude" }]\'\nsteps:\n  - skill: implement\n    agent: codex\n    foreach: ${{ inputs.lanes }}\n',
+      },
+      {
+        name: "later-items",
+        text: "steps:\n  - id: plan\n    skill: implement\n    agent: codex\n    outputs: { lanes: { type: text } }\n  - skill: implement\n    agent: codex\n    foreach: ${{ steps.plan.outputs.lanes }}\n",
+      },
+      {
+        name: "merged",
+        text: "steps:\n  - id: lanes\n    skill: implement\n    agent: codex\n    workspace: own\n    foreach: [one, two]\n  - merge: all\n",
+      },
     ]);
   });
 
@@ -906,6 +926,11 @@ describe("FlowStartCheckService, on a device with Codex and no Claude Code", () 
   it.each([
     ["/all-codex", []],
     ["/mixed", [CLAUDE_CODE]],
+    ["/codex-items", []],
+    ["/claude-item", [CLAUDE_CODE]],
+    ["/asked-items", [CLAUDE_CODE]],
+    ["/later-items", []],
+    ["/merged", [CLAUDE_CODE]],
   ])("names the agents %s misses", async (prompt, missingAgents) => {
     const check = await bed.module.get(FlowService).prepare({
       startRef: null,

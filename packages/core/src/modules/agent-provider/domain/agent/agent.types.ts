@@ -33,6 +33,9 @@ export interface AgentDescription {
   permissionModes: readonly AgentPermissionModeOption[];
   newLineKeys: string | null;
   accounts: boolean;
+  environmentPrefix: string;
+  skillsFolder: string | null;
+  projectSettings: readonly string[];
   step: AgentStepTraits;
 }
 
@@ -43,6 +46,23 @@ export interface SkillCallFacts {
   toolSkill: string | null;
 }
 
+export type AgentEvent =
+  | "prompt-expanded"
+  | "prompt-submitted"
+  | "tool-started"
+  | "permission-asked"
+  | "answer-asked"
+  | "tool-ended"
+  | "tool-failed"
+  | "notified"
+  | "subagent-ended"
+  | "model-switched"
+  | "reply-ended"
+  | "reply-failed"
+  | "session-ended";
+
+export type AgentNotice = "asks" | "waits";
+
 export interface HookFacts {
   conversationId: string | null;
   conversationFile: string | null;
@@ -50,7 +70,8 @@ export interface HookFacts {
   toolName: string | null;
   toolInputDigest: string | null;
   agentId: string | null;
-  notificationType: string | null;
+  asksUser: boolean;
+  notice: AgentNotice | null;
   interrupted: boolean;
   writtenFile: string | null;
   lastAssistantMessage: string | null;

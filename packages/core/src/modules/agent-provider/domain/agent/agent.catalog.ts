@@ -16,6 +16,12 @@ export const TASK_AGENT: AgentName = "claude";
 
 export const AGENT_BEFORE_NAMES: AgentName = "claude";
 
+const SHARED_SKILLS_FOLDER = ".agents/skills";
+
+export const PROJECT_SKILLS_FOLDER: string =
+  AGENT_DESCRIPTIONS.find(({ id }) => id === TASK_AGENT)?.skillsFolder ??
+  SHARED_SKILLS_FOLDER;
+
 export const AGENT_DEFAULT_MODEL = "default";
 
 export function isAgentName(value: string | null): boolean {

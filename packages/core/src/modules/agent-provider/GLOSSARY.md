@@ -42,6 +42,10 @@ _Avoid_: launch options, command line
 What one hook call of an agent says once that agent has read it: the event, the facts, what it asks the user and how a reply ended.
 _Avoid_: hook payload, raw event
 
+**Agent event**:
+What happened in a session, in a word no agent owns and from a list that is closed: a prompt submitted, a tool started, a reply ended. The agent translates its own hook names into it; a hook with no such word is kept in the log and changes nothing.
+_Avoid_: hook event, hook name
+
 **Unattended run**:
 One start of an agent with nobody at its terminal, which ends by itself and leaves a closing message.
 _Avoid_: headless run, batch run

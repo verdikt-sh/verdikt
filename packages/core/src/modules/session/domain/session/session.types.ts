@@ -1,4 +1,7 @@
-import type { HookFacts } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
+import type {
+  AgentEvent,
+  HookFacts,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
 
 export type {
@@ -124,7 +127,12 @@ export interface LiveStatus extends MarkedStatus {
 }
 
 export type StatusChange =
-  | { kind: "report"; event: string; facts: HookFacts; viewed: boolean }
+  | {
+      kind: "report";
+      event: AgentEvent;
+      facts: HookFacts;
+      viewed: boolean;
+    }
   | { kind: "started" }
   | { kind: "exited"; exit: SessionExit | null; asked: boolean }
   | { kind: "viewed"; opened: boolean }

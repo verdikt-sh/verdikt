@@ -323,7 +323,8 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Repo → Problem report**: the name, the folder and each remote (`RepoService.remotesOf`) of a repository is a **Hidden value**.
 - **Task → Problem report**: the title, the repository, the remote and the branch of a task, all from `TaskService.summaries`, are each a **Hidden value**.
 - **Worktree → Problem report**: the branch and the folder of each worktree are each a **Hidden value**, and the worktree of the session on screen is where the names of the project's variables are read.
-- **Agent provider → Problem report**: the **Diagnostics** name the version of each agent, and an agent writes a **Draft** through an isolated **Print**, both from `AgentProviderService` (ADR-0198, ADR-0313).
+- **Agent provider → Skill**: the project skills are read from the folder the **Description** of the agent of a task names (ADR-0313).
+- **Agent provider → Problem report**: the **Diagnostics** name the version of each agent and its environment variables, and an agent writes a **Draft** through an isolated **Print**, both from `AgentProviderService` (ADR-0198, ADR-0313).
 - **Agent provider → Terminal**: a terminal that runs an agent outside any session starts the command of the agent of a task (ADR-0313).
 - **Agent provider → Friction**: a **Friction** kept before agents had a name reads as one of the agent the catalogue gives for them (ADR-0313).
 - **Agent provider → Agent account**: the **Agent accounts** are those of the agent whose **Description** offers them (ADR-0298, ADR-0313).

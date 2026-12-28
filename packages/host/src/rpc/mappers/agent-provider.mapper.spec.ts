@@ -28,6 +28,7 @@ it("passes each agent through, field by field", () => {
       { mode: "ask" as const, label: "Ask", description: "Asks first" },
     ],
     newLineKeys: null,
+    skillsFolder: ".codex/skills",
   };
 
   expect(toAgentList({ agents: [codex] })).toEqual({ agents: [codex] });

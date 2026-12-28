@@ -65,7 +65,7 @@ describe("MarkSessionUnreadCommandHandler", () => {
   function prompted(): Promise<unknown> {
     return bed.module.get(SessionWriteService).run(SESSION, (queued) =>
       bed.module.get(SessionStatusService).report(queued, {
-        event: "UserPromptSubmit",
+        event: "prompt-submitted",
         facts: {
           conversationId: null,
           conversationFile: null,
@@ -73,7 +73,8 @@ describe("MarkSessionUnreadCommandHandler", () => {
           toolName: null,
           toolInputDigest: null,
           agentId: null,
-          notificationType: null,
+          asksUser: false,
+          notice: null,
           interrupted: false,
           writtenFile: null,
           lastAssistantMessage: null,

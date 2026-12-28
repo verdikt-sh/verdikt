@@ -23,6 +23,7 @@ export class ListAgentsQueryHandler implements IQueryHandler<ListAgentsQuery> {
           capabilities: this.agents.capabilitiesOf(agent),
           permissionModes: [...description.permissionModes],
           newLineKeys: description.newLineKeys,
+          skillsFolder: description.skillsFolder,
         };
       }),
     });

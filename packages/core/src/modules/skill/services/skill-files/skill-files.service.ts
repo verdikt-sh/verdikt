@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
+import { PROJECT_SKILLS_FOLDER } from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   RepoService,
   type RepoStartInput,
@@ -13,11 +14,10 @@ import {
 } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
 import type { SkillFile } from "@repo/core/modules/skill/domain/skill/skill.types";
 
-const CLAUDE_FOLDER = ".claude";
-
 export const SKILLS_FOLDER = "skills";
 export const SKILL_FILE = "SKILL.md";
-export const PROJECT_SKILLS = `${CLAUDE_FOLDER}/${SKILLS_FOLDER}`;
+
+export const PROJECT_SKILLS = PROJECT_SKILLS_FOLDER;
 
 export interface ProjectSkillsInput {
   root: string;

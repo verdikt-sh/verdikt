@@ -41,6 +41,7 @@ export const CLAUDE: Agent = {
     { mode: "full-access", label: "Full access", description: "Never asks" },
   ],
   newLineKeys: "\u001B\r",
+  skillsFolder: ".claude/skills",
 };
 
 export const CODEX: Agent = {
@@ -53,6 +54,7 @@ export const CODEX: Agent = {
   capabilities: ["unattended"],
   permissionModes: [],
   newLineKeys: null,
+  skillsFolder: null,
 };
 
 export const AGENTS: Agent[] = [CLAUDE, CODEX];

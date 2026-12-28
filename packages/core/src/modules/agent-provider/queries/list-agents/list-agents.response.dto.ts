@@ -11,6 +11,7 @@ export interface AgentResponseDto {
   capabilities: AgentCapability[];
   permissionModes: AgentPermissionModeOption[];
   newLineKeys: string | null;
+  skillsFolder: string | null;
 }
 
 export interface ListAgentsResponseDto {

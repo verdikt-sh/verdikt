@@ -2,12 +2,23 @@ import { createHash } from "node:crypto";
 import { isAbsolute } from "node:path";
 
 import type {
+  AgentNotice,
   HookFacts,
   SkillCallFacts,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { z } from "zod";
 
 const WRITING_TOOLS: readonly string[] = ["Write", "Edit", "MultiEdit"];
+
+const NOTICES: ReadonlyMap<string, AgentNotice> = new Map([
+  ["permission_prompt", "asks"],
+  ["elicitation_dialog", "asks"],
+  ["elicitation_url_dialog", "asks"],
+  ["agent_needs_input", "asks"],
+  ["idle_prompt", "waits"],
+]);
+
+const QUESTION_TOOL = "AskUserQuestion";
 
 const SKILL_TOOL = "Skill";
 
@@ -67,7 +78,8 @@ const NO_FACTS: HookFacts = {
   toolName: null,
   toolInputDigest: null,
   agentId: null,
-  notificationType: null,
+  asksUser: false,
+  notice: null,
   interrupted: false,
   writtenFile: null,
   lastAssistantMessage: null,
@@ -98,7 +110,8 @@ export function hookFactsOf(body: unknown): HookFacts {
             .update(JSON.stringify(data.tool_input))
             .digest("hex"),
     agentId: data.agent_id,
-    notificationType: data.notification_type,
+    asksUser: data.tool_name === QUESTION_TOOL,
+    notice: noticeOf(data.notification_type),
     interrupted: data.is_interrupt,
     writtenFile: writtenFileOf(data.tool_name, data.tool_input),
     lastAssistantMessage: data.last_assistant_message,
@@ -108,6 +121,10 @@ export function hookFactsOf(body: unknown): HookFacts {
     effortLevel: data.effort?.level ?? null,
     ...workflowFactsOf(data),
   };
+}
+
+function noticeOf(notification: string | null): AgentNotice | null {
+  return notification === null ? null : (NOTICES.get(notification) ?? null);
 }
 
 function workflowFactsOf(
