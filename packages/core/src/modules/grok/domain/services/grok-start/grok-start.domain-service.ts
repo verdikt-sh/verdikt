@@ -7,6 +7,7 @@ import type {
 import {
   closingMessageIn,
   skillPromptOf,
+  unattendedInstructionOf,
 } from "@repo/core/modules/agent-provider/domain/agent/unattended-run.catalog";
 import { GROK_AGENT } from "@repo/core/modules/grok/domain/grok-agent/grok-agent.catalog";
 
@@ -34,7 +35,10 @@ export class GrokStartDomainService {
         ? SANDBOXES[run.permissionMode]
         : LOCKED_SANDBOX),
       "--rules",
-      `${run.instruction}\n\n${this.closingNoteOf(run.outputs)}`,
+      unattendedInstructionOf(
+        run.instruction,
+        this.finalMessageOf(run.outputs),
+      ),
       "--single",
       skillPromptOf(run),
     ];
@@ -47,12 +51,12 @@ export class GrokStartDomainService {
     );
   }
 
-  private closingNoteOf(keys: readonly string[]): string {
+  private finalMessageOf(keys: readonly string[]): string {
     const shape = JSON.stringify({
       reply: "<your answer to the step>",
       outputs: Object.fromEntries(keys.map((key) => [key, "<text, or null>"])),
     });
-    return `Nobody is at the terminal of this run: no one answers a question or an approval. Do the whole step, then end with a final message that is one JSON object and nothing else, with no text around it and no code fence: ${shape}. reply holds your answer to the step, and outputs holds a text for each output of the step, or null for one you have no value for.`;
+    return `a final message that is one JSON object and nothing else, with no text around it and no code fence: ${shape}`;
   }
 
   private objectIn(text: string): string {

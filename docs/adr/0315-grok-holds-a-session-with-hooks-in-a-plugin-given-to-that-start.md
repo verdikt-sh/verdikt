@@ -16,7 +16,7 @@ Grok is the third agent behind the port of [ADR-0313](0313-a-coding-agent-is-a-m
 
 **A step is one `grok --single` in a sandbox.** Nobody answers it, so it asks for nothing, and the sandbox of Grok sets its limits: `workspace`, which writes only in the folder of the step and the temporary folders, `read-only` in a locked task folder, none with full access. The `workspace` sandbox lets it reach Verdikt, so it runs the tools of the project without full access. The network stays open too.
 
-**The closing message is the last reply of the conversation.** The JSON Schema option of Grok depends on how the user signed in, so the step is told to end with one JSON object, which is read from its conversation file. A reply that holds none ends the step as one that left no closing message.
+**The closing message is the last reply of the conversation.** The JSON Schema option of Grok depends on how the user signed in, so the step is told to end with one JSON object, which is read from its conversation file. A reply that holds none ends the step as one that left no closing message. The prompt of a step says to record its outputs with a command, so both unattended agents are told that this message records them instead, and that the line which ends a step goes at the end of its `reply`: without that, a step kept from the command did not say it was done.
 
 **A fork takes the name Grok gives.** Verdikt names a new conversation, but Grok refuses a name for a fork: the session takes the one its first hook gives.
 

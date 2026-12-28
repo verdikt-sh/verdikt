@@ -164,7 +164,7 @@ export class NodeGrokAdapter implements GrokPort {
     conversationId: string,
   ): Promise<readonly string[] | null> {
     const projects = join(home, GROK_PROJECTS_FOLDER);
-    for (const project of await this.namesIn(projects)) {
+    for (const project of await this.foldersIn(projects)) {
       const text = await readIfThere(
         join(projects, project, ...insideProjectOf(conversationId)),
       );
@@ -175,9 +175,12 @@ export class NodeGrokAdapter implements GrokPort {
     return null;
   }
 
-  private async namesIn(folder: string): Promise<string[]> {
+  private async foldersIn(folder: string): Promise<string[]> {
     try {
-      return await readdir(folder);
+      const entries = await readdir(folder, { withFileTypes: true });
+      return entries
+        .filter((entry) => entry.isDirectory())
+        .map(({ name }) => name);
     } catch (error) {
       if (isMissing(error)) {
         return [];

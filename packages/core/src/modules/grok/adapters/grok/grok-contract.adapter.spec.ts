@@ -120,6 +120,7 @@ async function onDisk(told: Told): Promise<Opened> {
         id,
       );
       await mkdir(folder, { recursive: true });
+      await writeFile(join(home, "agent-host/projects/.cleanup"), "");
       await writeFile(join(folder, `${id}.jsonl`), `${lines.join("\n")}\n`);
     },
     close: async () => {

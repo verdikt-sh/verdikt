@@ -7,6 +7,7 @@ import type {
 import {
   closingMessageIn,
   skillPromptOf,
+  unattendedInstructionOf,
 } from "@repo/core/modules/agent-provider/domain/agent/unattended-run.catalog";
 import { CODEX_AGENT } from "@repo/core/modules/codex/domain/codex-agent/codex-agent.catalog";
 
@@ -17,8 +18,7 @@ export interface CodexStartOptions {
 
 const OWN_MODEL = "default";
 
-const UNATTENDED_NOTE =
-  "Nobody is at the terminal of this run: no one answers a question or an approval. Do the whole step, then end with the final message the output schema asks for: reply holds your answer to the step, and outputs holds a value for each output of the step, or null for one you have no value for.";
+const FINAL_MESSAGE = "the final message the output schema asks for";
 
 const SANDBOXES: Readonly<Record<AgentPermissionMode, string>> = {
   own: "workspace-write",
@@ -47,7 +47,7 @@ export class CodexStartDomainService {
       "-c",
       `model_reasoning_effort=${JSON.stringify(run.effort)}`,
       "-c",
-      `developer_instructions=${JSON.stringify(`${run.instruction}\n\n${UNATTENDED_NOTE}`)}`,
+      `developer_instructions=${JSON.stringify(unattendedInstructionOf(run.instruction, FINAL_MESSAGE))}`,
       "--output-schema",
       schemaFile,
       "-o",
