@@ -15,12 +15,6 @@ import { SERVER_UPDATE_GUIDE_URL } from "~/config/links";
 import { hasBreakingNews } from "~/lib/breaking-news";
 import { formatCount } from "~/lib/format";
 import { openOutside } from "~/lib/open-outside";
-import {
-  BACKUP_COMMANDS,
-  SERVER_HOSTS,
-  type ServerHost,
-  updateCommand,
-} from "~/lib/server-update-commands";
 
 type Offered = NonNullable<OrganisationServerUpdate["offered"]>;
 
@@ -32,6 +26,20 @@ type ServerUpdateDialogProps = {
   onUpdate: () => void;
 };
 
+type ServerHost = Exclude<OrganisationServerUpdate["way"], "none">;
+
+const SERVER_HOSTS = [
+  { host: "compose", label: "Docker" },
+  { host: "cloud-run", label: "Google Cloud" },
+] as const satisfies readonly { host: ServerHost; label: string }[];
+
+const BACKUP_COMMANDS = {
+  compose:
+    "docker compose exec -T postgres pg_dump -U verdikt verdikt > verdikt.sql",
+  "cloud-run":
+    "gcloud sql backups create --instance=verdikt-pg --project=<project>",
+} as const satisfies Record<ServerHost, string>;
+
 const UNBROKEN_POINT: DialogPoint = {
   icon: Check,
   tone: "success",
@@ -42,6 +50,12 @@ const DATABASE_POINT: DialogPoint = {
   icon: Database,
   text: "The database only moves forward. Take a backup first: going back needs it.",
 };
+
+function updateCommand(host: ServerHost, version: string): string {
+  return host === "compose"
+    ? "git pull\ndocker compose up --detach --build --wait"
+    : `PROJECT=<project> DOMAIN=<domain> ORG_NAME="<name>" \\\n  VERSION=${version} scripts/gcp/deploy.sh`;
+}
 
 function devicesPoint({ version, outdatedDevices }: Offered): DialogPoint {
   if (outdatedDevices === null) {
