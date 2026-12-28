@@ -3,6 +3,7 @@ import { CircleAlert, FastForward, TriangleAlert } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { useContinueStep, useSkipStep } from "~/api/flow.mutations";
+import { useStepsOfRun } from "~/api/flow.queries";
 import { Banner } from "~/components/ui/banner";
 import { useStepMayHaveRun } from "~/features/task-work/api/script.queries";
 import { useToolStepMayHaveRun } from "~/features/task-work/api/tool-step.queries";
@@ -13,15 +14,24 @@ import { formatCount, formatNames } from "~/lib/format";
 import { messageText } from "~/lib/message-text";
 import { notifyFailure } from "~/lib/notify";
 import { retryOffered } from "~/lib/run-control";
+import { failureOf } from "~/lib/step-runs";
 
 function skipLabel({ to, stepIndex, answers }: SkipTarget): string {
   const place = stepIndex === null ? "End the run" : to;
   return answers.length === 0 ? place : `${answers.join(", ")} → ${place}`;
 }
 
+function useSessionFailure({ runId, seq }: FlowRun, isSkill: boolean) {
+  const { steps } = useStepsOfRun(runId);
+  const played = steps?.steps
+    .flatMap(({ stepRuns }) => stepRuns)
+    .find((stepRun) => stepRun.seq === seq);
+  return isSkill && played !== undefined ? failureOf(played) : null;
+}
+
 function retryText(
   run: FlowRun,
-  mayHaveActed: boolean,
+  { mayHaveActed, failure }: { mayHaveActed: boolean; failure: string | null },
 ): Pick<React.ComponentProps<typeof Banner>, "fit" | "note" | "detail"> {
   if (run.conflict !== null) {
     return {
@@ -30,7 +40,7 @@ function retryText(
     };
   }
   if (run.stop?.kind === "failed") {
-    return {};
+    return failure === null ? {} : { fit: "wrap", note: failure };
   }
   const acted = mayHaveActed
     ? messageText("FLOW_STEP.MAY_HAVE_ACTED")
@@ -122,6 +132,7 @@ export function StoppedStepBanner({
     { isTool: kind === "tool" },
   );
   const mayHaveActed = scriptMayHaveRun || toolMayHaveRun;
+  const failure = useSessionFailure(run, kind === "skill");
   const step = formatCount(run.stepIndex + 1);
   const targets = run.skipTo ?? [];
   const skipTo = (to: string | null) => {
@@ -196,7 +207,7 @@ export function StoppedStepBanner({
           interrupted ? "FLOW_STEP.STEP_INTERRUPTED" : "FLOW_STEP.FAILED",
           { step },
         )}
-        {...retryText(run, mayHaveActed)}
+        {...retryText(run, { mayHaveActed, failure })}
         actions={[
           ...(run.continues ? [continueAction] : []),
           { ...rerunAction, label: "Retry" },
