@@ -50,6 +50,10 @@ export function isUpdating({ progress }: OrganisationServerUpdate): boolean {
   return progress?.phase === "updating" || progress?.phase === "migrating";
 }
 
+export function hasEnded({ progress }: OrganisationServerUpdate): boolean {
+  return progress?.phase === "done" || progress?.phase === "failed";
+}
+
 export function serverUpdateMessage({
   organisation,
   version,

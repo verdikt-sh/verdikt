@@ -329,3 +329,40 @@ it("leaves a member of a server too old the guide, and asks nothing about its up
   ).toBeInTheDocument();
   expect(host.readUpdate).not.toHaveBeenCalled();
 });
+
+it("takes the banner away once the update of the server ended", async () => {
+  const admin = {
+    ...CONNECTION,
+    account: { ...CONNECTION.account, role: "admin" },
+  };
+  host.get.mockResolvedValue(
+    serverWith({ ...admin, incompatibility: SERVER_TOO_OLD }),
+  );
+  const progress = {
+    from: "0.8.0",
+    to: "0.9.0",
+    phase: "updating",
+    failure: null,
+    isWatched: true,
+  };
+  host.readUpdate.mockResolvedValue({ ...OFFER, progress });
+  renderRoot();
+  expect(
+    await screen.findByRole("button", { name: "Updating…" }),
+  ).toBeDisabled();
+
+  host.readUpdate.mockResolvedValue({
+    ...OFFER,
+    version: "0.9.0",
+    offered: null,
+    progress: { ...progress, phase: "done", isWatched: false },
+  });
+  host.get.mockResolvedValue(serverWith(admin));
+
+  await waitFor(
+    () => {
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    },
+    { timeout: 4500 },
+  );
+});

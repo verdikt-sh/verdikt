@@ -315,6 +315,14 @@ describe("ServerUpdateService", () => {
 
     await updatesOf().start(ORG, "0.9.0");
     expect(booted.server.updates.started).toEqual(["0.9.0"]);
+
+    await serve({ release: "0.9.0" });
+    await expect(updatesOf().read(ORG)).resolves.toMatchObject({
+      progress: { phase: "done" },
+    });
+    await expect(booted.service.connection(ORG)).resolves.toMatchObject({
+      incompatibility: null,
+    });
   });
 
   it("keeps nothing of an update the server refused", async () => {

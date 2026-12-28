@@ -1,6 +1,9 @@
 import { useEffect, useEffectEvent, useState } from "react";
 
-import { useServerUpdate } from "~/api/server-update.queries";
+import {
+  useServerStateAfter,
+  useServerUpdates,
+} from "~/api/server-update.queries";
 import { BannerPortal } from "~/components/app-shell/banner-slot";
 import { ServerUpdateQuestion } from "~/components/server-update-question";
 import { useWindowFocus } from "~/features/server/hooks/use-window-focus";
@@ -9,7 +12,7 @@ import { useServerCheck } from "~/hooks/use-server-check";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { useUpdateServer } from "~/hooks/use-update-server";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
-import { isUpdating } from "~/lib/server-update-state";
+import { hasEnded, isUpdating } from "~/lib/server-update-state";
 
 const CompatibilityBanner = loadedComponent(
   loadedCode(
@@ -25,9 +28,13 @@ export function ServerCompatibilityContainer() {
   const { orgId, connection } = useCurrentConnection();
   const connected = connection !== null;
   const pause = useSharingPause();
-  const { update } = useServerUpdate(
-    pause?.outdated === "server" ? orgId : null,
-  );
+  const updates = useServerUpdates();
+  const update =
+    pause?.outdated === "server"
+      ? (updates.find((one) => one.orgId === orgId) ?? null)
+      : null;
+  const ended = updates.filter(hasEnded).map((one) => one.orgId);
+  useServerStateAfter(ended.join(" "));
   const start = useUpdateServer(update);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const isUpdatable =

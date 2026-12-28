@@ -3,9 +3,12 @@ import {
   type UseQueryResult,
   useQueries,
   useQuery,
+  useQueryClient,
 } from "@tanstack/react-query";
+import { useEffect } from "react";
 
 import { useKnownConnections } from "~/api/server.queries";
+import { invalidateServerState } from "~/lib/host-queries";
 import { serverUpdateQuery } from "~/lib/server-update-query";
 
 export type ReadServerUpdate = {
@@ -47,4 +50,13 @@ export function useServerUpdate(orgId: string | null): ReadServerUpdate {
       void refetch();
     },
   };
+}
+
+export function useServerStateAfter(ended: string): void {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (ended !== "") {
+      void invalidateServerState(queryClient);
+    }
+  }, [ended, queryClient]);
 }

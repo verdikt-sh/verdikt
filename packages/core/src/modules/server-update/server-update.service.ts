@@ -78,7 +78,7 @@ export class ServerUpdateService {
     const started = await this.followed(orgId, sight);
     const progress = started === null ? null : this.progressOf(started, sight);
     if (progress?.phase === "done" || progress?.phase === "failed") {
-      this.checkOnce(orgId, progress);
+      await this.checkOnce(orgId, progress);
     }
     const release =
       version === null || version === UNVERSIONED
@@ -215,11 +215,14 @@ export class ServerUpdateService {
     });
   }
 
-  private checkOnce(orgId: string, { to, phase }: ServerUpdateProgress): void {
+  private async checkOnce(
+    orgId: string,
+    { to, phase }: ServerUpdateProgress,
+  ): Promise<void> {
     const ended = `${phase} ${to}`;
     if (this.#ended.get(orgId) !== ended) {
       this.#ended.set(orgId, ended);
-      this.server.check(orgId).catch(() => undefined);
+      await this.server.check(orgId).catch(() => undefined);
     }
   }
 
