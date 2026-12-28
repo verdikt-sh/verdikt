@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0322 — A write the server does not take stays on the device and holds nothing back
+# 0323 — A write the server does not take stays on the device and holds nothing back
 
 One row the server could not save stopped everything. The push that carried it failed whole, the outbox kept it first in line, and the pull and the poke socket, which ran only after the sends, never came: one member stopped receiving the others' work because of one of their own rows. A refused write was the other way round: dropped from its outbox with a line in a log, it stayed on this device for ever while the app said "Synced". A push of a few megabytes on a slow line was cut at 10 s, whatever its size, and began again from zero. This changes these sections, whose ADRs stay accepted for the rest:
 
