@@ -76,6 +76,11 @@ it("gives a named agent the model of the flow only when it has it", () => {
   expect(read({}, { ...flow, flowModel: "opus" }).model).toBe("opus");
 });
 
+it("never gives the agent that plays a model the launch chose for another", () => {
+  expect(read({}, { ...WITH_CLAUDE, model: "gpt-5.5" }).model).toBe("default");
+  expect(read({}, { ...WITH_CODEX, model: "opus" }).model).toBe("default");
+});
+
 it("never gives a named agent the model the launch chose for another", () => {
   expect(read({ agent: "claude" }, WITH_CODEX).model).toBe("default");
 });

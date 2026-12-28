@@ -59,8 +59,10 @@ export function stepModelOf(
   if (written !== null && kept) {
     return { model: written, leftOut: null };
   }
+  const chosen =
+    byDefault && !isModelOfAnother(played.model, { agent, agents });
   return {
-    model: byDefault ? played.model : AGENT_OWN_MODEL,
+    model: chosen ? played.model : AGENT_OWN_MODEL,
     leftOut: step.agent === null ? written : null,
   };
 }
