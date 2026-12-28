@@ -49,7 +49,7 @@ The preference that names the repo New task proposes, the one the user last chos
 _Avoid_: default repo, current repo
 
 **Model**:
-The preference that picks the Claude model a new task's agent runs with, kept as the id Claude Code takes, such as `opus` or `claude-opus-5-5`.
+The preference that picks the model a new task's agent runs with, kept as the id that agent takes, such as `opus` or `claude-opus-5-5`.
 _Avoid_: engine, LLM
 
 **Effort**:
@@ -57,9 +57,9 @@ The preference that picks how long the agent of a new session reasons unless its
 _Avoid_: thinking level, reasoning budget
 
 **Permission mode**:
-The preference that picks what the agent of a new task may do without asking: the user's own Claude Code settings, Ask, Accept edits, Auto or Full access.
+The preference that picks what the agent of a new task may do without asking: the agent's own settings, Ask, Accept edits, Auto or Full access.
 _Avoid_: permissions preset, approval mode
 
 **Fast mode**:
-The preference that asks Claude Code to answer faster, on the models that support it, for every session started after it changes.
+The preference that asks the agent to answer faster, on the models that support it, for every session started after it changes.
 _Avoid_: turbo, speed mode

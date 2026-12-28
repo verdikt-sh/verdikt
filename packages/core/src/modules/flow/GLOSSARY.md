@@ -283,7 +283,7 @@ The transition of a step whose next step starts only when the user clicks Next s
 _Avoid_: manual, pause, checkpoint
 
 **Step-done marker**:
-The fixed line Claude Code ends its reply with to say its step is done.
+The fixed line an agent ends its reply with to say its step is done.
 _Avoid_: done tag, completion signal, sentinel
 
 **Flow run**:
@@ -451,15 +451,15 @@ A project script a launch writes into the task's worktree, which lacks it or hol
 _Avoid_: copied script, injected script
 
 **New flow**:
-A flow asked for in Verdikt, written by Claude in a flow conversation or opened empty in the editor, recorded from its creation until its first launch or its deletion, so its name is taken before its file exists (ADR-0219, ADR-0259).
+A flow asked for in Verdikt, written by an agent in a flow conversation or opened empty in the editor, recorded from its creation until its first launch or its deletion, so its name is taken before its file exists (ADR-0219, ADR-0259).
 _Avoid_: draft, created flow, fresh flow
 
 **Flow conversation**:
-A conversation with Claude that writes or changes one flow, with its request, its session and the flow file as it stood just before. A flow has as many as were opened, none replaces another, and each can be archived and restored (ADR-0259); a [Tool conversation](../tool/GLOSSARY.md) is kept in the same table, under a kind of its own.
+A conversation with an agent that writes or changes one flow, with its request, its session and the flow file as it stood just before. A flow has as many as were opened, none replaces another, and each can be archived and restored (ADR-0259); a [Tool conversation](../tool/GLOSSARY.md) is kept in the same table, under a kind of its own.
 _Avoid_: edit session, revision, change request
 
 **Flow check**:
-The verdict Verdikt gives Claude on the file of a flow conversation: passed, or its first flow problem with its line (ADR-0259).
+The verdict Verdikt gives the agent on the file of a flow conversation: passed, or its first flow problem with its line (ADR-0259).
 _Avoid_: flow validation, flow lint
 
 **Step change**:

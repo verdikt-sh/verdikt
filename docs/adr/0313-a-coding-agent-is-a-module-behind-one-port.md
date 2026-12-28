@@ -26,6 +26,6 @@ Claude Code was wired into the session, the problem report, the host and the scr
 
 **Accounts stay behind `AccountProviderPort`.** [ADR-0298](0298-each-space-has-its-own-agent-account-and-conversations-stay-with-the-account.md) already keeps what an account is for one agent behind that port. The description of an agent now says whether it offers accounts, and Claude Code is the only one that does. A second one brings its adapter, and the module then chooses the adapter by the agent of the account, which its rows already hold.
 
-**Two lint rules hold the two halves.** `verdikt-core/agent-stays-in-its-folder` refuses an import of an agent's module from outside its folder and the two files that register it, and `verdikt-style/agent-is-read-by-capability` refuses to compare an agent with a name. What they accept is in [`docs/agents/lint.md`](../agents/lint.md).
+**Three lint rules hold it.** `verdikt-core/agent-stays-in-its-folder` refuses an import of an agent's module from outside its folder and the two files that register it, and `verdikt-style/agent-is-read-by-capability` refuses to compare an agent with a name. `verdikt-style/agent-is-not-named` refuses the name of an agent in a text outside a short list of files that each say why. What they accept is in [`docs/agents/lint.md`](../agents/lint.md).
 
 Set aside: plugins loaded from outside the repo, which would run code of others in the host; one protocol for every agent, such as the Agent Client Protocol, which replaces the terminal the user knows.

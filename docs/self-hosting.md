@@ -279,7 +279,7 @@ Once a kind of data reaches 80% of its limit, or the disk of the server 80% of i
 
 ### Frictions
 
-The agents a member runs on a task of the organization can report a friction: one sentence about what slowed them down in a repository, a tool, a doc or a convention. The server keeps each one in the `friction` table, with the member, the task, the session, the repository's name and remote, the model, the Claude Code version, when it was reported and when the server received it. A device sends at most 100 at a time, a sentence holds at most 1,000 characters, a friction sent again is kept once. The server keeps them all unless [a limit is set in the app](#what-the-server-keeps): on the device, a session reports at most 20 frictions an hour, and the friction log stops growing at 32 MiB.
+The agents a member runs on a task of the organization can report a friction: one sentence about what slowed them down in a repository, a tool, a doc or a convention. The server keeps each one in the `friction` table, with the member, the task, the session, the repository's name and remote, the model, the agent and its version, when it was reported and when the server received it. A device sends at most 100 at a time, a sentence holds at most 1,000 characters, a friction sent again is kept once. The server keeps them all unless [a limit is set in the app](#what-the-server-keeps): on the device, a session reports at most 20 frictions an hour, and the friction log stops growing at 32 MiB.
 
 A device sends the frictions of the organization's tasks as soon as the server is in reach and its member signed in, and keeps those of a member's tasks made outside an organization to itself. A device that was offline sends what it kept once it reaches the server again.
 

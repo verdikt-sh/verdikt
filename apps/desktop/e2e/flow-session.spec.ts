@@ -1276,9 +1276,7 @@ test("a Codex step runs codex exec once with the review skill, its answer's outp
       await expect(reviewRow).toBeVisible();
       await reviewRow.click();
       await expect(
-        page.getByText(
-          "A Codex step runs once. Retry the step to run it again.",
-        ),
+        page.getByText("This step runs once. Retry the step to run it again."),
       ).toBeVisible();
       await expect(
         page.getByText("The terminal could not open."),

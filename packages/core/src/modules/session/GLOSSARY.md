@@ -25,11 +25,11 @@ What a session is read by: the first non-empty line of its prompt, cut at 120 ch
 _Avoid_: name, label
 
 **Short title**:
-The few words Claude Code's small model writes once from a session's prompt, unless that prompt is only a command, which title it and its task; for a flow's first step they title only the task, and a later step gets none.
+The few words a small model of the agent writes once from a session's prompt, unless that prompt is only a command, which title it and its task; for a flow's first step they title only the task, and a later step gets none.
 _Avoid_: summary, generated title
 
 **Session status**:
-Where a session stands for the user: idle, working, unread, needs input or failed, from what Claude Code reports and how its process ended.
+Where a session stands for the user: idle, working, unread, needs input or failed, from what the agent reports and how its process ended.
 _Avoid_: phase
 
 **Unread mark**:
@@ -37,7 +37,7 @@ The user's note to come back to a session, which stands beside its session statu
 _Avoid_: flag, bookmark, todo
 
 **Session state**:
-Whether a session's Claude Code may run: on, or off, its conversation kept or, when nothing is left of it here nor on the organisation's server, missing.
+Whether a session's agent may run: on, or off, its conversation kept or, when nothing is left of it here nor on the organisation's server, missing.
 _Avoid_: power
 
 **Archived**:
@@ -49,7 +49,7 @@ The turn of a session from off to on that the user asks for, by a click or Enter
 _Avoid_: reopen, revive
 
 **Conversation**:
-What Claude Code keeps of a session under an id the host imposed, which a resume picks up.
+What the agent keeps of a session under an id the host imposed, which a resume picks up.
 _Avoid_: transcript, thread
 
 **Conversation queue**:
@@ -61,7 +61,7 @@ The conversation of the session before that a session made for a step goes on fr
 _Avoid_: parent conversation
 
 **Conversation file**:
-The file Claude Code writes a conversation to, at the path its hook reports give.
+The file the agent writes a conversation to, at the path its hook reports give.
 _Avoid_: session file, jsonl
 
 **Session lane**:
@@ -73,15 +73,15 @@ The most tokens a step session may spend before it is stopped, which a flow sets
 _Avoid_: token quota, usage cap, token budget
 
 **Conversation copy**:
-What the host keeps of a conversation file and its tool results, to put them back before a resume, or to read them once Claude Code no longer has them (ADR-0291).
+What the host keeps of a conversation file and its tool results, to put them back before a resume, or to read them once the agent no longer has them (ADR-0291).
 _Avoid_: backup, mirror
 
 **Start**:
-One execution of Claude Code for a session: the first imposes the conversation's id, or resumes the resumed conversation of a session made for a step, every later one resumes it.
+One execution of the agent for a session: the first imposes the conversation's id, or resumes the resumed conversation of a session made for a step, every later one resumes it.
 _Avoid_: launch, spawn
 
 **Agent instruction**:
-The fixed text Verdikt adds to the system prompt of every Claude Code it starts, telling the agent where its documents live and which ones are data.
+The fixed text Verdikt adds to the system prompt of every agent it starts, telling the agent where its documents live and which ones are data.
 _Avoid_: agent text, agent prompt
 
 **Step start**:
@@ -89,7 +89,7 @@ The move of a flow to its next step, as a new session of the same task with the 
 _Avoid_: restart, relaunch, step switch
 
 **Pending prompt**:
-The prompt a session's next start gives Claude Code, such as a flow step's skill with its step args or the text the flow was launched with.
+The prompt a session's next start gives the agent, such as a flow step's skill with its step args or the text the flow was launched with.
 _Avoid_: queued prompt, next message
 
 **Step instruction**:
@@ -97,19 +97,19 @@ The text a step start adds to the agent instruction of a session.
 _Avoid_: step prompt, flow instruction
 
 **Session screen**:
-The last screen a session's Claude Code showed, visible rows only, taken while its process runs and as it ends, which the host keeps so the page shows it on the session while it is off.
+The last screen a session's agent showed, visible rows only, taken while its process runs and as it ends, which the host keeps so the page shows it on the session while it is off.
 _Avoid_: screenshot, saved screen
 
 **Reply**:
-What Claude Code does between a prompt and the moment it hands back to the user.
+What the agent does between a prompt and the moment it hands back to the user.
 _Avoid_: turn, answer
 
 **Hook receiver**:
-The host's loopback endpoint that Claude Code sends a session's hook reports to, and the **Agent command** its frictions, its requests for diagnostics, the step outputs of a skill step and the words of a **Tool command**.
+The host's loopback endpoint that the agent sends a session's hook reports to, and the **Agent command** its frictions, its requests for diagnostics, the step outputs of a skill step and the words of a **Tool command**.
 _Avoid_: webhook server, listener
 
 **Hook report**:
-One event Claude Code sends the hook receiver about a session.
+One event the agent sends the hook receiver about a session.
 _Avoid_: hook call, ping
 
 **Status report**:
@@ -141,7 +141,7 @@ A reply that ended and stayed quiet for a short delay, so the user can be told i
 _Avoid_: completed turn, done event
 
 **Pending request**:
-A permission or a question Claude Code, or one of its subagents, waits on the user for; it belongs to the agent that made it (ADR-0167). The **Tool question** of a tool the session runs is kept apart from these, so no hook report takes it back: the session reads as needing input while one is open, then as its hooks say (ADR-0297).
+A permission or a question the agent, or one of its subagents, waits on the user for; it belongs to the agent that made it (ADR-0167). The **Tool question** of a tool the session runs is kept apart from these, so no hook report takes it back: the session reads as needing input while one is open, then as its hooks say (ADR-0297).
 _Avoid_: blocker, pending question
 
 **Viewed session**:
@@ -149,7 +149,7 @@ The session the page shows in a focused window; `ViewSessionCommand` publishes `
 _Avoid_: active session, selected session, seen
 
 **Session event**:
-One thing that happened to a session's Claude Code, as the host kept it: a hook report, a status report that ended a reply or asked for the user before the first hook (ADR-0258), or the end of its process.
+One thing that happened to a session's agent, as the host kept it: a hook report, a status report that ended a reply or asked for the user before the first hook (ADR-0258), or the end of its process.
 _Avoid_: log line, agent event, audit entry
 
 **Skill call**:

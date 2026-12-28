@@ -961,7 +961,7 @@ it("shows the last screen the host kept of a Codex step that already ran, says i
 
   expect(
     await screen.findByText(
-      "A Codex step runs once. Retry the step to run it again.",
+      "This step runs once. Retry the step to run it again.",
     ),
   ).toBeInTheDocument();
   await vi.waitFor(() => {

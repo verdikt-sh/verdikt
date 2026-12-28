@@ -120,6 +120,7 @@
     "vitest/require-to-throw-message": "error",
 
     "eslint-core/require-atomic-updates": "error",
+    "verdikt-style/agent-is-not-named": "error",
     "verdikt-style/agent-is-read-by-capability": "error",
     "verdikt-style/no-comments": "error",
     "verdikt-style/no-static-beside-instance-members": "error",

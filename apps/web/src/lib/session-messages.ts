@@ -32,7 +32,7 @@ export const SESSION_EXCEPTION_MESSAGES = {
     text: "This session is off. Its conversation is kept.",
   },
   "SESSION.RUNS_ONCE": {
-    text: "A Codex step runs once.",
+    text: "This step runs once.",
     detail: "Retry the step to run it again.",
   },
   "SESSION.SKILL_FILE_MISSING": {

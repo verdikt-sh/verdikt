@@ -152,7 +152,10 @@ export function namedAgent(folder: string): Sample {
     guards: "a coding agent is told apart by its name",
     path: `${folder}/lint-fixture-named-agent.ts`,
     source: `export const lintFixtureShown = (agent: string) => agent === "codex";\n`,
-    fires: ["verdikt-style/agent-is-read-by-capability"],
+    fires: [
+      "verdikt-style/agent-is-not-named",
+      "verdikt-style/agent-is-read-by-capability",
+    ],
     silent: [],
   };
 }

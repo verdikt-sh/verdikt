@@ -25,7 +25,7 @@ Verdikt is young and moves fast. It runs on macOS, and on Linux distributions bu
 ## Features
 
 - **One worktree per task.** Tasks run side by side on the same repository, each on its own branch, folder and range of ports.
-- **Agents in real terminals.** Claude Code runs in a terminal of the app, with its status shown on the task; your own shells sit next to it.
+- **Agents in real terminals.** Your agent runs in a terminal of the app, with its status shown on the task; your own shells sit next to it.
 - **Read and comment.** The task's Markdown and HTML documents open in a reader, where you pin comments to passages for the agent or your team.
 - **Repository scripts.** Scripts a repository keeps in `.verdikt` run in a task's worktree once you trust them.
 - **Archive and restore.** A finished task is archived and its worktree cleaned up; restoring it brings everything back.
@@ -65,7 +65,7 @@ To build it from source, see [Development](#development).
 
 1. Open Verdikt and add a git repository of your machine.
 2. Create a task: write what you want done.
-3. Turn the task on: Claude Code starts in the task's worktree with your prompt.
+3. Turn the task on: the agent starts in the task's worktree with your prompt.
 4. Read what it wrote, comment, and iterate until you are happy with it.
 
 Verdikt starts the `claude` command installed on your machine; install and sign in to [Claude Code](https://docs.anthropic.com/en/docs/claude-code/overview) first.
