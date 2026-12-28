@@ -129,6 +129,7 @@ function NewTaskScreen() {
     pick,
     from,
     repo: named,
+    like,
   } = useSearch({ from: "/_app/new-task" });
   const { home } = useTaskRepo(flow === "" ? pick : flow);
   const repo = home?.id ?? named;
@@ -152,6 +153,7 @@ function NewTaskScreen() {
       id={flow}
       repo={repo}
       from={from}
+      like={like}
       shown={shown}
     />
   );
@@ -203,11 +205,13 @@ function FlowFormScreen({
   id,
   repo,
   from,
+  like,
   shown,
 }: {
   id: string;
   repo: string;
   from: LaunchFrom;
+  like: string;
   shown: ShownView;
 }) {
   const navigate = useNavigate();
@@ -236,7 +240,7 @@ function FlowFormScreen({
         onFrom={(next) => {
           void navigate({
             to: "/new-task",
-            search: { flow: id, from: next, repo },
+            search: { flow: id, from: next, repo, like },
             replace: true,
           });
         }}
@@ -253,7 +257,7 @@ function FlowFormScreen({
               labels.clearUnlessChanged(id, labelled);
             },
             onRefused: ignored,
-            back: { flow: id, from, repo },
+            back: { flow: id, from, repo, like },
           });
         }}
       />

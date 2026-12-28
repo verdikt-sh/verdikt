@@ -225,6 +225,7 @@ export const runAgainInputSchema = runAgainTargetSchema.extend({
 const againReasonSchema = z.enum([
   "unchanged",
   "changed",
+  "input",
   "new",
   "unfinished",
   "conversation",
@@ -278,7 +279,7 @@ const againInNewTaskSchema = z.strictObject({
     fastMode: z.boolean(),
   }),
   onCheckout: z.boolean(),
-  secret: z.boolean(),
+  secrets: z.array(z.string()),
 });
 
 export const runAgainViewSchema = z.strictObject({

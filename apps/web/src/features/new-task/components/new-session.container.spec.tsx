@@ -25,6 +25,7 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -39,6 +40,7 @@ import {
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewSessionContainer } from "~/features/new-task/new-session.container";
+import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
 import {
   claudeModelsQuery,
   flowListQuery,
@@ -48,6 +50,7 @@ import {
   taskListQuery,
   taskRunsQuery,
 } from "~/lib/host-queries";
+import { validateNewTaskSearch } from "~/lib/new-task-search";
 
 const host = vi.hoisted(() => ({
   listTasks: vi.fn<() => Promise<unknown>>(),
@@ -391,6 +394,12 @@ function routerAt(root: () => React.ReactNode, at: string) {
           getParentRoute: () => app,
           path: "/tasks/$taskId",
           component: () => <p>Task view</p>,
+        }),
+        createRoute({
+          getParentRoute: () => app,
+          path: "/new-task",
+          validateSearch: validateNewTaskSearch,
+          component: () => <p>New task</p>,
         }),
       ]),
     ]),
@@ -1364,11 +1373,12 @@ describe("a flow that sets a label the task already has", () => {
     labels: [{ key: "client", value: { kind: "input", name: "client" } }],
   };
 
-  async function blockedBy(text: string) {
+  async function blockedBy(text: string, more: FlowSummary["inputs"] = []) {
     const opened = await openWith(text, {
       flows: [
         {
           ...REPORT,
+          inputs: [...REPORT.inputs, ...more],
           labels: [
             ...REPORT.labels,
             { key: "project", value: { kind: "text", text: "reports" } },
@@ -1552,6 +1562,34 @@ describe("a flow that sets a label the task already has", () => {
       taskId: TASK_ID,
     });
     expect(host.createSession).not.toHaveBeenCalled();
+  });
+
+  it("opens the New task page, filled in, for a flow with a secret input", async () => {
+    const startRef = "refs/remotes/origin/next";
+    host.taskStart.mockResolvedValue({ startRef });
+    const { router, dialog } = await blockedBy(
+      "/report nova",
+      REPORT.inputs.map((input) => ({ ...input, name: "token", secret: true })),
+    );
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: /^Start in a new task/u }),
+    );
+
+    await vi.waitFor(() => {
+      expect(router.state.location.pathname).toBe("/new-task");
+    });
+    expect(router.state.location.search).toMatchObject({
+      flow: REPORT.id,
+      repo: WIDGET.id,
+      like: TASK_ID,
+    });
+    const { read } = renderHook(useFlowFillActions).result.current;
+    expect(read(REPORT.id)).toMatchObject({
+      values: { client: "nova" },
+      like: { branch: { ref: startRef }, secrets: [] },
+    });
+    expect(host.createTask).not.toHaveBeenCalled();
   });
 
   it("gives the prompt back when the new task cannot start", async () => {

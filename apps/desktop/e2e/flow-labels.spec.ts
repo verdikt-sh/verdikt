@@ -13,8 +13,11 @@ import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
+  chooseFlowsFrom,
+  flowOption,
   openNewTask,
   openTaskView,
+  pressNewTask,
   prompt,
   scanBothThemes,
 } from "./new-task-screen.js";
@@ -58,11 +61,17 @@ steps:
   - run: ./scripts/bill.sh
     id: bill
 `,
+  vault: `description: Open the vault of a client
+inputs:
+  client: { type: text, required: true, label: Client }
+  token: { type: text, required: true, secret: true, label: Token }
+labels:
+  client: \${{ inputs.client }}
+steps:
+  - run: ./scripts/report.sh
+    id: vault
+`,
 } as const;
-
-const BILL_THEN_SEND = `${FLOWS.bill}  - run: ./scripts/bill.sh
-    id: send
-`;
 
 const SCRIPTS = {
   "identify.sh": `#!/bin/sh\n"$VERDIKT_COMMAND" output client=acme\n`,
@@ -225,13 +234,13 @@ function billedFor(page: Page, value: string): Locator {
   });
 }
 
-async function askedAgain(page: Page): Promise<Locator> {
+async function askedAgain(page: Page, token = "/bill"): Promise<Locator> {
   await openAgainFromTheRow(page);
   await page.getByRole("button", { name: "Start run 2" }).click();
   const again = page.getByRole("dialog", {
-    name: "Run /bill again with this task's client?",
+    name: `Run ${token} again with this task's client?`,
   });
-  await expect(again).toContainText("The steps it keeps were done for acme.");
+  await expect(again).toBeVisible();
   return again;
 }
 
@@ -246,6 +255,11 @@ async function billedForAcmeThenNova(
   const taskId = STEP_IN_URL.exec(page.url())?.[1] ?? "";
   await openTaskView(page, taskId);
   await expect(billedFor(page, "acme")).toBeVisible();
+  await changeClientToNova(page);
+  return taskId;
+}
+
+async function changeClientToNova(page: Page): Promise<void> {
   await labels(page).getByRole("button", { name: "Add a label" }).click();
   await page
     .getByRole("dialog", { name: "Labels of the task" })
@@ -254,14 +268,9 @@ async function billedForAcmeThenNova(
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
   await expect(labels(page)).toContainText("nova");
-  writeFileSync(
-    join(home.home, ".verdikt", "flows", "bill.yaml"),
-    BILL_THEN_SEND,
-  );
-  return taskId;
 }
 
-test("a flow that runs again takes the client its task has now, once confirmed", async () => {
+test("a flow whose client alone changed runs again for the client of its task, once confirmed", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -311,6 +320,60 @@ test("a flow that runs again starts in a new task for the client of its run", as
       await openTaskView(page, taskId);
       await expect(labels(page)).toContainText("nova");
       await expect(labels(page)).not.toContainText("acme");
+    },
+    { home },
+  );
+});
+
+function vaultForm(page: Page): Locator {
+  return page.getByRole("form", { name: "Inputs of /vault" });
+}
+
+test("a run with a secret input starts in a new task from its form, once the secret is typed again", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, repo.root);
+      await pressNewTask(app);
+      await chooseFlowsFrom(page, /^Personal/u);
+      await flowOption(page, "/vault").click();
+      await page.getByRole("link", { name: /^Continue with \/vault/u }).click();
+      const acme = vaultForm(page).getByLabel(/^Client/u);
+      const token = vaultForm(page).getByLabel(/^Token/u);
+      await acme.fill("acme");
+      await token.fill("first-secret");
+      await page.keyboard.press("ControlOrMeta+Enter");
+      await expect(page).toHaveURL(STEP_IN_URL);
+      const taskId = STEP_IN_URL.exec(page.url())?.[1] ?? "";
+      await openTaskView(page, taskId);
+      await expect(labels(page)).toContainText("acme");
+      await changeClientToNova(page);
+
+      const again = await askedAgain(page, "/vault");
+      await again.getByRole("button", { name: "Start in a new task" }).click();
+
+      await expect(vaultForm(page)).toBeVisible();
+      await expect(page.getByText(/^Type Token again/u)).toBeVisible();
+      await expect(acme).toHaveValue("acme");
+      await expect(token).toHaveValue("");
+      await expect(token).toBeFocused();
+      await expect(page.getByText("first-secret")).toHaveCount(0);
+      await scanBothThemes(page);
+
+      await token.fill("second-secret");
+      await page.keyboard.press("ControlOrMeta+Enter");
+      await expect(page).toHaveURL(STEP_IN_URL);
+      const newTaskId = STEP_IN_URL.exec(page.url())?.[1] ?? "";
+      expect(newTaskId).not.toBe(taskId);
+      await expect(page.getByRole("log")).toContainText("reported", {
+        timeout: 30_000,
+      });
+      await openTaskView(page, newTaskId);
+      await expect(
+        labels(page).getByTitle("client=acme, set by /vault", { exact: true }),
+      ).toBeVisible();
     },
     { home },
   );

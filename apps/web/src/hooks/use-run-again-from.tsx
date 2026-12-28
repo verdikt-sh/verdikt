@@ -225,6 +225,7 @@ export function useRunAgainFrom(taskId: string): RunAgain {
           again.onStarted();
           askNewTask({
             taskId,
+            flowId: view.flowId,
             token: `/${view.flowName}`,
             start: againInNewTaskOf(view, again.input.ab),
           });
