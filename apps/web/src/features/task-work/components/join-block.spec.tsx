@@ -13,7 +13,7 @@ function mergeOf(more: Partial<RunMerge>): RunMerge {
     ],
     next: { id: "check", does: "pnpm test" },
     failure: null,
-    resolve: { model: "sonnet", effort: "medium", always: false },
+    resolve: { agent: null, model: "sonnet", effort: "medium", always: false },
     agent: null,
     ...more,
   };
@@ -111,6 +111,7 @@ const RESOLVING = {
   review: false,
   paths: ["docs/api.md"],
   hunks: 1,
+  runsOnce: false,
 };
 
 it("adds the agent that resolves a conflicting part, with the model and effort of resolve:, as the active step", () => {
@@ -178,7 +179,7 @@ it("adds the review of the merge under resolve: always, even when every part mer
   render(
     <JoinBlock
       merge={mergeOf({
-        resolve: { model: "opus", effort: "high", always: true },
+        resolve: { agent: null, model: "opus", effort: "high", always: true },
       })}
     />,
   );
@@ -255,7 +256,12 @@ it("makes the choice of a person the active step while a file waits for one, bef
         phase: "held",
         failure: "choice",
         lanes: lanesWith("conflict", [{ ...LOGO, names: ["logo.svg"] }]),
-        resolve: { model: "sonnet", effort: "medium", always: true },
+        resolve: {
+          agent: null,
+          model: "sonnet",
+          effort: "medium",
+          always: true,
+        },
       })}
     />,
   );

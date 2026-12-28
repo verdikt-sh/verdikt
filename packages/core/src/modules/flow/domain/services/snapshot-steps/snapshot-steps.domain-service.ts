@@ -6,6 +6,7 @@ import type {
   FrozenScript,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { RESOLVE_MODEL } from "@repo/core/modules/flow/domain/flow/merge.types";
 import type { FrozenFlow } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
 import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
 import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
@@ -120,7 +121,14 @@ export class SnapshotStepsDomainService {
           kind: "merge",
           id,
           joins: joinsAt[index] ?? "",
-          resolve: step.resolve,
+          resolve: {
+            ...step.resolve,
+            model:
+              step.resolve.model ??
+              (this.agents.isTaskAgent(step.resolve.agent)
+                ? RESOLVE_MODEL
+                : AGENT_DEFAULT_MODEL),
+          },
           transition: "goes-on",
           foreach: null,
           outputs: null,

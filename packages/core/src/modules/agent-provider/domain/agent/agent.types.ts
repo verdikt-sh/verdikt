@@ -148,7 +148,7 @@ export interface AgentUnattendedRun {
   instruction: string;
   lockedFolder: string | null;
   requestsFolder: string | null;
-  skillFile: string;
+  skillFile: string | null;
   outputs: readonly string[];
 }
 

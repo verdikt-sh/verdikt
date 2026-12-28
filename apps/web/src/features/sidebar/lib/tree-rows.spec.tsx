@@ -701,7 +701,12 @@ describe("a task that runs a flow", () => {
         ],
         next: null,
         failure: null,
-        resolve: { model: "sonnet", effort: "medium", always: false },
+        resolve: {
+          agent: null,
+          model: "sonnet",
+          effort: "medium",
+          always: false,
+        },
         agent: null,
       },
     };
@@ -1415,6 +1420,7 @@ function rowHeldOnAChoice(
                   next: null,
                   failure: "choice",
                   resolve: {
+                    agent: null,
                     model: "sonnet",
                     effort: "medium",
                     always: false,
@@ -1458,6 +1464,7 @@ describe("a task whose flow waits on a suspended step", () => {
       review: false,
       paths: ["a.md"],
       hunks: 1,
+      runsOnce: false,
     };
 
     expect(rowHeldOnAChoice(null)).toMatchObject({ steps: { steps: 1 } });

@@ -28,8 +28,11 @@ export function skillPromptOf({
   skillFile,
 }: {
   prompt: string;
-  skillFile: string;
+  skillFile: string | null;
 }): string {
+  if (skillFile === null) {
+    return prompt;
+  }
   const call = prompt.split(/\s/u, 1)[0] ?? "";
   return `Follow the skill ${call}: its instructions are in ${skillFile}. Read that file first, then do what it says with what follows.\n\n${prompt}`;
 }

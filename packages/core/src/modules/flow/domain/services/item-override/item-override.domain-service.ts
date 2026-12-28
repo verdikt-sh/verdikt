@@ -22,7 +22,6 @@ import {
   AGENT_NAMES,
   type AgentName,
   isAgentName,
-  TASK_AGENT,
 } from "@repo/core/modules/session/domain/session/agent.catalog";
 import {
   SESSION_EFFORTS,
@@ -152,7 +151,7 @@ export class ItemOverrideDomainService {
   ): AgentName[] {
     return steps.flatMap((step) => {
       if (step.kind === "merge") {
-        return [TASK_AGENT];
+        return [this.agents.agentOf(step.resolve.agent)];
       }
       return runsInSession(step) ? this.agentsPlaying(step, inputs) : [];
     });

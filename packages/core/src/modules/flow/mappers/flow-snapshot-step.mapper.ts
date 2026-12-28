@@ -133,6 +133,7 @@ const snapshotMergeStepSchema = z.object({
   id: z.string(),
   joins: z.string(),
   resolve: z.object({
+    agent: z.string().nullable().default(null),
     model: z.string(),
     effort: z.enum(SESSION_EFFORTS),
     always: z.boolean(),

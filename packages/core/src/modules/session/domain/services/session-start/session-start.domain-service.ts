@@ -36,7 +36,7 @@ export interface StartOptions {
 export interface UnattendedOptions {
   lockedFolder: string | null;
   requestsFolder: string | null;
-  skillFile: string;
+  skillFile: string | null;
   outputs: readonly string[];
 }
 
@@ -71,6 +71,13 @@ export class SessionStartDomainService {
       `its member's task is ${lock.reason}`,
       { metadata: { taskId } },
     );
+  }
+
+  public callsSkill({
+    pendingPrompt,
+    prompt,
+  }: Pick<SessionAggregate, "pendingPrompt" | "prompt">): boolean {
+    return SKILL_CALL.test(pendingPrompt ?? prompt);
   }
 
   public agentStartOf(

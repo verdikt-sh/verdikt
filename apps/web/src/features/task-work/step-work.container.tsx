@@ -1,6 +1,7 @@
 import type {
   FlowRun,
   FlowRunStep,
+  RunMerge,
   StepTarget,
   Task,
   TaskRun,
@@ -8,6 +9,7 @@ import type {
 import { Navigate, useParams, useSearch } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { useAgentNames } from "~/api/agent.queries";
 import { useFlowRunStep, useSubFlowOf, useTaskRuns } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { NotFound } from "~/components/app-shell/not-found";
@@ -143,6 +145,17 @@ export function StepWorkContainer() {
   );
 }
 
+function MergeJoin({ merge }: { merge: RunMerge }) {
+  const agentNameOf = useAgentNames();
+  const { agent } = merge.resolve;
+  return (
+    <JoinBlock
+      merge={merge}
+      agentName={agent === null ? undefined : agentNameOf(agent)}
+    />
+  );
+}
+
 function RunStepWork({
   task,
   runId,
@@ -191,7 +204,7 @@ function RunStepWork({
           seq={seq}
           merge={merge}
         />
-        <JoinBlock merge={merge} />
+        <MergeJoin merge={merge} />
       </>
     );
   }

@@ -33,6 +33,10 @@ export class StepAgentDomainService {
     );
   }
 
+  public runsOnce(agent: AgentName | null): boolean {
+    return agentDescriptionOf(this.agentOf(agent))?.step.runs === "unattended";
+  }
+
   public reachedTools(
     { agent, tools }: Pick<SnapshotSkillStep, "agent" | "tools">,
     launch: FlowSnapshot["launch"],

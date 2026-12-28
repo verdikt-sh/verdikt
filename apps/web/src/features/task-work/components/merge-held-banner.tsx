@@ -8,6 +8,8 @@ import { heldOnAgent, mergeFailureText } from "~/lib/lanes";
 
 const RESOLVE = "Resolve in a session";
 
+const OPEN_SESSION = "Open its session";
+
 function sessionLink(params: { taskId: string; sessionId: string }) {
   return (label: React.ReactNode) => (
     <Link to="/tasks/$taskId/sessions/$sessionId" params={params}>
@@ -37,11 +39,12 @@ export function MergeHeldBanner({
   ) {
     return null;
   }
+  const label = merge.agent?.runsOnce === true ? OPEN_SESSION : RESOLVE;
   const resolve =
     sessionId === null
-      ? { label: RESOLVE, disabled: true as const }
+      ? { label, disabled: true as const }
       : {
-          label: RESOLVE,
+          label,
           link: sessionLink({ taskId, sessionId }),
         };
   const leaveAction = {
@@ -56,7 +59,7 @@ export function MergeHeldBanner({
       tone="warning"
       role="status"
       icon={<TriangleAlert aria-hidden="true" />}
-      title={mergeFailureText(merge.failure)}
+      title={mergeFailureText(merge.failure, merge.agent)}
       actions={[resolve, leaveAction]}
     />
   );

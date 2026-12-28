@@ -164,7 +164,7 @@ export class SessionAgentService {
     }
     const lockedFolder = this.sessionStart.lockedFolderOf(session.taskId, lock);
     const skillFile = await this.skillFiles.fileOf(sessionId);
-    if (skillFile === null) {
+    if (skillFile === null && this.sessionStart.callsSkill(session)) {
       throw new SessionSkillFileMissingException(
         "the skill of this step has no SKILL.md to read",
         { metadata: { sessionId } },

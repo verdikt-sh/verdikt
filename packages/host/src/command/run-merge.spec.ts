@@ -35,7 +35,12 @@ function openMerge(merge: Partial<RunMerge>): OpenMerge {
       ],
       next: null,
       failure: null,
-      resolve: { model: "sonnet", effort: "medium", always: false },
+      resolve: {
+        agent: null,
+        model: "sonnet",
+        effort: "medium",
+        always: false,
+      },
       agent: null,
       ...merge,
     },
@@ -67,6 +72,7 @@ describe("what a merge in conflict waits for", () => {
           review: false,
           paths: ["same.txt"],
           hunks: 1,
+          runsOnce: false,
         },
       }),
     );

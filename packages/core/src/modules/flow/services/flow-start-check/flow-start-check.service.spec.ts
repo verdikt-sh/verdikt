@@ -1002,6 +1002,10 @@ describe("FlowStartCheckService, on a device with Codex and no Claude Code", () 
         name: "merged",
         text: "steps:\n  - id: lanes\n    skill: implement\n    agent: codex\n    workspace: own\n    foreach: [one, two]\n  - merge: all\n",
       },
+      {
+        name: "merged-by-codex",
+        text: "steps:\n  - id: lanes\n    skill: implement\n    agent: codex\n    workspace: own\n    foreach: [one, two]\n  - merge: all\n    resolve: { agent: codex }\n",
+      },
     ]);
   });
 
@@ -1017,6 +1021,7 @@ describe("FlowStartCheckService, on a device with Codex and no Claude Code", () 
     ["/asked-items", [CLAUDE_CODE]],
     ["/later-items", []],
     ["/merged", [CLAUDE_CODE]],
+    ["/merged-by-codex", []],
   ])("names the agents %s misses", async (prompt, missingAgents) => {
     const check = await bed.module.get(FlowService).prepare({
       startRef: null,

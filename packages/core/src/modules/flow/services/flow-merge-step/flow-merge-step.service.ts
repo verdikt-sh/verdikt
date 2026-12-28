@@ -6,18 +6,20 @@ import {
   REVIEW_DONE_INSTRUCTION,
   reviewPromptOf,
 } from "@repo/core/modules/flow/domain/flow/flow-instructions.catalog";
+import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import type { StepStart } from "@repo/core/modules/session/session.service";
-import { TASK_AGENT } from "@repo/core/modules/session/session.service";
 
 @Injectable()
 export class FlowMergeStepService {
+  public constructor(private readonly agents: StepAgentDomainService) {}
+
   public startOf(run: FlowRunAggregate, seq: number): StepStart | null {
     const target = run.resolvesAt(seq);
     const step = run.path().snapshotStep(seq);
     if (target === null || step?.kind !== "merge") {
       return null;
     }
-    const { model, effort } = step.resolve;
+    const { agent, model, effort } = step.resolve;
     const review = target.kind === "review";
     return {
       seq,
@@ -25,7 +27,7 @@ export class FlowMergeStepService {
       prompt: review
         ? reviewPromptOf(run.mergeStartOf(seq))
         : resolvePromptOf(target),
-      agent: TASK_AGENT,
+      agent: this.agents.agentOf(agent),
       model,
       effort,
       instruction: review ? REVIEW_DONE_INSTRUCTION : RESOLVE_DONE_INSTRUCTION,
