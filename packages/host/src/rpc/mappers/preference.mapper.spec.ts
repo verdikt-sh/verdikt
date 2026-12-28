@@ -68,6 +68,8 @@ it("passes every preference through both ways", () => {
     effort: "max",
     permissionMode: "accept-edits",
     fastMode: true,
+    agent: null,
+    agentChoices: {},
     notifyReplyFinished: true,
     notifyNeedsYou: false,
     notifyFlows: true,

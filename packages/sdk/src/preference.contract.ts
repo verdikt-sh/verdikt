@@ -33,6 +33,15 @@ export const permissionModeSchema = z.enum([
   "full-access",
 ]);
 
+export const agentChoiceSchema = z.strictObject({
+  model: modelSchema,
+  effort: effortSchema.nullable(),
+  permissionMode: permissionModeSchema,
+  fastMode: z.boolean(),
+});
+
+export const agentChoicesSchema = z.record(agentIdSchema, agentChoiceSchema);
+
 export const reportWriterSchema = z.enum(["agent", "as-is"]);
 
 export const shortcutChordSchema = z.strictObject({
@@ -60,6 +69,8 @@ export const preferencesSchema = z.strictObject({
   effort: effortSchema,
   permissionMode: permissionModeSchema,
   fastMode: z.boolean(),
+  agent: agentIdSchema.nullable(),
+  agentChoices: agentChoicesSchema,
   notifyReplyFinished: z.boolean(),
   notifyNeedsYou: z.boolean(),
   notifyFlows: z.boolean(),
@@ -83,6 +94,8 @@ export const setPreferenceInputSchema = z.discriminatedUnion("name", [
   z.object({ name: z.literal("effort"), value: effortSchema }),
   z.object({ name: z.literal("permissionMode"), value: permissionModeSchema }),
   z.object({ name: z.literal("fastMode"), value: z.boolean() }),
+  z.object({ name: z.literal("agent"), value: agentIdSchema.nullable() }),
+  z.object({ name: z.literal("agentChoices"), value: agentChoicesSchema }),
   z.object({ name: z.literal("notifyReplyFinished"), value: z.boolean() }),
   z.object({ name: z.literal("notifyNeedsYou"), value: z.boolean() }),
   z.object({ name: z.literal("notifyFlows"), value: z.boolean() }),
@@ -118,6 +131,8 @@ export type FirstLaunch = z.infer<typeof firstLaunchSchema>;
 export type Model = z.infer<typeof modelSchema>;
 export type Effort = z.infer<typeof effortSchema>;
 export type PermissionMode = z.infer<typeof permissionModeSchema>;
+export type AgentChoice = z.infer<typeof agentChoiceSchema>;
+export type AgentChoices = z.infer<typeof agentChoicesSchema>;
 export type ReportWriter = z.infer<typeof reportWriterSchema>;
 export type ShortcutChord = z.infer<typeof shortcutChordSchema>;
 export type ShortcutChanges = z.infer<typeof shortcutChangesSchema>;

@@ -92,6 +92,8 @@ const PREFERENCES: Preferences = {
   effort: "high",
   permissionMode: "own",
   fastMode: false,
+  agent: null,
+  agentChoices: {},
   notifyReplyFinished: true,
   notifyNeedsYou: true,
   notifyFlows: true,

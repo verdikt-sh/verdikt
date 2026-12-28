@@ -92,6 +92,29 @@ const permissionModeSchema = z.enum([
 
 export type PermissionMode = z.infer<typeof permissionModeSchema>;
 
+const AGENT_ID_MAX_LENGTH = 64;
+
+const AGENT_OF_THE_PLAIN_CHOICES = "claude";
+
+const agentIdSchema = z
+  .string()
+  .max(AGENT_ID_MAX_LENGTH)
+  .regex(/^[a-z][a-z0-9-]*$/u);
+
+const agentChoicesSchema = z
+  .record(
+    agentIdSchema,
+    z.strictObject({
+      model: modelSchema,
+      effort: effortSchema.nullable(),
+      permissionMode: permissionModeSchema,
+      fastMode: z.boolean(),
+    }),
+  )
+  .refine((choices) => !(AGENT_OF_THE_PLAIN_CHOICES in choices));
+
+export type AgentChoices = z.infer<typeof agentChoicesSchema>;
+
 const reportWriterSchema = z.enum(["agent", "as-is"]);
 
 const REPORT_WRITER_JSON = versionedJson(
@@ -143,6 +166,8 @@ export interface PreferenceValues {
   effort: Effort;
   permissionMode: PermissionMode;
   fastMode: boolean;
+  agent: string | null;
+  agentChoices: AgentChoices;
   notifyReplyFinished: boolean;
   notifyNeedsYou: boolean;
   notifyFlows: boolean;
@@ -208,6 +233,8 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   effort: new PreferenceDefinition(effortSchema, "high"),
   permissionMode: new PreferenceDefinition(permissionModeSchema, "own"),
   fastMode: new PreferenceDefinition(z.boolean(), false),
+  agent: new PreferenceDefinition(agentIdSchema.nullable(), null),
+  agentChoices: new PreferenceDefinition(agentChoicesSchema, {}),
   notifyReplyFinished: new PreferenceDefinition(z.boolean(), true),
   notifyNeedsYou: new PreferenceDefinition(z.boolean(), true),
   notifyFlows: new PreferenceDefinition(z.boolean(), true),

@@ -84,9 +84,15 @@ export const agentModelsInputSchema = z.strictObject({
   fresh: z.boolean().default(false),
 });
 
+export const agentSignInSchema = z.strictObject({
+  state: z.enum(["signed-in", "signed-out", "unknown"]),
+  command: z.string().nullable(),
+});
+
 export const agentProviderContract = {
   list: oc.output(agentListSchema),
   find: oc.input(findAgentInputSchema).output(foundAgentSchema),
+  signIn: oc.input(findAgentInputSchema).output(agentSignInSchema),
   models: oc.input(agentModelsInputSchema).output(agentModelsSchema),
 };
 
@@ -101,6 +107,8 @@ export type FindAgentInput = z.infer<typeof findAgentInputSchema>;
 export type AgentInstallation = z.infer<typeof agentInstallationSchema>;
 
 export type FoundAgent = z.infer<typeof foundAgentSchema>;
+
+export type AgentSignIn = z.infer<typeof agentSignInSchema>;
 
 export type AgentModel = z.infer<typeof agentModelSchema>;
 

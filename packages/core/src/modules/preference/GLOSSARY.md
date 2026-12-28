@@ -52,6 +52,14 @@ _Avoid_: default repo, current repo
 The preference that picks the model a new task's agent runs with, kept as the id that agent takes, such as `opus` or `claude-opus-5-5`.
 _Avoid_: engine, LLM
 
+**Chosen agent**:
+The preference that names the agent New task and New session propose, none standing for the first one that is installed.
+_Avoid_: default engine, current agent
+
+**Agent choices**:
+The preference that holds the model, the effort, the permission mode and the fast mode kept for each agent other than Claude Code, whose own stay in the preferences of these names.
+_Avoid_: agent profile, agent settings
+
 **Effort**:
 The preference that picks how long the agent of a new session reasons unless its start picks another level: Low, Medium, High, Extra high or Max.
 _Avoid_: thinking level, reasoning budget

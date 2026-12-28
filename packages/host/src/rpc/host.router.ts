@@ -25,7 +25,9 @@ import {
   toAgentList,
   toAgentModels,
   toFindAgentQuery,
+  toAgentSignIn,
   toFoundAgent,
+  toReadAgentSignInQuery,
   toListAgentModelsQuery,
   toListAgentsQuery,
 } from "@repo/host/rpc/mappers/agent-provider.mapper";
@@ -306,6 +308,11 @@ export const hostRouter = os.router({
     ),
     find: os.agentProvider.find.handler(async ({ context, input }) =>
       toFoundAgent(await context.queryBus.execute(toFindAgentQuery(input))),
+    ),
+    signIn: os.agentProvider.signIn.handler(async ({ context, input }) =>
+      toAgentSignIn(
+        await context.queryBus.execute(toReadAgentSignInQuery(input)),
+      ),
     ),
     models: os.agentProvider.models.handler(async ({ context, input }) =>
       toAgentModels(

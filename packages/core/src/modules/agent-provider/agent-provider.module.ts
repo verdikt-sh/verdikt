@@ -8,6 +8,7 @@ import type { ListedAgent } from "@repo/core/modules/agent-provider/domain/agent
 import { FindAgentQueryHandler } from "@repo/core/modules/agent-provider/queries/find-agent/find-agent.query-handler";
 import { ListAgentModelsQueryHandler } from "@repo/core/modules/agent-provider/queries/list-agent-models/list-agent-models.query-handler";
 import { ListAgentsQueryHandler } from "@repo/core/modules/agent-provider/queries/list-agents/list-agents.query-handler";
+import { ReadAgentSignInQueryHandler } from "@repo/core/modules/agent-provider/queries/read-agent-sign-in/read-agent-sign-in.query-handler";
 import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
 import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
 import { CoreCodexModule } from "@repo/core/modules/codex/codex.module";
@@ -37,6 +38,7 @@ const AGENTS: Readonly<Record<ListedAgent, AgentModule>> = {
     ListAgentsQueryHandler,
     FindAgentQueryHandler,
     ListAgentModelsQueryHandler,
+    ReadAgentSignInQueryHandler,
   ],
   exports: [AgentProviderService],
 })

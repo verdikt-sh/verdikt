@@ -334,6 +334,7 @@ export {
   type AgentModel,
   type AgentModels,
   type AgentModelsInput,
+  type AgentSignIn,
   type FindAgentInput,
   type FoundAgent,
 } from "./agent-provider.contract.js";

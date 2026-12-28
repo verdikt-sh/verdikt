@@ -10,12 +10,15 @@ import type {
   AgentResponseDto,
   ListAgentsResponseDto,
 } from "@repo/core/modules/agent-provider/queries/list-agents/list-agents.response.dto";
+import { ReadAgentSignInQuery } from "@repo/core/modules/agent-provider/queries/read-agent-sign-in/read-agent-sign-in.query";
+import type { AgentSignInResponseDto } from "@repo/core/modules/agent-provider/queries/read-agent-sign-in/read-agent-sign-in.response.dto";
 import type {
   Agent,
   AgentList,
   AgentModel,
   AgentModels,
   AgentModelsInput,
+  AgentSignIn,
   FindAgentInput,
   FoundAgent,
 } from "@repo/sdk";
@@ -58,6 +61,19 @@ export function toFoundAgent({
         ? null
         : { path: installation.path, version: installation.version },
   };
+}
+
+export function toReadAgentSignInQuery(
+  input: FindAgentInput,
+): ReadAgentSignInQuery {
+  return new ReadAgentSignInQuery({ agent: input.agent });
+}
+
+export function toAgentSignIn({
+  state,
+  command,
+}: AgentSignInResponseDto): AgentSignIn {
+  return { state, command };
 }
 
 export function toListAgentModelsQuery(

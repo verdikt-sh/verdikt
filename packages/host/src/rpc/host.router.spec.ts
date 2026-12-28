@@ -243,6 +243,8 @@ describe("host router over a message port", () => {
       effort: "high",
       permissionMode: "own",
       fastMode: false,
+      agent: null,
+      agentChoices: {},
       notifyReplyFinished: true,
       notifyNeedsYou: true,
       notifyFlows: true,
