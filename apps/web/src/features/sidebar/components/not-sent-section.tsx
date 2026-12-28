@@ -10,7 +10,7 @@ import {
 import { UnsentKindIcon } from "~/components/unsent-kind-icon";
 import type { MenuNotSent } from "~/features/sidebar/components/organisation-menu";
 import { formatCount } from "~/lib/count";
-import { formatWaitingHere, unsentLine } from "~/lib/unsent-item";
+import { formatWaitingHere, notSentTotal, unsentLine } from "~/lib/unsent-item";
 import { UNSENT_TEXTS } from "~/lib/unsent-messages";
 
 const SHOWN = 3;
@@ -31,19 +31,20 @@ function Rows({ count, items }: Pick<MenuNotSent, "count" | "items">) {
   ));
 }
 
-export function NotSentSection({ count, asOne, items, failed }: MenuNotSent) {
+export function NotSentSection({ count, waiting, items, failed }: MenuNotSent) {
+  const total = notSentTotal({ count, waiting });
   return (
     <>
       <DropdownMenuGroup aria-label={UNSENT_TEXTS.mark}>
         <DropdownMenuLabel>{UNSENT_TEXTS.mark}</DropdownMenuLabel>
-        {!asOne && !failed && <Rows count={count} items={items} />}
+        {!failed && <Rows count={count} items={items} />}
         <DropdownMenuItem asChild variant="muted">
-          <Link to="/settings/organization">
-            {asOne
-              ? formatWaitingHere(count)
-              : count === 1
+          <Link to="/not-sent">
+            {count === 0
+              ? formatWaitingHere(waiting)
+              : total === 1
                 ? "See why"
-                : `See all ${formatCount(count)}`}
+                : `See all ${formatCount(total)}`}
           </Link>
         </DropdownMenuItem>
       </DropdownMenuGroup>

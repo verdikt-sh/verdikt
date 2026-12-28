@@ -17,6 +17,7 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppInsightsRouteImport } from './routes/_app/insights'
 import { Route as AppNewTaskRouteImport } from './routes/_app/new-task'
+import { Route as AppNotSentRouteImport } from './routes/_app/not-sent'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsSectionRouteImport } from './routes/settings/$section'
 import { Route as SettingsAgentsRouteImport } from './routes/settings/agents'
@@ -111,6 +112,11 @@ const AppNewTaskRoute = AppNewTaskRouteImport.update({
   path: '/new-task',
   getParentRoute: () => AppRoute,
 } as any).lazy(() => import('./routes/_app/new-task.lazy').then((d) => d.Route))
+const AppNotSentRoute = AppNotSentRouteImport.update({
+  id: '/not-sent',
+  path: '/not-sent',
+  getParentRoute: () => AppRoute,
+} as any).lazy(() => import('./routes/_app/not-sent.lazy').then((d) => d.Route))
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -440,6 +446,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof AppSplatRoute
   '/insights': typeof AppInsightsRoute
   '/new-task': typeof AppNewTaskRoute
+  '/not-sent': typeof AppNotSentRoute
   '/settings/$section': typeof SettingsSectionRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/open-in': typeof SettingsOpenInRoute
@@ -488,6 +495,7 @@ export interface FileRoutesByTo {
   '/$': typeof AppSplatRoute
   '/insights': typeof AppInsightsRoute
   '/new-task': typeof AppNewTaskRoute
+  '/not-sent': typeof AppNotSentRoute
   '/settings/$section': typeof SettingsSectionRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/open-in': typeof SettingsOpenInRoute
@@ -539,6 +547,7 @@ export interface FileRoutesById {
   '/_app/$': typeof AppSplatRoute
   '/_app/insights': typeof AppInsightsRoute
   '/_app/new-task': typeof AppNewTaskRoute
+  '/_app/not-sent': typeof AppNotSentRoute
   '/settings/$section': typeof SettingsSectionRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/open-in': typeof SettingsOpenInRoute
@@ -592,6 +601,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/insights'
     | '/new-task'
+    | '/not-sent'
     | '/settings/$section'
     | '/settings/agents'
     | '/settings/open-in'
@@ -640,6 +650,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/insights'
     | '/new-task'
+    | '/not-sent'
     | '/settings/$section'
     | '/settings/agents'
     | '/settings/open-in'
@@ -690,6 +701,7 @@ export interface FileRouteTypes {
     | '/_app/$'
     | '/_app/insights'
     | '/_app/new-task'
+    | '/_app/not-sent'
     | '/settings/$section'
     | '/settings/agents'
     | '/settings/open-in'
@@ -797,6 +809,13 @@ declare module '@tanstack/react-router' {
       path: '/new-task'
       fullPath: '/new-task'
       preLoaderRoute: typeof AppNewTaskRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/not-sent': {
+      id: '/_app/not-sent'
+      path: '/not-sent'
+      fullPath: '/not-sent'
+      preLoaderRoute: typeof AppNotSentRouteImport
       parentRoute: typeof AppRoute
     }
     '/settings/': {
@@ -1117,6 +1136,7 @@ interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppInsightsRoute: typeof AppInsightsRoute
   AppNewTaskRoute: typeof AppNewTaskRoute
+  AppNotSentRoute: typeof AppNotSentRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAutomationsAutomationIdRoute: typeof AppAutomationsAutomationIdRoute
   AppAutomationsNewRoute: typeof AppAutomationsNewRoute
@@ -1149,6 +1169,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppInsightsRoute: AppInsightsRoute,
   AppNewTaskRoute: AppNewTaskRoute,
+  AppNotSentRoute: AppNotSentRoute,
   AppIndexRoute: AppIndexRoute,
   AppAutomationsAutomationIdRoute: AppAutomationsAutomationIdRoute,
   AppAutomationsNewRoute: AppAutomationsNewRoute,

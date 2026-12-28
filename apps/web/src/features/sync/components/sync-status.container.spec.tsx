@@ -66,8 +66,10 @@ vi.mock("~/lib/host", async () => {
     sync: {
       status: () =>
         Promise.resolve({
+          orgId: null,
           status: { state: "solo" },
-          unsent: { count: 0, version: 0, trouble: false },
+          unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+          unsentElsewhere: [],
           live: true,
           restored: null,
           next: 0,
@@ -96,8 +98,10 @@ vi.mock("~/lib/notify", async () => {
 
 function snapshot(status: unknown, next: number): SyncStatusSnapshot {
   return {
+    orgId: null,
     status,
-    unsent: { count: 0, version: 0, trouble: false },
+    unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+    unsentElsewhere: [],
     live: true,
     restored: null,
     next,

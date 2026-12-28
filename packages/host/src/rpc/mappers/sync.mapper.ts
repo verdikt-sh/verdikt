@@ -29,14 +29,25 @@ export function toGetSyncStatusQuery(): GetSyncStatusQuery {
 }
 
 export function toSyncStatusSnapshot({
+  orgId,
   status,
   unsent,
+  unsentElsewhere,
   live,
   restored,
   pulled,
   next,
 }: GetSyncStatusResponseDto): SyncStatusSnapshot {
-  return { status, unsent, live, restored, pulled, next };
+  return {
+    orgId,
+    status,
+    unsent,
+    unsentElsewhere,
+    live,
+    restored,
+    pulled,
+    next,
+  };
 }
 
 export function toGetSyncAnnouncementQuery(): GetSyncAnnouncementQuery {
@@ -75,10 +86,12 @@ function toUnsentItem({
   deleted,
   reason,
   since,
+  nextAttemptAt,
   retries,
   retryable,
   copies,
   inside,
+  tooLarge,
 }: UnsentItemResponseDto): UnsentItem {
   return {
     id,
@@ -92,10 +105,12 @@ function toUnsentItem({
     deleted,
     reason,
     since,
+    nextAttemptAt,
     retries,
     retryable,
     copies,
     inside,
+    tooLarge,
   };
 }
 

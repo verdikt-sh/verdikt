@@ -61,7 +61,7 @@ export function NotSentChip({ actions, className }: NotSentChipProps) {
           </div>
         </div>
         <div className="flex items-center gap-1.5 pl-6.5">
-          <UnsentMainButton action={main} />
+          {main !== null ? <UnsentMainButton action={main} /> : null}
           {copy !== null ? <UnsentCopyButton copy={copy} /> : null}
         </div>
       </PopoverContent>

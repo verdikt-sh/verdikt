@@ -19,3 +19,5 @@ Set aside: one outbox per module with a kind argument, which keeps the shareable
 [ADR-0191](0191-a-document-is-any-file-of-its-task-folder-and-the-server-keeps-the-kinds-its-settings-allow.md) gives the shareable document module six upload phases, one per kind of document after the documents of the tasks on screen.
 
 [ADR-0183](0183-each-task-belongs-to-one-organisation.md) removes `restamp` from the contract. [ADR-0233](0233-an-outbox-sends-only-the-writes-of-the-member-signed-in.md) has `waiting`, `outboxPage`, `acknowledge` and `drop` take the organisation and the member, and every outbox but the resolutions' answer only that member's rows.
+
+[ADR-0323](0323-a-write-the-server-does-not-take-stays-on-the-device-and-holds-nothing-back.md) counts every outbox in what waits, so the page never says everything is sent while a document or a label waits.

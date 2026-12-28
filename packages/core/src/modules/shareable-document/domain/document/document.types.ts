@@ -39,3 +39,11 @@ export interface NotShared {
   notShared: "kind" | "size";
   maxBytes: number;
 }
+
+export type DocumentRefusal = DocumentReadInput & Pick<NotShared, "notShared">;
+
+export interface TooLargeDocument extends DocumentReadInput {
+  size: number;
+  maxBytes: number | null;
+  since: Date;
+}

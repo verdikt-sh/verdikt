@@ -115,7 +115,8 @@ describe("SyncEngineService never stops at a write that does not go", () => {
     const { unsent, pending } = await bed.core.module
       .get(SyncProgressService)
       .progress(bed.orgId);
-    return { count: unsent.count, trouble: unsent.trouble, pending };
+    const { count, waiting, trouble } = unsent;
+    return { count: trouble ? count + waiting : count, trouble, pending };
   }
 
   function counting(carrier: Carrier): { pushes: () => number } {
@@ -396,6 +397,9 @@ describe("SyncEngineService never stops at a write that does not go", () => {
       copies: true,
       inside: 0,
     });
+    expect(Date.parse(item?.nextAttemptAt ?? "")).toBeGreaterThan(
+      bed.core.clock.now().getTime(),
+    );
     await expect(
       bed.core.module
         .get(SyncUnsentListService)
@@ -450,6 +454,23 @@ describe("SyncEngineService never stops at a write that does not go", () => {
     ]);
   });
 
+  it("tells that what is not sent changed while no organisation is shown", async () => {
+    const versionInPersonal = async (): Promise<number> => {
+      const { unsent } = await bed.core.module
+        .get(SyncProgressService)
+        .progress(null);
+      return unsent.version;
+    };
+    await tasks(1);
+    const before = await versionInPersonal();
+
+    bed.pushThrough(REFUSED_AS_INVALID);
+    await rename(1);
+    await bed.settle();
+
+    expect(await versionInPersonal()).toBeGreaterThan(before);
+  });
+
   it("asks a refusal nobody will settle again only at a retry or at the next launch", async () => {
     await tasks(1);
     bed.pushThrough(REFUSED_AS_INVALID);
@@ -479,6 +500,7 @@ describe("SyncEngineService never stops at a write that does not go", () => {
       trouble: true,
       pending: false,
     });
+    await idle();
     const before = pushes();
     await later(10 * MINUTE_MS);
     expect(pushes() - before).toBeLessThanOrEqual(2);

@@ -43,8 +43,10 @@ function mount(restored: SyncRestored | null) {
   const queryClient = new QueryClient();
   seedCurrentConnection(queryClient, CONNECTION);
   queryClient.setQueryData(syncStatusQuery().queryKey, {
+    orgId: NORTHWIND_ID,
     status: { state: "synced" },
-    unsent: { count: 0, version: 0, trouble: false },
+    unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+    unsentElsewhere: [],
     live: true,
     restored,
     pulled: 0,

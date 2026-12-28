@@ -17,6 +17,9 @@ import {
 } from "@repo/core/modules/sync/domain/sync-pace/sync-pace.catalog";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import { SyncProgressService } from "@repo/core/modules/sync/services/sync-progress/sync-progress.service";
+import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
+import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
+import { SyncUnsentListService } from "@repo/core/modules/sync/services/sync-unsent-list/sync-unsent-list.service";
 import { SyncWithdrawalOutboxService } from "@repo/core/modules/sync/services/sync-withdrawal-outbox/sync-withdrawal-outbox.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { writeSyncedAutomation } from "@repo/core/test-utils/automation-copy-testing";
@@ -271,6 +274,70 @@ describe("SyncEngineService facing a server that went back in time", () => {
       pending: false,
       behind: false,
     });
+  });
+
+  async function shownNow() {
+    const statuses = bed.core.module.get(SyncStatusService);
+    await statuses.refresh();
+    const { status, unsent, restored } = await statuses.current();
+    const listed = await bed.core.module
+      .get(SyncUnsentListService)
+      .list(bed.orgId);
+    return { status, unsent, restored, listed: listed.length };
+  }
+
+  it("counts nothing as not sent while it sends everything again", async () => {
+    const restore = bed.backUpServer();
+    await bed.createTask(2, "Ship the export");
+    await commented();
+    restore();
+    const during: Awaited<ReturnType<typeof shownNow>>[] = [];
+    bed.pushThrough(async (batch, deliver) => {
+      during.push(await shownNow());
+      return deliver(batch);
+    });
+
+    await reopened();
+
+    expect(during.length).toBeGreaterThan(0);
+    for (const each of during) {
+      expect(each).toMatchObject({
+        status: { state: "uploading", again: true },
+        unsent: { count: 0, waiting: 0, trouble: false },
+        restored: null,
+        listed: 0,
+      });
+    }
+    bed.pushThrough(null);
+    await bed.server.check(bed.orgId);
+    await bed.settle();
+    await expect(shownNow()).resolves.toMatchObject({
+      status: { state: "synced" },
+      unsent: { count: 0, waiting: 0 },
+      restored: { orgId: bed.orgId },
+    });
+  });
+
+  it("counts what is left in one number, and lists none of it, when the server goes out of reach meanwhile", async () => {
+    const restore = bed.backUpServer();
+    await bed.createTask(2, "Ship the export");
+    await commented();
+    restore();
+    bed.pushThrough(NOTHING_REACHES);
+
+    await reopened();
+    const session = bed.core.module.get(SyncSessionService);
+    const reached = await session.status(bed.orgId);
+    vi.spyOn(session, "status").mockResolvedValue({
+      ...reached,
+      link: "unreachable",
+    });
+
+    const { status, unsent, restored, listed } = await shownNow();
+    expect(status).toMatchObject({ state: "offline" });
+    expect(unsent.count).toBe(0);
+    expect(unsent.waiting).toBeGreaterThan(1);
+    expect({ restored, listed }).toEqual({ restored: null, listed: 0 });
   });
 
   it("goes on with what it was sending again once the app is opened again", async () => {
@@ -578,7 +645,6 @@ describe("SyncEngineService facing a server that went back in time", () => {
         `commentThread.save ${THREAD} parent-missing`,
         `comment.save ${COMMENT} parent-missing`,
       ]);
-
       bed.writeAsAColleague([theirTask(now())]);
       await reopened();
       await bed.settle();

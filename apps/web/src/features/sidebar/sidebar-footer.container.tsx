@@ -1,4 +1,4 @@
-import type { ServerConnection, SyncStatus, SyncUnsent } from "@repo/sdk";
+import type { ServerConnection, SyncStatus } from "@repo/sdk";
 
 import { useAgentAccounts } from "~/api/agent-account.queries";
 import { useUnreadCommentsByTask } from "~/api/comment.queries";
@@ -7,19 +7,20 @@ import { useServer } from "~/api/server.queries";
 import { useLeaving } from "~/api/sync.mutations";
 import { useLiveUpdates, useSyncStatus } from "~/api/sync.queries";
 import { useTaskList } from "~/api/task.queries";
-import { useSyncUnsent, useUnsentItems } from "~/api/unsent.queries";
+import { useUnsentElsewhere, useUnsentItems } from "~/api/unsent.queries";
 import {
   SidebarFooter,
   type SidebarFooterStatus,
 } from "~/features/sidebar/components/sidebar-footer";
 import { useCurrentOrganisation } from "~/hooks/use-current-organisation";
+import { useNotSent } from "~/hooks/use-not-sent";
 import { useTasksWaitingOnYou } from "~/hooks/use-session-statuses";
 import { useShownSyncing } from "~/hooks/use-shown-syncing";
 import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
 import { accountTextOf, hasSeveralAccounts } from "~/lib/agent-accounts";
 import type { Space } from "~/lib/in-space";
 import { askProblemReport } from "~/lib/problem-report-ask";
-import { waitingHere } from "~/lib/sync-counts";
+import { NOTHING_NOT_SENT, notSentTotal } from "~/lib/unsent-item";
 
 type ConnectedFooterProps = {
   space: ReturnType<typeof useCurrentOrganisation>;
@@ -44,7 +45,7 @@ function footerStatus(status: SyncStatus): SidebarFooterStatus | null {
 
 function withTrouble(
   status: SidebarFooterStatus | null,
-  { unsent: { count }, live }: { unsent: SyncUnsent; live: boolean },
+  { count, live }: { count: number; live: boolean },
 ): SidebarFooterStatus | null {
   if (status?.state !== "synced" && status?.state !== "syncing") {
     return status;
@@ -93,14 +94,15 @@ function ConnectedFooter({ space, connections }: ConnectedFooterProps) {
   const unread = useUnreadSpaces();
   const leaving = useLeaving();
   const status = useSyncStatus(footerStatus).data ?? null;
-  const waiting = useSyncStatus(waitingHere).data ?? 0;
   const offline = useShownUnreachable(
     status?.state === "offline" ? "unreachable" : "reachable",
   );
   const graced = status?.state === "offline" && !offline ? SYNCING : status;
   const syncing = useShownSyncing(graced?.state === "syncing");
   const shownStatus = graced?.state === "synced" && syncing ? SYNCING : graced;
-  const unsent = useSyncUnsent();
+  const notSent = useNotSent() ?? NOTHING_NOT_SENT;
+  const count = notSentTotal(notSent);
+  const elsewhere = useUnsentElsewhere();
   const live = useLiveUpdates();
   const { items, failed } = useUnsentItems();
   const shown = connections.find(({ orgId }) => orgId === space.current);
@@ -113,6 +115,7 @@ function ConnectedFooter({ space, connections }: ConnectedFooterProps) {
         name: organisation.name,
         account: accountIn(orgId),
         unread: orgId !== space.current && unread.has(orgId),
+        notSent: elsewhere.get(orgId) ?? 0,
         leaving: leaving.has(orgId),
       }))}
       shown={
@@ -122,14 +125,15 @@ function ConnectedFooter({ space, connections }: ConnectedFooterProps) {
               orgId: shown.orgId,
               name: shown.organisation.name,
               server: shown.server.host,
-              status: withTrouble(shownStatus, { unsent, live }),
+              status: withTrouble(shownStatus, { count, live }),
             }
       }
-      notSent={
-        waiting > unsent.count
-          ? { count: waiting, asOne: true, items: null, failed: false }
-          : { count: unsent.count, asOne: unsent.trouble, items, failed }
-      }
+      notSent={{
+        count: notSent.count,
+        waiting: notSent.waiting,
+        items,
+        failed,
+      }}
       personalAccount={accountIn(null)}
       personalUnread={space.current !== null && unread.has(null)}
       onSwitch={(next) => {

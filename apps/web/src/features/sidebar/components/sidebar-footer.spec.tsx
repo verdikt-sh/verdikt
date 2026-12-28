@@ -24,7 +24,7 @@ import {
 
 const NOTHING_UNSENT = {
   count: 0,
-  asOne: false,
+  waiting: 0,
   items: [],
   failed: false,
 };
@@ -57,8 +57,13 @@ async function renderFooter(props: ComponentProps<typeof SidebarFooter>) {
     path: "/settings/organization",
     component: () => <p>Organization settings</p>,
   });
+  const notSent = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/not-sent",
+    component: () => <p>What is not sent</p>,
+  });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([home, organization]),
+    routeTree: rootRoute.addChildren([home, organization, notSent]),
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   render(<RouterProvider router={router} />);
@@ -69,7 +74,13 @@ function connected(status: SidebarFooterStatus | null) {
   return renderFooter({
     mode: "connected",
     organisations: [
-      { orgId: NORTHWIND, name: "Northwind", unread: false, leaving: false },
+      {
+        orgId: NORTHWIND,
+        name: "Northwind",
+        unread: false,
+        notSent: 0,
+        leaving: false,
+      },
     ],
     personalUnread: false,
     notSent: NOTHING_UNSENT,
@@ -141,7 +152,13 @@ it("says Personal when no organisation is shown", async () => {
   await renderFooter({
     mode: "connected",
     organisations: [
-      { orgId: NORTHWIND, name: "Northwind", unread: false, leaving: false },
+      {
+        orgId: NORTHWIND,
+        name: "Northwind",
+        unread: false,
+        notSent: 0,
+        leaving: false,
+      },
     ],
     personalUnread: false,
     notSent: NOTHING_UNSENT,
@@ -250,4 +267,12 @@ it("shows no tooltip when the focus comes back to the icon from a dialog that cl
     icon.focus();
   });
   expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+});
+
+it("leads from the count of what is not sent to its page", async () => {
+  await connected({ state: "not-sent", count: 3, syncing: false });
+
+  fireEvent.click(screen.getByRole("link", { name: "3 not sent" }));
+
+  expect(await screen.findByText("What is not sent")).toBeInTheDocument();
 });

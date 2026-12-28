@@ -1,4 +1,5 @@
 import type { RunnerPlace } from "@repo/host/command/command-plan";
+import { mistyped } from "@repo/host/command/command-refusal";
 import {
   type NamedObject,
   objectNamed,
@@ -63,4 +64,16 @@ export async function unsentChangeNamed(
     list: "verdikt sync unsent",
     objects: await unsentChangesOf(at, null),
   });
+}
+
+export function refuseTooLarge(
+  { item }: UnsentChange,
+  what: "forget" | "send again",
+): void {
+  if (item.tooLarge !== null) {
+    throw mistyped(
+      `This document is over the size the organization keeps, so there is nothing to ${what}. Make it smaller.`,
+      "verdikt sync unsent",
+    );
+  }
 }

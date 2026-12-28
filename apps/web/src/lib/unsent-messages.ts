@@ -1,5 +1,7 @@
 import type { UnsentItem, UnsentReason } from "@repo/sdk";
 
+import { formatBytes } from "~/lib/format";
+
 const REASONS: Record<UnsentReason, string> = {
   "server-error": "The server could not save it.",
   timeout: "The server did not answer in time.",
@@ -27,10 +29,27 @@ const STILL_THERE = "Your team can still see it.";
 
 export const UNSENT_TEXTS = {
   mark: "Not sent",
+  trouble: "The server has trouble saving",
+  elsewhere: "Not sent in another space",
   inTask: "Something here is not sent",
   triedAgain: "Tried again just now.",
   unread: "The list could not be read.",
 } as const;
+
+type UnsentPlace = { server: string; organisation: string; offline: boolean };
+
+function tooLargeText(
+  { size, maxBytes }: NonNullable<UnsentItem["tooLarge"]>,
+  organisation: string,
+): string {
+  const weighs = formatBytes(size);
+  const limit = maxBytes === null ? null : formatBytes(maxBytes);
+  const over =
+    limit === null
+      ? `It is ${weighs}, more than ${organisation} keeps.`
+      : `It is ${limit === weighs ? "just" : `${weighs},`} over the ${limit} ${organisation} keeps.`;
+  return `${over} Make it smaller, or ask an admin to raise the limit.`;
+}
 
 export function unsentReasonText(
   {
@@ -38,9 +57,16 @@ export function unsentReasonText(
     retries,
     retryable,
     deleted,
-  }: Pick<UnsentItem, "reason" | "retries" | "retryable" | "deleted">,
-  { server, offline }: { server: string; offline: boolean },
+    tooLarge,
+  }: Pick<
+    UnsentItem,
+    "reason" | "retries" | "retryable" | "deleted" | "tooLarge"
+  >,
+  { server, organisation, offline }: UnsentPlace,
 ): string {
+  if (tooLarge !== null) {
+    return tooLargeText(tooLarge, organisation);
+  }
   if (offline && retries) {
     return [...(deleted ? [STILL_THERE] : []), OFFLINE, LEAVES_LATER].join(" ");
   }
