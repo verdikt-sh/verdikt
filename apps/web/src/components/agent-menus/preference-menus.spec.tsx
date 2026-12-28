@@ -4,8 +4,8 @@ import { expect, it, vi } from "vitest";
 
 import { CLAUDE } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { PreferenceMenus } from "~/components/agent-menus/preference-menus";
 import { TooltipProvider } from "~/components/ui/tooltip";
-import { PreferenceMenus } from "~/features/new-task/components/preference-menus";
 
 vi.mock("~/lib/host", () => ({ hostPlatform: "darwin" }));
 

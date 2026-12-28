@@ -91,6 +91,7 @@ function useLaunch(): Launch {
           inputs: start.inputs,
           from: start.from,
           agent: start.session.agent,
+          stepsAgent: start.stepsAgent,
           startRef: start.startRef,
           taskId: null,
           model: start.session.model,

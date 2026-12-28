@@ -15,6 +15,7 @@ import {
   FieldLabel,
 } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import { AgentField } from "~/features/automations/components/agent-field";
 import {
   FlowChoice,
   RepositoryChoice,
@@ -241,8 +242,8 @@ export function AutomationForm({
     }
     const fields = fieldsOf(form);
     if (fields !== null && flow !== null && repo !== null) {
-      const { launchText, inputs } = fields;
-      approvedFirst({ flow, repo, launchText, inputs }, () => {
+      const { launchText, inputs, agent = null } = fields;
+      approvedFirst({ flow, repo, launchText, inputs, agent }, () => {
         onSave(fields, repo);
       });
     }
@@ -303,6 +304,12 @@ export function AutomationForm({
             />
           )}
           <InputFields form={form} errors={shown} idOf={idOf} />
+          <AgentField
+            agent={draft.agent}
+            onChange={(agent) => {
+              change({ agent });
+            }}
+          />
           <ScheduleFields
             cronId={ids.cron}
             schedule={draft}

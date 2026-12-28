@@ -93,6 +93,7 @@ export class AutomationViewService {
       ...this.viewOf(automation, { runs: runs.get(id) ?? null, roots, kept }),
       launchText: automation.launchText,
       inputs: inputs.values,
+      agent: automation.agent,
       secretInputs: inputs.secrets.map((name) => ({
         name,
         kept: kept?.state === "kept" && name in kept.values,

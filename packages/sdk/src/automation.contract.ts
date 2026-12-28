@@ -7,6 +7,12 @@ import {
   startFlowTrustSchema,
   startQuestionSchema,
 } from "./flow-local.js";
+import {
+  agentIdSchema,
+  effortSchema,
+  modelSchema,
+  permissionModeSchema,
+} from "./preference.contract.js";
 import { PROMPT_MAX_LENGTH } from "./task-title.js";
 import { shownToolSchema, startToolSchema } from "./tool.contract.js";
 
@@ -130,6 +136,14 @@ export const automationSchema = z.strictObject({
   runs: z.array(occurrenceSchema),
 });
 
+export const automationAgentSchema = z.strictObject({
+  id: agentIdSchema,
+  model: modelSchema,
+  effort: effortSchema,
+  permissionMode: permissionModeSchema,
+  fastMode: z.boolean(),
+});
+
 export const automationDetailSchema = z.strictObject({
   automation: automationSchema,
   launchText: z.string().nullable(),
@@ -137,6 +151,7 @@ export const automationDetailSchema = z.strictObject({
   secretInputs: z.array(
     z.strictObject({ name: z.string(), kept: z.boolean() }),
   ),
+  agent: automationAgentSchema.nullable(),
 });
 
 export const automationListInputSchema = z.strictObject({
@@ -158,6 +173,7 @@ export const automationFieldsSchema = z.strictObject({
   repoId: z.uuid(),
   launchText: z.string().max(PROMPT_MAX_LENGTH).nullable(),
   inputs: z.record(z.string(), z.string().max(100_000)),
+  agent: automationAgentSchema.optional(),
   cron: z.string().max(200),
 });
 
@@ -344,6 +360,8 @@ export type OccurrenceHold = z.infer<typeof occurrenceHoldSchema>;
 export type Occurrence = z.infer<typeof occurrenceSchema>;
 export type OccurrenceDetail = z.infer<typeof occurrenceDetailSchema>;
 export type Automation = z.infer<typeof automationSchema>;
+export type AutomationAgent = z.infer<typeof automationAgentSchema>;
+
 export type AutomationDetail = z.infer<typeof automationDetailSchema>;
 export type FoundAutomation = z.infer<typeof foundAutomationSchema>;
 export type FoundOccurrence = z.infer<typeof foundOccurrenceSchema>;

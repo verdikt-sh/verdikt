@@ -44,6 +44,7 @@ export function StartInNewTask({
       from,
       choice: choices,
       agent: TASK_AGENT,
+      stepsAgent: start.stepsAgent,
       restore: close,
       onOpened: close,
       back: () =>

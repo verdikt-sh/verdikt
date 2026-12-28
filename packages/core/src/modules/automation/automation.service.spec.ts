@@ -28,6 +28,7 @@ const DIGEST_FORM = {
   name: "Digest",
   flow: { level: "project", name: "digest" },
   inputs: {},
+  agent: null,
   cron: "0 8 * * *",
 } as const;
 const REPORT_WITH_A_TOOL = `
@@ -115,6 +116,7 @@ describe("AutomationService", () => {
       repoId: bed.repoId,
       launchText: null,
       inputs: { client: "acme" },
+      agent: null,
       cron: "0 8 * * *",
     });
   }
@@ -157,6 +159,7 @@ describe("AutomationService", () => {
         repo: { id: bed.repoId, name: "platform" },
         launchText: null,
         inputs: { client: "acme" },
+        agent: null,
         cron: "0 8 * * *",
         enabled: true,
         pause: null,
@@ -176,6 +179,7 @@ describe("AutomationService", () => {
         repoId: bed.repoId,
         launchText: null,
         inputs: { extra: "1" },
+        agent: null,
         cron: "0 0 30 2 *",
       });
 
@@ -207,6 +211,7 @@ describe("AutomationService", () => {
             repoId,
             launchText: null,
             inputs: {},
+            agent: null,
             cron: "0 8 * * *",
           })
         ).errors;
@@ -244,6 +249,7 @@ describe("AutomationService", () => {
           repoId: bed.repoId,
           launchText: null,
           inputs,
+          agent: null,
           cron: "0 8 * * 1",
         });
 
@@ -593,6 +599,7 @@ describe("AutomationService", () => {
         repoId: bed.repoId,
         launchText: null,
         inputs: { client: "acme", week: "51" },
+        agent: null,
         cron: "0 8 * * *",
       });
       expect(automation).toMatchObject({ pause: null });

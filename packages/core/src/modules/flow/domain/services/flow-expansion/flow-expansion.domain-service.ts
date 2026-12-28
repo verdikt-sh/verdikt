@@ -136,6 +136,7 @@ export class FlowExpansionDomainService {
         level: flow.ref.level,
       }),
       launch: {
+        agent: null,
         model: choices.model,
         effort: choices.effort,
         serverCode: [],

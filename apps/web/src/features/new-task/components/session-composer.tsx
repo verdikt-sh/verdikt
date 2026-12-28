@@ -11,11 +11,11 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import { useFlows } from "~/api/flow.queries";
 import { useSkills } from "~/api/skill.queries";
+import { AgentMenus } from "~/components/agent-menus/agent-menus";
 import { AccountLabel } from "~/components/app-shell/account-label";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle, PageHeader } from "~/components/app-shell/page";
 import { WorkTitle } from "~/components/work-title";
-import { AgentMenus } from "~/features/new-task/components/agent-menus";
 import { FlowVersion } from "~/features/new-task/components/flow-version";
 import { LabelQuestion } from "~/features/new-task/components/label-question";
 import { LabelledInputs } from "~/features/new-task/components/labelled-inputs";
@@ -189,6 +189,7 @@ export function SessionComposer({
       from: version.from,
       choice,
       agent: chosen.id,
+      stepsAgent: null,
       restore: clear(),
       onOpened: ignored,
       back,

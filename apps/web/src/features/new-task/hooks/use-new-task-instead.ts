@@ -24,6 +24,7 @@ type InsteadStart = {
   space: Space;
   choice: StartPreferences;
   agent: string;
+  stepsAgent: string | null;
   restore: () => void;
   onOpened: () => void;
   back: () => Promise<void>;
@@ -69,6 +70,7 @@ export function useNewTaskInstead(
         repoId,
         branch: startRef === null ? null : branchAt(startRef),
         choice,
+        stepsAgent: given.stepsAgent,
         space,
         secrets,
       },
@@ -82,7 +84,7 @@ export function useNewTaskInstead(
   };
   const startOf = async (given: InsteadStart): Promise<void> => {
     const { flow, repoId, taskId, space, prompt, inputs, from, choice } = given;
-    const { agent, restore, back } = given;
+    const { agent, stepsAgent, restore, back } = given;
     const repo = repos.data?.repos.find(({ id }) => id === repoId);
     if (repo === undefined) {
       restore();
@@ -100,7 +102,7 @@ export function useNewTaskInstead(
     const start = {
       ...newTaskOf(
         { prompt, from, flow, inputs, labels: [] },
-        { repo, choice, orgId: space, agent },
+        { repo, choice, orgId: space, agent, stepsAgent },
       ),
       startRef,
     };
@@ -117,6 +119,7 @@ export function useNewTaskInstead(
         startRef,
         taskId: null,
         agent,
+        stepsAgent,
         model: choice.model,
         effort: choice.effort,
         permissionMode: choice.permissionMode,

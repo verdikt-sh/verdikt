@@ -3,6 +3,7 @@ import { type RefObject, useRef, useState } from "react";
 
 import { useLaunchScript } from "~/api/flow.queries";
 import { usePortRangeSize } from "~/api/script.queries";
+import { SettingRow } from "~/components/agent-menus/setting-row";
 import { ChoiceButton } from "~/components/choice-menu";
 import { Button } from "~/components/ui/button";
 import {
@@ -10,7 +11,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "~/components/ui/popover";
-import { SettingRow } from "~/features/new-task/components/setting-row";
 import {
   type StartFrom,
   useStartName,

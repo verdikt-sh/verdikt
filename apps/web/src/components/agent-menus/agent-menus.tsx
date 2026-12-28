@@ -1,24 +1,39 @@
-import type { Agent } from "@repo/sdk";
+import type { Agent, AgentModels, Effort } from "@repo/sdk";
+import type { ChoiceChange, StartPreferences } from "@repo/sdk/start-choice";
 
 import { AgentIcon } from "~/components/agent-icon";
-import { ChoiceMenu } from "~/components/choice-menu";
 import {
   type MenusLayout,
   Preference,
   PreferenceMenus,
-} from "~/features/new-task/components/preference-menus";
-import type { ChosenAgent } from "~/features/new-task/hooks/use-agent-choice";
+} from "~/components/agent-menus/preference-menus";
+import { ChoiceMenu } from "~/components/choice-menu";
+import type { Choice } from "~/lib/choices";
 import {
+  type Loaded,
   placeholderOf,
   PREFERENCES_LOAD,
   retryOf,
-} from "~/features/new-task/lib/composer";
-import type { Choice } from "~/lib/choices";
+} from "~/lib/loaded";
 import { MESSAGES } from "~/lib/messages";
 
 const LABEL = "Agent";
 
-type AgentMenusProps = { chosen: ChosenAgent; layout?: MenusLayout };
+export type ChosenInMenus = {
+  id: string;
+  agent: Agent | null;
+  offered: readonly Agent[];
+  fixed: boolean;
+  kept: StartPreferences | null;
+  effort: Effort | null;
+  preferences: Loaded;
+  models: Loaded & { data: AgentModels | undefined };
+  pick: (agent: string) => void;
+  change: (change: ChoiceChange) => void;
+  chooseEffort: (effort: Effort) => void;
+};
+
+type AgentMenusProps = { chosen: ChosenInMenus; layout?: MenusLayout };
 
 function choiceOf({ id, label, icon }: Agent): Choice<string> {
   return {
@@ -29,7 +44,7 @@ function choiceOf({ id, label, icon }: Agent): Choice<string> {
   };
 }
 
-function choicesOf({ offered, agent }: ChosenAgent): Choice<string>[] {
+function choicesOf({ offered, agent }: ChosenInMenus): Choice<string>[] {
   const listed = offered.map(choiceOf);
   return agent === null || offered.includes(agent)
     ? listed

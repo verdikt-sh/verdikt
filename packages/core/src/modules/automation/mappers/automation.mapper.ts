@@ -3,6 +3,7 @@ import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
 import { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
 import {
+  type AutomationAgent,
   type AutomationCopy,
   type AutomationFlowLevel,
   type AutomationInputFault,
@@ -11,6 +12,10 @@ import {
   INPUT_FAULT_KINDS,
   PAUSE_REASONS,
 } from "@repo/core/modules/automation/domain/automation/automation.types";
+import {
+  SESSION_EFFORTS,
+  SESSION_PERMISSION_MODES,
+} from "@repo/core/modules/session/session.service";
 import type { AutomationTable } from "@repo/db/sqlite/tables/automation.table";
 import type { Selectable } from "kysely";
 import { z } from "zod";
@@ -25,6 +30,16 @@ const INPUTS_JSON = versionedJson<AutomationInputs>(
     secrets: z.array(z.string()),
   }),
 );
+
+const automationAgentSchema = z.object({
+  id: z.string().min(1),
+  model: z.string().min(1),
+  effort: z.enum(SESSION_EFFORTS).catch("high"),
+  permissionMode: z.enum(SESSION_PERMISSION_MODES).catch("ask"),
+  fastMode: z.boolean().catch(false),
+});
+
+const AGENT_JSON = versionedJson<AutomationAgent>(automationAgentSchema);
 
 const FAULTS_JSON = versionedJson<readonly AutomationInputFault[]>(
   z.array(
@@ -49,6 +64,7 @@ export type AutomationSaveArgs = {
   launchText: string | null;
   inputs: Record<string, string>;
   secretInputs: string[];
+  agent: AutomationAgent | null;
   cron: string;
   enabled: boolean;
   deviceId: string;
@@ -67,6 +83,7 @@ export const COPIED_KEYS = [
   "repo_remote",
   "launch_text",
   "inputs",
+  "agent",
   "cron",
   "enabled",
   "device_id",
@@ -100,6 +117,7 @@ const RECEIVED = z.object({
   launchText: z.string().nullable(),
   inputs: z.record(z.string(), z.string()),
   secretInputs: z.array(z.string()),
+  agent: automationAgentSchema.nullish().catch(null),
   cron: z.string().min(1),
   enabled: z.boolean(),
   deviceId: z.string().min(1),
@@ -147,6 +165,7 @@ export class AutomationMapper implements PersistenceMapper<
         },
         launchText: row.launch_text,
         inputs: INPUTS_JSON.parse(row.inputs),
+        agent: row.agent === null ? null : AGENT_JSON.parse(row.agent),
         cron: row.cron,
         enabled: row.enabled,
         deviceId: row.device_id,
@@ -174,6 +193,10 @@ export class AutomationMapper implements PersistenceMapper<
       repo_remote: automation.repo.remote,
       launch_text: automation.launchText,
       inputs: INPUTS_JSON.stringify(automation.inputs),
+      agent:
+        automation.agent === null
+          ? null
+          : AGENT_JSON.stringify(automation.agent),
       cron: automation.cron,
       enabled: automation.enabled,
       device_id: automation.deviceId,
@@ -208,6 +231,7 @@ export class AutomationMapper implements PersistenceMapper<
         Object.entries(values).filter(([name]) => !secrets.includes(name)),
       ),
       secretInputs: [...secrets],
+      agent: row.agent === null ? null : AGENT_JSON.parse(row.agent),
       cron: row.cron,
       enabled: row.enabled,
       deviceId: row.device_id ?? deviceId,
@@ -230,6 +254,7 @@ export class AutomationMapper implements PersistenceMapper<
       repo: { name: data.repoName, remote: data.repoRemote },
       launchText: data.launchText,
       inputs: { values: data.inputs, secrets: data.secretInputs },
+      agent: data.agent ?? null,
       cron: data.cron,
       enabled: data.enabled,
       deviceId: data.deviceId === deviceId ? null : data.deviceId,

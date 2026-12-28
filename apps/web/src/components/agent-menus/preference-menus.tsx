@@ -7,10 +7,9 @@ import {
 import { ShieldCheck, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { FastModeToggle } from "~/components/agent-menus/fast-mode-toggle";
+import { SettingRow } from "~/components/agent-menus/setting-row";
 import { ChoiceMenu } from "~/components/choice-menu";
-import { FastModeToggle } from "~/features/new-task/components/fast-mode-toggle";
-import { SettingRow } from "~/features/new-task/components/setting-row";
-import type { MenuExtra } from "~/features/new-task/lib/composer";
 import {
   effortChoicesOf,
   FAST_MODE,
@@ -19,6 +18,7 @@ import {
   olderModelChoicesOf,
   permissionChoicesOf,
 } from "~/lib/choices";
+import type { MenuExtra } from "~/lib/loaded";
 
 const MORE_MODELS = "More models";
 

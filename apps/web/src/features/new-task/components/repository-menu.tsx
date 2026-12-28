@@ -7,12 +7,7 @@ import {
   type StartFrom,
   useLoadedStartName,
 } from "~/features/new-task/hooks/use-start-branch";
-import {
-  type Loaded,
-  placeholderOf,
-  REPOS_LOAD,
-  retryOf,
-} from "~/features/new-task/lib/composer";
+import { type Loaded, placeholderOf, REPOS_LOAD, retryOf } from "~/lib/loaded";
 
 type RepositoryMenuProps = {
   repos: Loaded & { data: RepoList | undefined };

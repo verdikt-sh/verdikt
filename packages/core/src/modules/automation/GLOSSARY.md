@@ -10,6 +10,10 @@ An automation of an organisation has a **Private copy** on its server (ADR-0293)
 A flow, the inputs or the launch text it is given and a **Schedule**, which one person has one of their computers start on one repo. Its flow is known by its level and its name, and is read again at each start.
 _Avoid_: routine, scheduled task, recurring task, cron job
 
+**Automation agent**:
+The [Agent](../agent-provider/GLOSSARY.md) an automation keeps, with its model, effort, permission mode and fast mode, for the steps of its flow that name none; an automation that keeps none leaves them to Claude (ADR-0331).
+_Avoid_: default agent, runner, executor
+
 **Schedule**:
 The five-field cron expression that says when an automation is due, read in the time zone this device is in.
 _Avoid_: recurrence, frequency, timetable

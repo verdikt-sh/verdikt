@@ -56,6 +56,7 @@ export interface AgainInNewTask {
   inputs: Record<string, string> | null;
   from: FlowLaunchFrom;
   choices: FlowChoices;
+  stepsAgent: string | null;
   onCheckout: boolean;
   secrets: string[];
 }

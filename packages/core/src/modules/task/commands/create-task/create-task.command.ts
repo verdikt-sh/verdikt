@@ -28,6 +28,7 @@ export interface CreateTaskProps {
   from: FlowLaunchFrom;
   withoutTools: readonly string[];
   askToolsOf: readonly string[];
+  stepsAgent: string | null;
 }
 
 export class CreateTaskCommand extends Command<CreateTaskResponseDto> {

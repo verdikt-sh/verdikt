@@ -30,7 +30,13 @@ export class AutomationCreateRunner implements CommandRunner<"automation create"
     ]);
     const inputs = namedValues(options.input, { option: "input", help: HELP });
     const { level, name: flowName } = flow.entry;
-    const start = { flowName, repo, launchText: options.text, inputs };
+    const start = {
+      flowName,
+      repo,
+      launchText: options.text,
+      inputs,
+      agent: null,
+    };
     const grants = await new AutomationLaunch(at).trusted(start);
     const secrets = await secretInputsOf(at, { repo, flowName });
     return {

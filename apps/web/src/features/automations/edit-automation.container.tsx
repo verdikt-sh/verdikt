@@ -31,6 +31,7 @@ function startOf({
   automation,
   inputs,
   launchText,
+  agent,
 }: AutomationDetail): AutomationDraft {
   const { name, flow, repo, cron } = automation;
   return {
@@ -41,6 +42,7 @@ function startOf({
       flow.id === null
         ? {}
         : { [flow.id]: { ...inputs, [LAUNCH_TEXT]: launchText ?? "" } },
+    agent,
     cron,
     at: pickOf(cron, DEFAULT_AT).at,
     custom: false,

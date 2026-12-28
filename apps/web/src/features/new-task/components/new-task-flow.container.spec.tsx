@@ -1953,6 +1953,7 @@ it("opens filled in like another start, asks for its secret again, and starts fr
           choice,
           space: null,
           secrets: ["token"],
+          stepsAgent: "codex",
         },
       });
     },
@@ -1977,6 +1978,7 @@ it("opens filled in like another start, asks for its secret again, and starts fr
       expect.objectContaining({
         startRef,
         inputs: { goal: "Fix the login", token: "s3cret" },
+        stepsAgent: "codex",
         session: expect.objectContaining(choice),
       }),
     );

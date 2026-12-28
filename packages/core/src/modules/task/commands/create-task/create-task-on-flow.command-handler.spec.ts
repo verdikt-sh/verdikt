@@ -87,6 +87,7 @@ describe("CreateTaskCommand, for a flow with a worktree of its own", () => {
         labels: [],
         withoutTools: [],
         askToolsOf: [],
+        stepsAgent: null,
         startRef: NEXT,
         inputs,
         from: "local",

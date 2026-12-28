@@ -20,11 +20,12 @@ type Within = {
   choice: StartPreferences;
   orgId: string | null;
   agent: string;
+  stepsAgent?: string | null;
 };
 
 export function newTaskOf(
   { flow, ...given }: Given,
-  { repo, choice, orgId, agent }: Within,
+  { repo, choice, orgId, agent, stepsAgent }: Within,
 ): NewTask {
   return {
     ...given,
@@ -40,6 +41,7 @@ export function newTaskOf(
     withoutTools: [],
     askToolsOf: [],
     orgId,
+    stepsAgent,
     session: {
       id: createUuidV7(),
       agent,

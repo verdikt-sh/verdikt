@@ -15,6 +15,7 @@ export interface ExpandInput {
   prompt: string;
   agent?: string | null;
   choices: FlowChoices;
+  stepsAgent?: string | null;
   inputs: Readonly<Record<string, string>> | null;
   from: FlowLaunchFrom | FlowTaskRead;
   startRef: string | null;

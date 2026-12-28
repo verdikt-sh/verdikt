@@ -54,7 +54,13 @@ export function useFlowStart(flowId: string): FlowStart {
           flow,
           labels: pickedBeside(labels, takenKeys(flow)),
         },
-        { repo, choice, orgId, agent: TASK_AGENT },
+        {
+          repo,
+          choice,
+          orgId,
+          agent: TASK_AGENT,
+          stepsAgent: like?.stepsAgent ?? null,
+        },
       );
     },
   };

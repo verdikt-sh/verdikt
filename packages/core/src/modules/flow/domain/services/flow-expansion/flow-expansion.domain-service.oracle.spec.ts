@@ -284,6 +284,7 @@ function model({ cases }: History): Observation[] {
       inputs: [],
       steps: [first, second],
       launch: {
+        agent: null,
         model: TOOLBAR.model,
         effort: TOOLBAR.effort,
         serverCode: [],

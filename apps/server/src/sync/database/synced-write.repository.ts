@@ -283,6 +283,9 @@ async function saveAutomation(
               .end();
           return {
             ...fields,
+            agent: sql<
+              string | null
+            >`coalesce(excluded.agent, automation_copy.agent)`,
             device_id: ofLastTakeOver("device_id"),
             enabled: ofLastTakeOver("enabled"),
             take_overs: ofLastTakeOver("take_overs"),

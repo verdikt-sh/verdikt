@@ -184,21 +184,12 @@ export class FlowRunAgainService {
       );
     }
     const argument = (goal ?? run.snapshot.argument).trim();
-    const { inputs, launch, steps } = run.snapshot;
-    const skill =
-      steps.find(
-        (step): step is SnapshotSkillStep =>
-          step.kind === "skill" && this.agents.isTaskAgent(step.agent),
-      ) ?? null;
+    const { inputs, launch } = run.snapshot;
     return {
       repoId: place.repoId,
       prompt: `/${run.ref.name} ${argument}`.trim(),
-      choices: {
-        model: launch?.model ?? skill?.model ?? AGENT_DEFAULT_MODEL,
-        effort: launch?.effort ?? skill?.effort ?? "high",
-        permissionMode: launch?.permissionMode ?? "ask",
-        fastMode: launch?.fastMode ?? false,
-      },
+      choices: this.choicesOf(run),
+      stepsAgent: launch?.agent ?? null,
       inputs:
         argument === "" && inputs.length > 0
           ? Object.fromEntries(
@@ -218,10 +209,25 @@ export class FlowRunAgainService {
     };
   }
 
+  private choicesOf({ snapshot }: FlowRunAggregate): ExpandInput["choices"] {
+    const { launch, steps } = snapshot;
+    const skill =
+      steps.find(
+        (step): step is SnapshotSkillStep =>
+          step.kind === "skill" && this.agents.isTaskAgent(step.agent),
+      ) ?? null;
+    return {
+      model: launch?.model ?? skill?.model ?? AGENT_DEFAULT_MODEL,
+      effort: launch?.effort ?? skill?.effort ?? "high",
+      permissionMode: launch?.permissionMode ?? "ask",
+      fastMode: launch?.fastMode ?? false,
+    };
+  }
+
   private inNewTask(
     run: FlowRunAggregate,
     {
-      input: { repoId, prompt, choices, from },
+      input: { repoId, prompt, choices, stepsAgent, from },
       launch,
     }: Pick<AgainPreviewed, "input" | "launch">,
   ): AgainInNewTask {
@@ -243,6 +249,7 @@ export class FlowRunAgainService {
             ),
       from: typeof from === "string" ? from : readFrom,
       choices,
+      stepsAgent: stepsAgent ?? null,
       onCheckout: launch?.onCheckout === true,
       secrets: secrets.map(({ name }) => name),
     };

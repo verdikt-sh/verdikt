@@ -27,6 +27,10 @@ export class StepAgentDomainService {
     return this.isTaskAgent(agent) ? null : this.agentOf(agent);
   }
 
+  public isKnown(agent: AgentName): boolean {
+    return agentDescriptionOf(agent) !== null;
+  }
+
   public has(agent: AgentName, capability: AgentStepCapability): boolean {
     return (
       agentDescriptionOf(agent)?.step.capabilities.includes(capability) ?? false

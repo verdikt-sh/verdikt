@@ -93,6 +93,7 @@ export async function createAutomation(
     repoId,
     launchText: null,
     inputs: { client: "acme" },
+    agent: null,
     cron: "0 8 * * *",
     ...input,
   });

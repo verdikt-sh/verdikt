@@ -43,6 +43,7 @@ describe("CreateTaskCommand, for a flow that says task: false", () => {
         labels: [],
         withoutTools: [],
         askToolsOf: [],
+        stepsAgent: null,
         startRef: null,
         inputs: null,
         from: "local",

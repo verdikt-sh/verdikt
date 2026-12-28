@@ -189,6 +189,7 @@ describe("AutomationCopyService", () => {
         launchText: null,
         inputs: { client: "acme" },
         secretInputs: ["token"],
+        agent: null,
         cron: "0 8 * * *",
         enabled: true,
         deviceId,
@@ -357,6 +358,7 @@ describe("AutomationCopyService", () => {
         repoId,
         launchText: null,
         inputs: { client: "acme" },
+        agent: null,
         cron: "0 8 * * 1",
       });
 
@@ -499,9 +501,9 @@ describe("AutomationCopyService", () => {
 
       const automation = await automations.getById(AUTOMATION_ID);
       if (automation === null) throw new Error("the automation is not here");
-      const { name, flow, repo, inputs, cron } = automation;
+      const { name, flow, repo, inputs, agent, cron } = automation;
       automation.change(
-        { name, flow, repo, inputs, cron, launchText: "this week" },
+        { name, flow, repo, inputs, agent, cron, launchText: "this week" },
         bed.clock.now(),
       );
       await automations.save(automation);
@@ -509,6 +511,32 @@ describe("AutomationCopyService", () => {
       await expect(sent()).resolves.toMatchObject([
         { id: AUTOMATION_ID, launchText: "this week" },
       ]);
+    });
+
+    it("sends the agent it is given, keeps it when a row names none, and reads the one of a newer app", async () => {
+      const agent = {
+        id: "codex",
+        model: "gpt-5",
+        effort: "high",
+        permissionMode: "ask",
+        fastMode: false,
+      } as const;
+      const { id } = await createAutomation(bed, {
+        orgId: MEMBER.orgId,
+        agent,
+      });
+      const [mine] = await sent();
+      expect(mine).toMatchObject({ id, agent });
+      const older = { ...mine, owner: MEMBER.owner, agent: undefined };
+
+      await receiveRow({ ...older, name: "Weekly report" });
+      expect(await found(id)).toMatchObject({ name: "Weekly report", agent });
+
+      await receiveRow({
+        ...older,
+        agent: { ...agent, id: "later", effort: "extreme", more: true },
+      });
+      expect((await found(id)).agent).toEqual({ ...agent, id: "later" });
     });
 
     it("keeps an answer that became secret elsewhere, out of the row", async () => {

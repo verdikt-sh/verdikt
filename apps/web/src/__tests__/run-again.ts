@@ -13,6 +13,7 @@ export const SAME_LABELS: Pick<RunAgainView, "otherLabels" | "newTask"> = {
       permissionMode: "ask",
       fastMode: false,
     },
+    stepsAgent: null,
     onCheckout: false,
     secrets: [],
   },

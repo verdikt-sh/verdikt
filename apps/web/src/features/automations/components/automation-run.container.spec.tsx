@@ -58,6 +58,7 @@ vi.mock("~/lib/host", async () => {
           automation: {
             automation: automation({ runs: host.runs() }),
             launchText: null,
+            agent: null,
             inputs: {},
             secretInputs: [{ name: "token", kept: true }],
           },

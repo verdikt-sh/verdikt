@@ -36,6 +36,7 @@ import {
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { INSTALLATION } from "~/__tests__/agents";
 import { automation, occurrence } from "~/__tests__/automations";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { useAutomationFeed } from "~/api/automation.queries";
@@ -70,6 +71,7 @@ const host = vi.hoisted(() => ({
     vi.fn<() => Promise<{ automationId: string; archivedTaskIds: string[] }>>(),
   trust: vi.fn<() => Promise<{ trusted: number }>>(),
   flow: vi.fn<() => Promise<null>>(),
+  found: vi.fn<(agent: string) => boolean>(),
   groups: vi.fn<() => Promise<FlowGroups>>(),
   notice: vi.fn<(code: string, values?: object) => void>(),
   action: vi.fn<(code: string, options: { onAction: () => void }) => void>(),
@@ -121,6 +123,10 @@ vi.mock("~/lib/host", async () => {
       branches: () => Promise.resolve({ branches: [], failure: null }),
     },
     agentProvider: {
+      find: ({ agent }) =>
+        Promise.resolve({
+          installation: host.found(agent) ? INSTALLATION : null,
+        }),
       models: () =>
         Promise.resolve({
           complete: false,
@@ -321,6 +327,7 @@ function detailOf(
   return {
     automation: automation(changes),
     launchText: null,
+    agent: null,
     inputs: { client: "acme" },
     secretInputs: [{ name: "token", kept: true }],
     ...more,
@@ -430,6 +437,7 @@ beforeEach(() => {
   for (const mock of Object.values(host)) mock.mockReset();
   shown();
   host.flow.mockResolvedValue(null);
+  host.found.mockImplementation((agent) => agent === "claude");
   host.server.mockResolvedValue({ connections: [], shown: null });
   host.changes.mockReturnValue(new Promise(() => undefined));
   host.groups.mockResolvedValue(GROUPS);
@@ -564,6 +572,73 @@ it("creates an automation at once, in the list, before the host answers", async 
     inputs: { client: "acme", token: "s3cret" },
     cron: "0 8 * * 1-5",
   });
+});
+
+it("shows no agent to choose while one agent alone is found", async () => {
+  openAt("/automations/new");
+
+  await screen.findByRole("textbox", { name: "Name" });
+  expect(
+    screen.queryByRole("group", { name: "Runs with" }),
+  ).not.toBeInTheDocument();
+});
+
+it("keeps the agent it is given, with its choices, and leaves an untouched one out", async () => {
+  host.found.mockReturnValue(true);
+  host.update.mockResolvedValue({ automation: detailOf(), errors: null });
+  openAt(`/automations/${ID}/edit`);
+  const group = await screen.findByRole("group", { name: "Runs with" });
+
+  await userEvent.click(
+    await within(group).findByRole("button", { name: /^Agent: Claude/u }),
+  );
+  await userEvent.click(
+    await screen.findByRole("menuitemradio", { name: /^Codex/u }),
+  );
+  expect(
+    await within(group).findByRole("button", { name: /^Agent: Codex/u }),
+  ).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  const agent = {
+    id: "codex",
+    model: "default",
+    effort: "high",
+    permissionMode: "own",
+    fastMode: false,
+  };
+  await waitFor(() => {
+    expect(host.update).toHaveBeenCalledWith(
+      expect.objectContaining({ agent }),
+    );
+  });
+  expect(host.prepare).toHaveBeenCalledWith(
+    expect.objectContaining({ stepsAgent: "codex", model: "default" }),
+  );
+});
+
+it("says plainly that the agent of an automation is not on this device", async () => {
+  host.get.mockResolvedValue({
+    automation: detailOf(
+      {},
+      {
+        agent: {
+          id: "codex",
+          model: "gpt-5",
+          effort: "high",
+          permissionMode: "ask",
+          fastMode: false,
+        },
+      },
+    ),
+  });
+  openAt(`/automations/${ID}/edit`);
+
+  expect(
+    await screen.findByText(
+      "Needs Codex, which is not installed on this device.",
+    ),
+  ).toBeVisible();
 });
 
 it("takes a refused automation out of the list, and the notice opens the form as it was", async () => {

@@ -130,7 +130,7 @@ steps:
   - skill: code-review # no agent: Claude again
 ```
 
-A step without `agent:` runs with Claude, whatever agent is chosen in New task or New session: that choice is for a prompt that starts no flow.
+A step without `agent:` runs with Claude, whatever agent is chosen in New task or New session: that choice is for a prompt that starts no flow. Only an [automation](#run-a-flow-on-a-schedule-automations) can give these steps another agent.
 
 `agent:` takes `claude`, `codex` or `grok`. A step that names another agent is checked when the flow is read: it stays listed with its problem, and cannot start, when
 
@@ -938,6 +938,7 @@ An **automation** starts a flow by itself, with inputs you give once. Create one
 - Verdikt must be open for a schedule to start anything. After a sleep, or a time when the app was closed, it starts the latest run it missed, once, and the history says how many others it missed.
 - The hours are those of the time zone your computer is in.
 - An automation reads its flow again at each start. A flow, an input or a repository that is missing or no longer fits pauses it, and its page says what to fix.
+- **Runs with**, shown when this computer has another agent than Claude, picks the agent, the model, the effort and the permission mode of the steps that name no `agent:`, and of a `merge:` step that names none. It replaces the `model:` those steps give, which is a Claude model. A step the agent cannot play pauses the automation; an agent this computer lacks holds the run, which names it, and no other agent starts in its place.
 - When a script of the flow changed since you approved it, the run is held until you read the script and approve it.
 - When the previous run is still working, the new one is skipped. A run that waits for you does not hold back the next one.
 - **Run now** starts it at any time, even turned off.

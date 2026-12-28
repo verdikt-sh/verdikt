@@ -235,6 +235,7 @@ export function fieldsOf({ flow, repo, name, values, draft }: AutomationForm) {
         launchText:
           flow.launchAsk === "text" ? (values[LAUNCH_TEXT] ?? "").trim() : null,
         inputs: filledOf(flow.inputs, values),
+        ...(draft.agent === null ? {} : { agent: draft.agent }),
         cron: draft.cron.trim(),
       };
 }

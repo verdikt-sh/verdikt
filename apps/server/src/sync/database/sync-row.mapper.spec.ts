@@ -348,6 +348,13 @@ describe("a synced row, from the pushed arguments to the pulled change", () => {
       secretInputs: ["token"],
       cron: "0 8 * * *",
       enabled: true,
+      agent: {
+        id: "codex",
+        model: "gpt-5",
+        effort: "high",
+        permissionMode: "ask",
+        fastMode: false,
+      },
       deviceId: "device-1",
       takeOvers: 2,
     };
@@ -366,6 +373,7 @@ describe("a synced row, from the pushed arguments to the pulled change", () => {
         v: 1,
         value: { values: args.inputs, secrets: args.secretInputs },
       }),
+      agent: JSON.stringify({ v: 1, value: args.agent }),
       cron: args.cron,
       enabled: true,
       device_id: args.deviceId,
