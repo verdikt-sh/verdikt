@@ -35,9 +35,5 @@ export const AGENT_LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the claude print ended without an answer",
   "the claude print wrote too much output",
   "this claude refuses a flag of the print",
-  "a Claude account is not used, as Claude Code signs in another way there",
-  "a shared item of a Claude account folder could not be linked",
-  "a shared item of a Claude account folder is held for real, so it is not linked",
-  "the folder of a Claude account could not be read",
   "claude --version could not run",
 ]);
