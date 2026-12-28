@@ -245,7 +245,25 @@ The database names the blobs and the blob store holds them, so one is of no use 
   gcloud storage rsync gs://<bucket> gs://<backup bucket> --recursive
   ```
 
-Restore both together, from the same backup: the blob store first, then the database. For a bucket, run the same command the other way round.
+Restore both together, from the same backup, with the server **stopped**: stop it, restore the blob store, then the database, and start it again. For a bucket, run the same command the other way round. Starting the server is what lets each app see that it went back in time, so never replace the database under a running server. With the compose file, and a database saved with `docker compose exec -T postgres pg_dump --username verdikt --format custom verdikt > verdikt.dump`:
+
+```bash
+docker compose stop server
+# Restore the blob store here: the blob-data volume, or the bucket.
+docker compose exec -T postgres dropdb --username verdikt --force verdikt
+docker compose exec -T postgres createdb --username verdikt verdikt
+docker compose exec -T postgres pg_restore --username verdikt --dbname verdikt < verdikt.dump
+docker compose up --detach --wait
+```
+
+You have nothing else to do. Each app that had seen more than the restored server holds sends its work again by itself, the next time it reaches the server, even weeks later, and tells its member that the server was restored. The server logs a line when an app tells it so.
+
+- **What comes back**: the tasks, documents, comments, resolved threads, automations and deletions each member's device still holds in the organization. A colleague sees them once their author's app was opened again.
+- **What a restore does not undo**: work members wrote since the backup returns. To be rid of it, archive the task, or delete the document or the comment, in the app.
+- **What a member has to move back by hand**: the work of a member who disconnected from the organization, even if they connected again since. Disconnect moves their tasks to Personal, and nothing in Personal is ever sent by itself. The app does not say so: ask that member to move their tasks to the organization again.
+- **What stays lost**: members invited, roles and settings changed since the backup, conversations that had ended, frictions, skill uses and load history sent since the backup, a colleague's thread reopened since the backup, and work no device of its author holds any more.
+- **Who signs in again**: a member who signed in since the backup. A member who joined since then needs a new invitation, and removes the organization from their device first.
+- **Which versions**: an older app never sends its work again by itself, so ask members to update it. An older server is noticed by a recent app in most cases, not all.
 
 On Google Cloud, keep [soft delete](https://docs.cloud.google.com/storage/docs/soft-delete) on as well: by default Google keeps a deleted object for 7 days, and up to 90. It brings back an object deleted by mistake, and does not replace the copy. [Object versioning](https://docs.cloud.google.com/storage/docs/object-versioning) does the same job without an end date, and grows until a lifecycle rule deletes the old versions:
 

@@ -39,7 +39,7 @@ A task whose first flow run ending in success is not told, because a **Schedule*
 _Avoid_: silent task, muted task, background task
 
 **Notified comment cursor**:
-The highest number the server gave a comment this device already took into account for its notifications, one per organisation, which only moves forward (ADR-0154).
+The highest number the server gave a comment this device already took into account for its notifications, one per organisation, which only moves forward (ADR-0154), except after a **Server rollback**, which sets it back to 0 (ADR-0312).
 _Avoid_: last notified comment, seen cursor, notification watermark
 
 **Notified comment**:

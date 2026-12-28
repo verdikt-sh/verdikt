@@ -19,6 +19,13 @@ export const SLOWLY: Backoff = {
   ceilingMs: 30 * MINUTE_MS,
 };
 
+export const RESEND_AGAIN: Backoff = {
+  firstMs: 10 * MINUTE_MS,
+  ceilingMs: 24 * 60 * MINUTE_MS,
+};
+
+export const RESTORE_TOLD_FOR_MS = 7 * 24 * 60 * MINUTE_MS;
+
 export const RETRY_AFTER_CEILING_MS = 2 * MINUTE_MS;
 
 export const SHOWN_AFTER = { attempts: 3, ms: MINUTE_MS };

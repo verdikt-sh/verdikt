@@ -129,16 +129,24 @@ export class SyncDocumentCarryService {
     if (!isDocumentSave(row) || row.deletedAt !== null) {
       return { entry, content: null, outcome: { kind: "carried" } };
     }
-    const bytes = await this.documents.read({
-      taskId: row.taskId,
-      path: row.path,
-    });
-    const hash = bytes === null ? null : await documentContentHash(bytes);
-    if (bytes === null || hash !== row.contentHash) {
+    const document = { taskId: row.taskId, path: row.path };
+    const bytes =
+      (await this.asSaved(row, await this.documents.read(document))) ??
+      (await this.asSaved(row, await this.documents.readKept(document)));
+    if (bytes === null) {
       await this.documents.scan(row.taskId);
       return { entry, content: null, outcome: { kind: "moved" } };
     }
     return { entry, content: { entry, row, bytes }, outcome: null };
+  }
+
+  private async asSaved(
+    { contentHash }: DocumentSaveArgs,
+    bytes: Uint8Array | null,
+  ): Promise<Uint8Array | null> {
+    return bytes !== null && (await documentContentHash(bytes)) === contentHash
+      ? bytes
+      : null;
   }
 
   private async put(

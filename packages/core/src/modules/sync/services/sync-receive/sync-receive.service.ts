@@ -6,12 +6,19 @@ import {
 } from "@repo/core/modules/sync/services/sync-engine/sync-engine.types";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import { SyncPullService } from "@repo/core/modules/sync/services/sync-pull/sync-pull.service";
+import { SyncResendService } from "@repo/core/modules/sync/services/sync-resend/sync-resend.service";
 import { SyncRetryService } from "@repo/core/modules/sync/services/sync-retry/sync-retry.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 import { SyncUnsentService } from "@repo/core/modules/sync/services/sync-unsent/sync-unsent.service";
 
-function mayPull({ organisation: { stage, upload } }: SyncPass): boolean {
-  return stage === "live" || (upload !== null && receivesIn(upload.phase));
+function mayPull({
+  organisation: { stage, upload, readsFirst },
+}: SyncPass): boolean {
+  return (
+    readsFirst ||
+    stage === "live" ||
+    (upload !== null && receivesIn(upload.phase))
+  );
 }
 
 @Injectable()
@@ -25,6 +32,7 @@ export class SyncReceiveService {
     private readonly retries: SyncRetryService,
     private readonly sync: SyncSessionService,
     private readonly unsent: SyncUnsentService,
+    private readonly resends: SyncResendService,
   ) {}
 
   public async answers(pass: SyncPass): Promise<boolean> {
@@ -112,9 +120,10 @@ export class SyncReceiveService {
   }
 
   private async pullAll(
-    { orgId, organisation, nudge, signal }: SyncPass,
+    pass: SyncPass,
     answered: () => void,
   ): Promise<boolean> {
+    const { orgId, organisation, nudge, signal } = pass;
     const awaited = this.unsent.awaitingPull(orgId);
     const pulled = await this.pulls.pull({
       organisation,
@@ -126,8 +135,18 @@ export class SyncReceiveService {
       failed: (retryAfterMs) => {
         this.retries.holdPulls(orgId, retryAfterMs);
       },
+      brought: async (changes) => {
+        if (await this.unsent.parentsBack(organisation.writer, changes)) {
+          nudge.ring();
+        }
+      },
     });
+    if (organisation.mustQueue) {
+      pass.cut();
+      return false;
+    }
     if (pulled) {
+      await this.resends.read(organisation);
       this.pokes.pulled(orgId);
       this.retries.pullsPassed(orgId);
       if (await this.unsent.caughtUp(organisation.writer, awaited)) {

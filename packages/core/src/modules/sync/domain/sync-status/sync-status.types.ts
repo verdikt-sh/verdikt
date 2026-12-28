@@ -4,6 +4,7 @@ export interface SyncSent {
 }
 
 export interface SyncUpload {
+  again: boolean;
   tasks: SyncSent;
   documents: SyncSent;
 }
@@ -20,6 +21,11 @@ export interface SyncUnsent {
   trouble: boolean;
 }
 
+export interface SyncRestored {
+  orgId: string;
+  at: string;
+}
+
 export interface SyncProgress {
   upload: SyncUpload | null;
   waiting: number;
@@ -28,6 +34,7 @@ export interface SyncProgress {
   live: boolean;
   lastSyncedAt: string | null;
   unsent: SyncUnsent;
+  restored: SyncRestored | null;
 }
 
 export type SyncFacts = SyncLinkFacts & SyncProgress;
@@ -36,6 +43,7 @@ export type SyncStatus =
   | { state: "solo" }
   | {
       state: "uploading";
+      again: boolean;
       tasks: SyncSent;
       documents: SyncSent;
       percent: number;

@@ -3,11 +3,26 @@ import type { SyncWriter } from "@repo/core/libs/sync/sync-outbox";
 import type {
   SyncNumberedWrite,
   SyncPageUploaded,
+  SyncResendHistory,
+  SyncResendState,
+  SyncRollback,
+  SyncSeenEpoch,
   SyncStage,
   SyncUnansweredNumber,
   SyncUploadState,
   SyncUploadTotals,
 } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.types";
+import {
+  backoffMs,
+  RESEND_AGAIN,
+} from "@repo/core/modules/sync/domain/sync-pace/sync-pace.catalog";
+
+const NEVER_RESENT: SyncResendHistory = {
+  inARow: 0,
+  startedAt: null,
+  owedAt: null,
+  endedAt: null,
+};
 
 function uploadFrom(since: Date | null): SyncUploadState {
   return {
@@ -38,6 +53,9 @@ export interface SyncOrganisationProps {
   unanswered: readonly SyncUnansweredNumber[] | null;
   provenFrom: number | null;
   cursor: number;
+  seen: SyncSeenEpoch | null;
+  resend: SyncResendState | null;
+  resends: SyncResendHistory;
   lastSyncedAt: Date | null;
   detachedAt: Date | null;
   leavingAt: Date | null;
@@ -67,6 +85,9 @@ export class SyncOrganisationAggregate extends Entity<SyncOrganisationProps> {
         unanswered: [],
         provenFrom: null,
         cursor: 0,
+        seen: null,
+        resend: null,
+        resends: NEVER_RESENT,
         lastSyncedAt: null,
         detachedAt: null,
         leavingAt: null,
@@ -129,6 +150,30 @@ export class SyncOrganisationAggregate extends Entity<SyncOrganisationProps> {
 
   public get cursor(): number {
     return this.props.cursor;
+  }
+
+  public get seen(): SyncSeenEpoch | null {
+    return this.props.seen;
+  }
+
+  public get resend(): SyncResendState | null {
+    return this.props.resend;
+  }
+
+  public get resends(): SyncResendHistory {
+    return this.props.resends;
+  }
+
+  public get mustQueue(): boolean {
+    return this.props.resend?.phase === "queueing";
+  }
+
+  public get owesResend(): boolean {
+    return this.props.resends.owedAt !== null;
+  }
+
+  public get readsFirst(): boolean {
+    return this.props.resend?.phase === "reading";
   }
 
   public get lastSyncedAt(): Date | null {
@@ -226,6 +271,81 @@ export class SyncOrganisationAggregate extends Entity<SyncOrganisationProps> {
     this.touch(at);
   }
 
+  public saw(epoch: SyncSeenEpoch): void {
+    this.props.seen = epoch;
+  }
+
+  public rolledBack({
+    epoch,
+    lastMutationId,
+    reached,
+    at,
+  }: SyncRollback): boolean {
+    this.props.seen = epoch;
+    if (lastMutationId !== null) {
+      this.realign(lastMutationId);
+    }
+    if (reached !== null) {
+      this.rewind(reached);
+    }
+    this.props.resends = {
+      ...this.props.resends,
+      owedAt: this.props.resends.owedAt ?? this.nextResendAt(at),
+    };
+    this.touch(at);
+    return this.startOwed(at);
+  }
+
+  public startOwed(at: Date): boolean {
+    const { owedAt, startedAt } = this.props.resends;
+    const clockWentBack = startedAt !== null && startedAt > at;
+    if (owedAt === null || (owedAt > at && !clockWentBack)) {
+      return false;
+    }
+    if (this.props.stage === "uploading") {
+      this.props.stage = "live";
+      this.props.upload = null;
+    }
+    this.props.resends = {
+      ...this.props.resends,
+      inARow: this.resentLately(at) ? this.props.resends.inARow + 1 : 1,
+      startedAt: at,
+      owedAt: null,
+    };
+    this.props.resend = {
+      phase: "queueing",
+      total: { tasks: 0, documents: 0 },
+    };
+    this.props.cursor = 0;
+    this.touch(at);
+    return true;
+  }
+
+  public queuedAgain(at: Date): void {
+    if (this.props.resend !== null) {
+      this.props.resend = { ...this.props.resend, phase: "reading" };
+      this.props.cursor = 0;
+      this.touch(at);
+    }
+  }
+
+  public sendsAgain(at: Date, total: SyncUploadTotals): void {
+    if (this.readsFirst) {
+      this.props.resend = { phase: "sending", total };
+      this.touch(at);
+    }
+  }
+
+  public sentAgain(at: Date): boolean {
+    if (this.props.resend?.phase !== "sending") {
+      return false;
+    }
+    this.props.resend = null;
+    this.props.resends = { ...this.props.resends, endedAt: at };
+    this.touch(at);
+    return true;
+  }
+
   public rewind(cursor: number): void {
     this.props.cursor = Math.min(this.props.cursor, cursor);
   }
@@ -296,5 +416,22 @@ export class SyncOrganisationAggregate extends Entity<SyncOrganisationProps> {
   public leave(at: Date): void {
     this.detach(at);
     this.props.leavingAt ??= at;
+  }
+
+  private resentLately(at: Date): boolean {
+    const { startedAt } = this.props.resends;
+    return (
+      startedAt !== null &&
+      at.getTime() - startedAt.getTime() < 2 * RESEND_AGAIN.ceilingMs
+    );
+  }
+
+  private nextResendAt(at: Date): Date {
+    const { startedAt, inARow } = this.props.resends;
+    if (startedAt === null || startedAt > at || !this.resentLately(at)) {
+      return at;
+    }
+    const wait = backoffMs(RESEND_AGAIN, { attempts: inARow, random: 0.5 });
+    return new Date(Math.max(at.getTime(), startedAt.getTime() + wait));
   }
 }

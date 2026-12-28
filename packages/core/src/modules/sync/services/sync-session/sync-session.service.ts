@@ -18,7 +18,7 @@ import type {
   DocumentContent,
   PokeWatch,
   PullResult,
-  PullWindow,
+  PullWindowInput,
   SentDocument,
   ServerDocument,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
@@ -205,16 +205,19 @@ export class SyncSessionService implements BeforeApplicationShutdown {
       : { ok: false, failure: "detached" };
   }
 
-  private pullNothing(window: PullWindow): Promise<SyncAnswer<PullResult>> {
+  private pullNothing(
+    window: PullWindowInput,
+  ): Promise<SyncAnswer<PullResult>> {
     return Promise.resolve({
       ok: true,
       value: {
         changes: [],
         cursor: window.after,
-        reached: 0,
+        reached: window.after,
         more: false,
         directory: null,
         storage: null,
+        history: null,
       },
     });
   }

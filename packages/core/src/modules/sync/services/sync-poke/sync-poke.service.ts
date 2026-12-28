@@ -71,6 +71,11 @@ class PokeChannel {
     this.highest = Math.max(this.highest, seq);
   }
 
+  public rolledBack(): void {
+    this.highest = 0;
+    this.unpulled = true;
+  }
+
   public open(wake: (firstHeard: boolean) => void): void {
     if (this.current !== null) {
       return;
@@ -227,6 +232,10 @@ export class SyncPokeService {
 
   public announced(orgId: string, seq: number): void {
     this.channelOf(orgId).announced(seq);
+  }
+
+  public rolledBack(orgId: string): void {
+    this.channels.get(orgId)?.rolledBack();
   }
 
   public open(orgId: string, wake: (firstHeard: boolean) => void): void {

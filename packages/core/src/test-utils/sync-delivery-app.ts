@@ -1,5 +1,6 @@
 import { join } from "node:path";
 
+import type { DynamicModule } from "@nestjs/common";
 import { SqliteDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/sqlite-database-dialect.adapter";
 import { GIT_PORT } from "@repo/core/modules/git/adapters/git/git.port";
 import {
@@ -48,10 +49,11 @@ export interface Outside {
   api: RecordingServer;
   machine: Machine | null;
   features: readonly string[];
+  imports: readonly DynamicModule[];
 }
 
 export async function openDeliveryApp(
-  { directory, secrets, api, machine }: Outside,
+  { directory, secrets, api, machine, imports }: Outside,
   {
     onDisk,
     beforeInit = () => undefined,
@@ -76,6 +78,7 @@ export async function openDeliveryApp(
         scriptFile: join(directory, SCRIPT_FILE),
       }),
       CoreSyncModule.forRoot({ scriptFile: null }),
+      ...imports,
     ],
     overrides: [
       ...withoutComputerName(),

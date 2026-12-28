@@ -21,6 +21,7 @@ import type { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/s
 import { isStopped } from "@repo/core/modules/sync/services/sync-engine/sync-engine.types";
 import { SyncReturnService } from "@repo/core/modules/sync/services/sync-return/sync-return.service";
 import { SyncReturnedTaskService } from "@repo/core/modules/sync/services/sync-returned-task/sync-returned-task.service";
+import { SyncRollbackService } from "@repo/core/modules/sync/services/sync-rollback/sync-rollback.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 import { SyncSettleService } from "@repo/core/modules/sync/services/sync-settle/sync-settle.service";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
@@ -46,6 +47,7 @@ export interface SyncPullRun {
   signal: AbortSignal;
   announced: (reached: number) => void;
   failed: (retryAfterMs: number | null) => void;
+  brought: (changes: readonly SyncChange[]) => Promise<void>;
 }
 
 @Injectable()
@@ -69,6 +71,7 @@ export class SyncPullService {
     private readonly events: EventBus,
     private readonly returns: SyncReturnService,
     private readonly returned: SyncReturnedTaskService,
+    private readonly rollbacks: SyncRollbackService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "sync" });
@@ -79,16 +82,21 @@ export class SyncPullService {
     signal,
     announced,
     failed,
+    brought,
   }: SyncPullRun): Promise<boolean> {
     const identity = organisation.writer;
     let replay = false;
     let replayed = false;
     while (!signal.aborted) {
       this.settles.pullStarts(organisation.orgId);
-      const after = organisation.cursor;
+      const { cursor: after, lastMutationId, clientId, seen } = organisation;
       const answer = await this.sync.pull({
         identity,
-        window: { after, limit: PULL_PAGE_SIZE },
+        window: {
+          after,
+          limit: PULL_PAGE_SIZE,
+          seen: { clientId, epoch: seen },
+        },
         signal,
       });
       if (!answer.ok) {
@@ -101,11 +109,24 @@ export class SyncPullService {
         failed(answer.failure === "busy" ? answer.retryAfterMs : null);
         return false;
       }
+      const found = await this.rollbacks.foundInPull(organisation, {
+        asked: { lastMutationId, cursor: after },
+        answer: answer.value,
+      });
+      if (found !== "none") {
+        if (found === "owed") {
+          failed(null);
+        }
+        return false;
+      }
       announced(answer.value.reached);
       this.storageAt(organisation.orgId, answer.value.storage);
       const { value } = answer;
       const replays = await this.settles.applying(identity, {
-        changes: value.changes,
+        changes: organisation.owesResend
+          ? value.changes.filter(({ row }) => row.owner !== identity.owner)
+          : value.changes,
+        resending: organisation.resend !== null,
         apply: (changes) => this.apply(identity, { ...value, changes }),
       });
       replay ||= replays;
@@ -114,6 +135,7 @@ export class SyncPullService {
       }
       organisation.pulled(value.cursor, this.clock.now());
       await this.organisations.save(organisation);
+      await brought(value.changes);
       await this.statuses.showPulled();
       if (!answer.value.more) {
         if (!replay || replayed) {

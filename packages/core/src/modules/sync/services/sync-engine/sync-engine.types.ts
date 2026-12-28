@@ -9,6 +9,7 @@ export interface SyncRun {
 
 export interface SyncPass extends SyncRun {
   organisation: SyncOrganisationAggregate;
+  cut(): void;
 }
 
 export function isStopped({ aborted }: AbortSignal): boolean {

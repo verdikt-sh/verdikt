@@ -61,6 +61,7 @@ const UPLOAD = {
 
 const UPLOADING: SyncStatus = {
   state: "uploading",
+  again: false,
   tasks: { sent: 3, total: 4 },
   documents: { sent: 1, total: 4 },
   percent: 50,
@@ -142,6 +143,7 @@ describe("the sync status over the host router", () => {
       status: { state: "solo" },
       unsent: { count: 0, version: 0, trouble: false },
       live: true,
+      restored: null,
       pulled: 0,
       next: expect.any(Number),
     });
@@ -179,6 +181,7 @@ describe("the sync status over the host router", () => {
         status: { state: "solo" },
         unsent: { count: 0, version: 0, trouble: false },
         live: true,
+        restored: null,
         pulled: 0,
         next: expect.any(Number),
       },
@@ -196,6 +199,7 @@ describe("the sync status over the host router", () => {
         status: { state: "synced" },
         unsent: { count: 0, version: 0, trouble: false },
         live: true,
+        restored: null,
         pulled: 0,
         next: expect.any(Number),
       },

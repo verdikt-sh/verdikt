@@ -71,6 +71,34 @@ export interface SyncUploadTotals {
   documents: number;
 }
 
+export interface SyncSeenEpoch {
+  id: string;
+  seq: number;
+}
+
+export const SYNC_RESEND_PHASES = ["queueing", "reading", "sending"] as const;
+
+export type SyncResendPhase = (typeof SYNC_RESEND_PHASES)[number];
+
+export interface SyncResendState {
+  phase: SyncResendPhase;
+  total: SyncUploadTotals;
+}
+
+export interface SyncResendHistory {
+  inARow: number;
+  startedAt: Date | null;
+  owedAt: Date | null;
+  endedAt: Date | null;
+}
+
+export interface SyncRollback {
+  epoch: SyncSeenEpoch | null;
+  lastMutationId: number | null;
+  reached: number | null;
+  at: Date;
+}
+
 export interface SyncUploadState extends SyncUploadPosition {
   since: Date | null;
   tasks: SyncCount;

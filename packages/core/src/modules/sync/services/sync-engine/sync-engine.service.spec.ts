@@ -516,6 +516,7 @@ describe("SyncEngineService", () => {
         more: false,
         directory: null,
         storage: null,
+        history: null,
       }),
     );
     await connect();
@@ -1019,8 +1020,9 @@ describe("SyncEngineService", () => {
     it("stops after one realignment when the server still finds a gap", async () => {
       await bed.createTask({ index: 1, title: "Fix the login" });
       await connect();
+      const known = (await attachedRow())?.lastMutationId ?? 0;
       pusher = () =>
-        Promise.resolve({ kind: "out-of-order", lastMutationId: 0 });
+        Promise.resolve({ kind: "out-of-order", lastMutationId: known });
       attempts = [];
 
       await bed.turnTask({ index: 1, state: "off" });

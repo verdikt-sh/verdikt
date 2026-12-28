@@ -2,7 +2,7 @@ import type { WriteIdentity } from "@repo/core/modules/preference/preference.ser
 import type {
   DocumentUpload,
   PokeListener,
-  PullWindow,
+  PullWindowInput,
   PushBatch,
   PushedMutation,
   ServerCallFailure,
@@ -26,7 +26,7 @@ export interface OrganisationPush extends ServerCallOptions {
 
 export interface OrganisationPull extends ServerCallOptions {
   orgId: string;
-  window: PullWindow;
+  window: PullWindowInput;
 }
 
 export interface OrganisationUpload extends UploadCallOptions {
@@ -52,7 +52,7 @@ export interface SyncPushInput {
 
 export interface SyncPullInput {
   identity: WriteIdentity;
-  window: PullWindow;
+  window: PullWindowInput;
   signal?: AbortSignal | undefined;
 }
 

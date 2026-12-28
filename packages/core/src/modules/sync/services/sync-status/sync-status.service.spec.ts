@@ -52,12 +52,14 @@ const SYNCED: SyncFacts = {
   lastSyncedAt: null,
   unsent: { count: 0, version: 0, trouble: false },
   live: true,
+  restored: null,
 };
 
 function sending(tasks: number, total = 100): SyncFacts {
   return {
     ...SYNCED,
     upload: {
+      again: false,
       tasks: { sent: tasks, total },
       documents: { sent: 0, total: 0 },
     },
@@ -72,6 +74,7 @@ const NO_PROGRESS: SyncProgress = {
   lastSyncedAt: null,
   unsent: { count: 0, version: 0, trouble: false },
   live: true,
+  restored: null,
 };
 
 class ScriptedProgress {
@@ -94,6 +97,7 @@ function playedBy(facts: SyncLinkFacts | SyncFacts): SyncSessionStatus {
             live: facts.live,
             lastSyncedAt: facts.lastSyncedAt,
             unsent: facts.unsent,
+            restored: facts.restored,
           }
         : null,
   };
@@ -189,6 +193,7 @@ describe("SyncStatusService", () => {
       status: { state: "synced" },
       unsent: { count: 0, version: 0, trouble: false },
       live: true,
+      restored: null,
       pulled: 0,
       next,
     });
@@ -327,6 +332,7 @@ describe("SyncStatusService", () => {
     port.facts = {
       ...SYNCED,
       upload: {
+        again: false,
         tasks: { sent: 0, total: 1 },
         documents: { sent: 0, total: 3 },
       },
@@ -336,6 +342,7 @@ describe("SyncStatusService", () => {
     await expect(shown()).resolves.toMatchObject({
       status: {
         state: "uploading",
+        again: false,
         tasks: { sent: 0, total: 1 },
         documents: { sent: 0, total: 3 },
       },

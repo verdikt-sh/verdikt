@@ -118,6 +118,14 @@ export class SyncOutboxesService {
     return counts.reduce((sum, count) => sum + count, 0);
   }
 
+  public async waitingToResend(writer: SyncWriter): Promise<SyncUploadTotals> {
+    const [tasks, documents] = await Promise.all([
+      this.of("tasks").waiting(writer),
+      this.of("displayed").waiting(writer),
+    ]);
+    return { tasks, documents };
+  }
+
   public async totals(input: SyncUploadScope): Promise<SyncUploadTotals> {
     const documents = await this.documents.inventory(input);
     const tasks = await this.of("tasks").uploadCount(input);

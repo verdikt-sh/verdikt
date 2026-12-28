@@ -25,9 +25,10 @@ import {
 import { SyncOrganisationAttachedEvent } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation-attached.event";
 import { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import { RESTED_AFTER_MS } from "@repo/core/modules/sync/domain/sync-pace/sync-pace.catalog";
-import type {
-  SyncPass,
-  SyncRun,
+import {
+  isStopped,
+  type SyncPass,
+  type SyncRun,
 } from "@repo/core/modules/sync/services/sync-engine/sync-engine.types";
 import { SyncLeaveService } from "@repo/core/modules/sync/services/sync-leave/sync-leave.service";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
@@ -35,7 +36,9 @@ import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync
 import { SyncPullService } from "@repo/core/modules/sync/services/sync-pull/sync-pull.service";
 import { SyncReceiveService } from "@repo/core/modules/sync/services/sync-receive/sync-receive.service";
 import { SyncRefusalService } from "@repo/core/modules/sync/services/sync-refusal/sync-refusal.service";
+import { SyncResendService } from "@repo/core/modules/sync/services/sync-resend/sync-resend.service";
 import { SyncRetryService } from "@repo/core/modules/sync/services/sync-retry/sync-retry.service";
+import { SyncRollbackService } from "@repo/core/modules/sync/services/sync-rollback/sync-rollback.service";
 import { SyncRunnersService } from "@repo/core/modules/sync/services/sync-runners/sync-runners.service";
 import { SyncSendService } from "@repo/core/modules/sync/services/sync-send/sync-send.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
@@ -88,6 +91,8 @@ export class SyncEngineService
     private readonly retries: SyncRetryService,
     private readonly unsent: SyncUnsentService,
     private readonly refusals: SyncRefusalService,
+    private readonly rollbacks: SyncRollbackService,
+    private readonly resends: SyncResendService,
     private readonly events: EventBus,
     logging: LoggingService,
   ) {
@@ -239,6 +244,7 @@ export class SyncEngineService
         organisation === null || this.retries.inTrouble(orgId)
           ? null
           : await this.unsent.nextAttemptAt(organisation.writer),
+      resendAt: organisation?.resends.owedAt ?? null,
       wake: () => {
         void this.runners.wake(orgId);
       },
@@ -266,8 +272,29 @@ export class SyncEngineService
         ? attached
         : await this.attach(attached, identity);
     await this.pulls.prune(organisation.orgId);
-    await this.exchange({ ...run, organisation });
+    await this.rollbacks.startOwed(organisation);
+    do {
+      const pass = this.passOf(run, organisation);
+      await this.resends.queue(pass);
+      await this.exchange(pass);
+    } while (organisation.mustQueue && !isStopped(run.signal));
     return organisation;
+  }
+
+  private passOf(
+    run: SyncRun,
+    organisation: SyncOrganisationAggregate,
+  ): SyncPass {
+    const cut = new AbortController();
+    return {
+      ...run,
+      organisation,
+      signal: AbortSignal.any([run.signal, cut.signal]),
+      cut: () => {
+        cut.abort();
+        run.nudge.ring();
+      },
+    };
   }
 
   private async exchange(pass: SyncPass): Promise<void> {
@@ -280,6 +307,9 @@ export class SyncEngineService
       open();
       return;
     }
+    if (!(await this.readFirst(pass, open))) {
+      return;
+    }
     const sends = this.sendAlong(pass);
     const lanes = await Promise.allSettled([
       sends,
@@ -289,6 +319,14 @@ export class SyncEngineService
     if (failed !== undefined) {
       throw failed.reason;
     }
+  }
+
+  private async readFirst(pass: SyncPass, open: () => void): Promise<boolean> {
+    const { organisation, signal } = pass;
+    if (organisation.readsFirst) {
+      await this.receives.receive(pass, { sends: Promise.resolve(), open });
+    }
+    return !organisation.readsFirst && !isStopped(signal);
   }
 
   private async sendAlong(pass: SyncPass): Promise<void> {

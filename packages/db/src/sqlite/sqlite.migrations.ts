@@ -88,6 +88,7 @@ import * as createLeftOutTool from "@repo/db/sqlite/migrations/0086-create-left-
 import * as placeToolCall from "@repo/db/sqlite/migrations/0087-place-tool-call";
 import * as addFlowConversationKind from "@repo/db/sqlite/migrations/0088-add-flow-conversation-kind";
 import * as createSyncUnsentWrite from "@repo/db/sqlite/migrations/0089-create-sync-unsent-write";
+import * as addSyncWithdrawalSentAt from "@repo/db/sqlite/migrations/0090-add-sync-withdrawal-sent-at";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -184,4 +185,5 @@ export const sqliteMigrations: Migrations = {
   "0087-place-tool-call": placeToolCall,
   "0088-add-flow-conversation-kind": addFlowConversationKind,
   "0089-create-sync-unsent-write": createSyncUnsentWrite,
+  "0090-add-sync-withdrawal-sent-at": addSyncWithdrawalSentAt,
 };

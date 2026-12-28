@@ -4,6 +4,8 @@ status: accepted
 
 # 0311 — A write the server does not take stays on the device and holds nothing back
 
+A server restored from a backup is covered since [ADR-0312](0312-an-app-sends-its-work-again-to-a-server-that-went-back-in-time.md), and a pull that brings the parent of an unsent write sends that write at once.
+
 One row the server could not save stopped everything. The push that carried it failed whole, the outbox kept it first in line, and the pull and the poke socket, which ran only after the sends, never came: one member stopped receiving the others' work because of one of their own rows. A refused write was the other way round: dropped from its outbox with a line in a log, it stayed on this device for ever while the app said "Synced". A push of a few megabytes on a slow line was cut at 10 s, whatever its size, and began again from zero. This changes these sections, whose ADRs stay accepted for the rest:
 
 - [ADR-0097](0097-the-sync-engine-runs-only-on-triggers-and-numbers-only-on-an-answer.md), "The engine runs only on a trigger", which rules out a timer and a backoff, and "Each answer has one handling, mutation by mutation", which drops a refused write.

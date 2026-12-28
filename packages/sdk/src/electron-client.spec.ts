@@ -1242,6 +1242,7 @@ describe("the request of a failed call", () => {
             next: 1,
             unsent: { count: 0, version: 0, trouble: false },
             live: true,
+            restored: null,
           };
           await Promise.reject(new Error("boom"));
         }),
@@ -1367,6 +1368,7 @@ function streamingHost(): ServedHost {
           next: 1,
           unsent: { count: 0, version: 0, trouble: false },
           live: true,
+          restored: null,
         };
         await new Promise<never>(() => {});
       }),

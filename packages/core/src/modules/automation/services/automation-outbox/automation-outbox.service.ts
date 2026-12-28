@@ -67,9 +67,10 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
   public async uploadPage({
     after,
     limit,
+    again = false,
     ...scope
   }: SyncUploadPageInput): Promise<AutomationSaveArgs[]> {
-    if (!this.isTaken(scope.orgId)) {
+    if (!again && !this.isTaken(scope.orgId)) {
       if (after === null) {
         await this.hold(scope);
       }

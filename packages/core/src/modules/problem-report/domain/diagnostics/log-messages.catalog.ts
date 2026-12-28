@@ -387,6 +387,8 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the server refused a mutation as not this member's",
   "the server refused the content of a document",
   "the server sent a change of a table this app does not know, so it is left out",
+  "the server went back in time again, so this device waits before it sends its work once more",
+  "the server went back in time, so this device sends its work again",
   "the server's documents of a task could not be put back",
   "the servers to tell could not be read",
   "the session dropped while it opened could not be signed out",

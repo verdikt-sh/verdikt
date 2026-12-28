@@ -32,10 +32,11 @@ export function toSyncStatusSnapshot({
   status,
   unsent,
   live,
+  restored,
   pulled,
   next,
 }: GetSyncStatusResponseDto): SyncStatusSnapshot {
-  return { status, unsent, live, pulled, next };
+  return { status, unsent, live, restored, pulled, next };
 }
 
 export function toGetSyncAnnouncementQuery(): GetSyncAnnouncementQuery {

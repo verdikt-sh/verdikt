@@ -12,6 +12,7 @@ import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/serv
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import { SyncStatusDomainService } from "@repo/core/modules/sync/domain/services/sync-status/sync-status.domain-service";
 import type {
+  SyncRestored,
   SyncStatus,
   SyncUnsent,
 } from "@repo/core/modules/sync/domain/sync-status/sync-status.types";
@@ -33,6 +34,7 @@ export interface WatchSyncStatusOptions {
 interface ShownStatus {
   status: SyncStatus;
   unsent: SyncUnsent;
+  restored: SyncRestored | null;
   live: boolean;
   pulled: number;
 }
@@ -45,6 +47,7 @@ function stepOfSameUpload(shown: SyncStatus, status: SyncStatus): boolean {
   return (
     shown.state === "uploading" &&
     status.state === "uploading" &&
+    shown.again === status.again &&
     shown.tasks.total === status.tasks.total &&
     shown.documents.total === status.documents.total
   );
@@ -156,19 +159,28 @@ export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
     ]);
     const facts = { ...link, ...(played ?? progress) };
     const status = this.statuses.statusOf(facts);
-    const { unsent, live } = facts;
+    const { unsent, live, restored } = facts;
     const shown = this.stream.latest?.value ?? null;
     const now = this.clock.now().getTime();
     if (
       shown?.pulled === this.pulled &&
       shown.live === live &&
       isDeepStrictEqual(shown.unsent, unsent) &&
+      isDeepStrictEqual(shown.restored, restored) &&
       stepOfSameUpload(shown.status, status) &&
       now - this.publishedAt < PROGRESS_INTERVAL_MS
     ) {
       return;
     }
-    if (this.stream.publish({ status, unsent, live, pulled: this.pulled })) {
+    if (
+      this.stream.publish({
+        status,
+        unsent,
+        live,
+        restored,
+        pulled: this.pulled,
+      })
+    ) {
       this.publishedAt = now;
     }
   }

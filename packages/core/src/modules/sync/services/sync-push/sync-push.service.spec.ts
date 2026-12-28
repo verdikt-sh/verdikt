@@ -90,6 +90,7 @@ describe("SyncPushService", () => {
                 more: false,
                 directory: null,
                 storage: null,
+                history: null,
               },
             },
       );
