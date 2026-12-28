@@ -126,7 +126,7 @@ export class WriteReportService {
   }
 
   public async agent(): Promise<string | null> {
-    const printer = await this.agents.foundPrinter();
+    const printer = await this.agents.printer();
     return printer?.description.id ?? null;
   }
 
@@ -186,9 +186,8 @@ export class WriteReportService {
     { system, prompt, timeoutMs }: Question,
     signal: AbortSignal | null,
   ): Promise<string | null> {
-    const printer = await this.agents.foundPrinter();
-    const print = printer?.print ?? null;
-    if (printer === null || print === null) {
+    const printer = await this.agents.printer();
+    if (printer === null) {
       return null;
     }
     const env = printer.description.accounts
@@ -197,7 +196,7 @@ export class WriteReportService {
     if (env === null) {
       return null;
     }
-    return print({
+    return printer.print.answer({
       size: "medium",
       system,
       prompt,

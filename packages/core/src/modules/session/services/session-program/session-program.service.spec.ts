@@ -1,4 +1,6 @@
+import { EventBus } from "@nestjs/cqrs";
 import type { SessionStart } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
+import { SessionStepStartedEvent } from "@repo/core/modules/session/domain/session/session-step-started.event";
 import type { StepStart } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionAgentService } from "@repo/core/modules/session/services/session-agent/session-agent.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
@@ -256,5 +258,38 @@ describe("SessionProgramService", () => {
     await start(NEXT).catch(() => null);
 
     expect(take).not.toHaveBeenCalled();
+  });
+
+  it("tells that a step started, once its program runs, and never again for its session", async () => {
+    const told: SessionStepStartedEvent["props"][] = [];
+    bed.module.get(EventBus).subscribe((event) => {
+      if (event instanceof SessionStepStartedEvent) {
+        told.push(event.props);
+      }
+    });
+    await create(NEXT, { ...CODEX_STEP, agent: "claude", model: "opus" });
+
+    await expect(
+      sessions.start({ sessionId: NEXT }, () =>
+        Promise.reject(new Error("no terminal")),
+      ),
+    ).rejects.toThrow("no terminal");
+    expect(told).toEqual([]);
+
+    await start(NEXT);
+    await sessions.ended(NEXT, CLEAN);
+    await sessions.turn(NEXT, "on");
+    await start(NEXT);
+    await start(SESSION);
+
+    expect(told).toEqual([
+      expect.objectContaining({
+        taskId: TASK,
+        sessionId: NEXT,
+        stepIndex: 0,
+        model: "opus",
+        effort: "high",
+      }),
+    ]);
   });
 });

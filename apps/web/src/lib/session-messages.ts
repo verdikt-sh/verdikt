@@ -23,6 +23,9 @@ export const SESSION_EXCEPTION_MESSAGES = {
     detail:
       "It would be able to write in their task folder. Start the session with another agent.",
   },
+  "AGENT.SKILLS_UNREAD": {
+    text: "The agent did not give its list of skills.",
+  },
   "AGENT.WITHOUT_SESSIONS": {
     text: "This agent only plays the steps of a flow.",
     detail: "Start the session with another agent.",

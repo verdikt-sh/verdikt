@@ -1,6 +1,14 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -43,10 +51,48 @@ function record(id: string): void {
   appendFileSync(state, `${JSON.stringify(line)}\n`);
 }
 
+function home(): string {
+  return process.env.GROK_HOME ?? join(homedir(), ".grok");
+}
+
+function sessionFolderOf(id: string): string {
+  return join(home(), "agent-host/sessions", id);
+}
+
+function countTurn(id: string): void {
+  const counts = {
+    inputTokens: 100_000,
+    outputTokens: 10_000,
+    cachedReadTokens: 0,
+    cacheCreationTokens: 0,
+    reasoningTokens: 0,
+    modelCalls: 1,
+  };
+  const turn = {
+    turnId: randomUUID(),
+    endedAt: new Date().toISOString(),
+    ...counts,
+    primaryModelId: "grok-4.7",
+    modelUsage: { "grok-4.7": counts },
+  };
+  mkdirSync(sessionFolderOf(id), { recursive: true });
+  writeFileSync(
+    join(sessionFolderOf(id), "usage.json"),
+    JSON.stringify({ sessionId: id, turns: [turn] }),
+  );
+}
+
+function printAnswer(): void {
+  readFileSync(process.stdin.fd);
+  countTurn(valueOf("--session-id") ?? randomUUID());
+  process.stdout.write(
+    JSON.stringify({ text: readFileSync(answer, "utf8"), is_error: false }),
+  );
+}
+
 function transcriptOf(id: string): string {
-  const home = process.env.GROK_HOME ?? join(homedir(), ".grok");
   const folder = join(
-    home,
+    home(),
     "agent-host/projects",
     process.cwd().slice(1).replaceAll("/", "-"),
     "agent-transcripts",
@@ -76,13 +122,51 @@ function hooksGiven(): HookFile["hooks"] {
       ).hooks;
 }
 
-function runOnce(prompt: string): void {
+async function released(): Promise<void> {
+  const file = process.env.FAKE_GROK_UNTIL;
+  if (file === undefined) return;
+  while (!existsSync(file)) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+async function runOnce(prompt: string): Promise<void> {
   const id = valueOf("--session-id") ?? randomUUID();
   record(id);
   const file = transcriptOf(id);
+  await released();
   write(file, { role: "user", text: prompt });
   write(file, { role: "assistant", text: "I read the skill first." });
   write(file, { role: "assistant", text: readFileSync(answer, "utf8") });
+  countTurn(id);
+}
+
+function inspect(): void {
+  const folder = join(process.cwd(), ".claude/skills");
+  const names = existsSync(folder) ? readdirSync(folder) : [];
+  const skills = names.map((name) => {
+    const path = join(folder, name, "SKILL.md");
+    const description = /^description: (.*)$/mu.exec(
+      readFileSync(path, "utf8"),
+    );
+    return {
+      name,
+      description: description?.[1] ?? "",
+      source: { type: "project", path },
+      userInvocable: true,
+    };
+  });
+  const trusted =
+    process.env.FAKE_GROK_UNTRUSTED !== "1" ||
+    process.env.GROK_FOLDER_TRUST === "0";
+  process.stdout.write(
+    JSON.stringify({
+      cwd: process.cwd(),
+      skills,
+      projectTrusted: trusted,
+      projectInstructions: trusted ? [{ scope: "project" }] : [],
+    }),
+  );
 }
 
 function serveModels(): void {
@@ -171,8 +255,14 @@ if (args[0] === "agent") {
   serveModels();
 } else if (args[0] === "whoami") {
   process.stdout.write("Logged in as ada@example.com\n");
+} else if (args[0] === "inspect") {
+  inspect();
+} else if (args[0] === "sessions" && args[1] === "delete") {
+  rmSync(sessionFolderOf(args[2] ?? ""), { recursive: true, force: true });
+} else if (single === "-") {
+  printAnswer();
 } else if (single === null) {
   interact();
 } else {
-  runOnce(single);
+  await runOnce(single);
 }

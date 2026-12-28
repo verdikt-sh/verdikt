@@ -1773,6 +1773,7 @@ it("lists the skills of the chosen repo from what is loaded, without asking the 
   ]);
   expect(host.listSkills).toHaveBeenCalledWith({
     repoId: PLATFORM.id,
+    agent: "claude",
     startRef: null,
     taskId: null,
   });
@@ -2096,4 +2097,41 @@ it("never hands a slash prompt to another agent while the flows are not read", a
 
   expect(screen.getByRole("button", { name: "Agent: Codex" })).toBeVisible();
   expect(host.create).not.toHaveBeenCalled();
+});
+
+it("lists the skills of the chosen agent with its own sign, and turns the calls already typed into it", async () => {
+  findBothAgents();
+  host.listModels.mockResolvedValue(CODEX_MODELS);
+  host.listSkills.mockResolvedValue({
+    skills: [
+      { name: "tdd", description: null, level: "project" },
+      { name: "polish", description: "Of Codex.", level: "personal" },
+    ],
+    outranked: [],
+  });
+  const { prompt } = await openNewTask();
+  fireEvent.change(prompt, { target: { value: "Fix it with /tdd in /tmp" } });
+
+  await screen.findByRole("button", { name: "Agent: Claude Code" });
+  openMenu("Agent: Claude Code");
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Codex" }));
+
+  await screen.findByRole("button", { name: "Agent: Codex" });
+  expect(prompt).toHaveValue("Fix it with $tdd in /tmp");
+  await vi.waitFor(() => {
+    expect(host.listSkills).toHaveBeenCalledWith({
+      repoId: PLATFORM.id,
+      agent: "codex",
+      startRef: null,
+      taskId: null,
+    });
+  });
+  act(() => {
+    prompt.focus();
+  });
+  fireEvent.change(prompt, { target: { value: "Then /" } });
+  await screen.findByRole("listbox", { name: "Skills" });
+  expect(skillNames()).toEqual(["$tdd", "$polishOf Codex."]);
+  fireEvent.click(screen.getByRole("option", { name: /polish/u }));
+  expect(prompt).toHaveValue("Then $polish ");
 });

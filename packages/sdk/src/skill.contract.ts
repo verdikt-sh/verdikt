@@ -1,10 +1,12 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { agentIdSchema } from "./preference.contract.js";
 import { startAskSchema } from "./repo.contract.js";
 
 export const listSkillsInputSchema = startAskSchema.extend({
   repoId: z.uuid(),
+  agent: agentIdSchema,
 });
 
 export const listedSkillLevelSchema = z.enum(["project", "personal"]);

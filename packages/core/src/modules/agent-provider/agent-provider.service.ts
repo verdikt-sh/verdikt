@@ -3,6 +3,7 @@ import {
   AGENT_PROVIDERS,
   type AgentCost,
   type AgentEvent,
+  type AgentPrint,
   type AgentProviderPort,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import type { AgentCapability } from "@repo/core/modules/agent-provider/domain/agent/agent-capability.types";
@@ -12,6 +13,8 @@ import {
   AgentWithoutSessionsException,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 
+export { AgentSkillsUnreadException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
+
 export {
   AGENT_COMMAND_VARIABLE,
   AGENT_DEFAULT_MODEL,
@@ -20,6 +23,7 @@ export {
   eventNamesIn,
   NO_HOOK_FACTS,
   PROJECT_SKILLS_FOLDER,
+  TASK_AGENT,
   TOKEN_SOURCE_LINES_AT_ONCE,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 
@@ -35,6 +39,8 @@ export type {
   AgentReport,
   AgentSessionLaunch,
   AgentSessions,
+  AgentSkill,
+  AgentSkills,
   AgentStart,
   AgentStatus,
   AgentUnattendedRuns,
@@ -47,6 +53,10 @@ export interface MissingAgent {
   label: string;
   installCommand: string | null;
 }
+
+export type AgentPrinter = Pick<AgentProviderPort, "description"> & {
+  print: AgentPrint;
+};
 
 const CAPABILITIES: readonly AgentCapability[] = [
   "sessions",
@@ -143,7 +153,7 @@ export class AgentProviderService {
       resume: sessions?.resumes ?? false,
       "locks-folder": sessions?.locksFolder ?? false,
       command: sessions?.runsCommand ?? false,
-      skills: sessions?.listsSkills ?? false,
+      skills: sessions !== null && sessions.skills !== null,
       accounts: description.accounts,
       "sign-in": signIn !== null,
       print: print !== null,
@@ -176,21 +186,15 @@ export class AgentProviderService {
     ];
   }
 
-  public printerFor(id: string): AgentProviderPort | null {
-    const own = this.find(id);
-    return own !== null && own.print !== null ? own : this.printer();
-  }
-
-  public printer(): AgentProviderPort | null {
-    return this.providers.find(({ print }) => print !== null) ?? null;
-  }
-
-  public async foundPrinter(): Promise<AgentProviderPort | null> {
+  public async printer(): Promise<AgentPrinter | null> {
     const found = await Promise.all(
-      this.providers
-        .filter(({ print }) => print !== null)
-        .map(async (agent) => ((await agent.find()) === null ? null : agent)),
+      this.providers.map(async (agent) => {
+        const { description, print } = agent;
+        return print === null || (await agent.find()) === null
+          ? null
+          : { description, print };
+      }),
     );
-    return found.find((agent) => agent !== null) ?? null;
+    return found.find((printer) => printer !== null) ?? null;
   }
 }

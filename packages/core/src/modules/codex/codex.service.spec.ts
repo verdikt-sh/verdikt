@@ -246,4 +246,52 @@ describe("CodexService", () => {
 
     await expect(bed.service.agent().signIn?.state()).resolves.toBe(state);
   });
+
+  function skillsIn(folder = "/work/repo") {
+    const source = bed.service.agent().sessions?.skills?.source;
+    if (source?.from !== "agent") {
+      throw new TypeError("codex tells its skills itself");
+    }
+    return source.list(folder);
+  }
+
+  describe("the skills of a folder", () => {
+    const REVIEW = {
+      name: "review",
+      description: "Read a diff.",
+      file: "/review/SKILL.md",
+    };
+
+    it("are the ones the program tells, the project's apart, one per name", async () => {
+      bed.cli.skills = [
+        { ...REVIEW, scope: "repo" },
+        { ...REVIEW, scope: "user" },
+        { ...REVIEW, name: "tdd", scope: "user" },
+      ];
+
+      await expect(skillsIn()).resolves.toEqual([
+        { ...REVIEW, level: "project" },
+        { ...REVIEW, name: "tdd", level: "personal" },
+      ]);
+    });
+
+    it("are asked once for two readers at the same time, and again for the next", async () => {
+      await Promise.all([skillsIn(), skillsIn(), skillsIn("/other")]);
+      await skillsIn();
+
+      expect(bed.cli.asked).toEqual([
+        "skills /work/repo",
+        "skills /other",
+        "skills /work/repo",
+      ]);
+    });
+
+    it("are none without the program, and unknown when it gives no answer", async () => {
+      bed.cli.skills = null;
+      await expect(skillsIn()).resolves.toBeNull();
+
+      bed.shell.runnables.clear();
+      await expect(skillsIn()).resolves.toEqual([]);
+    });
+  });
 });

@@ -1,3 +1,4 @@
+import { agentNamed } from "@repo/host/command/agent-names";
 import {
   type CommandPlan,
   type CommandRunner,
@@ -30,7 +31,9 @@ export class SkillListRunner implements CommandRunner<"skill list"> {
       (options.repo === null && task !== null
         ? await repos.ofTask(task.id)
         : null) ?? (await repos.named(options.repo));
+    const agent = await agentNamed(host, options.agent);
     const read = await host.skill.list({
+      agent: agent.id,
       repoId: repo.id,
       startRef: repo.startBranch?.ref ?? null,
       taskId: task?.id ?? null,

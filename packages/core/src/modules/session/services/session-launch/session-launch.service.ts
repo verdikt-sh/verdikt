@@ -23,13 +23,17 @@ import {
   type SessionPlugins,
   SessionPluginsService,
 } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
+import { SessionSkillsService } from "@repo/core/modules/session/services/session-skills/session-skills.service";
 
 export interface SessionLaunchInput {
   agent: AgentSessions;
   ready: ReadyAgent;
   accountEnv: Readonly<Record<string, string>>;
   lock: TaskLock;
+  folder: () => Promise<string | null>;
 }
+
+const NO_FOLDER = (): Promise<null> => Promise.resolve(null);
 
 function firstFailureOf(settled: PromiseSettledResult<unknown>[]): unknown {
   for (const result of settled) {
@@ -62,6 +66,7 @@ export class SessionLaunchService {
     private readonly hooks: SessionHooksService,
     private readonly plugins: SessionPluginsService,
     private readonly environments: SessionEnvironmentService,
+    private readonly skills: SessionSkillsService,
   ) {}
 
   public async commandEnvOf(
@@ -78,6 +83,7 @@ export class SessionLaunchService {
         agentId: session.agent,
         agentVersion,
         agent: null,
+        folder: NO_FOLDER,
       }),
       this.plugins.commandEnv(),
     ]);
@@ -86,7 +92,7 @@ export class SessionLaunchService {
 
   public async launchOf(
     session: SessionAggregate,
-    { agent, ready, accountEnv, lock }: SessionLaunchInput,
+    { agent, ready, accountEnv, lock, folder }: SessionLaunchInput,
   ): Promise<AgentSessionLaunch> {
     const sessionId = session.id;
     const lockedFolder = this.sessionStart.lockedFolderOf(session.taskId, lock);
@@ -112,6 +118,7 @@ export class SessionLaunchService {
         agentId: session.agent,
         agentVersion: ready.version,
         agent,
+        folder,
       }),
       this.plugins.plugins(),
       this.environments.toolsOf(sessionId),
@@ -129,19 +136,24 @@ export class SessionLaunchService {
     const plugins = pluginsRead.value;
     const tools = toolsOpened.value;
     try {
-      const launch = await ready.launch(
-        this.sessionStart.agentStartOf(session, {
-          accountEnv,
-          hooks: agentHooksOf(hooks, plugins),
-          lockedFolder,
-          pluginFolders: plugins.folders,
-          mcpConfig: tools?.config ?? null,
-          workflowScript: tools?.workflowScript ?? null,
-          skills: tools?.skills ?? null,
-          hasCommand: hooks !== null && plugins.hasCommand,
-          conversationNamedBy: agent.conversation?.namedBy ?? "verdikt",
+      const start = this.sessionStart.agentStartOf(session, {
+        accountEnv,
+        hooks: agentHooksOf(hooks, plugins),
+        lockedFolder,
+        pluginFolders: plugins.folders,
+        mcpConfig: tools?.config ?? null,
+        workflowScript: tools?.workflowScript ?? null,
+        skills: tools?.skills ?? null,
+        hasCommand: hooks !== null && plugins.hasCommand,
+        conversationNamedBy: agent.conversation?.namedBy ?? "verdikt",
+      });
+      const launch = await ready.launch({
+        ...start,
+        prompt: await this.skills.promptFor(start.prompt, {
+          skills: agent.skills,
+          folder,
         }),
-      );
+      });
       return {
         ...launch,
         env: this.environments.give(sessionId, {

@@ -80,6 +80,7 @@ export interface HookFacts {
   lastAssistantMessage: string | null;
   promptId: string | null;
   skillCall: SkillCallFacts | null;
+  typedSkills: readonly string[];
   switchedModel: string | null;
   effortLevel: string | null;
   workflowRunId: string | null;

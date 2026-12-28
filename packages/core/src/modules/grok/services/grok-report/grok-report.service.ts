@@ -28,6 +28,8 @@ const WRITING_TOOLS: ReadonlySet<string> = new Set([
 
 const LEAVING = "shutdown";
 
+const IDLE = "idle_prompt";
+
 const RUNNING_TASK = "running";
 
 const text = z.string().nullable().catch(null);
@@ -45,6 +47,7 @@ const hookBodySchema = z.object({
   reason: text,
   is_interrupt: z.boolean().catch(false),
   last_assistant_message: text,
+  prompt: text,
   backgroundTasks: z
     .array(z.object({ status: z.string().catch("") }))
     .catch([]),
@@ -64,8 +67,11 @@ const EMPTY_BODY: HookBody = {
   reason: null,
   is_interrupt: false,
   last_assistant_message: null,
+  prompt: null,
   backgroundTasks: [],
 };
+
+const TYPED_SKILL = /^\s*\/([^\s/]+)(?=\s|$)/u;
 
 const writtenFileSchema = z.object({ file_path: z.string() });
 
@@ -110,9 +116,11 @@ export class GrokReportService implements AgentStatus {
         toolInputDigest: digestOf(data.tool_input),
         agentId: isSubagent ? data.session_id : data.agent_id,
         asksUser: ask !== null,
+        waitsForUser: data.notification_type === IDLE,
         interrupted: data.is_interrupt,
         writtenFile: writtenFileOf(data),
         lastAssistantMessage: data.last_assistant_message,
+        typedSkills: isSubagent ? [] : this.typedIn(data.prompt),
       },
       ask,
       stop: {
@@ -140,6 +148,11 @@ export class GrokReportService implements AgentStatus {
     return isSubagent && event !== null && !GROK_SUBAGENT_EVENTS.has(event)
       ? null
       : event;
+  }
+
+  private typedIn(prompt: string | null): string[] {
+    const name = TYPED_SKILL.exec(prompt ?? "")?.[1] ?? null;
+    return name === null ? [] : [name];
   }
 
   private askedEventOf({ ask }: AgentAsk): AgentEvent {

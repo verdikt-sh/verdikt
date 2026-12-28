@@ -1,9 +1,5 @@
-import type { Skill } from "@repo/sdk";
-
 import { messageOf } from "~/lib/messages";
 import { PROMPT_LIMIT } from "~/lib/prompt-limit";
-
-export const NO_SKILLS: readonly Skill[] = [];
 
 export const PROMPT_PLACEHOLDER =
   "Describe the task. Type / for skills, drop a file to insert its path.";

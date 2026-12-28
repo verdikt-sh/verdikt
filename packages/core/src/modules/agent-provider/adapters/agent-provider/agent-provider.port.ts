@@ -138,6 +138,29 @@ export interface AgentConversation {
   usageIn(line: string): MessageUsage | null;
 }
 
+export interface AgentSkill {
+  name: string;
+  description: string | null;
+  level: "project" | "personal";
+  file: string | null;
+}
+
+export type AgentSkillSource =
+  | {
+      from: "folders";
+      project: string;
+      personal(home: string): Promise<string>;
+    }
+  | {
+      from: "agent";
+      list(folder: string): Promise<readonly AgentSkill[] | null>;
+    };
+
+export interface AgentSkills {
+  readonly sign: string;
+  readonly source: AgentSkillSource;
+}
+
 export interface AgentSessions {
   prepare(choice: AgentChoice): Promise<ReadyAgent>;
   readonly status: AgentStatus | null;
@@ -145,7 +168,7 @@ export interface AgentSessions {
   readonly resumes: boolean;
   readonly locksFolder: boolean;
   readonly runsCommand: boolean;
-  readonly listsSkills: boolean;
+  readonly skills: AgentSkills | null;
 }
 
 export interface AgentUnattendedRuns {
@@ -153,6 +176,7 @@ export interface AgentUnattendedRuns {
   closingMessage(runId: string): Promise<ClosingMessageReading>;
   discard(runId: string): Promise<void>;
   confinesOf(mode: AgentPermissionMode): AgentPermissionMode | null;
+  noticeIn(folder: string): Promise<string | null>;
   readonly runsCommand: boolean;
 }
 
@@ -176,7 +200,10 @@ export interface AgentCost {
   readonly prices: AgentPrices;
 }
 
-export type AgentPrint = (request: AgentPrintRequest) => Promise<string | null>;
+export interface AgentPrint {
+  answer(request: AgentPrintRequest): Promise<string | null>;
+  readonly writesTitles: boolean;
+}
 
 export interface AgentProviderPort {
   readonly description: AgentDescription;

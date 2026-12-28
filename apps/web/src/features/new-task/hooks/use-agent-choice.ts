@@ -23,7 +23,11 @@ import {
 import { startChoiceOf, withEffort } from "~/lib/choices";
 import { MESSAGES, messageOf } from "~/lib/messages";
 import { notifySaveRefused } from "~/lib/notify";
-import type { FlowStart } from "~/lib/skill-tokens";
+import {
+  type FlowStart,
+  SKILL_PREFIX,
+  type SkillCalling,
+} from "~/lib/skill-tokens";
 
 export type ChosenEffort = {
   effort: Effort | null;
@@ -34,6 +38,7 @@ export type ChosenAgent = ChosenInMenus & {
   problem: string | null;
   flowNote: string | null;
   listsSkills: boolean;
+  calling: SkillCalling;
   choice: StartChoice | null;
 };
 
@@ -164,6 +169,10 @@ export function useAgentChoice(
         ? messageOf("AGENTS.FLOW_RUNS_WITH", { agent: agent.label }).text
         : null,
     listsSkills: agent === null || agentCan(agent, "skills"),
+    calling: {
+      sign: agent?.skillSign ?? SKILL_PREFIX,
+      folder: agent?.skillsFolder ?? null,
+    },
     kept,
     choice: unsure
       ? null

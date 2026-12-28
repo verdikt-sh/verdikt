@@ -89,6 +89,7 @@ function claudeCodeOf(
       new ClaudeLaunchService(),
       new ClaudeReportService(new ClaudeAskDomainService()),
       new ClaudeConversationService(shellEnvironment),
+      shellEnvironment,
     ),
   );
 }

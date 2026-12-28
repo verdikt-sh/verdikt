@@ -10,7 +10,7 @@ status: accepted
 
 **A hook runs the command of the session.** Its text is `"$VERDIKT_COMMAND" hook <event>`, the same for every session, so its hash is too; the address and the token stay in the environment. The command posts what it read, says nothing and always ends with 0, within the two seconds Codex gives it.
 
-**A question to Codex is asked in a home of Verdikt.** The models and the hashes are read with `CODEX_HOME` on an empty folder beside the database, so reading them neither starts the MCP servers of the user nor leaves a file among theirs. The instructions the user wrote in their settings are the one thing read in their own home: `developer_instructions` replaces, so Verdikt's instruction is added after theirs, or left out when theirs could not be read. `app-server` leaves there the files Codex makes in every session, so this question is asked only as a session starts, never ahead.
+**A question to Codex is asked in a home of Verdikt.** The models and the hashes are read with `CODEX_HOME` on an empty folder beside the database, so reading them neither starts the MCP servers of the user nor leaves a file among theirs. The instructions the user wrote in their settings are read in their own home, as their skills are (ADR-0330): `developer_instructions` replaces, so Verdikt's instruction is added after theirs, or left out when theirs could not be read. `app-server` leaves there the files Codex makes in every session, so this question is asked only as a session starts, never ahead.
 
 **A start never waits more than three seconds for each of these answers**, the models included. Without the hashes the session starts without hooks, and says **No status**: the last status would be a guess. It is then counted as maybe at work, when the app quits and when a flow would change the code of its task.
 
@@ -20,7 +20,7 @@ status: accepted
 
 **The choices of the default agent stay where they were.** Claude Code keeps its model, effort, permission mode and fast mode in the preferences of these names, which tasks started with no page also read, and every other agent has its own row in `agentChoices`. Moving them would rewrite what every device stores for no gain; the day the default agent changes, these preferences move with it.
 
-**No other agent reads the prompt of a session a person starts.** Codex has no print, so such a session keeps the first line of its prompt as title, rather than having Claude Code read it. A step of a flow still asks another agent, since its title names the task.
+**No other agent reads the prompt of a session.** Codex has no print, so such a session keeps the first line of its prompt as title, rather than having Claude Code read it. A flow whose first step runs with such an agent keeps the first line as the title of its task too: the prompt never goes to the account of an agent the user did not choose.
 
 **A flow keeps its agent.** A step without `agent:` runs with Claude Code whatever agent New task proposes, and a Codex step still runs `codex exec` once.
 

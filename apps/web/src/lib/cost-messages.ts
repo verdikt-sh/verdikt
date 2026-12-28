@@ -9,7 +9,7 @@ export type CostCode =
 
 export const COST_MESSAGES = {
   "COST.ESTIMATED": {
-    text: "What this work would cost through the API, at public prices. With a subscription, you pay your subscription instead.",
+    text: "What this work would cost through the API, at public prices. Some agents only count a whole turn: when long prompts cost more, that part is estimated from the average prompt of the turn. With a subscription, you pay your subscription instead.",
   },
   "COST.NOT_LOADED": {
     text: "The costs could not be read.",

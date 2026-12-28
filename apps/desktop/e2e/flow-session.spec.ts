@@ -32,11 +32,12 @@ import {
   repoWithoutLaunch,
   type ScriptRepo,
 } from "./script-tasks.js";
-import { reopenApp } from "./server-screen.js";
+import { insightsRow, reopenApp } from "./server-screen.js";
 import {
   argumentAfter,
   claudeStarts,
   nextClaudeStart,
+  resumeButton,
   sessionTerminal,
 } from "./session-screen.js";
 import { comeBackToTheApp, typeHook } from "./session-status-screen.js";
@@ -1344,6 +1345,48 @@ test("a Grok step runs grok once in the task's new worktree, and the outputs of 
       expect(review?.args.at(-1)).toContain(
         join("skills", "review", "SKILL.md"),
       );
+    },
+    { env },
+  );
+});
+
+const GROK_ALONE = `description: Review with Grok
+steps:
+  - skill: review
+    agent: grok
+`;
+
+test("a Grok step in a folder Grok does not trust says that the project's instructions are not read, and its cost is counted", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  const flows = join(platform.root, ".verdikt", "flows");
+  mkdirSync(flows, { recursive: true });
+  writeFileSync(join(flows, "grok-alone.yaml"), GROK_ALONE);
+  commitAll(platform.root, "add the skills and the flow");
+  const seen = test.info().outputPath("seen");
+  const grokBin = fakeGrok(
+    { reply: "Reviewed.", outputs: {} },
+    { FAKE_GROK_UNTRUSTED: "1", FAKE_GROK_UNTIL: seen },
+  );
+  const claude = fakeClaude();
+  const env = { ...claude, PATH: `${grokBin}:${claude.PATH ?? ""}` };
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      await submitSession(page, `/grok-alone ${ARGUMENT}`);
+
+      await expectTerminalText(page, "Grok does not trust this folder");
+      expect(grokRuns()).toHaveLength(1);
+      writeFileSync(seen, "");
+      await expect(resumeButton(page)).toBeVisible();
+
+      await insightsRow(page).click();
+      await expect(
+        page.getByRole("main", { name: "Insights" }).getByText("$0.26").first(),
+      ).toBeVisible();
     },
     { env },
   );

@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { Inject, Injectable } from "@nestjs/common";
 import type {
   AgentChoice,
@@ -23,6 +25,7 @@ import { CLAUDE_PRICES } from "@repo/core/modules/claude-code/domain/claude-pric
 import { ClaudeConversationService } from "@repo/core/modules/claude-code/services/claude-conversation/claude-conversation.service";
 import { ClaudeLaunchService } from "@repo/core/modules/claude-code/services/claude-launch/claude-launch.service";
 import { ClaudeReportService } from "@repo/core/modules/claude-code/services/claude-report/claude-report.service";
+import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 export interface ClaudeProgram {
   find(): Promise<ClaudeCodeInstallation | null>;
@@ -30,6 +33,8 @@ export interface ClaudeProgram {
   accepted(choice: ClaudeChoice): Promise<AcceptedOptions>;
   print(request: PrintRequest): Promise<string | null>;
 }
+
+const PERSONAL_SKILLS_FOLDER = "skills";
 
 const PRINT_MODELS: Readonly<Record<AgentPrintRequest["size"], string>> = {
   small: CLAUDE_HAIKU,
@@ -43,6 +48,7 @@ export class ClaudeAgentService {
     private readonly launches: ClaudeLaunchService,
     private readonly status: ClaudeReportService,
     private readonly conversation: ClaudeConversationService,
+    private readonly shellEnvironment: ShellEnvironmentService,
   ) {}
 
   public agentOf(claude: ClaudeProgram): AgentProviderPort {
@@ -57,17 +63,33 @@ export class ClaudeAgentService {
         resumes: true,
         locksFolder: true,
         runsCommand: true,
-        listsSkills: true,
+        skills: {
+          sign: "/",
+          source: {
+            from: "folders",
+            project: CLAUDE_AGENT.skillsFolder,
+            personal: (home) => this.personalSkillsOf(home),
+          },
+        },
       },
       unattended: null,
       signIn: null,
-      print: ({ size, ...request }) =>
-        claude.print({ ...request, model: PRINT_MODELS[size] }),
+      print: {
+        answer: ({ size, ...request }) =>
+          claude.print({ ...request, model: PRINT_MODELS[size] }),
+        writesTitles: true,
+      },
       cost: {
         tokens: this.tokens,
         prices: CLAUDE_PRICES,
       },
     };
+  }
+
+  private async personalSkillsOf(home: string): Promise<string> {
+    await this.shellEnvironment.whenUsable();
+    const { folder } = this.shellEnvironment.claudeCodeFolder(home);
+    return join(folder, PERSONAL_SKILLS_FOLDER);
   }
 
   private async ready(

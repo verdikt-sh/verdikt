@@ -10,7 +10,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { useFlows } from "~/api/flow.queries";
-import { useSkills } from "~/api/skill.queries";
 import { AgentMenus } from "~/components/agent-menus/agent-menus";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle, PageHeader } from "~/components/app-shell/page";
@@ -26,8 +25,9 @@ import { useAgentChoice } from "~/features/new-task/hooks/use-agent-choice";
 import { useFlowInTask } from "~/features/new-task/hooks/use-flow-in-task";
 import { useFlowVersion } from "~/features/new-task/hooks/use-flow-version";
 import { useNewTaskInstead } from "~/features/new-task/hooks/use-new-task-instead";
+import { usePromptSkills } from "~/features/new-task/hooks/use-prompt-skills";
 import { useSessionArrival } from "~/features/new-task/hooks/use-session-arrival";
-import { NO_SKILLS, typedIn } from "~/features/new-task/lib/composer";
+import { typedIn } from "~/features/new-task/lib/composer";
 import {
   useSessionDraft,
   useSessionDraftActions,
@@ -80,14 +80,23 @@ export function SessionComposer({
   const prompt = useSessionDraft(taskId);
   const draft = useSessionDraftActions();
   const start = { startRef: null, taskId: flowTaskId };
-  const skills = useSkills(repo?.id ?? null, start);
   const flows = useFlows(repo?.id ?? null, start);
   const version = useFlowVersion(prompt, { flows: flows.flows, start });
   const tooLong = isTooLong(prompt);
   const [effort, setEffort] = useState<Effort | null>(null);
-  const chosen = useAgentChoice(
-    { effort, onEffort: setEffort },
-    { needs, flowStart: repo === null ? "none" : flowStartOf(prompt, flows) },
+  const { skills, chosen } = usePromptSkills(
+    useAgentChoice(
+      { effort, onEffort: setEffort },
+      { needs, flowStart: repo === null ? "none" : flowStartOf(prompt, flows) },
+    ),
+    {
+      repoId: repo?.id ?? null,
+      start,
+      prompt,
+      onPrompt: (text) => {
+        draft.change(taskId, text);
+      },
+    },
   );
   const { choice, problem, flowNote } = chosen;
   const agents = version.flow?.agents ?? [chosen.id];
@@ -270,8 +279,9 @@ export function SessionComposer({
             draft.change(taskId, text);
           }}
           placeholder={PROMPT_PLACEHOLDER}
-          skills={chosen.listsSkills ? skills.skills : NO_SKILLS}
+          skills={skills.skills}
           flows={flows.flows}
+          calling={chosen.calling}
           onSkillListOpen={() => {
             skills.reread();
             flows.reread();
