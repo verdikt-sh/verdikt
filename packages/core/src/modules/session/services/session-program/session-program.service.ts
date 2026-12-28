@@ -3,7 +3,7 @@ import { EventBus } from "@nestjs/cqrs";
 import {
   type AccountOfStart,
   AgentAccountService,
-  type SessionPlace,
+  type StartingSession,
 } from "@repo/core/modules/agent-account/agent-account.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -98,7 +98,13 @@ export class SessionProgramService {
         folderOf,
         account,
       });
-      if (!(await this.settles({ sessionId, taskId: start.taskId }, account))) {
+      const { agent } = await this.writer.found(sessionId);
+      if (
+        !(await this.settles(
+          { sessionId, taskId: start.taskId, agent },
+          account,
+        ))
+      ) {
         return "account-changed";
       }
       const session = await this.writer.found(sessionId);
@@ -315,14 +321,17 @@ export class SessionProgramService {
     if (account !== null && queued !== null) {
       await this.conversations.followAccount(queued, account.conversations);
     }
+    const accountEnv = account?.env ?? {};
     return {
       taskId: session.taskId,
       laneId: session.laneId,
-      noticeIn: (folder) => this.agents.noticeIn(session, folder),
-      requireIn: (folder) => this.agents.requireIn(session, folder),
+      noticeIn: (folder) =>
+        this.agents.noticeIn(session, { folder, accountEnv }),
+      requireIn: (folder) =>
+        this.agents.requireIn(session, { folder, accountEnv }),
       ...(await this.agents.startOf(session, {
         lock,
-        accountEnv: account?.env ?? {},
+        accountEnv,
         folderOf,
       })),
     };
@@ -340,8 +349,11 @@ export class SessionProgramService {
     ) {
       return null;
     }
-    const { taskId } = session;
-    const account = await this.accounts.take({ sessionId, taskId }, { signal });
+    const { taskId, agent } = session;
+    const account = await this.accounts.take(
+      { sessionId, taskId, agent },
+      { signal },
+    );
     if (account === null) {
       throw new SessionOffException(
         "the session was turned off while its account was awaited",
@@ -352,7 +364,7 @@ export class SessionProgramService {
   }
 
   private async settles(
-    session: SessionPlace,
+    session: StartingSession,
     account: AccountOfStart | null,
   ): Promise<boolean> {
     if (

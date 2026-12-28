@@ -19,6 +19,7 @@ import type {
 import { NodeGrokAdapter } from "@repo/core/modules/grok/adapters/grok/node-grok.adapter";
 import { shellOver } from "@repo/core/test-utils/codex-testing";
 import { FakeShellEnvironmentAdapter } from "@repo/core/test-utils/fake-adapters";
+import { grokProjectsIn } from "@repo/core/test-utils/grok-usage-testing";
 import { bootRealProcessService } from "@repo/core/test-utils/process-testing";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -286,15 +287,17 @@ describe.each([
   it("reads the lines of a conversation, and nothing for one it does not know", async () => {
     const { grok, home, wrote } = await open();
     await expect(
-      grok.conversationLines(home, CONVERSATION),
+      grok.conversationLines(grokProjectsIn(home), CONVERSATION),
     ).resolves.toBeNull();
 
     await wrote(CONVERSATION, LINES);
 
-    await expect(grok.conversationLines(home, CONVERSATION)).resolves.toEqual(
-      LINES,
-    );
-    await expect(grok.conversationLines(home, "other")).resolves.toBeNull();
+    await expect(
+      grok.conversationLines(grokProjectsIn(home), CONVERSATION),
+    ).resolves.toEqual(LINES);
+    await expect(
+      grok.conversationLines(grokProjectsIn(home), "other"),
+    ).resolves.toBeNull();
   });
 
   it.each([
@@ -307,7 +310,10 @@ describe.each([
       const { grok, executable, untrusted } = await open();
 
       await expect(
-        grok.skipsInstructions(executable, await untrusted(folder)),
+        grok.skipsInstructions(executable, {
+          folder: await untrusted(folder),
+          env: {},
+        }),
       ).resolves.toBe(skips);
     },
   );
@@ -316,10 +322,13 @@ describe.each([
     const { grok, executable, untrusted } = await open();
 
     await expect(
-      grok.isTrusted(executable, await untrusted("repo")),
+      grok.isTrusted(executable, { folder: await untrusted("repo"), env: {} }),
     ).resolves.toBe(false);
     await expect(
-      grok.isTrusted(executable, await untrusted("trusted")),
+      grok.isTrusted(executable, {
+        folder: await untrusted("trusted"),
+        env: {},
+      }),
     ).resolves.toBe(true);
   });
 
@@ -354,6 +363,7 @@ describe("NodeGrokAdapter", () => {
       grok.printed(executable, {
         conversationId: CONVERSATION,
         prompt,
+        env: {},
         timeoutMs: 10_000,
         maxBytes: 100,
         signal: null,
@@ -367,7 +377,10 @@ describe("NodeGrokAdapter", () => {
       await expect(
         printed("this", { signal: AbortSignal.abort() }),
       ).resolves.toBeNull();
-      await grok.deleteConversation(executable, CONVERSATION);
+      await grok.deleteConversation(executable, {
+        conversationId: CONVERSATION,
+        env: {},
+      });
       await expect(readFile(`${executable}.deleted`, "utf8")).resolves.toBe(
         `delete ${CONVERSATION}`,
       );

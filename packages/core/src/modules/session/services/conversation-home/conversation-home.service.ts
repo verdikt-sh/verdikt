@@ -8,6 +8,7 @@ import {
 import {
   type AgentConversation,
   type AgentProviderPort,
+  type CarriedConversation,
   AgentProviderService,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
@@ -80,6 +81,27 @@ export class ConversationHomeService {
     });
   }
 
+  public carriedTo(
+    agent: string,
+    { home, file }: { home: AccountConversations; file: string },
+  ): CarriedConversation | null {
+    return (
+      this.agents
+        .find(agent)
+        ?.sessions?.conversation?.carriedTo(home.folder, file) ?? null
+    );
+  }
+
+  public async foldersOfAgent(agent: string): Promise<string[]> {
+    const provider = this.agents.find(agent);
+    const conversation = provider?.sessions?.conversation ?? null;
+    return provider === null || conversation === null
+      ? []
+      : (await this.homesOf(provider, conversation)).map(
+          ({ folder }) => folder,
+        );
+  }
+
   public async keptFilesOf(
     places: readonly AgentConversationPlace[],
   ): Promise<ReadonlyMap<string, string>> {
@@ -124,7 +146,7 @@ export class ConversationHomeService {
     conversation: AgentConversation,
   ): Promise<AccountConversations[]> {
     if (description.accounts) {
-      return this.accounts.everyConversations();
+      return this.accounts.everyConversations(description.id);
     }
     const folder = conversation.folder();
     return [{ folder, seenAs: folder }];

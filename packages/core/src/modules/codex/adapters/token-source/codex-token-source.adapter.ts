@@ -1,5 +1,4 @@
-import { homedir } from "node:os";
-import { join, relative } from "node:path";
+import { relative } from "node:path";
 
 import {
   VersionedJsonException,
@@ -30,10 +29,7 @@ import {
   type CodexUntold,
 } from "@repo/core/modules/codex/adapters/token-source/codex-token-source.schema";
 import { CODEX_SESSION_MARK } from "@repo/core/modules/codex/domain/codex-agent/codex-agent.catalog";
-import type { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
-const CODEX_FOLDER = ".codex";
-const SESSIONS_FOLDER = "sessions";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEVELOPER_MARK = '"developer"';
 const SESSION_MARK = new RegExp(`${CODEX_SESSION_MARK}(?<id>[\\w-]+)`, "gu");
@@ -74,27 +70,21 @@ export class CodexTokenSourceAdapter implements CodexTokenSourcePort {
   private readonly rollouts = new CodexRolloutClient();
   private readonly mapper = new CodexRolloutMapper();
 
-  public constructor(
-    private readonly shell: Pick<
-      ShellEnvironmentService,
-      "agentEnvironment" | "whenUsable"
-    >,
-  ) {}
-
   public async conversationFilesOf(
     sessions: readonly UnlocatedSession[],
+    folders: readonly string[],
   ): Promise<ReadonlyMap<string, string>> {
-    await this.shell.whenUsable();
-    const folder = this.sessionsFolder();
     const near = new Set<string>();
     for (const { startedAt } of sessions) {
       const start = startedAt.getTime();
-      const rollouts = await this.rollouts.between(folder, {
-        from: new Date(start - DAY_MS),
-        to: new Date(start + DAY_MS),
-      });
-      for (const rollout of rollouts) {
-        near.add(rollout);
+      for (const folder of folders) {
+        const rollouts = await this.rollouts.between(folder, {
+          from: new Date(start - DAY_MS),
+          to: new Date(start + DAY_MS),
+        });
+        for (const rollout of rollouts) {
+          near.add(rollout);
+        }
       }
     }
     const wanted = new Set(sessions.map(({ sessionId }) => sessionId));
@@ -260,17 +250,6 @@ export class CodexTokenSourceAdapter implements CodexTokenSourcePort {
       meta !== null &&
       (meta.parent_thread_id ?? null) === null &&
       (meta.forked_from_id ?? null) === null
-    );
-  }
-
-  private sessionsFolder(): string {
-    const env = this.shell.agentEnvironment({});
-    const configured = env.CODEX_HOME ?? "";
-    return join(
-      configured === ""
-        ? join(env.HOME ?? homedir(), CODEX_FOLDER)
-        : configured,
-      SESSIONS_FOLDER,
     );
   }
 }

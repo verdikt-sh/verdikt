@@ -24,15 +24,15 @@ export async function agentNamed(
   return found;
 }
 
-export async function accountsAgentOf(host: ReadingHost): Promise<string> {
-  const { agents } = await host.agentProvider.list();
-  const found = agents.find(({ capabilities }) =>
-    capabilities.includes("accounts"),
-  );
-  if (found === undefined) {
-    throw mistyped("No agent takes several accounts.", LIST);
+export async function accountsAgentNamed(
+  host: ReadingHost,
+  word: string | null,
+): Promise<string> {
+  const { id, label, capabilities } = await agentNamed(host, word);
+  if (!capabilities.includes("accounts")) {
+    throw mistyped(`${label} takes no other account.`, LIST);
   }
-  return found.id;
+  return id;
 }
 
 export function modelsCommandOf({

@@ -1,8 +1,9 @@
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
 import { Injectable } from "@nestjs/common";
 import type {
   AgentConversation,
+  CarriedConversation,
   ConversationMessage,
   MessageUsage,
   TranscriptMessage,
@@ -172,6 +173,11 @@ export class CodexConversationService implements AgentConversation {
 
   public folder(): string {
     return join(this.home.path(), SESSIONS_FOLDER);
+  }
+
+  public carriedTo(folder: string, file: string): CarriedConversation {
+    const inside = file.split(sep).slice(-(DATED_FOLDERS + 1));
+    return { file: join(folder, ...inside), folders: [] };
   }
 
   public isNamed(inside: readonly string[], conversationId: string): boolean {

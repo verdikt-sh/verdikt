@@ -32,7 +32,8 @@ export type LoadOwnerKind =
   | "mcp-server"
   | "variant-clone"
   | "lane-worktree"
-  | "claude-account";
+  | "claude-account"
+  | "agent-account";
 
 export interface LoadOwnedProcesses {
   owner: { kind: LoadOwnerKind; id: string };
@@ -102,6 +103,7 @@ const OWNER_RULE: Record<LoadOwnerKind, OwnerRule> = {
   "problem-report": "app",
   load: "app",
   "claude-account": "app",
+  "agent-account": "app",
   "flow-step": "by-cwd",
   "flow-suggest": "app",
   "flow-refresh": "by-cwd",

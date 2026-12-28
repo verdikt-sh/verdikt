@@ -1,15 +1,7 @@
-import {
-  Inject,
-  Injectable,
-  type OnApplicationBootstrap,
-} from "@nestjs/common";
-import {
-  ACCOUNT_PROVIDER_PORT,
-  type AccountProviderPort,
-  type ProviderAccount,
-  type SignInRead,
-} from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
-import { OWN_ACCOUNT_ID } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
+import { Injectable, type OnApplicationBootstrap } from "@nestjs/common";
+import { type SignInRead } from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
+import { ACCOUNT_AGENTS } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
+import type { AgentName } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import {
   AgentAccountOwnException,
   AgentAccountPlaysFlowStepException,
@@ -23,8 +15,10 @@ import type {
 import { AccountChangesService } from "@repo/core/modules/agent-account/services/account-changes/account-changes.service";
 import {
   AccountListService,
-  OWN_ACCOUNT,
+  ownAccountOf,
+  type UnsignedAccount,
 } from "@repo/core/modules/agent-account/services/account-list/account-list.service";
+import { AccountProvidersService } from "@repo/core/modules/agent-account/services/account-providers/account-providers.service";
 import { AccountSignInService } from "@repo/core/modules/agent-account/services/account-sign-in/account-sign-in.service";
 import {
   AccountStateService,
@@ -46,8 +40,7 @@ const STATUS_READS = 3;
 @Injectable()
 export class AccountMembershipService implements OnApplicationBootstrap {
   public constructor(
-    @Inject(ACCOUNT_PROVIDER_PORT)
-    private readonly provider: AccountProviderPort,
+    private readonly providers: AccountProvidersService,
     private readonly list: AccountListService,
     private readonly spaces: SpaceAccountsService,
     private readonly choices: SessionChoicesService,
@@ -60,7 +53,7 @@ export class AccountMembershipService implements OnApplicationBootstrap {
 
   public async onApplicationBootstrap(): Promise<void> {
     try {
-      void this.dropAll(await this.list.unsignedIds());
+      void this.dropAll(await this.list.unsigned());
       await this.warm();
     } catch (error) {
       this.logger.error("the agent accounts could not be tidied up", {
@@ -69,11 +62,16 @@ export class AccountMembershipService implements OnApplicationBootstrap {
     }
   }
 
-  public async add(): Promise<AddedAgentAccount> {
-    const id = await this.list.addUnsigned();
+  public async add(provider: AgentName): Promise<AddedAgentAccount> {
+    this.providers.of(provider);
+    const id = await this.list.addUnsigned(provider);
+    const account = { id, provider };
     await this.signIns.start(
-      { id, own: false },
-      { settle: () => this.settledFirst(id), dropped: () => this.drop(id) },
+      { ...account, own: false },
+      {
+        settle: () => this.settledFirst(account),
+        dropped: () => this.drop(account),
+      },
     );
     return { accountId: id };
   }
@@ -87,12 +85,12 @@ export class AccountMembershipService implements OnApplicationBootstrap {
   }
 
   public async remove(accountId: string): Promise<void> {
-    if (accountId === OWN_ACCOUNT_ID) {
+    const account = await this.list.get(accountId);
+    if (account.own) {
       throw new AgentAccountOwnException(
         "the account the terminal uses is not removed from here",
       );
     }
-    const account = await this.list.get(accountId);
     try {
       await this.list.whileLeaving(accountId, () => this.leave(account));
     } finally {
@@ -102,16 +100,17 @@ export class AccountMembershipService implements OnApplicationBootstrap {
 
   private async leave(account: ListedAccount): Promise<void> {
     const accountId = account.id;
+    const provider = this.providers.of(account.provider);
     await this.refuseIfStepRuns(accountId);
     await this.signIns.cancel(accountId);
-    if (!(await this.provider.signOut(account))) {
+    if (!(await provider.signOut(account))) {
       throw new AgentAccountSignOutFailedException(
         "the agent account could not be signed out, so it was not removed",
         { metadata: { accountId } },
       );
     }
     await this.running.turnOffOn(accountId);
-    await this.provider.remove(account);
+    await provider.remove(account);
     await this.spaces.toChooseAgain(accountId);
     await this.choices.forgetAccount(accountId);
     await this.list.forget(accountId);
@@ -133,27 +132,32 @@ export class AccountMembershipService implements OnApplicationBootstrap {
   }
 
   private async warm(): Promise<void> {
-    const accounts = await this.list.listed();
-    if (accounts.length > 1) {
-      void Promise.all(
-        accounts.map((account) => this.states.read(account)),
-      ).catch(() => null);
+    for (const agent of ACCOUNT_AGENTS) {
+      const accounts = await this.list.listed(agent);
+      if (accounts.length > 1) {
+        void Promise.all(
+          accounts.map((account) => this.states.read(account)),
+        ).catch(() => null);
+      }
     }
   }
 
-  private async settledFirst(id: string): Promise<SignInChange> {
-    const read = await this.readOf({ id, own: false });
+  private async settledFirst({
+    id,
+    provider,
+  }: UnsignedAccount): Promise<SignInChange> {
+    const read = await this.readOf({ id, provider, own: false });
     if (read.kind !== "read" || !read.signedIn || read.email === null) {
       return NOT_SIGNED_IN;
     }
     const { email, plan } = read;
-    const others = await this.emailsListed();
+    const others = await this.emailsListed(provider);
     if (others.some((other) => isSameEmail(other, email))) {
       return { kind: "failed", reason: "already-listed", email };
     }
-    await this.spacesStay();
+    await this.spacesStay(provider);
     await this.list.signedIn(id, { email, plan });
-    await this.states.read({ id, own: false, email, plan });
+    await this.states.read({ id, provider, own: false, email, plan });
     return { kind: "signed-in", accountId: id, email };
   }
 
@@ -166,7 +170,7 @@ export class AccountMembershipService implements OnApplicationBootstrap {
     const { email } = read;
     if (!own && email !== null && account.email !== null) {
       if (!isSameEmail(email, account.email)) {
-        await this.provider.signOut(account);
+        await this.providers.of(account.provider).signOut(account);
         this.states.forget(id);
         await this.states.read(account);
         return { kind: "failed", reason: "other-account", email };
@@ -178,49 +182,53 @@ export class AccountMembershipService implements OnApplicationBootstrap {
     return { kind: "signed-in", accountId: id, email };
   }
 
-  private async emailsListed(): Promise<string[]> {
-    const own = await this.states.read(OWN_ACCOUNT);
-    const listed = (await this.list.listed()).map(({ email }) => email);
+  private async emailsListed(provider: AgentName): Promise<string[]> {
+    const own = await this.states.read(ownAccountOf(provider));
+    const listed = (await this.list.listed(provider)).map(({ email }) => email);
     return [own.email, ...listed].filter((email) => email !== null);
   }
 
-  private async spacesStay(): Promise<void> {
-    if ((await this.list.listed()).length > 1) {
+  private async spacesStay(provider: AgentName): Promise<void> {
+    if ((await this.list.listed(provider)).length > 1) {
       return;
     }
-    await this.spaces.choose(await this.spaces.known(), OWN_ACCOUNT_ID);
+    await this.spaces.choose(await this.spaces.known(), ownAccountOf(provider));
   }
 
-  private async readOf(account: ProviderAccount): Promise<SignInRead> {
+  private async readOf(
+    account: Pick<ListedAccount, "id" | "own" | "provider">,
+  ): Promise<SignInRead> {
+    const provider = this.providers.of(account.provider);
     for (let left = STATUS_READS; left > 1; left -= 1) {
-      const read = await this.provider.read(account);
+      const read = await provider.read(account);
       if (read.kind === "read") {
         return read;
       }
     }
-    return this.provider.read(account);
+    return provider.read(account);
   }
 
-  private async dropAll(ids: readonly string[]): Promise<void> {
-    for (const id of ids) {
-      await this.drop(id).catch((error: unknown) => {
+  private async dropAll(accounts: readonly UnsignedAccount[]): Promise<void> {
+    for (const account of accounts) {
+      await this.drop(account).catch((error: unknown) => {
         this.logger.warn("an unfinished agent account could not be dropped", {
-          accountId: id,
+          accountId: account.id,
           err: error,
         });
       });
     }
   }
 
-  private async drop(id: string): Promise<void> {
-    if (!(await this.provider.signOut({ id, own: false }))) {
+  private async drop({ id, provider: agent }: UnsignedAccount): Promise<void> {
+    const provider = this.providers.of(agent);
+    if (!(await provider.signOut({ id, own: false }))) {
       this.logger.warn(
         "an unfinished agent account could not be signed out, so its folder stays until the next launch",
         { accountId: id },
       );
       return;
     }
-    await this.provider.remove({ id, own: false });
+    await provider.remove({ id, own: false });
     await this.list.forget(id);
     this.states.forget(id);
   }

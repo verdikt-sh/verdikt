@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { limitedRun } from "@repo/core/libs/process/limited-run";
 import {
   accountArgs,
   accountEnvironment,
@@ -12,10 +13,9 @@ import {
   SIGN_IN_LINK_POLL_MS,
 } from "@repo/core/modules/claude-account/adapters/claude-account/claude-account.constants";
 import type {
-  AuthStatus,
-  ClaudeAccountInput,
+  AccountStatus,
+  AccountProgramInput,
   ClaudeAccountPort,
-  SignInEnd,
   SignInListener,
   SignInRun,
   SignOutEnd,
@@ -33,7 +33,7 @@ import type {
 const STATUS_ARGS = ["auth", "status", "--json"];
 const SIGN_IN_ARGS = ["auth", "login"];
 const SIGN_OUT_ARGS = ["auth", "logout"];
-const UNREADABLE: AuthStatus = { kind: "unreadable" };
+const UNREADABLE: AccountStatus = { kind: "unreadable" };
 const OUTSIDE_METHODS: ReadonlySet<string> = new Set([
   "api_key_helper",
   "oauth_token",
@@ -86,7 +86,7 @@ function watchLinks(
       return;
     }
     seen.sent = true;
-    listener.onLink({ url, manualUrl: seen.manualUrl });
+    listener.onLink({ url, manualUrl: seen.manualUrl, opened: false });
   };
   const consider = (): void => {
     if (seen.url !== null && seen.manualUrl !== null) {
@@ -142,7 +142,7 @@ function outsideSignInOf({
   return apiKeySource === "ANTHROPIC_API_KEY" ? apiKeySource : null;
 }
 
-function statusIn(printed: string, { own }: { own: boolean }): AuthStatus {
+function statusIn(printed: string, { own }: { own: boolean }): AccountStatus {
   let parsed: unknown;
   try {
     parsed = JSON.parse(printed);
@@ -159,7 +159,7 @@ function statusIn(printed: string, { own }: { own: boolean }): AuthStatus {
   }
   return {
     kind: "read",
-    loggedIn: read.data.loggedIn,
+    signedIn: read.data.loggedIn,
     email: read.data.email ?? null,
     plan: read.data.subscriptionType ?? null,
   };
@@ -178,7 +178,7 @@ export class NodeClaudeAccountAdapter implements ClaudeAccountPort {
     executable,
     folder,
     own,
-  }: ClaudeAccountInput): Promise<AuthStatus> {
+  }: AccountProgramInput): Promise<AccountStatus> {
     const env = accountEnvironment({ folder, own });
     const decoder = new TextDecoder();
     const read = { out: "" };
@@ -209,7 +209,7 @@ export class NodeClaudeAccountAdapter implements ClaudeAccountPort {
   }
 
   public async signIn(
-    { accountId, executable, folder, own }: ClaudeAccountInput,
+    { accountId, executable, folder, own }: AccountProgramInput,
     listener: SignInListener,
   ): Promise<SignInRun> {
     const env = accountEnvironment({ folder, own });
@@ -239,26 +239,15 @@ export class NodeClaudeAccountAdapter implements ClaudeAccountPort {
       throw error;
     }
     const opened = dialogue;
-    const run = { timedOut: false };
-    const timer = setTimeout(() => {
-      run.timedOut = true;
-      void this.processes.reap(opened.id);
-    }, this.options.signInTimeoutMs);
-    timer.unref();
-    const ended = opened.exited.then(async (exit): Promise<SignInEnd> => {
-      clearTimeout(timer);
-      await links.finish();
-      return { exitCode: exit.code, timedOut: run.timedOut };
-    });
     return {
+      ...limitedRun(opened, {
+        timeoutMs: this.options.signInTimeoutMs,
+        reap: (id) => this.processes.reap(id),
+        finish: links.finish,
+      }),
       write: (code) => {
         opened.write(`${code}\n`);
       },
-      cancel: async () => {
-        await this.processes.reap(opened.id);
-        await ended;
-      },
-      ended,
     };
   }
 
@@ -267,7 +256,7 @@ export class NodeClaudeAccountAdapter implements ClaudeAccountPort {
     executable,
     folder,
     own,
-  }: ClaudeAccountInput): Promise<SignOutEnd> {
+  }: AccountProgramInput): Promise<SignOutEnd> {
     const env = accountEnvironment({ folder, own });
     const dialogue = await this.processes.openDialogue({
       owner: { kind: "claude-account", id: accountId },

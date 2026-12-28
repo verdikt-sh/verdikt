@@ -13,6 +13,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
+import { fakeSignIn } from "./fake-sign-in.mts";
+
 type HookFile = { hooks: Record<string, { hooks: { command: string }[] }[]> };
 
 const [stateFile, answerFile, ...args] = process.argv.slice(2);
@@ -21,6 +23,11 @@ if (stateFile === undefined || answerFile === undefined) {
 }
 const state = stateFile;
 const answer = answerFile;
+const account = fakeSignIn({
+  state,
+  home: process.env.GROK_HOME ?? null,
+  ownSignedOut: process.env.FAKE_GROK_SIGNED_OUT === "1",
+});
 
 const THINKS_FOR_MS = Number(process.env.FAKE_GROK_THINKS_MS ?? "600");
 
@@ -47,6 +54,7 @@ function record(id: string): void {
     cwd: process.cwd(),
     conversation: id,
     config: process.env.GROK_CONFIG ?? null,
+    account: account.email(),
   };
   appendFileSync(state, `${JSON.stringify(line)}\n`);
 }
@@ -190,6 +198,20 @@ async function runOnce(prompt: string): Promise<void> {
   tell("SessionEnd");
 }
 
+function whoAmI(): void {
+  const email = account.email();
+  if (valueOf("--format") === "json") {
+    const signedIn = { isAuthenticated: true, userInfo: { email } };
+    process.stdout.write(
+      JSON.stringify(email === null ? { isAuthenticated: false } : signedIn),
+    );
+    return;
+  }
+  process.stdout.write(
+    email === null ? "Not logged in\n" : `Logged in as ${email}\n`,
+  );
+}
+
 function inspect(): void {
   const folder = join(process.cwd(), ".claude/skills");
   const names = existsSync(folder) ? readdirSync(folder) : [];
@@ -288,7 +310,14 @@ const single = valueOf("--single");
 if (args[0] === "agent") {
   serveModels();
 } else if (args[0] === "whoami") {
-  process.stdout.write("Logged in as ada@example.com\n");
+  whoAmI();
+} else if (args[0] === "login") {
+  process.stderr.write(
+    "Opening your browser. If it does not open, visit:\n  https://example.com/grok/authorize\n",
+  );
+  await account.finished();
+} else if (args[0] === "logout") {
+  account.signOut();
 } else if (args[0] === "inspect") {
   inspect();
 } else if (args[0] === "sessions" && args[1] === "delete") {

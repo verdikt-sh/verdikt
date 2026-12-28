@@ -63,7 +63,7 @@ describe("the commands of the agent accounts", () => {
       {
         exit: 0,
         out: expect.stringMatching(
-          /own\s+own@example\.com\s+max\s+signed in\s+yes\s+Personal, Northwind/u,
+          /own\s+Claude\s+own@example\.com\s+max\s+signed in\s+yes\s+Personal, Northwind/u,
         ),
       },
     );
@@ -96,6 +96,32 @@ describe("the commands of the agent accounts", () => {
     ).resolves.toMatchObject({
       exit: 1,
       err: `The account ${WORK} is already in the list.\nTry: verdikt account list`,
+    });
+  });
+
+  it("adds an account of the agent it is told, keeps it apart from those of the others, and gives it to a space", async () => {
+    const { bed } = connected;
+    const codex = fakeAccountProviderOf(bed.app, "codex");
+    codex.signsInAs({ email: WORK });
+    await added();
+    const { out } = await bed.run(["account", "add", "--agent", "codex"]);
+    const id = /sign-in (\S+) --code/u.exec(out)?.[1] ?? "";
+    await bed.run(["account", "sign-in", id, "--code", "code"]);
+
+    const list = await accountsListed();
+    expect(list).toMatch(/Codex\s+ada@example\.com/u);
+    expect(list).toMatch(/Claude\s+ada@example\.com/u);
+    await expect(
+      bed.run(["account", "use", WORK, "northwind"]),
+    ).resolves.toMatchObject({
+      exit: 2,
+      err: expect.stringContaining(`${WORK} (Codex)`),
+    });
+    await expect(
+      bed.run(["account", "use", id, "northwind"]),
+    ).resolves.toMatchObject({
+      exit: 0,
+      out: expect.stringContaining("Undo: verdikt account use own-codex"),
     });
   });
 
@@ -174,7 +200,7 @@ describe("the commands of the agent accounts", () => {
     const { bed } = connected;
     const id = await added();
     await expect(
-      bed.run(["account", "remove", "terminal", "--yes"]),
+      bed.run(["account", "remove", "own", "--yes"]),
     ).resolves.toMatchObject({ exit: 1 });
     await expect(
       bed.run(["account", "remove", WORK], { tty: true }),

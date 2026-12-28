@@ -1,5 +1,3 @@
-import { basename, dirname, join } from "node:path";
-
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
@@ -231,16 +229,21 @@ export class SessionConversationService {
       return;
     }
     const { conversationId } = holder;
-    const carried = join(home.folder, basename(dirname(file)), basename(file));
+    const carried = this.homes.carriedTo(holder.agent, { home, file });
+    if (carried === null) {
+      return;
+    }
     await this.store.carry(
       { conversationId, file },
-      { conversationId, file: carried },
+      { conversationId, ...carried },
     );
     this.logger.info("a conversation followed its session to another account", {
       sessionId,
     });
     if (session.started) {
-      await this.writer.write(queued, (found, at) => found.locate(carried, at));
+      await this.writer.write(queued, (found, at) =>
+        found.locate(carried.file, at),
+      );
     }
   }
 

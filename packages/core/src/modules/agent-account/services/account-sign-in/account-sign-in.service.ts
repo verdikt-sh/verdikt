@@ -1,17 +1,18 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { leftOf } from "@repo/core/libs/async/versioned-stream";
 import {
-  ACCOUNT_PROVIDER_PORT,
-  type AccountProviderPort,
   type SignInEnd,
   type SignInRun,
 } from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
+import type { AgentName } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import { AgentAccountSignInNotRunningException } from "@repo/core/modules/agent-account/domain/agent-account.exceptions";
 import type {
+  AddingAccount,
   ListedAccount,
   SignInChange,
 } from "@repo/core/modules/agent-account/domain/agent-account.types";
 import { AccountChangesService } from "@repo/core/modules/agent-account/services/account-changes/account-changes.service";
+import { AccountProvidersService } from "@repo/core/modules/agent-account/services/account-providers/account-providers.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
 export interface SignInOutcome {
@@ -25,6 +26,7 @@ export interface WatchSignInOptions {
 
 interface Run {
   accountId: string;
+  provider: AgentName;
   outcome: SignInOutcome;
   changes: SignInChange[];
   wake: PromiseWithResolvers<void>;
@@ -89,20 +91,20 @@ export class AccountSignInService {
   private readonly runs = new Map<string, Run>();
 
   public constructor(
-    @Inject(ACCOUNT_PROVIDER_PORT)
-    private readonly provider: AccountProviderPort,
+    private readonly providers: AccountProvidersService,
     private readonly changes: AccountChangesService,
     private readonly logger: LoggingService,
   ) {}
 
   public async start(
-    account: Pick<ListedAccount, "id" | "own">,
+    account: Pick<ListedAccount, "id" | "own" | "provider">,
     outcome: SignInOutcome,
   ): Promise<void> {
-    const { id, own } = account;
+    const { id, own, provider } = account;
     const previous = this.runs.get(id);
     const run: Run = {
       accountId: id,
+      provider,
       outcome,
       changes: [],
       wake: Promise.withResolvers<void>(),
@@ -122,12 +124,12 @@ export class AccountSignInService {
     this.changes.changed();
     let live: SignInRun;
     try {
-      live = await this.provider.signIn(
+      live = await this.providers.of(provider).signIn(
         { id, own },
         {
-          onLink: ({ url, manualUrl }) => {
+          onLink: (link) => {
             if (!isOver(run)) {
-              publish(run, { kind: "link", url, manualUrl });
+              publish(run, { kind: "link", ...link });
             }
           },
         },
@@ -144,8 +146,10 @@ export class AccountSignInService {
     void this.follow(run, live);
   }
 
-  public live(): string[] {
-    return [...this.runs.keys()].filter((id) => this.isLive(id));
+  public live(): AddingAccount[] {
+    return [...this.runs.values()]
+      .filter((run) => !isOver(run))
+      .map(({ accountId, provider }) => ({ accountId, provider }));
   }
 
   public isLive(accountId: string): boolean {

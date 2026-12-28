@@ -30,7 +30,7 @@ export const CODEX_AGENT = {
     { mode: "full-access", label: "Full access", description: "Never asks" },
   ],
   newLineKeys: "\n",
-  accounts: false,
+  accounts: true,
   environmentPrefix: "CODEX",
   skillsFolder: null,
   projectSettings: [],

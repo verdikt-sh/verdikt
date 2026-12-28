@@ -35,6 +35,7 @@ import { CODEX_PRICES } from "@repo/core/modules/codex/domain/codex-price/codex-
 import { CodexSpeedDomainService } from "@repo/core/modules/codex/domain/services/codex-speed/codex-speed.domain-service";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
+import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
 import { CodexInstallationService } from "@repo/core/modules/codex/services/codex-installation/codex-installation.service";
 import {
   CodexLaunchService,
@@ -66,6 +67,7 @@ export class CodexService implements OnApplicationBootstrap {
     private readonly status: CodexReportService,
     private readonly conversation: CodexConversationService,
     private readonly print: CodexPrintService,
+    private readonly homes: CodexHomeService,
     private readonly clock: ClockService,
     private readonly logger: LoggingService,
   ) {}
@@ -78,6 +80,18 @@ export class CodexService implements OnApplicationBootstrap {
         error,
       });
     }
+  }
+
+  public locate(): Promise<string | null> {
+    return this.installation.locate();
+  }
+
+  public async required(): Promise<string> {
+    return this.present(await this.locate());
+  }
+
+  public home(): string {
+    return this.homes.path();
   }
 
   public agent(): AgentProviderPort {
@@ -121,7 +135,7 @@ export class CodexService implements OnApplicationBootstrap {
     };
   }
 
-  private required<Found>(found: Found | null): Found {
+  private present<Found>(found: Found | null): Found {
     if (found === null) {
       throw new CodexMissingException("no codex on the PATH", {
         metadata: { agent: CODEX_AGENT.label },
@@ -139,7 +153,7 @@ export class CodexService implements OnApplicationBootstrap {
   }
 
   private async ready(choice: AgentChoice): Promise<ReadyAgent> {
-    const { path, version } = this.required(await this.installation.find());
+    const { path, version } = this.present(await this.installation.find());
     const listed = await this.inTime(this.installation.modelsOf(path));
     const effort = this.effortOf(listed, choice);
     return {
@@ -255,7 +269,7 @@ export class CodexService implements OnApplicationBootstrap {
   }
 
   private async start(run: AgentUnattendedRun): Promise<AgentLaunch> {
-    const command = this.required(await this.installation.locate());
+    const command = this.present(await this.installation.locate());
     const variable = run.hooks?.commandVariable ?? null;
     const [files, listed, own, trusted] = await Promise.all([
       this.port.writeSchema(

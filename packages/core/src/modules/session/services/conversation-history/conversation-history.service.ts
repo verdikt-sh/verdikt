@@ -7,6 +7,7 @@ import type {
   SessionConversationPlace,
 } from "@repo/core/modules/session/domain/session/session.types";
 import { ConversationHoldService } from "@repo/core/modules/session/services/conversation-hold/conversation-hold.service";
+import { ConversationHomeService } from "@repo/core/modules/session/services/conversation-home/conversation-home.service";
 import { EarlierConversationService } from "@repo/core/modules/session/services/earlier-conversation/earlier-conversation.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
@@ -21,6 +22,7 @@ export interface ConversationHistory {
   lastRepliesOf(
     places: readonly SessionConversationPlace[],
   ): Promise<HeardConversation[]>;
+  foldersOf(agent: string): Promise<string[]>;
 }
 
 @Injectable()
@@ -30,6 +32,7 @@ export class ConversationHistoryService implements ConversationHistory {
     private readonly earlier: EarlierConversationService,
     private readonly holds: ConversationHoldService,
     private readonly log: SessionEventLogService,
+    private readonly homes: ConversationHomeService,
   ) {}
 
   public placesOf(
@@ -56,5 +59,9 @@ export class ConversationHistoryService implements ConversationHistory {
     places: readonly SessionConversationPlace[],
   ): Promise<HeardConversation[]> {
     return this.log.lastRepliesOf(places);
+  }
+
+  public foldersOf(agent: string): Promise<string[]> {
+    return this.homes.foldersOfAgent(agent);
   }
 }

@@ -152,6 +152,7 @@ export interface AgentStart {
 export interface AgentUnattendedRun {
   runId: string;
   conversation: AgentStartConversation;
+  accountEnv: Readonly<Record<string, string>>;
   prompt: string;
   model: string;
   effort: AgentEffort;

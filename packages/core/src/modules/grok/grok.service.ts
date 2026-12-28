@@ -9,7 +9,9 @@ import type {
   AgentStartConversation,
   AgentUnattendedRun,
   ClosingMessageReading,
+  EndedRun,
   ReadyAgent,
+  UnattendedPlace,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { AgentCannotPlayStepException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
@@ -50,7 +52,7 @@ export class GrokService {
     @Inject(GROK_PORT) private readonly port: GrokPort,
     @Inject(GROK_TOKEN_SOURCE) private readonly tokens: GrokTokenSourcePort,
     private readonly starts: GrokStartDomainService,
-    private readonly home: GrokHomeService,
+    private readonly homes: GrokHomeService,
     private readonly installation: GrokInstallationService,
     private readonly launches: GrokLaunchService,
     private readonly status: GrokReportService,
@@ -59,6 +61,18 @@ export class GrokService {
     private readonly steps: GrokStepService,
     private readonly logger: LoggingService,
   ) {}
+
+  public locate(): Promise<string | null> {
+    return this.installation.locate();
+  }
+
+  public async required(): Promise<string> {
+    return this.present(await this.locate());
+  }
+
+  public home(): string {
+    return this.homes.path();
+  }
 
   public agent(): AgentProviderPort {
     return {
@@ -82,13 +96,11 @@ export class GrokService {
       },
       unattended: {
         start: (run) => this.start(run),
-        closingMessage: ({ conversationId }) =>
-          this.closingMessage(conversationId),
+        closingMessage: (run) => this.closingMessage(run),
         discard: () => Promise.resolve(),
         confinesOf: (mode) => this.starts.confinesOf(mode),
-        refusalIn: (folder, conversation) =>
-          this.refusalIn(folder, conversation),
-        noticeIn: (folder) => this.noticeIn(folder),
+        refusalIn: (place, conversation) => this.refusalIn(place, conversation),
+        noticeIn: (place) => this.noticeIn(place),
         runsCommand: false,
       },
       signIn: {
@@ -100,7 +112,7 @@ export class GrokService {
     };
   }
 
-  private required<Found>(found: Found | null): Found {
+  private present<Found>(found: Found | null): Found {
     if (found === null) {
       throw new GrokMissingException("no grok on the PATH", {
         metadata: { agent: GROK_AGENT.label },
@@ -110,7 +122,7 @@ export class GrokService {
   }
 
   private async ready(choice: AgentChoice): Promise<ReadyAgent> {
-    const { path, version } = this.required(await this.installation.find());
+    const { path, version } = this.present(await this.installation.find());
     const effort = await this.effortOf(path, choice);
     return {
       version,
@@ -189,7 +201,7 @@ export class GrokService {
   }
 
   private async start(run: AgentUnattendedRun): Promise<AgentLaunch> {
-    const command = this.required(await this.installation.locate());
+    const command = this.present(await this.installation.locate());
     await this.steps.requireSandbox(run);
     const variable = run.hooks?.commandVariable ?? null;
     const [pluginFolder, serversFolder] = await Promise.all([
@@ -207,34 +219,44 @@ export class GrokService {
   }
 
   private async refusalIn(
-    folder: string,
+    place: UnattendedPlace,
     conversation: AgentStartConversation,
   ): Promise<string | null> {
     const executable = await this.installation.locate();
     return executable === null
       ? null
-      : this.steps.refusalIn(folder, { executable, conversation });
+      : this.steps.refusalIn(place, { executable, conversation });
   }
 
-  private async noticeIn(folder: string): Promise<string | null> {
+  private async noticeIn({
+    folder,
+    accountEnv: env,
+  }: UnattendedPlace): Promise<string | null> {
     const path = await this.installation.locate();
-    return path !== null && (await this.port.skipsInstructions(path, folder))
+    return path !== null &&
+      (await this.port.skipsInstructions(path, { folder, env }))
       ? UNTRUSTED_FOLDER
       : null;
   }
 
-  private async closingMessage(runId: string): Promise<ClosingMessageReading> {
-    return this.starts.closingMessageOf(await this.lastReplyOf(runId));
+  private async closingMessage(run: EndedRun): Promise<ClosingMessageReading> {
+    return this.starts.closingMessageOf(await this.lastReplyOf(run));
   }
 
-  private async lastReplyOf(runId: string): Promise<string | null> {
+  private async lastReplyOf({
+    conversationId,
+    conversationsFolder,
+  }: EndedRun): Promise<string | null> {
     try {
-      const lines = await this.port.conversationLines(this.home.path(), runId);
+      const lines = await this.port.conversationLines(
+        conversationsFolder ?? this.conversation.folder(),
+        conversationId,
+      );
       return lines === null ? null : this.conversation.lastReplyIn(lines);
     } catch (error) {
       this.logger.warn(
         "the closing message of a Grok session could not be read",
-        { sessionId: runId, error },
+        { sessionId: conversationId, error },
       );
       return null;
     }

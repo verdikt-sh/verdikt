@@ -7,7 +7,9 @@ import {
   open,
   readdir,
   readFile,
+  realpath,
   rename,
+  rm,
   rmdir,
   symlink,
   unlink,
@@ -15,15 +17,16 @@ import {
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { removalStopped } from "@repo/core/modules/claude-account/adapters/account-folder/account-folder.constants";
+import { removalStopped } from "@repo/core/modules/account-folder/adapters/account-folder/account-folder.constants";
 import type {
   AccountFolderOptions,
   AccountFolderPort,
   FolderEntry,
-  NewFile,
-} from "@repo/core/modules/claude-account/adapters/account-folder/account-folder.port";
+  WrittenText,
+} from "@repo/core/modules/account-folder/adapters/account-folder/account-folder.port";
 
 const REMOVING_PREFIX = ".removing-";
+const WRITING_PREFIX = ".writing-";
 
 const MISSING_CODES: ReadonlySet<unknown> = new Set(["ENOENT", "ENOTDIR"]);
 
@@ -82,12 +85,26 @@ export class NodeAccountFolderAdapter implements AccountFolderPort {
     return readFile(path, "utf8").catch(() => null);
   }
 
+  public async realPath(path: string): Promise<string | null> {
+    return realpath(path).catch(() => null);
+  }
+
   public async makeFolder(path: string, mode: number): Promise<void> {
     await mkdir(path, { recursive: true, mode });
   }
 
-  public async writeNewFile({ path, text, mode }: NewFile): Promise<void> {
+  public async writeNewFile({ path, text, mode }: WrittenText): Promise<void> {
     await writeFile(path, text, { flag: "wx", mode });
+  }
+
+  public async replaceFile({ path, text, mode }: WrittenText): Promise<void> {
+    const beside = join(dirname(path), `${WRITING_PREFIX}${randomUUID()}`);
+    try {
+      await writeFile(beside, text, { flag: "wx", mode });
+      await rename(beside, path);
+    } finally {
+      await rm(beside, { force: true });
+    }
   }
 
   public async link(target: string, path: string): Promise<void> {

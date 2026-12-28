@@ -9,9 +9,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { AccountFolderPort } from "@repo/core/modules/claude-account/adapters/account-folder/account-folder.port";
-import { InMemoryAccountFolderAdapter } from "@repo/core/modules/claude-account/adapters/account-folder/in-memory-account-folder.adapter";
-import { NodeAccountFolderAdapter } from "@repo/core/modules/claude-account/adapters/account-folder/node-account-folder.adapter";
+import type { AccountFolderPort } from "@repo/core/modules/account-folder/adapters/account-folder/account-folder.port";
+import { InMemoryAccountFolderAdapter } from "@repo/core/modules/account-folder/adapters/account-folder/in-memory-account-folder.adapter";
+import { NodeAccountFolderAdapter } from "@repo/core/modules/account-folder/adapters/account-folder/node-account-folder.adapter";
 import { afterEach, describe, expect, it } from "vitest";
 
 const PRIVATE_FOLDER = 0o700;
@@ -175,6 +175,53 @@ describe.each(ADAPTERS)(
         }),
       ).rejects.toThrow("EEXIST");
       expect(await disk.port.readText(join(own, "settings.json"))).toBe("{}");
+    });
+
+    it("replaces a file, whether it is there or not", async () => {
+      const disk = await open();
+      const own = await withOwnFolder(disk);
+      const path = join(own, "settings.json");
+
+      await disk.port.replaceFile({ path, text: "new", mode: PRIVATE_FILE });
+      await disk.port.replaceFile({
+        path: join(own, "other.json"),
+        text: "other",
+        mode: PRIVATE_FILE,
+      });
+
+      expect(await disk.port.readText(path)).toBe("new");
+      expect(await disk.port.readText(join(own, "other.json"))).toBe("other");
+      expect(await disk.namesUnder(own)).toStrictEqual([
+        "other.json",
+        "settings.json",
+        "skills",
+        "skills/inside.md",
+      ]);
+    });
+
+    it("replaces a link by a file, leaving what it pointed at as it was", async () => {
+      const disk = await open();
+      const own = await withOwnFolder(disk);
+      const path = join(own, "linked.json");
+      await disk.port.link(join(own, "settings.json"), path);
+
+      await disk.port.replaceFile({ path, text: "new", mode: PRIVATE_FILE });
+
+      expect(await disk.port.entryAt(path)).toBe("file");
+      expect(await disk.port.readText(join(own, "settings.json"))).toBe("{}");
+    });
+
+    it("tells where a folder really is, and nothing of a missing one", async () => {
+      const disk = await open();
+      const own = await withOwnFolder(disk);
+      await disk.port.link(join(own, "skills"), join(own, "linked"));
+
+      await expect(disk.port.realPath(join(own, "linked"))).resolves.toBe(
+        await disk.port.realPath(join(own, "skills")),
+      );
+      await expect(
+        disk.port.realPath(join(own, "nothing")),
+      ).resolves.toBeNull();
     });
 
     it("links a path to a target, and refuses a path already taken", async () => {

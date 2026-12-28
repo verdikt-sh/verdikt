@@ -1,4 +1,6 @@
-export const ACCOUNT_PROVIDER_PORT = Symbol("ACCOUNT_PROVIDER_PORT");
+import type { AgentName } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
+
+export const ACCOUNT_PROVIDERS = Symbol("ACCOUNT_PROVIDERS");
 
 export interface ProviderAccount {
   id: string;
@@ -17,6 +19,7 @@ export type SignInRead =
 export interface SignInLink {
   url: string;
   manualUrl: string | null;
+  opened: boolean;
 }
 
 export interface SignInListener {
@@ -53,3 +56,5 @@ export interface AccountProviderPort {
   conversationsOf(account: ProviderAccount): Promise<AccountConversations>;
   everyConversations(): Promise<AccountConversations[]>;
 }
+
+export type AccountProviders = ReadonlyMap<AgentName, AccountProviderPort>;

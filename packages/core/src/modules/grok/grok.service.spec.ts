@@ -56,6 +56,7 @@ const SERVERS = JSON.stringify({
 const RUN: AgentUnattendedRun = {
   runId: CONVERSATION,
   conversation: { kind: "new", id: CONVERSATION },
+  accountEnv: {},
   hooks: null,
   mcpConfig: null,
   prompt: "/review the login",
@@ -128,6 +129,7 @@ describe("GrokService", () => {
         runs.closingMessage({
           runId: "another",
           conversationId: CONVERSATION,
+          conversationsFolder: null,
         }),
     };
   }
@@ -369,22 +371,35 @@ describe("GrokService", () => {
     const runs = bed.service.agent().unattended;
     bed.grok.untrusted.add("/work/repo");
 
-    await expect(runs?.noticeIn("/work/repo")).resolves.toContain("AGENTS.md");
-    await expect(runs?.noticeIn("/work/trusted")).resolves.toBeNull();
+    await expect(
+      runs?.noticeIn({ folder: "/work/repo", accountEnv: {} }),
+    ).resolves.toContain("AGENTS.md");
+    await expect(
+      runs?.noticeIn({ folder: "/work/trusted", accountEnv: {} }),
+    ).resolves.toBeNull();
 
     bed.shell.runnables.clear();
-    await expect(runs?.noticeIn("/work/repo")).resolves.toBeNull();
+    await expect(
+      runs?.noticeIn({ folder: "/work/repo", accountEnv: {} }),
+    ).resolves.toBeNull();
   });
 
   it("prints an answer with its instructions in the prompt, deletes the conversation it left, and writes no title", async () => {
     const { print } = bed.service.agent();
     bed.grok.printAnswer = "It broke";
 
-    await expect(print?.answer(PRINT)).resolves.toBe("It broke");
+    await expect(
+      print?.answer({ ...PRINT, env: { GROK_HOME: "/accounts/work" } }),
+    ).resolves.toBe("It broke");
 
     expect(print?.writesTitles).toBe(false);
     expect(bed.grok.prints).toMatchObject([
-      { timeoutMs: 1000, maxBytes: 100, signal: null },
+      {
+        env: { GROK_HOME: "/accounts/work" },
+        timeoutMs: 1000,
+        maxBytes: 100,
+        signal: null,
+      },
     ]);
     const [asked] = bed.grok.prints;
     expect(asked?.prompt).toMatch(
@@ -458,20 +473,24 @@ describe("GrokService", () => {
     it("refuses another folder than the first one of the conversation", async () => {
       const runs = bed.service.agent().unattended;
 
-      await expect(runs?.refusalIn("/work/repo", resume)).resolves.toBeNull();
-      await expect(runs?.refusalIn("/work/lane", resume)).resolves.toContain(
-        "the folder it started in, /work/repo",
-      );
+      await expect(
+        runs?.refusalIn({ folder: "/work/repo", accountEnv: {} }, resume),
+      ).resolves.toBeNull();
+      await expect(
+        runs?.refusalIn({ folder: "/work/lane", accountEnv: {} }, resume),
+      ).resolves.toContain("the folder it started in, /work/repo");
     });
 
     it("refuses a fork it could not follow: in a folder Grok does not trust, or without its hooks", async () => {
       const runs = bed.service.agent().unattended;
       bed.grok.untrusted.add("/work/repo");
 
-      await expect(runs?.refusalIn("/work/repo", fork)).resolves.toContain(
-        "grok --trust",
-      );
-      await expect(runs?.refusalIn("/work/repo", resume)).resolves.toBeNull();
+      await expect(
+        runs?.refusalIn({ folder: "/work/repo", accountEnv: {} }, fork),
+      ).resolves.toContain("grok --trust");
+      await expect(
+        runs?.refusalIn({ folder: "/work/repo", accountEnv: {} }, resume),
+      ).resolves.toBeNull();
       await expect(unattended({ conversation: fork })).rejects.toThrow(
         AgentCannotPlayStepException,
       );

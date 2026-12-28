@@ -1,12 +1,12 @@
 import { basename, dirname, sep } from "node:path";
 
-import { removalStopped } from "@repo/core/modules/claude-account/adapters/account-folder/account-folder.constants";
+import { removalStopped } from "@repo/core/modules/account-folder/adapters/account-folder/account-folder.constants";
 import type {
   AccountFolderOptions,
   AccountFolderPort,
   FolderEntry,
-  NewFile,
-} from "@repo/core/modules/claude-account/adapters/account-folder/account-folder.port";
+  WrittenText,
+} from "@repo/core/modules/account-folder/adapters/account-folder/account-folder.port";
 
 type InMemoryEntry =
   | { kind: "file"; text: string }
@@ -14,7 +14,7 @@ type InMemoryEntry =
   | { kind: "link"; target: string };
 
 const DEFAULT_OPTIONS: AccountFolderOptions = {
-  root: "/verdikt/claude-accounts",
+  root: "/verdikt/accounts",
 };
 
 export class InMemoryAccountFolderAdapter implements AccountFolderPort {
@@ -77,10 +77,25 @@ export class InMemoryAccountFolderAdapter implements AccountFolderPort {
     }
   }
 
-  public writeNewFile({ path, text }: NewFile): Promise<void> {
+  public writeNewFile({ path, text }: WrittenText): Promise<void> {
     if (this.entries.has(path)) {
       return Promise.reject(new Error(`EEXIST: ${path}`));
     }
+    this.putFile(path, text);
+    return Promise.resolve();
+  }
+
+  public realPath(path: string): Promise<string | null> {
+    let real = path;
+    let found = this.entries.get(real);
+    while (found?.kind === "link") {
+      real = found.target;
+      found = this.entries.get(real);
+    }
+    return Promise.resolve(found === undefined ? null : real);
+  }
+
+  public replaceFile({ path, text }: WrittenText): Promise<void> {
     this.putFile(path, text);
     return Promise.resolve();
   }

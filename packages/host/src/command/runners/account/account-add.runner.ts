@@ -1,6 +1,6 @@
 import { followSignIn } from "@repo/host/command/account-sign-in";
 import { LIST_ACCOUNTS } from "@repo/host/command/agent-accounts";
-import { accountsAgentOf } from "@repo/host/command/agent-names";
+import { accountsAgentNamed } from "@repo/host/command/agent-names";
 import {
   type CommandPlan,
   type CommandRunner,
@@ -10,8 +10,11 @@ import {
 } from "@repo/host/command/command-plan";
 
 export class AccountAddRunner implements CommandRunner<"account add"> {
-  public async plan({ at }: RunnerInput<"account add">): Promise<CommandPlan> {
-    const provider = await accountsAgentOf(at.host);
+  public async plan({
+    options: { agent },
+    at,
+  }: RunnerInput<"account add">): Promise<CommandPlan> {
+    const provider = await accountsAgentNamed(at.host, agent);
     return {
       kind: "do",
       calls: [

@@ -896,6 +896,7 @@ Options:
   - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the one that starts by default
   - `--fresh`: Ask the agent again instead of what it last said
 - `verdikt account add`
+  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the one that starts by default
   - `--wait`: Wait for the end, up to --timeout <90s, 30m>
 - `verdikt account sign-in <account>`
   - `--code <code>`: The code the browser showed, for the sign-in that runs
@@ -915,6 +916,7 @@ verdikt agent models
 verdikt agent models --agent codex
 verdikt account list
 verdikt account add --wait
+verdikt account add --agent codex
 verdikt account sign-in ada@example.com --wait
 verdikt account remove ada@example.com
 verdikt account use ada@example.com personal

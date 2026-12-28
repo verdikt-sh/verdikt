@@ -6,11 +6,12 @@ import { GrokTokenSourceAdapter } from "@repo/core/modules/grok/adapters/token-s
 
 export const GROK_CONVERSATION = "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b";
 
-export function grokTokenSource(home: string): GrokTokenSourceAdapter {
-  return new GrokTokenSourceAdapter(
-    { whenUsable: () => Promise.resolve() },
-    { path: () => home },
-  );
+export function grokTokenSource(): GrokTokenSourceAdapter {
+  return new GrokTokenSourceAdapter();
+}
+
+export function grokProjectsIn(home: string): string {
+  return join(home, "agent-host/projects");
 }
 
 export function grokConversationIn(home: string, id: string): string {

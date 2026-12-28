@@ -5,6 +5,11 @@ export interface ConversationPlace {
   file: string;
 }
 
+export interface CarriedFolder {
+  from: string;
+  to: string;
+}
+
 export interface ConversationCopy {
   place: ConversationPlace;
   at: Date;
@@ -24,13 +29,17 @@ export interface ConversationEnd {
   whole: boolean;
 }
 
+export interface ConversationDestination extends ConversationPlace {
+  folders: readonly CarriedFolder[];
+}
+
 export interface ConversationStorePort {
   keep(sessionId: string, copy: ConversationCopy): Promise<KeptConversation>;
   putBack(
     sessionId: string,
     place: ConversationPlace,
   ): Promise<PutBackConversation>;
-  carry(from: ConversationPlace, to: ConversationPlace): Promise<void>;
+  carry(from: ConversationPlace, to: ConversationDestination): Promise<void>;
   putBackFrom(from: string, place: ConversationPlace): Promise<void>;
   held(
     places: ReadonlyMap<string, ConversationPlace>,

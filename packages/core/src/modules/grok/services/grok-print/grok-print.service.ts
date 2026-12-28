@@ -40,7 +40,7 @@ export class GrokPrintService implements AgentPrint {
   }
 
   private async answered(request: AgentPrintRequest): Promise<string | null> {
-    const { timeoutMs, maxBytes, signal } = request;
+    const { timeoutMs, maxBytes, env, signal } = request;
     const executable = await this.installation.locate();
     if (executable === null || signal?.aborted === true) {
       return null;
@@ -49,11 +49,12 @@ export class GrokPrintService implements AgentPrint {
     const answer = await this.port.printed(executable, {
       conversationId,
       prompt: promptOf(request),
+      env,
       timeoutMs,
       maxBytes,
       signal,
     });
-    void this.port.deleteConversation(executable, conversationId);
+    void this.port.deleteConversation(executable, { conversationId, env });
     return answer;
   }
 }

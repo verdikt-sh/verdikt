@@ -37,6 +37,25 @@ describe("GrokConversationService", () => {
     expect(conversation.isNamed(inside, CONVERSATION)).toBe(named);
   });
 
+  it("goes to another account with the folder Grok keeps of the session", () => {
+    const inside = `repo/agent-transcripts/${CONVERSATION}/${FILE}`;
+
+    expect(
+      conversation.carriedTo(
+        "/work/agent-host/projects",
+        `/own/agent-host/projects/${inside}`,
+      ),
+    ).toEqual({
+      file: `/work/agent-host/projects/${inside}`,
+      folders: [
+        {
+          from: `/own/agent-host/sessions/${CONVERSATION}`,
+          to: `/work/agent-host/sessions/${CONVERSATION}`,
+        },
+      ],
+    });
+  });
+
   it("reads what the user asked, out of what Grok puts around it, and what Grok answered", () => {
     const asked = line("user", [
       "<timestamp>Monday</timestamp>\n<user_query>\nFix the login\n</user_query>",

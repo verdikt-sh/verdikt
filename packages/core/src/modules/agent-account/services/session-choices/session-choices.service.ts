@@ -70,11 +70,15 @@ export class SessionChoicesService {
     }
   }
 
-  public async forgetPending(spaceId: string): Promise<void> {
+  public async forgetPending(
+    spaceId: string,
+    accountIds: readonly string[],
+  ): Promise<void> {
     await this.db
       .deleteFrom("session_account_choice")
       .where("space_id", "=", spaceId)
       .where("state", "=", "pending")
+      .where("account_id", "in", accountIds)
       .execute();
   }
 

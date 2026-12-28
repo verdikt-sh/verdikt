@@ -5,19 +5,25 @@ import {
   type AgentAccountDb,
 } from "@repo/core/modules/agent-account/database/agent-account.tables";
 import {
-  ACCOUNT_AGENT,
-  OWN_ACCOUNT_ID,
+  ACCOUNT_AGENTS,
+  ownAccountIdOf,
 } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
+import type { AgentName } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import { AgentAccountNotFoundException } from "@repo/core/modules/agent-account/domain/agent-account.exceptions";
 import type { ListedAccount } from "@repo/core/modules/agent-account/domain/agent-account.types";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 
-export const OWN_ACCOUNT: ListedAccount = {
-  id: OWN_ACCOUNT_ID,
-  own: true,
-  email: null,
-  plan: null,
-};
+export type UnsignedAccount = Pick<ListedAccount, "id" | "provider">;
+
+export function ownAccountOf(provider: AgentName): ListedAccount {
+  return {
+    id: ownAccountIdOf(provider),
+    provider,
+    own: true,
+    email: null,
+    plan: null,
+  };
+}
 
 @Injectable()
 export class AccountListService {
@@ -28,19 +34,30 @@ export class AccountListService {
     private readonly clock: ClockService,
   ) {}
 
-  public async listed(): Promise<ListedAccount[]> {
+  public async all(): Promise<ListedAccount[]> {
+    const byAgent = await Promise.all(
+      ACCOUNT_AGENTS.map((agent) => this.listed(agent)),
+    );
+    return byAgent.flat();
+  }
+
+  public async listed(provider: AgentName): Promise<ListedAccount[]> {
     const rows = await this.db
       .selectFrom("agent_account")
       .select(["id", "email", "plan"])
+      .where("provider", "=", provider)
       .where("email", "is not", null)
       .orderBy("added_at")
       .orderBy("id")
       .execute();
-    return [OWN_ACCOUNT, ...rows.map((row) => ({ ...row, own: false }))];
+    return [
+      ownAccountOf(provider),
+      ...rows.map((row) => ({ ...row, provider, own: false })),
+    ];
   }
 
   public async get(id: string): Promise<ListedAccount> {
-    const found = (await this.listed()).find((account) => account.id === id);
+    const found = (await this.all()).find((account) => account.id === id);
     if (found === undefined || this.isLeaving(id)) {
       throw new AgentAccountNotFoundException(
         "no agent account has this id on this device",
@@ -54,14 +71,14 @@ export class AccountListService {
     return this.leaving.has(id);
   }
 
-  public async addUnsigned(): Promise<string> {
+  public async addUnsigned(provider: AgentName): Promise<string> {
     const at = this.clock.now();
     const id = uuidV7(at);
     await this.db
       .insertInto("agent_account")
       .values({
         id,
-        provider: ACCOUNT_AGENT,
+        provider,
         email: null,
         plan: null,
         added_at: at,
@@ -70,13 +87,12 @@ export class AccountListService {
     return id;
   }
 
-  public async unsignedIds(): Promise<string[]> {
-    const rows = await this.db
+  public async unsigned(): Promise<UnsignedAccount[]> {
+    return this.db
       .selectFrom("agent_account")
-      .select("id")
+      .select(["id", "provider"])
       .where("email", "is", null)
       .execute();
-    return rows.map(({ id }) => id);
   }
 
   public async signedIn(

@@ -77,14 +77,11 @@ const PRINT_FOLDER = "codex-print";
     },
     {
       provide: CODEX_TOKEN_SOURCE,
-      useFactory: (
-        config: CoreConfigService,
-        shell: ShellEnvironmentService,
-      ): AgentTokenSource =>
+      useFactory: (config: CoreConfigService): AgentTokenSource =>
         config.getAdapterMode() === "fake"
           ? new FakeCodexTokenSourceAdapter()
-          : new CodexTokenSourceAdapter(shell),
-      inject: [CoreConfigService, ShellEnvironmentService],
+          : new CodexTokenSourceAdapter(),
+      inject: [CoreConfigService],
     },
     CodexStartDomainService,
     CodexSpeedDomainService,

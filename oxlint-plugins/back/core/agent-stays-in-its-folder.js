@@ -7,12 +7,11 @@ import { hasFolder, segments, toPosix } from "../../kit/paths.js";
 const registry =
   "packages/core/src/modules/agent-provider/agent-provider.module.ts";
 const registryModule = "agent-provider";
-const accountsModule = "claude-account";
-const accountsOwner = "claude-code";
+const accountsRegistry =
+  "packages/core/src/modules/agent-account/agent-account.module.ts";
+const ACCOUNTS_SUFFIX = "-account";
 const catalogue =
   "packages/core/src/modules/agent-provider/domain/agent/agent.catalog.ts";
-const accountsSeam =
-  /packages\/core\/src\/modules\/agent-account\/(?:agent-account\.module|adapters\/account-provider\/[^/]+\.adapter)\.ts$/;
 const SPEC = /\.spec\.[cm]?[jt]sx?$/;
 const coreModules = "@repo/core/modules/";
 const coreModulesFolder = "packages/core/src/modules/";
@@ -32,7 +31,7 @@ export const agentStaysInItsFolder = {
       vendor:
         "`{{source}}` belongs to the module of one coding agent, `{{module}}`, and only `agent-provider.module.ts` and `agent.catalog.ts` import it. Ask `AgentProviderService` for the agent and read the capability you need on it. When the port has no capability for it, add one there and give it in the folder of the agent (ADR-0326).",
       accounts:
-        "`{{source}}` belongs to the accounts of one coding agent, and only `agent-account.module.ts` and the adapters of `AccountProviderPort` import it. Ask `AgentAccountService` instead (ADR-0326).",
+        "`{{source}}` belongs to the accounts of one coding agent, and only `agent-account.module.ts` imports it. Ask `AgentAccountService` instead (ADR-0326).",
     },
   },
   create(context) {
@@ -49,17 +48,27 @@ export const agentStaysInItsFolder = {
     return moduleSourceVisitors((node, source) => {
       const module = moduleOfSource(filename, source);
       if (module === null || module === own) return;
-      if (module === accountsModule) {
-        if (accountsSeam.test(filename)) return;
+      if (ownerOfAccounts(module, agents) !== null) {
+        if (filename.endsWith(accountsRegistry)) return;
         context.report({ node, messageId: "accounts", data: { source } });
         return;
       }
-      if (own === accountsModule && module === accountsOwner) return;
+      if (own !== null && module === ownerOfAccounts(own, agents)) return;
       if (!agents.has(module)) return;
       context.report({ node, messageId: "vendor", data: { source, module } });
     });
   },
 };
+
+function ownerOfAccounts(module, agents) {
+  if (!module.endsWith(ACCOUNTS_SUFFIX)) return null;
+  const name = module.slice(0, -ACCOUNTS_SUFFIX.length);
+  return (
+    [...agents].find(
+      (agent) => agent === name || agent.startsWith(`${name}-`),
+    ) ?? null
+  );
+}
 
 function moduleOfFile(filename) {
   const at = filename.lastIndexOf(coreModulesFolder);

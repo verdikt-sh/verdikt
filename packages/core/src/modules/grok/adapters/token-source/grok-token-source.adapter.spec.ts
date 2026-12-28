@@ -6,6 +6,7 @@ import { readAll } from "@repo/core/test-utils/cost-testing";
 import {
   GROK_CONVERSATION,
   grokConversationIn,
+  grokProjectsIn,
   grokTokenSource,
   grokUsageIn,
   writeGrokUsage,
@@ -59,7 +60,7 @@ describe("GrokTokenSourceAdapter", () => {
   beforeEach(async () => {
     home = await mkdtemp(join(tmpdir(), "verdikt-grok-tokens-"));
     file = grokConversationIn(home, GROK_CONVERSATION);
-    source = grokTokenSource(home);
+    source = grokTokenSource();
   });
 
   afterEach(async () => {
@@ -188,10 +189,13 @@ describe("GrokTokenSourceAdapter", () => {
     await writeGrokUsage(home, [turn(TURN)]);
     const startedAt = new Date(FIRST);
 
-    const files = await source.conversationFilesOf([
-      { sessionId: GROK_CONVERSATION, startedAt },
-      { sessionId: CHILD, startedAt },
-    ]);
+    const files = await source.conversationFilesOf(
+      [
+        { sessionId: GROK_CONVERSATION, startedAt },
+        { sessionId: CHILD, startedAt },
+      ],
+      [grokProjectsIn(join(home, "other")), grokProjectsIn(home)],
+    );
 
     expect([...files.keys()]).toEqual([GROK_CONVERSATION]);
     const found = files.get(GROK_CONVERSATION) ?? "";

@@ -12,6 +12,11 @@ const DESCRIBED = [CLAUDE_AGENT, CODEX_AGENT, GROK_AGENT] as const;
 
 export type ListedAgent = (typeof DESCRIBED)[number]["id"];
 
+export type ListedAgentWithAccounts = Extract<
+  (typeof DESCRIBED)[number],
+  { accounts: true }
+>["id"];
+
 export type AgentName = string;
 
 export const AGENT_DESCRIPTIONS: readonly AgentDescription[] = DESCRIBED;

@@ -38,9 +38,14 @@ export const sessionAccountSchema = z.strictObject({
     .nullable(),
 });
 
+export const addingAccountSchema = z.strictObject({
+  accountId: agentAccountIdSchema,
+  provider: agentIdSchema,
+});
+
 export const agentAccountOverviewSchema = z.strictObject({
   accounts: z.array(agentAccountSchema),
-  adding: z.array(agentAccountIdSchema),
+  adding: z.array(addingAccountSchema),
   spaces: z.array(spaceAccountSchema),
   sessions: z.array(sessionAccountSchema),
 });
@@ -77,6 +82,7 @@ export const accountSignInChangeSchema = z.discriminatedUnion("kind", [
     kind: z.literal("link"),
     url: z.string(),
     manualUrl: z.string().nullable(),
+    opened: z.boolean(),
   }),
   z.strictObject({
     kind: z.literal("signed-in"),
@@ -154,6 +160,7 @@ export const agentAccountContract = {
 };
 
 export type AgentAccount = z.infer<typeof agentAccountSchema>;
+export type AddingAccount = z.infer<typeof addingAccountSchema>;
 export type SpaceAccount = z.infer<typeof spaceAccountSchema>;
 export type SessionAccount = z.infer<typeof sessionAccountSchema>;
 export type AgentAccountOverview = z.infer<typeof agentAccountOverviewSchema>;

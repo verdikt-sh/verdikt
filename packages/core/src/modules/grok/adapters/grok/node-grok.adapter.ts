@@ -27,7 +27,9 @@ import {
   printedTextIn,
 } from "@repo/core/modules/grok/adapters/grok/grok.mapper";
 import type {
+  GrokConversationAsked,
   GrokConversationPlace,
+  GrokFolderAsked,
   GrokHook,
   GrokListedModel,
   GrokPort,
@@ -37,7 +39,6 @@ import type {
 } from "@repo/core/modules/grok/adapters/grok/grok.port";
 import {
   aboutFilesOf,
-  GROK_PROJECTS_FOLDER,
   insideProjectOf,
 } from "@repo/core/modules/grok/domain/grok-agent/grok-conversation.catalog";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -127,6 +128,7 @@ export class NodeGrokAdapter implements GrokPort {
   public printedVersion(executable: string): Promise<string | null> {
     return this.printedBy(executable, {
       id: "version",
+      env: {},
       args: ["--version"],
       timeoutMs: VERSION_TIMEOUT_MS,
     });
@@ -135,6 +137,7 @@ export class NodeGrokAdapter implements GrokPort {
   public async isSignedIn(executable: string): Promise<boolean | null> {
     const said = await this.printedBy(executable, {
       id: "sign-in",
+      env: {},
       args: ["whoami"],
       timeoutMs: SIGN_IN_TIMEOUT_MS,
     });
@@ -192,9 +195,9 @@ export class NodeGrokAdapter implements GrokPort {
 
   public async isTrusted(
     executable: string,
-    folder: string,
+    asked: GrokFolderAsked,
   ): Promise<boolean | null> {
-    const found = await this.folderAsSeen(executable, { folder, env: {} });
+    const found = await this.folderAsSeen(executable, asked);
     return found?.trusted ?? null;
   }
 
@@ -240,25 +243,29 @@ export class NodeGrokAdapter implements GrokPort {
 
   public async skipsInstructions(
     executable: string,
-    folder: string,
+    { folder, env }: GrokFolderAsked,
   ): Promise<boolean> {
-    const found = await this.folderAsSeen(executable, {
-      folder,
-      env: {},
-    });
+    const found = await this.folderAsSeen(executable, { folder, env });
     if (found === null || found.trusted) {
       return false;
     }
     const trusted = await this.folderAsSeen(executable, {
       folder,
-      env: TRUST_EVERY_FOLDER,
+      env: { ...env, ...TRUST_EVERY_FOLDER },
     });
     return trusted?.hasInstructions ?? false;
   }
 
   public async printed(
     executable: string,
-    { conversationId, prompt, timeoutMs, maxBytes, signal }: GrokPrintRequest,
+    {
+      conversationId,
+      prompt,
+      env,
+      timeoutMs,
+      maxBytes,
+      signal,
+    }: GrokPrintRequest,
   ): Promise<string | null> {
     if (signal?.aborted === true) {
       return null;
@@ -271,7 +278,7 @@ export class NodeGrokAdapter implements GrokPort {
         command: executable,
         args: ["--session-id", conversationId, ...PRINT_ARGS],
         cwd: printFolder,
-        env: this.options.shell.agentEnvironment(PRINT_ENV),
+        env: this.options.shell.agentEnvironment({ ...env, ...PRINT_ENV }),
         input: new TextEncoder().encode(prompt),
         maxBytes: PRINT_OUTPUT_BYTES,
         timeoutMs,
@@ -299,10 +306,11 @@ export class NodeGrokAdapter implements GrokPort {
 
   public async deleteConversation(
     executable: string,
-    conversationId: string,
+    { conversationId, env }: GrokConversationAsked,
   ): Promise<void> {
     await this.printedBy(executable, {
       id: `delete-${conversationId}`,
+      env,
       args: ["sessions", "delete", conversationId],
       timeoutMs: DELETE_TIMEOUT_MS,
     });
@@ -334,10 +342,9 @@ export class NodeGrokAdapter implements GrokPort {
   }
 
   public async conversationLines(
-    home: string,
+    projects: string,
     conversationId: string,
   ): Promise<readonly string[] | null> {
-    const projects = join(home, GROK_PROJECTS_FOLDER);
     for (const project of await this.foldersIn(projects)) {
       const text = await readIfThere(
         join(projects, project, ...insideProjectOf(conversationId)),
@@ -401,12 +408,11 @@ export class NodeGrokAdapter implements GrokPort {
 
   private async printedBy(
     executable: string,
-    run: Pick<GrokRun, "id" | "args" | "timeoutMs">,
+    run: Pick<GrokRun, "id" | "args" | "env" | "timeoutMs">,
   ): Promise<string | null> {
     const ran = await this.ran(executable, {
       ...run,
       cwd: "/",
-      env: {},
       maxBytes: SHORT_OUTPUT_BYTES,
     });
     return ran === null ? null : `${ran.output}${ran.stderr}`.trim();

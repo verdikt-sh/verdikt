@@ -8,6 +8,7 @@ import {
   type CostDb,
 } from "@repo/core/modules/cost/database/cost.tables";
 import { CostCatchUpService } from "@repo/core/modules/cost/services/cost-catch-up/cost-catch-up.service";
+import { ownConversationsIn } from "@repo/core/test-utils/agent-account-testing";
 import {
   codexInstructionLine,
   codexLine,
@@ -43,10 +44,14 @@ describe("ConversationFileService", () => {
 
   beforeEach(async () => {
     home = await mkdtemp(join(tmpdir(), "verdikt-conversation-file-"));
-    codex = codexTokenSource({ CODEX_HOME: home });
+    codex = codexTokenSource();
     bed = await bootFlows({
       imports: [CoreCostModule],
-      overrides: [readsClaudeFrom(), readsCodexFrom(codex)],
+      overrides: [
+        readsClaudeFrom(),
+        readsCodexFrom(codex),
+        ownConversationsIn({ codex: join(home, "sessions") }),
+      ],
     });
     bed.clock.set(NOW);
     catchUp = bed.module.get(CostCatchUpService);

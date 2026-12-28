@@ -1,0 +1,1 @@
+export const ACCOUNT_FOLDER_LAYOUT = Symbol("ACCOUNT_FOLDER_LAYOUT");

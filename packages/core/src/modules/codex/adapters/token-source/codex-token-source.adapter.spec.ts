@@ -64,7 +64,7 @@ describe("CodexTokenSourceAdapter", () => {
   beforeEach(async () => {
     home = await mkdtemp(join(tmpdir(), "verdikt-codex-tokens-"));
     file = codexRolloutIn(home);
-    codex = codexTokenSource({ CODEX_HOME: home });
+    codex = codexTokenSource();
   });
 
   afterEach(async () => {
@@ -586,7 +586,9 @@ describe("CodexTokenSourceAdapter", () => {
         codexInstructionLine(OTHER_SESSION),
       ]);
 
-      await expect(codex.conversationFilesOf(asked)).resolves.toEqual(
+      await expect(
+        codex.conversationFilesOf(asked, [join(home, "sessions")]),
+      ).resolves.toEqual(
         new Map([
           [SESSION, file],
           [OTHER_SESSION, other],
@@ -603,9 +605,9 @@ describe("CodexTokenSourceAdapter", () => {
         zstdCompressSync(codexMetaLine() + codexInstructionLine(SESSION)),
       );
 
-      await expect(codex.conversationFilesOf(asked)).resolves.toEqual(
-        new Map([[SESSION, eve]]),
-      );
+      await expect(
+        codex.conversationFilesOf(asked, [join(home, "sessions")]),
+      ).resolves.toEqual(new Map([[SESSION, eve]]));
     });
 
     it("never takes a subagent, a fork or a session with no mark for the session's own", async () => {
@@ -619,9 +621,9 @@ describe("CodexTokenSourceAdapter", () => {
         codexInstructionLine(SESSION),
       ]);
 
-      await expect(codex.conversationFilesOf(asked)).resolves.toEqual(
-        new Map(),
-      );
+      await expect(
+        codex.conversationFilesOf(asked, [join(home, "sessions")]),
+      ).resolves.toEqual(new Map());
     });
 
     it("never chooses between two files with the same mark", async () => {
@@ -634,20 +636,31 @@ describe("CodexTokenSourceAdapter", () => {
         codexInstructionLine(SESSION),
       ]);
 
-      await expect(codex.conversationFilesOf(asked)).resolves.toEqual(
-        new Map(),
-      );
+      await expect(
+        codex.conversationFilesOf(asked, [join(home, "sessions")]),
+      ).resolves.toEqual(new Map());
     });
 
-    it("looks in the .codex folder of the home when CODEX_HOME is not set", async () => {
-      const own = codexRolloutIn(join(home, ".codex"));
+    it("looks in the folder of every account", async () => {
+      const own = codexRolloutIn(join(home, "own"));
+      const work = codexRolloutIn(join(home, "work"), { thread: OTHER });
       await writeRollout(own, [codexMetaLine(), codexInstructionLine(SESSION)]);
+      await writeRollout(work, [
+        codexMetaLine(),
+        codexInstructionLine(OTHER_SESSION),
+      ]);
 
       await expect(
-        codexTokenSource({ HOME: home, CODEX_HOME: "" }).conversationFilesOf(
-          asked,
-        ),
-      ).resolves.toEqual(new Map([[SESSION, own]]));
+        codex.conversationFilesOf(asked, [
+          join(home, "own", "sessions"),
+          join(home, "work", "sessions"),
+        ]),
+      ).resolves.toEqual(
+        new Map([
+          [SESSION, own],
+          [OTHER_SESSION, work],
+        ]),
+      );
     });
   });
 });

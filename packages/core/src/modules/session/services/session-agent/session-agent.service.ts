@@ -9,6 +9,7 @@ import {
   AgentProviderService,
   type AgentSessionLaunch,
   type AgentUnattendedRuns,
+  type UnattendedPlace,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { AgentCannotPlayStepException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -29,6 +30,7 @@ import type {
   SessionExit,
   SessionPermissionMode,
 } from "@repo/core/modules/session/domain/session/session.types";
+import { ConversationHomeService } from "@repo/core/modules/session/services/conversation-home/conversation-home.service";
 import {
   SessionEnvironmentService,
   type SessionLaunchTools,
@@ -72,6 +74,7 @@ export class SessionAgentService {
     private readonly environments: SessionEnvironmentService,
     private readonly mailboxes: SessionMailboxService,
     private readonly writer: SessionWriteService,
+    private readonly homes: ConversationHomeService,
     private readonly events: EventBus,
     private readonly logger: LoggingService,
   ) {}
@@ -96,20 +99,20 @@ export class SessionAgentService {
 
   public async noticeIn(
     session: SessionAggregate,
-    folder: string,
+    place: UnattendedPlace,
   ): Promise<string | null> {
     const runs = this.unattendedOf(session);
-    return runs === null ? null : runs.noticeIn(folder);
+    return runs === null ? null : runs.noticeIn(place);
   }
 
   public async requireIn(
     session: SessionAggregate,
-    folder: string,
+    place: UnattendedPlace,
   ): Promise<void> {
     const agent = this.agents.get(session.agent);
     const reason =
       (await this.unattendedOf(session)?.refusalIn(
-        folder,
+        place,
         this.conversationOf(session, agent),
       )) ?? null;
     if (reason !== null) {
@@ -135,7 +138,7 @@ export class SessionAgentService {
       sessions === null ||
       this.agents.runsUnattended(agent, session.stepIndex)
     ) {
-      return this.unattendedStartOf(session, { agent, lock });
+      return this.unattendedStartOf(session, { agent, lock, accountEnv });
     }
     const ready = await sessions.prepare({
       model: session.model,
@@ -189,7 +192,13 @@ export class SessionAgentService {
 
   private async unattendedStartOf(
     session: SessionAggregate,
-    { agent, lock }: { agent: AgentProviderPort; lock: TaskLock },
+    {
+      agent,
+      lock,
+      accountEnv,
+    }: Pick<AgentStartInput, "accountEnv" | "lock"> & {
+      agent: AgentProviderPort;
+    },
   ): Promise<AgentSessionLaunch> {
     const sessionId = session.id;
     const runs = agent.unattended;
@@ -216,6 +225,7 @@ export class SessionAgentService {
       const { tools, command } = await this.openedFor(session, agent);
       const launch = await runs.start(
         this.sessionStart.unattendedRunOf(session, {
+          accountEnv,
           lockedFolder,
           requestsFolder: mailbox?.requestsFolder ?? null,
           hooks: command.hooks,
@@ -228,6 +238,7 @@ export class SessionAgentService {
       return {
         ...launch,
         env: this.environments.give(sessionId, {
+          ...accountEnv,
           ...command.env,
           ...mailbox?.env,
           ...tools?.env,
@@ -342,6 +353,7 @@ export class SessionAgentService {
     const read = await runs.closingMessage({
       runId: sessionId,
       conversationId,
+      conversationsFolder: this.conversationsFolderOf(sessionId, agent),
     });
     if (read.problem !== null) {
       this.logger.warn(
@@ -354,6 +366,17 @@ export class SessionAgentService {
       );
     }
     return read.message;
+  }
+
+  private conversationsFolderOf(
+    sessionId: string,
+    agent: string,
+  ): string | null {
+    const conversation =
+      this.agents.find(agent)?.sessions?.conversation ?? null;
+    return conversation === null
+      ? null
+      : this.homes.of(sessionId, conversation).folder;
   }
 
   private isClean(exit: SessionExit): boolean {

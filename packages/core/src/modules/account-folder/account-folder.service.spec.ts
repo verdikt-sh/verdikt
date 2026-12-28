@@ -14,11 +14,11 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { InMemoryAccountFolderAdapter } from "@repo/core/modules/claude-account/adapters/account-folder/in-memory-account-folder.adapter";
-import { NodeAccountFolderAdapter } from "@repo/core/modules/claude-account/adapters/account-folder/node-account-folder.adapter";
-import { AccountFolderService } from "@repo/core/modules/claude-account/services/account-folder/account-folder.service";
+import { AccountFolderService } from "@repo/core/modules/account-folder/account-folder.service";
+import { InMemoryAccountFolderAdapter } from "@repo/core/modules/account-folder/adapters/account-folder/in-memory-account-folder.adapter";
+import { NodeAccountFolderAdapter } from "@repo/core/modules/account-folder/adapters/account-folder/node-account-folder.adapter";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { shellEnvironmentAt } from "@repo/core/test-utils/claude-account-testing";
+import { CLAUDE_FOLDER_LAYOUT } from "@repo/core/test-utils/claude-account-testing";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -33,7 +33,7 @@ const OWN_SETTINGS = JSON.stringify({
 });
 
 interface Disk {
-  folders: AccountFolderService;
+  folders: FoldersOfOwn;
   logger: FakeLoggerAdapter;
   root: string;
   home: string;
@@ -51,18 +51,37 @@ interface Disk {
   close(): Promise<void>;
 }
 
+interface FoldersOfOwn {
+  prepare(accountId: string): Promise<string>;
+  linked(accountId: string): Promise<string | null>;
+  placeOf: AccountFolderService["placeOf"];
+  conversationsOf: AccountFolderService["conversationsOf"];
+  remove: AccountFolderService["remove"];
+}
+
 function servicesOn(
   port: NodeAccountFolderAdapter | InMemoryAccountFolderAdapter,
   home: string,
-): { folders: AccountFolderService; logger: FakeLoggerAdapter } {
+): { folders: FoldersOfOwn; logger: FakeLoggerAdapter } {
   const logger = new FakeLoggerAdapter();
-  const logging = new LoggingService(logger);
+  const folders = new AccountFolderService(
+    port,
+    CLAUDE_FOLDER_LAYOUT,
+    new LoggingService(logger),
+  );
+  const own = {
+    folder: join(home, ".claude"),
+    userHome: home,
+    seedFile: join(home, ".claude.json"),
+  };
   return {
-    folders: new AccountFolderService(
-      port,
-      shellEnvironmentAt({ home, logging }),
-      logging,
-    ),
+    folders: {
+      prepare: (accountId) => folders.prepare(accountId, own),
+      linked: (accountId) => folders.linked(accountId, own),
+      placeOf: (accountId) => folders.placeOf(accountId),
+      conversationsOf: (accountId) => folders.conversationsOf(accountId),
+      remove: (accountId) => folders.remove(accountId),
+    },
     logger,
   };
 }
@@ -309,8 +328,8 @@ describe.each(ADAPTERS)("AccountFolderService $name", ({ create }) => {
       {
         level: "warn",
         message:
-          "a shared item of a Claude account folder is held for real, so it is not linked",
-        fields: { accountId: ACCOUNT, item: "CLAUDE.md" },
+          "a shared item of an account folder is held for real, so it is not linked",
+        fields: { provider: "claude", accountId: ACCOUNT, item: "CLAUDE.md" },
       },
     ]);
   });
@@ -344,7 +363,7 @@ describe.each(ADAPTERS)("AccountFolderService $name", ({ create }) => {
         .map(({ message, fields }) => [message, fields.item]),
     ).toStrictEqual(
       ["settings.json", "skills"].map((item) => [
-        "a shared item of a Claude account folder could not be linked",
+        "a shared item of an account folder could not be shared",
         item,
       ]),
     );
@@ -371,7 +390,7 @@ describe.each(ADAPTERS)("AccountFolderService $name", ({ create }) => {
     });
     await expect(disk.folders.linked(ACCOUNT)).resolves.toBeNull();
     await expect(disk.folders.prepare(ACCOUNT)).rejects.toThrow(
-      "not a Claude account folder",
+      "not an account folder",
     );
     expect(await disk.ownSnapshot()).toBe(before);
   });
@@ -424,7 +443,7 @@ describe.each(ADAPTERS)("AccountFolderService $name", ({ create }) => {
         kind: "refused",
       });
       await expect(disk.folders.remove(accountId)).rejects.toThrow(
-        "not a Claude account folder",
+        "not an account folder",
       );
 
       expect((await disk.folders.placeOf(ACCOUNT)).kind).toBe("usable");
@@ -440,7 +459,7 @@ describe.each(ADAPTERS)("AccountFolderService $name", ({ create }) => {
     const before = await disk.ownSnapshot();
 
     await expect(disk.folders.remove(ACCOUNT)).rejects.toThrow(
-      "not a Claude account folder",
+      "not an account folder",
     );
 
     expect(await disk.linkOf(join(disk.root, ACCOUNT))).toBe(disk.ownFolder);

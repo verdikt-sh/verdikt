@@ -1,8 +1,10 @@
 import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import type { AgentName } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import type {
   ChangeSpaceAccountInput,
   ChooseSessionAccountInput,
+  ListedAccount,
   SpaceChangeFacts,
   SpaceChangeInput,
 } from "@repo/core/modules/agent-account/domain/agent-account.types";
@@ -33,8 +35,8 @@ export class SpaceChangeService {
   ) {}
 
   public async factsOf(input: SpaceChangeInput): Promise<SpaceChangeFacts> {
-    await this.requireKnown(input);
-    const affected = await this.affectedBy(input);
+    const account = await this.requireKnown(input);
+    const affected = await this.affectedBy(input.spaceId, account);
     return {
       running: affected.length,
       interrupted: affected.filter((one) => one.isBusy && !one.playsStep)
@@ -47,13 +49,16 @@ export class SpaceChangeService {
     running,
     ...input
   }: ChangeSpaceAccountInput): Promise<void> {
-    await this.requireKnown(input);
+    const account = await this.requireKnown(input);
     const { spaceId, accountId } = input;
-    await this.spaces.choose([spaceId], accountId);
-    await this.choices.forgetPending(spaceId);
+    await this.spaces.choose([spaceId], account);
+    await this.choices.forgetPending(
+      spaceId,
+      await this.idsOf(account.provider),
+    );
     await this.choices.forgetAccount(accountId, spaceId);
     this.changes.changed();
-    const affected = await this.affectedBy(input);
+    const affected = await this.affectedBy(spaceId, account);
     const free = affected.filter((one) => !one.playsStep);
     await this.choices.forget(affected.map(({ sessionId }) => sessionId));
     if (running === "each") {
@@ -88,7 +93,8 @@ export class SpaceChangeService {
       this.changes.changed();
       return;
     }
-    const known = await this.starts.known();
+    const { provider } = await this.list.get(choice.accountId);
+    const known = await this.starts.known(provider);
     if (accountId !== this.resolution.ofSpace(choice.spaceId, known)) {
       throw new ArgumentInvalidException(
         "this account is not one of the two this session can take",
@@ -102,13 +108,16 @@ export class SpaceChangeService {
     }
   }
 
-  private async affectedBy({
-    spaceId,
-    accountId,
-  }: SpaceChangeInput): Promise<Affected[]> {
+  private async affectedBy(
+    spaceId: string,
+    account: ListedAccount,
+  ): Promise<Affected[]> {
+    const ids = await this.idsOf(account.provider);
     const others = this.running
       .allSettled()
-      .filter((session) => session.accountId !== accountId);
+      .filter(
+        ({ accountId }) => accountId !== account.id && ids.includes(accountId),
+      );
     const spaces = await this.spaces.spacesOf(
       others.map(({ taskId }) => taskId),
     );
@@ -117,13 +126,18 @@ export class SpaceChangeService {
     );
   }
 
+  private async idsOf(provider: AgentName): Promise<string[]> {
+    return (await this.list.listed(provider)).map(({ id }) => id);
+  }
+
   private async requireKnown({
     spaceId,
     accountId,
-  }: SpaceChangeInput): Promise<void> {
-    await this.list.get(accountId);
+  }: SpaceChangeInput): Promise<ListedAccount> {
+    const account = await this.list.get(accountId);
     if (!(await this.spaces.known()).includes(spaceId)) {
       throw new ArgumentInvalidException("no connected space has this id");
     }
+    return account;
   }
 }

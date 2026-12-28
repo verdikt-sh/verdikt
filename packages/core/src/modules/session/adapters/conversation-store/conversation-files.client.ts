@@ -14,7 +14,7 @@ import {
   stat,
   utimes,
 } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
 
@@ -25,6 +25,8 @@ import {
   besideOf,
 } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.constants";
 import type {
+  CarriedFolder,
+  ConversationDestination,
   ConversationEnd,
   ConversationPlace,
 } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
@@ -91,13 +93,37 @@ async function startsAlike(
   return true;
 }
 
-async function setAside(place: ConversationPlace): Promise<void> {
+async function carryFolder(
+  { from, to }: CarriedFolder,
+  aside: string | null,
+): Promise<void> {
+  if (!(await exists(from))) {
+    return;
+  }
+  const temporary = `${to}.${randomUUID()}.tmp`;
+  try {
+    await mkdir(dirname(to), { recursive: true, mode: FOLDER_MODE });
+    await cp(from, temporary, { recursive: true, verbatimSymlinks: true });
+    if (aside === null) {
+      await rm(to, { recursive: true, force: true });
+    } else if (await exists(to)) {
+      await mkdir(aside, { recursive: true, mode: FOLDER_MODE });
+      await rename(to, join(aside, basename(to)));
+    }
+    await rename(temporary, to);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+}
+
+async function setAside(place: ConversationPlace): Promise<string> {
   const suffix = asideSuffix();
   const beside = besideOf(place);
   await rename(place.file, `${place.file}${suffix}`);
   if (await exists(beside)) {
     await rename(beside, `${beside}${suffix}`);
   }
+  return `${place.file}${suffix}.folders`;
 }
 
 export async function filesUnder(root: string): Promise<SourceFile[]> {
@@ -186,8 +212,9 @@ export async function gunzippedEnd(
 
 export async function carryConversation(
   from: ConversationPlace,
-  to: ConversationPlace,
+  { folders, ...to }: ConversationDestination,
 ): Promise<void> {
+  let aside: string | null = null;
   const [source, target] = await Promise.all([
     regularFile(from.file),
     regularFile(to.file),
@@ -204,7 +231,7 @@ export async function carryConversation(
     } else if (target.mtimeMs >= source.mtimeMs) {
       return;
     } else {
-      await setAside(to);
+      aside = await setAside(to);
     }
   }
   await mkdir(dirname(to.file), { recursive: true, mode: FOLDER_MODE });
@@ -214,6 +241,9 @@ export async function carryConversation(
       force: true,
       verbatimSymlinks: true,
     });
+  }
+  for (const folder of folders) {
+    await carryFolder(folder, aside);
   }
   const temporary = `${to.file}.${randomUUID()}.tmp`;
   try {

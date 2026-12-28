@@ -96,7 +96,7 @@ async function codex(): Promise<Bed> {
   const root = await mkdtemp(join(tmpdir(), "verdikt-token-source-"));
   const file = codexRolloutIn(root);
   return {
-    source: codexTokenSource({ CODEX_HOME: root }),
+    source: codexTokenSource(),
     file,
     reply: CODEX_REPLY,
     write: async (...replies) => {
@@ -117,7 +117,7 @@ async function grok(): Promise<Bed> {
   const root = await mkdtemp(join(tmpdir(), "verdikt-token-source-"));
   const written: ReplyTokens[] = [];
   return {
-    source: grokTokenSource(root),
+    source: grokTokenSource(),
     file: grokConversationIn(root, GROK_CONVERSATION),
     reply: GROK_REPLY,
     write: async (...replies) => {
@@ -200,9 +200,10 @@ describe.each([
     const { source } = await bed();
 
     await expect(
-      source.conversationFilesOf([
-        { sessionId: "nobody", startedAt: new Date("2026-12-24T09:00:00Z") },
-      ]),
+      source.conversationFilesOf(
+        [{ sessionId: "nobody", startedAt: new Date("2026-12-24T09:00:00Z") }],
+        ["/nowhere"],
+      ),
     ).resolves.toEqual(new Map());
   });
 

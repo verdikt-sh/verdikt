@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { lastBufferLines } from "@repo/core/libs/fs/file-lines";
 import {
@@ -11,6 +11,8 @@ import {
   toolResultsOf,
 } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.constants";
 import type {
+  CarriedFolder,
+  ConversationDestination,
   ConversationCopy,
   ConversationEnd,
   ConversationEndRead,
@@ -122,7 +124,11 @@ export class InMemoryConversationStoreAdapter implements ConversationStorePort {
     return Promise.resolve("put-back");
   }
 
-  public carry(from: ConversationPlace, to: ConversationPlace): Promise<void> {
+  public carry(
+    from: ConversationPlace,
+    { folders, ...to }: ConversationDestination,
+  ): Promise<void> {
+    let aside: string | null = null;
     const source = this.files.get(from.file) ?? null;
     const target = this.files.get(to.file) ?? null;
     if (source === null) {
@@ -135,7 +141,7 @@ export class InMemoryConversationStoreAdapter implements ConversationStorePort {
       ) {
         return Promise.resolve();
       }
-      this.setAside(to);
+      aside = this.setAside(to);
     } else if (target?.content === source.content) {
       return Promise.resolve();
     }
@@ -144,6 +150,9 @@ export class InMemoryConversationStoreAdapter implements ConversationStorePort {
       if (path.startsWith(beside)) {
         this.write(join(besideOf(to), path.slice(beside.length)), content);
       }
+    }
+    for (const folder of folders) {
+      this.carryFolder(folder, aside);
     }
     this.write(to.file, source.content);
     return Promise.resolve();
@@ -198,7 +207,30 @@ export class InMemoryConversationStoreAdapter implements ConversationStorePort {
     return Promise.resolve(path);
   }
 
-  private setAside(place: ConversationPlace): void {
+  private carryFolder({ from, to }: CarriedFolder, aside: string | null): void {
+    const held = [...this.files];
+    if (!held.some(([path]) => path.startsWith(`${from}/`))) {
+      return;
+    }
+    for (const [path, file] of held) {
+      if (path.startsWith(`${to}/`)) {
+        this.files.delete(path);
+        if (aside !== null) {
+          this.files.set(
+            join(aside, basename(to), path.slice(to.length + 1)),
+            file,
+          );
+        }
+      }
+    }
+    for (const [path, { content }] of held) {
+      if (path.startsWith(`${from}/`)) {
+        this.write(join(to, path.slice(from.length + 1)), content);
+      }
+    }
+  }
+
+  private setAside(place: ConversationPlace): string {
     const suffix = asideSuffix();
     const beside = `${besideOf(place)}/`;
     for (const [path, file] of Array.from(this.files)) {
@@ -213,6 +245,7 @@ export class InMemoryConversationStoreAdapter implements ConversationStorePort {
         this.files.delete(path);
       }
     }
+    return `${place.file}${suffix}.folders`;
   }
 
   private contentOf(

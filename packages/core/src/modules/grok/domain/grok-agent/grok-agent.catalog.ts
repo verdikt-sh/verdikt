@@ -28,7 +28,7 @@ export const GROK_AGENT = {
     { mode: "full-access", label: "Full access", description: "Never asks" },
   ],
   newLineKeys: "\u001B\r",
-  accounts: false,
+  accounts: true,
   environmentPrefix: "GROK",
   skillsFolder: null,
   projectSettings: [],

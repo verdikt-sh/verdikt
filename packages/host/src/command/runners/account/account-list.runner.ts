@@ -1,4 +1,8 @@
-import { accountTitle, AgentAccounts } from "@repo/host/command/agent-accounts";
+import {
+  accountTitle,
+  AgentAccounts,
+  type NamedAccount,
+} from "@repo/host/command/agent-accounts";
 import {
   type CommandPlan,
   type CommandRunner,
@@ -42,21 +46,29 @@ function sessionLine(
 
 export class AccountListRunner implements CommandRunner<"account list"> {
   public async plan({ at }: RunnerInput<"account list">): Promise<CommandPlan> {
-    const [{ overview }, { connections }] = await Promise.all([
-      new AgentAccounts(at).read(),
-      at.host.server.get(),
-    ]);
-    const { accounts, spaces, sessions } = overview;
-    const ids = accounts.map(({ id }) => id);
+    const [{ overview, accounts: listed }, { connections }] = await Promise.all(
+      [new AgentAccounts(at).read(), at.host.server.get()],
+    );
+    const { spaces, sessions } = overview;
+    const accounts = await this.usable(at, listed);
+    const ids = overview.accounts.map(({ id }) => id);
     const nameOf = (spaceId: string): string =>
       connections.find(({ orgId }) => orgId === spaceId)?.organisation.name ??
       (spaceId === "personal" ? "Personal" : shortIdOf(spaceId));
-    const usedBy = (accountId: string | null): string =>
+    const usedBy = (accountId: string): string =>
       spaces
         .filter((space) => space.accountId === accountId)
         .map(({ spaceId }) => nameOf(spaceId))
         .join(", ");
-    const without = usedBy(null);
+    const without = spaces
+      .filter(({ accountId }) => accountId === null)
+      .map(({ spaceId, provider }) => {
+        const agent = listed.find(
+          ({ account }) => account.provider === provider,
+        )?.agent;
+        return `${nameOf(spaceId)} (${agent ?? provider})`;
+      })
+      .join(", ");
     return show(
       overview,
       [
@@ -64,10 +76,11 @@ export class AccountListRunner implements CommandRunner<"account list"> {
           none: "No agent account.",
           columns: [
             { head: "id", cell: ({ id }) => shortIdOf(id, ids) },
-            { head: "account", cell: accountTitle },
-            { head: "plan", cell: ({ plan }) => plan },
-            { head: "state", cell: stateOf },
-            { head: "terminal", cell: ({ own }) => own },
+            { head: "agent", cell: ({ agent }) => agent },
+            { head: "account", cell: ({ account }) => accountTitle(account) },
+            { head: "plan", cell: ({ account }) => account.plan },
+            { head: "state", cell: ({ account }) => stateOf(account) },
+            { head: "terminal", cell: ({ account }) => account.own },
             { head: "used by", cell: ({ id }) => usedBy(id) },
           ],
         }),
@@ -78,6 +91,28 @@ export class AccountListRunner implements CommandRunner<"account list"> {
           sessionLine(session, (id) => shortIdOf(id, ids)),
         ),
       ].join("\n"),
+    );
+  }
+
+  private async usable(
+    { host }: RunnerInput<"account list">["at"],
+    accounts: readonly NamedAccount[],
+  ): Promise<readonly NamedAccount[]> {
+    const providers = [
+      ...new Set(accounts.map(({ account }) => account.provider)),
+    ];
+    const missing = new Set(
+      (
+        await Promise.all(
+          providers.map(async (agent) => {
+            const { installation } = await host.agentProvider.find({ agent });
+            return installation === null ? [agent] : [];
+          }),
+        )
+      ).flat(),
+    );
+    return accounts.filter(
+      ({ account }) => !account.own || !missing.has(account.provider),
     );
   }
 }

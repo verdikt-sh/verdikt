@@ -29,7 +29,9 @@ function linkText(
           "On another device, open this one, then give the code it shows:",
           manualUrl,
         ]),
-    `With a code: verdikt account sign-in ${id} --code <code>`,
+    ...(manualUrl === null
+      ? []
+      : [`With a code: verdikt account sign-in ${id} --code <code>`]),
     `Give up: verdikt account sign-in ${id} --cancel`,
   ].join("\n");
 }

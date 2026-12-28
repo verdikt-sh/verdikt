@@ -9,6 +9,8 @@ const claude =
   'import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";';
 const accounts =
   'import { ClaudeAccountService } from "@repo/core/modules/claude-account/claude-account.service";';
+const codex =
+  'import { CodexService } from "@repo/core/modules/codex/codex.service";';
 const vendor = (module) => ({
   says: new RegExp(
     `belongs to the module of one coding agent, \`${module}\`, and only \`agent-provider\\.module\\.ts\` and \`agent\\.catalog\\.ts\` import it`,
@@ -41,11 +43,20 @@ suite(rule, {
       source: claude,
     },
     {
-      title: "the adapter that gives the accounts of an agent to every agent",
-      file: core(
-        "agent-account/adapters/account-provider/claude-account-provider.adapter.ts",
-      ),
+      title: "the accounts of an agent whose module has the name of the agent",
+      file: core("codex-account/codex-account.module.ts"),
+      source: codex,
+    },
+    {
+      title: "the one file that registers the accounts of each agent",
+      file: core("agent-account/agent-account.module.ts"),
       source: accounts,
+    },
+    {
+      title: "the accounts of every agent, which are the accounts of none",
+      file: core("session/session.service.ts"),
+      source:
+        'import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";',
     },
     {
       title: "the folder of the agent itself",
@@ -100,6 +111,23 @@ suite(rule, {
       title: "the accounts of an agent, read from elsewhere",
       file: core("session/session.service.ts"),
       source: accounts,
+      problems: [
+        { says: /belongs to the accounts of one coding agent/, line: 1 },
+      ],
+    },
+    {
+      title: "the accounts of an agent, read by those of another",
+      file: core("grok-account/grok-account.service.ts"),
+      source: codex,
+      problems: [vendor("codex")],
+    },
+    {
+      title: "the accounts of an agent, read by the adapters of every agent",
+      file: core(
+        "agent-account/adapters/account-provider/fake-account-provider.adapter.ts",
+      ),
+      source:
+        'import type { CodexAccountService } from "@repo/core/modules/codex-account/codex-account.service";',
       problems: [
         { says: /belongs to the accounts of one coding agent/, line: 1 },
       ],

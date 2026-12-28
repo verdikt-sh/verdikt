@@ -61,15 +61,11 @@ const PRINT_FOLDER = "grok-print";
     },
     {
       provide: GROK_TOKEN_SOURCE,
-      useFactory: (
-        config: CoreConfigService,
-        shell: ShellEnvironmentService,
-        home: GrokHomeService,
-      ): GrokTokenSourcePort =>
+      useFactory: (config: CoreConfigService): GrokTokenSourcePort =>
         config.getAdapterMode() === "fake"
           ? new FakeGrokTokenSourceAdapter()
-          : new GrokTokenSourceAdapter(shell, home),
-      inject: [CoreConfigService, ShellEnvironmentService, GrokHomeService],
+          : new GrokTokenSourceAdapter(),
+      inject: [CoreConfigService],
     },
     GrokStartDomainService,
     GrokHomeService,

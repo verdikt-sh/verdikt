@@ -191,7 +191,7 @@ export class WriteReportService {
       return null;
     }
     const env = printer.description.accounts
-      ? await this.accounts.environmentShown()
+      ? await this.accounts.environmentShown(printer.description.id)
       : {};
     if (env === null) {
       return null;

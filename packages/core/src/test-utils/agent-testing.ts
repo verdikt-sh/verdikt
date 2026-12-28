@@ -1,3 +1,5 @@
+import { basename, dirname, join } from "node:path";
+
 import type { INestApplicationContext } from "@nestjs/common";
 import {
   type AgentConversation,
@@ -14,6 +16,10 @@ export const CLAUDE_CONVERSATION: AgentConversation = {
   folder: () => "/home/ada/.claude/projects",
   isNamed: (inside, conversationId) =>
     inside.length === 2 && inside[1] === `${conversationId}.jsonl`,
+  carriedTo: (folder, file) => ({
+    file: join(folder, basename(dirname(file)), basename(file)),
+    folders: [],
+  }),
   turnIn: transcriptMessageOf,
   saidIn: messageSaidIn,
   usageIn: messageUsageOf,

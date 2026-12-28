@@ -6,6 +6,7 @@ import { SessionAgentService } from "@repo/core/modules/session/services/session
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import { CLAUDE_CONVERSATION } from "@repo/core/test-utils/agent-testing";
 import {
   bootSessionAccounts,
@@ -247,18 +248,33 @@ describe("SessionProgramService", () => {
     expect(bed.store.read(before)).toBe(LINE + LINE);
   });
 
-  it("asks no account for a Codex session", async () => {
-    const work = await bed.addAccount("alex@example.com");
-    await bed.personalUses(work);
-    bed.provider.signedOutNow(work);
-    await bed.accounts.overview({ readsSignIns: false });
-    await create(NEXT, CODEX_STEP);
-    const take = vi.spyOn(bed.accounts, "take");
+  it.each([
+    { agent: "codex", model: "gpt-5.5" },
+    { agent: "grok", model: "grok-4.5" },
+  ])(
+    "starts a $agent step on the $agent account of its space, whatever the state of the others",
+    async ({ agent, model }) => {
+      vi.spyOn(
+        bed.module.get(ShellEnvironmentService),
+        "locate",
+      ).mockImplementation((command) => Promise.resolve(`/bin/${command}`));
+      const claude = await bed.addAccount("alex@example.com");
+      await bed.personalUses(claude);
+      bed.provider.signedOutNow(claude);
+      const work = await bed.addAccount("work@example.com", agent);
+      await bed.personalUses(work);
+      await create(NEXT, {
+        ...CODEX_STEP,
+        agent,
+        model,
+        prompt: "Review it",
+      });
 
-    await start(NEXT).catch(() => null);
+      await expect(start(NEXT)).resolves.toBe("started");
 
-    expect(take).not.toHaveBeenCalled();
-  });
+      expect(started[0]?.env.FAKE_ACCOUNT_FOLDER).toBe(`/accounts/${work}`);
+    },
+  );
 
   it("tells that a step started, once its program runs, and never again for its session", async () => {
     const told: SessionStepStartedEvent["props"][] = [];

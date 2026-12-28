@@ -1,12 +1,10 @@
-import { Inject, Injectable, type OnModuleDestroy } from "@nestjs/common";
-import {
-  ACCOUNT_PROVIDER_PORT,
-  type AccountConversations,
-  type AccountProviderPort,
-} from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
+import { Injectable, type OnModuleDestroy } from "@nestjs/common";
+import { type AccountConversations } from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
+import { ownAccountIdOf } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
+import type { AgentName } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import type {
   ListedAccount,
-  SessionPlace,
+  StartingSession,
   StartWait,
 } from "@repo/core/modules/agent-account/domain/agent-account.types";
 import {
@@ -16,8 +14,9 @@ import {
 import { AccountChangesService } from "@repo/core/modules/agent-account/services/account-changes/account-changes.service";
 import {
   AccountListService,
-  OWN_ACCOUNT,
+  ownAccountOf,
 } from "@repo/core/modules/agent-account/services/account-list/account-list.service";
+import { AccountProvidersService } from "@repo/core/modules/agent-account/services/account-providers/account-providers.service";
 import { AccountStateService } from "@repo/core/modules/agent-account/services/account-state/account-state.service";
 import { RunningSessionsService } from "@repo/core/modules/agent-account/services/running-sessions/running-sessions.service";
 import { SessionChoicesService } from "@repo/core/modules/agent-account/services/session-choices/session-choices.service";
@@ -33,7 +32,7 @@ export interface WaitOptions {
   signal: AbortSignal | null;
 }
 
-export interface WaitingSession extends SessionPlace {
+export interface WaitingSession extends StartingSession {
   reason: StartWait;
 }
 
@@ -65,8 +64,7 @@ export class StartAccountService implements OnModuleDestroy {
   private readonly waits = new Map<string, Wait>();
 
   public constructor(
-    @Inject(ACCOUNT_PROVIDER_PORT)
-    private readonly provider: AccountProviderPort,
+    private readonly providers: AccountProvidersService,
     private readonly resolution: AccountResolutionDomainService,
     private readonly list: AccountListService,
     private readonly spaces: SpaceAccountsService,
@@ -88,16 +86,20 @@ export class StartAccountService implements OnModuleDestroy {
     );
   }
 
-  public async known(): Promise<AccountsKnown> {
+  public async known(agent: AgentName): Promise<AccountsKnown> {
     const [accounts, spaces] = await Promise.all([
-      this.list.listed(),
-      this.spaces.chosen(),
+      this.list.listed(agent),
+      this.spaces.chosen(agent),
     ]);
-    return { accountIds: accounts.map(({ id }) => id), spaces };
+    return {
+      ownId: ownAccountIdOf(agent),
+      accountIds: accounts.map(({ id }) => id),
+      spaces,
+    };
   }
 
   public async take(
-    session: SessionPlace,
+    session: StartingSession,
     { signal }: WaitOptions,
   ): Promise<AccountOfStart | null> {
     const { sessionId } = session;
@@ -131,9 +133,10 @@ export class StartAccountService implements OnModuleDestroy {
   }
 
   public async settles(
-    session: SessionPlace,
+    session: StartingSession,
     accountId: string,
   ): Promise<boolean> {
+    const { sessionId } = session;
     let seen: number;
     let now: string | null;
     do {
@@ -141,15 +144,15 @@ export class StartAccountService implements OnModuleDestroy {
       now = await this.accountNow(session);
     } while (seen !== this.changes.count);
     if (now !== accountId || this.list.isLeaving(accountId)) {
-      this.running.ended(session.sessionId);
+      this.running.ended(sessionId);
       return false;
     }
-    this.running.settles({ ...session, accountId });
+    this.running.settles({ sessionId, taskId: session.taskId, accountId });
     return true;
   }
 
-  public everyConversations(): Promise<AccountConversations[]> {
-    return this.provider.everyConversations();
+  public everyConversations(agent: AgentName): Promise<AccountConversations[]> {
+    return this.providers.of(agent).everyConversations();
   }
 
   public giveUp(sessionId: string): void {
@@ -162,18 +165,19 @@ export class StartAccountService implements OnModuleDestroy {
 
   public async ofSpace(
     spaceId: string,
+    agent: AgentName,
   ): Promise<Record<string, string> | null> {
-    const accounts = await this.list.listed();
+    const accounts = await this.list.listed(agent);
     if (accounts.length === 1) {
       return {};
     }
-    const id = this.resolution.ofSpace(spaceId, await this.known());
+    const id = this.resolution.ofSpace(spaceId, await this.known(agent));
     const found = await this.usableAccount(id, accounts);
     return typeof found === "string" ? null : found.env;
   }
 
   private async taken(
-    session: SessionPlace,
+    session: StartingSession,
     wait: Wait,
   ): Promise<AccountOfStart | null> {
     while (!wait.isGivenUp) {
@@ -183,7 +187,8 @@ export class StartAccountService implements OnModuleDestroy {
         if ((await this.accountNow(session)) !== found.accountId) {
           continue;
         }
-        this.running.took({ ...session, accountId: found.accountId });
+        const { sessionId, taskId } = session;
+        this.running.took({ sessionId, taskId, accountId: found.accountId });
         return found;
       }
       this.tell(wait, { ...session, reason: found });
@@ -196,11 +201,11 @@ export class StartAccountService implements OnModuleDestroy {
   }
 
   private async usable(
-    session: SessionPlace,
+    session: StartingSession,
   ): Promise<AccountOfStart | StartWait> {
-    const accounts = await this.list.listed();
+    const accounts = await this.list.listed(session.agent);
     if (accounts.length === 1) {
-      return this.startOn(OWN_ACCOUNT, {});
+      return this.startOn(ownAccountOf(session.agent), {});
     }
     const found = await this.usableAccount(
       await this.accountNow(session),
@@ -214,10 +219,11 @@ export class StartAccountService implements OnModuleDestroy {
   private async accountNow({
     sessionId,
     taskId,
-  }: SessionPlace): Promise<string | null> {
-    const known = await this.known();
+    agent,
+  }: StartingSession): Promise<string | null> {
+    const known = await this.known(agent);
     if (known.accountIds.length === 1) {
-      return OWN_ACCOUNT.id;
+      return known.ownId;
     }
     const [spaceId, choice] = await Promise.all([
       this.spaces.spaceOf(taskId),
@@ -240,7 +246,9 @@ export class StartAccountService implements OnModuleDestroy {
     ) {
       return "signed-out";
     }
-    const env = await this.provider.environmentOf(account);
+    const env = await this.providers
+      .of(account.provider)
+      .environmentOf(account);
     return env === null ? "signed-out" : { account, env };
   }
 
@@ -251,7 +259,9 @@ export class StartAccountService implements OnModuleDestroy {
     return {
       accountId: account.id,
       env,
-      conversations: await this.provider.conversationsOf(account),
+      conversations: await this.providers
+        .of(account.provider)
+        .conversationsOf(account),
     };
   }
 

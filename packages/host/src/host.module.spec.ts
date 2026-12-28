@@ -22,6 +22,10 @@ function builtAdapters(app: INestApplicationContext): string[] {
   const visit = (value: unknown): void => {
     if (typeof value !== "object" || value === null || seen.has(value)) return;
     seen.add(value);
+    if (value instanceof Map) {
+      for (const entry of value.values()) visit(entry);
+      return;
+    }
     const name: string = value.constructor.name;
     if (name.endsWith("Adapter")) adapters.add(name);
     if (!/(Adapter|Service)$/.test(name)) return;

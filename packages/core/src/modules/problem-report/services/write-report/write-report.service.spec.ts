@@ -373,7 +373,7 @@ describe("WriteReportService", () => {
     expect(bed.claudeCode.asked).toHaveLength(asked);
   });
 
-  it("has the first installed agent that prints write the report, without the account of another", async () => {
+  it("has the first installed agent that prints write the report, on its own account", async () => {
     await boot(false);
     vi.spyOn(bed.module.get(ClaudeCodeService), "find").mockResolvedValue(null);
     vi.spyOn(
@@ -396,7 +396,7 @@ describe("WriteReportService", () => {
 
     expect(grok.prints).toHaveLength(1);
     expect(bed.claudeCode.asked).toEqual([]);
-    expect(environment).not.toHaveBeenCalled();
+    expect(environment.mock.calls).toEqual([["grok"]]);
   });
 
   it("asks an agent without accounts whatever the account of the space on screen", async () => {

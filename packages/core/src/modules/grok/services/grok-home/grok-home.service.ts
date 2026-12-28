@@ -12,8 +12,8 @@ export class GrokHomeService {
     private readonly shellEnvironment: ShellEnvironmentService,
   ) {}
 
-  public path(): string {
-    const env = this.shellEnvironment.agentEnvironment({});
+  public path(accountEnv: Readonly<Record<string, string>> = {}): string {
+    const env = this.shellEnvironment.agentEnvironment(accountEnv);
     const chosen = env.GROK_HOME ?? "";
     return chosen === "" ? join(env.HOME ?? homedir(), USUAL_HOME) : chosen;
   }

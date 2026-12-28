@@ -36,7 +36,7 @@ export interface StartOptions {
 
 export interface UnattendedOptions extends Pick<
   StartOptions,
-  "hooks" | "lockedFolder" | "mcpConfig" | "conversationNamedBy"
+  "accountEnv" | "hooks" | "lockedFolder" | "mcpConfig" | "conversationNamedBy"
 > {
   requestsFolder: string | null;
   skillFile: string | null;

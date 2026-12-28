@@ -58,7 +58,10 @@ A module calls the service another exports when it needs an answer to continue, 
 - [Shell environment](./packages/core/src/modules/shell-environment/GLOSSARY.md): technical; reads the environment of the user's login shell.
 - [Agent provider](./packages/core/src/modules/agent-provider/GLOSSARY.md): technical; hands the rest of Verdikt the coding agents it can run, each behind one port.
 - [Claude Code](./packages/core/src/modules/claude-code/GLOSSARY.md): technical; tells what the Claude Code installed on this device can be started with, builds its starts, and reads its hook calls and conversation files.
+- [Account folder](./packages/core/src/modules/account-folder/GLOSSARY.md): technical; keeps several accounts of one agent apart on this device, each in a folder of its own.
 - [Claude account](./packages/core/src/modules/claude-account/GLOSSARY.md): technical; signs Claude Code in to several accounts on one device.
+- [Codex account](./packages/core/src/modules/codex-account/GLOSSARY.md): technical; signs Codex in to several accounts on one device.
+- [Grok account](./packages/core/src/modules/grok-account/GLOSSARY.md): technical; signs Grok in to several accounts on one device.
 - [Codex](./packages/core/src/modules/codex/GLOSSARY.md): technical; holds a session with Codex, its hooks approved for that start alone, or runs it once without a terminal user and reads the closing message it leaves in a file.
 - [Grok](./packages/core/src/modules/grok/GLOSSARY.md): technical; holds a session with Grok, its hooks in a plugin given to that start alone, or runs it once without a terminal user and reads the closing message in its conversation file.
 - [Git](./packages/core/src/modules/git/GLOSSARY.md): technical; runs git on a repository of this device, in an internal mode that reads and a user mode that checks out.
@@ -382,11 +385,22 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Task activity → Sync**: the sync sends the **Activity entries** through `TaskActivityService.syncOutboxes`, after the documents, only those of the member this device is attached as (ADR-0233), applies the pulled ones through `applyRemote`, forgets them on leaving through `leaveOrganisation`, and wakes on `TaskActivitySavedEvent`.
 - **Automation → Sync**: the sync sends the automations of the member this device is attached as through `AutomationService.syncOutboxes`, last, hands the pulled ones to `receive`, gives them back to Personal through `leaveOrganisation`, and wakes on `AutomationSavedEvent` (ADR-0293).
 - **Task activity → Team**: each card of the **Board** carries the **Task activity** of its task, through `TaskActivityService.ofTasks` and `ofMemberTasks`, and `TaskActivityChangedEvent` sends the cards of its tasks again.
-- **Agent account → Session**: a start of Claude Code takes its account from `AgentAccountService.take`, which waits while none can be used, then runs with its environment and carries its conversation to the folder of that account; `AgentAccountService.everyConversations` says which folders a conversation left earlier may be in, those of a removed account included; the short title is asked with the account of the task's space (ADR-0298).
+- **Agent account → Session**: a start of an agent that offers accounts takes the one of its agent from `AgentAccountService.take`, which waits while none can be used, then runs with its environment and carries its conversation to the folder of that account; `AgentAccountService.everyConversations` says which folders a conversation left earlier may be in, those of a removed account included; the short title is asked with the account of the task's space (ADR-0298).
 - **Agent account → Problem report**: an agent writes a report with the account of the space on screen, and writes none while that account cannot be used.
 - **Agent account → Task**: `TaskOrganisationService` hands `AgentAccountService.spacesWith` the space each task is in, and tells it when a task moved.
 - **Agent account → Terminal**: `SessionRestartService` hands `AgentAccountService.programsWith` what a running session does, its restart in a detached terminal and its turn off.
-- **Claude account → Agent account**: `ClaudeAccountProviderAdapter` answers the account provider port through `ClaudeAccountService`: the state of an account, its sign-in, its removal, the environment a `claude` runs with on it, where its conversations are and where those of every account are, removed ones included (ADR-0298).
+- **Claude account → Agent account**: `agent-account.module.ts` registers the accounts `ClaudeAccountService` gives as those of Claude Code (ADR-0298, ADR-0334).
+- **Codex account → Agent account**: `agent-account.module.ts` registers the accounts `CodexAccountService` gives as those of Codex (ADR-0334).
+- **Grok account → Agent account**: `agent-account.module.ts` registers the accounts `GrokAccountService` gives as those of Grok (ADR-0334).
+- **Account folder → Claude account**: the accounts of Claude Code are account folders laid out as `CLAUDE_FOLDER_LAYOUT` says.
+- **Account folder → Codex account**: the accounts of Codex are account folders laid out as `CODEX_FOLDER_LAYOUT` says.
+- **Account folder → Grok account**: the accounts of Grok are account folders laid out as `GROK_FOLDER_LAYOUT` says.
+- **Codex → Codex account**: the `codex` an account signs in with is the installation `CodexService` finds, and the own account is in the home it reads.
+- **Grok → Grok account**: the `grok` an account signs in with is the installation `GrokService` finds, and the own account is in the home it reads.
+- **Process → Codex account**: each `codex` that reads, signs in or signs out an account runs through `ProcessService`, under the owner kind `agent-account`.
+- **Process → Grok account**: each `grok` that reads, signs in or signs out an account runs through `ProcessService`, under the owner kind `agent-account`.
+- **Shell environment → Codex account**: the home folder and the variables that sign Codex in come from `ShellEnvironmentService`.
+- **Shell environment → Grok account**: the home folder comes from `ShellEnvironmentService`.
 - **Preference → Agent account**: the spaces are Personal and the organisations of `PreferenceService.attachedOrganisations`; when one is left, `PreferenceChangedEvent` has its account and the choices of its sessions forgotten.
 - **Database → Agent account**: the accounts, the account of each space and the choice of a session are rows of `agent_account`, `space_account` and `session_account_choice`, three tables only the host's database has (ADR-0298).
 - **Claude Code → Claude account**: the `claude` an account signs in with is the installation `ClaudeCodeService` finds.

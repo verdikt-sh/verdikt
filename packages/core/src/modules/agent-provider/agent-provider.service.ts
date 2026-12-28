@@ -31,6 +31,8 @@ export type {
   AgentCost,
   AgentEvent,
   AgentConversation,
+  CarriedConversation,
+  UnattendedPlace,
   AgentInstallation,
   AgentLaunch,
   AgentModel,

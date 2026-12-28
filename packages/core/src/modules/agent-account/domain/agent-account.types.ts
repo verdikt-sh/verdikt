@@ -14,6 +14,7 @@ export interface AgentAccountView {
 
 export interface ListedAccount {
   id: string;
+  provider: AgentName;
   own: boolean;
   email: string | null;
   plan: string | null;
@@ -22,6 +23,10 @@ export interface ListedAccount {
 export interface SessionPlace {
   sessionId: string;
   taskId: string;
+}
+
+export interface StartingSession extends SessionPlace {
+  agent: AgentName;
 }
 
 export interface SessionChoice extends SessionPlace {
@@ -51,9 +56,14 @@ export interface SessionAccountView {
   choice: SessionAccountChoice | null;
 }
 
+export interface AddingAccount {
+  accountId: string;
+  provider: AgentName;
+}
+
 export interface AgentAccountOverview {
   accounts: AgentAccountView[];
-  adding: string[];
+  adding: AddingAccount[];
   spaces: SpaceAccountView[];
   sessions: SessionAccountView[];
 }
@@ -76,7 +86,7 @@ export type SignInFailure =
 
 export type SignInChange =
   | { kind: "started" }
-  | { kind: "link"; url: string; manualUrl: string | null }
+  | { kind: "link"; url: string; manualUrl: string | null; opened: boolean }
   | { kind: "signed-in"; accountId: string; email: string | null }
   | { kind: "failed"; reason: SignInFailure; email: string | null }
   | { kind: "cancelled" };

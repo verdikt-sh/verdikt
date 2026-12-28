@@ -1,5 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { AgentUnattendedRun } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import type {
+  AgentUnattendedRun,
+  UnattendedPlace,
+} from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { AgentCannotPlayStepException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import {
   GROK_PORT,
@@ -11,6 +14,11 @@ import { GrokStartDomainService } from "@repo/core/modules/grok/domain/services/
 import { GrokHomeService } from "@repo/core/modules/grok/services/grok-home/grok-home.service";
 
 type Conversation = AgentUnattendedRun["conversation"];
+
+type EarlierConversation = Pick<
+  AgentUnattendedRun,
+  "accountEnv" | "conversation"
+>;
 
 const NO_SERVERS = JSON.stringify({ mcpServers: {} });
 
@@ -25,7 +33,7 @@ export class GrokStepService {
   ) {}
 
   public async requireSandbox(run: AgentUnattendedRun): Promise<void> {
-    const place = await this.earlierPlaceOf(run.conversation);
+    const place = await this.earlierPlaceOf(run);
     const sandbox = this.starts.sandboxOf(run);
     const first = place?.sandbox ?? null;
     if (first !== null && first !== sandbox) {
@@ -38,15 +46,16 @@ export class GrokStepService {
   public async serversFolderOf(
     executable: string,
     {
+      accountEnv,
       conversation,
       mcpConfig,
-    }: Pick<AgentUnattendedRun, "conversation" | "mcpConfig">,
+    }: Pick<AgentUnattendedRun, "accountEnv" | "conversation" | "mcpConfig">,
   ): Promise<string | null> {
     const root = serversFolderIn(await this.port.realFolder(this.home.path()));
     const isNew = conversation.kind === "new";
     const name = isNew
       ? conversation.id
-      : await this.serversNameOf(conversation, root);
+      : await this.serversNameOf({ accountEnv, conversation }, root);
     if (mcpConfig === null) {
       return isNew || name === null
         ? null
@@ -62,7 +71,12 @@ export class GrokStepService {
       name,
       config: mcpConfig,
     });
-    if ((await this.port.isTrusted(executable, root)) !== true) {
+    if (
+      (await this.port.isTrusted(executable, {
+        folder: root,
+        env: accountEnv,
+      })) !== true
+    ) {
       throw new AgentCannotPlayStepException(
         `Grok reads the MCP servers of a step only in a folder you trust. Once, in a terminal, run cd "${root}" && grok --trust, close Grok, then retry the step.`,
       );
@@ -71,13 +85,13 @@ export class GrokStepService {
   }
 
   public async refusalIn(
-    folder: string,
+    { folder, accountEnv }: UnattendedPlace,
     {
       executable,
       conversation,
     }: { executable: string; conversation: Conversation },
   ): Promise<string | null> {
-    const place = await this.earlierPlaceOf(conversation);
+    const place = await this.earlierPlaceOf({ accountEnv, conversation });
     if (
       place !== null &&
       place.folder !== (await this.port.realFolder(folder))
@@ -85,25 +99,27 @@ export class GrokStepService {
       return `Grok keeps a conversation in the folder it started in, ${place.folder}, and this step runs in another one: ${START_AFRESH}.`;
     }
     return conversation.kind === "fork" &&
-      (await this.port.isTrusted(executable, folder)) !== true
+      (await this.port.isTrusted(executable, { folder, env: accountEnv })) !==
+        true
       ? `Grok tells Verdikt about a forked conversation only in a folder you trust. Run grok --trust once in the main folder of the repository, then retry the step, or ${START_AFRESH}.`
       : null;
   }
 
   private async serversNameOf(
-    conversation: Conversation,
+    earlier: EarlierConversation,
     root: string,
   ): Promise<string | null> {
-    const place = await this.earlierPlaceOf(conversation);
+    const place = await this.earlierPlaceOf(earlier);
     const added =
       place?.addedFolders.find((folder) => folder.startsWith(`${root}/`)) ??
       null;
     return added === null ? null : added.slice(root.length + 1);
   }
 
-  private earlierPlaceOf(
-    conversation: Conversation,
-  ): Promise<GrokConversationPlace | null> {
+  private earlierPlaceOf({
+    accountEnv,
+    conversation,
+  }: EarlierConversation): Promise<GrokConversationPlace | null> {
     const id =
       conversation.kind === "fork"
         ? conversation.from
@@ -112,6 +128,6 @@ export class GrokStepService {
           : null;
     return id === null
       ? Promise.resolve(null)
-      : this.port.conversationPlace(this.home.path(), id);
+      : this.port.conversationPlace(this.home.path(accountEnv), id);
   }
 }

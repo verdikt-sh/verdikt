@@ -28,7 +28,8 @@ export interface ProcessOwner {
     | "mcp-server"
     | "variant-clone"
     | "lane-worktree"
-    | "claude-account";
+    | "claude-account"
+    | "agent-account";
   id: string;
 }
 

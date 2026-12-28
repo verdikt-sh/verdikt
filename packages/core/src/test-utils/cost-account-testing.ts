@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { ACCOUNT_PROVIDER_PORT } from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
+import { ACCOUNT_PROVIDERS } from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
 import { FakeAccountProviderAdapter } from "@repo/core/modules/agent-account/adapters/account-provider/fake-account-provider.adapter";
 import {
   type AccountConversations,
@@ -11,7 +11,10 @@ import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/con
 import { FileConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/file-conversation-store.adapter";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
-import { addSignedInAccount } from "@repo/core/test-utils/agent-account-testing";
+import {
+  addSignedInAccount,
+  fakeAccountProviders,
+} from "@repo/core/test-utils/agent-account-testing";
 import { readsClaudeFrom } from "@repo/core/test-utils/cost-testing";
 import { bootFlows, type FlowBed } from "@repo/core/test-utils/flow-testing";
 
@@ -34,7 +37,7 @@ export async function bootCostAccounts(root: string): Promise<CostAccountBed> {
     imports: [CoreCostModule],
     overrides: [
       readsClaudeFrom(),
-      { provide: ACCOUNT_PROVIDER_PORT, useValue: provider },
+      { provide: ACCOUNT_PROVIDERS, useValue: fakeAccountProviders(provider) },
       {
         provide: CONVERSATION_STORE_PORT,
         useValue: new FileConversationStoreAdapter({
@@ -50,7 +53,7 @@ export async function bootCostAccounts(root: string): Promise<CostAccountBed> {
   const writer = bed.module.get(SessionWriteService, { strict: false });
   const workId = await addSignedInAccount(
     { accounts, provider },
-    "work@example.com",
+    { email: "work@example.com" },
   );
   return {
     bed,

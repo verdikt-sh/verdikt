@@ -17,6 +17,7 @@ import {
   type ConversationStoreLimits,
 } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.constants";
 import type {
+  CarriedFolder,
   ConversationPlace,
   ConversationStorePort,
 } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
@@ -148,6 +149,14 @@ describe.each<[string, OpenStore]>([
       file: join(folder, `${CONVERSATION}.jsonl`),
     };
     toolResult = join(folder, CONVERSATION, "tool-results", "call-1.txt");
+  }
+
+  function besideFolders(): CarriedFolder {
+    const agentHome = dirname(store.projects);
+    return {
+      from: join(agentHome, "sessions", CONVERSATION),
+      to: join(agentHome, "other-account", "s", CONVERSATION),
+    };
   }
 
   function elsewhere(): ConversationPlace {
@@ -384,7 +393,7 @@ describe.each<[string, OpenStore]>([
       await seed();
       const to = elsewhere();
 
-      await store.port.carry(place, to);
+      await store.port.carry(place, { ...to, folders: [] });
 
       await expect(store.read(to.file)).resolves.toBe('{"type":"user"}\n');
       await expect(
@@ -401,11 +410,11 @@ describe.each<[string, OpenStore]>([
       await seed(LONGER);
       await store.write(to.file, SHORTER);
 
-      await store.port.carry(place, to);
+      await store.port.carry(place, { ...to, folders: [] });
       await expect(store.read(to.file)).resolves.toBe(LONGER);
 
       await store.write(place.file, SHORTER);
-      await store.port.carry(place, to);
+      await store.port.carry(place, { ...to, folders: [] });
       await expect(store.read(to.file)).resolves.toBe(LONGER);
       await expect(store.namesIn(dirname(to.file))).resolves.toHaveLength(2);
     });
@@ -419,7 +428,7 @@ describe.each<[string, OpenStore]>([
       await pause();
       await seed(here);
 
-      await store.port.carry(place, to);
+      await store.port.carry(place, { ...to, folders: [] });
 
       await expect(store.read(to.file)).resolves.toBe(here);
       await expect(store.read(place.file)).resolves.toBe(here);
@@ -441,17 +450,102 @@ describe.each<[string, OpenStore]>([
       await pause();
       await store.write(to.file, there);
 
-      await store.port.carry(place, to);
+      await store.port.carry(place, { ...to, folders: [] });
 
       await expect(store.read(to.file)).resolves.toBe(there);
       await expect(store.read(place.file)).resolves.toBe(here);
+    });
+
+    describe("with a folder of the agent beside it", () => {
+      it("carries it whole, and leaves the first one where it is", async () => {
+        await openWith();
+        const { from, to } = besideFolders();
+        await seed();
+        await store.write(join(from, "state.json"), "here");
+        await store.write(join(from, "deep", "usage.json"), "1");
+
+        await store.port.carry(place, {
+          ...elsewhere(),
+          folders: [{ from, to }],
+        });
+
+        await expect(store.read(join(to, "state.json"))).resolves.toBe("here");
+        await expect(store.read(join(to, "deep", "usage.json"))).resolves.toBe(
+          "1",
+        );
+        await expect(store.read(join(from, "state.json"))).resolves.toBe(
+          "here",
+        );
+      });
+
+      it("replaces the one a shorter copy left there, with nothing of it left", async () => {
+        await openWith();
+        const { from, to } = besideFolders();
+        await seed(LONGER);
+        await store.write(elsewhere().file, SHORTER);
+        await store.write(join(from, "state.json"), "here");
+        await store.write(join(to, "old.json"), "old");
+
+        await store.port.carry(place, {
+          ...elsewhere(),
+          folders: [{ from, to }],
+        });
+
+        await expect(store.namesIn(to)).resolves.toEqual(["state.json"]);
+      });
+
+      it("sets the other one aside with its conversation when both went on", async () => {
+        await openWith();
+        const { from, to } = besideFolders();
+        const elsewhereFile = elsewhere().file;
+        await store.write(elsewhereFile, `${SHORTER}{"there":1}\n`);
+        await store.write(join(to, "state.json"), "there");
+        await pause();
+        await seed(`${SHORTER}{"here":1}\n`);
+        await store.write(join(from, "state.json"), "here");
+
+        await store.port.carry(place, {
+          ...elsewhere(),
+          folders: [{ from, to }],
+        });
+
+        await expect(store.read(join(to, "state.json"))).resolves.toBe("here");
+        const names = await store.namesIn(dirname(elsewhereFile));
+        const aside = names.find((name) => name.endsWith(".folders"));
+        await expect(
+          store.read(
+            join(
+              dirname(elsewhereFile),
+              aside ?? "",
+              CONVERSATION,
+              "state.json",
+            ),
+          ),
+        ).resolves.toBe("there");
+      });
+
+      it("leaves the one there when the copy there is the fuller one", async () => {
+        await openWith();
+        const { from, to } = besideFolders();
+        await seed(SHORTER);
+        await store.write(elsewhere().file, LONGER);
+        await store.write(join(from, "state.json"), "here");
+        await store.write(join(to, "state.json"), "there");
+
+        await store.port.carry(place, {
+          ...elsewhere(),
+          folders: [{ from, to }],
+        });
+
+        await expect(store.read(join(to, "state.json"))).resolves.toBe("there");
+      });
     });
 
     it("carries nothing when the conversation is not there", async () => {
       await openWith();
       const to = elsewhere();
 
-      await store.port.carry(place, to);
+      await store.port.carry(place, { ...to, folders: [] });
 
       await expect(store.read(to.file)).resolves.toBeNull();
     });

@@ -53,6 +53,12 @@ describe("CodexConversationService", () => {
     expect(conversation.isNamed(inside, CONVERSATION)).toBe(named);
   });
 
+  it("goes to another account under the same day", () => {
+    expect(
+      conversation.carriedTo("/work", `/own/sessions/2026/12/25/${FILE}`),
+    ).toEqual({ file: `/work/2026/12/25/${FILE}`, folders: [] });
+  });
+
   it("reads what the user asked and what Codex answered", () => {
     expect(conversation.saidIn(line("user", ["Fix the login"]))).toEqual({
       from: "user",

@@ -1,8 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import type { AccountConversations } from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
-import { ACCOUNT_AGENT } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
-import { AgentAccountNotOfferedException } from "@repo/core/modules/agent-account/domain/agent-account.exceptions";
+import type { AgentName } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import type {
   AddAgentAccountInput,
   AddedAgentAccount,
@@ -16,6 +15,7 @@ import type {
   SignInChange,
   SpaceChangeFacts,
   SpaceChangeInput,
+  StartingSession,
 } from "@repo/core/modules/agent-account/domain/agent-account.types";
 import { AccountChangesService } from "@repo/core/modules/agent-account/services/account-changes/account-changes.service";
 import { AccountMembershipService } from "@repo/core/modules/agent-account/services/account-membership/account-membership.service";
@@ -48,6 +48,7 @@ export type {
   SessionPlace,
   SessionPrograms,
   SessionWork,
+  StartingSession,
   TaskSpaces,
 };
 
@@ -94,16 +95,8 @@ export class AgentAccountService implements IEventHandler<PreferenceChangedEvent
     return this.overviews.watch({ after, signal });
   }
 
-  public async add({
-    provider,
-  }: AddAgentAccountInput): Promise<AddedAgentAccount> {
-    if (provider !== ACCOUNT_AGENT) {
-      throw new AgentAccountNotOfferedException(
-        "Verdikt keeps no account of this agent",
-        { metadata: { agent: provider } },
-      );
-    }
-    return this.membership.add();
+  public add({ provider }: AddAgentAccountInput): Promise<AddedAgentAccount> {
+    return this.membership.add(provider);
   }
 
   public signIn({ accountId }: AgentAccountInput): Promise<void> {
@@ -146,13 +139,16 @@ export class AgentAccountService implements IEventHandler<PreferenceChangedEvent
   }
 
   public take(
-    session: SessionPlace,
+    session: StartingSession,
     options: WaitOptions,
   ): Promise<AccountOfStart | null> {
     return this.starts.take(session, options);
   }
 
-  public settles(session: SessionPlace, accountId: string): Promise<boolean> {
+  public settles(
+    session: StartingSession,
+    accountId: string,
+  ): Promise<boolean> {
     return this.starts.settles(session, accountId);
   }
 
@@ -164,8 +160,8 @@ export class AgentAccountService implements IEventHandler<PreferenceChangedEvent
     this.running.ended(sessionId);
   }
 
-  public everyConversations(): Promise<AccountConversations[]> {
-    return this.starts.everyConversations();
+  public everyConversations(agent: AgentName): Promise<AccountConversations[]> {
+    return this.starts.everyConversations(agent);
   }
 
   public moved(): void {
@@ -174,11 +170,14 @@ export class AgentAccountService implements IEventHandler<PreferenceChangedEvent
 
   public async environmentOfTask(
     taskId: string,
+    agent: AgentName,
   ): Promise<Record<string, string> | null> {
-    return this.starts.ofSpace(await this.spaces.spaceOf(taskId));
+    return this.starts.ofSpace(await this.spaces.spaceOf(taskId), agent);
   }
 
-  public async environmentShown(): Promise<Record<string, string> | null> {
-    return this.starts.ofSpace(await this.spaces.shown());
+  public async environmentShown(
+    agent: AgentName,
+  ): Promise<Record<string, string> | null> {
+    return this.starts.ofSpace(await this.spaces.shown(), agent);
   }
 }

@@ -15,7 +15,7 @@ The folder beside `app.db` that holds the hooks of Verdikt in the plugin format 
 _Avoid_: agent plugin, extension
 
 **Servers folder**:
-The folder Verdikt keeps in the home of Grok for the MCP servers of its steps, one folder inside for each conversation, which the user trusts once (ADR-0329).
+The folder Verdikt keeps in the user's own home of Grok, whatever the account, for the MCP servers of its steps, one folder inside for each conversation, which the user trusts once (ADR-0329).
 _Avoid_: workspace, MCP folder
 
 **Untrusted folder**:

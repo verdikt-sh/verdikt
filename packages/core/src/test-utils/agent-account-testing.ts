@@ -2,8 +2,8 @@ import type { INestApplicationContext } from "@nestjs/common";
 import { CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import {
-  ACCOUNT_PROVIDER_PORT,
-  type AccountProviderPort,
+  ACCOUNT_PROVIDERS,
+  type AccountProviders,
 } from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
 import { FakeAccountProviderAdapter } from "@repo/core/modules/agent-account/adapters/account-provider/fake-account-provider.adapter";
 import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-account.module";
@@ -23,6 +23,7 @@ export interface AgentAccountBed {
   module: TestingModule;
   accounts: AgentAccountService;
   provider: FakeAccountProviderAdapter;
+  providers: FakeAccountProviders;
   clock: FakeClockAdapter;
   tasks: Map<string, string>;
   work: Map<string, SessionWork>;
@@ -30,15 +31,50 @@ export interface AgentAccountBed {
   turnedOff: string[];
   join(orgId: string): Promise<void>;
   leave(orgId: string): Promise<void>;
-  addAccount(email: string): Promise<string>;
+  addAccount(email: string, agent?: string): Promise<string>;
+}
+
+export type FakeAccountProviders = ReadonlyMap<
+  string,
+  FakeAccountProviderAdapter
+>;
+
+export function fakeAccountProviders(
+  claude = new FakeAccountProviderAdapter(),
+  ownFolders: Readonly<Record<string, string>> = {},
+): FakeAccountProviders {
+  return new Map([
+    ["claude", claude],
+    ...["codex", "grok"].map((agent): [string, FakeAccountProviderAdapter] => {
+      const folder = ownFolders[agent] ?? `/own/${agent}`;
+      return [
+        agent,
+        new FakeAccountProviderAdapter({
+          agent,
+          own: () => Promise.resolve({ folder, seenAs: folder }),
+        }),
+      ];
+    }),
+  ]);
+}
+
+export function ownConversationsIn(folders: Readonly<Record<string, string>>): {
+  provide: symbol;
+  useValue: FakeAccountProviders;
+} {
+  return {
+    provide: ACCOUNT_PROVIDERS,
+    useValue: fakeAccountProviders(undefined, folders),
+  };
 }
 
 export function fakeAccountProviderOf(
   app: Pick<INestApplicationContext, "get">,
+  agent = "claude",
 ): FakeAccountProviderAdapter {
-  const provider = app.get<symbol, AccountProviderPort>(ACCOUNT_PROVIDER_PORT, {
-    strict: false,
-  });
+  const provider = app
+    .get<symbol, AccountProviders>(ACCOUNT_PROVIDERS, { strict: false })
+    .get(agent);
   if (!(provider instanceof FakeAccountProviderAdapter)) {
     throw new TypeError("the accounts of this app are not the fake ones");
   }
@@ -47,10 +83,10 @@ export function fakeAccountProviderOf(
 
 export async function addSignedInAccount(
   { accounts, provider }: Pick<AgentAccountBed, "accounts" | "provider">,
-  email: string,
+  { email, agent = "claude" }: { email: string; agent?: string },
 ): Promise<string> {
   provider.signsInAs({ email, code: "code" });
-  const { accountId } = await accounts.add({ provider: "claude" });
+  const { accountId } = await accounts.add({ provider: agent });
   const changes = accounts.watchSignIn({ accountId }, {});
   await accounts.enterCode({ accountId, code: "code" });
   for await (const change of changes) {
@@ -65,6 +101,7 @@ export async function bootAgentAccounts(
   dialect = new InMemoryDatabaseDialectAdapter(),
 ): Promise<AgentAccountBed> {
   const provider = new FakeAccountProviderAdapter();
+  const providers = fakeAccountProviders(provider);
   const { module, clock } = await createCoreTestingModule({
     dialect,
     migrations: sqliteMigrations,
@@ -74,7 +111,7 @@ export async function bootAgentAccounts(
       CoreProcessModule.forRoot({ watchdogArgs: [] }),
       CoreAgentAccountModule,
     ],
-    overrides: [{ provide: ACCOUNT_PROVIDER_PORT, useValue: provider }],
+    overrides: [{ provide: ACCOUNT_PROVIDERS, useValue: providers }],
   });
   await module.init();
   const accounts = module.get(AgentAccountService);
@@ -102,6 +139,7 @@ export async function bootAgentAccounts(
     module,
     accounts,
     provider,
+    providers,
     clock,
     tasks,
     work,
@@ -113,6 +151,10 @@ export async function bootAgentAccounts(
         owner: "0197a6f0-0000-7000-8000-0000000000aa",
       }),
     leave: (orgId) => preferences.detachOrganisation(orgId),
-    addAccount: (email) => addSignedInAccount({ accounts, provider }, email),
+    addAccount: (email, agent = "claude") =>
+      addSignedInAccount(
+        { accounts, provider: providers.get(agent) ?? provider },
+        { email, agent },
+      ),
   };
 }

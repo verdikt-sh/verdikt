@@ -79,6 +79,7 @@ const MCP_OPTION =
 const RUN: AgentUnattendedRun = {
   runId: "s1",
   conversation: { kind: "new", id: "minted-by-verdikt" },
+  accountEnv: {},
   prompt: "/review the login",
   skillFile: "/work/repo/.claude/skills/review/SKILL.md",
   instruction: "Say hi.",

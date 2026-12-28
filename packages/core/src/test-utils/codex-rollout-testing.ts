@@ -22,13 +22,8 @@ interface RolloutPlaceInput {
   day?: string;
 }
 
-export function codexTokenSource(
-  env: Record<string, string>,
-): CodexTokenSourceAdapter {
-  return new CodexTokenSourceAdapter({
-    whenUsable: () => Promise.resolve(),
-    agentEnvironment: (extra) => ({ ...env, ...extra }),
-  });
+export function codexTokenSource(): CodexTokenSourceAdapter {
+  return new CodexTokenSourceAdapter();
 }
 
 export function readsCodexFrom(source: AgentTokenSource): {

@@ -12,6 +12,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
+import { fakeSignIn } from "./fake-sign-in.mts";
+
 type Hook = {
   event: string;
   matcher: string | null;
@@ -26,6 +28,11 @@ if (stateFile === undefined || answerFile === undefined) {
 }
 const state = stateFile;
 const answer = answerFile;
+const account = fakeSignIn({
+  state,
+  home: process.env.CODEX_HOME ?? null,
+  ownSignedOut: process.env.FAKE_CODEX_SIGNED_OUT === "1",
+});
 
 const THINKS_FOR_MS = Number(process.env.FAKE_CODEX_THINKS_MS ?? "600");
 const FLAGS_FILE = "/<session-flags>/config.toml";
@@ -69,7 +76,8 @@ const MODELS = [
 ];
 
 function record(line: Record<string, unknown>): void {
-  appendFileSync(state, `${JSON.stringify(line)}\n`);
+  const run = { ...line, account: account.email() };
+  appendFileSync(state, `${JSON.stringify(run)}\n`);
 }
 
 function configOptions(): string[] {
@@ -123,7 +131,31 @@ function skillsIn(folder: string): Record<string, unknown>[] {
   });
 }
 
-function serveHooks(): void {
+function tellClient(message: Record<string, unknown>): void {
+  process.stdout.write(`${JSON.stringify(message)}\n`);
+}
+
+function readAccount(): Record<string, unknown> {
+  const email = account.email();
+  return {
+    account:
+      email === null ? null : { type: "chatgpt", email, planType: "plus" },
+    requiresOpenaiAuth: true,
+  };
+}
+
+async function signIn(id: number): Promise<void> {
+  const loginId = randomUUID();
+  const authUrl = "https://example.com/codex/authorize";
+  tellClient({ id, result: { type: "chatgpt", loginId, authUrl } });
+  await account.finished();
+  tellClient({
+    method: "account/login/completed",
+    params: { loginId, success: true, error: null },
+  });
+}
+
+function serveApp(): void {
   const lines = createInterface({ input: process.stdin });
   lines.on("line", (line) => {
     const { id, method, params } = JSON.parse(line) as {
@@ -132,6 +164,14 @@ function serveHooks(): void {
       params?: { cwds?: string[] };
     };
     if (id === undefined) return;
+    if (method === "account/read") {
+      tellClient({ id, result: readAccount() });
+      return;
+    }
+    if (method === "account/login/start") {
+      void signIn(id);
+      return;
+    }
     if (method === "skills/list") {
       const data = (params?.cwds ?? []).map((cwd) => ({
         cwd,
@@ -385,15 +425,17 @@ function interact(): void {
 }
 
 if (args.includes("app-server")) {
-  serveHooks();
+  serveApp();
 } else if (args[0] === "debug" && args[1] === "models") {
   process.stdout.write(JSON.stringify({ models: MODELS }));
 } else if (args[0] === "login" && args[1] === "status") {
-  const signedOut = process.env.FAKE_CODEX_SIGNED_OUT === "1";
+  const signedOut = account.email() === null;
   process.stderr.write(
     signedOut ? "Not logged in\n" : "Logged in using ChatGPT\n",
   );
   process.exitCode = signedOut ? 1 : 0;
+} else if (args[0] === "logout") {
+  account.signOut();
 } else if (args[0] === "exec" && args.includes("--ephemeral")) {
   printAnswer();
 } else if (args[0] === "exec") {

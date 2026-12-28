@@ -134,10 +134,16 @@ export interface AgentStatus {
   read(event: string, body: unknown): AgentReport;
 }
 
+export interface CarriedConversation {
+  file: string;
+  folders: readonly { from: string; to: string }[];
+}
+
 export interface AgentConversation {
   readonly namedBy: "verdikt" | "agent";
   folder(): string;
   isNamed(inside: readonly string[], conversationId: string): boolean;
+  carriedTo(folder: string, file: string): CarriedConversation;
   turnIn(line: string): TranscriptMessage | null;
   saidIn(line: string): ConversationMessage | null;
   usageIn(line: string): MessageUsage | null;
@@ -180,6 +186,12 @@ export interface AgentSessions {
 export interface EndedRun {
   runId: string;
   conversationId: string;
+  conversationsFolder: string | null;
+}
+
+export interface UnattendedPlace {
+  folder: string;
+  accountEnv: Readonly<Record<string, string>>;
 }
 
 export interface AgentUnattendedRuns {
@@ -187,9 +199,9 @@ export interface AgentUnattendedRuns {
   closingMessage(run: EndedRun): Promise<ClosingMessageReading>;
   discard(runId: string): Promise<void>;
   confinesOf(mode: AgentPermissionMode): AgentPermissionMode | null;
-  noticeIn(folder: string): Promise<string | null>;
+  noticeIn(place: UnattendedPlace): Promise<string | null>;
   refusalIn(
-    folder: string,
+    place: UnattendedPlace,
     conversation: AgentStartConversation,
   ): Promise<string | null>;
   readonly runsCommand: boolean;
@@ -203,6 +215,7 @@ export interface UnlocatedSession {
 export interface AgentTokenSource {
   conversationFilesOf(
     sessions: readonly UnlocatedSession[],
+    folders: readonly string[],
   ): Promise<ReadonlyMap<string, string>>;
   readings(
     conversationFile: string,

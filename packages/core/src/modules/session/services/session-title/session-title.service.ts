@@ -94,7 +94,7 @@ export class SessionTitleService {
     }
     const env =
       agent?.description.accounts === true
-        ? await this.accounts.environmentOfTask(session.taskId)
+        ? await this.accounts.environmentOfTask(session.taskId, session.agent)
         : {};
     if (env === null) {
       return;

@@ -21,11 +21,10 @@ import {
   usageIn,
 } from "@repo/core/modules/grok/adapters/token-source/grok-usage.mapper";
 import {
+  homeOfProjects,
   usageFileBeside,
   usageFileOf,
 } from "@repo/core/modules/grok/domain/grok-agent/grok-conversation.catalog";
-import type { GrokHomeService } from "@repo/core/modules/grok/services/grok-home/grok-home.service";
-import type { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 const FROM_THE_START: GrokCursor = { turns: 0, lastTurnId: null };
 
@@ -74,21 +73,17 @@ async function textOf(path: string): Promise<string | null> {
 }
 
 export class GrokTokenSourceAdapter implements GrokTokenSourcePort {
-  public constructor(
-    private readonly shell: Pick<ShellEnvironmentService, "whenUsable">,
-    private readonly home: Pick<GrokHomeService, "path">,
-  ) {}
-
   public async conversationFilesOf(
     sessions: readonly UnlocatedSession[],
+    folders: readonly string[],
   ): Promise<ReadonlyMap<string, string>> {
-    await this.shell.whenUsable();
-    const home = this.home.path();
     const files = new Map<string, string>();
-    for (const { sessionId } of sessions) {
-      const file = usageFileOf(home, sessionId);
-      if (await isThere(file)) {
-        files.set(sessionId, file);
+    for (const folder of folders) {
+      for (const { sessionId } of sessions) {
+        const file = usageFileOf(homeOfProjects(folder), sessionId);
+        if (!files.has(sessionId) && (await isThere(file))) {
+          files.set(sessionId, file);
+        }
       }
     }
     return files;

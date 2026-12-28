@@ -1,14 +1,11 @@
-import { Inject, Injectable } from "@nestjs/common";
-import {
-  ACCOUNT_PROVIDER_PORT,
-  type AccountProviderPort,
-  type SignInRead,
-} from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
+import { Injectable } from "@nestjs/common";
+import { type SignInRead } from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
 import type {
   AccountState,
   ListedAccount,
 } from "@repo/core/modules/agent-account/domain/agent-account.types";
 import { AccountChangesService } from "@repo/core/modules/agent-account/services/account-changes/account-changes.service";
+import { AccountProvidersService } from "@repo/core/modules/agent-account/services/account-providers/account-providers.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 
 export interface AccountRead {
@@ -53,8 +50,7 @@ export class AccountStateService {
   private readonly reading = new Map<string, Promise<AccountRead>>();
 
   public constructor(
-    @Inject(ACCOUNT_PROVIDER_PORT)
-    private readonly provider: AccountProviderPort,
+    private readonly providers: AccountProvidersService,
     private readonly changes: AccountChangesService,
     private readonly clock: ClockService,
   ) {}
@@ -91,7 +87,10 @@ export class AccountStateService {
   }
 
   private async readNow(account: ListedAccount): Promise<AccountRead> {
-    const read = readFor(account, await this.provider.read(account));
+    const read = readFor(
+      account,
+      await this.providers.of(account.provider).read(account),
+    );
     const before = this.last(account.id);
     this.kept.set(account.id, { ...read, at: this.clock.now().getTime() });
     if (

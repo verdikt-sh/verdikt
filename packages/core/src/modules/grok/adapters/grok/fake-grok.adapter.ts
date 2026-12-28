@@ -1,4 +1,6 @@
 import type {
+  GrokConversationAsked,
+  GrokFolderAsked,
   GrokConversationPlace,
   GrokHook,
   GrokListedModel,
@@ -63,7 +65,7 @@ export class FakeGrokAdapter implements GrokPort {
 
   public isTrusted(
     _executable: string,
-    folder: string,
+    { folder }: GrokFolderAsked,
   ): Promise<boolean | null> {
     return Promise.resolve(!this.untrusted.has(folder));
   }
@@ -91,7 +93,7 @@ export class FakeGrokAdapter implements GrokPort {
 
   public skipsInstructions(
     _executable: string,
-    folder: string,
+    { folder }: GrokFolderAsked,
   ): Promise<boolean> {
     return Promise.resolve(this.untrusted.has(folder));
   }
@@ -106,7 +108,7 @@ export class FakeGrokAdapter implements GrokPort {
 
   public deleteConversation(
     _executable: string,
-    conversationId: string,
+    { conversationId }: GrokConversationAsked,
   ): Promise<void> {
     this.deleted.push(conversationId);
     return Promise.resolve();
@@ -129,7 +131,7 @@ export class FakeGrokAdapter implements GrokPort {
   }
 
   public conversationLines(
-    _home: string,
+    _projectsFolder: string,
     conversationId: string,
   ): Promise<readonly string[] | null> {
     return Promise.resolve(this.conversations.get(conversationId) ?? null);

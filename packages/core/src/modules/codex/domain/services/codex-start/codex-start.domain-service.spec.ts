@@ -59,6 +59,7 @@ function codexStep(
     AT,
   );
   return unattendedRunOf(session, {
+    accountEnv: {},
     lockedFolder,
     requestsFolder,
     hooks: null,

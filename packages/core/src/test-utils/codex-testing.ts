@@ -75,6 +75,7 @@ export function codexBed(): CodexBed {
       new CodexReportService(),
       conversation,
       new CodexPrintService(cli, installation, logger),
+      home,
       new ClockService(clock),
       logger,
     ),

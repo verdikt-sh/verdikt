@@ -344,7 +344,7 @@ describe("SessionTitleService", () => {
     await vi.waitFor(() => {
       expect(claudeCode.asked).toHaveLength(1);
     });
-    expect(environment).toHaveBeenCalledWith(TASK);
+    expect(environment).toHaveBeenCalledWith(TASK, "claude");
     expect(claudeCode.asked[0]?.env).toEqual({
       CLAUDE_CONFIG_DIR: "/accounts/work",
     });

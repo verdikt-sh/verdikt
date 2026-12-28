@@ -1,6 +1,6 @@
 # Agent account
 
-Says which account the agents of this device work with. Each **Space** has one **Agent account** per [Agent](../agent-provider/GLOSSARY.md) that offers accounts, Claude Code alone today, and a session starts with the one of the space its task is in (ADR-0298). Accounts and choices stay on this device and are never sent to a server.
+Says which account the agents of this device work with. Each **Space** has one **Agent account** per [Agent](../agent-provider/GLOSSARY.md) that offers accounts, and a session starts with the one its space has for its agent (ADR-0298). `AccountProvidersService` picks the adapter of `AccountProviderPort` by the agent of the account, among those `agent-account.module.ts` registers, one for each agent whose **Description** offers accounts (ADR-0334). The accounts of one agent never change what happens to those of another. Accounts and choices stay on this device and are never sent to a server.
 
 ## Language
 
@@ -9,7 +9,7 @@ A sign-in to one agent kept on this device, known by the email the agent gives.
 _Avoid_: profile, Claude account, credentials
 
 **Own account**:
-The agent account the user's terminal is signed in with. It is always listed, and it is neither removed nor signed out from Verdikt.
+The agent account an agent uses in the user's terminal, one for each agent. It is always listed, and it is neither removed nor signed out from Verdikt.
 _Avoid_: default account, main account, terminal account
 
 **Space**:

@@ -11,7 +11,7 @@ const CORE = String.raw`/packages/core/src/modules/`;
 
 export const NAMES_ALLOWED = [
   {
-    files: String.raw`${CORE}(?:claude-code|claude-account|codex|grok)/`,
+    files: String.raw`${CORE}(?:claude-code|codex|grok|(?:claude|codex|grok)-account)/`,
     reason: "the module of one agent speaks of that agent",
   },
   {

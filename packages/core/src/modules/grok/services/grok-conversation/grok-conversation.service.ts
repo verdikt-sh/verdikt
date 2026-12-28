@@ -3,10 +3,12 @@ import { join } from "node:path";
 import { Injectable } from "@nestjs/common";
 import type {
   AgentConversation,
+  CarriedConversation,
   ConversationMessage,
   TranscriptMessage,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import {
+  carriedConversationTo,
   GROK_PROJECTS_FOLDER,
   insideProjectOf,
 } from "@repo/core/modules/grok/domain/grok-agent/grok-conversation.catalog";
@@ -96,6 +98,10 @@ export class GrokConversationService implements AgentConversation {
 
   public usageIn(): null {
     return null;
+  }
+
+  public carriedTo(folder: string, file: string): CarriedConversation {
+    return carriedConversationTo(folder, file);
   }
 
   public isNamed(inside: readonly string[], conversationId: string): boolean {

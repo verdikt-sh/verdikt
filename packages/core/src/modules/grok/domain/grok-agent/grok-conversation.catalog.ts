@@ -17,7 +17,7 @@ const TRANSCRIPTS_FOLDER = "agent-transcripts";
 const CONVERSATION_EXTENSION = ".jsonl";
 
 const CONVERSATION_FILE =
-  /^(?<home>.*)\/agent-host\/projects\/[^/]+\/agent-transcripts\/(?<id>[^/]+)\/\k<id>\.jsonl$/u;
+  /^(?<home>.*)\/agent-host\/projects\/(?<project>[^/]+)\/agent-transcripts\/(?<id>[^/]+)\/\k<id>\.jsonl$/u;
 
 export function conversationArgumentsOf(
   conversation: AgentStartConversation,
@@ -65,6 +65,28 @@ export function serversFolderIn(home: string): string {
 
 export function usageFileOf(home: string, conversationId: string): string {
   return [home, SESSIONS_FOLDER, conversationId, USAGE_FILE].join("/");
+}
+
+export function homeOfProjects(projectsFolder: string): string {
+  return projectsFolder.slice(0, -(GROK_PROJECTS_FOLDER.length + 1));
+}
+
+export function carriedConversationTo(
+  projectsFolder: string,
+  file: string,
+): { file: string; folders: { from: string; to: string }[] } {
+  const { home, project, id } = CONVERSATION_FILE.exec(file)?.groups ?? {};
+  if (home === undefined || project === undefined || id === undefined) {
+    return { file, folders: [] };
+  }
+  const sessionIn = (one: string): string =>
+    [one, SESSIONS_FOLDER, id].join("/");
+  return {
+    file: [projectsFolder, project, ...insideProjectOf(id)].join("/"),
+    folders: [
+      { from: sessionIn(home), to: sessionIn(homeOfProjects(projectsFolder)) },
+    ],
+  };
 }
 
 export function usageFileBeside(conversationFile: string): string {

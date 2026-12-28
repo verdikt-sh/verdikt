@@ -1,8 +1,9 @@
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { Injectable } from "@nestjs/common";
 import type {
   AgentConversation,
+  CarriedConversation,
   ConversationMessage,
   MessageUsage,
   TranscriptMessage,
@@ -32,6 +33,13 @@ export class ClaudeConversationService implements AgentConversation {
       this.shellEnvironment.claudeCodeFolder().folder,
       PROJECTS_FOLDER,
     );
+  }
+
+  public carriedTo(folder: string, file: string): CarriedConversation {
+    return {
+      file: join(folder, basename(dirname(file)), basename(file)),
+      folders: [],
+    };
   }
 
   public isNamed(inside: readonly string[], conversationId: string): boolean {

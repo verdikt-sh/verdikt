@@ -1,11 +1,9 @@
 import { Injectable } from "@nestjs/common";
-import {
-  OWN_ACCOUNT_ID,
-  PERSONAL_SPACE_ID,
-} from "@repo/core/modules/agent-account/domain/agent-account.catalog";
+import { PERSONAL_SPACE_ID } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import type { SessionChoice } from "@repo/core/modules/agent-account/domain/agent-account.types";
 
 export interface AccountsKnown {
+  ownId: string;
   accountIds: readonly string[];
   spaces: ReadonlyMap<string, string | null>;
 }
@@ -14,14 +12,14 @@ export interface AccountsKnown {
 export class AccountResolutionDomainService {
   public ofSpace(
     spaceId: string,
-    { accountIds, spaces }: AccountsKnown,
+    { ownId, accountIds, spaces }: AccountsKnown,
   ): string | null {
     if (accountIds.length === 1) {
-      return OWN_ACCOUNT_ID;
+      return ownId;
     }
     const chosen = spaces.get(spaceId);
     if (chosen === undefined) {
-      return spaceId === PERSONAL_SPACE_ID ? OWN_ACCOUNT_ID : null;
+      return spaceId === PERSONAL_SPACE_ID ? ownId : null;
     }
     return chosen !== null && accountIds.includes(chosen) ? chosen : null;
   }
