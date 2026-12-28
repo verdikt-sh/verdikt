@@ -8,7 +8,7 @@ GitHub gives a free organisation few macOS runners. When none takes a job within
 
 **After the reruns, a macOS job no machine took leaves the CI of `main` without a verdict, not red.** `ci-rerun.yml` still reruns it at most twice. After the third attempt, or at once when a newer commit of `main` took over, it runs the `macOS gate` job again. GitHub reruns the jobs that depend on it too, and on that attempt the gate has the macOS job skipped, and `ci-ok` with it. A skipped job does not fail a run, so the run is no longer red. This happens only when every other job passed: a run with a real failure stays red.
 
-**It never reads as verified.** The gate's name becomes `macOS not verified, no machine`, the run's summary names the job that did not run, and the commit gets a pending `macOS checks` status, which GitHub shows as a yellow dot: neither the red of broken code nor the green of a checked commit. `ci-ok` is skipped, not passed, so `beta.yml` still refuses the commit. When someone runs all the jobs again and `ci-ok` passes, the status turns green.
+**It never reads as verified.** The gate warns `Not verified on macOS`, the run's summary names the job that did not run, and the commit gets a pending `macOS checks` status, which GitHub shows as a yellow dot: neither the red of broken code nor the green of a checked commit. `ci-ok` is skipped, not passed, so `beta.yml` still refuses the commit. When someone runs all the jobs again and `ci-ok` passes, the status turns green.
 
 **Only `main` is closed that way.** GitHub counts a skipped required check as passed, so a pull request, release-please's included, never gets there. The verification of a release and the release itself keep failing when no runner comes.
 

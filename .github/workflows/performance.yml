@@ -24,7 +24,7 @@ jobs:
   # A rerun of this job by ci-rerun.yml is the signal that no runner came, as in
   # ci.yml. A person who runs everything again measures.
   gate:
-    name: ${{ github.run_attempt > 1 && github.triggering_actor == 'github-actions[bot]' && github.ref == 'refs/heads/main' && 'not measured, no machine' || 'performance gate' }}
+    name: performance gate
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

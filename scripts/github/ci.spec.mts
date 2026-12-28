@@ -163,8 +163,7 @@ for (const [file, workflow, gate, macos] of [
 
     assert.equal(needs, undefined);
     assert.equal(step?.env?.NO_RUNNER, `\${{ ${GIVEN_UP} }}`);
-    assert.ok(name?.startsWith(`\${{ ${GIVEN_UP} && '`));
-    assert.ok(name?.endsWith(`' || '${closing?.gate}' }}`));
+    assert.equal(name, closing?.gate);
     assert.ok(job(macos, file).needs?.includes(gate));
     assert.equal(job(macos, file).name, closing?.job);
   });

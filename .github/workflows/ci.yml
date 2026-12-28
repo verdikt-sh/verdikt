@@ -202,7 +202,9 @@ jobs:
   # This job needs no other, so an ordinary rerun of failed jobs never takes it
   # along.
   macos-gate:
-    name: ${{ github.run_attempt > 1 && github.triggering_actor == 'github-actions[bot]' && github.ref == 'refs/heads/main' && 'macOS not verified, no machine' || 'macOS gate' }}
+    # A fixed name: GitHub shows an expression as it is written when the job is
+    # skipped, as on every pull request.
+    name: macOS gate
     if: ${{ github.event_name != 'pull_request' && (!github.event.repository.private || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
