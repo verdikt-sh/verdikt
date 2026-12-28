@@ -124,6 +124,11 @@ import { SessionStatusReportService } from "@repo/core/modules/session/services/
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
 import { SessionTitleService } from "@repo/core/modules/session/services/session-title/session-title.service";
 import { SessionToolQuestionService } from "@repo/core/modules/session/services/session-tool-question/session-tool-question.service";
+import {
+  DEFAULT_UNHOOKED_REPORT_TIMINGS,
+  UNHOOKED_REPORT_TIMINGS,
+} from "@repo/core/modules/session/services/session-unhooked-report/session-unhooked-report.config";
+import { SessionUnhookedReportService } from "@repo/core/modules/session/services/session-unhooked-report/session-unhooked-report.service";
 import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
 import { SessionViewService } from "@repo/core/modules/session/services/session-view/session-view.service";
 import { SessionWorkflowRunService } from "@repo/core/modules/session/services/session-workflow-run/session-workflow-run.service";
@@ -144,6 +149,10 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     {
       provide: STATUS_REPORT_TIMINGS,
       useValue: DEFAULT_STATUS_REPORT_TIMINGS,
+    },
+    {
+      provide: UNHOOKED_REPORT_TIMINGS,
+      useValue: DEFAULT_UNHOOKED_REPORT_TIMINGS,
     },
     {
       provide: LAST_REPLY_TIMINGS,
@@ -262,6 +271,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionToolQuestionService,
     SessionReplyFinishService,
     SessionLastReplyService,
+    SessionUnhookedReportService,
     SessionUsageService,
     SessionHookAnswersService,
     SessionHooksService,

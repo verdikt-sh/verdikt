@@ -1,8 +1,10 @@
 import type {
+  AgentChoice,
   AgentHooks,
   AgentStart,
   AgentUnattendedRun,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import type { CodexSettings } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import {
   CodexMissingException,
   CodexModelNotListedException,
@@ -18,7 +20,19 @@ const HOOKS: AgentHooks = {
   commandVariable: "VERDIKT_COMMAND",
 };
 
-const INSTRUCTION = ["-c", String.raw`developer_instructions="Say \"hi\"."`];
+const STANDARD = ["-c", 'service_tier="default"'];
+
+const INSTRUCTION = [
+  ...STANDARD,
+  "-c",
+  String.raw`developer_instructions="Say \"hi\".\n\nVerdikt speed: default from 2026-01-01T00:00:00.000Z"`,
+];
+
+const RESUMED = [
+  ...STANDARD,
+  "-c",
+  String.raw`developer_instructions="Say \"hi\"."`,
+];
 
 const START: AgentStart = {
   conversation: { kind: "new", id: "minted-by-verdikt" },
@@ -31,10 +45,22 @@ const START: AgentStart = {
   accountEnv: {},
   lockedFolder: null,
   hooks: null,
+  requestsFolder: null,
   pluginFolders: [],
   mcpConfig: null,
   workflowScript: null,
   skillsFolder: null,
+};
+
+const OWN: CodexSettings = {
+  instructions: null,
+  model: null,
+  serviceTier: null,
+  sandboxMode: null,
+  permissionProfile: null,
+  writableRoots: [],
+  ownServer: false,
+  credentialStore: null,
 };
 
 const SERVERS = JSON.stringify({
@@ -70,6 +96,7 @@ const EVENTS = [
   "SessionStart",
   "UserPromptSubmit",
   "PermissionRequest",
+  "PreToolUse",
   "PostToolUse",
   "SubagentStop",
   "Stop",
@@ -90,7 +117,7 @@ describe("CodexService", () => {
 
   async function launched(
     start: Partial<AgentStart> = {},
-    choice: { model: string; effort: "low" | "high" | "max" } = {
+    choice: Pick<AgentChoice, "model" | "effort"> & { fastMode?: boolean } = {
       model: "default",
       effort: "high",
     },
@@ -99,7 +126,7 @@ describe("CodexService", () => {
     if (sessions === null) {
       throw new TypeError("Codex holds no session");
     }
-    const ready = await sessions.prepare({ ...choice, fastMode: false });
+    const ready = await sessions.prepare({ fastMode: false, ...choice });
     return ready.launch({
       ...START,
       model: choice.model,
@@ -146,9 +173,9 @@ describe("CodexService", () => {
   });
 
   it("keeps the instructions of the user's own settings, before the one of Verdikt", async () => {
-    bed.cli.instructions = { text: "Answer in haiku." };
+    bed.cli.settings = { ...OWN, instructions: "Answer in haiku." };
 
-    const { args } = await launched();
+    const { args } = await launched({ prompt: null });
 
     expect(args).toContain(
       String.raw`developer_instructions="Answer in haiku.\n\nSay \"hi\"."`,
@@ -156,11 +183,35 @@ describe("CodexService", () => {
   });
 
   it("leaves the user's instructions alone when Codex does not tell them", async () => {
-    bed.cli.instructions = null;
+    bed.cli.settings = null;
 
     const { args } = await launched();
 
     expect(args.join(" ")).not.toContain("developer_instructions");
+  });
+
+  it("starts a model in fast mode, or at the standard speed the user chose here over the speed of their settings", async () => {
+    bed.cli.settings = { ...OWN, serviceTier: "fast" };
+    const choice = { model: "gpt-5.5", effort: "high" } as const;
+
+    const fast = await launched({}, { ...choice, fastMode: true });
+    const standard = await launched({}, choice);
+
+    expect(fast.args).toContain('service_tier="priority"');
+    expect(fast.args.join(" ")).toContain("Verdikt speed: priority from");
+    expect(standard.args).toContain('service_tier="default"');
+    await expect(
+      bed.service.agent().models?.list({ fresh: true }),
+    ).resolves.toMatchObject({
+      models: [{ supportsFastMode: false }, { supportsFastMode: true }],
+    });
+  });
+
+  it("does not say the speed of a first turn the user may still change", async () => {
+    const { args } = await launched({ prompt: null });
+
+    expect(args).toContain('service_tier="default"');
+    expect(args.join(" ")).not.toContain("Verdikt speed");
   });
 
   it("goes back to a known conversation, and lets the user pick an unknown one", async () => {
@@ -173,8 +224,8 @@ describe("CodexService", () => {
       prompt: null,
     });
 
-    expect(known.args).toEqual(["resume", ...INSTRUCTION, "--", CONVERSATION]);
-    expect(unknown.args).toEqual(["resume", ...INSTRUCTION]);
+    expect(known.args).toEqual(["resume", ...RESUMED, "--", CONVERSATION]);
+    expect(unknown.args).toEqual(["resume", ...RESUMED]);
   });
 
   it("subscribes to the events of a session with hooks Codex trusts, without the address or the token in the arguments", async () => {
@@ -186,7 +237,7 @@ describe("CodexService", () => {
     expect(args.filter((arg) => /^hooks\.[A-Z]/u.test(arg))).toEqual(
       EVENTS.map(
         (event) =>
-          `hooks.${event}=[{hooks=[{type="command",command="\\"$VERDIKT_COMMAND\\" hook ${event}",timeout=2}]}]`,
+          `hooks.${event}=[{${event === "PreToolUse" ? 'matcher="request_user_input",' : ""}hooks=[{type="command",command="\\"$VERDIKT_COMMAND\\" hook ${event}",timeout=2}]}]`,
       ),
     );
     expect(args.find((arg) => arg.startsWith("hooks.state="))).toContain(

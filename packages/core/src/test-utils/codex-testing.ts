@@ -1,15 +1,20 @@
 import type { INestApplicationContext } from "@nestjs/common";
+import { FakeClockAdapter } from "@repo/core/modules/clock/adapters/clock/fake-clock.adapter";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CODEX_CLI_PORT } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import { FakeCodexCliAdapter } from "@repo/core/modules/codex/adapters/codex-cli/fake-codex-cli.adapter";
 import { CODEX_PORT } from "@repo/core/modules/codex/adapters/codex/codex.port";
 import { FakeCodexAdapter } from "@repo/core/modules/codex/adapters/codex/fake-codex.adapter";
 import { FakeCodexTokenSourceAdapter } from "@repo/core/modules/codex/adapters/token-source/fake-codex-token-source.adapter";
 import { CodexService } from "@repo/core/modules/codex/codex.service";
+import { CodexSandboxDomainService } from "@repo/core/modules/codex/domain/services/codex-sandbox/codex-sandbox.domain-service";
+import { CodexSpeedDomainService } from "@repo/core/modules/codex/domain/services/codex-speed/codex-speed.domain-service";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
 import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
 import { CodexInstallationService } from "@repo/core/modules/codex/services/codex-installation/codex-installation.service";
 import { CodexLaunchService } from "@repo/core/modules/codex/services/codex-launch/codex-launch.service";
+import { CodexPrintService } from "@repo/core/modules/codex/services/codex-print/codex-print.service";
 import { CodexReportService } from "@repo/core/modules/codex/services/codex-report/codex-report.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
@@ -26,6 +31,7 @@ export interface CodexBed {
   service: CodexService;
   conversation: CodexConversationService;
   cli: FakeCodexCliAdapter;
+  clock: FakeClockAdapter;
   files: FakeCodexAdapter;
   shell: FakeShellEnvironmentAdapter;
 }
@@ -47,20 +53,34 @@ export function codexBed(): CodexBed {
   const cli = new FakeCodexCliAdapter();
   const files = new FakeCodexAdapter();
   const home = new CodexHomeService(environment);
+  const speeds = new CodexSpeedDomainService();
+  const clock = new FakeClockAdapter();
   const conversation = new CodexConversationService(home);
+  const logger = new LoggingService(new FakeLoggerAdapter());
+  const installation = new CodexInstallationService(
+    files,
+    cli,
+    environment,
+    home,
+    speeds,
+  );
   return {
     service: new CodexService(
       files,
       new FakeCodexTokenSourceAdapter(),
       new CodexStartDomainService(),
-      new CodexInstallationService(files, cli, environment, home),
-      new CodexLaunchService(),
+      installation,
+      new CodexLaunchService(new CodexSandboxDomainService()),
+      speeds,
       new CodexReportService(),
       conversation,
-      new LoggingService(new FakeLoggerAdapter()),
+      new CodexPrintService(cli, installation, logger),
+      new ClockService(clock),
+      logger,
     ),
     conversation,
     cli,
+    clock,
     files,
     shell,
   };

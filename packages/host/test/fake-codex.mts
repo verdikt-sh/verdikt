@@ -12,7 +12,13 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
-type Hook = { event: string; key: string; command: string; hash: string };
+type Hook = {
+  event: string;
+  matcher: string | null;
+  key: string;
+  command: string;
+  hash: string;
+};
 
 const [stateFile, answerFile, ...args] = process.argv.slice(2);
 if (stateFile === undefined || answerFile === undefined) {
@@ -24,7 +30,7 @@ const answer = answerFile;
 const THINKS_FOR_MS = Number(process.env.FAKE_CODEX_THINKS_MS ?? "600");
 const FLAGS_FILE = "/<session-flags>/config.toml";
 const HOOK_OPTION =
-  /^hooks\.([A-Za-z]+)=\[\{hooks=\[\{type="command",command=("(?:[^"\\]|\\.)*"),timeout=\d+\}\]\}\]$/u;
+  /^hooks\.([A-Za-z]+)=\[\{(?:matcher="([\w|]+)",)?hooks=\[\{type="command",command=("(?:[^"\\]|\\.)*"),timeout=\d+\}\]\}\]$/u;
 const TRUST_OPTION = "hooks.state=";
 const OPTIONS_WITH_A_VALUE = new Set(["-c", "-m", "-s", "-a", "-C", "-o"]);
 
@@ -38,6 +44,8 @@ const MODELS = [
     supported_reasoning_levels: ["low", "medium", "high", "xhigh"].map(
       (effort) => ({ effort, description: effort }),
     ),
+    service_tiers: [{ id: "priority", name: "Fast" }],
+    default_service_tier: null,
   },
   {
     slug: "gpt-5.5-mini",
@@ -73,11 +81,12 @@ function hooksGiven(): Hook[] {
     const read = HOOK_OPTION.exec(option);
     if (read === null) return [];
     const event = read[1] ?? "";
-    const command = String(JSON.parse(read[2] ?? '""'));
+    const command = String(JSON.parse(read[3] ?? '""'));
     const name = event.replaceAll(/(?<=[a-z])(?=[A-Z])/gu, "_").toLowerCase();
     return [
       {
         event,
+        matcher: read[2] ?? null,
         command,
         key: `${FLAGS_FILE}:${name}:0:0`,
         hash: `sha256:${createHash("sha256").update(command).digest("hex")}`,
@@ -134,7 +143,13 @@ function serveHooks(): void {
     }
     const result =
       method === "config/read"
-        ? { config: { developer_instructions: null } }
+        ? {
+            config: {
+              developer_instructions: null,
+              model: null,
+              service_tier: null,
+            },
+          }
         : method === "hooks/list" && process.env.FAKE_CODEX_NO_TRUST !== "1"
           ? {
               data: [
@@ -155,6 +170,15 @@ function serveHooks(): void {
           : {};
     process.stdout.write(`${JSON.stringify({ id, result })}\n`);
   });
+}
+
+function printAnswer(): void {
+  const printed = process.env.FAKE_CODEX_PRINTED ?? "";
+  if (printed === "") {
+    process.exitCode = 1;
+    return;
+  }
+  process.stdout.write(`${printed}\n`);
 }
 
 function tellerOf(
@@ -264,6 +288,7 @@ function interact(): void {
   const { id, prompt } = openConversation();
   const rollout = rolloutOf(id);
   let working: NodeJS.Timeout | null = null;
+  let question: Record<string, unknown> | null = null;
 
   const tell = tellerOf(id, rollout);
   const write = (role: "user" | "assistant", text: string): void => {
@@ -273,10 +298,22 @@ function interact(): void {
       `${JSON.stringify({ type: "response_item", payload: { type: "message", role, content: [{ type, text }] } })}\n`,
     );
   };
+  const fail = (turnId: string): void => {
+    appendFileSync(
+      rollout,
+      `${JSON.stringify({ type: "event_msg", payload: { type: "task_complete", turn_id: turnId, last_agent_message: null, error: { message: "the model refused" } } })}\n`,
+    );
+    say("■ the model refused");
+  };
   const turn = (text: string): void => {
+    const turnId = randomUUID();
     say(`› ${text}`);
-    tell("UserPromptSubmit", { prompt: text });
+    tell("UserPromptSubmit", { prompt: text, turn_id: turnId });
     write("user", text);
+    if (text === "fail") {
+      fail(turnId);
+      return;
+    }
     say("• Working (esc to interrupt)");
     working = setTimeout(() => {
       working = null;
@@ -311,6 +348,31 @@ function interact(): void {
       say("Allow Codex to run rm -rf dist?");
       return;
     }
+    if (line === "question") {
+      question = {
+        tool_name: "request_user_input",
+        tool_use_id: randomUUID(),
+        tool_input: { questions: [{ question: "Which login?" }] },
+      };
+      tell("UserPromptSubmit", { prompt: line, turn_id: randomUUID() });
+      tell("PreToolUse", question);
+      say("Which login?");
+      return;
+    }
+    if (question !== null) {
+      tell("PostToolUse", { ...question, tool_response: line });
+      question = null;
+      say(`• answered: ${line}`);
+      tell("Stop", { last_assistant_message: line });
+      return;
+    }
+    if (line.startsWith("!")) {
+      const { stdout, stderr } = spawnSync("/bin/sh", ["-c", line.slice(1)], {
+        encoding: "utf8",
+      });
+      say(`${stdout}${stderr}`.replaceAll("\n", "\r\n"));
+      return;
+    }
     if (line === "exit") {
       leave(0);
       return;
@@ -332,6 +394,8 @@ if (args.includes("app-server")) {
     signedOut ? "Not logged in\n" : "Logged in using ChatGPT\n",
   );
   process.exitCode = signedOut ? 1 : 0;
+} else if (args[0] === "exec" && args.includes("--ephemeral")) {
+  printAnswer();
 } else if (args[0] === "exec") {
   runOnce();
 } else {

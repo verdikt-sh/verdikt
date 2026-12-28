@@ -19,6 +19,7 @@ const EARLIER = "0190a3c2-7b1e-7c00-9000-00000000000e";
 const FILES = {
   messageFile: "/data/codex-sessions/s1.message.json",
   schemaFile: "/data/codex-sessions/s1.schema.json",
+  speed: null,
   settings: ["-c", "one=1"],
 };
 const UNATTENDED =
@@ -94,6 +95,18 @@ describe("CodexStartDomainService", () => {
       "--",
       PROMPT,
     ]);
+  });
+
+  it("gives the speed of the user's settings, and writes it beside the mark of the session", () => {
+    const args = codex.argumentsOf(codexStep(), {
+      ...FILES,
+      speed: { tier: "priority", from: AT },
+    });
+
+    expect(args).toContain('service_tier="priority"');
+    expect(args.join(" ")).toContain(
+      String.raw`Verdikt speed: priority from ${AT.toISOString()}\n\nVerdikt session: ${STARTING_SESSION}`,
+    );
   });
 
   it.each<[AgentPermissionMode, string]>([

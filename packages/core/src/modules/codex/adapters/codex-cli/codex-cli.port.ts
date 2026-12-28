@@ -1,7 +1,12 @@
+import type { CodexOwnSandbox } from "@repo/core/modules/codex/domain/codex-agent/codex-sandbox.types";
+import type {
+  CodexModelTiers,
+  CodexOwnSpeed,
+} from "@repo/core/modules/codex/domain/codex-speed/codex-speed.types";
+
 export const CODEX_CLI_PORT = Symbol("CODEX_CLI_PORT");
 
-export interface CodexListedModel {
-  slug: string;
+export interface CodexListedModel extends CodexModelTiers {
   displayName: string;
   description: string | null;
   efforts: readonly string[];
@@ -14,13 +19,32 @@ export interface CodexHookTrust {
 
 export interface CodexHook {
   event: string;
+  matcher: string | null;
   command: string;
   timeoutSeconds: number;
 }
 
-export interface CodexInstructions {
-  text: string | null;
+export interface CodexSettings extends CodexOwnSpeed, CodexOwnSandbox {
+  instructions: string | null;
+  ownServer: boolean;
+  credentialStore: string | null;
 }
+
+export interface CodexPrintRequest {
+  model: string | null;
+  system: string;
+  prompt: string;
+  credentialStore: string | null;
+  timeoutMs: number;
+  maxBytes: number;
+  env: Readonly<Record<string, string>>;
+  signal: AbortSignal | null;
+}
+
+export type CodexPrinted =
+  | { kind: "answered"; text: string }
+  | { kind: "refused" }
+  | { kind: "stopped" };
 
 export interface CodexSkill {
   name: string;
@@ -40,5 +64,9 @@ export interface CodexCliPort {
     executable: string,
     folder: string,
   ): Promise<readonly CodexSkill[] | null>;
-  ownInstructions(executable: string): Promise<CodexInstructions | null>;
+  ownSettings(executable: string): Promise<CodexSettings | null>;
+  printed(
+    executable: string,
+    request: CodexPrintRequest,
+  ): Promise<CodexPrinted>;
 }

@@ -87,9 +87,7 @@ describe("ChangeFlowCommand", () => {
     vi.spyOn(agents, "get").mockReturnValue({
       ...grok,
       sessions:
-        grok.sessions === null
-          ? null
-          : { ...grok.sessions, runsCommand: false },
+        grok.sessions === null ? null : { ...grok.sessions, commandDoor: null },
     });
 
     await expect(

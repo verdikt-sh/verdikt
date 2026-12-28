@@ -25,6 +25,7 @@ export interface StartOptions {
   accountEnv: Readonly<Record<string, string>>;
   hooks: AgentHooks | null;
   lockedFolder: string | null;
+  requestsFolder: string | null;
   pluginFolders: readonly string[];
   mcpConfig: string | null;
   workflowScript: string | null;

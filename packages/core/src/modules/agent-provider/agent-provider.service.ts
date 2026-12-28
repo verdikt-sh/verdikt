@@ -46,6 +46,7 @@ export type {
   AgentUnattendedRuns,
   HookFacts,
   ReadyAgent,
+  UnhookedReport,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 
 export interface MissingAgent {
@@ -111,7 +112,7 @@ export class AgentProviderService {
 
   public requireCommand(id: string): void {
     this.requireSessions(id);
-    if (this.get(id).sessions?.runsCommand !== true) {
+    if ((this.get(id).sessions?.commandDoor ?? null) === null) {
       throw new AgentWithoutCommandException(
         "a session of this agent cannot run the command",
         { metadata: { agent: id } },
@@ -152,7 +153,7 @@ export class AgentProviderService {
       status: sessions !== null && sessions.status !== null,
       resume: sessions?.resumes ?? false,
       "locks-folder": sessions?.locksFolder ?? false,
-      command: sessions?.runsCommand ?? false,
+      command: (sessions?.commandDoor ?? null) !== null,
       skills: sessions !== null && sessions.skills !== null,
       accounts: description.accounts,
       "sign-in": signIn !== null,

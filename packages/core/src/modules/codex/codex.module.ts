@@ -18,11 +18,14 @@ import { CodexTokenSourceAdapter } from "@repo/core/modules/codex/adapters/token
 import { CODEX_TOKEN_SOURCE } from "@repo/core/modules/codex/adapters/token-source/codex-token-source.port";
 import { FakeCodexTokenSourceAdapter } from "@repo/core/modules/codex/adapters/token-source/fake-codex-token-source.adapter";
 import { CodexService } from "@repo/core/modules/codex/codex.service";
+import { CodexSandboxDomainService } from "@repo/core/modules/codex/domain/services/codex-sandbox/codex-sandbox.domain-service";
+import { CodexSpeedDomainService } from "@repo/core/modules/codex/domain/services/codex-speed/codex-speed.domain-service";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
 import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
 import { CodexInstallationService } from "@repo/core/modules/codex/services/codex-installation/codex-installation.service";
 import { CodexLaunchService } from "@repo/core/modules/codex/services/codex-launch/codex-launch.service";
+import { CodexPrintService } from "@repo/core/modules/codex/services/codex-print/codex-print.service";
 import { CodexReportService } from "@repo/core/modules/codex/services/codex-report/codex-report.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -31,6 +34,7 @@ import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/sh
 
 const FILES_FOLDER = "codex-sessions";
 const HOME_FOLDER = "codex-home";
+const PRINT_FOLDER = "codex-print";
 
 @Module({
   providers: [
@@ -59,6 +63,7 @@ const HOME_FOLDER = "codex-home";
           ? new FakeCodexCliAdapter()
           : new NodeCodexCliAdapter({
               home: join(dirname(config.getSqlitePath()), HOME_FOLDER),
+              printFolder: join(dirname(config.getSqlitePath()), PRINT_FOLDER),
               processes,
               shell,
               logger: logging.child({ context: "codex" }),
@@ -82,11 +87,14 @@ const HOME_FOLDER = "codex-home";
       inject: [CoreConfigService, ShellEnvironmentService],
     },
     CodexStartDomainService,
+    CodexSpeedDomainService,
+    CodexSandboxDomainService,
     CodexHomeService,
     CodexInstallationService,
     CodexLaunchService,
     CodexReportService,
     CodexConversationService,
+    CodexPrintService,
     CodexService,
   ],
   exports: [CodexService],

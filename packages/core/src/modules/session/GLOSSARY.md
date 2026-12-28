@@ -120,6 +120,10 @@ _Avoid_: webhook server, listener
 One event the agent sends the hook receiver about a session.
 _Avoid_: hook call, ping
 
+**Unhooked report**:
+What an agent writes in its conversation file and sends no **Hook report** for, such as a reply that failed: the host reads the file while the reply goes on, and applies it like a hook report (ADR-0327).
+_Avoid_: transcript event, silent failure
+
 **Status report**:
 The state `claude` writes about itself in its terminal's output: working, blocked, done or idle.
 _Avoid_: status escape, OSC report

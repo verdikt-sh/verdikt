@@ -78,14 +78,14 @@ export function codexMetaLine(given: Record<string, unknown> = {}): string {
   });
 }
 
-export function codexInstructionLine(sessionId: string): string {
+export function codexInstructionLine(sessionId: string, speed = ""): string {
   return codexLine("response_item", {
     type: "message",
     role: "developer",
     content: [
       {
         type: "input_text",
-        text: `Work in this worktree.\n\nVerdikt session: ${sessionId}\n\nMore.`,
+        text: `Work in this worktree.\n\n${speed}\n\nVerdikt session: ${sessionId}\n\nMore.`,
       },
     ],
   });

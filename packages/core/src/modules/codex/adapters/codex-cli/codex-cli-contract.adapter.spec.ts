@@ -2,9 +2,12 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { settingsIn } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.mapper";
 import type {
   CodexCliPort,
   CodexHook,
+  CodexPrintRequest,
+  CodexSettings,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import { FakeCodexCliAdapter } from "@repo/core/modules/codex/adapters/codex-cli/fake-codex-cli.adapter";
 import { NodeCodexCliAdapter } from "@repo/core/modules/codex/adapters/codex-cli/node-codex-cli.adapter";
@@ -19,18 +22,36 @@ interface Codex {
   broken: boolean;
 }
 
+interface Printed {
+  args: string[];
+  cwd: string;
+  said: string;
+}
+
 interface Opened {
   cli: CodexCliPort;
   executable: string;
   homes: () => Promise<Record<string, string>>;
+  printed: () => Promise<Printed>;
   close: () => Promise<void>;
 }
 
 const SOUND: Codex = { signedIn: true, trusts: true, broken: false };
+const SETTINGS: CodexSettings = {
+  instructions: "Answer in haiku.",
+  model: "gpt-5.5",
+  serviceTier: "fast",
+  sandboxMode: "read-only",
+  permissionProfile: "mine",
+  writableRoots: ["/opt/shared"],
+  ownServer: false,
+  credentialStore: "keyring",
+};
 const USERS_HOME = "/home/ada/.codex";
 
 const HOOKS: readonly CodexHook[] = ["SessionStart", "Stop"].map((event) => ({
   event,
+  matcher: null,
   command: `"$VERDIKT_COMMAND" hook ${event}`,
   timeoutSeconds: 2,
 }));
@@ -44,6 +65,7 @@ const LISTED = {
   supported_reasoning_levels: ["low", "medium", "high", "xhigh", "ultra"].map(
     (effort) => ({ effort, description: effort }),
   ),
+  service_tiers: [{ id: "priority", name: "Fast" }],
 };
 
 const REVIEW = {
@@ -65,6 +87,14 @@ appendFileSync(${JSON.stringify(homes)}, JSON.stringify([asked, process.env.CODE
 if (${String(broken)}) process.exit(3);
 if (asked === "debug") {
   console.log(JSON.stringify({ models: ${JSON.stringify([LISTED, { ...LISTED, slug: "internal", visibility: "hide" }])} }));
+} else if (asked === "exec") {
+  const { readFileSync, writeFileSync } = require("node:fs");
+  const said = readFileSync(0, "utf8");
+  writeFileSync(${JSON.stringify(homes)} + ".print", JSON.stringify({ args, cwd: process.cwd(), said }));
+  console.error("a warning");
+  if (args.includes("gpt-refused")) process.exit(1);
+  if (said === "wait") setTimeout(() => undefined, 60_000);
+  else console.log("Answer to " + said);
 } else if (asked === "login") {
   console.error(${JSON.stringify(signedIn ? "Logged in using ChatGPT" : "Not logged in")});
   process.exitCode = ${signedIn ? "0" : "1"};
@@ -75,7 +105,7 @@ if (asked === "debug") {
       appendFileSync(${JSON.stringify(homes)}, JSON.stringify(["skills", process.env.CODEX_HOME ?? null]) + "\\n");
       console.log(JSON.stringify({ id, result: { data: params.cwds.map((cwd) => ({ cwd, errors: [], skills: [${JSON.stringify({ ...REVIEW, enabled: true })}, ${JSON.stringify({ ...OFF, enabled: false })}] })) } }));
     }
-    if (method === "config/read") console.log(JSON.stringify({ id, result: { config: { model: null, developer_instructions: "Answer in haiku." } } }));
+    if (method === "config/read") console.log(JSON.stringify({ id, result: { config: { model: "gpt-5.5", service_tier: "fast", sandbox_mode: "read-only", default_permissions: "mine", model_provider: "openai", cli_auth_credentials_store: "keyring", sandbox_workspace_write: { writable_roots: ["/opt/shared"], network_access: false }, developer_instructions: "Answer in haiku." } } }));
   });
 } else if (asked === "trust") {
   const given = args.flatMap((arg) => {
@@ -109,6 +139,7 @@ async function onDisk(codex: Codex): Promise<Opened> {
   return {
     cli: new NodeCodexCliAdapter({
       home: join(root, "codex-home"),
+      printFolder: join(root, "codex-print"),
       processes: bed.service,
       shell: shellOver(shell),
       logger: bed.logger,
@@ -123,6 +154,8 @@ async function onDisk(codex: Codex): Promise<Opened> {
         }),
       );
     },
+    printed: async () =>
+      JSON.parse(await readFile(`${homes}.print`, "utf8")) as Printed,
     close: async () => {
       await bed.close();
       await rm(root, { recursive: true, force: true });
@@ -136,7 +169,7 @@ function inMemory(codex: Codex): Promise<Opened> {
   cli.trust = Promise.resolve(
     codex.trusts && !codex.broken ? "given" : "refused",
   );
-  cli.instructions = codex.broken ? null : { text: "Answer in haiku." };
+  cli.settings = codex.broken ? null : SETTINGS;
   cli.skills = [{ ...REVIEW, file: REVIEW.path }].map(
     ({ path: _, ...skill }) => skill,
   );
@@ -148,6 +181,7 @@ function inMemory(codex: Codex): Promise<Opened> {
     cli,
     executable: "/fake/bin/codex",
     homes: () => Promise.resolve({}),
+    printed: () => Promise.reject(new Error("nothing printed")),
     close: () => Promise.resolve(),
   });
 }
@@ -177,6 +211,8 @@ describe.each([
         displayName: "GPT-5.5",
         description: "Frontier model for complex coding.",
         efforts: ["low", "medium", "high", "xhigh", "ultra"],
+        tiers: ["priority"],
+        defaultTier: null,
       },
     ]);
   });
@@ -209,12 +245,10 @@ describe.each([
     await expect(cli.trustOf(executable, HOOKS)).resolves.toBeNull();
   });
 
-  it("reads the instructions the user set in Codex", async () => {
+  it("reads the settings the user made in Codex", async () => {
     const { cli, executable } = await open();
 
-    await expect(cli.ownInstructions(executable)).resolves.toEqual({
-      text: "Answer in haiku.",
-    });
+    await expect(cli.ownSettings(executable)).resolves.toEqual(SETTINGS);
   });
 
   it("reads the skills Codex finds in a folder, without the ones turned off", async () => {
@@ -236,21 +270,95 @@ describe.each([
     await expect(cli.listedModels(executable)).resolves.toBeNull();
     await expect(cli.isSignedIn(executable)).resolves.toBeNull();
     await expect(cli.trustOf(executable, HOOKS)).resolves.toBeNull();
-    await expect(cli.ownInstructions(executable)).resolves.toBeNull();
+    await expect(cli.ownSettings(executable)).resolves.toBeNull();
     await expect(
       cli.listedSkills(executable, "/work/repo"),
     ).resolves.toBeNull();
   });
 });
 
+const PRINT: CodexPrintRequest = {
+  model: "gpt-5.5",
+  system: 'Write "one" title.',
+  prompt: "Fix the login",
+  credentialStore: "keyring",
+  timeoutMs: 10_000,
+  maxBytes: 100,
+  env: {},
+  signal: null,
+};
+
 describe("NodeCodexCliAdapter", () => {
-  it("opens the Codex home of the user for the sign-in, the instructions and the skills alone", async () => {
+  it("prints an answer in an empty folder, leaves no session and none of the user's settings in", async () => {
+    const { cli, executable, printed, close } = await onDisk(SOUND);
+    try {
+      await expect(cli.printed(executable, PRINT)).resolves.toEqual({
+        kind: "answered",
+        text: "Answer to Fix the login",
+      });
+
+      const { args, cwd, said } = await printed();
+      expect(said).toBe("Fix the login");
+      expect(cwd).toMatch(/\/codex-print$/u);
+      expect(args).toEqual(
+        expect.arrayContaining([
+          "--ephemeral",
+          "--ignore-user-config",
+          "--ignore-rules",
+          "read-only",
+          "gpt-5.5",
+          'instructions="Write \\"one\\" title."',
+          'cli_auth_credentials_store="keyring"',
+          "features.hooks=false",
+          "features.shell_tool=false",
+        ]),
+      );
+      expect(args.at(-1)).toBe("-");
+    } finally {
+      await close();
+    }
+  });
+
+  it("tells a print Codex refused from one that was stopped", async () => {
+    const { cli, executable, close } = await onDisk(SOUND);
+    const printed = (change: Partial<CodexPrintRequest>) =>
+      cli.printed(executable, { ...PRINT, ...change });
+    try {
+      await expect(printed({ model: "gpt-refused" })).resolves.toEqual({
+        kind: "refused",
+      });
+      await expect(printed({ maxBytes: 3 })).resolves.toEqual({
+        kind: "refused",
+      });
+      await expect(
+        printed({ prompt: "wait", timeoutMs: 1000 }),
+      ).resolves.toEqual({ kind: "stopped" });
+      await expect(printed({ signal: AbortSignal.abort() })).resolves.toEqual({
+        kind: "stopped",
+      });
+    } finally {
+      await close();
+    }
+  });
+
+  it.each([
+    'model_provider: "gateway"',
+    'openai_base_url: "https://gateway.test"',
+    'chatgpt_base_url: "https://gateway.test"',
+  ])("says when the user has a server of their own: %s", (setting) => {
+    const [key = "", value = ""] = setting.split(": ");
+    const line = `{"id":2,"result":{"config":{"${key}":${value}}}}`;
+
+    expect(settingsIn(line)?.ownServer).toBe(true);
+  });
+
+  it("opens the Codex home of the user for the sign-in, the settings and the skills alone", async () => {
     const { cli, executable, homes, close } = await onDisk(SOUND);
     try {
       await cli.listedModels(executable);
       await cli.trustOf(executable, HOOKS);
       await cli.isSignedIn(executable);
-      await cli.ownInstructions(executable);
+      await cli.ownSettings(executable);
       await cli.listedSkills(executable, "/work/repo");
 
       await expect(homes()).resolves.toEqual({

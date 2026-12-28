@@ -32,6 +32,7 @@ const START: AgentStart = {
   accountEnv: {},
   lockedFolder: null,
   hooks: null,
+  requestsFolder: null,
   pluginFolders: [],
   mcpConfig: null,
   workflowScript: null,

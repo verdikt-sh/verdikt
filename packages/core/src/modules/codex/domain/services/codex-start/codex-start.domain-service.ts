@@ -13,10 +13,15 @@ import {
   CODEX_AGENT,
   CODEX_SESSION_MARK,
 } from "@repo/core/modules/codex/domain/codex-agent/codex-agent.catalog";
+import {
+  type CodexSpeedMark,
+  speedMarkOf,
+} from "@repo/core/modules/codex/domain/codex-speed/codex-speed.catalog";
 
 export interface CodexStartOptions {
   messageFile: string;
   schemaFile: string;
+  speed: CodexSpeedMark | null;
   settings: readonly string[];
 }
 
@@ -38,11 +43,11 @@ const LOCKED_SANDBOX = "read-only";
 export class CodexStartDomainService {
   public argumentsOf(
     run: AgentUnattendedRun,
-    { messageFile, schemaFile, settings }: CodexStartOptions,
+    { messageFile, schemaFile, speed, settings }: CodexStartOptions,
   ): string[] {
     const { conversation } = run;
     const isNew = conversation.kind === "new";
-    const instruction = this.instructionOf(run);
+    const instruction = this.instructionOf(run, isNew ? speed : null);
     const prompt = skillPromptOf(run);
     return [
       "exec",
@@ -55,6 +60,9 @@ export class CodexStartDomainService {
       ...(run.model === OWN_MODEL ? [] : ["-m", run.model]),
       "-c",
       `model_reasoning_effort=${JSON.stringify(run.effort)}`,
+      ...(speed === null
+        ? []
+        : ["-c", `service_tier=${JSON.stringify(speed.tier)}`]),
       ...(isNew
         ? ["-c", `developer_instructions=${JSON.stringify(instruction)}`]
         : []),
@@ -106,7 +114,14 @@ export class CodexStartDomainService {
       : ["--"];
   }
 
-  private instructionOf(run: AgentUnattendedRun): string {
-    return `${unattendedInstructionOf(run, FINAL_MESSAGE)}\n\n${CODEX_SESSION_MARK}${run.runId}`;
+  private instructionOf(
+    run: AgentUnattendedRun,
+    speed: CodexSpeedMark | null,
+  ): string {
+    return [
+      unattendedInstructionOf(run, FINAL_MESSAGE),
+      ...(speed === null ? [] : [speedMarkOf(speed)]),
+      `${CODEX_SESSION_MARK}${run.runId}`,
+    ].join("\n\n");
   }
 }

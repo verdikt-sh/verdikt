@@ -6,14 +6,15 @@ import type {
   ConversationMessage,
   MessageUsage,
   TranscriptMessage,
+  UnhookedReport,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import { conversationFileNamed } from "@repo/core/modules/codex/domain/codex-agent/codex-conversation.catalog";
+import { CODEX_QUESTION_TOOL } from "@repo/core/modules/codex/domain/codex-agent/codex-hook.catalog";
 import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
 import { z } from "zod";
 
 const SESSIONS_FOLDER = "sessions";
 const DATED_FOLDERS = 3;
-const ROLLOUT = "rollout-";
-const CONVERSATION_EXTENSION = ".jsonl";
 
 const GIVEN_BY_CODEX: readonly string[] = ["<", "# AGENTS.md instructions"];
 
@@ -40,6 +41,28 @@ const usageLineSchema = z.object({
       cache_write_input_tokens: z.number().default(0),
       output_tokens: z.number(),
     }),
+  }),
+});
+
+const FAILED_MARK = '"task_complete"';
+
+const failedLineSchema = z.object({
+  type: z.literal("event_msg"),
+  payload: z.object({
+    type: z.literal("task_complete"),
+    turn_id: z.string().nullish(),
+    error: z.object({}),
+  }),
+});
+
+const REFUSED_QUESTION = `${CODEX_QUESTION_TOOL} `;
+
+const toolOutputLineSchema = z.object({
+  type: z.literal("response_item"),
+  payload: z.object({
+    type: z.literal("function_call_output"),
+    call_id: z.string().min(1),
+    output: z.string().startsWith(REFUSED_QUESTION),
   }),
 });
 
@@ -109,6 +132,30 @@ function usageIn(line: string): MessageUsage | null {
   };
 }
 
+function unhookedIn(line: string): UnhookedReport | null {
+  if (line.includes(FAILED_MARK)) {
+    const failed = failedLineSchema.safeParse(parsed(line));
+    return failed.success
+      ? {
+          event: "reply-failed",
+          promptId: failed.data.payload.turn_id ?? null,
+          toolUseId: null,
+        }
+      : null;
+  }
+  if (line.includes(REFUSED_QUESTION)) {
+    const refused = toolOutputLineSchema.safeParse(parsed(line));
+    return refused.success
+      ? {
+          event: "tool-failed",
+          promptId: null,
+          toolUseId: refused.data.payload.call_id,
+        }
+      : null;
+  }
+  return null;
+}
+
 @Injectable()
 export class CodexConversationService implements AgentConversation {
   public readonly namedBy = "agent";
@@ -118,6 +165,8 @@ export class CodexConversationService implements AgentConversation {
   public readonly saidIn = saidIn;
 
   public readonly usageIn = usageIn;
+
+  public readonly unhookedIn = unhookedIn;
 
   public constructor(private readonly home: CodexHomeService) {}
 
@@ -129,8 +178,7 @@ export class CodexConversationService implements AgentConversation {
     const name = inside.at(-1) ?? "";
     return (
       inside.length === DATED_FOLDERS + 1 &&
-      name.startsWith(ROLLOUT) &&
-      name.endsWith(`-${conversationId}${CONVERSATION_EXTENSION}`)
+      conversationFileNamed(name, conversationId)
     );
   }
 }

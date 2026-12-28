@@ -1,7 +1,7 @@
 import type {
   CodexHook,
   CodexHookTrust,
-  CodexInstructions,
+  CodexSettings,
   CodexListedModel,
   CodexSkill,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
@@ -14,6 +14,8 @@ import {
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.schema";
 
 const LISTED = "list";
+
+const OPENAI = "openai";
 
 const FROM_THE_COMMAND_LINE = "sessionFlags";
 
@@ -35,6 +37,8 @@ export function listedModelsIn(text: string): CodexListedModel[] | null {
           displayName: model.display_name,
           description: model.description,
           efforts: model.supported_reasoning_levels.map(({ effort }) => effort),
+          tiers: model.service_tiers.map(({ id }) => id),
+          defaultTier: model.default_service_tier,
         }))
     : null;
 }
@@ -80,17 +84,31 @@ export function listedSkillsIn(line: string): CodexSkill[] | null {
     : null;
 }
 
-export function instructionsIn(line: string): CodexInstructions | null {
+export function settingsIn(line: string): CodexSettings | null {
   const read = configAnswerSchema.safeParse(parsed(line));
-  return read.success
-    ? { text: read.data.result.config.developer_instructions ?? null }
-    : null;
+  if (!read.success) {
+    return null;
+  }
+  const { config } = read.data.result;
+  return {
+    instructions: config.developer_instructions ?? null,
+    model: config.model,
+    serviceTier: config.service_tier,
+    sandboxMode: config.sandbox_mode,
+    permissionProfile: config.default_permissions,
+    writableRoots: config.sandbox_workspace_write?.writable_roots ?? [],
+    ownServer:
+      (config.model_provider ?? OPENAI) !== OPENAI ||
+      config.openai_base_url !== null ||
+      config.chatgpt_base_url !== null,
+    credentialStore: config.cli_auth_credentials_store,
+  };
 }
 
 export function hookArgumentsOf(hooks: readonly CodexHook[]): string[] {
-  return hooks.flatMap(({ event, command, timeoutSeconds }) => [
+  return hooks.flatMap(({ event, matcher, command, timeoutSeconds }) => [
     "-c",
-    `hooks.${event}=[{hooks=[{type="command",command=${JSON.stringify(command)},timeout=${String(timeoutSeconds)}}]}]`,
+    `hooks.${event}=[{${matcher === null ? "" : `matcher=${JSON.stringify(matcher)},`}hooks=[{type="command",command=${JSON.stringify(command)},timeout=${String(timeoutSeconds)}}]}]`,
   ]);
 }
 
@@ -102,4 +120,8 @@ export function trustArgumentsOf(trust: readonly CodexHookTrust[]): string[] {
     )
     .join(",");
   return ["-c", `hooks.state={${table}}`];
+}
+
+export function tierArgumentsOf(tier: string): string[] {
+  return ["-c", `service_tier=${JSON.stringify(tier)}`];
 }

@@ -84,6 +84,12 @@ async function choose(page: Page, menu: string, name: RegExp): Promise<void> {
   await expect(page.getByRole("menu")).toHaveCount(0);
 }
 
+async function saysInTerminal(page: Page, line: string): Promise<void> {
+  await focusTerminal(page);
+  await page.keyboard.type(line);
+  await page.keyboard.press("Enter");
+}
+
 test("New task starts the agent chosen in it, keeps the choices of each agent and the prompt, and resumes the conversation of Codex once the app reopens", async () => {
   const root = repository();
   const home = prepareTestHome();
@@ -164,7 +170,7 @@ test("with Codex alone, First launch lets the user in, New task starts it withou
       ).toBeVisible();
       await expect(
         page.getByRole("radiogroup", { name: "Who writes the issue" }),
-      ).toHaveCount(0);
+      ).toContainText("Codex");
     },
     {
       env: {
@@ -238,6 +244,38 @@ test("a Codex that starts without its hooks says No status, is asked about befor
   );
 });
 
+test("Codex titles its own session, waits for the answer to a question, reaches Verdikt with the command, and says a reply that failed", async () => {
+  const root = repository();
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, root);
+      await choose(page, "Agent", /^Codex/u);
+      await submitSession(page, "Fix the login");
+      await expectTerminalText(page, "fake codex did: Fix the login");
+      await expect(
+        page.getByRole("banner").getByText("Login crash on Safari").first(),
+      ).toBeVisible();
+
+      await saysInTerminal(page, "question");
+      await expectTerminalText(page, "Which login?");
+      await expect(headerGlyph(page)).toHaveAccessibleName("Needs input");
+      await saysInTerminal(page, "the web one");
+      await expect(headerGlyph(page)).not.toHaveAccessibleName("Needs input");
+
+      await saysInTerminal(page, "!verdikt task list");
+      await expectTerminalText(page, "Login crash on Safari");
+
+      await saysInTerminal(page, "fail");
+      await expectTerminalText(page, "the model refused");
+      await expect(headerGlyph(page)).toHaveAccessibleName("Failed");
+    },
+    { env: bothAgents({ FAKE_CODEX_PRINTED: "Login crash on Safari" }) },
+  );
+});
+
 test("Grok says when it waits for an answer while another of its tools ends, and goes back to its conversation once the app reopens", async () => {
   const root = repository();
   const home = prepareTestHome();
@@ -256,9 +294,7 @@ test("Grok says when it waits for an answer while another of its tools ends, and
       await expectTerminalText(page, "fake grok did: Fix the login");
       expect(grokRuns()[0]?.config).toContain('"default":"grok-4.7"');
 
-      await focusTerminal(page);
-      await page.keyboard.type("ask");
-      await page.keyboard.press("Enter");
+      await saysInTerminal(page, "ask");
       await expectTerminalText(page, "Allow Grok to run rm -rf dist?");
       await expect(headerGlyph(page)).toHaveAccessibleName("Needs input");
       return started;

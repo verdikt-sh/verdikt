@@ -185,6 +185,37 @@ describe("CodexTokenSourceAdapter", () => {
       ]);
     });
 
+    it.each([
+      { said: "default", after: 2000, meta: {}, speed: "standard" },
+      { said: "priority", after: 2000, meta: {}, speed: "fast" },
+      { said: "default", after: 31_000, meta: {}, speed: "unknown" },
+      { said: "default", after: -1000, meta: {}, speed: "unknown" },
+      {
+        said: "default",
+        after: 2000,
+        meta: { forked_from_id: OTHER },
+        speed: "unknown",
+      },
+    ])(
+      "takes the speed Verdikt started a first turn with, $said, told $after ms before a conversation with $meta: $speed",
+      async ({ said, after, meta, speed }) => {
+        const startedAt = new Date("2026-12-20T10:00:00.000Z");
+        const from = new Date(startedAt.getTime() - after).toISOString();
+        await writeRollout(file, [
+          codexMetaLine({ timestamp: startedAt.toISOString(), ...meta }),
+          codexInstructionLine(SESSION, `Verdikt speed: ${said} from ${from}`),
+          codexLine("turn_context", { model: "gpt-6.2-sol" }),
+          codexRecordLine("resp_1"),
+          codexSettingsLine({ service_tier: "flex" }),
+          codexRecordLine("resp_2"),
+        ]);
+
+        const { replies } = await readAll(codex, { file });
+
+        expect(replies.map((reply) => reply.speed)).toEqual([speed, "flex"]);
+      },
+    );
+
     it("counts the searches of a reply, not the pages it opened", async () => {
       await writeRollout(file, [
         codexMetaLine(),

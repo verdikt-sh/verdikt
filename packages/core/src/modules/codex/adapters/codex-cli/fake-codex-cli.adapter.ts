@@ -2,7 +2,9 @@ import type {
   CodexCliPort,
   CodexHook,
   CodexHookTrust,
-  CodexInstructions,
+  CodexPrinted,
+  CodexPrintRequest,
+  CodexSettings,
   CodexListedModel,
   CodexSkill,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
@@ -13,6 +15,8 @@ export const FAKE_CODEX_MODELS: readonly CodexListedModel[] = [
     displayName: "GPT-5.5",
     description: "Frontier model for complex coding.",
     efforts: ["low", "medium", "high", "xhigh", "ultra"],
+    tiers: ["priority"],
+    defaultTier: null,
   },
 ];
 
@@ -21,7 +25,18 @@ export class FakeCodexCliAdapter implements CodexCliPort {
   public models: readonly CodexListedModel[] | null = FAKE_CODEX_MODELS;
   public signedIn: boolean | null = true;
   public trust: Promise<"given" | "refused"> = Promise.resolve("given");
-  public instructions: CodexInstructions | null = { text: null };
+  public settings: CodexSettings | null = {
+    instructions: null,
+    model: null,
+    serviceTier: null,
+    sandboxMode: null,
+    permissionProfile: null,
+    writableRoots: [],
+    ownServer: false,
+    credentialStore: null,
+  };
+  public answers: CodexPrinted[] = [];
+  public readonly prints: CodexPrintRequest[] = [];
   public skills: readonly CodexSkill[] | null = [];
 
   public listedModels(
@@ -44,11 +59,17 @@ export class FakeCodexCliAdapter implements CodexCliPort {
     return Promise.resolve(this.skills);
   }
 
-  public ownInstructions(
+  public ownSettings(_executable: string): Promise<CodexSettings | null> {
+    this.asked.push("settings");
+    return Promise.resolve(this.settings);
+  }
+
+  public printed(
     _executable: string,
-  ): Promise<CodexInstructions | null> {
-    this.asked.push("instructions");
-    return Promise.resolve(this.instructions);
+    request: CodexPrintRequest,
+  ): Promise<CodexPrinted> {
+    this.prints.push(request);
+    return Promise.resolve(this.answers.shift() ?? { kind: "refused" });
   }
 
   public async trustOf(

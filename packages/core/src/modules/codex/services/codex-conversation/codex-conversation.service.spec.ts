@@ -22,6 +22,17 @@ function typedLine(
   });
 }
 
+function eventLine(payload: object): string {
+  return JSON.stringify({ type: "event_msg", payload });
+}
+
+function outputLine(output: string): string {
+  return JSON.stringify({
+    type: "response_item",
+    payload: { type: "function_call_output", call_id: "call-1", output },
+  });
+}
+
 describe("CodexConversationService", () => {
   const { conversation, shell } = codexBed();
 
@@ -95,5 +106,37 @@ describe("CodexConversationService", () => {
     expect(conversation.usageIn(line("user", ["token_usage_record"]))).toBe(
       null,
     );
+  });
+
+  it("tells a reply that failed, not one that ended", () => {
+    const end = {
+      type: "task_complete",
+      turn_id: "turn-1",
+      last_agent_message: null,
+    };
+
+    expect(
+      conversation.unhookedIn(
+        eventLine({
+          ...end,
+          error: { message: "no", codex_error_info: "other" },
+        }),
+      ),
+    ).toEqual({ event: "reply-failed", promptId: "turn-1", toolUseId: null });
+    expect(conversation.unhookedIn(eventLine(end))).toBeNull();
+    expect(conversation.unhookedIn(eventLine({ ...end, error: null }))).toBe(
+      null,
+    );
+  });
+
+  it("tells a question that nobody could answer", () => {
+    expect(
+      conversation.unhookedIn(
+        outputLine(
+          "request_user_input was cancelled before receiving a response",
+        ),
+      ),
+    ).toEqual({ event: "tool-failed", promptId: null, toolUseId: "call-1" });
+    expect(conversation.unhookedIn(outputLine("Which color?"))).toBeNull();
   });
 });

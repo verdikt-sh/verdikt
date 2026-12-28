@@ -14,11 +14,18 @@ import {
   AGENT_COMMAND_VARIABLE,
   HOOK_TOKEN_VARIABLE,
 } from "@repo/core/modules/session/domain/session/session.types";
-import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
+import {
+  SessionEnvironmentService,
+  type SessionLaunchTools,
+} from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import {
   type SessionHooks,
   SessionHooksService,
 } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
+import {
+  type SessionMailbox,
+  SessionMailboxService,
+} from "@repo/core/modules/session/services/session-mailbox/session-mailbox.service";
 import {
   type SessionPlugins,
   SessionPluginsService,
@@ -36,6 +43,13 @@ export interface SessionLaunchInput {
   accountEnv: Readonly<Record<string, string>>;
   lock: TaskLock;
   folder: () => Promise<string | null>;
+}
+
+interface OpenedStart {
+  hooks: SessionHooks | null;
+  plugins: SessionPlugins;
+  tools: SessionLaunchTools | null;
+  mailbox: SessionMailbox | null;
 }
 
 const NO_FOLDER = (): Promise<null> => Promise.resolve(null);
@@ -64,6 +78,17 @@ function agentHooksOf(
       };
 }
 
+function hasCommand(
+  { hooks, plugins, mailbox }: OpenedStart,
+  { commandDoor }: AgentSessions,
+): boolean {
+  return (
+    hooks !== null &&
+    plugins.hasCommand &&
+    (commandDoor === "loopback" || mailbox !== null)
+  );
+}
+
 @Injectable()
 export class SessionLaunchService {
   public constructor(
@@ -71,6 +96,7 @@ export class SessionLaunchService {
     private readonly hooks: SessionHooksService,
     private readonly plugins: SessionPluginsService,
     private readonly environments: SessionEnvironmentService,
+    private readonly mailboxes: SessionMailboxService,
     private readonly skills: SessionSkillsService,
   ) {}
 
@@ -126,44 +152,23 @@ export class SessionLaunchService {
         { metadata: { sessionId } },
       );
     }
-    const [hooksOpened, pluginsRead, toolsOpened] = await Promise.allSettled([
-      this.hooks.open(sessionId, {
-        taskId: session.taskId,
-        stepIndex: session.stepIndex,
-        playsStepPrompt: session.pendingPrompt !== null,
-        model: session.model,
-        effort: ready.effort,
-        agentId: session.agent,
-        agentVersion: ready.version,
-        agent,
-        attended: true,
-        goesOn: session.resumedConversationId !== null,
-        folder,
-      }),
-      this.plugins.plugins(),
-      this.environments.toolsOf(sessionId),
-    ]);
-    if (
-      hooksOpened.status === "rejected" ||
-      pluginsRead.status === "rejected" ||
-      toolsOpened.status === "rejected"
-    ) {
-      this.forget(sessionId);
-      throw firstFailureOf([hooksOpened, pluginsRead, toolsOpened]);
-    }
-    const hooks = hooksOpened.value;
-    const plugins = pluginsRead.value;
-    const tools = toolsOpened.value;
+    const opened = await this.openedFor(session, {
+      agent,
+      ready,
+      folder,
+    });
+    const { hooks, plugins, tools, mailbox } = opened;
     try {
       const start = this.sessionStart.agentStartOf(session, {
         accountEnv,
         hooks: agentHooksOf(hooks, plugins.env),
         lockedFolder,
+        requestsFolder: mailbox?.requestsFolder ?? null,
         pluginFolders: plugins.folders,
         mcpConfig: tools?.config ?? null,
         workflowScript: tools?.workflowScript ?? null,
         skills: tools?.skills ?? null,
-        hasCommand: hooks !== null && plugins.hasCommand,
+        hasCommand: hasCommand(opened, agent),
         conversationNamedBy: agent.conversation?.namedBy ?? "verdikt",
       });
       const launch = await ready.launch({
@@ -179,14 +184,91 @@ export class SessionLaunchService {
           ...accountEnv,
           ...plugins.env,
           ...hooks?.env,
+          ...mailbox?.env,
           ...tools?.env,
           ...session.stepEnvironment,
           ...launch.env,
         }),
       };
     } catch (error) {
-      this.forget(sessionId);
+      await this.givenUp(session, agent);
       throw error;
     }
+  }
+
+  public async closeMailbox(
+    { taskId, id: sessionId }: SessionAggregate,
+    { commandDoor }: AgentSessions,
+  ): Promise<void> {
+    if (commandDoor === "mailbox") {
+      await this.mailboxes.close({ taskId, sessionId });
+    }
+  }
+
+  private async openedFor(
+    session: SessionAggregate,
+    {
+      agent,
+      ready,
+      folder,
+    }: Pick<SessionLaunchInput, "agent" | "folder" | "ready">,
+  ): Promise<OpenedStart> {
+    const { id: sessionId } = session;
+    const [hooksOpened, pluginsRead, toolsOpened, mailboxOpened] =
+      await Promise.allSettled([
+        this.hooks.open(sessionId, {
+          taskId: session.taskId,
+          stepIndex: session.stepIndex,
+          playsStepPrompt: session.pendingPrompt !== null,
+          model: session.model,
+          effort: ready.effort,
+          agentId: session.agent,
+          agentVersion: ready.version,
+          agent,
+          attended: true,
+          goesOn: session.resumedConversationId !== null,
+          folder,
+        }),
+        this.plugins.plugins(),
+        this.environments.toolsOf(sessionId),
+        this.mailboxOf(session, agent),
+      ]);
+    if (
+      hooksOpened.status === "rejected" ||
+      pluginsRead.status === "rejected" ||
+      toolsOpened.status === "rejected" ||
+      mailboxOpened.status === "rejected"
+    ) {
+      await this.givenUp(session, agent);
+      throw firstFailureOf([
+        hooksOpened,
+        pluginsRead,
+        toolsOpened,
+        mailboxOpened,
+      ]);
+    }
+    return {
+      hooks: hooksOpened.value,
+      plugins: pluginsRead.value,
+      tools: toolsOpened.value,
+      mailbox: mailboxOpened.value,
+    };
+  }
+
+  private async mailboxOf(
+    { taskId, id: sessionId }: SessionAggregate,
+    { commandDoor }: AgentSessions,
+  ): Promise<SessionMailbox | null> {
+    return commandDoor === "mailbox"
+      ? this.mailboxes.open({ taskId, sessionId })
+      : null;
+  }
+
+  private async givenUp(
+    session: SessionAggregate,
+    agent: AgentSessions,
+  ): Promise<void> {
+    this.forget(session.id);
+    await this.closeMailbox(session, agent);
   }
 }

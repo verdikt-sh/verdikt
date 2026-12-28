@@ -12,6 +12,8 @@ export const bundledModelsSchema = z.object({
       supported_reasoning_levels: z
         .array(z.object({ effort: z.string() }))
         .catch([]),
+      service_tiers: z.array(z.object({ id: z.string() })).catch([]),
+      default_service_tier: text,
     }),
   ),
 });
@@ -56,7 +58,21 @@ export const skillsAnswerSchema = z.object({
 export const configAnswerSchema = z.object({
   id: z.number(),
   result: z.object({
-    config: z.object({ developer_instructions: z.string().nullish() }),
+    config: z.object({
+      developer_instructions: z.string().nullish(),
+      model: text,
+      service_tier: text,
+      sandbox_mode: text,
+      default_permissions: text,
+      model_provider: text,
+      openai_base_url: text,
+      chatgpt_base_url: text,
+      cli_auth_credentials_store: text,
+      sandbox_workspace_write: z
+        .object({ writable_roots: z.array(z.string()) })
+        .nullable()
+        .catch(null),
+    }),
   }),
 });
 

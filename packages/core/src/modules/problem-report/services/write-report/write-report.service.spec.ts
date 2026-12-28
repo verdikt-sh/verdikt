@@ -379,7 +379,9 @@ describe("WriteReportService", () => {
     vi.spyOn(
       bed.module.get(ShellEnvironmentService),
       "locate",
-    ).mockResolvedValue("/usr/bin/grok");
+    ).mockImplementation((command) =>
+      Promise.resolve(command === "grok" ? "/usr/bin/grok" : null),
+    );
     const environment = vi.spyOn(
       bed.module.get(AgentAccountService),
       "environmentShown",

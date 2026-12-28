@@ -265,6 +265,37 @@ describe("SessionAgentService", () => {
       expect(left).toEqual([actor]);
     });
 
+    it("gives a session a person holds with Codex the same command and mailbox, even with its task folder locked, until it ends", async () => {
+      const mailboxes = fakeMailboxOf(commanded.module);
+      await sessions.create({ ...NEW_SESSION, agent: "codex" });
+
+      const { args, env } = await sessions.startOf(SESSION, {
+        lockOf: () => Promise.resolve({ kind: "folder", folder: "/t1" }),
+      });
+
+      expect(env.PATH).toMatch(/^\/verdikt\/agent-plugin\/bin(?::|$)/u);
+      expect(args.join(" ")).toContain(
+        `filesystem={"/t1"="read","${env.VERDIKT_COMMAND_REQUESTS ?? ""}"="write"}`,
+      );
+      expect(args.join(" ")).toContain("`verdikt help` shows what can be done");
+      await expect(mailboxes.ask(SESSION, "task list")).resolves.toEqual([
+        "done",
+      ]);
+      expect(ran).toEqual([{ actor, text: "task list" }]);
+
+      await sessions.ended(SESSION, CLEAN);
+
+      await expect(mailboxes.ask(SESSION, "task list")).resolves.toBeNull();
+    });
+
+    it("gives a Claude session no mailbox, since it reaches the host itself", async () => {
+      await sessions.create(NEW_SESSION);
+
+      const { env } = await sessions.startOf(SESSION);
+
+      expect(env).not.toHaveProperty("VERDIKT_COMMAND_REQUESTS");
+    });
+
     it("gives neither to a Codex step whose task folder is locked, since it can write nowhere", async () => {
       await sessions.create(NEW_SESSION, stepOf("codex"));
       let start: SessionStart | null = null;

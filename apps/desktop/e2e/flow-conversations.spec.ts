@@ -266,7 +266,7 @@ test("a flow is changed by the agent picked beside the button, among those that 
       await page.getByRole("button", { name: /^Agent: Claude/u }).click();
       await expect(
         page.getByRole("menuitemradio", { name: /^Codex/u }),
-      ).toHaveCount(0);
+      ).toBeVisible();
       await page.getByRole("menuitemradio", { name: /^Grok/u }).click();
       await expect(field).toHaveValue(REQUEST);
       await expectNoAccessibilityViolations(page, { electron: true });

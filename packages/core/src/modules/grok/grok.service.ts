@@ -71,7 +71,7 @@ export class GrokService {
         conversation: this.conversation,
         resumes: true,
         locksFolder: false,
-        runsCommand: true,
+        commandDoor: "loopback",
         skills: {
           sign: "/",
           source: {

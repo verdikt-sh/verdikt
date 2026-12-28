@@ -10,8 +10,8 @@ import type {
   AgentConversation,
   AgentEvent,
   AgentReport,
-  HookFacts,
   AgentSessions,
+  HookFacts,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -48,6 +48,7 @@ import { SessionReplyFinishService } from "@repo/core/modules/session/services/s
 import { SessionSkillCallService } from "@repo/core/modules/session/services/session-skill-call/session-skill-call.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
+import { SessionUnhookedReportService } from "@repo/core/modules/session/services/session-unhooked-report/session-unhooked-report.service";
 import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
 import { SessionWorkflowRunService } from "@repo/core/modules/session/services/session-workflow-run/session-workflow-run.service";
 import {
@@ -122,6 +123,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly frictions: SessionFrictionService,
     private readonly answers: SessionHookAnswersService,
     private readonly usage: SessionUsageService,
+    private readonly unhooked: SessionUnhookedReportService,
     private readonly workflowRuns: SessionWorkflowRunService,
     private readonly conversed: SessionHookConversationService,
     logging: LoggingService,
@@ -212,6 +214,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     this.finishes.forget(sessionId);
     this.lastReplies.close(sessionId);
     this.usage.forget(sessionId);
+    this.unhooked.close(sessionId);
   }
 
   public openSessions(): string[] {
@@ -315,6 +318,10 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     at,
   }: ReceivedReport & { start: StartHooks }): Promise<void> {
     const { facts, ask } = read;
+    if (this.endsAnotherConversation(start, read)) {
+      await this.recordStale({ queued, report, facts, at });
+      return;
+    }
     const conversation = start.agent?.conversation ?? null;
     if (!start.attended) {
       await this.recordStale({ queued, report, facts, at });
@@ -341,6 +348,14 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       start,
       this.skillCalls.heard({ sessionId: queued.sessionId, start, read, at }),
     );
+    if (conversation !== null) {
+      this.unhooked.heard(queued.sessionId, {
+        event: read.event,
+        facts,
+        source: start,
+        conversation,
+      });
+    }
     if (
       read.event === "tool-ended" &&
       (facts.workflowRunId ?? facts.workflowScriptPath) !== null
@@ -362,6 +377,18 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         stop: read.stop,
       });
     }
+  }
+
+  private endsAnotherConversation(
+    { reportedConversationId: reported }: StartHooks,
+    { event, facts }: ReadReport,
+  ): boolean {
+    return (
+      event === "session-ended" &&
+      reported !== null &&
+      facts.conversationId !== null &&
+      facts.conversationId !== reported
+    );
   }
 
   private replied(

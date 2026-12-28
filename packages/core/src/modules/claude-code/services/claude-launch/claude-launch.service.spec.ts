@@ -73,6 +73,7 @@ const builder = {
       agentStartOf(started, {
         ...options,
         hasCommand,
+        requestsFolder: null,
         pluginFolders: pluginDirs,
         conversationNamedBy: "verdikt",
         hooks:

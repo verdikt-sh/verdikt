@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 
 const CONVERSATION = "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b";
 
+const FILE = `/home/ada/.codex/sessions/2026/12/28/rollout-2026-12-28T10-00-00-${CONVERSATION}.jsonl`;
+
 const reports = new CodexReportService();
 
 describe("CodexReportService", () => {
@@ -10,12 +12,12 @@ describe("CodexReportService", () => {
     expect(
       reports.read("SessionStart", {
         session_id: CONVERSATION,
-        transcript_path: "/home/ada/.codex/sessions/a.jsonl",
+        transcript_path: FILE,
       }),
     ).toMatchObject({
       facts: {
         conversationId: CONVERSATION,
-        conversationFile: "/home/ada/.codex/sessions/a.jsonl",
+        conversationFile: FILE,
       },
       ask: null,
     });
@@ -43,6 +45,66 @@ describe("CodexReportService", () => {
     ["Unheard", null],
   ])("reads %s as %s", (told, event) => {
     expect(reports.read(told, {}).event).toBe(event);
+  });
+
+  it("tells what a turn runs with", () => {
+    expect(
+      reports.read("UserPromptSubmit", {
+        session_id: CONVERSATION,
+        turn_id: "turn-1",
+        model: "gpt-5.5",
+      }).facts,
+    ).toMatchObject({ promptId: "turn-1", switchedModel: "gpt-5.5" });
+  });
+
+  it("hears the question Codex asks the person, and no other tool", () => {
+    const question = {
+      tool_use_id: "call-1",
+      tool_input: {
+        questions: [{ question: "Which\ncolor?" }, { question: "Which size?" }],
+      },
+    };
+
+    expect(
+      reports.read("PreToolUse", {
+        ...question,
+        tool_name: "request_user_input",
+      }),
+    ).toMatchObject({
+      event: "tool-started",
+      facts: { asksUser: true, toolUseId: "call-1" },
+      ask: { ask: "answer", request: "Which color? Which size?" },
+    });
+    expect(
+      reports.read("PreToolUse", { ...question, tool_name: "shell" }),
+    ).toMatchObject({ facts: { asksUser: false }, ask: null });
+  });
+
+  it.each(["UserPromptSubmit", "SessionStart", "Stop", "Interrupt"])(
+    "does not take the %s of a subagent for the session's",
+    (event) => {
+      expect(
+        reports.read(event, {
+          session_id: CONVERSATION,
+          agent_id: "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5d",
+          transcript_path: FILE,
+          turn_id: "turn-1",
+          model: "gpt-5.5",
+        }),
+      ).toMatchObject({
+        event: null,
+        facts: { conversationFile: null, promptId: null, switchedModel: null },
+      });
+    },
+  );
+
+  it("does not take the file of another conversation for the session's", () => {
+    expect(
+      reports.read("Stop", {
+        session_id: "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5d",
+        transcript_path: FILE,
+      }).facts.conversationFile,
+    ).toBeNull();
   });
 
   it("gives the last message of a reply that ends", () => {

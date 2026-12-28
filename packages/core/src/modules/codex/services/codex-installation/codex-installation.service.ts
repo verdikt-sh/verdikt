@@ -17,7 +17,7 @@ import {
   type CodexCliPort,
   type CodexHook,
   type CodexHookTrust,
-  type CodexInstructions,
+  type CodexSettings,
   type CodexListedModel,
   type CodexSkill,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
@@ -26,6 +26,7 @@ import {
   type CodexPort,
 } from "@repo/core/modules/codex/adapters/codex/codex.port";
 import { CODEX_AGENT } from "@repo/core/modules/codex/domain/codex-agent/codex-agent.catalog";
+import { CodexSpeedDomainService } from "@repo/core/modules/codex/domain/services/codex-speed/codex-speed.domain-service";
 import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
@@ -57,19 +58,6 @@ interface Kept<T> {
   value: T;
 }
 
-function modelOf(listed: CodexListedModel): AgentModel {
-  return {
-    ...OWN_MODEL,
-    value: listed.slug,
-    displayName: listed.displayName,
-    description: listed.description,
-    effortLevels: AGENT_EFFORTS.filter((effort) =>
-      listed.efforts.includes(effort),
-    ),
-    isDefault: false,
-  };
-}
-
 function skillOf({ name, description, scope, file }: CodexSkill): AgentSkill {
   return {
     name,
@@ -82,9 +70,9 @@ function skillOf({ name, description, scope, file }: CodexSkill): AgentSkill {
 @Injectable()
 export class CodexInstallationService {
   private version: Kept<string> | null = null;
-  private models: Kept<readonly AgentModel[]> | null = null;
+  private models: Kept<readonly CodexListedModel[]> | null = null;
   private trust: Kept<Promise<readonly CodexHookTrust[] | null>> | null = null;
-  private instructions: Kept<CodexInstructions> | null = null;
+  private settings: Kept<CodexSettings> | null = null;
 
   private readonly skills = new Map<
     string,
@@ -96,6 +84,7 @@ export class CodexInstallationService {
     @Inject(CODEX_CLI_PORT) private readonly cli: CodexCliPort,
     private readonly shellEnvironment: ShellEnvironmentService,
     private readonly home: CodexHomeService,
+    private readonly speeds: CodexSpeedDomainService,
   ) {}
 
   public locate(): Promise<string | null> {
@@ -115,24 +104,44 @@ export class CodexInstallationService {
     const listed =
       path === null ? (this.models?.value ?? null) : await this.modelsOf(path);
     return {
-      models: [OWN_MODEL, ...(listed ?? this.models?.value ?? [])],
+      models: [
+        OWN_MODEL,
+        ...(listed ?? this.models?.value ?? []).map((model) =>
+          this.modelOf(model),
+        ),
+      ],
       complete: listed !== null,
       hooksOff: false,
     };
   }
 
-  public async modelsOf(path: string): Promise<readonly AgentModel[] | null> {
+  public async modelsOf(
+    path: string,
+  ): Promise<readonly CodexListedModel[] | null> {
     const stamp = await this.port.stamp(path);
     if (this.models?.stamp === stamp) {
       return this.models.value;
     }
-    const listed = await this.cli.listedModels(path);
-    if (listed === null) {
+    const value = await this.cli.listedModels(path);
+    if (value === null) {
       return null;
     }
-    const value = listed.map(modelOf);
     this.models = stamp === null ? null : { stamp, value };
     return value;
+  }
+
+  public modelOf(listed: CodexListedModel): AgentModel {
+    return {
+      ...OWN_MODEL,
+      value: listed.slug,
+      displayName: listed.displayName,
+      description: listed.description,
+      effortLevels: AGENT_EFFORTS.filter((effort) =>
+        listed.efforts.includes(effort),
+      ),
+      supportsFastMode: this.speeds.isFastModel(listed),
+      isDefault: false,
+    };
   }
 
   public async trustOf(
@@ -155,14 +164,14 @@ export class CodexInstallationService {
     return trust;
   }
 
-  public async instructionsOf(path: string): Promise<CodexInstructions | null> {
+  public async settingsOf(path: string): Promise<CodexSettings | null> {
     const stamp = await this.settingsStamp(path);
-    if (this.instructions?.stamp === stamp) {
-      return this.instructions.value;
+    if (this.settings?.stamp === stamp) {
+      return this.settings.value;
     }
-    const value = await this.cli.ownInstructions(path);
+    const value = await this.cli.ownSettings(path);
     if (value !== null) {
-      this.instructions = { stamp, value };
+      this.settings = { stamp, value };
     }
     return value;
   }

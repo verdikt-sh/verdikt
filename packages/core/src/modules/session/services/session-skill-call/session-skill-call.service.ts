@@ -46,8 +46,7 @@ export class SessionSkillCallService {
     read: { event, facts },
     at,
   }: HeardReport): Pick<CallingStart, "model" | "stepPrompt"> {
-    const model =
-      (event === "model-switched" ? facts.switchedModel : null) ?? start.model;
+    const model = facts.switchedModel ?? start.model;
     const { promptId, skillCall, typedSkills } = facts;
     const heard = { event, promptId, step: start.stepPrompt };
     const call = this.calls.callOf({ ...heard, skillCall });
