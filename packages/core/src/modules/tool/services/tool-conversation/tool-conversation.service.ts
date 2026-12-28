@@ -26,15 +26,12 @@ export class ToolConversationService {
   }
 
   public async hold(
-    { conversationId = null, ...ref }: BesideConversationInput,
+    input: BesideConversationInput,
     tool: HeldTool,
   ): Promise<void> {
-    if (
-      conversationId !== null &&
-      (await this.isAbout(conversationId, ref)) &&
-      (await this.tasks.isOn(conversationId))
-    ) {
-      this.holds.holdForPerson(conversationId, tool);
+    const taskId = await this.taskOf(input);
+    if (taskId !== null && (await this.tasks.isOn(taskId))) {
+      this.holds.holdForPerson(taskId, tool);
     }
   }
 
@@ -47,6 +44,15 @@ export class ToolConversationService {
       this.holds.coversPerson(conversationId, tool) &&
       (await this.isAbout(conversationId, ref))
     );
+  }
+
+  public async taskOf({
+    conversationId = null,
+    ...ref
+  }: BesideConversationInput): Promise<string | null> {
+    return conversationId !== null && (await this.isAbout(conversationId, ref))
+      ? conversationId
+      : null;
   }
 
   private async isAbout(

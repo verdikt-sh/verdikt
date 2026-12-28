@@ -518,6 +518,15 @@ An agent in its session, and a `run:` script, find and run the tools of the work
 
 Verdikt asks the user what it asks for any call of an agent: to trust a tool that is new or changed, its `confirm:`, a missing secret. A script follows the same rules. The command cannot answer these questions.
 
+### The task a tool runs for
+
+A tool that runs for a task, called by an agent of its session, by a step of its flow or by you beside the conversation that writes the tool, gets two variables, with nothing to declare in its header:
+
+- `VERDIKT_TASK`, the id of the task;
+- `VERDIKT_TASK_LABELS`, the labels the task shows when the tool starts, as a JSON object: `{"client":"t-leclerc","urgent":null}`, where a label with no value is `null`, and `{}` when the task has none.
+
+A tool you run from its page, outside any task, gets neither. Verdikt does nothing else with them: a tool that calls a paid API can send them to its own server, to count what each client costs. A variable of the same name in the `.env` of the project does not replace them.
+
 The exit code of a `tool` command says how it went; the other commands of `"$VERDIKT_COMMAND"` only end with 0, 1 or 2:
 
 | Code | Meaning                                                  |

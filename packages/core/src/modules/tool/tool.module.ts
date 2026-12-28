@@ -34,6 +34,7 @@ import { ToolLanguageDomainService } from "@repo/core/modules/tool/domain/servic
 import { ToolNameDomainService } from "@repo/core/modules/tool/domain/services/tool-name/tool-name.domain-service";
 import { ToolNeighbourDomainService } from "@repo/core/modules/tool/domain/services/tool-neighbour/tool-neighbour.domain-service";
 import { ToolResultDomainService } from "@repo/core/modules/tool/domain/services/tool-result/tool-result.domain-service";
+import { ToolTaskEnvironmentDomainService } from "@repo/core/modules/tool/domain/services/tool-task-environment/tool-task-environment.domain-service";
 import { ToolTellingDomainService } from "@repo/core/modules/tool/domain/services/tool-telling/tool-telling.domain-service";
 import { ToolValuesDomainService } from "@repo/core/modules/tool/domain/services/tool-values/tool-values.domain-service";
 import { GetToolGuideQueryHandler } from "@repo/core/modules/tool/queries/get-tool-guide/get-tool-guide.query-handler";
@@ -104,6 +105,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ToolGateDomainService,
     ToolEndingDomainService,
     ToolResultDomainService,
+    ToolTaskEnvironmentDomainService,
     ToolFolderReadService,
     ToolCatalogService,
     ToolOfferService,
