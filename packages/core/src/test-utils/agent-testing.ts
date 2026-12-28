@@ -17,6 +17,7 @@ export const CLAUDE_CONVERSATION: AgentConversation = {
   turnIn: transcriptMessageOf,
   saidIn: messageSaidIn,
   usageIn: messageUsageOf,
+  unhookedIn: null,
 };
 
 export { NO_HOOK_FACTS } from "@repo/core/modules/agent-provider/agent-provider.service";

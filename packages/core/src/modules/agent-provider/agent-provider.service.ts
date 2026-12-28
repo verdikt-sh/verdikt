@@ -39,6 +39,7 @@ export type {
   AgentUnattendedRuns,
   HookFacts,
   ReadyAgent,
+  UnhookedReport,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 
 export interface MissingAgent {

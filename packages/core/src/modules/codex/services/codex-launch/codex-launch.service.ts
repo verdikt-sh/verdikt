@@ -13,7 +13,10 @@ import type {
   CodexHook,
   CodexHookTrust,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
-import { CODEX_HOOK_EVENTS } from "@repo/core/modules/codex/domain/codex-agent/codex-hook.catalog";
+import {
+  CODEX_HOOK_EVENTS,
+  CODEX_HOOK_MATCHERS,
+} from "@repo/core/modules/codex/domain/codex-agent/codex-hook.catalog";
 
 export interface CodexLaunchOptions {
   effort: AgentEffort | null;
@@ -43,6 +46,7 @@ export class CodexLaunchService {
   public hooksOf(commandVariable: string): CodexHook[] {
     return [...CODEX_HOOK_EVENTS.keys()].map((event) => ({
       event,
+      matcher: CODEX_HOOK_MATCHERS.get(event) ?? null,
       command: `"$${commandVariable}" hook ${event}`,
       timeoutSeconds: HOOK_TIMEOUT_SECONDS,
     }));

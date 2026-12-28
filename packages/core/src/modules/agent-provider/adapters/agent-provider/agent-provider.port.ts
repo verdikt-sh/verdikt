@@ -16,6 +16,7 @@ import type {
   HookFacts,
   MessageUsage,
   TranscriptMessage,
+  UnhookedReport,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 
 export type {
@@ -43,6 +44,7 @@ export type {
   MessageUsage,
   SkillCallFacts,
   TranscriptMessage,
+  UnhookedReport,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 
 export const AGENT_PROVIDERS = Symbol("AGENT_PROVIDERS");
@@ -136,6 +138,7 @@ export interface AgentConversation {
   turnIn(line: string): TranscriptMessage | null;
   saidIn(line: string): ConversationMessage | null;
   usageIn(line: string): MessageUsage | null;
+  readonly unhookedIn: ((line: string) => UnhookedReport | null) | null;
 }
 
 export interface AgentSessions {

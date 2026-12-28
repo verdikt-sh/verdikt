@@ -14,6 +14,7 @@ export interface CodexHookTrust {
 
 export interface CodexHook {
   event: string;
+  matcher: string | null;
   command: string;
   timeoutSeconds: number;
 }

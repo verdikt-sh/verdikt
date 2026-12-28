@@ -31,6 +31,7 @@ const USERS_HOME = "/home/ada/.codex";
 
 const HOOKS: readonly CodexHook[] = ["SessionStart", "Stop"].map((event) => ({
   event,
+  matcher: null,
   command: `"$VERDIKT_COMMAND" hook ${event}`,
   timeoutSeconds: 2,
 }));

@@ -82,6 +82,8 @@ function saidIn(line: string): ConversationMessage | null {
 export class GrokConversationService implements AgentConversation {
   public readonly namedBy = "verdikt";
 
+  public readonly unhookedIn = null;
+
   public readonly turnIn = turnIn;
 
   public readonly saidIn = saidIn;

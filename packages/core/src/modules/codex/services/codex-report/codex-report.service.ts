@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { basename } from "node:path";
 
 import { Injectable } from "@nestjs/common";
 import type {
@@ -11,13 +12,23 @@ import {
   eventNamesIn,
   NO_HOOK_FACTS,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
+import { conversationFileNamed } from "@repo/core/modules/codex/domain/codex-agent/codex-conversation.catalog";
 import {
   CODEX_HOOK_EVENTS,
   CODEX_PERMISSION_REQUEST,
+  CODEX_QUESTION_TOOL,
 } from "@repo/core/modules/codex/domain/codex-agent/codex-hook.catalog";
 import { z } from "zod";
 
 const text = z.string().nullable().catch(null);
+
+const TOLD_OF_THE_MAIN_AGENT: ReadonlySet<AgentEvent> = new Set([
+  "session-started",
+  "prompt-submitted",
+  "reply-ended",
+  "reply-interrupted",
+  "session-ended",
+]);
 
 const hookBodySchema = z.object({
   session_id: z.uuid().nullable().catch(null),
@@ -26,6 +37,8 @@ const hookBodySchema = z.object({
   tool_name: text,
   tool_input: z.unknown().optional(),
   agent_id: text,
+  turn_id: text,
+  model: text,
   last_assistant_message: text,
 });
 
@@ -37,11 +50,17 @@ const EMPTY_BODY: HookBody = {
   tool_use_id: null,
   tool_name: null,
   agent_id: null,
+  turn_id: null,
+  model: null,
   last_assistant_message: null,
 };
 
 const commandSchema = z.object({
   command: z.union([z.string(), z.array(z.string())]),
+});
+
+const questionsSchema = z.object({
+  questions: z.array(z.object({ question: z.string() })),
 });
 
 function oneLine(value: string): string {
@@ -63,20 +82,54 @@ export class CodexReportService implements AgentStatus {
   public read(event: string, body: unknown): AgentReport {
     const read = hookBodySchema.safeParse(body);
     const data = read.success ? read.data : EMPTY_BODY;
+    const told = CODEX_HOOK_EVENTS.get(event) ?? null;
+    const isSubagent = data.agent_id !== null;
+    const asksUser =
+      told === "tool-started" && data.tool_name === CODEX_QUESTION_TOOL;
     return {
-      event: CODEX_HOOK_EVENTS.get(event) ?? null,
+      event:
+        told !== null && isSubagent && TOLD_OF_THE_MAIN_AGENT.has(told)
+          ? null
+          : told,
       facts: {
         ...NO_HOOK_FACTS,
         conversationId: data.session_id,
-        conversationFile: data.transcript_path,
+        conversationFile: isSubagent ? null : this.fileOf(data),
         toolUseId: data.tool_use_id,
         toolName: data.tool_name,
         toolInputDigest: digestOf(data.tool_input),
         agentId: data.agent_id,
+        asksUser,
+        promptId: isSubagent ? null : data.turn_id,
+        switchedModel: isSubagent ? null : data.model,
         lastAssistantMessage: data.last_assistant_message,
       },
-      ask: event === CODEX_PERMISSION_REQUEST ? this.askOf(data) : null,
+      ask: asksUser
+        ? this.questionOf(data)
+        : event === CODEX_PERMISSION_REQUEST
+          ? this.askOf(data)
+          : null,
       stop: { lastMessage: data.last_assistant_message, waitsOnWork: false },
+    };
+  }
+
+  private fileOf({
+    session_id: conversationId,
+    transcript_path: file,
+  }: HookBody): string | null {
+    return conversationId !== null &&
+      file !== null &&
+      conversationFileNamed(basename(file), conversationId)
+      ? file
+      : null;
+  }
+
+  private questionOf({ tool_input: input }: HookBody): AgentAsk {
+    const read = questionsSchema.safeParse(input);
+    const questions = read.success ? read.data.questions : [];
+    return {
+      ask: "answer",
+      request: questions.map(({ question }) => oneLine(question)).join(" "),
     };
   }
 

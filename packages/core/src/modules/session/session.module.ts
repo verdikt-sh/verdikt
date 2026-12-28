@@ -82,6 +82,7 @@ import { EarlierConversationService } from "@repo/core/modules/session/services/
 import { SessionAgentService } from "@repo/core/modules/session/services/session-agent/session-agent.service";
 import { SessionCommandChannelService } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
 import { SessionConversationBringBackService } from "@repo/core/modules/session/services/session-conversation-bring-back/session-conversation-bring-back.service";
+import { SessionConversationMoveService } from "@repo/core/modules/session/services/session-conversation-move/session-conversation-move.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import {
@@ -120,6 +121,11 @@ import { SessionStatusReportService } from "@repo/core/modules/session/services/
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
 import { SessionTitleService } from "@repo/core/modules/session/services/session-title/session-title.service";
 import { SessionToolQuestionService } from "@repo/core/modules/session/services/session-tool-question/session-tool-question.service";
+import {
+  DEFAULT_UNHOOKED_REPORT_TIMINGS,
+  UNHOOKED_REPORT_TIMINGS,
+} from "@repo/core/modules/session/services/session-unhooked-report/session-unhooked-report.config";
+import { SessionUnhookedReportService } from "@repo/core/modules/session/services/session-unhooked-report/session-unhooked-report.service";
 import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
 import { SessionViewService } from "@repo/core/modules/session/services/session-view/session-view.service";
 import { SessionWorkflowRunService } from "@repo/core/modules/session/services/session-workflow-run/session-workflow-run.service";
@@ -140,6 +146,10 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     {
       provide: STATUS_REPORT_TIMINGS,
       useValue: DEFAULT_STATUS_REPORT_TIMINGS,
+    },
+    {
+      provide: UNHOOKED_REPORT_TIMINGS,
+      useValue: DEFAULT_UNHOOKED_REPORT_TIMINGS,
     },
     {
       provide: LAST_REPLY_TIMINGS,
@@ -243,6 +253,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionEventLogService,
     SessionStatusService,
     SessionConversationBringBackService,
+    SessionConversationMoveService,
     SessionConversationService,
     ConversationHistoryService,
     ConversationHoldService,
@@ -256,6 +267,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionToolQuestionService,
     SessionReplyFinishService,
     SessionLastReplyService,
+    SessionUnhookedReportService,
     SessionUsageService,
     SessionHookAnswersService,
     SessionHooksService,

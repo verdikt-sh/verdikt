@@ -10,7 +10,13 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
-type Hook = { event: string; key: string; command: string; hash: string };
+type Hook = {
+  event: string;
+  matcher: string | null;
+  key: string;
+  command: string;
+  hash: string;
+};
 
 const [stateFile, answerFile, ...args] = process.argv.slice(2);
 if (stateFile === undefined || answerFile === undefined) {
@@ -22,7 +28,7 @@ const answer = answerFile;
 const THINKS_FOR_MS = Number(process.env.FAKE_CODEX_THINKS_MS ?? "600");
 const FLAGS_FILE = "/<session-flags>/config.toml";
 const HOOK_OPTION =
-  /^hooks\.([A-Za-z]+)=\[\{hooks=\[\{type="command",command=("(?:[^"\\]|\\.)*"),timeout=\d+\}\]\}\]$/u;
+  /^hooks\.([A-Za-z]+)=\[\{(?:matcher="([\w|]+)",)?hooks=\[\{type="command",command=("(?:[^"\\]|\\.)*"),timeout=\d+\}\]\}\]$/u;
 const TRUST_OPTION = "hooks.state=";
 const OPTIONS_WITH_A_VALUE = new Set(["-c", "-m", "-s", "-a", "-C", "-o"]);
 
@@ -71,11 +77,12 @@ function hooksGiven(): Hook[] {
     const read = HOOK_OPTION.exec(option);
     if (read === null) return [];
     const event = read[1] ?? "";
-    const command = String(JSON.parse(read[2] ?? '""'));
+    const command = String(JSON.parse(read[3] ?? '""'));
     const name = event.replaceAll(/(?<=[a-z])(?=[A-Z])/gu, "_").toLowerCase();
     return [
       {
         event,
+        matcher: read[2] ?? null,
         command,
         key: `${FLAGS_FILE}:${name}:0:0`,
         hash: `sha256:${createHash("sha256").update(command).digest("hex")}`,

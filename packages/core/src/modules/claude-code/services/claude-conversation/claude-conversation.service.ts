@@ -21,6 +21,8 @@ const CONVERSATION_EXTENSION = ".jsonl";
 export class ClaudeConversationService implements AgentConversation {
   public readonly namedBy = "verdikt";
 
+  public readonly unhookedIn = null;
+
   public constructor(
     private readonly shellEnvironment: ShellEnvironmentService,
   ) {}

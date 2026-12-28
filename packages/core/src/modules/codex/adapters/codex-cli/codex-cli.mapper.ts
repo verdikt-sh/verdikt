@@ -71,9 +71,9 @@ export function instructionsIn(line: string): CodexInstructions | null {
 }
 
 export function hookArgumentsOf(hooks: readonly CodexHook[]): string[] {
-  return hooks.flatMap(({ event, command, timeoutSeconds }) => [
+  return hooks.flatMap(({ event, matcher, command, timeoutSeconds }) => [
     "-c",
-    `hooks.${event}=[{hooks=[{type="command",command=${JSON.stringify(command)},timeout=${String(timeoutSeconds)}}]}]`,
+    `hooks.${event}=[{${matcher === null ? "" : `matcher=${JSON.stringify(matcher)},`}hooks=[{type="command",command=${JSON.stringify(command)},timeout=${String(timeoutSeconds)}}]}]`,
   ]);
 }
 

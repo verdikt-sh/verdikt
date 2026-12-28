@@ -10,8 +10,8 @@ import type {
   AgentConversation,
   AgentEvent,
   AgentReport,
-  HookFacts,
   AgentSessions,
+  HookFacts,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -28,7 +28,6 @@ import {
   type StepPrompt,
 } from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
 import type { CommandActor } from "@repo/core/modules/session/domain/session/command-actor.types";
-import { SessionConversationLeftEvent } from "@repo/core/modules/session/domain/session/session-conversation-left.event";
 import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
 import {
   HOOK_TOKEN_VARIABLE,
@@ -40,6 +39,7 @@ import {
   hookEventsOf,
   inputNeededBy,
 } from "@repo/core/modules/session/mappers/session-hook-events.mapper";
+import { SessionConversationMoveService } from "@repo/core/modules/session/services/session-conversation-move/session-conversation-move.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import { SessionFrictionService } from "@repo/core/modules/session/services/session-friction/session-friction.service";
@@ -48,6 +48,7 @@ import { SessionLastReplyService } from "@repo/core/modules/session/services/ses
 import { SessionReplyFinishService } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
+import { SessionUnhookedReportService } from "@repo/core/modules/session/services/session-unhooked-report/session-unhooked-report.service";
 import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
 import { SessionWorkflowRunService } from "@repo/core/modules/session/services/session-workflow-run/session-workflow-run.service";
 import {
@@ -110,6 +111,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly events: EventBus,
     private readonly log: SessionEventLogService,
     private readonly conversations: SessionConversationService,
+    private readonly moves: SessionConversationMoveService,
     private readonly clock: ClockService,
     private readonly reports: SessionStatusReportService,
     private readonly finishes: SessionReplyFinishService,
@@ -118,6 +120,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly frictions: SessionFrictionService,
     private readonly answers: SessionHookAnswersService,
     private readonly usage: SessionUsageService,
+    private readonly unhooked: SessionUnhookedReportService,
     private readonly workflowRuns: SessionWorkflowRunService,
     logging: LoggingService,
   ) {
@@ -207,6 +210,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     this.finishes.forget(sessionId);
     this.lastReplies.close(sessionId);
     this.usage.forget(sessionId);
+    this.unhooked.close(sessionId);
   }
 
   public openSessions(): string[] {
@@ -310,6 +314,10 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     at,
   }: ReceivedReport & { start: StartHooks }): Promise<void> {
     const { facts, ask } = read;
+    if (this.endsAnotherConversation(start, read)) {
+      await this.recordStale({ queued, report, facts, at });
+      return;
+    }
     const conversation = start.agent?.conversation ?? null;
     const before = await this.status.current(queued);
     const status = await this.status.report(queued, {
@@ -331,9 +339,9 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       facts.conversationId !== start.reportedConversationId
     ) {
       start.reportedConversationId = facts.conversationId;
-      await this.follow({
-        queued,
-        start,
+      start.conversationId = facts.conversationId;
+      await this.moves.movedTo(queued, {
+        taskId: start.taskId,
         conversationId: facts.conversationId,
       });
     }
@@ -359,6 +367,12 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         taskId: start.taskId,
         conversation,
       });
+      this.unhooked.heard(queued.sessionId, {
+        event: read.event,
+        facts,
+        source: start,
+        conversation,
+      });
     }
     if (
       read.event === "tool-ended" &&
@@ -381,6 +395,18 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         stop: read.stop,
       });
     }
+  }
+
+  private endsAnotherConversation(
+    { reportedConversationId: reported }: StartHooks,
+    { event, facts }: ReadReport,
+  ): boolean {
+    return (
+      event === "session-ended" &&
+      reported !== null &&
+      facts.conversationId !== null &&
+      facts.conversationId !== reported
+    );
   }
 
   private replied(
@@ -410,7 +436,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     read: { event, facts },
     at,
   }: Omit<ReceivedReport, "report"> & { start: StartHooks }): void {
-    if (event === "model-switched" && facts.switchedModel !== null) {
+    if (facts.switchedModel !== null) {
       start.model = facts.switchedModel;
     }
     const heard = {
@@ -460,41 +486,5 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       bytes: report.bytes,
       at,
     });
-  }
-
-  private async follow({
-    queued,
-    start,
-    conversationId,
-  }: {
-    queued: QueuedSession;
-    start: StartHooks;
-    conversationId: string;
-  }): Promise<void> {
-    try {
-      const left: SessionConversationLeftEvent[] = [];
-      await this.writer.write(queued, (session, at) => {
-        const { conversationId: earlier, conversationFile } = session;
-        const moved = session.converse(conversationId, at);
-        if (moved && conversationFile !== null) {
-          left.push(
-            new SessionConversationLeftEvent(
-              start.taskId,
-              queued.sessionId,
-              earlier,
-              conversationFile,
-            ),
-          );
-        }
-        return moved;
-      });
-      start.conversationId = conversationId;
-      this.events.publishAll(left);
-    } catch (error) {
-      this.logger.warn("the conversation a session moved to was not kept", {
-        sessionId: queued.sessionId,
-        err: error,
-      });
-    }
   }
 }

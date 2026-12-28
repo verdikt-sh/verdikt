@@ -106,6 +106,12 @@ export interface ConversationMessage {
   text: string;
 }
 
+export interface UnhookedReport {
+  event: "reply-failed" | "tool-failed";
+  promptId: string | null;
+  toolUseId: string | null;
+}
+
 export interface MessageUsage {
   messageId: string;
   tokens: number;

@@ -10,6 +10,12 @@ status: accepted
 
 **A hook runs the command of the session.** Its text is `"$VERDIKT_COMMAND" hook <event>`, the same for every session, so its hash is too; the address and the token stay in the environment. The command posts what it read, says nothing and always ends with 0, within the two seconds Codex gives it.
 
+**The questions Codex asks are heard, and no other call of a tool.** Its hook before a tool runs a program at each call, so it is given with a matcher that keeps `request_user_input` alone. Codex sends no hook when nobody could answer the question.
+
+**What no hook tells is read in the conversation file.** A reply the model refused ends without a hook: the session would work for ever. Codex writes the end of the turn with its error in its file, under the id its prompt hook gave, so the host reads what was added to the file twice a second while a reply goes on, and only for an agent whose port says it leaves something out (`unhookedIn`). The same reading takes back a question Codex refused to ask. The hooks after each request of Codex 0.180 fire at each try, so they do not tell a reply that failed.
+
+**A subagent and a conversation left behind do not speak for the session.** The hooks of a subagent carry its own id: its prompt, its stop and its file are not those of the session. Codex tells the end of every conversation of a session at its exit, so the end of one left with `/new` or `/clear` is written in the event log and changes nothing.
+
 **A question to Codex is asked in a home of Verdikt.** The models and the hashes are read with `CODEX_HOME` on an empty folder beside the database, so reading them neither starts the MCP servers of the user nor leaves a file among theirs. The instructions the user wrote in their settings are the one thing read in their own home: `developer_instructions` replaces, so Verdikt's instruction is added after theirs, or left out when theirs could not be read. `app-server` leaves there the files Codex makes in every session, so this question is asked only as a session starts, never ahead.
 
 **A start never waits more than three seconds for each of these answers**, the models included. Without the hashes the session starts without hooks, and says **No status**: the last status would be a guess. It is then counted as maybe at work, when the app quits and when a flow would change the code of its task.
@@ -26,6 +32,5 @@ status: accepted
 
 ## Consequences
 
-- `PreToolUse` is not subscribed to: each hook is a process, and the status needs only the tools that ended.
 - A change of the shape of `hooks/list` in a new Codex shows as No status, never as a session that does not start.
 - Two earlier rules are amended: a session outside a flow no longer always runs Claude Code ([ADR-0227](0227-a-step-names-its-agent-and-codex-runs-unattended.md)), and a prompt that starts no flow needs the agent it names, not the default one ([ADR-0326](0326-a-coding-agent-is-a-module-behind-one-port.md)).

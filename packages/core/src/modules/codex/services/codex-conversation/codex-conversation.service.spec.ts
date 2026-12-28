@@ -22,6 +22,17 @@ function typedLine(
   });
 }
 
+function eventLine(payload: object): string {
+  return JSON.stringify({ type: "event_msg", payload });
+}
+
+function outputLine(output: string): string {
+  return JSON.stringify({
+    type: "response_item",
+    payload: { type: "function_call_output", call_id: "call-1", output },
+  });
+}
+
 describe("CodexConversationService", () => {
   const { conversation, shell } = codexBed();
 
@@ -69,5 +80,63 @@ describe("CodexConversationService", () => {
   ])("reads nothing in %s", (_name, text) => {
     expect(conversation.saidIn(text)).toBeNull();
     expect(conversation.turnIn(text)).toBeNull();
+  });
+
+  it("counts the tokens of an answer without what Codex read again", () => {
+    expect(
+      conversation.usageIn(
+        JSON.stringify({
+          timestamp: "2026-12-28T10:00:01.000Z",
+          type: "token_usage_record",
+          payload: {
+            thread_id: CONVERSATION,
+            response_id: "resp_1",
+            usage: {
+              input_tokens: 1000,
+              cached_input_tokens: 700,
+              cache_write_input_tokens: 100,
+              output_tokens: 50,
+              reasoning_output_tokens: 20,
+              total_tokens: 1050,
+            },
+          },
+        }),
+      ),
+    ).toEqual({ messageId: "resp_1", tokens: 250 });
+    expect(conversation.usageIn(line("user", ["token_usage_record"]))).toBe(
+      null,
+    );
+  });
+
+  it("tells a reply that failed, not one that ended", () => {
+    const end = {
+      type: "task_complete",
+      turn_id: "turn-1",
+      last_agent_message: null,
+    };
+
+    expect(
+      conversation.unhookedIn(
+        eventLine({
+          ...end,
+          error: { message: "no", codex_error_info: "other" },
+        }),
+      ),
+    ).toEqual({ event: "reply-failed", promptId: "turn-1", toolUseId: null });
+    expect(conversation.unhookedIn(eventLine(end))).toBeNull();
+    expect(conversation.unhookedIn(eventLine({ ...end, error: null }))).toBe(
+      null,
+    );
+  });
+
+  it("tells a question that nobody could answer", () => {
+    expect(
+      conversation.unhookedIn(
+        outputLine(
+          "request_user_input was cancelled before receiving a response",
+        ),
+      ),
+    ).toEqual({ event: "tool-failed", promptId: null, toolUseId: "call-1" });
+    expect(conversation.unhookedIn(outputLine("Which color?"))).toBeNull();
   });
 });

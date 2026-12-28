@@ -40,6 +40,7 @@ const EVENTS = [
   "SessionStart",
   "UserPromptSubmit",
   "PermissionRequest",
+  "PreToolUse",
   "PostToolUse",
   "SubagentStop",
   "Stop",
@@ -156,7 +157,7 @@ describe("CodexService", () => {
     expect(args.filter((arg) => /^hooks\.[A-Z]/u.test(arg))).toEqual(
       EVENTS.map(
         (event) =>
-          `hooks.${event}=[{hooks=[{type="command",command="\\"$VERDIKT_COMMAND\\" hook ${event}",timeout=2}]}]`,
+          `hooks.${event}=[{${event === "PreToolUse" ? 'matcher="request_user_input",' : ""}hooks=[{type="command",command="\\"$VERDIKT_COMMAND\\" hook ${event}",timeout=2}]}]`,
       ),
     );
     expect(args.find((arg) => arg.startsWith("hooks.state="))).toContain(
