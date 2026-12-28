@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0326 — A coding agent is a module behind one port, read by its capabilities
+# 0335 — A coding agent is a module behind one port, read by its capabilities
 
 Claude Code was wired into the session, the problem report, the host and the screens, and Codex could only play a step of a flow through branches of its own in the session. A third agent, or Codex for the sessions of a person, would have added a branch in each of these places.
 

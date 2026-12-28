@@ -4,9 +4,9 @@ status: accepted
 
 # 0331 — Who starts a job names its agent, and Claude stays the default
 
-[ADR-0326](0326-a-coding-agent-is-a-module-behind-one-port.md) put the agents behind one port and [ADR-0327](0327-codex-holds-a-session-with-hooks-approved-for-that-start.md) lets a person start a session with any of them, but some jobs still went to Claude with no way to say otherwise: the steps of an automation, the conflicts of a merge step, and writing a flow or a tool. Someone who has only Codex could not use them.
+[ADR-0335](0335-a-coding-agent-is-a-module-behind-one-port.md) put the agents behind one port and [ADR-0327](0327-codex-holds-a-session-with-hooks-approved-for-that-start.md) lets a person start a session with any of them, but some jobs still went to Claude with no way to say otherwise: the steps of an automation, the conflicts of a merge step, and writing a flow or a tool. Someone who has only Codex could not use them.
 
-**Nothing changes for who names nobody.** A step without `agent:`, a merge step without `resolve: agent`, and an automation saved before this decision run with Claude, with the settings they had. This keeps the rule of ADR-0326 and ADR-0327, "a flow keeps its agent", for every start a person makes from New task.
+**Nothing changes for who names nobody.** A step without `agent:`, a merge step without `resolve: agent`, and an automation saved before this decision run with Claude, with the settings they had. This keeps the rule of ADR-0335 and ADR-0327, "a flow keeps its agent", for every start a person makes from New task.
 
 **An automation may keep the agent that plays the steps naming none.** It holds the agent with its model, its effort, its permission mode and its fast mode, chosen with the menus of New task. The flow is read again at each start, then that agent is given to every skill step without `agent:` and to a merge step without one. A step that names its agent keeps it. The `model:` of a step without `agent:` is the name of a Claude model, so it gives way to the automation's. The snapshot of the run keeps the agent, so that running it again gives the same steps the same agent.
 

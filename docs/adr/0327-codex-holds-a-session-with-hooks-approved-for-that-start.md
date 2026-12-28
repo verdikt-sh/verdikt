@@ -4,7 +4,7 @@ status: accepted
 
 # 0327 — Codex holds a session, with hooks approved for that start alone
 
-[ADR-0326](0326-a-coding-agent-is-a-module-behind-one-port.md) put the agents behind one port, but Codex could only play a step of a flow. A person can now start a session with it, which needs what Claude Code already gives: a status, a conversation to go back to, and the instruction of Verdikt.
+[ADR-0335](0335-a-coding-agent-is-a-module-behind-one-port.md) put the agents behind one port, but Codex could only play a step of a flow. A person can now start a session with it, which needs what Claude Code already gives: a status, a conversation to go back to, and the instruction of Verdikt.
 
 **The hooks of a session are given on its command line, with the trust Codex asks for.** Codex runs a hook only once its user approved it, by a hash kept in their settings. Verdikt never writes there and never passes `--dangerously-bypass-hook-trust`, which would also run the hooks of the project unseen. It asks `codex app-server` for the hash of its own hooks (`hooks/list`), and hands the hooks and their hashes over with `-c`: they hold for that start, and beside the approvals of the user. The answer is kept until the file of the program changes, and read ahead when the models are.
 
@@ -35,4 +35,4 @@ status: accepted
 ## Consequences
 
 - A change of the shape of `hooks/list` in a new Codex shows as No status, never as a session that does not start.
-- Two earlier rules are amended: a session outside a flow no longer always runs Claude Code ([ADR-0227](0227-a-step-names-its-agent-and-codex-runs-unattended.md)), and a prompt that starts no flow needs the agent it names, not the default one ([ADR-0326](0326-a-coding-agent-is-a-module-behind-one-port.md)).
+- Two earlier rules are amended: a session outside a flow no longer always runs Claude Code ([ADR-0227](0227-a-step-names-its-agent-and-codex-runs-unattended.md)), and a prompt that starts no flow needs the agent it names, not the default one ([ADR-0335](0335-a-coding-agent-is-a-module-behind-one-port.md)).

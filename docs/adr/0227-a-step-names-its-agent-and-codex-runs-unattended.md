@@ -16,4 +16,4 @@ A skill step of a flow may run with another agent than Claude, named with `agent
 
 **The skill's file is named in the prompt, found when the step starts.** Codex does not know Claude's skills, so the prompt tells it to read the step's `SKILL.md` first, then gives the step's prompt as is. The file is looked for when the session starts, not when it is made, since a task's first session is made before its worktree exists: the organisation plugin's skills for a namespaced name, then the personal skills, then the project's skills in the worktree the step runs in, the task's or its lane's. A step whose skill has no file there does not start.
 
-MCP servers, resuming a conversation and hooks, set aside here at first, came with ADR-0329, and agents beyond Claude and Codex with [ADR-0326](0326-a-coding-agent-is-a-module-behind-one-port.md).
+MCP servers, resuming a conversation and hooks, set aside here at first, came with ADR-0329, and agents beyond Claude and Codex with [ADR-0335](0335-a-coding-agent-is-a-module-behind-one-port.md).

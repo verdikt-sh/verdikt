@@ -259,7 +259,7 @@ The script of a script step, or the refresh script of a declared step output, as
 _Avoid_: script snapshot, pinned script, cached script
 
 **Requires**:
-The commands a flow needs on the user's machine before it may start (ADR-0205); the agents its steps run are asked apart, as [Missing agents](../agent-provider/GLOSSARY.md) (ADR-0326).
+The commands a flow needs on the user's machine before it may start (ADR-0205); the agents its steps run are asked apart, as [Missing agents](../agent-provider/GLOSSARY.md) (ADR-0335).
 _Avoid_: dependencies, prerequisites, needs
 
 **Start question**:
