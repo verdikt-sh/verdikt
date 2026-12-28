@@ -56,6 +56,22 @@ export async function lookForMissingAgents(
   );
 }
 
+export async function readSignInsAgain(
+  queryClient: QueryClient,
+): Promise<void> {
+  const agents = queryClient.getQueryData(agentsQuery().queryKey)?.agents ?? [];
+  const signedOut = agents
+    .map(({ id }) => agentSignInQuery(id).queryKey)
+    .filter(
+      (queryKey) => queryClient.getQueryData(queryKey)?.state === "signed-out",
+    );
+  await Promise.all(
+    signedOut.map((queryKey) =>
+      queryClient.refetchQueries({ queryKey, type: "active" }),
+    ),
+  );
+}
+
 export function lookForAgents(queryClient: QueryClient): Promise<void> {
   return queryClient.refetchQueries({
     queryKey: orpc.agentProvider.find.key(),

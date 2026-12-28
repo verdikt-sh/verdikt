@@ -134,7 +134,7 @@ The default agent is the one of your device: Claude Code when it is installed, o
 
 The same flow can then play with another agent on another device. Name the agent when the step needs that one: a named agent that is not installed is asked for before the start, and never replaced.
 
-A `model:` belongs to one agent. When a flow asks for `opus` and Codex plays its steps, they run with your default model for Codex, and New task and the flow's page say so before you launch. An `effort:` the model does not have becomes the nearest one it has.
+A `model:` belongs to one agent. When a flow asks for `opus` and Codex plays its steps, they run with your default model for Codex, and New task says so before you launch. The flow's page shows the model that will run. An `effort:` the model does not have becomes the nearest one it has.
 
 `agent:` takes `claude`, `codex` or `grok`. A step that names another agent is checked when the flow is read: it stays listed with its problem, and cannot start, when
 
