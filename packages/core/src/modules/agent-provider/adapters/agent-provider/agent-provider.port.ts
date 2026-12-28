@@ -144,6 +144,7 @@ export interface AgentSessions {
   readonly conversation: AgentConversation | null;
   readonly resumes: boolean;
   readonly locksFolder: boolean;
+  readonly runsCommand: boolean;
   readonly listsSkills: boolean;
 }
 

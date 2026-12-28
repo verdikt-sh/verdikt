@@ -56,6 +56,7 @@ export class ClaudeAgentService {
         conversation: this.conversation,
         resumes: true,
         locksFolder: true,
+        runsCommand: true,
         listsSkills: true,
       },
       unattended: null,

@@ -1,3 +1,5 @@
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
+import { AgentWithoutCommandException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import { FLOW_FORMAT } from "@repo/core/modules/flow/flow.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -21,6 +23,11 @@ const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 const SECOND_TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000002";
 const BASE_COMMIT = "abc1234def5678abc1234def5678abc1234def56";
 const BUILD = "steps:\n  - run: ./scripts/build.sh\n";
+
+interface ChangeOptions {
+  id?: string;
+  agent?: string | null;
+}
 
 describe("ChangeFlowCommand", () => {
   let bed: FlowBed;
@@ -52,16 +59,44 @@ describe("ChangeFlowCommand", () => {
     await bed.module.close();
   });
 
-  function change(flowId: string, id = TASK_ID) {
+  function change(
+    flowId: string,
+    { id = TASK_ID, agent = null }: ChangeOptions = {},
+  ) {
     return bed.commands.execute(
       new ChangeFlowCommand({
         id,
         flowId,
         request: "Run the tests\nbefore the build",
-        session: firstSessionOf(id),
+        session: { ...firstSessionOf(id), agent },
       }),
     );
   }
+
+  it("is written by the agent it names, when a session of that agent runs the command", async () => {
+    const task = await change(`project:${FLOW_BED_ROOT}:build`, {
+      agent: "grok",
+    });
+
+    expect(task.sessions).toMatchObject([{ agent: "grok" }]);
+  });
+
+  it("starts nothing with an agent whose session cannot run the command", async () => {
+    const agents = bed.module.get(AgentProviderService);
+    const grok = agents.get("grok");
+    vi.spyOn(agents, "get").mockReturnValue({
+      ...grok,
+      sessions:
+        grok.sessions === null
+          ? null
+          : { ...grok.sessions, runsCommand: false },
+    });
+
+    await expect(
+      change(`project:${FLOW_BED_ROOT}:build`, { agent: "grok" }),
+    ).rejects.toBeInstanceOf(AgentWithoutCommandException);
+    await expect(flowConversationsOf(bed)).resolves.toEqual([]);
+  });
 
   it("starts a task on the repo's own checkout and branch, whose session is given the flow, its scripts and the request", async () => {
     const task = await change(`project:${FLOW_BED_ROOT}:build`);
@@ -140,7 +175,7 @@ describe("ChangeFlowCommand", () => {
   it("keeps every conversation of a flow, the newest first", async () => {
     const flowId = `project:${FLOW_BED_ROOT}:build`;
     await change(flowId);
-    await change(flowId, SECOND_TASK_ID);
+    await change(flowId, { id: SECOND_TASK_ID });
 
     expect((await flowConversationsOf(bed)).map(({ task }) => task.id)).toEqual(
       [SECOND_TASK_ID, TASK_ID],
@@ -170,7 +205,7 @@ describe("ChangeFlowCommand", () => {
     const flowId = `project:${FLOW_BED_ROOT}:build`;
     await change(flowId);
 
-    const second = await change(flowId, SECOND_TASK_ID);
+    const second = await change(flowId, { id: SECOND_TASK_ID });
 
     expect(second.worktree).toMatchObject({
       status: "ready",
@@ -200,7 +235,9 @@ describe("ChangeFlowCommand", () => {
     await change(flowId);
     vi.spyOn(bed.worktreeRows, "save").mockRejectedValue(new Error("full"));
 
-    await expect(change(flowId, SECOND_TASK_ID)).rejects.toThrow("full");
+    await expect(change(flowId, { id: SECOND_TASK_ID })).rejects.toThrow(
+      "full",
+    );
 
     expect((await flowConversationsOf(bed)).map(({ task }) => task.id)).toEqual(
       [TASK_ID],

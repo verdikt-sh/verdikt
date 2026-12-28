@@ -2,17 +2,16 @@ import type { FlowDetail } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { useTaskAgentName } from "~/api/agent.queries";
 import { AskAgentButton } from "~/components/ask-agent-button";
 import { Stage } from "~/components/ui/stage";
 import { Textarea } from "~/components/ui/textarea";
 import { useStartFlowConversation } from "~/features/flows/hooks/use-start-flow-conversation";
 import { useClose } from "~/hooks/use-close";
 import { useConfirm } from "~/hooks/use-confirm";
+import { MESSAGES } from "~/lib/messages";
 
 export function AskChange({ flow }: { flow: FlowDetail }) {
-  const { ready, blocked, start } = useStartFlowConversation(flow.id);
-  const agentName = useTaskAgentName();
+  const { ready, writing, start } = useStartFlowConversation(flow.id);
   const navigate = useNavigate();
   const [request, setRequest] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
@@ -32,6 +31,15 @@ export function AskChange({ flow }: { flow: FlowDetail }) {
   useEffect(() => {
     field.current?.focus();
   }, []);
+  if (writing.none) {
+    return (
+      <Stage>
+        <p className="px-6 text-center text-note-muted">
+          {MESSAGES["AGENTS.NONE_WRITES"].text}
+        </p>
+      </Stage>
+    );
+  }
   return (
     <Stage>
       <form
@@ -60,11 +68,7 @@ export function AskChange({ flow }: { flow: FlowDetail }) {
               ? "Edits the files in ~/.verdikt/."
               : "Edits the files in your checkout. Nothing is pushed."}
           </p>
-          <AskAgentButton
-            agentName={agentName}
-            ready={asking}
-            blocked={blocked}
-          />
+          <AskAgentButton writing={writing} ready={asking} />
         </div>
       </form>
     </Stage>

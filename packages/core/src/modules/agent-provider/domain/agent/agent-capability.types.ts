@@ -5,6 +5,7 @@ export type AgentCapability =
   | "status"
   | "resume"
   | "locks-folder"
+  | "command"
   | "skills"
   | "accounts"
   | "sign-in"

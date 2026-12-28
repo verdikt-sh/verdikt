@@ -53,6 +53,7 @@ export class GrokService {
         conversation: this.conversation,
         resumes: true,
         locksFolder: false,
+        runsCommand: true,
         listsSkills: false,
       },
       unattended: {

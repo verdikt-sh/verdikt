@@ -1,26 +1,35 @@
+import { AgentPicker } from "~/components/agent-menus/agent-picker";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
+import type { WritingAgent } from "~/hooks/use-writing-agent";
 
 type AskAgentButtonProps = {
-  agentName: string;
+  writing: WritingAgent;
   ready: boolean;
-  blocked: string | null;
 };
 
 export function AskAgentButton({
-  agentName,
+  writing: { agent, offered, pick },
   ready,
-  blocked,
 }: AskAgentButtonProps) {
+  if (agent === null) {
+    return null;
+  }
   return (
-    <Button
-      type="submit"
-      size="sm"
-      disabled={!ready}
-      title={blocked ?? undefined}
-    >
-      Ask {agentName}
-      <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
-    </Button>
+    <div className="flex items-center gap-1">
+      {offered.length > 0 && (
+        <AgentPicker
+          agent={agent}
+          chosen={agent.id}
+          offered={offered}
+          placeholder={agent.label}
+          onPick={pick}
+        />
+      )}
+      <Button type="submit" size="sm" disabled={!ready}>
+        Ask {agent.shortLabel}
+        <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
+      </Button>
+    </div>
   );
 }

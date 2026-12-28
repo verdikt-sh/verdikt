@@ -8,6 +8,7 @@ import {
 import type { AgentCapability } from "@repo/core/modules/agent-provider/domain/agent/agent-capability.types";
 import {
   AgentNotSetUpException,
+  AgentWithoutCommandException,
   AgentWithoutSessionsException,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 
@@ -54,6 +55,7 @@ const CAPABILITIES: readonly AgentCapability[] = [
   "status",
   "resume",
   "locks-folder",
+  "command",
   "skills",
   "accounts",
   "sign-in",
@@ -97,6 +99,16 @@ export class AgentProviderService {
     }
   }
 
+  public requireCommand(id: string): void {
+    this.requireSessions(id);
+    if (this.get(id).sessions?.runsCommand !== true) {
+      throw new AgentWithoutCommandException(
+        "a session of this agent cannot run the command",
+        { metadata: { agent: id } },
+      );
+    }
+  }
+
   public async missing(ids: readonly string[]): Promise<MissingAgent[]> {
     const looked = await Promise.all(
       [...new Set(ids)].map(async (id) => {
@@ -130,6 +142,7 @@ export class AgentProviderService {
       status: sessions !== null && sessions.status !== null,
       resume: sessions?.resumes ?? false,
       "locks-folder": sessions?.locksFolder ?? false,
+      command: sessions?.runsCommand ?? false,
       skills: sessions?.listsSkills ?? false,
       accounts: description.accounts,
       "sign-in": signIn !== null,

@@ -4,7 +4,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { SquareArrowOutUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { useTaskAgentName } from "~/api/agent.queries";
 import { useCreateToolFile } from "~/api/tool.mutations";
 import { useToolGroups } from "~/api/tool.queries";
 import { AskAgentButton } from "~/components/ask-agent-button";
@@ -39,10 +38,12 @@ function WriteItYourself({
   repoId,
   name,
   lock: { inFlight, begin, end },
+  alone,
 }: {
   repoId: string | null;
   name: string | null;
   lock: ReturnType<typeof useInFlight>;
+  alone: boolean;
 }) {
   const navigate = useNavigate();
   const editor = useDefaultEditorName();
@@ -80,7 +81,9 @@ function WriteItYourself({
   };
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-note-muted">Or write it yourself:</span>
+      <span className="text-note-muted">
+        {alone ? "Write it yourself:" : "Or write it yourself:"}
+      </span>
       <Button
         variant="outline"
         size="sm"
@@ -110,7 +113,7 @@ export function NewToolForm({
   const navigate = useNavigate();
   const { groups } = useToolGroups();
   const conversation = useStartToolConversation();
-  const agentName = useTaskAgentName();
+  const { writing } = conversation;
   const repoId = repo?.id ?? null;
   const here =
     groups === null
@@ -151,39 +154,46 @@ export function NewToolForm({
           }}
         />
       </div>
-      <Card edge="border" size="sm">
-        <form
-          aria-label="Describe this tool"
-          className="flex flex-col gap-3 px-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            askAgent();
-          }}
-        >
-          <CardTitle>Describe this tool</CardTitle>
-          <Textarea
-            aria-label="What the tool should do"
-            text="body"
-            placeholder="e.g. add a client to our project through our API. The key is MY_API_KEY, in .env. It writes data, so ask me before each run."
-            value={request}
-            onChange={(event) => {
-              onDraft({ request: event.target.value });
+      {!writing.none && (
+        <Card edge="border" size="sm">
+          <form
+            aria-label="Describe this tool"
+            className="flex flex-col gap-3 px-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              askAgent();
             }}
-          />
-          <p className="text-note-muted">
-            {whereWritten(agentName, { level, repo })}
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <AskAgentButton
-              agentName={agentName}
-              ready={ready}
-              blocked={conversation.blocked}
+          >
+            <CardTitle>Describe this tool</CardTitle>
+            <Textarea
+              aria-label="What the tool should do"
+              text="body"
+              placeholder="e.g. add a client to our project through our API. The key is MY_API_KEY, in .env. It writes data, so ask me before each run."
+              value={request}
+              onChange={(event) => {
+                onDraft({ request: event.target.value });
+              }}
             />
-            <ToldDialog />
-          </div>
-        </form>
-      </Card>
-      <WriteItYourself repoId={repoId} name={name} lock={conversation.lock} />
+            {writing.agent !== null && (
+              <p className="text-note-muted">
+                {whereWritten(writing.agent.shortLabel, { level, repo })}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <AskAgentButton writing={writing} ready={ready} />
+              {writing.agent !== null && (
+                <ToldDialog agentName={writing.agent.shortLabel} />
+              )}
+            </div>
+          </form>
+        </Card>
+      )}
+      <WriteItYourself
+        repoId={repoId}
+        name={name}
+        lock={conversation.lock}
+        alone={writing.none}
+      />
     </>
   );
 }

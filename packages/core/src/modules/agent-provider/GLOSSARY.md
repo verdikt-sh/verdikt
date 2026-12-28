@@ -19,7 +19,7 @@ What is known of an agent before anything runs: its id, its names, its icon, how
 _Avoid_: manifest, metadata
 
 **Capability**:
-Something an agent can do for Verdikt that another one may lack, such as holding a session, listing its models, offering accounts or having its cost counted.
+Something an agent can do for Verdikt that another one may lack, such as holding a session, running the `verdikt` command in it, listing its models, offering accounts or having its cost counted.
 _Avoid_: feature flag, support level
 
 **Step capability**:

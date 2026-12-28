@@ -65,6 +65,7 @@ vi.mock("~/lib/notify", async () => {
   return {
     notify: host.notify,
     notifyFailure: failureNoticeOn(host.notify),
+    notifySaveRefused: host.notify,
   };
 });
 

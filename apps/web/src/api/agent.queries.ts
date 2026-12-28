@@ -84,10 +84,6 @@ export function useAccountAgentName(): string {
   return useAgentNames()(ACCOUNT_AGENT);
 }
 
-export function useTaskAgentName(): string {
-  return useAgentNames()(TASK_AGENT);
-}
-
 export function useAgentLookups({
   checkOnMount = false,
 }: AgentLookupsOptions = {}): readonly LookedUpAgent[] {

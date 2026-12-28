@@ -48,6 +48,7 @@ vi.mock("~/lib/notify", async () => {
   const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
   return {
     notifyFailure: failureNoticeOn(host.notify),
+    notifySaveRefused: host.notify,
   };
 });
 

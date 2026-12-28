@@ -13,6 +13,7 @@ export const CLAUDE: Agent = {
     "status",
     "resume",
     "locks-folder",
+    "command",
     "skills",
     "accounts",
     "print",
