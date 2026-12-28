@@ -1,4 +1,5 @@
 import {
+  type AgentEvent,
   type AgentProviderPort,
   AgentProviderService,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
@@ -12,6 +13,32 @@ import {
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const EVENTS = [
+  "session-started",
+  "prompt-expanded",
+  "prompt-submitted",
+  "tool-started",
+  "permission-asked",
+  "answer-asked",
+  "tool-ended",
+  "tool-failed",
+  "notified",
+  "subagent-ended",
+  "model-switched",
+  "reply-ended",
+  "reply-failed",
+  "reply-interrupted",
+  "session-ended",
+] as const satisfies readonly AgentEvent[];
+
+function namesIn(agent: AgentProviderPort): [string, AgentEvent][] {
+  return EVENTS.flatMap((event) =>
+    (agent.sessions?.status?.namesOf(event) ?? []).map(
+      (said): [string, AgentEvent] => [said, event],
+    ),
+  );
+}
 
 describe.each(AGENT_NAMES.map((name) => ({ name })))(
   "AgentProviderPort contract ($name)",
@@ -52,6 +79,17 @@ describe.each(AGENT_NAMES.map((name) => ({ name })))(
       const reads = agent.sessions?.conversation != null;
 
       expect(reads || !capabilities.includes("usage")).toBe(true);
+    });
+
+    it("gives no event a name another agent gives to a different one", () => {
+      const own = new Map(namesIn(agent));
+      const clashes = bed.module
+        .get(AgentProviderService, { strict: false })
+        .all()
+        .flatMap(namesIn)
+        .filter(([said, event]) => (own.get(said) ?? event) !== event);
+
+      expect(clashes).toEqual([]);
     });
 
     it("answers whether it is installed without starting a session", async () => {
