@@ -18,7 +18,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { AGENTS } from "~/__tests__/agents";
 import {
@@ -222,6 +222,13 @@ function listWith(
     toolConversations: [],
   };
 }
+
+beforeAll(async () => {
+  await import("~/features/terminal/session-terminal.container");
+  const { TERMINAL_VIEW } =
+    await import("~/features/terminal/components/loaded-terminal-view");
+  await TERMINAL_VIEW.load();
+}, 60_000);
 
 beforeEach(() => {
   sessionStorage.clear();
