@@ -24,6 +24,7 @@ import {
 } from "@repo/core/modules/sync/services/sync-isolate/sync-isolate.service";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import { SyncRefusalService } from "@repo/core/modules/sync/services/sync-refusal/sync-refusal.service";
+import { SyncResendService } from "@repo/core/modules/sync/services/sync-resend/sync-resend.service";
 import {
   SyncRetryService,
   type Trouble,
@@ -63,12 +64,20 @@ export class SyncSendService {
     private readonly settles: SyncSettleService,
     private readonly retries: SyncRetryService,
     private readonly refusals: SyncRefusalService,
+    private readonly resends: SyncResendService,
     @Inject(SYNC_ORGANISATION_REPOSITORY)
     private readonly organisations: SyncOrganisationRepositoryPort,
     private readonly statuses: SyncStatusService,
   ) {}
 
   public async send(pass: SyncPass): Promise<void> {
+    await this.sendAll(pass);
+    if (pass.organisation.mustQueue) {
+      pass.cut();
+    }
+  }
+
+  private async sendAll(pass: SyncPass): Promise<void> {
     const { orgId, organisation } = pass;
     const trouble = this.retries.troubleOf(orgId);
     if (trouble !== null && !(await this.probe(pass, trouble))) {
@@ -83,6 +92,9 @@ export class SyncSendService {
     if (uploaded && (await this.drain(pass, SYNC_UPLOAD_PHASES))) {
       await this.unsent.prune(organisation.writer);
       this.retries.sendsPassed(orgId);
+      if (!(await this.unsent.triesSoon(organisation.writer))) {
+        await this.resends.sent(organisation);
+      }
     }
   }
 

@@ -24,6 +24,7 @@ const CONNECTION = {
 
 const UPLOADING = {
   state: "uploading",
+  again: false,
   tasks: { sent: 25, total: 65 },
   documents: { sent: 90, total: 236 },
   percent: 38,

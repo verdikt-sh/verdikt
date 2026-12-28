@@ -41,6 +41,7 @@ function wrapperOf({
       unsent: FAILED,
       unsentElsewhere: [],
       live: true,
+      restored: null,
       pulled: 0,
       next: 1,
     });

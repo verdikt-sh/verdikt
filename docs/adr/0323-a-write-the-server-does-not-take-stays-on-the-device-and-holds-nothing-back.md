@@ -4,6 +4,8 @@ status: accepted
 
 # 0323 — A write the server does not take stays on the device and holds nothing back
 
+A server restored from a backup is covered since [ADR-0324](0324-an-app-sends-its-work-again-to-a-server-that-went-back-in-time.md), and a pull that brings the parent of an unsent write sends that write at once.
+
 One row the server could not save stopped everything. The push that carried it failed whole, the outbox kept it first in line, and the pull and the poke socket, which ran only after the sends, never came: one member stopped receiving the others' work because of one of their own rows. A refused write was the other way round: dropped from its outbox with a line in a log, it stayed on this device for ever while the app said "Synced". A push of a few megabytes on a slow line was cut at 10 s, whatever its size, and began again from zero. This changes these sections, whose ADRs stay accepted for the rest:
 
 - [ADR-0097](0097-the-sync-engine-runs-only-on-triggers-and-numbers-only-on-an-answer.md), "The engine runs only on a trigger", which rules out a timer and a backoff, and "Each answer has one handling, mutation by mutation", which drops a refused write.
@@ -48,6 +50,6 @@ A write made again since the failure goes up like any other.
 
 A new kind of row is one line in `SYNCED_KINDS`, which gives its table, whether it carries content, whether other rows wait for it, whether its writes carry a date and what a refusal does with it, one `UnsentSubjectPort` in the registry of `sync.module.ts`, and its kind in the SDK with its wording in the page; the compiler refuses the core without the first two.
 
-Consequences: a failing server gets more requests than before, one push of one row every five minutes per device at worst, instead of silence until the next trigger. A device with nothing that failed runs no timer. A server restored from a backup is not covered: it answers numbers it has not seen as out of order, and that stays for its own decision.
+Consequences: a failing server gets more requests than before, one push of one row every five minutes per device at worst, instead of silence until the next trigger. A device with nothing that failed runs no timer.
 
 Rejected: skipping the number of a row that fails, which would break the once-only rule of ADR-0094; a table of the server for the writes it could not save, which would not help when it is the server that fails; dropping a write after some number of tries, since only the user can say it no longer matters; and showing each failure as it happens, since most pass by themselves within a minute.

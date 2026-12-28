@@ -51,17 +51,18 @@ export const REFUSED: Carrier = (batch, deliver) =>
     }),
   );
 
-export const REFUSED_AS_INVALID: Carrier = ({ mutations }) =>
-  Promise.resolve({
-    kind: "pushed",
-    lastMutationId: mutations.at(-1)?.id ?? 0,
-    reached: 0,
-    results: mutations.map(({ id }) => ({
-      id,
-      outcome: "refused",
-      code: "SYNC.INVALID_ARGUMENTS",
-    })),
-  });
+export const REFUSED_AS_INVALID: Carrier = async (batch, deliver) => {
+  const answer = await REFUSED(batch, deliver);
+  return answer.kind === "pushed"
+    ? {
+        ...answer,
+        results: answer.results.map((result) => ({
+          ...result,
+          code: "SYNC.INVALID_ARGUMENTS",
+        })),
+      }
+    : answer;
+};
 
 export const SERVER_ERROR: Carrier = () =>
   Promise.reject(new ServerCallFailedException("500", "error"));

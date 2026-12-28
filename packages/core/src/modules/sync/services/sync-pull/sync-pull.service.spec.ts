@@ -10,7 +10,7 @@ import type {
   PokeClosure,
   PokeListener,
   PullResult,
-  PullWindow,
+  PullWindowInput,
   PushBatch,
   SyncChange,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
@@ -89,8 +89,8 @@ describe("SyncPullService, run by the sync engine", () => {
   let server: ServerService;
   let organisations: SyncOrganisationRepositoryPort;
   let pushed: PushBatch[];
-  let windows: PullWindow[];
-  let pullAll: (window: PullWindow) => Promise<PullResult>;
+  let windows: PullWindowInput[];
+  let pullAll: (window: PullWindowInput) => Promise<PullResult>;
   let sockets: PokeListener[];
 
   beforeEach(async () => {
@@ -199,6 +199,7 @@ describe("SyncPullService, run by the sync engine", () => {
         more: false,
         directory: null,
         storage,
+        history: null,
       });
       sockets.at(-1)?.poke(next);
       await until(async () => (await cursor()) === next);
@@ -250,7 +251,7 @@ describe("SyncPullService, run by the sync engine", () => {
     await connectWithTask();
 
     expect(await title()).toBe("Fix the login");
-    expect(windows[0]).toEqual({ after: 0, limit: 500 });
+    expect(windows[0]).toMatchObject({ after: 0, limit: 500 });
   });
 
   it("pulls the echo of its documents and leaves them to the files on disk", async () => {
@@ -522,6 +523,7 @@ describe("SyncPullService, run by the sync engine", () => {
         more: true,
         directory: null,
         storage: null,
+        history: null,
       })
       .mockResolvedValueOnce(pageOf(before + 1, [back]))
       .mockResolvedValueOnce({
@@ -529,6 +531,7 @@ describe("SyncPullService, run by the sync engine", () => {
         more: true,
         directory: null,
         storage: null,
+        history: null,
       })
       .mockResolvedValueOnce({ ...pageOf(1, [back]), cursor: reached });
     const asked = pulls.mock.calls.length;
@@ -712,6 +715,7 @@ describe("SyncPullService, run by the sync engine", () => {
       more: false,
       directory: null,
       storage: null,
+      history: null,
     });
 
     await renamedElsewhere("Renamed elsewhere");
@@ -738,6 +742,7 @@ describe("SyncPullService, run by the sync engine", () => {
       more: false,
       directory: null,
       storage: null,
+      history: null,
     });
 
     await renamedElsewhere("Renamed elsewhere");
@@ -965,6 +970,7 @@ function pageOf(
     more: false,
     directory: null,
     storage: null,
+    history: null,
   };
 }
 
@@ -1053,5 +1059,6 @@ function pageOfOne(all: PullResult): PullResult {
     more: all.changes.length > 1,
     directory: all.directory,
     storage: all.storage,
+    history: null,
   };
 }

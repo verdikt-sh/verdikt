@@ -16,6 +16,21 @@ function attached(): SyncOrganisationAggregate {
   });
 }
 
+function live(): SyncOrganisationAggregate {
+  const organisation = attached();
+  organisation.restamped(ATTACHED_AT, { tasks: 1, documents: 0 });
+  organisation.uploadFinished(ATTACHED_AT);
+  organisation.pushed(9, ATTACHED_AT);
+  organisation.pulled(40, ATTACHED_AT);
+  return organisation;
+}
+
+function sentAgain(organisation: SyncOrganisationAggregate, at: Date): void {
+  organisation.queuedAgain(at);
+  organisation.sendsAgain(at, { tasks: 1, documents: 0 });
+  organisation.sentAgain(at);
+}
+
 describe("SyncOrganisationAggregate", () => {
   it("attaches to restamp first, with nothing sent or pulled yet", () => {
     const organisation = attached();
@@ -393,6 +408,9 @@ describe("SyncOrganisationAggregate", () => {
           upload: null,
           lastMutationId: 4,
           unanswered: null,
+          seen: null,
+          resend: null,
+          resends: { inARow: 0, startedAt: null, owedAt: null, endedAt: null },
           provenFrom: null,
           cursor: 0,
           lastSyncedAt: null,
@@ -430,5 +448,82 @@ describe("SyncOrganisationAggregate", () => {
     change(organisation);
 
     expect(organisation.updatedAt).toEqual(LATER);
+  });
+
+  describe("facing a server that went back in time", () => {
+    const EPOCH = { id: "epoch-2", seq: 3 };
+    const MINUTE_MS = 60_000;
+
+    function after(minutes: number): Date {
+      return new Date(LATER.getTime() + minutes * MINUTE_MS);
+    }
+
+    function rolledBack(
+      organisation: SyncOrganisationAggregate,
+      at: Date,
+    ): boolean {
+      return organisation.rolledBack({
+        epoch: EPOCH,
+        lastMutationId: 4,
+        reached: 20,
+        at,
+      });
+    }
+
+    it("queues everything, reads the server from its start, then sends", () => {
+      const organisation = live();
+
+      expect(rolledBack(organisation, LATER)).toBe(true);
+      expect(organisation).toMatchObject({
+        seen: EPOCH,
+        lastMutationId: 4,
+        cursor: 0,
+        mustQueue: true,
+      });
+      organisation.queuedAgain(LATER);
+      expect(organisation).toMatchObject({
+        mustQueue: false,
+        readsFirst: true,
+      });
+      organisation.sendsAgain(LATER, { tasks: 1, documents: 0 });
+      expect(organisation).toMatchObject({
+        readsFirst: false,
+        resend: { phase: "sending" },
+      });
+      expect(organisation.sentAgain(LATER)).toBe(true);
+      expect(organisation.resend).toBeNull();
+      expect(organisation.resends.endedAt).toEqual(LATER);
+      expect(organisation.sentAgain(LATER)).toBe(false);
+    });
+
+    it("owes the next resends, each after a wait twice as long", () => {
+      const organisation = live();
+      rolledBack(organisation, LATER);
+      sentAgain(organisation, LATER);
+
+      expect(rolledBack(organisation, after(1))).toBe(false);
+      expect(rolledBack(organisation, after(2))).toBe(false);
+      expect(organisation.owesResend).toBe(true);
+      expect(organisation.resends.owedAt).toEqual(after(10));
+      expect(organisation.startOwed(after(9))).toBe(false);
+      expect(organisation.startOwed(after(10))).toBe(true);
+      sentAgain(organisation, after(10));
+
+      rolledBack(organisation, after(11));
+      expect(organisation.resends.owedAt).toEqual(after(30));
+    });
+
+    it("answers at once again after two quiet days, or a clock set back", () => {
+      const quiet = live();
+      rolledBack(quiet, LATER);
+      sentAgain(quiet, LATER);
+      expect(rolledBack(quiet, after(48 * 60))).toBe(true);
+      expect(quiet.resends.inARow).toBe(1);
+
+      const setBack = live();
+      rolledBack(setBack, after(60));
+      sentAgain(setBack, after(60));
+      expect(rolledBack(setBack, LATER)).toBe(true);
+    });
   });
 });

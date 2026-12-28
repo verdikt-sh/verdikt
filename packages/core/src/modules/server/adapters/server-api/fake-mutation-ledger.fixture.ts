@@ -1,13 +1,17 @@
+import { randomUUID } from "node:crypto";
+
 import type { SyncTable } from "@repo/core/libs/sync/sync-table";
 import type {
   PokeListener,
   PokeWatch,
   PullResult,
-  PullWindow,
+  PullSeen,
+  PullWindowInput,
   PushAnswer,
   PushBatch,
   PushedMutation,
   SyncChange,
+  SyncHistory,
   SyncMutation,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { z } from "zod";
@@ -31,8 +35,14 @@ interface Client {
   refusals: Map<number, string>;
 }
 
+interface Epoch {
+  id: string;
+  startedSeq: number;
+}
+
 interface Organisation {
   reached: number;
+  epochs: Epoch[];
   journal: Map<string, SyncChange>;
   watchers: Set<PokeListener>;
 }
@@ -92,6 +102,9 @@ export class FakeMutationLedger {
   public readonly labelManagers = new Set<string>();
   private readonly clients = new Map<string, Client>();
   private readonly organisations = new Map<string | null, Organisation>();
+  private tellsHistory = true;
+
+  public constructor(private readonly hasBlob: FakeBlobCheck = () => true) {}
 
   public takeSequence(orgId: string): number {
     const organisation = this.organisationOf(orgId);
@@ -110,7 +123,36 @@ export class FakeMutationLedger {
     }
   }
 
-  public constructor(private readonly hasBlob: FakeBlobCheck = () => true) {}
+  public runsAnOlderServer(): void {
+    this.tellsHistory = false;
+  }
+
+  public restart(): void {
+    for (const { epochs, reached } of this.organisations.values()) {
+      epochs.push({ id: randomUUID(), startedSeq: reached });
+    }
+  }
+
+  public backUp(): () => void {
+    const clients = structuredClone(this.clients);
+    const kept = structuredClone(
+      [...this.organisations].map(
+        ([orgId, { reached, epochs, journal }]) =>
+          [orgId, { reached, epochs, journal }] as const,
+      ),
+    );
+    return () => {
+      this.clients.clear();
+      for (const [clientId, client] of structuredClone(clients)) {
+        this.clients.set(clientId, client);
+      }
+      this.organisations.clear();
+      for (const [orgId, state] of structuredClone(kept)) {
+        this.organisations.set(orgId, { ...state, watchers: new Set() });
+      }
+      this.restart();
+    };
+  }
 
   public push({ orgId, owner, batch }: FakeWrite): PushAnswer {
     const organisation = this.organisationOf(orgId);
@@ -137,13 +179,14 @@ export class FakeMutationLedger {
     };
   }
 
-  public pull(orgId: string | null, window: PullWindow): PullResult {
+  public pull(orgId: string | null, window: PullWindowInput): PullResult {
     const { reached, journal } = this.organisationOf(orgId);
     const changes = [...journal.values()]
       .filter(({ seq }) => seq > window.after)
       .toSorted((a, b) => a.seq - b.seq)
       .slice(0, window.limit);
     const last = changes.at(-1);
+    const history = this.historyOf(orgId, window.seen);
     return changes.length === window.limit && last !== undefined
       ? {
           changes,
@@ -152,6 +195,7 @@ export class FakeMutationLedger {
           more: true,
           directory: null,
           storage: null,
+          history,
         }
       : {
           changes,
@@ -160,6 +204,7 @@ export class FakeMutationLedger {
           more: false,
           directory: null,
           storage: null,
+          history,
         };
   }
 
@@ -189,6 +234,30 @@ export class FakeMutationLedger {
         closed = true;
         watched?.watchers.delete(listener);
       },
+    };
+  }
+
+  private historyOf(
+    orgId: string | null,
+    seen: PullSeen | undefined,
+  ): SyncHistory | null {
+    const { epochs, reached } = this.organisationOf(orgId);
+    const written =
+      epochs.findLast(({ startedSeq }) => startedSeq < reached) ??
+      epochs.at(-1);
+    if (!this.tellsHistory || seen === undefined || written === undefined) {
+      return null;
+    }
+    const { clientId, epoch } = seen;
+    const known = epochs.findIndex(({ id }) => id === epoch?.id);
+    const keptUpTo = epochs[known + 1]?.startedSeq ?? reached;
+    return {
+      epoch: { id: written.id, seq: reached },
+      follows:
+        epoch === null ||
+        epoch.seq === 0 ||
+        (known !== -1 && keptUpTo >= epoch.seq),
+      lastMutationId: this.clients.get(clientId)?.lastMutationId ?? 0,
     };
   }
 
@@ -374,6 +443,7 @@ export class FakeMutationLedger {
     }
     const organisation: Organisation = {
       reached: 0,
+      epochs: [{ id: randomUUID(), startedSeq: 0 }],
       journal: new Map(),
       watchers: new Set(),
     };

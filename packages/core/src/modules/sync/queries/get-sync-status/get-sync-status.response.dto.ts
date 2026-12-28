@@ -1,4 +1,5 @@
 import type {
+  SyncRestored,
   SyncStatus,
   SyncUnsent,
   UnsentElsewhere,
@@ -10,6 +11,7 @@ export interface GetSyncStatusResponseDto {
   unsent: SyncUnsent;
   unsentElsewhere: UnsentElsewhere[];
   live: boolean;
+  restored: SyncRestored | null;
   pulled: number;
   next: number;
 }

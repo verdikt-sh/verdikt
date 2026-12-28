@@ -134,6 +134,7 @@ describe("the labels an organisation shares", () => {
         orgId: bed.orgId,
         tasks: bed.rowsOnServer("task"),
         names: [],
+        resending: false,
       });
 
       await expect(shown()).resolves.toEqual([
@@ -314,6 +315,91 @@ describe("the labels an organisation shares", () => {
 
       expect(received).not.toContainEqual(["client=Nova"]);
       await expect(shown()).resolves.toEqual(["client=Acme"]);
+    });
+
+    describe("once the server came back from an older backup", () => {
+      let restore: () => void;
+
+      beforeEach(async () => {
+        await change({ set: ["client=Nova"] });
+        await bed.settle();
+        bed.tick();
+        restore = bed.backUpServer();
+      });
+
+      async function restored(meanwhile = () => {}): Promise<void> {
+        restore();
+        bed.tick();
+        meanwhile();
+        await bed.restart();
+        await bed.settle();
+      }
+
+      it("brings back the labels written since", async () => {
+        await change({ set: ["client=Acme", "urgent"] });
+        await bed.settle();
+
+        await restored();
+
+        expect(onServer()).toEqual(
+          expect.arrayContaining(named(["client", "Acme"], ["urgent", null])),
+        );
+        await expect(shown()).resolves.toEqual(["client=Acme", "urgent"]);
+      });
+
+      it("leaves the label another device wrote since the restore", async () => {
+        await change({ set: ["client=Acme", "urgent"] });
+        await bed.settle();
+
+        await restored(() => {
+          setOnAnotherDevice(TASK, "client=Initech");
+        });
+
+        expect(onServer()).toEqual(
+          expect.arrayContaining(
+            named(["client", "Initech"], ["urgent", null]),
+          ),
+        );
+        await expect(shown()).resolves.toEqual(["client=Initech", "urgent"]);
+      });
+
+      it("keeps the label of a colleague's task until their device brings the task back", async () => {
+        becomeAdmin(bed);
+        bed.letManageLabels();
+        await pullFromAColleague(bed, { id: THEIR_TASK });
+        await change({ taskId: THEIR_TASK, set: ["client=Acme"] });
+        await bed.settle();
+        expect(onServer(THEIR_TASK)).toEqual(named(["client", "Acme"]));
+
+        await restored();
+
+        await expect(shown(THEIR_TASK)).resolves.toEqual(["client=Acme"]);
+        expect(onServer(THEIR_TASK)).toBeUndefined();
+
+        await pullFromAColleague(bed, { id: THEIR_TASK });
+        await bed.settle();
+
+        expect(onServer(THEIR_TASK)).toEqual(named(["client", "Acme"]));
+        await expect(shown(THEIR_TASK)).resolves.toEqual(["client=Acme"]);
+      });
+
+      it("brings back the name an administrator gave a label", async () => {
+        becomeAdmin(bed);
+        await bed.core.commands.execute(
+          new RenameLabelCommand({
+            orgId: bed.orgId,
+            from: labelOf("client=Nova"),
+            to: labelOf("client=Nova SA"),
+          }),
+        );
+        await bed.settle();
+        expect(bed.rowsOnServer("label_name")).toHaveLength(1);
+
+        await restored();
+
+        expect(bed.rowsOnServer("label_name")).toHaveLength(1);
+        await expect(shown()).resolves.toEqual(["client=Nova SA"]);
+      });
     });
 
     it("sends nothing more of an organisation I left", async () => {

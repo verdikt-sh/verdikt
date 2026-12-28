@@ -34,6 +34,7 @@ export function toSyncStatusSnapshot({
   unsent,
   unsentElsewhere,
   live,
+  restored,
   pulled,
   next,
 }: GetSyncStatusResponseDto): SyncStatusSnapshot {
@@ -43,6 +44,7 @@ export function toSyncStatusSnapshot({
     unsent,
     unsentElsewhere,
     live,
+    restored,
     pulled,
     next,
   };

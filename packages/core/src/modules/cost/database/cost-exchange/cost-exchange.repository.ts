@@ -77,7 +77,26 @@ export class CostExchangeRepository implements CostExchangeRepositoryPort {
     return result.numDeletedRows > 0n;
   }
 
-  public async open(exchange: CostExchangeAggregate): Promise<void> {
+  public open(exchange: CostExchangeAggregate): Promise<void> {
+    return this.start(exchange, [
+      "cost_session",
+      "cost_session_sent",
+      "cost_forget_outbox",
+    ]);
+  }
+
+  public openAgain(exchange: CostExchangeAggregate): Promise<void> {
+    return this.start(exchange, ["cost_session", "cost_session_sent"]);
+  }
+
+  private async start(
+    exchange: CostExchangeAggregate,
+    emptied: readonly (
+      | "cost_forget_outbox"
+      | "cost_session"
+      | "cost_session_sent"
+    )[],
+  ): Promise<void> {
     const { orgId } = exchange;
     await this.db.transaction().execute(async (trx) => {
       const received = trx
@@ -96,11 +115,7 @@ export class CostExchangeRepository implements CostExchangeRepositoryPort {
           .where("received", "=", true)
           .execute();
       }
-      for (const table of [
-        "cost_session",
-        "cost_session_sent",
-        "cost_forget_outbox",
-      ] as const) {
+      for (const table of emptied) {
         await trx.deleteFrom(table).where("org_id", "=", orgId).execute();
       }
       await trx

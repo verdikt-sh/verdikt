@@ -189,7 +189,11 @@ describe("the flow conversations an earlier version shared", () => {
     await bed.engine.wake(NORTHWIND_ID);
     await vi.waitFor(async () => {
       await expect(
-        tables.sync.selectFrom("sync_withdrawal").select("name").execute(),
+        tables.sync
+          .selectFrom("sync_withdrawal")
+          .select("name")
+          .where("sent_at", "is", null)
+          .execute(),
       ).resolves.toEqual([]);
     });
     const asked = bed.pushed.length;

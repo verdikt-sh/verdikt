@@ -198,6 +198,7 @@ describe("HttpServerApiAdapter on the wire", () => {
         more: false,
         directory: null,
         storage: null,
+        history: null,
       },
     });
   });

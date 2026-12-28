@@ -75,6 +75,20 @@ describe("SyncPokeService", () => {
     });
   }
 
+  it("forgets the number it heard and asks for a pull once the server went back, on the same socket", () => {
+    open();
+    sockets.last.poke(90);
+    pokes.pulled(ORG);
+
+    pokes.rolledBack(ORG);
+
+    expect([pokes.latestSeq(ORG), pokes.behind(ORG, 0)]).toEqual([0, true]);
+    pokes.pulled(ORG);
+    pokes.announced(ORG, 40);
+    expect(pokes.behind(ORG, 40)).toBe(false);
+    expect([sockets.listeners.length, sockets.closes]).toEqual([1, 0]);
+  });
+
   it("opens one socket, keeps the highest sequence heard, and wakes the engine at each poke", () => {
     open();
     open();

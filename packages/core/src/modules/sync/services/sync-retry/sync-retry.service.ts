@@ -73,8 +73,9 @@ interface Pace {
   timer: NodeJS.Timeout | null;
 }
 
-export interface NextAttempt {
+export interface NextAttemptInput {
   unsentAt: Date | null;
+  resendAt?: Date | null;
   wake: () => void;
 }
 
@@ -189,7 +190,10 @@ export class SyncRetryService {
     pace.sends.passed();
   }
 
-  public arm(orgId: string, { unsentAt, wake }: NextAttempt): void {
+  public arm(
+    orgId: string,
+    { unsentAt, resendAt = null, wake }: NextAttemptInput,
+  ): void {
     this.disarm(orgId);
     const pace = this.of(orgId);
     const now = this.now();
@@ -200,7 +204,8 @@ export class SyncRetryService {
     const sendsAt = pace.sends.holds(now) ? pace.sends.endsAt : 0;
     const unsent =
       unsentAt === null ? [] : [Math.max(unsentAt.getTime(), sendsAt)];
-    const dues = [...owed, ...unsent];
+    const resend = resendAt === null ? [] : [resendAt.getTime()];
+    const dues = [...owed, ...unsent, ...resend];
     if (dues.length === 0) {
       return;
     }

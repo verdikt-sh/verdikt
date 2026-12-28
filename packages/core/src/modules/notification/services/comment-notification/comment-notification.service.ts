@@ -14,6 +14,7 @@ import { NotificationTextDomainService } from "@repo/core/modules/notification/d
 import { NotificationDeliveryService } from "@repo/core/modules/notification/services/notification-delivery/notification-delivery.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
+import { ServerRolledBackEvent } from "@repo/core/modules/sync/domain/sync-organisation/server-rolled-back.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 import { authorLine } from "@repo/sdk/author-line";
@@ -24,9 +25,11 @@ function concernsMe(arrival: CommentArrival): boolean {
   return arrival.documentMine || arrival.iWroteInThread;
 }
 
-@EventsHandler(CommentsPulledEvent)
+type CommentNews = CommentsPulledEvent | ServerRolledBackEvent;
+
+@EventsHandler(CommentsPulledEvent, ServerRolledBackEvent)
 @Injectable()
-export class CommentNotificationService implements IEventHandler<CommentsPulledEvent> {
+export class CommentNotificationService implements IEventHandler<CommentNews> {
   private readonly logger: LoggerPort;
   private queue: Promise<void> = Promise.resolve();
 
@@ -45,20 +48,31 @@ export class CommentNotificationService implements IEventHandler<CommentsPulledE
     this.logger = logging.child({ context: "notification" });
   }
 
-  public handle(event: CommentsPulledEvent): Promise<void> {
+  public handle(event: CommentNews): Promise<void> {
     this.queue = this.queue.then(() => this.pulledOrLogged(event));
     return this.queue;
   }
 
-  private async pulledOrLogged(event: CommentsPulledEvent): Promise<void> {
+  private async pulledOrLogged(event: CommentNews): Promise<void> {
     try {
-      await this.pulled(event);
+      await (event instanceof ServerRolledBackEvent
+        ? this.rolledBack(event)
+        : this.pulled(event));
     } catch (error) {
       this.logger.error("the comments of a pull could not be notified", {
         orgId: event.orgId,
         err: error,
       });
     }
+  }
+
+  private async rolledBack({ orgId }: ServerRolledBackEvent): Promise<void> {
+    const cursor = await this.cursors.getById(orgId);
+    if (cursor === null) {
+      return;
+    }
+    cursor.startOver(this.clock.now());
+    await this.cursors.save(cursor);
   }
 
   private async pulled({

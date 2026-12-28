@@ -6,6 +6,7 @@ import {
   WITHDRAWN_REVISION,
 } from "@repo/core/libs/sync/sync-outbox";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import type { SyncChange } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   UNSENT_WRITE_REPOSITORY,
   type UnsentRows,
@@ -19,6 +20,10 @@ import type {
   UnsentReason,
 } from "@repo/core/modules/sync/domain/unsent-write/unsent-write.types";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
+import {
+  UNSENT_SUBJECTS,
+  type UnsentSubjects,
+} from "@repo/core/modules/sync/services/unsent-subject/unsent-subject.port";
 
 export interface SendableInput {
   outbox: SyncOutbox;
@@ -59,6 +64,7 @@ export class SyncUnsentService {
     @Inject(UNSENT_WRITE_REPOSITORY)
     private readonly unsent: UnsentWriteRepositoryPort,
     private readonly outboxes: SyncOutboxesService,
+    @Inject(UNSENT_SUBJECTS) private readonly subjects: UnsentSubjects,
     private readonly clock: ClockService,
   ) {}
 
@@ -240,6 +246,48 @@ export class SyncUnsentService {
       (await this.unsent.findOf(writer)).filter(({ id }) => awaited.has(id)),
     );
     return true;
+  }
+
+  public async parentsBack(
+    writer: SyncWriter,
+    changes: readonly SyncChange[],
+  ): Promise<boolean> {
+    const back = new Set(
+      changes
+        .filter(({ row }) => typeof row.deletedAt !== "string")
+        .map(({ table, row }) => `${table}:${String(row.id)}`),
+    );
+    const waiting = (await this.unsent.findOf(writer)).filter(
+      ({ reason }) => UNSENT_RULES[reason].waitsForParent,
+    );
+    const due: UnsentWriteAggregate[] = [];
+    for (const [name, group] of Map.groupBy(waiting, (each) => each.name)) {
+      const entries = await this.outboxes.entriesOf(writer, {
+        name,
+        ids: group.map(({ rowId }) => rowId),
+      });
+      const freed = new Set(
+        entries
+          .filter((entry) => {
+            const parent = this.subjects[name].parentOf(entry);
+            return (
+              parent !== null &&
+              back.has(`${SYNCED_KINDS[parent.name].table}:${parent.rowId}`)
+            );
+          })
+          .map(({ args }) => args.id),
+      );
+      due.push(...group.filter(({ rowId }) => freed.has(rowId)));
+    }
+    await this.makeDue(due);
+    return due.length > 0;
+  }
+
+  public async triesSoon(writer: SyncWriter): Promise<boolean> {
+    const unsent = await this.unsent.findOf(writer);
+    return unsent.some(
+      ({ reason, shown }) => !shown && UNSENT_RULES[reason].retry === "soon",
+    );
   }
 
   public async serverSaves(

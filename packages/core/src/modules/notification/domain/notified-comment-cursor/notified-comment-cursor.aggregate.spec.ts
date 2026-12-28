@@ -86,4 +86,19 @@ describe("NotifiedCommentCursorAggregate", () => {
 
     expect([cursor.seq, cursor.updatedAt]).toEqual([40, AT]);
   });
+
+  it("counts from the start again after a server rollback, and still knows what was told", () => {
+    const cursor = NotifiedCommentCursorAggregate.start({
+      orgId: ORG,
+      seq: 40,
+      at: AT,
+    });
+    cursor.remember(["told"]);
+
+    cursor.startOver(LATER);
+
+    expect(cursor.updatedAt).toEqual(LATER);
+    expect(cursor.isNews({ commentId: "told", seq: 3 })).toBe(false);
+    expect(cursor.isNews({ commentId: "new", seq: 4 })).toBe(true);
+  });
 });

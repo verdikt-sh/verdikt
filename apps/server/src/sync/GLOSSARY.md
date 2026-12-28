@@ -7,6 +7,8 @@ A `task.label` changes the **Labels** of a task key by key, from its owner or a 
 
 An automation is private to the member who wrote it: a pull gives its row to that member alone, never to an admin, and an `automation.save` on another member's is refused (ADR-0293).
 
+`SyncEpochService` opens an **Epoch** at each start, right after the migrations and before a push can be accepted, and tells a pull that says which **Epoch** its app saw whether this server continues it: it does when it knows that **Epoch** and the next one started at the number the app saw or later (ADR-0324).
+
 ## Language
 
 **Mutation**:
@@ -24,6 +26,10 @@ _Avoid_: diff, delta, record
 **Tombstone**:
 A change that says a row is deleted, with nothing left of what a member wrote in a comment or a thread.
 _Avoid_: deletion marker, soft delete
+
+**Epoch**:
+A stretch of this server's life on its database, opened at each start at the number its changes had reached (ADR-0324).
+_Avoid_: generation, boot, term
 
 **Label**:
 A **Key**, with or without a **Value**, that a task carries, such as `client=Acme` or `urgent`, as the [label module](../../../../packages/core/src/modules/label/GLOSSARY.md) of the app defines them. `LabelWriting` checks only how they are written, apart from `@repo/sdk/label`, which says what a person may type: the server takes longer ones and the keys kept for Verdikt, so a later app needs no update of the server (ADR-0299).

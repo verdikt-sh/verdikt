@@ -3,6 +3,7 @@ import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import type { DynamicModule } from "@nestjs/common";
 import type { SyncTable } from "@repo/core/libs/sync/sync-table";
 import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 import { InMemorySecretStoreAdapter } from "@repo/core/modules/secret-store/adapters/secret-store/in-memory-secret-store.adapter";
@@ -120,6 +121,18 @@ export class SyncDeliveryBed {
     await sql`vacuum into ${backup}`.execute(
       this.app.module.get<symbol, TaskDb>(TASK_DB),
     );
+  }
+
+  public backUpServer(): () => void {
+    return this.ledger.backUp();
+  }
+
+  public restartServer(): void {
+    this.ledger.restart();
+  }
+
+  public runsAnOlderServer(): void {
+    this.ledger.runsAnOlderServer();
   }
 
   public restoreBackup(): Promise<void> {
@@ -352,7 +365,10 @@ export class SyncDeliveryBed {
   }
 
   private poke(): void {
-    const { reached } = this.ledger.pull(this.orgId, { after: 0, limit: 1 });
+    const { reached } = this.ledger.pull(this.orgId, {
+      after: 0,
+      limit: 1,
+    });
     this.app.module.get(SyncPokeService).announced(this.orgId, reached);
   }
 
@@ -440,10 +456,12 @@ export async function bootSyncDelivery({
   restarts,
   keepsDisk = false,
   features = [],
+  imports = [],
 }: {
   restarts: boolean;
   keepsDisk?: boolean;
   features?: readonly string[];
+  imports?: readonly DynamicModule[];
 }): Promise<SyncDeliveryBed> {
   const directory = await mkdtemp(join(tmpdir(), "verdikt-delivery-"));
   const scriptFile = join(directory, SCRIPT_FILE);
@@ -456,6 +474,7 @@ export async function bootSyncDelivery({
   const keychain: Keychain = { locked: false, held: null };
   const outside: Outside = {
     directory,
+    imports,
     keychain,
     secrets: new InMemorySecretStoreAdapter({
       encrypt: async (plain) => {

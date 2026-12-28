@@ -5,12 +5,16 @@ import {
   type SyncOutboxEntry,
 } from "@repo/core/libs/sync/sync-outbox";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { CommentService } from "@repo/core/modules/comment/comment.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SyncPushPageDomainService } from "@repo/core/modules/sync/domain/services/sync-push-page/sync-push-page.domain-service";
 import { SERVER_TROUBLE_AFTER } from "@repo/core/modules/sync/domain/sync-pace/sync-pace.catalog";
 import { SYNCED_KINDS } from "@repo/core/modules/sync/domain/synced-kind/synced-kind.catalog";
-import { isIgnored } from "@repo/core/modules/sync/domain/unsent-write/unsent-rules.catalog";
+import {
+  isIgnored,
+  UNSENT_RULES,
+} from "@repo/core/modules/sync/domain/unsent-write/unsent-rules.catalog";
 import type { UnsentReason } from "@repo/core/modules/sync/domain/unsent-write/unsent-write.types";
 import {
   type CarriedEntry,
@@ -75,6 +79,7 @@ export class SyncIsolateService {
     private readonly pokes: SyncPokeService,
     private readonly retries: SyncRetryService,
     private readonly sync: SyncSessionService,
+    private readonly comments: CommentService,
     private readonly clock: ClockService,
     logging: LoggingService,
   ) {
@@ -249,6 +254,7 @@ export class SyncIsolateService {
     const passed: SyncOutboxEntry[] = [];
     const dropped: SyncOutboxEntry[] = [];
     const unsent: UnsentEntry[] = [];
+    const threads = await this.threadsHere(name, sent);
     const givenBack: UnsentEntry[] = [];
     const { whenRefused } = SYNCED_KINDS[name];
     for (const [index, entry] of sent.entries()) {
@@ -257,9 +263,19 @@ export class SyncIsolateService {
         answer?.outcome === "refused" ? refusalReasonOf(answer.code) : null;
       if (reason === null) {
         passed.push(entry);
-      } else if (whenRefused === "given-back") {
+      } else if (
+        whenRefused === "given-back" &&
+        !UNSENT_RULES[reason].waitsForParent
+      ) {
         givenBack.push({ entry, reason, answer });
-      } else if (isIgnored({ name, reason, deletes: deletesRow(entry) })) {
+      } else if (
+        isIgnored({
+          name,
+          reason,
+          deletes: deletesRow(entry),
+          parentHere: threads.has(entry.args.id),
+        })
+      ) {
         this.logger.warn("the server refused a change", {
           mutation: answer?.id,
           code: answer?.code,
@@ -282,6 +298,19 @@ export class SyncIsolateService {
     if (pushed.replayFrom !== null) {
       organisation.rewind(pushed.replayFrom);
     }
+  }
+
+  private async threadsHere(
+    name: SyncOutbox["name"],
+    sent: readonly SyncOutboxEntry[],
+  ): Promise<ReadonlySet<string>> {
+    return name === "commentThread.resolve"
+      ? new Set(
+          (
+            await this.comments.threadTexts(sent.map(({ args }) => args.id))
+          ).keys(),
+        )
+      : new Set();
   }
 
   private async blamed(

@@ -1,8 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
-import type {
-  SyncOutboxEntry,
-  SyncWriter,
+import {
+  deletesRow,
+  type SyncOutboxEntry,
+  type SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
 import type { SyncTable } from "@repo/core/libs/sync/sync-table";
 import type { SyncChange } from "@repo/core/modules/server/adapters/server-api/server-api.port";
@@ -18,6 +19,11 @@ import {
   sentKeyOf,
   SyncUnsentService,
 } from "@repo/core/modules/sync/services/sync-unsent/sync-unsent.service";
+import { SYNC_MUTATION_NAMES } from "@repo/server-contract/sync.contract";
+
+const DATED_KINDS = Object.values(SYNC_MUTATION_NAMES)
+  .map((name) => ({ name, ...SYNCED_KINDS[name] }))
+  .filter(({ dated }) => dated);
 
 function keyOf(table: SyncTable, id: string): string {
   return `${table}:${id}`;
@@ -94,9 +100,11 @@ export class SyncSettleService {
     writer: SyncWriter,
     {
       changes,
+      resending = false,
       apply,
     }: {
       changes: readonly SyncChange[];
+      resending?: boolean;
       apply: (changes: readonly SyncChange[]) => Promise<Applied>;
     },
   ): Promise<Applied | null> {
@@ -111,6 +119,9 @@ export class SyncSettleService {
         return null;
       }
       await this.echoed(writer, changes);
+      if (resending) {
+        await this.held(writer, changes);
+      }
       const settled = this.settledOf(writer.orgId);
       return apply(
         changes.filter(({ table, row }) => {
@@ -150,6 +161,38 @@ export class SyncSettleService {
         .filter((entry) => !cameBack.has(versionOf(entry)))
         .map(({ args, revision }) => ({ id: args.id, revision })),
     );
+  }
+
+  private async held(
+    writer: SyncWriter,
+    changes: readonly SyncChange[],
+  ): Promise<void> {
+    const rows = Map.groupBy(changes, ({ table }) => table);
+    for (const { name, table } of DATED_KINDS) {
+      const served = new Map(
+        (rows.get(table) ?? []).map(({ row }) => [
+          String(row.id),
+          dateOf(row.updatedAt),
+        ]),
+      );
+      if (served.size === 0) {
+        continue;
+      }
+      const waiting = await this.outboxes.entriesOf(writer, {
+        name,
+        ids: [...served.keys()],
+      });
+      await this.settle(writer, {
+        name,
+        entries: waiting.filter((entry) => {
+          const at = served.get(entry.args.id) ?? Number.NaN;
+          const mine = dateOf(entry.args.updatedAt);
+          return SYNCED_KINDS[name].carriesContent && !deletesRow(entry)
+            ? at > mine
+            : at >= mine;
+        }),
+      });
+    }
   }
 
   private async echoed(

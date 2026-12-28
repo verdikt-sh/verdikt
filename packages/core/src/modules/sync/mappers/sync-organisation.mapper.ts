@@ -1,8 +1,13 @@
 import type { PersistenceMapper } from "@repo/core/libs/ddd/mapper.interface";
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
-import { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import {
+  NEVER_RESENT,
+  SyncOrganisationAggregate,
+} from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
+import {
+  SYNC_RESEND_PHASES,
   SYNC_UPLOAD_PHASES,
+  type SyncResendHistory,
   type SyncUploadState,
 } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.types";
 import type { SyncOrganisationTable } from "@repo/db/sqlite/tables/sync-organisation.table";
@@ -26,9 +31,32 @@ const unansweredSchema = z.object({
   write: z.string().nullable(),
 });
 
+const seenSchema = z.object({
+  id: z.string(),
+  seq: z.number().int().nonnegative(),
+});
+
+const resendSchema = z.object({
+  phase: z.enum(SYNC_RESEND_PHASES),
+  total: z.object({
+    tasks: z.number().int().nonnegative(),
+    documents: z.number().int().nonnegative(),
+  }),
+});
+
+const resendsSchema = z.object({
+  inARow: z.number().int().nonnegative(),
+  startedAt: z.iso.datetime().nullable(),
+  owedAt: z.iso.datetime().nullable(),
+  endedAt: z.iso.datetime().nullable(),
+});
+
 const progressSchema = uploadV2Schema.extend({
   unanswered: z.array(unansweredSchema).optional(),
   provenFrom: z.number().int().nonnegative().optional(),
+  seen: seenSchema.optional(),
+  resend: resendSchema.optional(),
+  resends: resendsSchema.optional(),
 });
 
 type Progress = z.infer<typeof progressSchema>;
@@ -71,23 +99,67 @@ function uploadOf(
   };
 }
 
+function dateOf(text: string | null): Date | null {
+  return text === null ? null : new Date(text);
+}
+
+function resendsOf(progress: Progress | null): SyncResendHistory {
+  const resends = progress?.resends;
+  return resends === undefined
+    ? NEVER_RESENT
+    : {
+        inARow: resends.inARow,
+        startedAt: dateOf(resends.startedAt),
+        owedAt: dateOf(resends.owedAt),
+        endedAt: dateOf(resends.endedAt),
+      };
+}
+
+function textOf(date: Date | null): string | null {
+  return date === null ? null : date.toISOString();
+}
+
+function resendsColumnOf({
+  inARow,
+  startedAt,
+  owedAt,
+  endedAt,
+}: SyncResendHistory): Pick<Progress, "resends"> {
+  if (startedAt === null && owedAt === null && endedAt === null) {
+    return {};
+  }
+  const resends = {
+    inARow,
+    startedAt: textOf(startedAt),
+    owedAt: textOf(owedAt),
+    endedAt: textOf(endedAt),
+  };
+  return { resends };
+}
+
 function uploadColumnsOf({
   upload,
   unanswered,
   provenFrom,
+  seen,
+  resend,
+  resends,
 }: SyncOrganisationAggregate): UploadColumns {
   return {
     upload_phase: upload?.phase ?? null,
     upload_updated_at: upload?.after?.updatedAt ?? null,
     upload_id: upload?.after?.id ?? null,
     upload_json: PROGRESS.stringify({
-      since: upload?.since?.toISOString() ?? null,
+      since: textOf(upload?.since ?? null),
       tasks: upload?.tasks ?? NOTHING_COUNTED,
       documents: upload?.documents ?? NOTHING_COUNTED,
       ...(unanswered === null
         ? {}
         : { unanswered: unanswered.map((number) => ({ ...number })) }),
       ...(provenFrom === null ? {} : { provenFrom }),
+      ...(seen === null ? {} : { seen }),
+      ...(resend === null ? {} : { resend }),
+      ...resendsColumnOf(resends),
     }),
   };
 }
@@ -112,6 +184,9 @@ export class SyncOrganisationMapper implements PersistenceMapper<
         unanswered: progress?.unanswered ?? null,
         provenFrom: progress?.provenFrom ?? null,
         cursor: row.cursor,
+        seen: progress?.seen ?? null,
+        resend: progress?.resend ?? null,
+        resends: resendsOf(progress),
         lastSyncedAt: row.last_synced_at,
         detachedAt: row.detached_at,
         leavingAt: row.leaving_at,

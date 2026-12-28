@@ -1,4 +1,3 @@
-import type { SyncTable } from "@repo/core/libs/sync/sync-table";
 import type {
   AppendedSkillUses,
   AppendSkillUsesRefusal,
@@ -52,6 +51,10 @@ import type {
   StoragePolicySet,
   StorageStatus,
 } from "@repo/core/modules/server/domain/server/server-insights.types";
+import type {
+  PullWindowInput,
+  PullResult,
+} from "@repo/core/modules/server/domain/server/server-sync.types";
 import type { ServerRole } from "@repo/core/modules/server/domain/server/server.catalog";
 import type {
   ServerAnswer,
@@ -77,6 +80,15 @@ import type { z } from "zod";
 export const SERVER_API_PORT = Symbol("SERVER_API_PORT");
 
 export type { DocumentUpload };
+
+export type {
+  SyncChange,
+  SyncEpoch,
+  PullSeen,
+  PullWindowInput,
+  SyncHistory,
+  PullResult,
+} from "@repo/core/modules/server/domain/server/server-sync.types";
 
 export type {
   AppendedSkillUses,
@@ -227,24 +239,7 @@ export type PushAnswer =
     }
   | { kind: "out-of-order"; lastMutationId: number };
 
-export type SyncChange = {
-  seq: number;
-  table: SyncTable;
-  row: Readonly<Record<string, unknown>>;
-};
-
-export type PullWindow = { after: number; limit: number };
-
-export type PullCall = PullWindow & ServerCallOptions;
-
-export type PullResult = {
-  changes: readonly SyncChange[];
-  cursor: number;
-  reached: number;
-  more: boolean;
-  directory: number | null;
-  storage: number | null;
-};
+export type PullCall = PullWindowInput & ServerCallOptions;
 
 export type UploadCall = DocumentUpload & UploadCallOptions;
 

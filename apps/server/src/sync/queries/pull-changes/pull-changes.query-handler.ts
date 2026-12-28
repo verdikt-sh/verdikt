@@ -1,8 +1,13 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { type IQueryHandler, QueryHandler } from "@nestjs/cqrs";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { readsChange } from "@repo/server-contract/document-path";
 
 import { AccountsService } from "~/accounts/accounts.service";
+import {
+  SYNC_EPOCH_REPOSITORY,
+  type SyncEpochRepositoryPort,
+} from "~/sync/database/sync-epoch.repository.port";
 import { SyncRepository } from "~/sync/database/sync.repository";
 import { PullChangesQuery } from "~/sync/queries/pull-changes/pull-changes.query";
 import type { PullChangesResponseDto } from "~/sync/queries/pull-changes/pull-changes.response.dto";
@@ -12,18 +17,33 @@ import type { PullChangesResponseDto } from "~/sync/queries/pull-changes/pull-ch
 export class PullChangesQueryHandler implements IQueryHandler<PullChangesQuery> {
   public constructor(
     private readonly sync: SyncRepository,
+    @Inject(SYNC_EPOCH_REPOSITORY)
+    private readonly epochs: SyncEpochRepositoryPort,
     private readonly accounts: AccountsService,
+    private readonly logger: LoggingService,
   ) {}
 
   public async execute({
-    props: { kinds, ...window },
+    props: { kinds, seen, ...window },
   }: PullChangesQuery): Promise<PullChangesResponseDto> {
-    const page = await this.sync.changesAfter({
-      ...window,
-      organizationId: this.accounts.organizationId(),
-    });
+    const organizationId = this.accounts.organizationId();
+    const page = await this.sync.changesAfter({ ...window, organizationId });
+    const history =
+      seen === null
+        ? null
+        : await this.epochs.history({
+            organizationId,
+            memberId: window.memberId,
+            seen,
+          });
+    if (history?.follows === false) {
+      this.logger.warn(
+        "a device had seen more than this server holds, so it sends its work again",
+      );
+    }
     return {
       ...page,
+      history,
       changes: page.changes.filter((change) => readsChange(kinds, change)),
     };
   }

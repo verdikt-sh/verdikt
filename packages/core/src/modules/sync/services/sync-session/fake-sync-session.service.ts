@@ -47,7 +47,13 @@ const unsentItemSchema = z.object({
 });
 
 const fakeSyncScriptSchema = z.object({
-  upload: z.object({ tasks: sentSchema, documents: sentSchema }).nullable(),
+  upload: z
+    .object({
+      again: z.boolean().default(false),
+      tasks: sentSchema,
+      documents: sentSchema,
+    })
+    .nullable(),
   waiting: z.number().int().nonnegative().default(0),
   behind: z.boolean().default(false),
   live: z.boolean().default(true),
@@ -57,6 +63,10 @@ const fakeSyncScriptSchema = z.object({
   unsentElsewhere: z
     .array(z.object({ orgId: z.string(), count: z.number().int().positive() }))
     .default([]),
+  restored: z
+    .object({ orgId: z.string(), at: z.iso.datetime() })
+    .nullable()
+    .default(null),
 });
 
 type FakeSyncScript = z.infer<typeof fakeSyncScriptSchema>;
@@ -93,6 +103,7 @@ function playedOf(
     unsent,
     trouble,
     unsentElsewhere,
+    restored,
   }: FakeSyncScript,
   shown: string | null,
 ): SyncProgress {
@@ -114,6 +125,7 @@ function playedOf(
       trouble: shown !== null && trouble,
     },
     unsentElsewhere: unsentElsewhere.filter(({ orgId }) => orgId !== shown),
+    restored,
   };
 }
 

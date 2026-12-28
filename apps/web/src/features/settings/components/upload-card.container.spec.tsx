@@ -25,6 +25,7 @@ const CONNECTION = {
 
 const UPLOADING: SyncStatus = {
   state: "uploading",
+  again: false,
   tasks: { sent: 25, total: 65 },
   documents: { sent: 90, total: 236 },
   percent: 38,
@@ -53,6 +54,7 @@ function mount(status: SyncStatus, connection: typeof CONNECTION | null) {
     unsent: { count: 0, waiting: 0, version: 0, trouble: false },
     unsentElsewhere: [],
     live: true,
+    restored: null,
     pulled: 0,
     next: 1,
   });

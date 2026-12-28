@@ -26,6 +26,7 @@ import { SYNC_ORGANISATION_REPOSITORY } from "@repo/core/modules/sync/database/s
 import { SYNC_DB } from "@repo/core/modules/sync/database/sync.tables";
 import { UnsentWriteRepository } from "@repo/core/modules/sync/database/unsent-write/unsent-write.repository";
 import { UNSENT_WRITE_REPOSITORY } from "@repo/core/modules/sync/database/unsent-write/unsent-write.repository.port";
+import { ServerRollbackDomainService } from "@repo/core/modules/sync/domain/services/server-rollback/server-rollback.domain-service";
 import { SyncPushPageDomainService } from "@repo/core/modules/sync/domain/services/sync-push-page/sync-push-page.domain-service";
 import { SyncStatusDomainService } from "@repo/core/modules/sync/domain/services/sync-status/sync-status.domain-service";
 import type { SyncedName } from "@repo/core/modules/sync/domain/unsent-write/unsent-write.types";
@@ -48,10 +49,12 @@ import { SyncPullService } from "@repo/core/modules/sync/services/sync-pull/sync
 import { SyncPushService } from "@repo/core/modules/sync/services/sync-push/sync-push.service";
 import { SyncReceiveService } from "@repo/core/modules/sync/services/sync-receive/sync-receive.service";
 import { SyncRefusalService } from "@repo/core/modules/sync/services/sync-refusal/sync-refusal.service";
+import { SyncResendService } from "@repo/core/modules/sync/services/sync-resend/sync-resend.service";
 import { SyncRestoreService } from "@repo/core/modules/sync/services/sync-restore/sync-restore.service";
 import { SyncRetryService } from "@repo/core/modules/sync/services/sync-retry/sync-retry.service";
 import { SyncReturnService } from "@repo/core/modules/sync/services/sync-return/sync-return.service";
 import { SyncReturnedTaskService } from "@repo/core/modules/sync/services/sync-returned-task/sync-returned-task.service";
+import { SyncRollbackService } from "@repo/core/modules/sync/services/sync-rollback/sync-rollback.service";
 import { SyncRunnersService } from "@repo/core/modules/sync/services/sync-runners/sync-runners.service";
 import { SyncSendService } from "@repo/core/modules/sync/services/sync-send/sync-send.service";
 import { FakeSyncSessionService } from "@repo/core/modules/sync/services/sync-session/fake-sync-session.service";
@@ -182,6 +185,9 @@ export class CoreSyncModule {
         SyncEngineService,
         SyncIsolateService,
         SyncReceiveService,
+        SyncResendService,
+        SyncRollbackService,
+        ServerRollbackDomainService,
         SyncRetryService,
         SyncSendService,
         SyncSettleService,

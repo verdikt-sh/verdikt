@@ -7,7 +7,6 @@ import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { LabelService } from "@repo/core/modules/label/label.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 import type {
   PullResult,
   SyncChange,
@@ -22,6 +21,7 @@ import type { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/s
 import { isStopped } from "@repo/core/modules/sync/services/sync-engine/sync-engine.types";
 import { SyncReturnService } from "@repo/core/modules/sync/services/sync-return/sync-return.service";
 import { SyncReturnedTaskService } from "@repo/core/modules/sync/services/sync-returned-task/sync-returned-task.service";
+import { SyncRollbackService } from "@repo/core/modules/sync/services/sync-rollback/sync-rollback.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 import { SyncSettleService } from "@repo/core/modules/sync/services/sync-settle/sync-settle.service";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
@@ -47,6 +47,7 @@ export interface SyncPullRun {
   signal: AbortSignal;
   announced: (reached: number) => void;
   failed: (retryAfterMs: number | null) => void;
+  brought: (changes: readonly SyncChange[]) => Promise<void>;
 }
 
 @Injectable()
@@ -71,6 +72,7 @@ export class SyncPullService {
     private readonly events: EventBus,
     private readonly returns: SyncReturnService,
     private readonly returned: SyncReturnedTaskService,
+    private readonly rollbacks: SyncRollbackService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "sync" });
@@ -81,16 +83,21 @@ export class SyncPullService {
     signal,
     announced,
     failed,
+    brought,
   }: SyncPullRun): Promise<boolean> {
     const identity = organisation.writer;
     let replay = false;
     let replayed = false;
     while (!signal.aborted) {
       this.settles.pullStarts(organisation.orgId);
-      const after = organisation.cursor;
+      const { cursor: after, lastMutationId, clientId, seen } = organisation;
       const answer = await this.sync.pull({
         identity,
-        window: { after, limit: PULL_PAGE_SIZE },
+        window: {
+          after,
+          limit: PULL_PAGE_SIZE,
+          seen: { clientId, epoch: seen },
+        },
         signal,
       });
       if (!answer.ok) {
@@ -103,12 +110,25 @@ export class SyncPullService {
         failed(answer.failure === "busy" ? answer.retryAfterMs : null);
         return false;
       }
+      const found = await this.rollbacks.foundInPull(organisation, {
+        asked: { lastMutationId, cursor: after },
+        answer: answer.value,
+      });
+      if (found !== "none") {
+        if (found === "owed") {
+          failed(null);
+        }
+        return false;
+      }
       announced(answer.value.reached);
       this.storageAt(organisation.orgId, answer.value.storage);
       const { value } = answer;
       const replays = await this.settles.applying(identity, {
-        changes: value.changes,
-        apply: (changes) => this.apply(identity, { ...value, changes }),
+        changes: organisation.owesResend
+          ? value.changes.filter(({ row }) => row.owner !== identity.owner)
+          : value.changes,
+        resending: organisation.resend !== null,
+        apply: (changes) => this.apply(organisation, { ...value, changes }),
       });
       if (replays === null) {
         continue;
@@ -119,6 +139,7 @@ export class SyncPullService {
       }
       organisation.pulled(value.cursor, this.clock.now());
       await this.organisations.save(organisation);
+      await brought(value.changes);
       await this.statuses.showPulled();
       if (!answer.value.more) {
         if (!replay || replayed) {
@@ -155,13 +176,14 @@ export class SyncPullService {
   }
 
   private async apply(
-    identity: WriteIdentity,
+    organisation: SyncOrganisationAggregate,
     {
       changes,
       reached,
       cursor,
     }: Pick<PullResult, "changes" | "reached" | "cursor">,
   ): Promise<boolean> {
+    const identity = organisation.writer;
     const mine = changes.filter(({ row }) => row.owner === identity.owner);
     const theirs = changes.filter(({ row }) => row.owner !== identity.owner);
     await this.server.learnMembers({
@@ -175,8 +197,11 @@ export class SyncPullService {
     const { here } = await this.myTasks(identity.orgId);
     await this.labels.receive({
       orgId: identity.orgId,
-      tasks: rowsOf(changes, "task").filter((row) => !isDeleted(row)),
+      tasks: organisation.owesResend
+        ? []
+        : rowsOf(changes, "task").filter((row) => !isDeleted(row)),
       names: rowsOf(changes, "label_name"),
+      resending: organisation.resend !== null,
     });
     await this.team.learnTaskNames({
       orgId: identity.orgId,

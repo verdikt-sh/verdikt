@@ -15,6 +15,8 @@ import { PostgresChangeFeedAdapter } from "~/sync/adapters/change-feed/postgres-
 import { PushMutationsCommandHandler } from "~/sync/commands/push-mutations/push-mutations.command-handler";
 import { SharedContentRepository } from "~/sync/database/shared-content.repository";
 import { StoredContentRepository } from "~/sync/database/stored-content.repository";
+import { SyncEpochRepository } from "~/sync/database/sync-epoch.repository";
+import { SYNC_EPOCH_REPOSITORY } from "~/sync/database/sync-epoch.repository.port";
 import { SyncPruneRepository } from "~/sync/database/sync-prune.repository";
 import { SyncRepository } from "~/sync/database/sync.repository";
 import { SYNC_DB } from "~/sync/database/sync.tables";
@@ -24,6 +26,7 @@ import { PokeUpgradeMiddleware } from "~/sync/poke/poke-upgrade.middleware";
 import { PokeGateway } from "~/sync/poke/poke.gateway";
 import { PullChangesQueryHandler } from "~/sync/queries/pull-changes/pull-changes.query-handler";
 import { DocumentBlobsService } from "~/sync/services/document-blobs.service";
+import { SyncEpochService } from "~/sync/services/sync-epoch.service";
 import { StoredContentService } from "~/sync/stored-content.service";
 import { SyncService } from "~/sync/sync.service";
 
@@ -32,6 +35,7 @@ import { SyncService } from "~/sync/sync.service";
   providers: [
     CoreDatabaseModule.provideTables(SYNC_DB),
     SyncRepository,
+    { provide: SYNC_EPOCH_REPOSITORY, useClass: SyncEpochRepository },
     SharedContentRepository,
     StoredContentRepository,
     SyncPruneRepository,
@@ -55,6 +59,7 @@ import { SyncService } from "~/sync/sync.service";
     PokeGateway,
     PokeUpgradeMiddleware,
     SyncService,
+    SyncEpochService,
   ],
   exports: [SyncService, PokeUpgradeMiddleware],
 })

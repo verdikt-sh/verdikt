@@ -37,6 +37,7 @@ const host = vi.hoisted(() => ({
     unsent: { count: 0, waiting: 0, version: 0, trouble: false },
     unsentElsewhere: [],
     live: true,
+    restored: null,
     pulled: 0,
     next: 0,
   } as unknown,
@@ -84,6 +85,7 @@ vi.mock("~/lib/host", async () => {
 
 const UPLOADING: SyncStatus = {
   state: "uploading",
+  again: false,
   tasks: { sent: 25, total: 65 },
   documents: { sent: 90, total: 236 },
   percent: 38,
@@ -98,6 +100,7 @@ function snapshot(status: SyncStatus, next: number): SyncStatusSnapshot {
     unsent: { count: 0, waiting: 0, version: 0, trouble: false },
     unsentElsewhere: [],
     live: true,
+    restored: null,
     pulled: 0,
     next,
   };
@@ -130,7 +133,7 @@ function wrapper({ children }: { children: ReactNode }) {
 function follow(onUploaded: (uploaded: Feed.SyncUploaded) => void = vi.fn()) {
   return renderHook(
     () => {
-      feed.useSyncStatusFeed(onUploaded);
+      feed.useSyncStatusFeed({ onUploaded, onRestored: vi.fn() });
       return feed.useSyncStatus((status) => status.state).data ?? null;
     },
     { wrapper },
@@ -413,6 +416,7 @@ it("reads the tasks, the comments, their author, the unread comments and the ser
     unsent: { count: 0, waiting: 0, version: 0, trouble: false },
     unsentElsewhere: [],
     live: true,
+    restored: null,
     pulled: 1,
   });
 
@@ -441,6 +445,7 @@ it("reads the lists again when the status the page holds already counts a pull, 
     unsent: { count: 0, waiting: 0, version: 0, trouble: false },
     unsentElsewhere: [],
     live: true,
+    restored: null,
     pulled: 3,
   });
   streams();
@@ -470,6 +475,7 @@ it("writes the status of a pull only once the task list shown was read again", a
     unsent: { count: 0, waiting: 0, version: 0, trouble: false },
     unsentElsewhere: [],
     live: true,
+    restored: null,
     pulled: 1,
   });
 

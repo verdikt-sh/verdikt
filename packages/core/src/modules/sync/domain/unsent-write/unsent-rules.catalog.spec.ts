@@ -51,6 +51,25 @@ describe("the rules of the unsent writes", () => {
       ignored: true,
     },
     {
+      write: "a resolution of a thread nobody holds any more",
+      refused: {
+        name: "commentThread.resolve",
+        reason: "parent-missing",
+        deletes: false,
+      },
+      ignored: true,
+    },
+    {
+      write: "a resolution of a thread this device still holds",
+      refused: {
+        name: "commentThread.resolve",
+        reason: "parent-missing",
+        deletes: false,
+        parentHere: true,
+      },
+      ignored: false,
+    },
+    {
       write: "a resolution the server failed on",
       refused: {
         name: "commentThread.resolve",

@@ -4,6 +4,7 @@ import type {
   SyncOutboxEntry,
   SyncOutboxPageInput,
   SyncSent,
+  SyncUploadPageInput,
   SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
 import {
@@ -64,8 +65,22 @@ export class LabelNameOutboxService implements SyncOutbox<LabelNameSaveArgs> {
     return Number(row.waiting);
   }
 
-  public uploadPage(): Promise<LabelNameSaveArgs[]> {
-    return Promise.resolve([]);
+  public async uploadPage({
+    again = false,
+    after,
+    limit,
+    ...writer
+  }: SyncUploadPageInput): Promise<LabelNameSaveArgs[]> {
+    if (!again) {
+      return [];
+    }
+    const rows = await this.namedBy(writer)
+      .selectAll()
+      .$if(after !== null, (query) => query.where("id", ">", after?.id ?? ""))
+      .orderBy("id")
+      .limit(limit)
+      .execute();
+    return rows.map(argsOf);
   }
 
   public uploadCount(): Promise<number> {
@@ -131,18 +146,38 @@ export class LabelNameOutboxService implements SyncOutbox<LabelNameSaveArgs> {
       .execute();
   }
 
-  public requeue(_writer: SyncWriter, _ids: readonly string[]): Promise<void> {
-    return Promise.resolve();
+  public async requeue(
+    writer: SyncWriter,
+    ids: readonly string[],
+  ): Promise<void> {
+    if (ids.length === 0) {
+      return;
+    }
+    await this.db
+      .insertInto("known_label_name_outbox")
+      .columns(["org_id", "name_id", "revision"])
+      .expression(
+        this.namedBy(writer)
+          .select((eb) => ["org_id", "id", eb.lit(1).as("revision")])
+          .where("id", "in", ids),
+      )
+      .onConflict((conflict) =>
+        conflict.columns(["org_id", "name_id"]).doNothing(),
+      )
+      .execute();
   }
 
   private isTaken(orgId: string): boolean {
     return this.server.offers(orgId, LABELS_FEATURE);
   }
 
-  private namesOf({ orgId, owner }: SyncWriter) {
+  private namesOf(writer: SyncWriter) {
+    return this.namedBy(writer).select("known_label_name.id");
+  }
+
+  private namedBy({ orgId, owner }: SyncWriter) {
     return this.db
       .selectFrom("known_label_name")
-      .select("known_label_name.id")
       .where("known_label_name.org_id", "=", orgId)
       .where("known_label_name.set_by", "=", owner);
   }

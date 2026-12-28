@@ -10,7 +10,7 @@ import type {
   PokeListener,
   PokeWatch,
   PullResult,
-  PullWindow,
+  PullWindowInput,
   PushAnswer,
   PushBatch,
   SentDocument,
@@ -54,7 +54,7 @@ interface ServerState {
   disconnectsOnRead?: boolean;
   sessionReads?: number;
   push?: (batch: PushBatch) => Promise<PushAnswer>;
-  pull?: (window: PullWindow) => Promise<PullResult>;
+  pull?: (window: PullWindowInput) => Promise<PullResult>;
   watch?: (listener: PokeListener) => Promise<PokeWatch | null>;
   put?: (upload: DocumentUpload) => Promise<SentDocument>;
   read?: (id: string) => Promise<DocumentContent | null>;
@@ -62,7 +62,7 @@ interface ServerState {
 
 const warnings: { message: string; fields: unknown }[] = [];
 
-function nothingAfter(window: PullWindow): Promise<PullResult> {
+function nothingAfter(window: PullWindowInput): Promise<PullResult> {
   return Promise.resolve({
     changes: [],
     cursor: window.after,
@@ -70,6 +70,7 @@ function nothingAfter(window: PullWindow): Promise<PullResult> {
     more: false,
     directory: null,
     storage: null,
+    history: null,
   });
 }
 
@@ -82,6 +83,7 @@ const CHANGED: PullResult = {
   more: false,
   directory: null,
   storage: null,
+  history: null,
 };
 
 const MEMBERSHIP = {
@@ -414,6 +416,7 @@ describe.each([
           more: false,
           directory: null,
           storage: null,
+          history: null,
         },
       });
     },
@@ -429,7 +432,7 @@ describe.each([
   });
 
   it("says detached and pulls nothing when the session is another member's", async () => {
-    const pulled: PullWindow[] = [];
+    const pulled: PullWindowInput[] = [];
     const sync = create({
       ...CONNECTED,
       membership: { ...MEMBERSHIP, memberId: LOCAL.owner },

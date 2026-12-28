@@ -26,6 +26,7 @@ import {
   STOPPED,
   UNSETTLED,
 } from "@repo/core/modules/sync/services/sync-push/sync-push.types";
+import { SyncRollbackService } from "@repo/core/modules/sync/services/sync-rollback/sync-rollback.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 
 function numberedWrite({ id, name, args }: SyncMutation): SyncNumberedWrite {
@@ -53,6 +54,7 @@ export class SyncPushService {
     private readonly sync: SyncSessionService,
     @Inject(SYNC_ORGANISATION_REPOSITORY)
     private readonly organisations: SyncOrganisationRepositoryPort,
+    private readonly rollbacks: SyncRollbackService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "sync" });
@@ -102,6 +104,15 @@ export class SyncPushService {
         },
         firstGiven,
       });
+    }
+    if (
+      answer.failure === "out-of-order" &&
+      (await this.rollbacks.foundInPush(
+        organisation,
+        answer.lastMutationId,
+      )) === "resending"
+    ) {
+      return STOPPED;
     }
     if (answer.failure === "out-of-order" && !realigned) {
       organisation.realign(answer.lastMutationId);

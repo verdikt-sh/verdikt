@@ -18,6 +18,7 @@ import {
   type WrittenComments,
 } from "~/sync/database/shared-content.repository";
 import { type PokeAttachOptions, PokeGateway } from "~/sync/poke/poke.gateway";
+import { SyncEpochService } from "~/sync/services/sync-epoch.service";
 
 export {
   notifyReached,
@@ -39,7 +40,12 @@ export class SyncService
     @Inject(CHANGE_FEED_LIFECYCLE) private readonly feed: ChangeFeedLifecycle,
     private readonly sharedContent: SharedContentRepository,
     private readonly accounts: AccountsService,
+    private readonly epochs: SyncEpochService,
   ) {}
+
+  public ensureEpochOpen(): Promise<void> {
+    return this.epochs.ensureOpen();
+  }
 
   public attachPoke(options: PokeAttachOptions): void {
     this.poke.attach(options);

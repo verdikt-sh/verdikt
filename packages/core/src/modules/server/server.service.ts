@@ -22,7 +22,7 @@ import {
   type PokeListener,
   type PokeWatch,
   type PullResult,
-  type PullWindow,
+  type PullWindowInput,
   type PushAnswer,
   type PushBatch,
   SERVER_API_PORT,
@@ -231,7 +231,7 @@ export class ServerService {
     orgId,
     window,
     signal,
-  }: SyncCall<{ window: PullWindow }>): Promise<PullResult> {
+  }: SyncCall<{ window: PullWindowInput }>): Promise<PullResult> {
     const pulled = await this.call({
       orgId,
       send: (key) => this.api.pullChanges(key, { ...window, signal }),

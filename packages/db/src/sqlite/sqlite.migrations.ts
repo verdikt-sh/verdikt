@@ -96,6 +96,7 @@ import * as createKnownLabelName from "@repo/db/sqlite/migrations/0094-create-kn
 import * as createLabelAndCostOutboxes from "@repo/db/sqlite/migrations/0095-create-label-and-cost-outboxes";
 import * as queueLabelsAndCosts from "@repo/db/sqlite/migrations/0096-queue-labels-and-costs";
 import * as createSyncUnsentWrite from "@repo/db/sqlite/migrations/0097-create-sync-unsent-write";
+import * as addSyncWithdrawalSentAt from "@repo/db/sqlite/migrations/0098-add-sync-withdrawal-sent-at";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -200,4 +201,5 @@ export const sqliteMigrations: Migrations = {
   "0095-create-label-and-cost-outboxes": createLabelAndCostOutboxes,
   "0096-queue-labels-and-costs": queueLabelsAndCosts,
   "0097-create-sync-unsent-write": createSyncUnsentWrite,
+  "0098-add-sync-withdrawal-sent-at": addSyncWithdrawalSentAt,
 };

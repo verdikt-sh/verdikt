@@ -5,6 +5,7 @@ import type {
   SyncOutboxEntry,
   SyncOutboxPageInput,
   SyncSent,
+  SyncUploadPageInput,
   SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
 import {
@@ -12,6 +13,7 @@ import {
   type LabelDb,
   type LabelTables,
 } from "@repo/core/modules/label/database/label.tables";
+import type { LabelledTaskRow } from "@repo/core/modules/label/domain/label-set/label-set.types";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { LABELS_FEATURE } from "@repo/server-contract/protocol";
@@ -73,8 +75,36 @@ export class TaskLabelOutboxService implements SyncOutbox<TaskLabelArgs> {
     return Number(row.waiting);
   }
 
-  public uploadPage(): Promise<TaskLabelArgs[]> {
-    return Promise.resolve([]);
+  public async uploadPage({
+    again = false,
+    after,
+    limit,
+    ...writer
+  }: SyncUploadPageInput): Promise<TaskLabelArgs[]> {
+    if (!again) {
+      return [];
+    }
+    const tasks = await this.setBy(writer)
+      .select("task_id")
+      .select((eb) => eb.fn.max("set_at").as("set_at"))
+      .$if(after !== null, (query) =>
+        query.where("task_id", ">", after?.id ?? ""),
+      )
+      .groupBy("task_id")
+      .orderBy("task_id")
+      .limit(limit)
+      .execute();
+    const labels = await this.labelsOf(
+      tasks.map(({ task_id: taskId }) => taskId),
+    );
+    return tasks.map(({ task_id: taskId, set_at: setAt }) => ({
+      id: taskId,
+      updatedAt: new Date(setAt).toISOString(),
+      set: (labels.get(taskId) ?? [])
+        .filter(({ set_by: setBy }) => setBy === writer.owner)
+        .map(pushedLabel),
+      remove: [],
+    }));
   }
 
   public uploadCount(): Promise<number> {
@@ -218,8 +248,96 @@ export class TaskLabelOutboxService implements SyncOutbox<TaskLabelArgs> {
       .execute();
   }
 
-  public requeue(_writer: SyncWriter, _ids: readonly string[]): Promise<void> {
-    return Promise.resolve();
+  public async requeue(
+    writer: SyncWriter,
+    ids: readonly string[],
+  ): Promise<void> {
+    if (ids.length === 0) {
+      return;
+    }
+    await this.db
+      .insertInto("task_label_outbox")
+      .columns([
+        "org_id",
+        "task_id",
+        "key",
+        "member_id",
+        "changed_at",
+        "revision",
+      ])
+      .expression(
+        this.setBy(writer)
+          .select(["org_id", "task_id", "key", "set_by", "set_at"])
+          .select((eb) =>
+            eb(
+              eb.fn.coalesce(
+                eb
+                  .selectFrom("task_label_outbox")
+                  .select((queued) => queued.fn.max("revision").as("revision"))
+                  .whereRef(
+                    "task_label_outbox.org_id",
+                    "=",
+                    "task_label.org_id",
+                  )
+                  .whereRef(
+                    "task_label_outbox.task_id",
+                    "=",
+                    "task_label.task_id",
+                  ),
+                eb.lit(0),
+              ),
+              "+",
+              1,
+            ).as("revision"),
+          )
+          .where("task_id", "in", ids),
+      )
+      .onConflict((conflict) =>
+        conflict.columns(["org_id", "task_id", "key"]).doNothing(),
+      )
+      .execute();
+  }
+
+  public async dropHeld(
+    orgId: string,
+    tasks: readonly LabelledTaskRow[],
+  ): Promise<void> {
+    const waiting = await readList(
+      tasks.map(({ taskId }) => taskId),
+      (asked) =>
+        this.db
+          .selectFrom("task_label_outbox")
+          .selectAll()
+          .where("org_id", "=", orgId)
+          .where("task_id", "in", asked)
+          .execute(),
+    );
+    const served = new Map(
+      tasks.map(({ taskId, labels }) => [
+        taskId,
+        new Map(labels.map(({ key, setAt }) => [key, setAt.getTime()])),
+      ]),
+    );
+    const held = waiting.filter(
+      ({ task_id: taskId, key, changed_at: changedAt }) =>
+        (served.get(taskId)?.get(key) ?? Number.NaN) >= changedAt.getTime(),
+    );
+    for (const { task_id: taskId, key, revision } of held) {
+      await this.db
+        .deleteFrom("task_label_outbox")
+        .where("org_id", "=", orgId)
+        .where("task_id", "=", taskId)
+        .where("key", "=", key)
+        .where("revision", "=", revision)
+        .execute();
+    }
+  }
+
+  private setBy({ orgId, owner }: SyncWriter) {
+    return this.db
+      .selectFrom("task_label")
+      .where("org_id", "=", orgId)
+      .where("set_by", "=", owner);
   }
 
   private isTaken(orgId: string): boolean {

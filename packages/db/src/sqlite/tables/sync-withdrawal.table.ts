@@ -7,6 +7,7 @@ export interface SyncWithdrawalTable {
   owner: string;
   args_json: string;
   created_at: Date;
+  sent_at: Date | null;
 }
 
 export const SYNC_WITHDRAWAL_COLUMNS = {
@@ -16,4 +17,5 @@ export const SYNC_WITHDRAWAL_COLUMNS = {
   owner: { kind: "text", nullable: false, optional: false },
   args_json: { kind: "text", nullable: false, optional: false },
   created_at: { kind: "timestamp", nullable: false, optional: false },
+  sent_at: { kind: "timestamp", nullable: true, optional: true },
 } as const satisfies TableColumns<SyncWithdrawalTable>;

@@ -10,6 +10,7 @@ export const syncStatusSchema = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("solo") }),
   z.strictObject({
     state: z.literal("uploading"),
+    again: z.boolean(),
     tasks: syncSentSchema,
     documents: syncSentSchema,
     percent: z.number().int().min(0).max(100),
@@ -34,6 +35,11 @@ export const syncUnsentSchema = z.strictObject({
   trouble: z.boolean(),
 });
 
+export const syncRestoredSchema = z.strictObject({
+  orgId: z.uuid(),
+  at: z.iso.datetime(),
+});
+
 export const unsentElsewhereSchema = z.strictObject({
   orgId: z.uuid(),
   count: z.number().int().positive(),
@@ -45,6 +51,7 @@ export const syncStatusSnapshotSchema = z.strictObject({
   unsent: syncUnsentSchema,
   unsentElsewhere: z.array(unsentElsewhereSchema),
   live: z.boolean(),
+  restored: syncRestoredSchema.nullable(),
   pulled: z.number().int().nonnegative(),
   next: z.number().int().nonnegative(),
 });
@@ -171,6 +178,7 @@ export type UnsentKind = z.infer<typeof unsentKindSchema>;
 export type UnsentReason = z.infer<typeof unsentReasonSchema>;
 export type UnsentText = z.infer<typeof unsentTextSchema>;
 export type UnsentTextInput = z.infer<typeof unsentTextInputSchema>;
+export type SyncRestored = z.infer<typeof syncRestoredSchema>;
 export type SyncUnsent = z.infer<typeof syncUnsentSchema>;
 export type UnsentElsewhere = z.infer<typeof unsentElsewhereSchema>;
 export type SyncAnnouncement = z.infer<typeof syncAnnouncementSchema>;

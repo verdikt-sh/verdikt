@@ -29,6 +29,7 @@ const ANOTHER_ORG_ID = "0190a3c2-7b1e-7c00-8000-00000000a0a0";
 
 const UPLOADING = {
   state: "uploading",
+  again: false,
   tasks: { sent: 25, total: 65 },
   documents: { sent: 90, total: 236 },
   percent: 38,
@@ -70,6 +71,7 @@ vi.mock("~/lib/host", async () => {
           unsent: { count: 0, waiting: 0, version: 0, trouble: false },
           unsentElsewhere: [],
           live: true,
+          restored: null,
           next: 0,
           pulled: 0,
         }),
@@ -101,6 +103,7 @@ function snapshot(status: unknown, next: number): SyncStatusSnapshot {
     unsent: { count: 0, waiting: 0, version: 0, trouble: false },
     unsentElsewhere: [],
     live: true,
+    restored: null,
     next,
     pulled: 0,
   } as SyncStatusSnapshot;
@@ -144,6 +147,27 @@ it("renders nothing of its own", () => {
   expect(view.container).toBeEmptyDOMElement();
 });
 
+it("tells once that the server was restored, and not that everything was uploaded", async () => {
+  const restored = { orgId: NORTHWIND_ID, at: new Date().toISOString() };
+  const old = { orgId: NORTHWIND_ID, at: "2026-01-01T00:00:00.000Z" };
+  host.changes = [
+    { ...snapshot({ state: "synced" }, 1), restored: old },
+    snapshot({ ...UPLOADING, again: true }, 2),
+    { ...snapshot({ state: "synced" }, 3), restored },
+    { ...snapshot({ state: "synced" }, 4), restored },
+  ];
+
+  mount();
+
+  await waitFor(() => {
+    expect(host.changes).toHaveLength(4);
+    expect(host.notify).toHaveBeenCalled();
+  });
+  expect(host.notify.mock.calls).toEqual([
+    ["SYNC.RESTORED", { organisation: "Northwind" }],
+  ]);
+});
+
 it("says everything is on the server once the upload it saw is over", async () => {
   host.changes = [snapshot(UPLOADING, 1), snapshot({ state: "synced" }, 2)];
 
@@ -163,6 +187,7 @@ it("says nothing once an upload that had nothing to send is over", async () => {
     snapshot(
       {
         state: "uploading",
+        again: false,
         tasks: { sent: 0, total: 0 },
         documents: { sent: 0, total: 0 },
         percent: 0,

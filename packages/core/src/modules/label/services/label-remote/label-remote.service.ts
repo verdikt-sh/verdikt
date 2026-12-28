@@ -12,6 +12,7 @@ export interface ReceivedLabelRows {
   orgId: string;
   tasks: readonly RemoteRow[];
   names: readonly RemoteRow[];
+  resending: boolean;
 }
 
 const instant = z.iso.datetime().transform((text) => new Date(text));
@@ -78,10 +79,12 @@ export class LabelRemoteService {
     orgId,
     tasks,
     names,
+    resending,
   }: ReceivedLabelRows): Promise<void> {
     await this.edits.receive({
       orgId,
       tasks: tasks.flatMap((row) => labelledTaskIn(row) ?? []),
+      resending,
     });
     await this.renames.receive(
       orgId,

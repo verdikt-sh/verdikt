@@ -59,4 +59,9 @@ export class NotifiedCommentCursorAggregate extends Entity<NotifiedCommentCursor
     this.props.seq = seq;
     this.touch(at);
   }
+
+  public startOver(at: Date): void {
+    this.props.seq = 0;
+    this.touch(at);
+  }
 }

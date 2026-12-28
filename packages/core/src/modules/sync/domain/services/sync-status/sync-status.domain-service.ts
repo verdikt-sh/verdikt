@@ -12,12 +12,13 @@ function uploadingOf(upload: SyncUpload | null): SyncStatus | null {
   if (upload === null) {
     return null;
   }
-  const { tasks, documents } = upload;
+  const { again, tasks, documents } = upload;
   const sent = tasks.sent + documents.sent;
   const total = tasks.total + documents.total;
   const percent = total === 0 ? 0 : Math.floor((sent / total) * 100);
   return {
     state: "uploading",
+    again,
     tasks,
     documents,
     percent: Math.min(LAST_PERCENT_BEFORE_DONE, percent),

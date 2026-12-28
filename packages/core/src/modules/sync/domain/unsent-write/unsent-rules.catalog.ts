@@ -4,13 +4,18 @@ import type {
   UnsentRule,
 } from "@repo/core/modules/sync/domain/unsent-write/unsent-write.types";
 
-export interface RefusedWrite {
+export interface RefusedWriteInput {
   name: SyncedName;
   reason: UnsentReason;
   deletes: boolean;
+  parentHere?: boolean;
 }
 
-const NEVER_IGNORED = { deletions: false, names: [] } as const;
+const NEVER_IGNORED = {
+  deletions: false,
+  names: [],
+  evenIfParentHere: true,
+} as const;
 
 const FAILED: UnsentRule = {
   retry: "soon",
@@ -32,11 +37,19 @@ export const UNSENT_RULES: Record<UnsentReason, UnsentRule> = {
     ...FAILED,
     retry: "slowly",
     waitsForParent: true,
-    ignored: { deletions: true, names: ["commentThread.resolve"] },
+    ignored: {
+      deletions: true,
+      names: ["commentThread.resolve"],
+      evenIfParentHere: false,
+    },
   },
   "not-owner": {
     ...REFUSED,
-    ignored: { deletions: false, names: ["commentThread.resolve"] },
+    ignored: {
+      deletions: false,
+      names: ["commentThread.resolve"],
+      evenIfParentHere: true,
+    },
   },
   "not-understood": REFUSED,
   invalid: REFUSED,
@@ -44,11 +57,23 @@ export const UNSENT_RULES: Record<UnsentReason, UnsentRule> = {
   overtaken: {
     ...REFUSED,
     retry: "never",
-    ignored: { deletions: false, names: ["taskActivity.save"] },
+    ignored: {
+      deletions: false,
+      names: ["taskActivity.save"],
+      evenIfParentHere: true,
+    },
   },
 };
 
-export function isIgnored({ name, reason, deletes }: RefusedWrite): boolean {
-  const { deletions, names } = UNSENT_RULES[reason].ignored;
-  return (deletes && deletions) || names.includes(name);
+export function isIgnored({
+  name,
+  reason,
+  deletes,
+  parentHere = false,
+}: RefusedWriteInput): boolean {
+  const { deletions, names, evenIfParentHere } = UNSENT_RULES[reason].ignored;
+  return (
+    (deletes && deletions) ||
+    (names.includes(name) && (evenIfParentHere || !parentHere))
+  );
 }

@@ -191,6 +191,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
           more: false,
           directory: 0,
           storage: null,
+          history: null,
         },
       });
     });

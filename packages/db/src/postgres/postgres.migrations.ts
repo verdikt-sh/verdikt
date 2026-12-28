@@ -33,6 +33,7 @@ import * as createAutomationCopy from "@repo/db/postgres/migrations/0031-create-
 import * as addCommentWrittenWith from "@repo/db/postgres/migrations/0032-add-comment-written-with";
 import * as createTaskLabels from "@repo/db/postgres/migrations/0033-create-task-labels";
 import * as createCosts from "@repo/db/postgres/migrations/0034-create-costs";
+import * as createSyncEpoch from "@repo/db/postgres/migrations/0035-create-sync-epoch";
 
 export const postgresMigrations: Migrations = {
   "0001-create-auth-tables": createAuthTables,
@@ -69,4 +70,5 @@ export const postgresMigrations: Migrations = {
   "0032-add-comment-written-with": addCommentWrittenWith,
   "0033-create-task-labels": createTaskLabels,
   "0034-create-costs": createCosts,
+  "0035-create-sync-epoch": createSyncEpoch,
 };

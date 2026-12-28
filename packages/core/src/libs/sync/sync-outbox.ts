@@ -19,6 +19,7 @@ export interface SyncUploadScope extends SyncWriter {
 }
 
 export interface SyncUploadPageInput extends SyncUploadScope {
+  again?: boolean;
   after: { updatedAt: Date; id: string } | null;
   limit: number;
 }

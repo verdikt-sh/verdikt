@@ -56,7 +56,7 @@ import type {
   PokeListener,
   PokeWatch,
   PullResult,
-  PullWindow,
+  PullWindowInput,
   PushAnswer,
   PushBatch,
   PutConversationChunkRefusal,
@@ -325,7 +325,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
 
   public async pullChanges(
     session: SessionKey,
-    window: PullWindow,
+    window: PullWindowInput,
   ): Promise<ServerAnswer<PullResult>> {
     return this.asMember(session, ({ script }) => ({
       ok: true,

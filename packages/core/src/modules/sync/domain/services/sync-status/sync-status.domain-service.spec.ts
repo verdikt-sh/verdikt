@@ -17,6 +17,7 @@ const CONNECTED: SyncFacts = {
   unsent: { count: 0, waiting: 0, version: 0, trouble: false },
   unsentElsewhere: [],
   live: true,
+  restored: null,
 };
 
 function uploading(
@@ -24,6 +25,7 @@ function uploading(
   documents: [number, number],
 ): SyncUpload {
   return {
+    again: false,
     tasks: { sent: tasks[0], total: tasks[1] },
     documents: { sent: documents[0], total: documents[1] },
   };
@@ -77,6 +79,7 @@ describe("SyncStatusDomainService", () => {
       sync.statusOf({ ...CONNECTED, upload: uploading([18, 42], [12, 37]) }),
     ).toEqual({
       state: "uploading",
+      again: false,
       tasks: { sent: 18, total: 42 },
       documents: { sent: 12, total: 37 },
       percent: 37,
@@ -100,6 +103,7 @@ describe("SyncStatusDomainService", () => {
       sync.statusOf({ ...CONNECTED, upload: uploading([42, 42], [0, 0]) }),
     ).toEqual({
       state: "uploading",
+      again: false,
       tasks: { sent: 42, total: 42 },
       documents: { sent: 0, total: 0 },
       percent: 99,

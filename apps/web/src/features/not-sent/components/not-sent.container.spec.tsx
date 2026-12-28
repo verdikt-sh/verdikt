@@ -131,6 +131,7 @@ async function mount(
       unsent: next,
       unsentElsewhere: [],
       live: true,
+      restored: null,
       pulled: 0,
       next: 1,
     });
@@ -464,6 +465,21 @@ it("says it is sending, not that everything is sent, while a change is on its wa
     { count: 0, waiting: 0, version: 1, trouble: false },
     { status: { state: "syncing" } },
   );
+
+  expect(screen.getByText("Sending…")).toBeInTheDocument();
+  expect(screen.queryByText("Everything is sent")).not.toBeInTheDocument();
+});
+
+it("says it is sending while a restored server gets everything again", async () => {
+  await mount(NOTHING, {
+    status: {
+      state: "uploading",
+      again: true,
+      tasks: { sent: 0, total: 0 },
+      documents: { sent: 0, total: 0 },
+      percent: 0,
+    },
+  });
 
   expect(screen.getByText("Sending…")).toBeInTheDocument();
   expect(screen.queryByText("Everything is sent")).not.toBeInTheDocument();
