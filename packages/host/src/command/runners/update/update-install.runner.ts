@@ -1,3 +1,4 @@
+import { breakingText } from "@repo/host/command/breaking-text";
 import {
   type CommandPlan,
   type CommandRunner,
@@ -18,13 +19,19 @@ export class UpdateInstallRunner implements CommandRunner<"update install"> {
         help: "verdikt update check",
       });
     }
-    const { version } = release;
+    const { version, breaking } = release;
+    const breaks = breakingText(breaking);
     return {
       kind: "do",
       calls: [
         planned("electronBridge.verdikt:update-install-request", {
           input: { kind: "install-update", version },
-          about: { title: null, detail: `Verdikt ${version}` },
+          about: {
+            title: null,
+            detail: [`Verdikt ${version}`, breaks]
+              .filter((line) => line !== null)
+              .join("\n"),
+          },
         }),
       ],
       after: () =>

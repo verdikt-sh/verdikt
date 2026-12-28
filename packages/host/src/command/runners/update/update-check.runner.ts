@@ -1,3 +1,4 @@
+import { breakingText } from "@repo/host/command/breaking-text";
 import {
   type CommandOutput,
   type CommandPlan,
@@ -12,7 +13,10 @@ function said({ status, release }: ReleaseCheck): string {
     return [
       `Verdikt ${release.version} is out. Install it with: verdikt update install`,
       release.url,
-    ].join("\n");
+      breakingText(release.breaking),
+    ]
+      .filter((line) => line !== null)
+      .join("\n");
   }
   if (status === "unread") {
     return "The releases on GitHub could not be read. Check again later.";

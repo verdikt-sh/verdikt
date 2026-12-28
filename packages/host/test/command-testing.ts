@@ -128,6 +128,7 @@ export interface CommandBedOptions {
   readonly testServerFile?: string | null;
   readonly testSyncFile?: string | null;
   readonly cipher?: SecretCipher;
+  readonly appChannel?: "dev" | "stable";
 }
 
 export async function bootCommands({
@@ -135,10 +136,15 @@ export async function bootCommands({
   testServerFile = null,
   testSyncFile = null,
   cipher = SILENT_KEYCHAIN,
+  appChannel = "dev",
 }: CommandBedOptions = {}): Promise<CommandBed> {
   const app = await NestFactory.createApplicationContext(
     HostModule.forRoot({
-      env: { VERDIKT_APP_VERSION: "9.9.9", VERDIKT_HOST_ADAPTERS: "fake" },
+      env: {
+        VERDIKT_APP_VERSION: "9.9.9",
+        VERDIKT_APP_CHANNEL: appChannel,
+        VERDIKT_HOST_ADAPTERS: "fake",
+      },
       run: null,
       cipher,
       testServerFile,

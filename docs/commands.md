@@ -919,20 +919,22 @@ verdikt account use ada@example.com --session 7f3a
 
 ## `organization`, `member`
 
-| Command                                  | What it does                                                      | Effect     | Undo                                     |
-| ---------------------------------------- | ----------------------------------------------------------------- | ---------- | ---------------------------------------- |
-| `organization disconnect <organization>` | Leave an organization on this device: its copies are deleted here | Asks first |                                          |
-| `organization list`                      | List the organizations this device is connected to                | Reads      |                                          |
-| `organization connect <address> <email>` | Connect this device to an organization, the password typed apart  | Asks first | `organization disconnect <organization>` |
-| `organization check <organization>`      | Try to reach the server of an organization again                  | Acts       |                                          |
-| `organization join [link]`               | Join an organization, or reset a password, with a link you got    | Asks first |                                          |
-| `member rename-me <name>`                | Change the name the members of an organization see                | Acts       |                                          |
-| `member list`                            | List the members of an organization and their role                | Reads      |                                          |
-| `member remove <member>`                 | Remove a member from an organization and sign their devices out   | Asks first |                                          |
-| `member reset-password <member>`         | End the password of a member and sign their devices out           | Asks first |                                          |
-| `member invite`                          | Print a link that lets one person join an organization            | Asks first | `member revoke-link <link>`              |
-| `member reset-link <member>`             | Print a link that lets a member choose a new password             | Asks first | `member revoke-link <link>`              |
-| `member revoke-link <link>`              | End an invitation or a reset link before it is used               | Asks first |                                          |
+| Command                                  | What it does                                                              | Effect     | Undo                                     |
+| ---------------------------------------- | ------------------------------------------------------------------------- | ---------- | ---------------------------------------- |
+| `organization disconnect <organization>` | Leave an organization on this device: its copies are deleted here         | Asks first |                                          |
+| `organization list`                      | List the organizations this device is connected to                        | Reads      |                                          |
+| `organization connect <address> <email>` | Connect this device to an organization, the password typed apart          | Asks first | `organization disconnect <organization>` |
+| `organization check <organization>`      | Try to reach the server of an organization again                          | Acts       |                                          |
+| `organization join [link]`               | Join an organization, or reset a password, with a link you got            | Asks first |                                          |
+| `organization updates`                   | Say which servers you administer have a newer version, and what it breaks | Reads      |                                          |
+| `organization update <organization>`     | Update the server of an organization to the newest stable version         | Asks first |                                          |
+| `member rename-me <name>`                | Change the name the members of an organization see                        | Acts       |                                          |
+| `member list`                            | List the members of an organization and their role                        | Reads      |                                          |
+| `member remove <member>`                 | Remove a member from an organization and sign their devices out           | Asks first |                                          |
+| `member reset-password <member>`         | End the password of a member and sign their devices out                   | Asks first |                                          |
+| `member invite`                          | Print a link that lets one person join an organization                    | Asks first | `member revoke-link <link>`              |
+| `member reset-link <member>`             | Print a link that lets a member choose a new password                     | Asks first | `member revoke-link <link>`              |
+| `member revoke-link <link>`              | End an invitation or a reset link before it is used                       | Asks first |                                          |
 
 Options:
 
@@ -942,6 +944,8 @@ Options:
   - `--name <name>`: The name others see
   - `--email <email>`: The email of the account
   - `--cancel`: Forget the link that waits
+- `verdikt organization update <organization>`
+  - `--yes`: Do it without the y/N question, for a script. An agent is asked all the same
 - `verdikt member rename-me <name>`
   - `--organization <name>`: The organization, the one shown when left out
 - `verdikt member list`
@@ -968,6 +972,8 @@ verdikt organization list
 verdikt organization connect verdikt.example.com ada@example.com
 verdikt organization check northwind
 verdikt organization join 'https://verdikt.example.com/invite/k7Qm2x9R'
+verdikt organization updates
+verdikt organization update northwind
 verdikt member rename-me 'Ada Lovelace'
 verdikt member list
 verdikt member remove sam@example.com
@@ -1371,6 +1377,7 @@ verdikt completion fish > ~/.config/fish/completions/verdikt.fish
 | `session.view`                    | Says which session the window shows, which drives its unread marks                                              |
 | `repo.taskStart`                  | Says which branch the New task dialog starts from when it opens beside a task; a command names it with --branch |
 | `sync.announcement`               | Counts what a first sync would send, which nothing asks for today                                               |
+| `serverUpdate.acknowledge`        | it closes the notice of an update that ended in the sidebar                                                     |
 | `script.stepTest`                 | Reads a test already played, for a screen opened again; `flow test` prints its own as it plays                  |
 | `comment.countOpen`               | Counts the open comments of each document for a badge; `comment list` reads them                                |
 | `checkpoint.putBackSeen`          | Closes the notice of the task page that says Verdikt put the files back                                         |

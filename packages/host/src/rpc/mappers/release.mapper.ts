@@ -2,10 +2,19 @@ import { CheckReleasesNowQuery } from "@repo/core/modules/release/queries/check-
 import type { CheckReleasesNowResponseDto } from "@repo/core/modules/release/queries/check-releases-now/check-releases-now.response.dto";
 import { FindNewerReleaseQuery } from "@repo/core/modules/release/queries/find-newer-release/find-newer-release.query";
 import type { FindNewerReleaseResponseDto } from "@repo/core/modules/release/queries/find-newer-release/find-newer-release.response.dto";
-import type { NewerRelease, ReleaseCheck } from "@repo/sdk";
+import type { BreakingChanges, NewerRelease, ReleaseCheck } from "@repo/sdk";
 
 export function toFindNewerReleaseQuery(): FindNewerReleaseQuery {
   return new FindNewerReleaseQuery();
+}
+
+export function toBreakingChanges(
+  breaking: FindNewerReleaseResponseDto["breaking"],
+): BreakingChanges {
+  return {
+    changes: breaking.changes.map(({ version, text }) => ({ version, text })),
+    isComplete: breaking.isComplete,
+  };
 }
 
 export function toNewerRelease(
@@ -15,6 +24,7 @@ export function toNewerRelease(
   return {
     version: found.version,
     url: found.url,
+    breaking: toBreakingChanges(found.breaking),
   };
 }
 
