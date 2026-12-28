@@ -16,7 +16,10 @@ import {
   type RunningChoice,
 } from "~/features/settings/components/change-account-dialog";
 import { SettingGroup } from "~/features/settings/components/setting-group";
-import { SpaceAccountLine } from "~/features/settings/components/space-account-line";
+import {
+  SpaceAccountChoice,
+  SpaceAccountLine,
+} from "~/features/settings/components/space-account-line";
 import { SPACE_ACCOUNT_SETTINGS } from "~/features/settings/lib/agent-settings";
 import { type NamedSpace, useNamedSpaces } from "~/hooks/use-named-spaces";
 import {
@@ -34,31 +37,46 @@ type Change = {
   opener: HTMLElement | null;
 };
 
+type AgentWithAccounts = { agent: Agent; overview: AgentAccountOverview };
+
 type Asked = Change & { facts: SpaceChangeFacts | null };
 
 function notifyNotChanged(error: unknown): void {
   notifySaveRefused(error);
 }
 
-export function SpaceAccounts({ agent }: { agent: Agent }) {
-  const overview = useAccountsOfAgent()(agent.id);
-  return hasSeveralAccounts(overview) ? (
-    <SpaceAccountList agent={agent} overview={overview} />
-  ) : null;
+export function SpaceAccounts({ agents }: { agents: readonly Agent[] }) {
+  const accountsOf = useAccountsOfAgent();
+  const shared = agents.flatMap((agent): AgentWithAccounts[] => {
+    const overview = accountsOf(agent.id);
+    return hasSeveralAccounts(overview) ? [{ agent, overview }] : [];
+  });
+  return shared.length === 0 ? null : <SpaceAccountList shared={shared} />;
+}
+
+function noteOf(shared: readonly AgentWithAccounts[]): string {
+  const [only, another] = shared;
+  return only === undefined || another !== undefined
+    ? "its sessions start with it, for each agent"
+    : `its ${only.agent.shortLabel} sessions start with it`;
 }
 
 function SpaceAccountList({
-  agent,
-  overview,
+  shared,
 }: {
-  agent: Agent;
-  overview: AgentAccountOverview;
+  shared: readonly AgentWithAccounts[];
 }) {
   const spaces = useNamedSpaces();
   const { mutate: readFacts } = useSpaceChangeFacts();
   const { mutate: change } = useChangeSpaceAccount(notifyNotChanged);
   const [asked, setAsked] = useState<Asked | null>(null);
-  const accounts = listedAccounts(overview);
+  const shownIn = (
+    { agent, overview }: AgentWithAccounts,
+    { space }: NamedSpace,
+  ): AgentAccount | null =>
+    asked?.named.space === space && asked.account.provider === agent.id
+      ? asked.account
+      : accountOfSpace(overview, space);
 
   function apply({ named, account }: Change, running: RunningChoice): void {
     setAsked(null);
@@ -99,27 +117,27 @@ function SpaceAccountList({
   return (
     <SettingGroup
       setting={SPACE_ACCOUNT_SETTINGS["space-accounts"]}
-      note={`its ${agent.shortLabel} sessions start with it`}
+      note={noteOf(shared)}
     >
       <ul
         aria-label="Account of each space"
         className="divide-y divide-border/60"
       >
         {spaces.map((named) => (
-          <SpaceAccountLine
-            key={spaceIdOf(named.space)}
-            agentName={agent.shortLabel}
-            named={named}
-            accounts={accounts}
-            shown={
-              asked !== null && asked.named.space === named.space
-                ? asked.account
-                : accountOfSpace(overview, named.space)
-            }
-            onPick={(account, opener) => {
-              pick({ named, account, opener });
-            }}
-          />
+          <SpaceAccountLine key={spaceIdOf(named.space)} named={named}>
+            {shared.map((one) => (
+              <SpaceAccountChoice
+                key={one.agent.id}
+                agent={one.agent}
+                space={named.name}
+                accounts={listedAccounts(one.overview)}
+                shown={shownIn(one, named)}
+                onPick={(account, opener) => {
+                  pick({ named, account, opener });
+                }}
+              />
+            ))}
+          </SpaceAccountLine>
         ))}
       </ul>
       {asked !== null && asked.facts !== null && (

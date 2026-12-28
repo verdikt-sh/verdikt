@@ -28,6 +28,45 @@ export const HOME_ACCOUNT = account({
 
 export const WORK_ACCOUNT = account();
 
+export const CODEX_HOME_ACCOUNT = account({
+  id: "own-codex",
+  provider: "codex",
+  own: true,
+  email: "robin@home.example.com",
+  plan: "plus",
+});
+
+export const CODEX_WORK_ACCOUNT = account({
+  id: "codex-work",
+  provider: "codex",
+  email: "robin@codex.example.com",
+  plan: "pro",
+});
+
+export function withCodex(
+  overview: AgentAccountOverview,
+  {
+    spaces = {},
+    accounts = [CODEX_HOME_ACCOUNT, CODEX_WORK_ACCOUNT],
+  }: {
+    spaces?: Record<string, string | null>;
+    accounts?: AgentAccount[];
+  },
+): AgentAccountOverview {
+  return {
+    ...overview,
+    accounts: [...overview.accounts, ...accounts],
+    spaces: [
+      ...overview.spaces,
+      ...Object.entries(spaces).map(([spaceId, accountId]) => ({
+        spaceId,
+        provider: "codex",
+        accountId,
+      })),
+    ],
+  };
+}
+
 export function sessionAccount(
   changes: Partial<SessionAccount> = {},
 ): SessionAccount {

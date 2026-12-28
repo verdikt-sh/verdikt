@@ -7,7 +7,7 @@ import {
 import { useEnterAccountCode } from "~/api/agent-account.mutations";
 import {
   type AccountSignIn,
-  NEW_ACCOUNT,
+  newAccountKeyOf,
   useAccountSignIn,
 } from "~/hooks/use-account-sign-ins";
 import { writeClipboard } from "~/lib/clipboard";
@@ -69,14 +69,14 @@ export function useSignInAccount(
 
 export function useResumeSignIns(): (overview: AgentAccountOverview) => void {
   const { resume } = useAccountSignInRun();
-  return ({ accounts }) => {
-    for (const { id, provider, own, email, signingIn } of accounts) {
+  return ({ accounts, adding }) => {
+    for (const { id, provider, signingIn } of accounts) {
       if (signingIn) {
-        resume(
-          { key: own || email !== null ? id : NEW_ACCOUNT, agent: provider },
-          id,
-        );
+        resume({ key: id, agent: provider }, id);
       }
+    }
+    for (const { accountId, provider } of adding) {
+      resume({ key: newAccountKeyOf(provider), agent: provider }, accountId);
     }
   };
 }

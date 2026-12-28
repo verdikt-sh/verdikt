@@ -43,6 +43,18 @@ export function hasSeveralAccounts(
   return overview !== null && listedAccounts(overview).length > 1;
 }
 
+export function severalAccountsByAgent(
+  overview: AgentAccountOverview | null,
+): AgentAccountOverview[] {
+  if (overview === null) {
+    return [];
+  }
+  const agents = new Set(overview.accounts.map(({ provider }) => provider));
+  return [...agents]
+    .map((agent) => accountsOfAgent(overview, agent))
+    .filter(hasSeveralAccounts);
+}
+
 export function accountById(
   { accounts }: AgentAccountOverview,
   accountId: string | null,
@@ -108,10 +120,13 @@ export function signInFailureText({
   return messageOf(code, { email: email ?? unnamed }).text;
 }
 
-export function accountTextOf(
-  overview: AgentAccountOverview,
+export function accountsTextOf(
+  overview: AgentAccountOverview | null,
   space: Space,
-): string {
-  const account = accountOfSpace(overview, space);
-  return account === null ? NO_ACCOUNT_YET : accountName(account);
+): string | null {
+  const names = severalAccountsByAgent(overview).map((ofAgent) => {
+    const account = accountOfSpace(ofAgent, space);
+    return account === null ? NO_ACCOUNT_YET : accountName(account);
+  });
+  return names.length === 0 ? null : [...new Set(names)].join(" · ");
 }

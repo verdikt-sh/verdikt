@@ -78,6 +78,11 @@ export const CODEX: Agent = {
   startsByDefault: false,
 };
 
+export const CODEX_WITH_ACCOUNTS: Agent = {
+  ...CODEX,
+  capabilities: [...CODEX.capabilities, "accounts"],
+};
+
 export const AGENTS: Agent[] = [CLAUDE, CODEX];
 
 export const INSTALLATION: AgentInstallation = {

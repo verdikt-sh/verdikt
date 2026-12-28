@@ -70,12 +70,12 @@ export function MoveConfirmContainer() {
   const membersCommented = useMembersCommented(
     request?.target.orgId === null ? request.taskId : null,
   );
-  const accountPointOf = useAccountPoint(request?.taskId ?? null);
+  const accountPointsOf = useAccountPoints(request?.taskId ?? null);
   if (request === null) {
     return null;
   }
   const { taskId, target, opener } = request;
-  const accountPoint = accountPointOf({
+  const accountPoints = accountPointsOf({
     from: target.orgId === null ? target.from.orgId : null,
     to: target.orgId,
     name: target.orgId === null ? PERSONAL_NAME : target.name,
@@ -87,7 +87,7 @@ export function MoveConfirmContainer() {
         organisation={target.from.name}
         connection={connection}
         membersCommented={membersCommented}
-        accountPoint={accountPoint}
+        accountPoints={accountPoints}
         opener={opener}
         onClose={close}
         onConfirm={() => {
@@ -101,7 +101,7 @@ export function MoveConfirmContainer() {
       key={`${taskId} ${target.orgId}`}
       organisation={target.name}
       copiesConversations={connection?.copiesConversations ?? null}
-      accountPoint={accountPoint}
+      accountPoints={accountPoints}
       opener={opener}
       onClose={close}
       onConfirm={() => {
@@ -111,22 +111,22 @@ export function MoveConfirmContainer() {
   );
 }
 
-function useAccountPoint(
+function useAccountPoints(
   taskId: string | null,
-): (move: AccountMove) => DialogPoint | null {
+): (move: AccountMove) => DialogPoint[] {
   const { data } = useTaskList();
   const accountsOf = useAccountsOfAgent();
   const nameOf = useAgentNames();
   const sessions = data?.tasks.find(({ id }) => id === taskId)?.sessions ?? [];
-  return (move) => {
-    for (const { agent } of sessions) {
+  const agents = [...new Set(sessions.map(({ agent }) => agent))];
+  return (move) =>
+    agents.flatMap((agent) => {
       const overview = accountsOf(agent);
-      if (hasSeveralAccounts(overview)) {
-        return pointOf({ overview, agent: nameOf(agent) }, move);
-      }
-    }
-    return null;
-  };
+      const point = hasSeveralAccounts(overview)
+        ? pointOf({ overview, agent: nameOf(agent) }, move)
+        : null;
+      return point === null ? [] : [point];
+    });
 }
 
 function pointOf(

@@ -7,7 +7,7 @@ import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 
 import {
   type AccountSignIn,
-  NEW_ACCOUNT,
+  newAccountKeyOf,
   type SignInFailure,
   useAccountSignInActions,
 } from "~/hooks/use-account-sign-ins";
@@ -110,7 +110,7 @@ async function follow(accountId: string, run: Run): Promise<void> {
       case "link": {
         const { url, manualUrl } = change;
         store.change(key, { link: { url, manualUrl } });
-        if (!opened) {
+        if (!opened && !change.opened) {
           opened = true;
           heard.onLink?.(url);
         }
@@ -195,7 +195,7 @@ export function useAccountSignInRun(): {
     begin: (place, heard) => {
       const { key } = place;
       const run = runOf(place, heard);
-      const accountId = key === NEW_ACCOUNT ? null : key;
+      const accountId = key === newAccountKeyOf(place.agent) ? null : key;
       store.put(key, { ...OPENING, accountId });
       void start(run, accountId).catch((error: unknown) => {
         failed(error, run);

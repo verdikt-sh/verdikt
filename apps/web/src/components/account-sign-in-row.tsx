@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -9,6 +9,7 @@ import { signInFailureText } from "~/lib/agent-accounts";
 
 type AccountSignInRowProps = {
   title: string;
+  icon?: ReactNode;
   signIn: AccountSignIn;
   onBegin: () => void;
   onCancel: () => void;
@@ -28,6 +29,7 @@ function focusField(field: HTMLInputElement | null): void {
 
 export function AccountSignInRow({
   title,
+  icon,
   signIn,
   onBegin,
   onCancel,
@@ -36,12 +38,14 @@ export function AccountSignInRow({
 }: AccountSignInRowProps) {
   const [entering, setEntering] = useState(false);
   const { failure, link } = signIn;
+  const takesCode = link !== null && link.manualUrl !== null;
   return (
     <div
       role="group"
       aria-label={title}
       className="flex min-h-13 flex-wrap items-center gap-x-3 gap-y-1.5 py-2"
     >
+      {icon}
       <div className="min-w-0 flex-[1_1_12rem]">
         <div className="truncate text-item">{title}</div>
         {failure === null ? (
@@ -57,18 +61,21 @@ export function AccountSignInRow({
             >
               Copy the link
             </Button>
-            {" · "}
-            <Button
-              variant="inline-link"
-              size="inline"
-              aria-expanded={entering}
-              disabled={link === null || link.manualUrl === null}
-              onClick={() => {
-                setEntering(true);
-              }}
-            >
-              Enter a code
-            </Button>
+            {takesCode && (
+              <>
+                {" · "}
+                <Button
+                  variant="inline-link"
+                  size="inline"
+                  aria-expanded={entering}
+                  onClick={() => {
+                    setEntering(true);
+                  }}
+                >
+                  Enter a code
+                </Button>
+              </>
+            )}
           </div>
         ) : (
           <div role="alert" className="mt-0.5 text-row text-destructive-ink">

@@ -4,6 +4,7 @@ import type {
   ChangeSpaceAccountInput,
   ChooseSessionAccountInput,
   EnterAccountCodeInput,
+  SpaceAccount,
   SpaceChangeInput,
 } from "@repo/sdk/agent-account";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -16,9 +17,15 @@ type Snapshot = AgentAccountOverviewSnapshot;
 
 type Failed = (error: unknown) => void;
 
+type AgentSpace = Pick<SpaceAccount, "provider" | "spaceId">;
+
+function isOf(space: SpaceAccount, { spaceId, provider }: AgentSpace): boolean {
+  return space.spaceId === spaceId && space.provider === provider;
+}
+
 function withSpaceAccount(
   snapshot: Snapshot,
-  { spaceId, accountId }: { spaceId: string; accountId: string | null },
+  { accountId, ...place }: SpaceAccount,
 ): Snapshot {
   const { overview } = snapshot;
   return {
@@ -26,17 +33,18 @@ function withSpaceAccount(
     overview: {
       ...overview,
       spaces: overview.spaces.map((space) =>
-        space.spaceId === spaceId ? { ...space, accountId } : space,
+        isOf(space, place) ? { ...space, accountId } : space,
       ),
     },
   };
 }
 
-function boundIn({ overview }: Snapshot, spaceId: string): string | null {
-  return (
-    overview.spaces.find((space) => space.spaceId === spaceId)?.accountId ??
-    null
-  );
+function boundIn({ overview }: Snapshot, place: AgentSpace): string | null {
+  return overview.spaces.find((space) => isOf(space, place))?.accountId ?? null;
+}
+
+function agentOf({ overview }: Snapshot, accountId: string): string | null {
+  return overview.accounts.find(({ id }) => id === accountId)?.provider ?? null;
 }
 
 function withAccountBack(
@@ -53,7 +61,7 @@ function withAccountBack(
       ],
       spaces: overview.spaces.map((space) =>
         space.accountId === null
-          ? { ...space, accountId: boundIn(before, space.spaceId) }
+          ? { ...space, accountId: boundIn(before, space) }
           : space,
       ),
     },
@@ -69,14 +77,25 @@ export function useChangeSpaceAccount(onFailed: Failed) {
       serializedBy: ({ spaceId }) => spaceId,
       call: (input: ChangeSpaceAccountInput) =>
         orpc.agentAccount.changeSpaceAccount.call(input),
-      apply: (snapshot: Snapshot, input) => withSpaceAccount(snapshot, input),
-      revert: (snapshot, { input: { spaceId, accountId }, before }) =>
-        boundIn(snapshot, spaceId) === accountId
+      apply: (snapshot: Snapshot, { spaceId, accountId }) => {
+        const provider = agentOf(snapshot, accountId);
+        return provider === null
+          ? snapshot
+          : withSpaceAccount(snapshot, { spaceId, provider, accountId });
+      },
+      revert: (snapshot, { input: { spaceId, accountId }, before }) => {
+        const provider = agentOf(before, accountId);
+        if (provider === null) {
+          return snapshot;
+        }
+        const place = { spaceId, provider };
+        return boundIn(snapshot, place) === accountId
           ? withSpaceAccount(snapshot, {
-              spaceId,
-              accountId: boundIn(before, spaceId),
+              ...place,
+              accountId: boundIn(before, place),
             })
-          : snapshot,
+          : snapshot;
+      },
     }),
     onError: onFailed,
   });

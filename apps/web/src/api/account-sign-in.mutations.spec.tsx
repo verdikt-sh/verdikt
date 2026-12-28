@@ -13,16 +13,21 @@ import {
   WORK_ACCOUNT,
 } from "~/__tests__/agent-accounts";
 import { useAccountSignInRun } from "~/api/account-sign-in.mutations";
-import { NEW_ACCOUNT, useAccountSignIns } from "~/hooks/use-account-sign-ins";
+import {
+  newAccountKeyOf,
+  useAccountSignIns,
+} from "~/hooks/use-account-sign-ins";
 import { agentAccountsQuery } from "~/lib/agent-accounts-query";
 
-const NEW = { key: NEW_ACCOUNT, agent: "claude" };
+const NEW_KEY = newAccountKeyOf("claude");
+const NEW = { key: NEW_KEY, agent: "claude" };
 const WORK = { key: "work", agent: "claude" };
 
 const LINK = {
   kind: "link",
   url: "https://claude.example.com/authorize?local",
   manualUrl: "https://claude.example.com/authorize?code",
+  opened: false,
 } as const;
 
 const host = vi.hoisted(() => ({
@@ -82,7 +87,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   const page = open();
   act(() => {
-    page.current.run.cancel(NEW_ACCOUNT);
+    page.current.run.cancel(NEW_KEY);
     page.current.run.cancel("work");
   });
   host.cancel.mockClear();
@@ -96,14 +101,14 @@ it("waits at once, then opens the link a single time", async () => {
   act(() => {
     page.current.run.begin(NEW, { onLink });
   });
-  expect(page.current.signIns[NEW_ACCOUNT]).toEqual({
+  expect(page.current.signIns[NEW_KEY]).toEqual({
     accountId: null,
     link: null,
     failure: null,
   });
 
   await waitFor(() => {
-    expect(page.current.signIns[NEW_ACCOUNT]).toEqual({
+    expect(page.current.signIns[NEW_KEY]).toEqual({
       accountId: "work",
       link: { url: LINK.url, manualUrl: LINK.manualUrl },
       failure: null,
@@ -171,10 +176,28 @@ it("shows a sign-in the host refused to start as failed", async () => {
   });
 
   await waitFor(() => {
-    expect(page.current.signIns[NEW_ACCOUNT]?.failure?.code).toBe(
+    expect(page.current.signIns[NEW_KEY]?.failure?.code).toBe(
       "ACCOUNT.SIGN_IN_FAILED",
     );
   });
+});
+
+it("opens nothing when the agent opened the page itself, and keeps its link", async () => {
+  tells([{ ...LINK, manualUrl: null, opened: true }]);
+  const onLink = vi.fn<(url: string) => void>();
+  const page = open();
+
+  act(() => {
+    page.current.run.begin(NEW, { onLink });
+  });
+
+  await waitFor(() => {
+    expect(page.current.signIns[NEW_KEY]?.link).toEqual({
+      url: LINK.url,
+      manualUrl: null,
+    });
+  });
+  expect(onLink).not.toHaveBeenCalled();
 });
 
 it("cancels at once, even before the host named the account", async () => {
@@ -186,7 +209,7 @@ it("cancels at once, even before the host named the account", async () => {
   });
 
   act(() => {
-    page.current.run.cancel(NEW_ACCOUNT);
+    page.current.run.cancel(NEW_KEY);
   });
   expect(page.current.signIns).toEqual({});
   added.resolve({ accountId: "work" });

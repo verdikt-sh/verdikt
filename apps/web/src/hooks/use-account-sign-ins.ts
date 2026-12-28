@@ -2,8 +2,6 @@ import { create } from "zustand";
 
 import type { MessageCode } from "~/lib/messages";
 
-export const NEW_ACCOUNT = "new";
-
 type SignInLink = { url: string; manualUrl: string | null };
 
 export type SignInFailure = { code: MessageCode; email: string | null };
@@ -49,6 +47,10 @@ const useAccountSignInStore = create<AccountSignInState>()((set, get) => ({
     },
   },
 }));
+
+export function newAccountKeyOf(agent: string): string {
+  return `new ${agent}`;
+}
 
 export function useAccountSignIn(key: string): AccountSignIn | null {
   return useAccountSignInStore((state) => state.signIns[key] ?? null);

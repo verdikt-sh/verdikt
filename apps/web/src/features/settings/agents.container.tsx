@@ -1,7 +1,6 @@
 import type { Agent } from "@repo/sdk";
 import { choiceSettingOf, EFFORTS, keptChoiceOf } from "@repo/sdk/start-choice";
 import { useQuery } from "@tanstack/react-query";
-import { Fragment } from "react";
 
 import { useAgentsWithAccounts } from "~/api/agent-account.queries";
 import { useAgentLookups, useInstalledAgents } from "~/api/agent.queries";
@@ -114,12 +113,12 @@ export function AgentsContainer() {
           <AgentLine key={looked.agent.id} {...looked} />
         ))}
       </SettingGroup>
-      {withAccounts.map((agent) => (
-        <Fragment key={agent.id}>
-          <AgentAccounts agent={agent} />
-          <SpaceAccounts agent={agent} />
-        </Fragment>
-      ))}
+      {withAccounts.length > 0 && (
+        <>
+          <AgentAccounts agents={withAccounts} />
+          <SpaceAccounts agents={withAccounts} />
+        </>
+      )}
       <SettingGroup
         title="Instructions"
         note="what Verdikt tells every agent it starts"

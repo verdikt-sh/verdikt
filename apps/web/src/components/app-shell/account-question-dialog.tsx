@@ -10,7 +10,7 @@ import {
   RadioGroupItem,
   RadioGroupMark,
 } from "~/components/ui/radio-group";
-import { NEW_ACCOUNT } from "~/hooks/use-account-sign-ins";
+import { newAccountKeyOf } from "~/hooks/use-account-sign-ins";
 import { useSignInAccount } from "~/hooks/use-sign-in-account";
 import { accountName, listedAccounts, planOf } from "~/lib/agent-accounts";
 
@@ -39,7 +39,7 @@ export function AccountQuestionDialog({
   const first = useRef<HTMLButtonElement>(null);
   const id = useId();
   const { signIn: adding, ...addition } = useSignInAccount(
-    { key: NEW_ACCOUNT, agent: agent.id },
+    { key: newAccountKeyOf(agent.id), agent: agent.id },
     setPicked,
   );
   const accounts = listedAccounts(overview);

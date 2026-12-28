@@ -12,7 +12,7 @@ import { useClose } from "~/hooks/use-close";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { useWindowControlsInset } from "~/hooks/use-window-controls-inset";
-import { hasSeveralAccounts } from "~/lib/agent-accounts";
+import { severalAccountsByAgent } from "~/lib/agent-accounts";
 import { lastAppScreen } from "~/lib/app-screen";
 import {
   rememberSettingsSection,
@@ -29,7 +29,8 @@ export function SettingsContainer() {
   const organization =
     connection?.organisation.name ??
     (inOrganisation ? "Organizations" : "Connect…");
-  const severalAccounts = hasSeveralAccounts(useAgentAccounts().overview);
+  const severalAccounts =
+    severalAccountsByAgent(useAgentAccounts().overview).length > 0;
   const absent = useAbsentSettings();
   const [found, setFound] = useState<Setting | null>(null);
   const section = useLocation({

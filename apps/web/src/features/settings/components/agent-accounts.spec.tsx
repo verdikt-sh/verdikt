@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/client";
-import type { Server } from "@repo/sdk";
+import type { Agent, Server } from "@repo/sdk";
 import type {
   AccountSignInChange,
   AgentAccountOverview,
@@ -13,12 +13,14 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { forgetSignIns } from "~/__tests__/account-sign-ins";
 import {
   account,
+  CODEX_HOME_ACCOUNT,
   HOME_ACCOUNT,
   overviewOf,
   sessionAccount,
+  withCodex,
   WORK_ACCOUNT,
 } from "~/__tests__/agent-accounts";
-import { CLAUDE } from "~/__tests__/agents";
+import { CLAUDE, CODEX_WITH_ACCOUNTS } from "~/__tests__/agents";
 import { CONNECTED_TO_NORTHWIND, NORTHWIND_ID } from "~/__tests__/server-state";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
@@ -29,6 +31,7 @@ const LINK = {
   kind: "link",
   url: "https://claude.example.com/authorize?local",
   manualUrl: "https://claude.example.com/authorize?code",
+  opened: false,
 } as const;
 
 const page = vi.hoisted(() => ({
@@ -37,7 +40,7 @@ const page = vi.hoisted(() => ({
 }));
 
 const host = vi.hoisted(() => ({
-  add: vi.fn<() => Promise<{ accountId: string }>>(),
+  add: vi.fn<(input: unknown) => Promise<{ accountId: string }>>(),
   signIn: vi.fn<(input: unknown) => Promise<null>>(),
   cancel: vi.fn<(input: unknown) => Promise<null>>(),
   code: vi.fn<(input: unknown) => Promise<null>>(),
@@ -55,7 +58,7 @@ vi.mock("~/lib/host", async () => {
   return fakeHost({
     server: { get: () => host.server() },
     agentAccount: {
-      add: () => host.add(),
+      add: (input) => host.add(input),
       signIn: (input) => host.signIn(input),
       cancelSignIn: (input) => host.cancel(input),
       enterCode: (input) => host.code(input),
@@ -81,24 +84,27 @@ function signInTells(changes: readonly AccountSignInChange[]) {
   };
 }
 
-function show(overview: AgentAccountOverview) {
-  forgetSignIns(["new", "own", "work", "globex"]);
+function show(
+  overview: AgentAccountOverview,
+  agents: readonly Agent[] = [CLAUDE],
+) {
+  forgetSignIns(["new claude", "new codex", "own", "work", "globex"]);
   const queryClient = new QueryClient();
   const snapshot: AgentAccountOverviewSnapshot = { overview, next: 1 };
   queryClient.setQueryData(agentAccountsQuery().queryKey, snapshot);
   render(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <AgentAccounts agent={CLAUDE} />
+        <AgentAccounts agents={agents} />
         <ToasterMount />
       </TooltipProvider>
     </QueryClientProvider>,
   );
 }
 
-function rows(): HTMLElement[] {
+function rows(agent = "Claude"): HTMLElement[] {
   return within(
-    screen.getByRole("list", { name: "Claude accounts" }),
+    screen.getByRole("list", { name: `${agent} accounts` }),
   ).getAllByRole("listitem");
 }
 
@@ -159,7 +165,7 @@ it("adds an account through the browser, and never asks which one", async () => 
 
   await user.click(screen.getByRole("button", { name: "Add account" }));
 
-  const adding = screen.getByRole("group", { name: "New account" });
+  const adding = screen.getByRole("group", { name: "New Claude account" });
   expect(within(adding).getByRole("status")).toHaveTextContent(
     "Waiting for the browser",
   );
@@ -182,7 +188,7 @@ it("adds an account through the browser, and never asks which one", async () => 
   });
   expect(await screen.findByText("robin@globex.example.com")).toBeVisible();
   expect(
-    screen.queryByRole("group", { name: "New account" }),
+    screen.queryByRole("group", { name: "New Claude account" }),
   ).not.toBeInTheDocument();
   expect(rows()).toHaveLength(2);
 });
@@ -192,12 +198,7 @@ it("takes the code typed by hand, and then copies the link that gives one", asyn
   signInTells([LINK]);
   show(overviewOf({ accounts: [HOME_ACCOUNT] }));
   await user.click(screen.getByRole("button", { name: "Add account" }));
-  const enter = screen.getByRole("button", { name: "Enter a code" });
-  await waitFor(() => {
-    expect(enter).toBeEnabled();
-  });
-
-  await user.click(enter);
+  await user.click(await screen.findByRole("button", { name: "Enter a code" }));
   const field = screen.getByRole("textbox", { name: "Sign-in code" });
   expect(field).toHaveFocus();
   await user.click(screen.getByRole("button", { name: "Copy the link" }));
@@ -365,4 +366,52 @@ it("puts back an account the host would not remove", async () => {
 
   expect(await screen.findByText("Couldn't save your change")).toBeVisible();
   expect(rows()).toHaveLength(2);
+});
+
+it("lists the accounts of each agent in its own list, under one title", () => {
+  show(
+    withCodex(overviewOf(), {
+      spaces: { personal: CODEX_HOME_ACCOUNT.id },
+      accounts: [CODEX_HOME_ACCOUNT],
+    }),
+    [CLAUDE, CODEX_WITH_ACCOUNTS],
+  );
+
+  expect(rows()).toHaveLength(2);
+  expect(rows("Codex")).toHaveLength(1);
+  expect(rows("Codex")[0]).toHaveTextContent("robin@home.example.com");
+  expect(
+    screen.getAllByRole("heading", { name: "Agent accounts" }),
+  ).toHaveLength(1);
+});
+
+it("asks which agent to add an account of, opens nothing the agent opens itself, and offers no code it does not take", async () => {
+  const user = userEvent.setup();
+  signInTells([{ ...LINK, manualUrl: null, opened: true }]);
+  show(
+    withCodex(overviewOf(), {
+      spaces: { personal: CODEX_HOME_ACCOUNT.id },
+      accounts: [CODEX_HOME_ACCOUNT],
+    }),
+    [CLAUDE, CODEX_WITH_ACCOUNTS],
+  );
+
+  await user.click(screen.getByRole("button", { name: "Add account" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Codex" }));
+
+  const adding = await screen.findByRole("group", {
+    name: "New Codex account",
+  });
+  expect(host.add).toHaveBeenCalledExactlyOnceWith({ provider: "codex" });
+  await waitFor(() => {
+    expect(
+      within(adding).getByRole("button", { name: "Copy the link" }),
+    ).toBeEnabled();
+  });
+  expect(page.open).not.toHaveBeenCalled();
+  expect(
+    within(adding).queryByRole("button", { name: "Enter a code" }),
+  ).not.toBeInTheDocument();
+  expect(rows()).toHaveLength(2);
+  expect(rows("Codex")).toHaveLength(2);
 });
