@@ -54,7 +54,7 @@ export class ClaudeAgentService {
   public agentOf(claude: ClaudeProgram): AgentProviderPort {
     return {
       description: CLAUDE_AGENT,
-      find: () => claude.find(),
+      find: () => this.found(claude),
       models: { list: (options) => claude.models(options) },
       sessions: {
         prepare: (choice) => this.ready(claude, choice),
@@ -84,6 +84,18 @@ export class ClaudeAgentService {
         prices: CLAUDE_PRICES,
       },
     };
+  }
+
+  private async found(
+    claude: ClaudeProgram,
+  ): Promise<ClaudeCodeInstallation | null> {
+    const reading = this.shellEnvironment.state().status === "reading";
+    const found = await claude.find();
+    if (found !== null || !reading) {
+      return found;
+    }
+    await this.shellEnvironment.whenUsable();
+    return claude.find();
   }
 
   private async personalSkillsOf(home: string): Promise<string> {
