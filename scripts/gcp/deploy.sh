@@ -51,8 +51,11 @@ INGRESS="${INGRESS:-internal-and-cloud-load-balancing}"
 CONVERSATIONS_MAX_GB="${CONVERSATIONS_MAX_GB:-20}"
 SELF_UPDATE="${SELF_UPDATE:-off}"
 
-if [[ "$VERSION" == "latest" ]]; then
-  echo "Pin VERSION to a release, such as 0.8.0: latest changes under you." >&2
+FIRST_VERSION=0.8.0
+PLAIN_VERSION='^[0-9]+\.[0-9]+\.[0-9]+$'
+
+if [[ -n "$VERSION" && ! "$VERSION" =~ $PLAIN_VERSION ]]; then
+  echo "Pin VERSION to a stable release, such as 0.8.0." >&2
   exit 2
 fi
 if [[ "$SELF_UPDATE" != on && "$SELF_UPDATE" != off ]]; then
@@ -77,15 +80,42 @@ gc() { gcloud --project="$PROJECT" --quiet "$@"; }
 exists() { gc "$@" >/dev/null 2>&1; }
 step() { printf '\n==> %s\n' "$*"; }
 
-if [[ -z "$VERSION" ]]; then
-  # The version an admin may have installed from the app since the last run:
-  # going back to an older one would meet a database it refuses.
-  running="$(gc run services describe "$SERVICE" --region="$REGION" \
-    --format='value(spec.template.spec.containers[0].image)' 2>/dev/null || true)"
-  VERSION="${running##*:}"
-  [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || VERSION=0.8.0
-fi
-IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPOSITORY/verdikt-sh/verdikt-server:$VERSION"
+# The version the service runs, which an admin may have installed from the app
+# since the last run: going back to an older one would meet a database it
+# refuses. An update from the app deploys a digest and names the version in an
+# annotation.
+running_version() {
+  local found service image version
+  found="$(gc run services list --region="$REGION" \
+    --filter="metadata.name=$SERVICE" --format='value(metadata.name)')" || return 1
+  if [[ -z "$found" ]]; then
+    echo "$FIRST_VERSION"
+    return
+  fi
+  service="$(gc run services describe "$SERVICE" --region="$REGION" --format=json)" || return 1
+  image="$(awk -F'"' '$2 == "image" { print $4; exit }' <<<"$service")"
+  if [[ "$image" == *@* ]]; then
+    version="$(awk -F'"' '$2 == "verdikt.sh/version" { print $4; exit }' <<<"$service")"
+  else
+    version="${image##*:}"
+  fi
+  if [[ ! "$version" =~ $PLAIN_VERSION ]]; then
+    echo "The service runs $image, which names no release. Set VERSION to the one to deploy." >&2
+    return 1
+  fi
+  echo "$version"
+}
+
+# Takes a right back. That it was never given is fine; anything else is not.
+remove_binding() {
+  local answer
+  if ! answer="$(gc "$@" 2>&1 >/dev/null)" &&
+    [[ "$answer" != *"Policy binding"*"not found!"* ]]; then
+    printf '%s\n' "$answer" >&2
+    echo "A right of $SA could not be taken back: $*" >&2
+    return 1
+  fi
+}
 
 workdir="$(mktemp -d)"
 trap 'rm -rf "$workdir"' EXIT
@@ -94,6 +124,10 @@ step "APIs"
 gc services enable run.googleapis.com sqladmin.googleapis.com \
   secretmanager.googleapis.com storage.googleapis.com compute.googleapis.com \
   artifactregistry.googleapis.com logging.googleapis.com monitoring.googleapis.com
+
+[[ -n "$VERSION" ]] || VERSION="$(running_version)"
+step "Version to deploy: $VERSION"
+IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPOSITORY/verdikt-sh/verdikt-server:$VERSION"
 
 step "Image: an Artifact Registry repository that mirrors ghcr.io"
 if ! exists artifacts repositories describe "$REPOSITORY" --location="$REGION"; then
@@ -272,10 +306,12 @@ member="serviceAccount:$SA"
 if [[ "$SELF_UPDATE" == on ]]; then
   # The server may change this one service, run it as its own service account,
   # and read the image it deploys. Nothing else.
-  if ! exists iam roles describe "$UPDATER_ROLE"; then
-    gc iam roles create "$UPDATER_ROLE" --title="Verdikt server updater" \
-      --permissions=run.services.get,run.services.update --stage=GA
+  role_action=create
+  if exists iam roles describe "$UPDATER_ROLE"; then
+    role_action=update
   fi
+  gc iam roles "$role_action" "$UPDATER_ROLE" --title="Verdikt server updater" \
+    --permissions=run.services.get,run.services.update --stage=GA >/dev/null
   gc run services add-iam-policy-binding "$SERVICE" --region="$REGION" \
     --member="$member" --role="$custom_role" >/dev/null
   gc iam service-accounts add-iam-policy-binding "$SA" \
@@ -284,13 +320,13 @@ if [[ "$SELF_UPDATE" == on ]]; then
     --location="$REGION" --member="$member" \
     --role=roles/artifactregistry.reader >/dev/null
 else
-  gc run services remove-iam-policy-binding "$SERVICE" --region="$REGION" \
-    --member="$member" --role="$custom_role" >/dev/null 2>&1 || true
-  gc iam service-accounts remove-iam-policy-binding "$SA" \
-    --member="$member" --role=roles/iam.serviceAccountUser >/dev/null 2>&1 || true
-  gc artifacts repositories remove-iam-policy-binding "$REPOSITORY" \
+  remove_binding run services remove-iam-policy-binding "$SERVICE" \
+    --region="$REGION" --member="$member" --role="$custom_role"
+  remove_binding iam service-accounts remove-iam-policy-binding "$SA" \
+    --member="$member" --role=roles/iam.serviceAccountUser
+  remove_binding artifacts repositories remove-iam-policy-binding "$REPOSITORY" \
     --location="$REGION" --member="$member" \
-    --role=roles/artifactregistry.reader >/dev/null 2>&1 || true
+    --role=roles/artifactregistry.reader
 fi
 
 step "Job verdikt-admin-link: issues a new first admin link"
