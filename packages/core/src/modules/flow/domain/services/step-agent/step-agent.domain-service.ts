@@ -47,10 +47,9 @@ export class StepAgentDomainService {
   }
 
   public labelsWith(capability: AgentStepCapability): string {
-    return AGENT_DESCRIPTIONS.filter(({ step }) =>
+    const labels = AGENT_DESCRIPTIONS.filter(({ step }) =>
       step.capabilities.includes(capability),
-    )
-      .map(({ shortLabel }) => shortLabel)
-      .join(" and ");
+    ).map(({ shortLabel }) => shortLabel);
+    return new Intl.ListFormat("en-GB").format(labels);
   }
 }

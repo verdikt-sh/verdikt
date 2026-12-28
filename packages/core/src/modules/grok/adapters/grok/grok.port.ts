@@ -32,6 +32,18 @@ export interface GrokPrintRequest {
   signal: AbortSignal | null;
 }
 
+export interface GrokConversationPlace {
+  folder: string;
+  addedFolders: readonly string[];
+  sandbox: string | null;
+}
+
+export interface GrokServersFolder {
+  root: string;
+  name: string;
+  config: string;
+}
+
 export interface GrokSkill {
   name: string;
   description: string | null;
@@ -44,6 +56,13 @@ export interface GrokPort {
   printedVersion(executable: string): Promise<string | null>;
   isSignedIn(executable: string): Promise<boolean | null>;
   listedModels(executable: string): Promise<readonly GrokListedModel[] | null>;
+  isTrusted(executable: string, folder: string): Promise<boolean | null>;
+  realFolder(folder: string): Promise<string>;
+  keepServers(servers: GrokServersFolder): Promise<string>;
+  conversationPlace(
+    home: string,
+    conversationId: string,
+  ): Promise<GrokConversationPlace | null>;
   skipsInstructions(executable: string, folder: string): Promise<boolean>;
   printed(
     executable: string,

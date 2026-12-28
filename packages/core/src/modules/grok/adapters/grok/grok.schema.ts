@@ -9,6 +9,10 @@ export const printAnswerSchema = z.object({
   is_error: z.boolean().default(false),
 });
 
+export const conversationAboutSchema = z.object({
+  workspacePaths: z.array(z.string()).min(1),
+});
+
 export const inspectAnswerSchema = z.object({
   projectTrusted: z.boolean(),
   projectInstructions: z.array(z.object({ scope: z.string() })),

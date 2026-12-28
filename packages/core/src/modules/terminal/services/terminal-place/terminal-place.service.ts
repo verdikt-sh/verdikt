@@ -93,6 +93,7 @@ export class TerminalPlaceService {
         taskId: session.taskId,
         laneId: session.laneId,
       });
+      await session.requireIn(cwd);
       const step = await this.flows.stepPlayedBy(sessionId);
       if (step !== null) {
         await this.flows.codeKept(step);

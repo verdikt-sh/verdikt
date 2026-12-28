@@ -38,6 +38,7 @@ import type {
   StepStart,
 } from "@repo/core/modules/session/domain/session/session.types";
 import { ConversationHomeService } from "@repo/core/modules/session/services/conversation-home/conversation-home.service";
+import { EarlierStepService } from "@repo/core/modules/session/services/earlier-step/earlier-step.service";
 import {
   type QueuedSession,
   SessionWriteService,
@@ -82,6 +83,7 @@ export class SessionConversationService {
     private readonly events: EventBus,
     private readonly processes: ProcessService,
     private readonly homes: ConversationHomeService,
+    private readonly earlierSteps: EarlierStepService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-conversation" });
@@ -270,6 +272,7 @@ export class SessionConversationService {
         "the conversation a step goes on from is not one of a session of its task",
       );
     }
+    this.earlierSteps.requireReadable(earlier, created);
     await this.requireReady(earlier);
     created.resumeConversation(
       { kind: conversation.kind, conversationId: earlier.conversationId },

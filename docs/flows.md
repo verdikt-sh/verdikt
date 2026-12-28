@@ -136,12 +136,20 @@ A step without `agent:` runs with Claude, whatever agent is chosen in New task o
 
 - the agent is unknown, ``Unknown agent `codx`. Did you mean `codex`? Agents: claude, codex, grok.``;
 - it is a script step, which has no agent;
-- it gives that agent an MCP server it cannot use yet, `Step 2 gives Codex the MCP server sentry, but Codex can't use MCP servers yet; only Claude does.`;
-- it says `session: reuse` or `fork` while that agent cannot go on from a conversation yet, or after a step that runs with another agent.
+- it says `session: reuse` or `fork` after a step that runs with another agent.
 
-Codex and Grok can do none of this yet: they take no MCP server and go on from no conversation. A step with another agent takes its own `model:`, or that agent's default model, never the flow's nor the New task bar's. Its agent's command is required like a command of `requires:`: the question at Start names it when it is missing, with those of the items of a `foreach:` list that is known by then, and Claude's for a `merge:` step, whose conflicts it resolves.
+What a step can ask of each agent:
 
-A variant names its own agent with an `agent` field on its item, beside `skill`, `model` and `effort`: the same skill can run with Claude, with Codex and with Grok, and a `choose:` step picks between them. The variant then takes its item's `model`, or its agent's default model. An item's agent is read when the variant starts, not when the flow is: an unknown agent, one that cannot do what the step asks, or one whose command is missing fails that variant.
+|                           | Claude | Codex | Grok                                    |
+| ------------------------- | ------ | ----- | --------------------------------------- |
+| `mcp:`                    | yes    | yes   | yes, once you trusted a folder for it   |
+| `session: reuse` / `fork` | yes    | yes   | in the same folder and the same sandbox |
+| `budget:` in `tokens`     | yes    | yes   | no, `minutes` alone                     |
+| `workflow:`               | yes    | no    | no                                      |
+
+A step with another agent takes its own `model:`, or that agent's default model, never the flow's nor the New task bar's. Its agent's command is required like a command of `requires:`: the question at Start names it when it is missing, with those of the items of a `foreach:` list that is known by then, and Claude's for a `merge:` step, whose conflicts it resolves.
+
+A variant names its own agent with an `agent` field on its item, beside `skill`, `model` and `effort`: the same skill can run with Claude, with Codex and with Grok, and a `choose:` step picks between them. The variant then takes its item's `model`, or its agent's default model. An item's agent is read when the variant starts, not when the flow is: an unknown agent, another one than the step's when the step has `session: reuse` or `fork`, or one whose command is missing fails that variant.
 
 ```yaml
 - skill: implement
@@ -153,7 +161,15 @@ The task view shows the agent of each session step, and the sidebar names it aft
 
 A Codex step runs `codex exec` once, in the step's terminal, with nobody to answer it: it reads the `SKILL.md` of its skill, as it was when the flow started, does the step, and ends with its reply and a value for each output the step declares. Once it exits, the outputs are recorded as if the step had posted them, and the reply ends the step as in a session: the step goes on when it carries the done marker, and waits otherwise. A Codex step that fails, or whose skill has no `SKILL.md`, waits; retry it to run it again, since it does not start twice.
 
+A Codex step may use every tool of the servers its `mcp:` names without asking, the ones that write included, since nobody is there to approve them. With `session: reuse` or `fork`, it gets its own sandbox again, whatever the earlier step had, and works in its own folder.
+
 A Grok step runs `grok --single` once, in the same way. Its limits are the sandbox of Grok: it writes in the folder of its step and the temporary folders alone, nothing in a locked task folder, and anywhere with `permissions: full-access`. In a folder you never told Grok to trust, Grok skips the project's own instructions, such as `AGENTS.md`: the step's terminal says so on its first line, and running `grok --trust` once in the main folder of the repository has them read. That also lets Grok load the hooks and the MCP servers of the project there, so do it only for a repository you trust.
+
+Three limits are Grok's own, and Verdikt checks them before the step starts. The step then fails with what to do:
+
+- **MCP servers**: Grok reads them only in a folder you trust. Verdikt writes the ones of a step in `~/.grok/workspaces/verdikt`, and never trusts it for you: the first time, run `cd ~/.grok/workspaces/verdikt && grok --trust` in a terminal, close Grok, then retry the step. A conversation takes servers only when it had some from its start: with `session: reuse` or `fork`, give the step the conversation starts in an `mcp:` too.
+- **The folder and the sandbox of a conversation** never change. A step that plays in another folder, such as an item with a worktree of its own, or in another sandbox, needs `session: new`.
+- **`session: fork`** works only in a repository you trusted with `grok --trust`, since Grok does not say otherwise which conversation the copy is.
 
 ## The conversation of a step
 
@@ -641,7 +657,7 @@ A step that fails stops the flow: the step shows in red with its log and, in the
 - **Retry** plays the step again, as the same step run and round. A script gets the same `VERDIKT_STEP_RUN_ID`, so it can tell it already ran and avoid acting twice. The earlier attempts stay on the step, each with its log or its conversation, its exit code and its dates: the arrow beside the step's name and the step's panel in the graph list them as runs. Retry, like an answer, an approval or a variant kept, turns on a task that is off.
 - **Skip** ends the step as skipped, with no outputs, and goes on where its `next:` leads. When that depends on the step's answer, Verdikt asks: `Skip step 3. Where does the flow go next?`, with a button for each step `next:` names. A step with no `next:` goes on to the step below it in the file, and skipping the last step ends the run. On a paused run, Skip passes the step and the run stays paused until **Resume**. A later step that reads an output of a skipped step does not start: the task shows `Step 4 needs the outputs of open-pr, which did not run`, with **Skip**.
 
-A step cut by **Turn off**, or found running when Verdikt starts with no process left behind it, did not fail: it reads `Step 2 was stopped`, with **Retry** and **Skip**. A step an agent plays offers **Continue** first: the same conversation goes on where it was cut, while **Retry** starts from scratch in a new one. A step that runs with Codex or Grok has no **Continue**. Verdikt starts no script again by itself, except [right after a Keep](#each-variant-from-the-same-start); for a script step the banner adds `This step may already have acted.`, and the step's page keeps the log the script had written.
+A step cut by **Turn off**, or found running when Verdikt starts with no process left behind it, did not fail: it reads `Step 2 was stopped`, with **Retry** and **Skip**. A step an agent plays offers **Continue** first: the same conversation goes on where it was cut, while **Retry** starts from scratch in a new one. Verdikt starts no script again by itself, except [right after a Keep](#each-variant-from-the-same-start); for a script step the banner adds `This step may already have acted.`, and the step's page keeps the log the script had written.
 
 Quitting Verdikt, or closing its window, while an agent works or a script runs, a step's or `launch.sh`, asks first and lists them.
 
@@ -800,7 +816,7 @@ steps:
 
 ### A budget for each variant
 
-`budget:` on a variant step gives each variant a limit, in `minutes` from its start, in `tokens` its session spends (input and output, read from its transcript), or both; an item's own `budget` replaces the step's. A `run:` step reads only `minutes`, and so does a variant that runs with Codex or Grok, whose tokens Verdikt does not count while it runs. A `tool:` step takes no `budget:` of its own, only the `minutes` of an item's, and the time its question waits for your answer does not count, nor does the time the question of a tool waits in a sub-flow the variant plays. A variant still running when Verdikt opens again gets all its minutes again, since Verdikt does not know how long it waited or was closed.
+`budget:` on a variant step gives each variant a limit, in `minutes` from its start, in `tokens` its session spends (input and output, read from its transcript), or both; an item's own `budget` replaces the step's. A `run:` step reads only `minutes`, and so does a variant that runs with Grok, which tells its tokens only once it ended. What a conversation spent before the step went on from it does not count. A `tool:` step takes no `budget:` of its own, only the `minutes` of an item's, and the time its question waits for your answer does not count, nor does the time the question of a tool waits in a sub-flow the variant plays. A variant still running when Verdikt opens again gets all its minutes again, since Verdikt does not know how long it waited or was closed.
 
 ```yaml
 - id: try

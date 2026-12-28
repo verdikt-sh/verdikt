@@ -197,11 +197,18 @@ export class ItemOverrideDomainService {
     const played = this.agents.agentOf(named ?? agent);
     const label = this.agents.labelOf(played);
     if (mcp.length > 0 && !this.agents.has(played, "mcp")) {
-      return `runs with ${label}, which can't use the step's MCP servers yet; only ${this.agents.labelsWith("mcp")} does.`;
+      return `runs with ${label}, which can't use the step's MCP servers. Agents that can: ${this.agents.labelsWith("mcp")}.`;
     }
-    return session === "new" || this.agents.has(played, "resume")
+    if (session === "new") {
+      return null;
+    }
+    if (!this.agents.has(played, "resume")) {
+      return `runs with ${label}, which can't go on from a conversation. Agents that can: ${this.agents.labelsWith("resume")}.`;
+    }
+    const own = this.agents.agentOf(agent);
+    return played === own
       ? null
-      : `runs with ${label}, which can't go on from a conversation yet; only ${this.agents.labelsWith("resume")} does.`;
+      : `runs with ${label}, but its step has session: ${session} and goes on from a conversation of ${this.agents.labelOf(own)}.`;
   }
 
   private budgetFieldOf(item: ItemValue | null): {

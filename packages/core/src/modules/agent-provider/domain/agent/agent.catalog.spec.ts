@@ -20,14 +20,21 @@ describe("agent catalog", () => {
     expect(agentDescriptionOf("codx")).toBeNull();
   });
 
-  it("gives a step of Claude MCP servers, resumed conversations, workflows and a usage to read, and one of another agent none of them", () => {
+  it("gives a step of Claude MCP servers, resumed conversations, workflows and a usage to read, one of Codex all but workflows, and one of Grok no usage either", () => {
     expect(agentDescriptionOf("claude")?.step.capabilities).toEqual([
       "mcp",
       "resume",
       "workflow",
       "usage",
     ]);
-    expect(agentDescriptionOf("codex")?.step.capabilities).toEqual([]);
-    expect(agentDescriptionOf("grok")?.step.capabilities).toEqual([]);
+    expect(agentDescriptionOf("codex")?.step.capabilities).toEqual([
+      "mcp",
+      "resume",
+      "usage",
+    ]);
+    expect(agentDescriptionOf("grok")?.step.capabilities).toEqual([
+      "mcp",
+      "resume",
+    ]);
   });
 });

@@ -1,5 +1,6 @@
 import { MessageChannel } from "node:worker_threads";
 
+import { AgentCannotPlayStepException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import { FlowScriptsNotTrustedException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import { McpServerService } from "@repo/core/modules/mcp-server/mcp-server.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
@@ -144,6 +145,29 @@ describe("StepTerminalService", () => {
       "This folder's not read.",
       FAKE_CLAUDE.path,
     ]);
+  });
+
+  it("fails the step before its program starts, with the reason its agent gives for that folder", async () => {
+    const start = sessions.start.bind(sessions);
+    vi.spyOn(sessions, "start").mockImplementation((asked, spawn) =>
+      start(asked, (given) =>
+        spawn({
+          ...given,
+          requireIn: () =>
+            Promise.reject(
+              new AgentCannotPlayStepException("Trust this folder first."),
+            ),
+        }),
+      ),
+    );
+    await createTask();
+
+    await vi.waitFor(async () => {
+      await expect(bed.failureOf(SESSION_ID, 0)).resolves.toBe(
+        "Trust this folder first.",
+      );
+    });
+    expect(bed.ptys.spawned).toEqual([]);
   });
 
   async function live(index: number) {

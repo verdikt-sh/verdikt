@@ -21,18 +21,18 @@ describe("StepAgentDomainService", () => {
     expect(agents.otherThanTask("codex")).toBe("codex");
   });
 
-  it("gives Claude MCP servers, resumed conversations and workflows, and Codex none of them", () => {
-    expect(agents.has("claude", "mcp")).toBe(true);
-    expect(agents.has("claude", "resume")).toBe(true);
-    expect(agents.has("claude", "workflow")).toBe(true);
-    expect(agents.has("codex", "mcp")).toBe(false);
-    expect(agents.has("codex", "resume")).toBe(false);
-    expect(agents.has("codex", "workflow")).toBe(false);
+  it("gives every agent MCP servers and conversations, Claude alone workflows, and Grok no tokens to count", () => {
+    for (const agent of ["claude", "codex", "grok"] as const) {
+      expect(agents.has(agent, "mcp")).toBe(true);
+      expect(agents.has(agent, "resume")).toBe(true);
+      expect(agents.has(agent, "workflow")).toBe(agent === "claude");
+      expect(agents.has(agent, "usage")).toBe(agent !== "grok");
+    }
   });
 
   it("labels an agent, and names the agents that have a capability", () => {
     expect(agents.labelOf("codex")).toBe("Codex");
-    expect(agents.labelsWith("mcp")).toBe("Claude");
-    expect(agents.labelsWith("resume")).toBe("Claude");
+    expect(agents.labelsWith("mcp")).toBe("Claude, Codex and Grok");
+    expect(agents.labelsWith("workflow")).toBe("Claude");
   });
 });

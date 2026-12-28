@@ -35,11 +35,14 @@ import {
   hookEventsOf,
   inputNeededBy,
 } from "@repo/core/modules/session/mappers/session-hook-events.mapper";
-import { SessionConversationMoveService } from "@repo/core/modules/session/services/session-conversation-move/session-conversation-move.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import { SessionFrictionService } from "@repo/core/modules/session/services/session-friction/session-friction.service";
 import { SessionHookAnswersService } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
+import {
+  type FollowedStart,
+  SessionHookConversationService,
+} from "@repo/core/modules/session/services/session-hook-conversation/session-hook-conversation.service";
 import { SessionLastReplyService } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.service";
 import { SessionReplyFinishService } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.service";
 import { SessionSkillCallService } from "@repo/core/modules/session/services/session-skill-call/session-skill-call.service";
@@ -85,14 +88,17 @@ export interface HooksOwner {
   agentVersion: string | null;
   agent: Pick<AgentSessions, "status" | "conversation" | "skills"> | null;
   folder: () => Promise<string | null>;
+  attended: boolean;
+  goesOn: boolean;
 }
 
-interface StartHooks extends HooksOwner {
+interface StartHooks
+  extends
+    HooksOwner,
+    Pick<FollowedStart, "reportedConversationId" | "conversationId"> {
   token: string;
   stepPrompt: StepPrompt;
   lastN: number;
-  reportedConversationId: string | null;
-  conversationId: string | null;
   permissionMode: SessionPermissionMode | null;
 }
 
@@ -109,7 +115,6 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly events: EventBus,
     private readonly log: SessionEventLogService,
     private readonly conversations: SessionConversationService,
-    private readonly moves: SessionConversationMoveService,
     private readonly clock: ClockService,
     private readonly reports: SessionStatusReportService,
     private readonly finishes: SessionReplyFinishService,
@@ -120,6 +125,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly usage: SessionUsageService,
     private readonly unhooked: SessionUnhookedReportService,
     private readonly workflowRuns: SessionWorkflowRunService,
+    private readonly conversed: SessionHookConversationService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-hooks" });
@@ -317,6 +323,11 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       return;
     }
     const conversation = start.agent?.conversation ?? null;
+    if (!start.attended) {
+      await this.recordStale({ queued, report, facts, at });
+      await this.conversed.heard({ queued, start, read });
+      return;
+    }
     const before = await this.status.current(queued);
     const status = await this.status.report(queued, {
       event: read.event,
@@ -332,42 +343,12 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         }),
       );
     }
-    if (
-      facts.conversationId !== null &&
-      facts.conversationId !== start.reportedConversationId
-    ) {
-      start.reportedConversationId = facts.conversationId;
-      start.conversationId = facts.conversationId;
-      await this.moves.movedTo(queued, {
-        taskId: start.taskId,
-        conversationId: facts.conversationId,
-      });
-    }
-    if (
-      conversation !== null &&
-      facts.conversationId !== null &&
-      facts.conversationFile !== null
-    ) {
-      await this.conversations.located(queued, {
-        taskId: start.taskId,
-        place: {
-          conversationId: facts.conversationId,
-          file: facts.conversationFile,
-        },
-        conversation,
-      });
-    }
+    await this.conversed.heard({ queued, start, read });
     Object.assign(
       start,
       this.skillCalls.heard({ sessionId: queued.sessionId, start, read, at }),
     );
     if (conversation !== null) {
-      void this.usage.heard(queued.sessionId, {
-        event: read.event,
-        file: facts.conversationFile,
-        taskId: start.taskId,
-        conversation,
-      });
       this.unhooked.heard(queued.sessionId, {
         event: read.event,
         facts,

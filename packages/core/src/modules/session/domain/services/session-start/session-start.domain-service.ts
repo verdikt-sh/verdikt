@@ -34,10 +34,12 @@ export interface StartOptions {
   hasCommand: boolean;
 }
 
-export interface UnattendedOptions {
-  lockedFolder: string | null;
+export interface UnattendedOptions extends Pick<
+  StartOptions,
+  "hooks" | "lockedFolder" | "mcpConfig" | "conversationNamedBy"
+> {
   requestsFolder: string | null;
-  skillFile: string;
+  skillFile: string | null;
   outputs: readonly string[];
 }
 
@@ -94,11 +96,12 @@ export class SessionStartDomainService {
 
   public unattendedRunOf(
     session: SessionAggregate,
-    options: UnattendedOptions,
+    { conversationNamedBy, ...options }: UnattendedOptions,
   ): AgentUnattendedRun {
     return {
       ...options,
       runId: session.id,
+      conversation: this.conversationOf(session, conversationNamedBy),
       prompt: session.pendingPrompt ?? session.prompt,
       model: session.model,
       effort: session.effort,
@@ -126,7 +129,7 @@ export class SessionStartDomainService {
       : prompt;
   }
 
-  private conversationOf(
+  public conversationOf(
     session: SessionAggregate,
     namedBy: StartOptions["conversationNamedBy"],
   ): AgentStartConversation {

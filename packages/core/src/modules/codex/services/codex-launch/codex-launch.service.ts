@@ -17,6 +17,7 @@ import {
   CODEX_HOOK_EVENTS,
   CODEX_HOOK_MATCHERS,
 } from "@repo/core/modules/codex/domain/codex-agent/codex-hook.catalog";
+import { mcpArgumentsOf } from "@repo/core/modules/codex/domain/codex-agent/codex-mcp.catalog";
 import type { CodexOwnSandbox } from "@repo/core/modules/codex/domain/codex-agent/codex-sandbox.types";
 import {
   type CodexSpeedMark,
@@ -52,6 +53,12 @@ export class CodexLaunchService {
     }));
   }
 
+  public hookSettingsOf(trusted: TrustedHooks | null): string[] {
+    return trusted === null
+      ? []
+      : [...hookArgumentsOf(trusted.hooks), ...trustArgumentsOf(trusted.trust)];
+  }
+
   public instructionOf(
     { instruction, conversation, prompt }: AgentStart,
     { own, speed }: { own: string | null; speed: CodexSpeedMark | null },
@@ -78,12 +85,8 @@ export class CodexLaunchService {
       ...(instruction === null
         ? []
         : ["-c", `developer_instructions=${JSON.stringify(instruction)}`]),
-      ...(trusted === null
-        ? []
-        : [
-            ...hookArgumentsOf(trusted.hooks),
-            ...trustArgumentsOf(trusted.trust),
-          ]),
+      ...this.hookSettingsOf(trusted),
+      ...mcpArgumentsOf(start.mcpConfig),
     ];
     const prompt = start.prompt === null ? [] : [start.prompt];
     const { conversation } = start;

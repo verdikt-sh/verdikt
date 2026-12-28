@@ -142,7 +142,7 @@ export class SkillStepDomainService {
     const agent = this.agents.agentOf(step.agent);
     if (!this.agents.has(agent, "resume")) {
       const label = this.agents.labelOf(agent);
-      return `${at}, but ${label} can't go on from a conversation yet; only ${this.agents.labelsWith("resume")} does.`;
+      return `${at}, but ${label} can't go on from a conversation. Agents that can: ${this.agents.labelsWith("resume")}.`;
     }
     if (index === 0) {
       return `${at}, but no step runs before it to go on from.`;
@@ -181,7 +181,7 @@ export class SkillStepDomainService {
       return null;
     }
     const label = this.agents.labelOf(agent);
-    return `Step ${index + 1} gives ${label} the MCP server ${server}, but ${label} can't use MCP servers yet; only ${this.agents.labelsWith("mcp")} does.`;
+    return `Step ${index + 1} gives ${label} the MCP server ${server}, but ${label} can't use MCP servers. Agents that can: ${this.agents.labelsWith("mcp")}.`;
   }
 
   private serverProblem({

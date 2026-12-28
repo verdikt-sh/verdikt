@@ -17,6 +17,8 @@ const COUNTED_EVENTS: ReadonlySet<AgentEvent> = new Set([
   "reply-ended",
 ]);
 
+const STARTED: AgentEvent = "session-started";
+
 const LINES_PER_READ = 1000;
 
 export interface UsageHeard {
@@ -24,6 +26,12 @@ export interface UsageHeard {
   file: string | null;
   taskId: string;
   conversation: AgentConversation;
+  goesOn: boolean;
+}
+
+interface CountedFile extends Pick<UsageHeard, "taskId" | "conversation"> {
+  file: string;
+  earlier: boolean;
 }
 
 interface TokenCount {
@@ -71,18 +79,19 @@ export class SessionUsageService {
 
   public heard(
     sessionId: string,
-    { event, file, taskId, conversation }: UsageHeard,
+    { event, file, taskId, conversation, goesOn }: UsageHeard,
   ): Promise<void> {
+    const earlier = goesOn && event === STARTED;
     if (
       file === null ||
-      !COUNTED_EVENTS.has(event) ||
+      !(earlier || COUNTED_EVENTS.has(event)) ||
       !this.counts.has(sessionId)
     ) {
       return Promise.resolve();
     }
     return this.reads
       .run(sessionId, () =>
-        this.counted(sessionId, { file, taskId, conversation }),
+        this.counted(sessionId, { file, taskId, conversation, earlier }),
       )
       .catch((error: unknown) => {
         this.logger.warn("the tokens of a session stay uncounted", {
@@ -94,11 +103,7 @@ export class SessionUsageService {
 
   private async counted(
     sessionId: string,
-    {
-      file,
-      taskId,
-      conversation,
-    }: { file: string; taskId: string; conversation: AgentConversation },
+    { file, taskId, conversation, earlier }: CountedFile,
   ): Promise<void> {
     const count = this.counts.get(sessionId) ?? null;
     if (count === null || count.reached) {
@@ -119,7 +124,7 @@ export class SessionUsageService {
         const usage = conversation.usageIn(line.text);
         if (usage !== null && !count.messages.has(usage.messageId)) {
           count.messages.add(usage.messageId);
-          count.tokens += usage.tokens;
+          count.tokens += earlier ? 0 : usage.tokens;
         }
         count.offset = line.end;
       }

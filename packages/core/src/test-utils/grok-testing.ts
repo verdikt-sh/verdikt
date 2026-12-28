@@ -10,6 +10,7 @@ import { GrokInstallationService } from "@repo/core/modules/grok/services/grok-i
 import { GrokLaunchService } from "@repo/core/modules/grok/services/grok-launch/grok-launch.service";
 import { GrokPrintService } from "@repo/core/modules/grok/services/grok-print/grok-print.service";
 import { GrokReportService } from "@repo/core/modules/grok/services/grok-report/grok-report.service";
+import { GrokStepService } from "@repo/core/modules/grok/services/grok-step/grok-step.service";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { FakeShellEnvironmentAdapter } from "@repo/core/modules/shell-environment/adapters/shell-environment/fake-shell-environment.adapter";
@@ -30,17 +31,19 @@ export function grokBed(): GrokBed {
   const home = new GrokHomeService(environment);
   const conversation = new GrokConversationService(home);
   const installation = new GrokInstallationService(grok, environment);
+  const starts = new GrokStartDomainService();
   return {
     service: new GrokService(
       grok,
       new FakeGrokTokenSourceAdapter(),
-      new GrokStartDomainService(),
+      starts,
       home,
       installation,
       new GrokLaunchService(),
       new GrokReportService(),
       conversation,
       new GrokPrintService(grok, installation),
+      new GrokStepService(grok, home, starts),
       new LoggingService(new FakeLoggerAdapter()),
     ),
     conversation,

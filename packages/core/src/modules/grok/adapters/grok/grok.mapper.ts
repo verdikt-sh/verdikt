@@ -5,6 +5,7 @@ import type {
 } from "@repo/core/modules/grok/adapters/grok/grok.port";
 import {
   answerIdSchema,
+  conversationAboutSchema,
   initializeAnswerSchema,
   inspectAnswerSchema,
   printAnswerSchema,
@@ -36,6 +37,11 @@ export function answerIdIn(line: string): number | null {
 export function printedTextIn(output: string): string | null {
   const read = printAnswerSchema.safeParse(parsed(output));
   return read.success && !read.data.is_error ? read.data.text : null;
+}
+
+export function foldersOf(about: string): string[] | null {
+  const read = conversationAboutSchema.safeParse(parsed(about));
+  return read.success ? read.data.workspacePaths : null;
 }
 
 export function folderIn(output: string): GrokFolder | null {

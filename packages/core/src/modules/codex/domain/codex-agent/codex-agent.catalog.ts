@@ -37,7 +37,7 @@ export const CODEX_AGENT = {
   modelNameOf: codexModelNameOf,
   step: {
     runs: "unattended",
-    capabilities: [],
+    capabilities: ["mcp", "resume", "usage"],
     runsCommandUnder: "full-access",
   },
 } as const satisfies AgentDescription;

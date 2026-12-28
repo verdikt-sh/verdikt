@@ -10,35 +10,58 @@ import {
   unattendedInstructionOf,
 } from "@repo/core/modules/agent-provider/domain/agent/unattended-run.catalog";
 import { GROK_AGENT } from "@repo/core/modules/grok/domain/grok-agent/grok-agent.catalog";
+import { conversationArgumentsOf } from "@repo/core/modules/grok/domain/grok-agent/grok-conversation.catalog";
 
-const SANDBOX = ["--sandbox", "workspace"];
+export interface GrokStartOptions {
+  pluginFolder: string | null;
+  serversFolder: string | null;
+}
 
-const LOCKED_SANDBOX = ["--sandbox", "read-only"];
+const NO_SANDBOX = "off";
 
-const SANDBOXES: Readonly<Record<AgentPermissionMode, readonly string[]>> = {
+const SANDBOX = "workspace";
+
+const LOCKED_SANDBOX = "read-only";
+
+const SANDBOXES: Readonly<Record<AgentPermissionMode, string>> = {
   own: SANDBOX,
   ask: SANDBOX,
   "accept-edits": SANDBOX,
   auto: SANDBOX,
-  "full-access": [],
+  "full-access": NO_SANDBOX,
 };
 
 @Injectable()
 export class GrokStartDomainService {
-  public argumentsOf(run: AgentUnattendedRun): string[] {
+  public argumentsOf(
+    run: AgentUnattendedRun,
+    { pluginFolder, serversFolder }: GrokStartOptions,
+  ): string[] {
+    const sandbox = this.sandboxOf(run);
+    const instruction = unattendedInstructionOf(
+      run,
+      this.finalMessageOf(run.outputs),
+    );
+    const prompt = skillPromptOf(run);
+    const isNew = run.conversation.kind === "new";
     return [
-      "--session-id",
-      run.runId,
+      ...conversationArgumentsOf(run.conversation),
       "--permission-mode",
       "bypassPermissions",
-      ...(run.lockedFolder === null
-        ? SANDBOXES[run.permissionMode]
-        : LOCKED_SANDBOX),
-      "--rules",
-      unattendedInstructionOf(run, this.finalMessageOf(run.outputs)),
+      ...(sandbox === NO_SANDBOX ? [] : ["--sandbox", sandbox]),
+      ...(pluginFolder === null ? [] : ["--plugin-dir", pluginFolder]),
+      ...(serversFolder === null || !isNew ? [] : ["--add-dir", serversFolder]),
+      ...(isNew ? ["--rules", instruction] : []),
       "--single",
-      skillPromptOf(run),
+      isNew ? prompt : `${instruction}\n\n${prompt}`,
     ];
+  }
+
+  public sandboxOf({
+    lockedFolder,
+    permissionMode,
+  }: Pick<AgentUnattendedRun, "lockedFolder" | "permissionMode">): string {
+    return lockedFolder === null ? SANDBOXES[permissionMode] : LOCKED_SANDBOX;
   }
 
   public closingMessageOf(text: string | null): ClosingMessageReading {

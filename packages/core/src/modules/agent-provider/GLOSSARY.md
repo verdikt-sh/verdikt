@@ -59,7 +59,7 @@ One thing that happened in a session, named by a word from a closed list no agen
 _Avoid_: hook event, hook name
 
 **Unattended run**:
-One start of an agent with nobody at its terminal, which ends by itself and leaves a closing message. The agent may have one sentence to tell about the folder it runs in, which the terminal shows above what it prints.
+One start of an agent with nobody at its terminal, which ends by itself and leaves a closing message. The agent may have one sentence to tell about the folder it runs in, which the terminal shows above what it prints, or one that says why it cannot play the step there, which fails the step before it starts (ADR-0329).
 _Avoid_: headless run, batch run
 
 **Print**:

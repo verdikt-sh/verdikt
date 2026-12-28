@@ -4,6 +4,7 @@ import {
   readFile,
   rm,
   stat,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,6 +12,7 @@ import { join } from "node:path";
 
 import { FakeGrokAdapter } from "@repo/core/modules/grok/adapters/grok/fake-grok.adapter";
 import type {
+  GrokConversationPlace,
   GrokHook,
   GrokPort,
 } from "@repo/core/modules/grok/adapters/grok/grok.port";
@@ -28,6 +30,7 @@ interface Opened {
   home: string;
   wrote: (conversationId: string, lines: readonly string[]) => Promise<void>;
   untrusted: (name: string) => Promise<string>;
+  held: (conversationId: string, place: GrokConversationPlace) => Promise<void>;
   close: () => Promise<void>;
 }
 
@@ -176,6 +179,15 @@ async function onDisk(told: Told): Promise<Opened> {
       await mkdir(folder, { recursive: true });
       return folder;
     },
+    held: async (id, { folder, addedFolders, sandbox }) => {
+      const kept = join(home, "agent-host/sessions", id);
+      await mkdir(kept, { recursive: true });
+      await writeFile(
+        join(kept, "meta.json"),
+        JSON.stringify({ workspacePaths: [folder, ...addedFolders] }),
+      );
+      await writeFile(join(kept, "grok-sandbox-profile"), `${sandbox ?? ""}\n`);
+    },
     close: async () => {
       await bed.close();
       await rm(root, { recursive: true, force: true });
@@ -205,6 +217,10 @@ function inMemory(told: Told): Promise<Opened> {
         grok.untrusted.add(`/work/${name}`);
       }
       return Promise.resolve(`/work/${name}`);
+    },
+    held: (id, place) => {
+      grok.heldIn(id, place);
+      return Promise.resolve();
     },
     close: () => Promise.resolve(),
   });
@@ -296,6 +312,32 @@ describe.each([
     },
   );
 
+  it("says whether Grok trusts a folder", async () => {
+    const { grok, executable, untrusted } = await open();
+
+    await expect(
+      grok.isTrusted(executable, await untrusted("repo")),
+    ).resolves.toBe(false);
+    await expect(
+      grok.isTrusted(executable, await untrusted("trusted")),
+    ).resolves.toBe(true);
+  });
+
+  it("reads where a conversation started, the folders added to it and its sandbox", async () => {
+    const { grok, home, held } = await open();
+    const place = {
+      folder: "/work/repo",
+      addedFolders: ["/work/servers"],
+      sandbox: "read-only",
+    };
+    await held(CONVERSATION, place);
+
+    await expect(grok.conversationPlace(home, CONVERSATION)).resolves.toEqual(
+      place,
+    );
+    await expect(grok.conversationPlace(home, "other")).resolves.toBeNull();
+  });
+
   it("gives the folder of the plugin that holds the hooks", async () => {
     const { grok } = await open();
 
@@ -329,6 +371,29 @@ describe("NodeGrokAdapter", () => {
       await expect(readFile(`${executable}.deleted`, "utf8")).resolves.toBe(
         `delete ${CONVERSATION}`,
       );
+    } finally {
+      await close();
+    }
+  });
+
+  it("keeps the servers of each step in its own folder of one repository, and drops the ones of a month ago", async () => {
+    const { grok, home, close } = await onDisk("in");
+    const root = join(home, "workspaces/verdikt");
+    try {
+      const old = await grok.keepServers({ root, name: "old", config: "{}" });
+      const past = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
+      await utimes(join(old, ".mcp.json"), past, past);
+
+      const folder = await grok.keepServers({ root, name: "one", config: "1" });
+      await grok.keepServers({ root, name: "one", config: "2" });
+
+      await expect(readFile(join(folder, ".mcp.json"), "utf8")).resolves.toBe(
+        "2",
+      );
+      await expect(readFile(join(root, ".git/HEAD"), "utf8")).resolves.toBe(
+        "ref: refs/heads/main\n",
+      );
+      await expect(stat(old)).rejects.toThrow("ENOENT");
     } finally {
       await close();
     }

@@ -35,7 +35,7 @@ export const GROK_AGENT = {
   modelNameOf: grokModelNameOf,
   step: {
     runs: "unattended",
-    capabilities: [],
+    capabilities: ["mcp", "resume"],
     runsCommandUnder: null,
   },
 } as const satisfies AgentDescription;

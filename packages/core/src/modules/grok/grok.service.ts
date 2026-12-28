@@ -6,11 +6,13 @@ import type {
   AgentProviderPort,
   AgentSessionLaunch,
   AgentStart,
+  AgentStartConversation,
   AgentUnattendedRun,
   ClosingMessageReading,
   ReadyAgent,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/agent-provider/agent-provider.service";
+import { AgentCannotPlayStepException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import {
   GROK_PORT,
   GrokMissingException,
@@ -30,10 +32,14 @@ import { GrokInstallationService } from "@repo/core/modules/grok/services/grok-i
 import { GrokLaunchService } from "@repo/core/modules/grok/services/grok-launch/grok-launch.service";
 import { GrokPrintService } from "@repo/core/modules/grok/services/grok-print/grok-print.service";
 import { GrokReportService } from "@repo/core/modules/grok/services/grok-report/grok-report.service";
+import { GrokStepService } from "@repo/core/modules/grok/services/grok-step/grok-step.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { effortUsedOf } from "@repo/sdk/start-choice";
 
 const MODELS_WAIT_MS = 3000;
+
+const NO_FORK_WITHOUT_HOOKS =
+  "Verdikt could not follow the forked conversation of Grok, so this step did not start: retry it, or give it session: new.";
 
 const UNTRUSTED_FOLDER =
   "Grok does not trust this folder, so this step runs without the project's own instructions, such as AGENTS.md: to have them read, run `grok --trust` once in the main folder of the repository.";
@@ -50,6 +56,7 @@ export class GrokService {
     private readonly status: GrokReportService,
     private readonly conversation: GrokConversationService,
     private readonly print: GrokPrintService,
+    private readonly steps: GrokStepService,
     private readonly logger: LoggingService,
   ) {}
 
@@ -75,9 +82,12 @@ export class GrokService {
       },
       unattended: {
         start: (run) => this.start(run),
-        closingMessage: (runId) => this.closingMessage(runId),
+        closingMessage: ({ conversationId }) =>
+          this.closingMessage(conversationId),
         discard: () => Promise.resolve(),
         confinesOf: (mode) => this.starts.confinesOf(mode),
+        refusalIn: (folder, conversation) =>
+          this.refusalIn(folder, conversation),
         noticeIn: (folder) => this.noticeIn(folder),
         runsCommand: false,
       },
@@ -151,9 +161,16 @@ export class GrokService {
   ): Promise<AgentSessionLaunch> {
     const variable = start.hooks?.commandVariable ?? null;
     const plugin = variable === null ? null : await this.pluginOf(variable);
+    const serversFolder =
+      start.mcpConfig === null
+        ? null
+        : await this.steps.serversFolderOf(command, start);
     return {
       command,
-      args: this.launches.argumentsOf(start, plugin),
+      args: this.launches.argumentsOf(start, {
+        pluginFolder: plugin,
+        serversFolder,
+      }),
       env: this.launches.environmentOf(
         { model: start.model, effort },
         start.permissionMode,
@@ -172,11 +189,31 @@ export class GrokService {
   }
 
   private async start(run: AgentUnattendedRun): Promise<AgentLaunch> {
+    const command = this.required(await this.installation.locate());
+    await this.steps.requireSandbox(run);
+    const variable = run.hooks?.commandVariable ?? null;
+    const [pluginFolder, serversFolder] = await Promise.all([
+      variable === null ? null : this.pluginOf(variable),
+      this.steps.serversFolderOf(command, run),
+    ]);
+    if (pluginFolder === null && run.conversation.kind === "fork") {
+      throw new AgentCannotPlayStepException(NO_FORK_WITHOUT_HOOKS);
+    }
     return {
-      command: this.required(await this.installation.locate()),
-      args: this.starts.argumentsOf(run),
+      command,
+      args: this.starts.argumentsOf(run, { pluginFolder, serversFolder }),
       env: this.launches.settingsOf(run),
     };
+  }
+
+  private async refusalIn(
+    folder: string,
+    conversation: AgentStartConversation,
+  ): Promise<string | null> {
+    const executable = await this.installation.locate();
+    return executable === null
+      ? null
+      : this.steps.refusalIn(folder, { executable, conversation });
   }
 
   private async noticeIn(folder: string): Promise<string | null> {

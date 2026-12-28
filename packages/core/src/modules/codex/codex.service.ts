@@ -30,6 +30,7 @@ import {
 } from "@repo/core/modules/codex/adapters/codex/codex.port";
 import { CODEX_TOKEN_SOURCE } from "@repo/core/modules/codex/adapters/token-source/codex-token-source.port";
 import { CODEX_AGENT } from "@repo/core/modules/codex/domain/codex-agent/codex-agent.catalog";
+import { mcpArgumentsOf } from "@repo/core/modules/codex/domain/codex-agent/codex-mcp.catalog";
 import { CODEX_PRICES } from "@repo/core/modules/codex/domain/codex-price/codex-price.catalog";
 import { CodexSpeedDomainService } from "@repo/core/modules/codex/domain/services/codex-speed/codex-speed.domain-service";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
@@ -101,9 +102,10 @@ export class CodexService implements OnApplicationBootstrap {
       },
       unattended: {
         start: (run) => this.start(run),
-        closingMessage: (runId) => this.closingMessage(runId),
+        closingMessage: ({ runId }) => this.closingMessage(runId),
         discard: (runId) => this.discard(runId),
         confinesOf: (mode) => this.starts.confinesOf(mode),
+        refusalIn: () => Promise.resolve(null),
         noticeIn: () => Promise.resolve(null),
         runsCommand: true,
       },
@@ -254,14 +256,21 @@ export class CodexService implements OnApplicationBootstrap {
 
   private async start(run: AgentUnattendedRun): Promise<AgentLaunch> {
     const command = this.required(await this.installation.locate());
-    const files = await this.port.writeSchema(
-      run.runId,
-      JSON.stringify(this.starts.schemaOf(run.outputs)),
-    );
-    const [listed, own] = await Promise.all([
+    const variable = run.hooks?.commandVariable ?? null;
+    const [files, listed, own, trusted] = await Promise.all([
+      this.port.writeSchema(
+        run.runId,
+        JSON.stringify(this.starts.schemaOf(run.outputs)),
+      ),
       this.inTime(this.installation.modelsOf(command)),
       this.inTime(this.installation.settingsOf(command)),
+      variable === null ? null : this.inTime(this.trusted(command, variable)),
     ]);
+    if (trusted === null) {
+      this.logger.warn("a Codex step starts without its hooks", {
+        sessionId: run.runId,
+      });
+    }
     const tier = this.speeds.tierOf({
       model: this.namedModel(run.model),
       fastMode: null,
@@ -273,6 +282,10 @@ export class CodexService implements OnApplicationBootstrap {
       args: this.starts.argumentsOf(run, {
         ...files,
         speed: tier === null ? null : { tier, from: this.clock.now() },
+        settings: [
+          ...this.launches.hookSettingsOf(trusted),
+          ...mcpArgumentsOf(run.mcpConfig),
+        ],
       }),
       env: {},
     };

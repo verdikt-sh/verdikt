@@ -52,14 +52,32 @@ describe("SessionUsageService", () => {
     );
   });
 
-  function heard(event: AgentEvent = "tool-ended"): Promise<void> {
+  function heard(
+    event: AgentEvent = "tool-ended",
+    goesOn = false,
+  ): Promise<void> {
     return usage.heard(SESSION, {
       event,
       file: FILE,
       taskId: TASK,
       conversation: CLAUDE_CONVERSATION,
+      goesOn,
     });
   }
+
+  it("leaves out what a conversation spent before the session went on from it", async () => {
+    usage.limit(SESSION, 1000);
+    transcript.append(FILE, assistant("msg_1", { input: 900, output: 900 }));
+    await heard("session-started", true);
+    transcript.append(FILE, assistant("msg_1", { input: 900, output: 900 }));
+    transcript.append(FILE, assistant("msg_2", { input: 300, output: 300 }));
+    await heard("tool-ended", true);
+    expect(published).toEqual([]);
+
+    transcript.append(FILE, assistant("msg_3", { input: 300, output: 300 }));
+    await heard("tool-ended", true);
+    expect(published).toHaveLength(1);
+  });
 
   it("says once that a session reached its token limit, counting the input and output of each message once", async () => {
     usage.limit(SESSION, 1000);

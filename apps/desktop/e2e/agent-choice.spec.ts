@@ -170,7 +170,7 @@ test("with Codex alone, First launch lets the user in, New task starts it withou
       ).toBeVisible();
       await expect(
         page.getByRole("radiogroup", { name: "Who writes the issue" }),
-      ).toHaveCount(0);
+      ).toContainText("Codex");
     },
     {
       env: {

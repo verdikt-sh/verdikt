@@ -37,7 +37,7 @@ import type {
   McpServer,
 } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import type { AgentName } from "@repo/core/modules/session/session.service";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const REPO = "/code/platform";
 
@@ -546,6 +546,10 @@ function problemWith(
 }
 
 describe("FlowResolutionDomainService", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("lists the project and the personal flows by name, each launchable when every skill it calls is found", () => {
     const skills = ["research", "implement", "review"];
     const flows = resolution.offered([
@@ -1033,7 +1037,19 @@ describe("FlowResolutionDomainService", () => {
       );
     });
 
-    it("refuses an MCP server on a step whose agent cannot use one, before looking for its declaration, and lets Claude use it", () => {
+    it("refuses an MCP server on a step whose agent cannot use one, before looking for its declaration, and lets every agent that can use it", () => {
+      expect(
+        problemWith(
+          withAgents(
+            [["linear"], ["linear"], ["linear"]],
+            [null, "codex", "grok"],
+          ),
+          [linear],
+        ),
+      ).toBeNull();
+      vi.spyOn(StepAgentDomainService.prototype, "has").mockImplementation(
+        (agent) => agent !== "codex",
+      );
       expect(
         problemWith(
           withAgents([[], ["sentry"], []], [null, "codex", "codex"]),
@@ -1041,16 +1057,10 @@ describe("FlowResolutionDomainService", () => {
         ),
       ).toEqual(
         stepReason(
-          "Step 2 gives Codex the MCP server sentry, but Codex can't use MCP servers yet; only Claude does.",
+          "Step 2 gives Codex the MCP server sentry, but Codex can't use MCP servers. Agents that can: Claude, Codex and Grok.",
           1,
         ),
       );
-      expect(
-        problemWith(
-          withAgents([["linear"], ["linear"], []], ["claude", null, "codex"]),
-          [linear],
-        ),
-      ).toBeNull();
     });
 
     it("says why a declaration file could not be read when a server is missing", () => {
@@ -1417,6 +1427,7 @@ describe("FlowResolutionDomainService", () => {
     });
 
     it("refuses a step that reuses or forks with an agent that cannot go on from a conversation, at its line", () => {
+      vi.spyOn(StepAgentDomainService.prototype, "has").mockReturnValue(false);
       expect(
         withScript([
           skillAt("plan", { line: 2, session: "new" }),
@@ -1427,7 +1438,7 @@ describe("FlowResolutionDomainService", () => {
         ]),
       ).toEqual({
         ...stepReason(
-          "Step 2 has session: reuse, but Codex can't go on from a conversation yet; only Claude does.",
+          "Step 2 has session: reuse, but Codex can't go on from a conversation. Agents that can: Claude, Codex and Grok.",
           1,
         ),
         place: runLine(3),

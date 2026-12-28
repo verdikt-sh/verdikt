@@ -27,6 +27,8 @@ export async function openedHookToken(
       agentId: "claude",
       agentVersion: null,
       agent: null,
+      attended: true,
+      goesOn: false,
       folder: () => Promise.resolve(null),
     });
   if (hooks === null) {

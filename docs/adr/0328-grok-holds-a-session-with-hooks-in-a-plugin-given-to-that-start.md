@@ -32,6 +32,6 @@ Grok is the third agent behind the port of [ADR-0326](0326-a-coding-agent-is-a-m
 
 - A folder Grok does not know is asked about in the terminal before anything runs, and the hooks start only once the user said yes.
 - Grok creates empty settings files in its own home the first time it runs in a sandbox.
-- Grok does not take a locked task folder in a session, no MCP server in a step, and goes on from no conversation there.
+- Grok does not take a locked task folder in a session. What a step can ask of it is in [ADR-0329](0329-a-step-hands-its-servers-and-its-conversation-to-every-agent.md).
 - A limit in tokens cannot stop a Grok step, whose tokens are known only once it ended.
 - `PreToolUse` is one more process per tool, which Codex does without since its request names its tool.

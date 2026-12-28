@@ -22,6 +22,7 @@ import { GrokInstallationService } from "@repo/core/modules/grok/services/grok-i
 import { GrokLaunchService } from "@repo/core/modules/grok/services/grok-launch/grok-launch.service";
 import { GrokPrintService } from "@repo/core/modules/grok/services/grok-print/grok-print.service";
 import { GrokReportService } from "@repo/core/modules/grok/services/grok-report/grok-report.service";
+import { GrokStepService } from "@repo/core/modules/grok/services/grok-step/grok-step.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
@@ -77,6 +78,7 @@ const PRINT_FOLDER = "grok-print";
     GrokReportService,
     GrokConversationService,
     GrokPrintService,
+    GrokStepService,
     GrokService,
   ],
   exports: [GrokService],

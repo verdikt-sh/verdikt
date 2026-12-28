@@ -1,4 +1,12 @@
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { isMissing } from "@repo/core/libs/fs/fs-errors";
@@ -11,6 +19,7 @@ import {
 import {
   answerIdIn,
   folderIn,
+  foldersOf,
   type GrokFolder,
   listedModelsIn,
   listedSkillsIn,
@@ -18,13 +27,16 @@ import {
   printedTextIn,
 } from "@repo/core/modules/grok/adapters/grok/grok.mapper";
 import type {
+  GrokConversationPlace,
   GrokHook,
   GrokListedModel,
   GrokPort,
   GrokPrintRequest,
+  GrokServersFolder,
   GrokSkill,
 } from "@repo/core/modules/grok/adapters/grok/grok.port";
 import {
+  aboutFilesOf,
   GROK_PROJECTS_FOLDER,
   insideProjectOf,
 } from "@repo/core/modules/grok/domain/grok-agent/grok-conversation.catalog";
@@ -66,6 +78,11 @@ const MODELS_OUTPUT_BYTES = 8 * 1024 * 1024;
 
 const SIGNED_IN = "Logged in";
 const NOT_SIGNED_IN = "Not logged in";
+
+const SERVERS_FILE = ".mcp.json";
+const SERVERS_KEPT_MS = 30 * 24 * 60 * 60 * 1000;
+const REPOSITORY_FOLDERS = [".git/objects", ".git/refs"];
+const REPOSITORY_HEAD = "ref: refs/heads/main\n";
 
 const QUESTION_ID = 1;
 
@@ -171,6 +188,54 @@ export class NodeGrokAdapter implements GrokPort {
       });
     }
     return answer;
+  }
+
+  public async isTrusted(
+    executable: string,
+    folder: string,
+  ): Promise<boolean | null> {
+    const found = await this.folderAsSeen(executable, { folder, env: {} });
+    return found?.trusted ?? null;
+  }
+
+  public async realFolder(folder: string): Promise<string> {
+    try {
+      return await realpath(folder);
+    } catch {
+      return folder;
+    }
+  }
+
+  public async keepServers({
+    root,
+    name,
+    config,
+  }: GrokServersFolder): Promise<string> {
+    for (const folder of REPOSITORY_FOLDERS) {
+      await mkdir(join(root, folder), { recursive: true });
+    }
+    await writeFile(join(root, ".git/HEAD"), REPOSITORY_HEAD);
+    await this.dropOldServers(root);
+    const folder = join(root, name);
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, SERVERS_FILE), config, { mode: 0o600 });
+    return this.realFolder(folder);
+  }
+
+  public async conversationPlace(
+    home: string,
+    conversationId: string,
+  ): Promise<GrokConversationPlace | null> {
+    const files = aboutFilesOf(home, conversationId);
+    const [about, sandbox] = await Promise.all([
+      readIfThere(files.about),
+      readIfThere(files.sandbox),
+    ]);
+    const [folder, ...addedFolders] =
+      (about === null ? null : foldersOf(about)) ?? [];
+    return folder === undefined
+      ? null
+      : { folder, addedFolders, sandbox: sandbox?.trim() ?? null };
   }
 
   public async skipsInstructions(
@@ -282,6 +347,17 @@ export class NodeGrokAdapter implements GrokPort {
       }
     }
     return null;
+  }
+
+  private async dropOldServers(root: string): Promise<void> {
+    const oldest = Date.now() - SERVERS_KEPT_MS;
+    for (const name of await this.foldersIn(root)) {
+      const file = join(root, name, SERVERS_FILE);
+      const kept = await stat(file).catch(() => null);
+      if (kept !== null && kept.mtimeMs < oldest) {
+        await rm(join(root, name), { recursive: true, force: true });
+      }
+    }
   }
 
   private async foldersIn(folder: string): Promise<string[]> {

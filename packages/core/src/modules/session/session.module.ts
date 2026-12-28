@@ -79,10 +79,10 @@ import {
 } from "@repo/core/modules/session/services/conversation-queue/conversation-queue.config";
 import { ConversationQueueService } from "@repo/core/modules/session/services/conversation-queue/conversation-queue.service";
 import { EarlierConversationService } from "@repo/core/modules/session/services/earlier-conversation/earlier-conversation.service";
+import { EarlierStepService } from "@repo/core/modules/session/services/earlier-step/earlier-step.service";
 import { SessionAgentService } from "@repo/core/modules/session/services/session-agent/session-agent.service";
 import { SessionCommandChannelService } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
 import { SessionConversationBringBackService } from "@repo/core/modules/session/services/session-conversation-bring-back/session-conversation-bring-back.service";
-import { SessionConversationMoveService } from "@repo/core/modules/session/services/session-conversation-move/session-conversation-move.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import {
@@ -93,6 +93,7 @@ import { SessionEventLogService } from "@repo/core/modules/session/services/sess
 import { SessionFrictionService } from "@repo/core/modules/session/services/session-friction/session-friction.service";
 import { SessionGestureService } from "@repo/core/modules/session/services/session-gesture/session-gesture.service";
 import { SessionHookAnswersService } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
+import { SessionHookConversationService } from "@repo/core/modules/session/services/session-hook-conversation/session-hook-conversation.service";
 import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
 import {
   DEFAULT_LAST_REPLY_TIMINGS,
@@ -255,7 +256,6 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionEventLogService,
     SessionStatusService,
     SessionConversationBringBackService,
-    SessionConversationMoveService,
     SessionConversationService,
     ConversationHistoryService,
     ConversationHoldService,
@@ -275,6 +275,8 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionUsageService,
     SessionHookAnswersService,
     SessionHooksService,
+    SessionHookConversationService,
+    EarlierStepService,
     SessionWorkflowRunService,
     SessionCommandChannelService,
     SessionScreenService,

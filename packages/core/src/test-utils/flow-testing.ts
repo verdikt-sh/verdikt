@@ -331,6 +331,8 @@ export async function askFlowCheckFrom(
     agentId: "claude",
     agentVersion: null,
     agent: null,
+    attended: true,
+    goesOn: false,
     folder: () => Promise.resolve(null),
   });
   return bed.receiver.askFlowCheck({
