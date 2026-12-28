@@ -141,7 +141,7 @@ export function ServerUpdateDialog({
       onClose={onClose}
       onConfirm={byHand ? onClose : onUpdate}
     >
-      <div className="flex max-h-[60dvh] flex-col gap-3 overflow-y-auto">
+      <div className="-m-1 flex max-h-[60dvh] flex-col gap-3 overflow-y-auto p-1">
         {hasBreakingNews(offered.breaking) && (
           <BreakingChangesList {...offered.breaking} />
         )}

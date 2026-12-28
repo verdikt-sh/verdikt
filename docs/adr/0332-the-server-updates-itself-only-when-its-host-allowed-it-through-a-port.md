@@ -15,7 +15,7 @@ An admin learned that their server was behind only when sharing paused, and then
 
 **The client names a version, never an image.** Only an owner or an admin may ask (`server:update`), checked on the server. The version is a plain `X.Y.Z` above the one that runs; the server checks it, and the updater checks it again without trusting the server. One update runs at a time. Each request is logged with who asked, and each result by what ran it.
 
-**The app decides nothing for the server.** It offers the newest stable release, never a beta, whatever channel the app follows. It says before the update what the releases in between break, read from the "BREAKING CHANGES" section release-please writes, as plain text. It keeps the update it started, so a restart of the app does not lose it, and gives up waiting after a while with a message rather than spin.
+**The app decides nothing for the server.** It offers the newest stable release, never a beta, whatever channel the app follows. It says before the update what the releases in between break, read from the "BREAKING CHANGES" section release-please writes, as plain text. It keeps the update it started, so a restart of the app does not lose it, and gives up waiting after a while with a message rather than spin. One card of the sidebar tells of the app and of the server; the server part can be dismissed until the next version, since the settings of the organisation keep the button.
 
 This adds to [ADR-0117](0117-releases-are-cut-by-release-please-and-signed-ad-hoc.md), whose notice of a newer release now also covers the server.
 
