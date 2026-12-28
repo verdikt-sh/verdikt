@@ -1,13 +1,6 @@
 import type { FlowDetail, FlowSummary, LaunchFrom } from "@repo/sdk";
 import { useSearch } from "@tanstack/react-router";
-import {
-  type RefObject,
-  useEffectEvent,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useId, useRef, useState } from "react";
 
 import { type OfferedSkills, useSkills } from "~/api/skill.queries";
 import { DraftLabels } from "~/components/app-shell/draft-labels";
@@ -26,11 +19,17 @@ import {
 import { LaunchPane } from "~/features/new-task/components/launch-frame";
 import { ModelNotOffered } from "~/features/new-task/components/model-not-offered";
 import { NothingToFill } from "~/features/new-task/components/nothing-to-fill";
+import { SecretsAgain } from "~/features/new-task/components/secrets-again";
 import { StepsPane } from "~/features/new-task/components/steps-pane";
+import {
+  focusField,
+  useFirstFocus,
+} from "~/features/new-task/hooks/use-first-focus";
 import { useFlowStart } from "~/features/new-task/hooks/use-flow-start";
 import { useHeldPress } from "~/features/new-task/hooks/use-held-press";
 import type { LaunchedFlow } from "~/features/new-task/hooks/use-launched-flow";
 import { useSingleEnter } from "~/features/new-task/hooks/use-single-enter";
+import { useSecretAskedAgain } from "~/features/new-task/hooks/use-start-like";
 import type { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import {
   branchGoneOf,
@@ -62,9 +61,6 @@ import { flowSetLabels, takenKeys } from "~/lib/new-task-labels";
 import { goneSkillsOf } from "~/lib/skill-picks";
 import { startAskOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
-
-const FIRST_CONTROL =
-  "input:not([tabindex='-1']), textarea, [role=radio], button:not([tabindex='-1'])";
 
 type FlowFormProps = {
   id: string;
@@ -99,74 +95,14 @@ function repoProblemOf(
         .text;
 }
 
-function firstControlIn(
-  area: HTMLElement | null,
-): HTMLElement | null | undefined {
-  const first = area?.querySelector<HTMLElement>(FIRST_CONTROL);
-  return (
-    first
-      ?.closest("[role=radiogroup]")
-      ?.querySelector<HTMLElement>("[role=radio][aria-checked=true]") ?? first
-  );
-}
-
-function putCaretAtEnd(field: HTMLElement | null | undefined): void {
-  if (
-    (field instanceof HTMLInputElement ||
-      field instanceof HTMLTextAreaElement) &&
-    field.selectionEnd !== null
-  ) {
-    field.setSelectionRange(field.value.length, field.value.length);
-  }
-}
-
-function focusField(id: string): void {
-  const field = document.getElementById(id);
-  (field?.matches("input, textarea, button") === true
-    ? field
-    : firstControlIn(field)
-  )?.focus();
-  putCaretAtEnd(field);
-  requestAnimationFrame(() => {
-    field?.closest("[data-slot=field]")?.scrollIntoView({ block: "nearest" });
-  });
-}
-
 function isUnreadable(id: string): boolean {
   const field = document.getElementById(id);
   return field instanceof HTMLInputElement && field.validity.badInput;
 }
 
-function useFirstFocus(
-  { known, read }: { known: boolean; read: boolean },
-  {
-    fields,
-    launch,
-  }: {
-    fields: RefObject<HTMLDivElement | null>;
-    launch: RefObject<HTMLButtonElement | null>;
-  },
-): void {
-  const focusFirst = useEffectEvent(() => {
-    const first = firstControlIn(fields.current) ?? launch.current;
-    first?.focus();
-    putCaretAtEnd(first);
-  });
-  useLayoutEffect(() => {
-    if (known) {
-      focusFirst();
-    }
-  }, [known]);
-  useLayoutEffect(() => {
-    if (read && document.activeElement === document.body) {
-      focusFirst();
-    }
-  }, [read]);
-}
-
 function shownFillOf(
   known: FlowDetail | FlowSummary,
-  { text, values }: FlowFill,
+  { text, values }: Pick<FlowFill, "text" | "values">,
 ): FlowFill {
   const source = "source" in known ? known.source : null;
   return {
@@ -335,8 +271,14 @@ export function FlowForm({
   const launchButton = useRef<HTMLButtonElement>(null);
   const form = useRef<HTMLFormElement>(null);
   useSingleEnter(form);
+  const secret = useSecretAskedAgain(id, known);
   useFirstFocus(
-    { known: known !== null, read: flow !== null },
+    {
+      known: known !== null,
+      read: flow !== null,
+      first: secret,
+      idOf,
+    },
     { fields, launch: launchButton },
   );
 
@@ -425,7 +367,7 @@ export function FlowForm({
           header={<FillHeader title="Your inputs" back={back} />}
           footer={
             <>
-              <FormRepository chosen={chosen} />
+              <FormRepository flowId={id} chosen={chosen} />
               <Button
                 ref={launchButton}
                 type="submit"
@@ -455,6 +397,7 @@ export function FlowForm({
               {!offered && <ModelNotOffered />}
               {known !== null && (
                 <>
+                  <SecretsAgain flowId={id} inputs={known.inputs} />
                   <div ref={fields} className="contents">
                     <FormBody
                       form={{ flow, known, chosen, kept, tried, unfinished }}

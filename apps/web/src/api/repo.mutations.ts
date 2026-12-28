@@ -1,4 +1,4 @@
-import type { Repo, RepoBranch, RepoList, StartBranch } from "@repo/sdk";
+import type { Repo, RepoBranch, RepoList } from "@repo/sdk";
 import type { DisconnectRepoInput } from "@repo/sdk/repo";
 import {
   type QueryClient,
@@ -9,6 +9,7 @@ import {
 import { orpc } from "~/lib/host";
 import { repoListQuery } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
+import { startBranchOf } from "~/lib/start-branches";
 
 type StartBranchChoice = { repoId: string; branch: RepoBranch };
 
@@ -21,14 +22,6 @@ function withStartBranch(
       repo.id === repoId ? { ...repo, startBranch } : repo,
     ),
   };
-}
-
-function startBranchOf({
-  isDefault,
-  ref,
-  name,
-}: RepoBranch): StartBranch | null {
-  return isDefault ? null : { ref, name };
 }
 
 async function invalidateRepos(queryClient: QueryClient): Promise<void> {

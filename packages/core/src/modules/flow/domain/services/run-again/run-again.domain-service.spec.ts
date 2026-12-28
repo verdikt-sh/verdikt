@@ -8,6 +8,7 @@ import type {
 import type { FrozenStep } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
+import { InputReachDomainService } from "@repo/core/modules/flow/domain/services/input-reach/input-reach.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
@@ -27,6 +28,7 @@ const service = new RunAgainDomainService(
     new VariantStepDomainService(),
     new StepAgentDomainService(),
   ),
+  new InputReachDomainService(references),
 );
 
 function script(
@@ -204,10 +206,9 @@ const review = (fingerprint: string): SnapshotStep => ({
 });
 const keptWith = (before: SnapshotStep, after: SnapshotStep) =>
   service
-    .modified(
-      ranThrough(snapshotOf([before, script("ship")])),
-      snapshotOf([after, script("ship", { content: "echo shipped\n" })]),
-    )
+    .modified(ranThrough(snapshotOf([before, script("ship")])), {
+      next: snapshotOf([after, script("ship", { content: "echo shipped\n" })]),
+    })
     .rows.map(({ kept }) => kept);
 
 describe("RunAgainDomainService, a run again with a modified flow", () => {
@@ -218,14 +219,13 @@ describe("RunAgainDomainService, a run again with a modified flow", () => {
   ]);
 
   it("keeps the leading steps whose definition did not change, and runs again from the first one that did", () => {
-    const plan = service.modified(
-      ranThrough(FIRST),
-      snapshotOf([
+    const plan = service.modified(ranThrough(FIRST), {
+      next: snapshotOf([
         script("research"),
         script("review", { content: "exit 1\n" }),
         script("ship"),
       ]),
-    );
+    });
 
     expect(plan.rows).toEqual([
       { stepId: "research", kept: true, reason: "unchanged" },
@@ -237,14 +237,13 @@ describe("RunAgainDomainService, a run again with a modified flow", () => {
   });
 
   it("compares a frozen script by its content, not by the checkout it was read in", () => {
-    const plan = service.modified(
-      ranThrough(FIRST),
-      snapshotOf([
+    const plan = service.modified(ranThrough(FIRST), {
+      next: snapshotOf([
         script("research", { root: "/elsewhere" }),
         script("review"),
         script("ship", { content: "echo shipped\n" }),
       ]),
-    );
+    });
 
     expect(plan.rows.map(({ kept }) => kept)).toEqual([true, true, false]);
     expect(plan.start?.index).toBe(2);
@@ -268,28 +267,26 @@ describe("RunAgainDomainService, a run again with a modified flow", () => {
       Object.entries(research).toReversed(),
     ) as SnapshotStep;
 
-    const plan = service.modified(
-      ranThrough(FIRST),
-      snapshotOf([
+    const plan = service.modified(ranThrough(FIRST), {
+      next: snapshotOf([
         stored,
         script("review"),
         script("ship", { content: "echo shipped\n" }),
       ]),
-    );
+    });
 
     expect(plan.rows.map(({ kept }) => kept)).toEqual([true, true, false]);
   });
 
   it("runs again a new step put between kept steps and every step after it", () => {
-    const plan = service.modified(
-      ranThrough(FIRST),
-      snapshotOf([
+    const plan = service.modified(ranThrough(FIRST), {
+      next: snapshotOf([
         script("research"),
         script("lint"),
         script("review"),
         script("ship"),
       ]),
-    );
+    });
 
     expect(plan.rows).toEqual([
       { stepId: "research", kept: true, reason: "unchanged" },
@@ -301,7 +298,7 @@ describe("RunAgainDomainService, a run again with a modified flow", () => {
   });
 
   it("runs again the step that did not succeed in the earlier run", () => {
-    const plan = service.modified(ranThrough(FIRST, "review"), FIRST);
+    const plan = service.modified(ranThrough(FIRST, "review"), { next: FIRST });
 
     expect(plan.rows.map(({ reason }) => reason)).toEqual([
       "unchanged",
@@ -312,10 +309,52 @@ describe("RunAgainDomainService, a run again with a modified flow", () => {
   });
 
   it("has nothing to start when every step is kept and the flow ends after them", () => {
-    const plan = service.modified(ranThrough(FIRST), FIRST);
+    const plan = service.modified(ranThrough(FIRST), { next: FIRST });
 
     expect(plan.rows.every(({ kept }) => kept)).toBe(true);
     expect(plan.start).toBeNull();
+  });
+
+  it("keeps the steps before the first one an input given another value reaches", () => {
+    const flow = snapshotOf([
+      frozenToolStep("research"),
+      script("bill"),
+      frozenToolStep("send"),
+    ]);
+
+    const plan = service.modified(ranThrough(flow), {
+      next: flow,
+      moved: ["client"],
+    });
+
+    expect(plan.rows).toEqual([
+      { stepId: "research", kept: true, reason: "unchanged" },
+      { stepId: "bill", kept: false, reason: "input" },
+      { stepId: "send", kept: false, reason: "after" },
+    ]);
+    expect(plan.start?.index).toBe(1);
+  });
+
+  it("plays every step when the input reaches only a step the earlier run did not play", () => {
+    const flow = snapshotOf([
+      {
+        ...frozenToolStep("research"),
+        route: {
+          answer: null,
+          next: { kind: "jump", to: { kind: "end" } },
+          max: null,
+        },
+      },
+      script("bill"),
+    ]);
+
+    const plan = service.modified(ranThrough(flow), {
+      next: flow,
+      moved: ["client"],
+    });
+
+    expect(plan.rows.map(({ kept }) => kept)).toEqual([false, false]);
+    expect(plan.start?.index).toBe(0);
   });
 
   it("runs again the step a changed step goes on from the conversation of", () => {
@@ -344,14 +383,13 @@ describe("RunAgainDomainService, a run again with a modified flow", () => {
     previous.advance({ fromSeq: 1, nextSessionId: "s3", at: ENDED });
     previous.advance({ fromSeq: 2, nextSessionId: null, at: ENDED });
 
-    const plan = service.modified(
-      previous,
-      snapshotOf([
+    const plan = service.modified(previous, {
+      next: snapshotOf([
         script("research"),
         skill("draft", "new"),
         { ...skill("polish", "reuse"), args: "shorter" } as SnapshotStep,
       ]),
-    );
+    });
 
     expect(plan.rows).toEqual([
       { stepId: "research", kept: true, reason: "unchanged" },
@@ -407,7 +445,7 @@ describe("RunAgainDomainService, a workflow step", () => {
       at: ENDED,
     });
     const next = snapshotOf([DEEP, script("ship", { content: "exit 1\n" })]);
-    const plan = service.modified(previous, next);
+    const plan = service.modified(previous, { next: next });
 
     const again = FlowRunAggregate.startAgain({
       id: "run-2",
@@ -459,7 +497,7 @@ describe("RunAgainDomainService, another A/B", () => {
       PICK,
     ]);
 
-    expect(service.abWith(ranThrough(FIRST), next)).toMatchObject({
+    expect(service.abWith(ranThrough(FIRST), { next: next })).toMatchObject({
       starts: ["research", "plan"],
       variants: [
         { value: "A", ran: false },
@@ -475,7 +513,7 @@ describe("RunAgainDomainService, another A/B", () => {
       PICK,
     ]);
 
-    expect(service.abWith(ranThrough(FIRST), next)).toMatchObject({
+    expect(service.abWith(ranThrough(FIRST), { next: next })).toMatchObject({
       starts: ["research"],
       variants: [
         { value: "A", ran: true },
@@ -486,7 +524,9 @@ describe("RunAgainDomainService, another A/B", () => {
 
   it("offers nothing once the flow has none of the steps it could start from", () => {
     expect(
-      service.abWith(ranThrough(FIRST), snapshotOf([script("other")])),
+      service.abWith(ranThrough(FIRST), {
+        next: snapshotOf([script("other")]),
+      }),
     ).toBeNull();
   });
 
@@ -677,11 +717,11 @@ describe("RunAgainDomainService, another A/B", () => {
     expect(ran.steps.map(({ item }) => item?.value ?? null)).toContainEqual({
       skill: "terse",
     });
-    expect(service.modified(ran, withSkill("t1")).rows).toEqual([
+    expect(service.modified(ran, { next: withSkill("t1") }).rows).toEqual([
       { stepId: "plan", kept: true, reason: "unchanged" },
       { stepId: "ship", kept: true, reason: "unchanged" },
     ]);
-    expect(service.modified(ran, withSkill("t2")).rows).toEqual([
+    expect(service.modified(ran, { next: withSkill("t2") }).rows).toEqual([
       { stepId: "plan", kept: false, reason: "changed" },
       { stepId: "ship", kept: false, reason: "after" },
     ]);
@@ -690,17 +730,18 @@ describe("RunAgainDomainService, another A/B", () => {
   it("runs again a flow: step whose sub-flow changed, and keeps, without running it again, one whose sub-flow only moved to another commit", () => {
     const ran = ranThrough(snapshotOf([subFlow("final"), script("ship")]));
 
-    const changed = service.modified(
-      ran,
-      snapshotOf([subFlow("final", { content: "exit 1\n" }), script("ship")]),
-    );
-    const moved = service.modified(
-      ran,
-      snapshotOf([
+    const changed = service.modified(ran, {
+      next: snapshotOf([
+        subFlow("final", { content: "exit 1\n" }),
+        script("ship"),
+      ]),
+    });
+    const moved = service.modified(ran, {
+      next: snapshotOf([
         subFlow("final", { commit: "def5678" }),
         script("ship", { content: "exit 1\n" }),
       ]),
-    );
+    });
 
     expect(changed.rows).toEqual([
       { stepId: "final", kept: false, reason: "changed" },

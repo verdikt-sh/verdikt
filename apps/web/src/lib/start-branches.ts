@@ -1,4 +1,4 @@
-import type { RepoBranch } from "@repo/sdk";
+import type { RepoBranch, StartBranch } from "@repo/sdk";
 
 import { matching } from "~/lib/name-matching";
 
@@ -15,6 +15,14 @@ const PLACES = [
 
 export function defaultOf(branches: readonly RepoBranch[]): RepoBranch | null {
   return branches.find(({ isDefault }) => isDefault) ?? null;
+}
+
+export function startBranchOf({
+  isDefault,
+  ref,
+  name,
+}: RepoBranch): StartBranch | null {
+  return isDefault ? null : { ref, name };
 }
 
 export function foundBranches(
