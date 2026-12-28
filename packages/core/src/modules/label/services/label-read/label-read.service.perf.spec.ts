@@ -63,7 +63,7 @@ it.each([156, 3140])(
             taskId,
             set: [{ key: "client", value: String(turn) }],
             remove: [],
-            filledBy: null,
+            actor: null,
           }),
         ),
       ),

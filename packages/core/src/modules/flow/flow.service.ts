@@ -562,18 +562,8 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.run(sessionId);
   }
 
-  public async startLabelsOf(
-    { session, flowStep }: FlowStart,
-    { labels, ref }: FlowLaunch,
-  ): Promise<LaunchLabels | null> {
-    if (labels.length === 0) {
-      return null;
-    }
-    const runId =
-      flowStep?.kind === "step"
-        ? flowStep.runId
-        : await this.reads.runIdOf(session?.id ?? null);
-    return { name: ref.name, runId, labels };
+  public startLabelsOf({ labels, ref }: FlowLaunch): LaunchLabels | null {
+    return labels.length === 0 ? null : { name: ref.name, labels };
   }
 
   public playsOf(

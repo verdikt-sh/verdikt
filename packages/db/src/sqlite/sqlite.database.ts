@@ -285,10 +285,6 @@ import {
   type TaskActivityOutboxTable,
 } from "@repo/db/sqlite/tables/task-activity-outbox.table";
 import {
-  TASK_LABEL_FOUND_COLUMNS,
-  type TaskLabelFoundTable,
-} from "@repo/db/sqlite/tables/task-label-found.table";
-import {
   TASK_LABEL_COLUMNS,
   type TaskLabelTable,
 } from "@repo/db/sqlite/tables/task-label.table";
@@ -368,7 +364,6 @@ export interface HostTables {
   notified_comment: NotifiedCommentTable;
   notified_comment_cursor: NotifiedCommentCursorTable;
   task_label: TaskLabelTable;
-  task_label_found: TaskLabelFoundTable;
   known_label_name: KnownLabelNameTable;
   known_label_name_outbox: KnownLabelNameOutboxTable;
   task_label_outbox: TaskLabelOutboxTable;
@@ -457,7 +452,6 @@ export const SQLITE_COLUMNS = {
   notified_comment: NOTIFIED_COMMENT_COLUMNS,
   notified_comment_cursor: NOTIFIED_COMMENT_CURSOR_COLUMNS,
   task_label: TASK_LABEL_COLUMNS,
-  task_label_found: TASK_LABEL_FOUND_COLUMNS,
   known_label_name: KNOWN_LABEL_NAME_COLUMNS,
   known_label_name_outbox: KNOWN_LABEL_NAME_OUTBOX_COLUMNS,
   task_label_outbox: TASK_LABEL_OUTBOX_COLUMNS,

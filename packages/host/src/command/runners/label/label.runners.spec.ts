@@ -1,8 +1,6 @@
-import { EventBus } from "@nestjs/cqrs";
-import { TaskLabelsAskedEvent } from "@repo/core/modules/task/domain/task/task-labels-asked.event";
 import type { Actor } from "@repo/host/command/actor";
 import { bootCommands, type CommandBed } from "@repo/host/test/command-testing";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const TASK = "0190a3c2-7b1e-7c00-8000-00000000f101";
 const OTHER = "0190a3c2-7b1e-7c00-8000-00000000f102";
@@ -48,9 +46,7 @@ describe("the label commands", () => {
     await expect(
       label("set", "client=nova", "--task", "f101"),
     ).resolves.toMatchObject({
-      out: expect.stringContaining(
-        "Undo: verdikt label set client=acme --task f101",
-      ),
+      out: 'Labelled "Fix it" client=nova (was client=acme). Undo: verdikt label set client=acme --task f101',
     });
     const { out } = await label("show", "--task", "f101");
     expect(out).toMatch(/^client +nova +you$/mu);
@@ -81,7 +77,7 @@ describe("the label commands", () => {
     });
   });
 
-  it("lets an agent label its task without asking, never over another value", async () => {
+  it("lets an agent label its task without asking, and says what it replaced", async () => {
     await expect(byAgent("set", "client=acme")).resolves.toMatchObject({
       exit: 0,
     });
@@ -89,24 +85,29 @@ describe("the label commands", () => {
       /^client +acme +Claude \(agent\)$/mu,
     );
     await expect(byAgent("set", "client=nova")).resolves.toMatchObject({
-      exit: 1,
-      err: expect.stringContaining("This task is already client=acme."),
+      exit: 0,
+      out: expect.stringContaining("client=nova (was client=acme)"),
     });
+    expect((await label("show", "--task", "f101")).out).toMatch(
+      /^client +nova +Claude \(agent\)$/mu,
+    );
     await expect(byAgent("remove", "client")).resolves.toMatchObject({
       exit: 0,
     });
     expect(bed.questions.open()).toEqual([]);
   });
 
-  it("asks the user before an agent takes off a label set by hand", async () => {
-    await label("set", "client=acme", "--task", "f101");
-    await expect(byAgent("remove", "client")).resolves.toMatchObject({
-      exit: 3,
+  it("lets an agent replace and take off a label a person set, without asking", async () => {
+    await label("set", "client=acme", "internal", "--task", "f101");
+    await expect(byAgent("set", "client=nova")).resolves.toMatchObject({
+      exit: 0,
     });
-    expect(bed.questions.open()[0]?.details).toContain(
-      "Set by hand: client=acme",
-    );
-    expect((await label("list")).out).toContain("client=acme");
+    await expect(byAgent("remove", "internal")).resolves.toMatchObject({
+      exit: 0,
+    });
+    expect(bed.questions.open()).toEqual([]);
+    expect((await label("list")).out).toMatch(/^client=nova +1$/mu);
+    expect((await label("list")).out).not.toContain("internal");
   });
 
   it("renames a value on every task, and says how to undo it", async () => {
@@ -152,38 +153,5 @@ describe("the label commands", () => {
       out: "Removed client=test from 1 task.",
     });
     expect((await label("list")).out).toContain("No label yet.");
-  });
-
-  it("keeps the label of a task over the one a flow found", async () => {
-    await label("set", "client=acme", "--task", "f101");
-    await expect(
-      label("keep", "client", "--task", "f101"),
-    ).resolves.toMatchObject({ exit: 1 });
-    bed.app.get(EventBus).publish(
-      new TaskLabelsAskedEvent({
-        taskId: TASK,
-        labels: [],
-        flow: {
-          name: "report",
-          runId: null,
-          labels: [{ key: "client", value: "nova" }],
-        },
-      }),
-    );
-    await vi.waitFor(async () => {
-      expect((await label("show", "--task", "f101")).out).toContain(
-        "report found client=nova. Take it:",
-      );
-    });
-    expect((await label("show", "--task", "f101")).out).toContain(
-      "Take it: verdikt label set client=nova --task f101. Leave it: verdikt label keep client --task f101",
-    );
-    expect((await label("show", "--task", "f102")).out).toBe(
-      "No label yet. Add one: verdikt label set client=<name> --task f102",
-    );
-    await expect(
-      label("keep", "client", "--task", "f101"),
-    ).resolves.toMatchObject({ exit: 0 });
-    expect((await label("show", "--task", "f101")).out).not.toContain("found");
   });
 });

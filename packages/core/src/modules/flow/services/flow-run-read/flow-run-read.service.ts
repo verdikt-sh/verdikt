@@ -101,12 +101,6 @@ export class FlowRunReadService {
     );
   }
 
-  public async runIdOf(sessionId: string | null): Promise<string | null> {
-    return sessionId === null
-      ? null
-      : ((await this.runs.bySessionId(sessionId))?.id ?? null);
-  }
-
   public async taskRuns(taskIds: readonly string[]): Promise<TaskRunView[]> {
     const runs = await this.runs.ofTasks(taskIds);
     const children = await this.runs.childrenOf(runs.map(({ id }) => id));

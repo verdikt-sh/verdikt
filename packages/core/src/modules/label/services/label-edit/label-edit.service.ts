@@ -14,16 +14,12 @@ import { LabelNamesAggregate } from "@repo/core/modules/label/domain/label-names
 import { LabelSetAggregate } from "@repo/core/modules/label/domain/label-set/label-set.aggregate";
 import { LabelNotYoursException } from "@repo/core/modules/label/domain/label-set/label-set.exceptions";
 import type {
+  LabelAuthor,
   LabelChange,
   LabelledTaskRow,
-  LabelSource,
   LabelWriter,
 } from "@repo/core/modules/label/domain/label-set/label-set.types";
 import { LabelAccessService } from "@repo/core/modules/label/services/label-access/label-access.service";
-import {
-  type KeepFoundInput,
-  LabelFoundService,
-} from "@repo/core/modules/label/services/label-found/label-found.service";
 import { TaskLabelOutboxService } from "@repo/core/modules/label/services/label-outbox/task-label-outbox.service";
 import { LabelTaskService } from "@repo/core/modules/label/services/label-task/label-task.service";
 import { LabelWatchService } from "@repo/core/modules/label/services/label-watch/label-watch.service";
@@ -42,22 +38,7 @@ export interface ReceivedTaskLabels {
 
 export interface SetLabelsInput extends LabelChange {
   taskId: string;
-}
-
-export interface FillLabelsInput extends LabelSource {
-  taskId: string;
-  again: boolean;
-  labels: readonly Label[];
-}
-
-export interface FilledTaskLabels {
-  filled: Label[];
-  kept: Label[];
-}
-
-export interface DismissFoundInput {
-  taskId: string;
-  key: string;
+  author: LabelAuthor;
 }
 
 interface OpenedLabelSet {
@@ -79,13 +60,12 @@ export class LabelEditService {
     private readonly access: LabelAccessService,
     private readonly tasks: TaskService,
     private readonly labelled: LabelTaskService,
-    private readonly found: LabelFoundService,
     private readonly outbox: TaskLabelOutboxService,
     private readonly watch: LabelWatchService,
     private readonly clock: ClockService,
   ) {}
 
-  public set({ taskId, ...change }: SetLabelsInput): Promise<void> {
+  public set({ taskId, ...change }: SetLabelsInput): Promise<Label[]> {
     return this.turns.run(taskId, async () => {
       const task = await this.labelled.taskOf(taskId);
       if (task === null) {
@@ -96,82 +76,23 @@ export class LabelEditService {
         throw new LabelNotYoursException("this task is not yours to label");
       }
       const { labels, names, moved, at } = await this.openedSet(taskId, task);
-      const changed = labels.changeByHand({
+      const before = names.shown(labels.labels);
+      const changed = labels.change({
         ...change,
         by: task.mine ? task.owner : me,
         at,
         names,
       });
-      await this.found.forget(
-        {
-          taskId,
-          keys: [...change.set.map(({ key }) => key), ...change.remove],
-        },
-        names,
-      );
       if (changed || moved) {
         await this.sets.save(labels);
         this.watch.changed();
       }
-    });
-  }
-
-  public fillIn({
-    taskId,
-    labels: asked,
-    again,
-    ...source
-  }: FillLabelsInput): Promise<FilledTaskLabels> {
-    return this.turns.run(taskId, async () => {
-      const result: FilledTaskLabels = { filled: [], kept: [] };
-      const task = await this.labelled.taskOf(taskId);
-      if (task === null) {
-        return result;
-      }
-      const { me, edits } = await this.access.rightsIn(task.orgId);
-      if (!edits(task)) {
-        return result;
-      }
-      const { labels, names, moved, at } = await this.openedSet(taskId, task);
-      const by = task.mine ? task.owner : me;
-      let changed = moved;
-      for (const label of asked) {
-        const fill = labels.fillIn({ label, again, ...source, by, at, names });
-        changed ||= fill.kind === "filled";
-        if (fill.kind === "removed") {
-          continue;
-        }
-        if (fill.kind !== "kept") {
-          result.filled.push(label);
-          await this.found.forget({ taskId, keys: [label.key] }, names);
-          continue;
-        }
-        result.kept.push(fill.label);
-        if (source.origin !== "agent") {
-          await this.found.keep({ taskId, label, ...source, at });
-        }
-      }
-      if (changed) {
-        await this.sets.save(labels);
-      }
-      this.watch.changed();
-      return result;
-    });
-  }
-
-  public dismissFound({ taskId, key }: DismissFoundInput): Promise<void> {
-    return this.turns.run(taskId, async () => {
-      const task = await this.labelled.taskOf(taskId);
-      if (task === null) {
-        return;
-      }
-      const { edits } = await this.access.rightsIn(task.orgId);
-      if (!edits(task)) {
-        throw new LabelNotYoursException("this task is not yours to label");
-      }
-      const { names } = await this.openedSet(taskId, task);
-      await this.found.forget({ taskId, keys: [key] }, names);
-      this.watch.changed();
+      const now = new Map(
+        names.shown(labels.labels).map(({ key, value }) => [key, value]),
+      );
+      return before.flatMap(({ key, value }) =>
+        now.has(key) && now.get(key) !== value ? [{ key, value }] : [],
+      );
     });
   }
 
@@ -236,7 +157,6 @@ export class LabelEditService {
       ]);
       const held = new Map(sets.map((labels) => [labels.taskId, labels]));
       const at = this.clock.now();
-      const refusedFills: KeepFoundInput[] = [];
       const received = tasks.flatMap(({ taskId, labels }) => {
         const task = facts.get(taskId);
         const known = held.get(taskId);
@@ -248,11 +168,6 @@ export class LabelEditService {
           return [];
         }
         const set = known ?? LabelSetAggregate.empty({ taskId, orgId, at });
-        refusedFills.push(
-          ...set
-            .fillsReplacedBy(labels, this.outbox.answeredFills(taskId))
-            .map((fill) => ({ taskId, ...fill, at })),
-        );
         return set.receive(
           { orgId, labels },
           { waiting: waiting.get(taskId) ?? new Set(), at },
@@ -262,9 +177,6 @@ export class LabelEditService {
       });
       if (received.length > 0) {
         await this.sets.saveReceived(received);
-        for (const fill of refusedFills) {
-          await this.found.keep(fill);
-        }
         this.watch.changed();
       }
     });

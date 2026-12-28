@@ -33,8 +33,6 @@ function pushedLabel(
 export class TaskLabelOutboxService implements SyncOutbox<TaskLabelArgs> {
   public readonly name = "task.label";
 
-  readonly #sentFills = new Map<string, ReadonlySet<string>>();
-
   public constructor(
     @Inject(LABEL_DB) private readonly db: LabelDb,
     private readonly server: ServerService,
@@ -178,10 +176,6 @@ export class TaskLabelOutboxService implements SyncOutbox<TaskLabelArgs> {
     if (settled.length === 0) {
       return;
     }
-    await this.remembersFills(
-      { orgId, owner },
-      settled.map(({ id }) => id),
-    );
     await this.db
       .deleteFrom("task_label_outbox")
       .where("org_id", "=", orgId)
@@ -212,31 +206,6 @@ export class TaskLabelOutboxService implements SyncOutbox<TaskLabelArgs> {
       .where("member_id", "=", owner)
       .where("task_id", "in", ids)
       .execute();
-  }
-
-  public answeredFills(taskId: string): ReadonlySet<string> {
-    const keys = this.#sentFills.get(taskId) ?? new Set<string>();
-    this.#sentFills.delete(taskId);
-    return keys;
-  }
-
-  private async remembersFills(
-    writer: SyncWriter,
-    ids: readonly string[],
-  ): Promise<void> {
-    const [sent, labels] = await Promise.all([
-      this.keysOf(writer, ids),
-      this.labelsOf(ids),
-    ]);
-    for (const id of ids) {
-      const keys = new Set(sent.get(id)?.map(({ key }) => key));
-      const fills = (labels.get(id) ?? []).filter(
-        (row) => keys.has(row.key) && row.origin_kind !== "hand",
-      );
-      if (fills.length > 0) {
-        this.#sentFills.set(id, new Set(fills.map(({ key }) => key)));
-      }
-    }
   }
 
   private isTaken(orgId: string): boolean {

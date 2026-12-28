@@ -97,7 +97,7 @@ describe("the labels of the shared tasks", () => {
 
   function stored(taskId: string): Promise<unknown[]> {
     return fixtures.query(
-      "select key, value, set_by from member_task_label where task_id = $1 order by key",
+      "select key, value, set_by, origin_kind from member_task_label where task_id = $1 order by key",
       [taskId],
     );
   }
@@ -139,55 +139,27 @@ describe("the labels of the shared tasks", () => {
     expect(pulled.changes[0]?.row.labels).toHaveLength(1);
   });
 
-  it("never lets a flow, a step or an agent replace the label somebody else wrote, and tells them the one it keeps", async () => {
+  it("keeps the last label to arrive, whoever wrote it, and says who did", async () => {
     const task = await sharedTask();
-    await push(admin.client, acme(task));
-    const before = await sync.reached();
 
-    for (const kind of ["flow", "step", "agent"]) {
-      await expect(
-        push(
-          alex.client,
-          taskLabel(task, {
-            set: { client: "Nova", [kind]: "filled" },
-            origin: { kind, name: "identify" },
-          }),
-        ),
-      ).resolves.toEqual(["applied"]);
+    for (const [value, kind] of [
+      ["Acme", "hand"],
+      ["Nova", "flow"],
+      ["Orbit", "step"],
+      ["Globex", "agent"],
+      ["Initech", "hand"],
+    ] as const) {
+      await push(
+        admin.client,
+        taskLabel(task, {
+          set: { client: value },
+          origin: { kind, name: kind === "hand" ? null : "identify" },
+        }),
+      );
+      await expect(stored(task)).resolves.toMatchObject([
+        { value, origin_kind: kind },
+      ]);
     }
-
-    const { changes } = await alex.client.sync.pull({ after: before });
-    expect(changes).toMatchObject([
-      {
-        row: {
-          labels: [
-            { key: "agent" },
-            { key: "client", value: "Acme", setBy: admin.memberId },
-            { key: "flow" },
-            { key: "step" },
-          ],
-        },
-      },
-    ]);
-  });
-
-  it("lets a step correct its own label, no other step, and a person any of them", async () => {
-    const task = await sharedTask();
-    const by = (name: string, value: string) =>
-      taskLabel(task, {
-        set: { client: value },
-        origin: { kind: "step", name },
-      });
-
-    await push(alex.client, by("identify", "Acme"), by("identify", "Nova"));
-    await expect(stored(task)).resolves.toMatchObject([{ value: "Nova" }]);
-
-    await push(alex.client, by("guess", "Globex"));
-    await push(admin.client, by("identify", "Globex"));
-    await expect(stored(task)).resolves.toMatchObject([{ value: "Nova" }]);
-
-    await push(alex.client, taskLabel(task, { set: { client: "Orbit" } }));
-    await expect(stored(task)).resolves.toMatchObject([{ value: "Orbit" }]);
   });
 
   it("keeps two keys changed from two devices", async () => {

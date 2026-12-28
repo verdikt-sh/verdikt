@@ -655,17 +655,16 @@ verdikt step trust --session 7f3a
 
 ## `label`, `cost`
 
-| Command                     | What it does                                                 | Effect              | Undo |
-| --------------------------- | ------------------------------------------------------------ | ------------------- | ---- |
-| `label show`                | Show the labels of a task, and what a flow found for them    | Reads               |      |
-| `label list`                | List the labels your tasks carry, and on how many tasks      | Reads               |      |
-| `label set <label...>`      | Say what a task is for, as key=value or a key alone          | Acts, may ask first |      |
-| `label remove <key...>`     | Take labels off a task, by their keys                        | Acts, may ask first |      |
-| `label keep <key>`          | Keep a label as it is, and forget what a flow found instead  | Acts                |      |
-| `label rename <label> <to>` | Rename a label or its value on every task that has it        | Asks first          |      |
-| `label hide <label>`        | Remove a label from every task that has it                   | Asks first          |      |
-| `cost report`               | Print what the agents cost over a period, grouped as you ask | Reads               |      |
-| `cost show`                 | Print what a task cost, in all and by session                | Reads               |      |
+| Command                     | What it does                                                         | Effect     | Undo |
+| --------------------------- | -------------------------------------------------------------------- | ---------- | ---- |
+| `label show`                | Show the labels of a task, and who set each                          | Reads      |      |
+| `label list`                | List the labels your tasks carry, and on how many tasks              | Reads      |      |
+| `label set <label...>`      | Say what a task is for, as key=value or a key, over the value it had | Acts       |      |
+| `label remove <key...>`     | Take labels off a task, by their keys                                | Acts       |      |
+| `label rename <label> <to>` | Rename a label or its value on every task that has it                | Asks first |      |
+| `label hide <label>`        | Remove a label from every task that has it                           | Asks first |      |
+| `cost report`               | Print what the agents cost over a period, grouped as you ask         | Reads      |      |
+| `cost show`                 | Print what a task cost, in all and by session                        | Reads      |      |
 
 Options:
 
@@ -677,8 +676,6 @@ Options:
 - `verdikt label set <label...>`
   - `--task <task>`: The task, your own or the one of this folder when left out
 - `verdikt label remove <key...>`
-  - `--task <task>`: The task, your own or the one of this folder when left out
-- `verdikt label keep <key>`
   - `--task <task>`: The task, your own or the one of this folder when left out
 - `verdikt label rename <label> <to>`
   - `--organization <name>`: The organization, the one shown when left out
@@ -706,7 +703,6 @@ verdikt label list
 verdikt label set client=acme project=site
 verdikt label set internal --task 7f3a
 verdikt label remove client --task 7f3a
-verdikt label keep client --task 7f3a
 verdikt label rename client=acme 'client=Acme Corp'
 verdikt label rename urgent priority
 verdikt label hide client=test

@@ -14,7 +14,7 @@ The server takes and hands out labels ([ADR-0299](0299-the-server-keeps-the-labe
 
 **A task goes before its labels.** The labels of a task whose own change still waits are held back, since the server refuses a label without its task.
 
-**A label a flow, a step or an agent filled never wins over another.** The server keeps the one it has and still hands the task out again (ADR-0318), so the device takes it in. Which fills were sent is only remembered until that answer, in memory: an app stopped in between shows the label kept, without what was found.
+**The last change to arrive wins, whoever wrote it.** A person, a flow, a step and an agent have the same rule on the server as on the device (ADR-0318).
 
 **A refusal gives back what the server holds.** The change is dropped and the organisation is pulled again from the start: the server sends no row for a write it refused, and the refused value would otherwise stay on this device alone.
 

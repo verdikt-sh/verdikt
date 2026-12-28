@@ -6,7 +6,7 @@ export interface SetLabelsProps {
   taskId: string;
   set: readonly Label[];
   remove: readonly string[];
-  filledBy: CommandActor | null;
+  actor: CommandActor | null;
 }
 
 export class SetLabelsCommand extends Command<void> {

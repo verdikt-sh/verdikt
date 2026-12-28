@@ -44,7 +44,7 @@ export function labelTask(
       taskId,
       set: texts.map(labelOf),
       remove: [],
-      filledBy: null,
+      actor: null,
     }),
   );
 }

@@ -14,7 +14,6 @@ function written(text: string, setAt = day(1)): WrittenLabel {
     ...labelOf(text),
     origin: "hand",
     originName: null,
-    runId: null,
     setBy: "ada",
     setAt,
   };

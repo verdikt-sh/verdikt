@@ -5,10 +5,6 @@ export class LabelNotYoursException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.LABEL_NOT_YOURS;
 }
 
-export class LabelKeptException extends ExceptionBase {
-  public readonly code = EXCEPTION_CODES.LABEL_KEPT;
-}
-
 export class LabelRefusedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.LABEL_REFUSED;
 }

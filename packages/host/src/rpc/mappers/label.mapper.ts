@@ -1,4 +1,3 @@
-import { DismissFoundLabelCommand } from "@repo/core/modules/label/commands/dismiss-found-label/dismiss-found-label.command";
 import { HideLabelCommand } from "@repo/core/modules/label/commands/hide-label/hide-label.command";
 import type { HideLabelResponseDto } from "@repo/core/modules/label/commands/hide-label/hide-label.response.dto";
 import { RenameLabelCommand } from "@repo/core/modules/label/commands/rename-label/rename-label.command";
@@ -11,7 +10,6 @@ import { ListUsedLabelsQuery } from "@repo/core/modules/label/queries/list-used-
 import type { ListUsedLabelsResponseDto } from "@repo/core/modules/label/queries/list-used-labels/list-used-labels.response.dto";
 import type { CallingActor } from "@repo/host/command/actor";
 import type {
-  DismissFoundLabelInput,
   HiddenLabel,
   HideLabelInput,
   LabelDone,
@@ -45,7 +43,6 @@ export function toLabelledTasks(
         origin,
         by,
       })),
-      found: task.found.map(({ key, value, by }) => ({ key, value, by })),
     })),
   };
 }
@@ -77,16 +74,7 @@ export function toSetLabelsCommand(
     taskId: input.taskId,
     set: input.set,
     remove: input.remove,
-    filledBy: actor.kind === "person" ? null : actor,
-  });
-}
-
-export function toDismissFoundLabelCommand(
-  input: DismissFoundLabelInput,
-): DismissFoundLabelCommand {
-  return new DismissFoundLabelCommand({
-    taskId: input.taskId,
-    key: input.key,
+    actor: actor.kind === "person" ? null : actor,
   });
 }
 

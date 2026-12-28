@@ -1,6 +1,4 @@
 import type {
-  DismissFoundLabelInput,
-  FoundLabel,
   HideLabelInput,
   LabelledTask,
   LabelledTasks,
@@ -22,11 +20,9 @@ function withLabelsOf(
   {
     taskId,
     change,
-    found,
   }: {
     taskId: string;
     change: (labels: readonly TaskLabel[]) => TaskLabel[];
-    found: (found: readonly FoundLabel[]) => FoundLabel[];
   },
 ): LabelledTasks {
   const known = tasks.some((task) => task.taskId === taskId);
@@ -35,7 +31,6 @@ function withLabelsOf(
     editable: true,
     nameable: false,
     labels: [],
-    found: [],
   };
   return {
     tasks: (known ? tasks : [...tasks, unlabelled]).map((task) =>
@@ -43,21 +38,10 @@ function withLabelsOf(
         ? {
             ...task,
             labels: change(task.labels).toSorted(byKey),
-            found: found(task.found),
           }
         : task,
     ),
   };
-}
-
-function withFound(
-  found: readonly FoundLabel[],
-  before: readonly FoundLabel[],
-): FoundLabel[] {
-  return [
-    ...found,
-    ...before.filter(({ key }) => !found.some((one) => one.key === key)),
-  ];
 }
 
 export function withTaskLabels(
@@ -71,7 +55,6 @@ export function withTaskLabels(
       ...labels.filter(({ key }) => !touched.has(key)),
       ...set.map((label) => ({ ...label, origin: "hand" as const, by: null })),
     ],
-    found: (found) => found.filter(({ key }) => !touched.has(key)),
   });
 }
 
@@ -99,35 +82,7 @@ export function withTaskLabelsBack(
         ...(old?.labels ?? []).filter(({ key }) => refused.has(key)),
       ];
     },
-    found: (found) => withFound(found, old?.found ?? []),
   });
-}
-
-export function withFoundDismissed(
-  { tasks }: LabelledTasks,
-  { taskId, key }: DismissFoundLabelInput,
-): LabelledTasks {
-  return {
-    tasks: tasks.map((task) =>
-      task.taskId === taskId
-        ? { ...task, found: task.found.filter((one) => one.key !== key) }
-        : task,
-    ),
-  };
-}
-
-export function withFoundDismissedBack(
-  { tasks }: LabelledTasks,
-  { input, before }: { input: DismissFoundLabelInput; before: LabelledTasks },
-): LabelledTasks {
-  const old = before.tasks.find(({ taskId }) => taskId === input.taskId);
-  return {
-    tasks: tasks.map((task) =>
-      task.taskId === input.taskId
-        ? { ...task, found: withFound(task.found, old?.found ?? []) }
-        : task,
-    ),
-  };
 }
 
 export function withLabelHidden(

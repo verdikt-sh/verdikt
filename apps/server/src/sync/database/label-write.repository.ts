@@ -1,15 +1,11 @@
-import type { ExpressionBuilder } from "kysely";
-
 import type {
   StoredTaskLabel,
   SyncedLabels,
   SyncedUpsert,
 } from "~/sync/database/sync-row.mapper";
-import type { SyncTables, SyncTransaction } from "~/sync/database/sync.tables";
+import type { SyncTransaction } from "~/sync/database/sync.tables";
 
 const UNNUMBERED = "0";
-
-const BY_HAND = "hand";
 
 const LABELS_PER_STATEMENT = 1000;
 
@@ -22,31 +18,6 @@ function batched<Item>(items: readonly Item[]): Item[][] {
         (index + 1) * LABELS_PER_STATEMENT,
       ),
   );
-}
-
-type LabelRows = Pick<SyncTables, "member_task_label">;
-
-type LabelOverwrite = LabelRows & { excluded: LabelRows["member_task_label"] };
-
-function writtenByHandOrItself(
-  where: ExpressionBuilder<LabelOverwrite, "excluded" | "member_task_label">,
-) {
-  return where.or([
-    where("excluded.origin_kind", "=", BY_HAND),
-    where.and([
-      where(
-        "member_task_label.origin_kind",
-        "=",
-        where.ref("excluded.origin_kind"),
-      ),
-      where(
-        "member_task_label.origin_name",
-        "is not distinct from",
-        where.ref("excluded.origin_name"),
-      ),
-      where("member_task_label.set_by", "=", where.ref("excluded.set_by")),
-    ]),
-  ]);
 }
 
 export async function saveTaskLabels(
@@ -75,16 +46,13 @@ export async function saveTaskLabels(
       .insertInto("member_task_label")
       .values(labels)
       .onConflict((conflict) =>
-        conflict
-          .columns(["task_id", "key"])
-          .doUpdateSet((row) => ({
-            value: row.ref("excluded.value"),
-            origin_kind: row.ref("excluded.origin_kind"),
-            origin_name: row.ref("excluded.origin_name"),
-            set_by: row.ref("excluded.set_by"),
-            set_at: row.ref("excluded.set_at"),
-          }))
-          .where(writtenByHandOrItself),
+        conflict.columns(["task_id", "key"]).doUpdateSet((row) => ({
+          value: row.ref("excluded.value"),
+          origin_kind: row.ref("excluded.origin_kind"),
+          origin_name: row.ref("excluded.origin_name"),
+          set_by: row.ref("excluded.set_by"),
+          set_at: row.ref("excluded.set_at"),
+        })),
       )
       .execute();
   }

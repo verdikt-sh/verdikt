@@ -42,8 +42,7 @@ export class AddSessionCommandHandler implements ICommandHandler<AddSessionComma
             withoutTools: props.withoutTools,
             askToolsOf: props.askToolsOf,
           });
-    const flow =
-      launch === null ? null : await this.flows.startLabelsOf(started, launch);
+    const flow = launch === null ? null : this.flows.startLabelsOf(launch);
     if (flow !== null) {
       this.events.publish(
         new TaskLabelsAskedEvent({ taskId: props.taskId, labels: [], flow }),

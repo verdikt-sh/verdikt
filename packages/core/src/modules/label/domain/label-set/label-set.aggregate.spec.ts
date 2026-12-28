@@ -20,7 +20,8 @@ function labelledWith(
     at: MONDAY,
   });
   for (const [text, at] of written) {
-    labelled.changeByHand({
+    labelled.change({
+      author: { origin: "hand", name: null },
       set: [labelOf(text)],
       remove: [],
       by: "ada",
@@ -42,7 +43,8 @@ describe("LabelSetAggregate", () => {
       orgId: "personal",
       at: MONDAY,
     });
-    labels.changeByHand({
+    labels.change({
+      author: { origin: "hand", name: null },
       set: [ACME, INTERNAL],
       remove: [],
       by: "ada",
@@ -55,24 +57,12 @@ describe("LabelSetAggregate", () => {
     set?: readonly { key: string; value: string | null }[];
     remove?: readonly string[];
   }): boolean {
-    return labels.changeByHand({
+    return labels.change({
+      author: { origin: "hand", name: null },
       set: [],
       remove: [],
       ...input,
       by: "grace",
-      at: TUESDAY,
-      names,
-    });
-  }
-
-  function fill(text: string, runId: string | null = "run-1") {
-    return labels.fillIn({
-      again: false,
-      label: labelOf(text),
-      origin: "step",
-      name: "identify",
-      runId,
-      by: "ada",
       at: TUESDAY,
       names,
     });
@@ -99,7 +89,6 @@ describe("LabelSetAggregate", () => {
         ...NOVA,
         origin: "hand",
         originName: null,
-        runId: null,
         setBy: "grace",
         setAt: TUESDAY,
       },
@@ -294,51 +283,38 @@ describe("LabelSetAggregate", () => {
     });
   });
 
-  describe("filled by a flow", () => {
-    it("takes an empty key, and says which value it keeps", () => {
-      expect(fill("project=site")).toEqual({ kind: "filled" });
-      expect(fill("client=nova")).toEqual({ kind: "kept", label: ACME });
-      expect(fill("client=ACME")).toEqual({ kind: "same" });
+  it.each([
+    { origin: "flow", name: "report" },
+    { origin: "step", name: "identify" },
+    { origin: "agent", name: "Claude" },
+  ] as const)(
+    "takes the last value written, by a person or by a $origin, and who wrote it",
+    ({ origin, name }) => {
+      const write = (value: string) =>
+        labels.change({
+          author: { origin, name },
+          set: [{ key: "client", value }],
+          remove: [],
+          by: "ada",
+          at: TUESDAY,
+          names,
+        });
 
-      expect(labels.labels.map(labelText)).toEqual([
-        "client=Acme",
-        "internal",
-        "project=site",
-      ]);
+      expect(write("Acme")).toBe(false);
       expect(labels.labels[0]).toMatchObject({ origin: "hand" });
-    });
 
-    it("goes up as a change of its member", () => {
-      const task = LabelSetAggregate.empty({
-        taskId: TASK,
-        orgId: "personal",
-        at: MONDAY,
+      expect(write("Orbit")).toBe(true);
+      expect(labels.labels[0]).toMatchObject({
+        value: "Orbit",
+        origin,
+        originName: name,
       });
+      expect(labels.changedKeys).toContain("client");
+      expect(labels.changedBy).toBe("ada");
 
-      task.fillIn({
-        again: false,
-        label: labelOf("client=nova"),
-        origin: "flow",
-        name: "report",
-        runId: null,
-        by: "ada",
-        at: TUESDAY,
-        names,
-      });
-
-      expect(task.changedKeys).toEqual(["client"]);
-      expect(task.changedBy).toBe("ada");
-    });
-
-    it("lets the same run alone correct what it wrote, until a person changes it", () => {
-      fill("project=site");
-
-      expect(fill("project=shop")).toEqual({ kind: "filled" });
-      expect(fill("project=blog", "run-2").kind).toBe("kept");
-      expect(fill("project=blog", null).kind).toBe("kept");
-
-      change({ set: [labelOf("project=wiki")] });
-      expect(fill("project=shop").kind).toBe("kept");
-    });
-  });
+      expect(change({ set: [{ key: "client", value: "Orbit" }] })).toBe(false);
+      expect(change({ set: [NOVA] })).toBe(true);
+      expect(labels.labels[0]).toMatchObject({ ...NOVA, origin: "hand" });
+    },
+  );
 });

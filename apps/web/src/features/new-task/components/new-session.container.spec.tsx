@@ -1362,7 +1362,6 @@ describe("a flow that sets another label than the one of the task", () => {
           editable,
           nameable: true,
           labels: [{ key: "client", value: "acme", origin: "hand", by: null }],
-          found: [],
         },
       ],
     });
@@ -1508,7 +1507,7 @@ describe("a flow that sets another label than the one of the task", () => {
     expect(host.createTask).not.toHaveBeenCalled();
   });
 
-  it("changes this task, then starts the flow in it", async () => {
+  it("starts the flow in this task, and lets it change the label", async () => {
     await launchFor("nova");
 
     fireEvent.click(
@@ -1518,11 +1517,7 @@ describe("a flow that sets another label than the one of the task", () => {
     await vi.waitFor(() => {
       expect(host.createSession).toHaveBeenCalledOnce();
     });
-    expect(host.setLabels).toHaveBeenCalledExactlyOnceWith({
-      taskId: TASK_ID,
-      set: [{ key: "client", value: "nova" }],
-      remove: [],
-    });
+    expect(host.setLabels).not.toHaveBeenCalled();
     expect(host.createTask).not.toHaveBeenCalled();
   });
 

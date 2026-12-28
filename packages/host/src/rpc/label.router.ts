@@ -1,7 +1,6 @@
 import { implement } from "@orpc/server";
 import type { HostContext } from "@repo/host/rpc/host.router";
 import {
-  toDismissFoundLabelCommand,
   toHiddenLabel,
   toHideLabelCommand,
   toLabelDone,
@@ -32,11 +31,6 @@ export const labelRouter = {
       await context.commandBus.execute(
         toSetLabelsCommand(input, context.actor),
       ),
-    ),
-  ),
-  dismissFound: os.label.dismissFound.handler(async ({ context, input }) =>
-    toLabelDone(
-      await context.commandBus.execute(toDismissFoundLabelCommand(input)),
     ),
   ),
   rename: os.label.rename.handler(async ({ context, input }) =>

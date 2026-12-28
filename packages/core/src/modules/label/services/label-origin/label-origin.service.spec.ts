@@ -1,10 +1,13 @@
 import { FlowService } from "@repo/core/modules/flow/flow.service";
-import { DismissFoundLabelCommand } from "@repo/core/modules/label/commands/dismiss-found-label/dismiss-found-label.command";
 import { SetLabelsCommand } from "@repo/core/modules/label/commands/set-labels/set-labels.command";
 import { CoreLabelModule } from "@repo/core/modules/label/label.module";
 import { ListTaskLabelsQuery } from "@repo/core/modules/label/queries/list-task-labels/list-task-labels.query";
 import type { LabelledTaskView } from "@repo/core/modules/label/services/label-read/label-read.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import {
+  recoverRunOf,
+  stopRunOf,
+} from "@repo/core/test-utils/flow-run-testing";
 import {
   addFlowSession,
   bootFlows,
@@ -81,19 +84,13 @@ describe("the labels a flow and an agent write", () => {
     );
   }
 
-  async function found(): Promise<string[]> {
-    return (await task()).found.map(
-      ({ key, value, by }) => `${by}: ${key}=${value ?? ""}`,
-    );
-  }
-
   function change(set: readonly string[], remove: readonly string[]) {
     return bed.commands.execute(
       new SetLabelsCommand({
         taskId: TASK_ID,
         set: set.map(labelOf),
         remove,
-        filledBy: null,
+        actor: null,
       }),
     );
   }
@@ -145,9 +142,7 @@ describe("the labels a flow and an agent write", () => {
   async function triaged(): Promise<void> {
     await launch("/triage");
     await output("client=nova");
-    await bed.module
-      .get(FlowService)
-      .next({ sessionId: SESSION_ID, fromStep: 0 });
+    await next();
     await vi.waitFor(async () => {
       await expect(labels()).resolves.toHaveLength(2);
     });
@@ -186,67 +181,70 @@ describe("the labels a flow and an agent write", () => {
     ).rejects.toThrow("The label client cannot take this value.");
   });
 
-  it("writes the label of a step as soon as the step returns it", async () => {
+  function next(): Promise<unknown> {
+    return bed.module
+      .get(FlowService)
+      .next({ sessionId: SESSION_ID, fromStep: 0 });
+  }
+
+  it("writes the label of a step once the step ends with it", async () => {
     await launch("/triage");
+    await output("client=nova");
+    await output("client=orbit");
     await expect(labels()).resolves.toStrictEqual([
       "project=support flow triage",
     ]);
 
-    await output("client=nova");
+    await next();
 
     await vi.waitFor(async () => {
       await expect(labels()).resolves.toStrictEqual([
-        "client=nova step identify",
+        "client=orbit step identify",
         "project=support flow triage",
       ]);
     });
   });
 
-  it("lets a step correct its own label, never one a person changed", async () => {
+  it("lets a step replace the label a person set", async () => {
     await launch("/triage");
-    await output("client=nova");
-    await output("client=orbit");
-    await vi.waitFor(async () => {
-      await expect(labels()).resolves.toContain("client=orbit step identify");
-    });
-
     await change(["client=acme"], []);
     await output("client=nova");
+    await next();
 
     await vi.waitFor(async () => {
-      await expect(found()).resolves.toStrictEqual(["identify: client=nova"]);
+      await expect(labels()).resolves.toContain("client=nova step identify");
     });
-    expect((await labels())[0]).toMatch(/^client=acme hand/u);
   });
 
-  it("does not write a label again when the run goes on after a person removed it", async () => {
-    await launch("/triage");
-    await output("client=nova");
-    await vi.waitFor(async () => {
-      await expect(labels()).resolves.toHaveLength(2);
-    });
-    await change([], ["client"]);
+  it.each([
+    { does: "changed", set: ["client=acme"], remove: [], left: 2 },
+    { does: "removed", set: [], remove: ["client"], left: 1 },
+  ])(
+    "leaves a label $does since the step ended, whatever the run does next",
+    async ({ set, remove, left }) => {
+      await triaged();
+      await change(set, remove);
+      const after = await labels();
+      expect(after).toHaveLength(left);
+      const [run] = await bed.module.get(FlowService).taskRuns([TASK_ID]);
 
-    await output("reason=quota");
-    await bed.module
-      .get(FlowService)
-      .next({ sessionId: SESSION_ID, fromStep: 0 });
+      const runId = run?.runId ?? "";
 
-    await expect(labels()).resolves.toStrictEqual([
-      "project=support flow triage",
-    ]);
-  });
+      await output("client=nova");
+      await recoverRunOf(bed.module, runId);
+      await stopRunOf(bed.module, runId);
 
-  it("keeps the client of the task when a second flow names another one", async () => {
+      await expect(labels()).resolves.toStrictEqual(after);
+    },
+  );
+
+  it("lets a second flow replace the client of the task", async () => {
     await launch("/client-report", { client: "acme" });
 
     await launchAgain("nova");
 
-    expect((await labels())[0]).toBe("client=acme flow client-report");
     await vi.waitFor(async () => {
-      await expect(found()).resolves.toStrictEqual([
-        "client-report: client=nova",
-      ]);
+      expect((await labels())[0]).toBe("client=nova flow client-report");
     });
   });
 
@@ -254,18 +252,22 @@ describe("the labels a flow and an agent write", () => {
     return bed.receiver.askLabel({ token: hookToken, text });
   }
 
-  it("lets an agent fill an empty key, and tells it the value that is there", async () => {
+  it("lets an agent label its task, and tells it the value it replaced", async () => {
     await launch("/triage");
     await expect(label("client=acme")).resolves.toEqual({
       passed: true,
       text: "Task labelled client=acme.",
     });
     await expect(label("client=nova")).resolves.toEqual({
-      passed: false,
-      text: "This task is already client=acme.",
+      passed: true,
+      text: "Task labelled client=nova. It was client=acme.",
+    });
+    await expect(label("client=nova")).resolves.toEqual({
+      passed: true,
+      text: "Task labelled client=nova.",
     });
     await expect(label("=nova")).resolves.toMatchObject({ passed: false });
-    await expect(labels()).resolves.toContain("client=acme agent Claude");
+    await expect(labels()).resolves.toContain("client=nova agent Claude");
   });
 
   it("lets a script step label its task, by the short form and by the command", async () => {
@@ -287,7 +289,7 @@ describe("the labels a flow and an agent write", () => {
         taskId: TASK_ID,
         set: [labelOf("client=nova")],
         remove: [],
-        filledBy: { kind: "step", ...step },
+        actor: { kind: "step", ...step },
       }),
     );
     await expect(labels()).resolves.toContain("client=nova flow ");
@@ -296,55 +298,18 @@ describe("the labels a flow and an agent write", () => {
     await expect(
       bed.receiver.askLabel({ token, text: "client=acme" }),
     ).resolves.toEqual({
-      passed: false,
-      text: "This task is already client=orbit.",
+      passed: true,
+      text: "Task labelled client=acme. It was client=orbit.",
     });
     channel.close();
   });
 
-  it("keeps the label a person gave the new task over the one of its flow", async () => {
+  it("writes the label of its flow over the one a person gave the new task", async () => {
     await launch("/client-report", { client: "nova", given: ["client=acme"] });
 
-    expect((await labels())[0]).toBe("client=acme hand ");
     await vi.waitFor(async () => {
-      await expect(found()).resolves.toStrictEqual([
-        "client-report: client=nova",
-      ]);
+      expect((await labels())[0]).toBe("client=nova flow client-report");
     });
-  });
-
-  it("forgets what a flow found once a person keeps the label or changes it", async () => {
-    await launch("/client-report", { client: "nova", given: ["client=acme"] });
-
-    await bed.commands.execute(
-      new DismissFoundLabelCommand({ taskId: TASK_ID, key: "client" }),
-    );
-
-    await expect(found()).resolves.toStrictEqual([]);
-    expect((await labels())[0]).toBe("client=acme hand ");
-
-    await launchAgain("orbit");
-    await vi.waitFor(async () => {
-      await expect(found()).resolves.toHaveLength(1);
-    });
-    await change(["client=orbit"], []);
-    await expect(found()).resolves.toStrictEqual([]);
-  });
-
-  it("does not write a label a person removed when the run finds another value for it", async () => {
-    await launch("/triage");
-    await output("client=nova");
-    await vi.waitFor(async () => {
-      await expect(labels()).resolves.toContain("client=nova step identify");
-    });
-    await change([], ["client"]);
-
-    await output("client=orbit");
-    await output("reason=quota");
-
-    await expect(labels()).resolves.toStrictEqual([
-      "project=support flow triage",
-    ]);
   });
 
   it.each([
@@ -365,36 +330,16 @@ describe("the labels a flow and an agent write", () => {
     },
   );
 
-  describe("run again", () => {
-    it("fills the empty keys from the flow file and from the steps it keeps", async () => {
-      await triaged();
-      await change([], ["client", "project"]);
+  it("writes the labels of its file when it runs again, and nothing for the steps it keeps", async () => {
+    await triaged();
+    await change(["client=acme", "project=mine"], []);
 
-      await runAgain();
+    await runAgain();
 
-      await vi.waitFor(async () => {
-        await expect(labels()).resolves.toStrictEqual([
-          "client=nova step identify",
-          "project=support flow triage",
-        ]);
-      });
-    });
-
-    it("replaces no label a person set", async () => {
-      await triaged();
-      await change(["client=acme", "project=mine"], []);
-
-      await runAgain();
-
-      await vi.waitFor(async () => {
-        await expect(found()).resolves.toStrictEqual([
-          "identify: client=nova",
-          "triage: project=support",
-        ]);
-      });
+    await vi.waitFor(async () => {
       await expect(labels()).resolves.toStrictEqual([
         "client=acme hand ",
-        "project=mine hand ",
+        "project=support flow triage",
       ]);
     });
   });

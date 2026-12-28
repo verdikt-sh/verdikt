@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { RenameLabelCommand } from "@repo/core/modules/label/commands/rename-label/rename-label.command";
 import { SetLabelsCommand } from "@repo/core/modules/label/commands/set-labels/set-labels.command";
 import { LabelService } from "@repo/core/modules/label/label.service";
-import { ListTaskLabelsQuery } from "@repo/core/modules/label/queries/list-task-labels/list-task-labels.query";
 import { ListUsedLabelsQuery } from "@repo/core/modules/label/queries/list-used-labels/list-used-labels.query";
 import { LabelEditService } from "@repo/core/modules/label/services/label-edit/label-edit.service";
 import { documentTaskId } from "@repo/core/test-utils/document-testing";
@@ -52,7 +51,7 @@ function labelOn({ bed }: ConnectedMac, text: string): Promise<void> {
       taskId: TASK,
       set: [labelOf(text)],
       remove: [],
-      filledBy: null,
+      actor: null,
     }),
   );
 }
@@ -82,7 +81,7 @@ describe("the labels an organisation shares", () => {
         taskId,
         set: set.map(labelOf),
         remove,
-        filledBy: null,
+        actor: null,
       }),
     );
   }
@@ -90,13 +89,6 @@ describe("the labels an organisation shares", () => {
   async function shown(taskId = TASK): Promise<string[]> {
     const labels = await bed.core.module.get(LabelService).shownOn([taskId]);
     return (labels.get(taskId) ?? []).map(labelText);
-  }
-
-  async function found(): Promise<unknown> {
-    const { tasks } = await bed.core.queries.execute(
-      new ListTaskLabelsQuery({ orgId: bed.orgId }),
-    );
-    return tasks.find(({ taskId }) => taskId === TASK)?.found;
   }
 
   function onServer(taskId = TASK): unknown {
@@ -156,55 +148,26 @@ describe("the labels an organisation shares", () => {
       );
     });
 
-    it("takes back the label of a step over the one somebody set meanwhile, and shows it as found", async () => {
+    it("has the label of a step win over the one somebody set before it arrived", async () => {
       bed.outOfReach.add(bed.orgId);
       setOnAnotherDevice(TASK, "client=Acme");
-      await bed.core.module.get(LabelEditService).fillIn({
-        again: false,
+      await bed.core.module.get(LabelEditService).set({
         taskId: TASK,
-        labels: [labelOf("client=Nova"), labelOf("project=website")],
-        origin: "step",
-        name: "identify",
-        runId: "run-1",
+        set: [labelOf("client=Nova")],
+        remove: [],
+        author: { origin: "step", name: "identify" },
       });
-      await expect(shown()).resolves.toEqual([
-        "client=Nova",
-        "project=website",
-      ]);
       bed.outOfReach.clear();
 
       await bed.settle();
 
-      expect(onServer()).toEqual(
-        expect.arrayContaining(
-          named(["client", "Acme"], ["project", "website"]),
-        ),
-      );
-      await expect(shown()).resolves.toEqual([
-        "client=Acme",
-        "project=website",
-      ]);
-      await expect(found()).resolves.toEqual([
-        { key: "client", value: "Nova", by: "identify" },
-      ]);
-    });
+      expect(onServer()).toEqual(named(["client", "Nova"]));
+      await expect(shown()).resolves.toEqual(["client=Nova"]);
 
-    it("shows nothing as found when somebody changes the label of a step the server took", async () => {
-      await bed.core.module.get(LabelEditService).fillIn({
-        again: false,
-        taskId: TASK,
-        labels: [labelOf("client=Nova")],
-        origin: "step",
-        name: "identify",
-        runId: "run-1",
-      });
+      setOnAnotherDevice(TASK, "client=Orbit");
       await bed.settle();
 
-      setOnAnotherDevice(TASK, "client=Acme");
-      await bed.settle();
-
-      await expect(shown()).resolves.toEqual(["client=Acme"]);
-      await expect(found()).resolves.toEqual([]);
+      await expect(shown()).resolves.toEqual(["client=Orbit"]);
     });
 
     it("sends a removal made while signed out once I am back", async () => {

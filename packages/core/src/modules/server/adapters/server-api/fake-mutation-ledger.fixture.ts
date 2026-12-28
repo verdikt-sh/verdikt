@@ -265,26 +265,15 @@ export class FakeMutationLedger {
     { mutation, owner }: Written,
   ): SyncChange["row"] {
     const { set, remove } = labelChangeSchema.parse(mutation.args);
-    const held = z
-      .array(keyedSchema)
-      .parse(task?.row.labels ?? [])
-      .filter(({ key }) => !remove.includes(key));
-    const taken = set.filter((label) => {
-      const known = held.find(({ key }) => key === label.key);
-      return (
-        known === undefined ||
-        label.originKind === "hand" ||
-        (known.originKind === label.originKind &&
-          known.originName === label.originName &&
-          known.setBy === owner)
-      );
-    });
-    const written = new Set(taken.map(({ key }) => key));
+    const written = new Set([...set.map(({ key }) => key), ...remove]);
     return {
       ...task?.row,
       labels: [
-        ...held.filter(({ key }) => !written.has(key)),
-        ...taken.map((label) => ({ ...label, setBy: owner })),
+        ...z
+          .array(keyedSchema)
+          .parse(task?.row.labels ?? [])
+          .filter(({ key }) => !written.has(key)),
+        ...set.map((label) => ({ ...label, setBy: owner })),
       ],
     };
   }

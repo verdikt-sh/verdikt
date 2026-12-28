@@ -2,11 +2,9 @@ import type { FlowSummary } from "@repo/sdk";
 import { type ReactNode, useState } from "react";
 
 import type { useFlows } from "~/api/flow.queries";
-import { useSetLabels } from "~/api/label.mutations";
 import { type TaskLabelsRead, useTaskLabelsRead } from "~/api/label.queries";
 import { OtherLabelDialog } from "~/features/new-task/components/other-label-dialog";
 import { labelsOfPrompt, otherLabels } from "~/lib/new-task-labels";
-import { notifySaveRefused } from "~/lib/notify";
 import { flowNamedIn, mayStartAFlow } from "~/lib/skill-tokens";
 
 type FlowsRead = Pick<
@@ -60,7 +58,6 @@ export function useOtherLabels(
 } {
   const read = useTaskLabelsRead(taskId);
   const { task } = read;
-  const setLabels = useSetLabels(task?.space ?? null);
   const [asked, setAsked] = useState(false);
   const flow = flowNamedIn(prompt, flows.flows);
   const sets = flow === null ? [] : labelsOfPrompt(flow, prompt);
@@ -89,15 +86,7 @@ export function useOtherLabels(
           }}
           onChange={() => {
             close();
-            setLabels.mutate(
-              { taskId, set: others.next, remove: [] },
-              {
-                onSuccess: onChanged,
-                onError: (error) => {
-                  notifySaveRefused(error);
-                },
-              },
-            );
+            onChanged();
           }}
         />
       ) : null,

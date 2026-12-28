@@ -40,10 +40,6 @@ export const LABEL_EXCEPTION_MESSAGES = {
     text: "You can't change the labels of this task",
     detail: "Ask its owner, or an owner or admin of the organisation.",
   },
-  "LABEL.KEPT": {
-    text: "This task already has another value",
-    detail: "Only a person replaces it.",
-  },
   "LABEL.REFUSED": {
     text: "This label can't be written",
     detail: "Write key or key=value, on one line.",

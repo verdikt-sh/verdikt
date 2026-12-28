@@ -23,7 +23,7 @@ export const AGENT_COMMAND_HELP = [
   "friction     Report in one sentence what slowed you down.",
   "diagnostics  The state of Verdikt, to report a problem of its own.",
   "output       Record an output of the flow step you play, as key=value.",
-  "label set    Say what this task is for, as key=value. It never replaces a value.",
+  "label set    Say what this task is for, as key=value. It replaces the value of the key.",
   "flow check   Whether a flow of this project can be launched.",
   "flow answer  Answer the question a flow asked this script to relay.",
 ].join("\n");

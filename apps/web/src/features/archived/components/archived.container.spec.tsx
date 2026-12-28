@@ -296,7 +296,6 @@ describe("ArchivedContainer", () => {
           taskId: LOGIN_ID,
           editable: true,
           nameable: true,
-          found: [],
           labels: ["orbit", "urgent", "beta", "seo"].map((key) => ({
             key,
             value: null,

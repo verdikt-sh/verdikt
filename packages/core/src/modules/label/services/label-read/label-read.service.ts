@@ -11,20 +11,13 @@ import { LabelNamesAggregate } from "@repo/core/modules/label/domain/label-names
 import type { RenamedLabel } from "@repo/core/modules/label/domain/label-names/label-names.types";
 import type { LabelSetAggregate } from "@repo/core/modules/label/domain/label-set/label-set.aggregate";
 import type {
-  FoundLabel,
   UsedLabel,
   WrittenLabel,
 } from "@repo/core/modules/label/domain/label-set/label-set.types";
 import { UsedLabelsDomainService } from "@repo/core/modules/label/domain/services/used-labels/used-labels.domain-service";
 import { LabelAccessService } from "@repo/core/modules/label/services/label-access/label-access.service";
-import { LabelFoundService } from "@repo/core/modules/label/services/label-found/label-found.service";
 import { LabelTaskService } from "@repo/core/modules/label/services/label-task/label-task.service";
-import {
-  type Label,
-  labelIdentity,
-  type LabelOrigin,
-  sameLabel,
-} from "@repo/sdk/label";
+import { type Label, labelIdentity, type LabelOrigin } from "@repo/sdk/label";
 
 export interface TaskLabelView extends Label {
   origin: LabelOrigin;
@@ -36,7 +29,6 @@ export interface LabelledTaskView {
   editable: boolean;
   nameable: boolean;
   labels: TaskLabelView[];
-  found: FoundLabel[];
 }
 
 interface SpacePeople {
@@ -60,7 +52,6 @@ export class LabelReadService {
     private readonly sets: LabelSetRepositoryPort,
     @Inject(LABEL_NAMES_REPOSITORY)
     private readonly names: LabelNamesRepositoryPort,
-    private readonly found: LabelFoundService,
     private readonly access: LabelAccessService,
     private readonly used: UsedLabelsDomainService,
     private readonly tasks: LabelTaskService,
@@ -69,9 +60,8 @@ export class LabelReadService {
   public async tasksIn(orgId: string | null): Promise<LabelledTaskView[]> {
     const { me, attached, edits, renames } = await this.access.rightsIn(orgId);
     const tasks = await this.tasks.tasksIn({ orgId, attached });
-    const [sets, found, names] = await Promise.all([
+    const [sets, names] = await Promise.all([
       this.sets.findByIds([...tasks.keys()]),
-      this.found.all(),
       orgId === null ? new Map() : this.access.memberNames(orgId),
     ]);
     const named = LabelNamesAggregate.lookup(
@@ -87,17 +77,6 @@ export class LabelReadService {
       labels: (labels.get(taskId) ?? []).map((label) =>
         viewOf(label, { me, names }),
       ),
-      found: edits(task)
-        ? (found.get(taskId) ?? []).flatMap((one) => {
-            const label = named(task.orgId).shownFor(one);
-            const kept = labels
-              .get(taskId)
-              ?.find(({ key }) => key === label.key);
-            return kept === undefined || sameLabel(kept, label)
-              ? []
-              : [{ ...label, by: one.by }];
-          })
-        : [],
     }));
   }
 

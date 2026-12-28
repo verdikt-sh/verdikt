@@ -4,7 +4,7 @@ import type { labelContract } from "./label.contract.js";
 export const labelCommands = {
   tasks: {
     command: "label show",
-    help: "Show the labels of a task, and what a flow found for them",
+    help: "Show the labels of a task, and who set each",
     also: ["which client is this task for"],
     takes: ["task", "watch"],
     effect: "read",
@@ -21,11 +21,10 @@ export const labelCommands = {
   set: [
     {
       command: "label set <label...>",
-      help: "Say what a task is for, as key=value or a key alone",
+      help: "Say what a task is for, as key=value or a key, over the value it had",
       also: ["add a label", "tag a task", "note the client", "set the project"],
       takes: ["task"],
       effect: "act",
-      asksWhen: ["rewrites-person"],
       question: "label the task",
       done: "Labelled",
       example: "verdikt label set client=acme project=site",
@@ -37,22 +36,11 @@ export const labelCommands = {
       also: ["delete a label", "untag"],
       takes: ["task"],
       effect: "act",
-      asksWhen: ["rewrites-person"],
       question: "take a label off the task",
       done: "Took the labels off",
       example: "verdikt label remove client --task 7f3a",
     },
   ],
-  dismissFound: {
-    command: "label keep <key>",
-    help: "Keep a label as it is, and forget what a flow found instead",
-    also: ["ignore the found label"],
-    takes: ["task"],
-    effect: "act",
-    question: "keep the label of the task",
-    done: "Kept the label of",
-    example: "verdikt label keep client --task 7f3a",
-  },
   rename: {
     command: "label rename <label> <to>",
     help: "Rename a label or its value on every task that has it",

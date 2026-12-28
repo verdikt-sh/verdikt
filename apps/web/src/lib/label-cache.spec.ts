@@ -23,7 +23,6 @@ const KNOWN: LabelledTasks = {
       editable: true,
       nameable: true,
       labels: [FROM_SAM],
-      found: [{ key: "client", value: "nova", by: "triage" }],
     },
   ],
 };
@@ -55,11 +54,10 @@ it("keeps who set a label the change does not touch, in the order of the keys", 
   expect(tasks[0]?.labels[1]).toEqual(FROM_SAM);
 });
 
-it("forgets what a flow found once the label is changed, and gives it back when the host refuses", () => {
+it("gives the label back when the host refuses the change", () => {
   const input = setOn("report", NOVA);
   const changed = withTaskLabels(KNOWN, input);
 
-  expect(changed.tasks[0]?.found).toEqual([]);
   expect(withTaskLabelsBack(changed, { input, before: KNOWN })).toEqual(KNOWN);
 });
 

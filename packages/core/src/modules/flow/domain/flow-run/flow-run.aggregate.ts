@@ -104,7 +104,7 @@ import {
   type VariantPlaces,
   VariantStepDomainService,
 } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
-import { filledLabels, readLabelParts } from "@repo/sdk/label";
+import { filledLabels } from "@repo/sdk/label";
 
 const RUN_KEY = /^r(\d+)$/u;
 
@@ -187,9 +187,13 @@ interface LanesStart {
   at: Date;
 }
 
+function playOf({ seq, attempt }: StepRunEntity): string {
+  return `${String(seq)}/${String(attempt)}`;
+}
+
 export class FlowRunAggregate extends Entity<FlowRunProps> {
   #pending = PendingEndsVO.none();
-  #labelled: ReadonlyMap<string, string> = this.labelValues();
+  #endedWell: ReadonlySet<string> = this.playsEndedWell();
   #startsAgain = false;
 
   public static keyAfter(last: string | null): string {
@@ -1490,7 +1494,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   public saved(): void {
     this.props.version += 1;
     this.#pending = PendingEndsVO.none();
-    this.#labelled = this.labelValues();
+    this.#endedWell = this.playsEndedWell();
     this.#startsAgain = false;
   }
 
@@ -1552,26 +1556,21 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   }
 
   public labelsFound(): FlowLabelsFoundEvent[] {
-    const before = this.#startsAgain ? new Map() : this.#labelled;
-    const values = this.labelValues();
-    const found = this.snapshot.labels.flatMap(({ key, value }): RunLabel[] => {
-      const now = values.get(key);
-      return value.kind !== "output" ||
-        now === undefined ||
-        now === before.get(key)
-        ? []
-        : [
-            {
-              key,
-              value: now,
-              step: value.step,
-              again: this.foundEarlier(key, value),
-            },
-          ];
-    });
-    const labels = this.#startsAgain
-      ? [...this.givenLabels(), ...found]
-      : found;
+    const labels = [
+      ...(this.#startsAgain ? this.givenLabels() : []),
+      ...this.snapshot.labels.flatMap(({ key, value }): RunLabel[] => {
+        if (value.kind !== "output") {
+          return [];
+        }
+        const play = this.runs().lastPlayOf(value.step);
+        const found = play?.outputs[value.key]?.trim() ?? "";
+        return play?.isIn("success") === true &&
+          !this.#endedWell.has(playOf(play)) &&
+          found !== ""
+          ? [{ key, value: found, step: value.step }]
+          : [];
+      }),
+    ];
     return labels.length === 0
       ? []
       : [
@@ -1584,43 +1583,11 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
         ];
   }
 
-  private foundEarlier(
-    label: string,
-    { step, key }: { step: string; key: string },
-  ): boolean {
-    if (this.#startsAgain) {
-      return false;
-    }
-    const last = this.runs().lastPlayOf(step);
-    return [
-      this.#labelled.get(label),
-      ...this.steps
-        .filter(
-          (one) =>
-            one.stepId === step && one.parentSeq === null && one !== last,
-        )
-        .map(({ outputs }) => outputs[key]),
-    ].some(
-      (value) =>
-        value !== undefined &&
-        readLabelParts({ key: label, value }).kind === "label",
-    );
-  }
-
-  private labelValues(): ReadonlyMap<string, string> {
-    const labels = this.props.snapshot.labels;
-    if (labels.length === 0) {
-      return new Map();
-    }
-    const outputs = this.runs().outputsById();
-    return new Map(
-      labels.flatMap(({ key, value }): [string, string][] => {
-        const found =
-          value.kind === "output"
-            ? (outputs[value.step]?.outputs[value.key]?.trim() ?? "")
-            : "";
-        return found === "" ? [] : [[key, found]];
-      }),
+  private playsEndedWell(): ReadonlySet<string> {
+    return new Set(
+      this.props.steps
+        .filter((step) => step.parentSeq === null && step.isIn("success"))
+        .map(playOf),
     );
   }
 
@@ -1632,7 +1599,6 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return filledLabels(labels, values).labels.map((label) => ({
       ...label,
       step: null,
-      again: false,
     }));
   }
 

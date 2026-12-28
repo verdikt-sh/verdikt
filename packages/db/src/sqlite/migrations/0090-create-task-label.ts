@@ -14,7 +14,6 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addColumn("value", "text")
     .addColumn("origin_kind", "text", (column) => column.notNull())
     .addColumn("origin_name", "text")
-    .addColumn("run_id", "text")
     .addColumn("set_by", "text", (column) => column.notNull())
     .addColumn("set_at", "text", (column) => column.notNull())
     .addPrimaryKeyConstraint("task_label_pk", ["task_id", "key"])

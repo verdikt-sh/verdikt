@@ -316,7 +316,6 @@ it("shows the labels of the task, which cannot be changed here, and what it and 
         taskId: ARCHIVED_TASK_ID,
         editable: true,
         nameable: true,
-        found: [],
         labels: [{ key: "client", value: "acme", origin: "hand", by: null }],
       },
     ],

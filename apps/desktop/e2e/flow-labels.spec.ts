@@ -132,7 +132,7 @@ test("a step finds the client of the task, and a second flow for another client 
       await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}/runs/`, "u"));
       await openTaskView(page, taskId);
       await expect(
-        labels(page).getByTitle("client=nova", { exact: true }),
+        labels(page).getByTitle("client=nova, set by report", { exact: true }),
       ).toBeVisible();
     },
     { home },

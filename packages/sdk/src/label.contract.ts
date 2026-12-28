@@ -13,8 +13,6 @@ export const taskLabelSchema = labelSchema.extend({
   by: z.string().nullable(),
 });
 
-export const foundLabelSchema = labelSchema.extend({ by: z.string() });
-
 export const flowLabelSchema = z.strictObject({
   key: z.string(),
   value: z.discriminatedUnion("kind", [
@@ -38,7 +36,6 @@ export const labelledTaskSchema = z.strictObject({
   editable: z.boolean(),
   nameable: z.boolean(),
   labels: z.array(taskLabelSchema),
-  found: z.array(foundLabelSchema),
 });
 
 export const labelledTasksSchema = z.strictObject({
@@ -64,11 +61,6 @@ export const setLabelsInputSchema = z.object({
   taskId: z.uuid(),
   set: z.array(labelSchema),
   remove: z.array(z.string()),
-});
-
-export const dismissFoundLabelInputSchema = z.object({
-  taskId: z.uuid(),
-  key: z.string(),
 });
 
 export const labelDoneSchema = z.null();
@@ -115,7 +107,6 @@ export const labelContract = {
   tasks: oc.input(labelSpaceSchema).output(labelledTasksSchema),
   used: oc.input(labelSpaceSchema).output(usedLabelsSchema),
   set: oc.input(setLabelsInputSchema).output(labelDoneSchema),
-  dismissFound: oc.input(dismissFoundLabelInputSchema).output(labelDoneSchema),
   rename: oc.input(renameLabelInputSchema).output(renamedLabelSchema),
   hide: oc.input(hideLabelInputSchema).output(hiddenLabelSchema),
   undoNames: oc.input(undoLabelNamesInputSchema).output(labelDoneSchema),
@@ -129,10 +120,6 @@ export type UsedLabel = z.infer<typeof usedLabelSchema>;
 export type LabelNow = z.infer<typeof labelNowSchema>;
 export type UsedLabels = z.infer<typeof usedLabelsSchema>;
 export type SetLabelsInput = z.infer<typeof setLabelsInputSchema>;
-export type FoundLabel = z.infer<typeof foundLabelSchema>;
-export type DismissFoundLabelInput = z.infer<
-  typeof dismissFoundLabelInputSchema
->;
 export type RenameLabelInput = z.infer<typeof renameLabelInputSchema>;
 export type RenamedLabel = z.infer<typeof renamedLabelSchema>;
 export type HideLabelInput = z.infer<typeof hideLabelInputSchema>;

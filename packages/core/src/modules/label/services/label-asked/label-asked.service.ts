@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { LabelNotYoursException } from "@repo/core/modules/label/domain/label-set/label-set.exceptions";
 import { LabelEditService } from "@repo/core/modules/label/services/label-edit/label-edit.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -21,20 +22,27 @@ export class LabelAskedService implements IEventHandler<TaskLabelsAskedEvent> {
     const { taskId, labels, flow } = props;
     try {
       if (labels.length > 0) {
-        await this.edits.set({ taskId, set: [...labels], remove: [] });
+        await this.edits.set({
+          taskId,
+          set: labels,
+          remove: [],
+          author: { origin: "hand", name: null },
+        });
       }
       if (flow !== null) {
-        await this.edits.fillIn({
+        await this.edits.set({
           taskId,
-          ...flow,
-          again: false,
-          origin: "flow",
+          set: flow.labels,
+          remove: [],
+          author: { origin: "flow", name: flow.name },
         });
       }
     } catch (error) {
-      this.logger.error("the labels of a new task could not be written", {
-        err: error,
-      });
+      if (!(error instanceof LabelNotYoursException)) {
+        this.logger.error("the labels of a new task could not be written", {
+          err: error,
+        });
+      }
     }
   }
 }

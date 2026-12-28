@@ -290,11 +290,11 @@ steps:
   - skill: answer
 ```
 
-The label of a step arrives as soon as the step returns the value, and the cost the task already has follows it. An input with no value writes no label. A flow, a step or an agent fills an empty key and never replaces a value: only a person does. A step played again may correct what its own run wrote. A label a person removed stays removed for the rest of that run, and running the flow again fills the empty keys anew. A step is refused an output that cannot be the value of its label, and told why. The labels of a flow called by a `flow:` step are not read: those of the flow that calls it count.
+The label of a step arrives when the step ends well, and the cost the task already has follows it. An input with no value writes no label. A label a flow, a step or an agent sets replaces the value the task has, as one a person sets does: the last one written wins. What you change after a step ended stays, unless that step plays again. Running the flow again sets the labels of its file again, but not those of the steps it keeps. A step is refused an output that cannot be the value of its label, and told why. The labels of a flow called by a `flow:` step are not read: those of the flow that calls it count.
 
 A key starts with a letter and holds letters, digits, `-`, `_` and `.`, 40 characters at most; it is written in lower case. A value is one line of 80 characters at most. Put a number that must keep its zeros in quotes: YAML reads `1.10` as `1.1`. Text around a reference, an input or an output the flow lacks, or a secret one keeps the flow listed with its problem, at the line of the label.
 
-An agent, or a script of a step, writes a label on its own task with `verdikt label set client=acme` ([every command](commands.md)). `"$VERDIKT_COMMAND" label client=acme` does the same.
+An agent, or a script of a step, sets a label on its own task with `verdikt label set client=acme`, which says the value it replaced ([every command](commands.md)). `"$VERDIKT_COMMAND" label client=acme` does the same.
 
 ### References
 

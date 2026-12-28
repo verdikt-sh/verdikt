@@ -209,10 +209,7 @@ export class TaskCreationService {
             withoutTools: props.withoutTools,
             askToolsOf: props.askToolsOf,
           });
-    const flow =
-      launch === null
-        ? null
-        : await this.flows.startLabelsOf({ session, flowStep }, launch);
+    const flow = launch === null ? null : this.flows.startLabelsOf(launch);
     const keepTask = async () => {
       await this.organisations.saveNew(task, props.orgId);
       saved();

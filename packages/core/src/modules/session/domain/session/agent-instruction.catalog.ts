@@ -53,7 +53,7 @@ const AFTER_FRICTION = [
 ];
 
 const AFTER_LABEL = [
-  "It never replaces a value the task already has.",
+  "It replaces the value the task has for that key, and tells you which.",
   "",
   "Make an HTML document self-contained: inline its scripts and styles,",
   "embed images and fonts as data: URLs and load nothing from the network,",

@@ -64,7 +64,7 @@ describe("the labels of the tasks", () => {
         taskId,
         set: texts.map(labelOf),
         remove: [],
-        filledBy: null,
+        actor: null,
       }),
     );
   }
@@ -121,14 +121,12 @@ describe("the labels of the tasks", () => {
             { ...labelOf("client=Acme"), origin: "hand", by: null },
             { ...labelOf("internal"), origin: "hand", by: null },
           ],
-          found: [],
         },
         {
           taskId: OTHER_TASK,
           editable: true,
           nameable: true,
           labels: [],
-          found: [],
         },
       ]),
     );
@@ -142,7 +140,7 @@ describe("the labels of the tasks", () => {
         taskId: TASK,
         set: [labelOf("client=Nova")],
         remove: ["internal"],
-        filledBy: null,
+        actor: null,
       }),
     );
 
@@ -165,7 +163,7 @@ describe("the labels of the tasks", () => {
           taskId: TASK,
           set: [{ key: "verdikt.x", value: "1" }],
           remove: [],
-          filledBy: null,
+          actor: null,
         }),
       ),
     ).rejects.toMatchObject({ code: "LABEL.REFUSED" });
@@ -202,7 +200,6 @@ describe("the labels of the tasks", () => {
         editable: false,
         nameable: false,
         labels: [],
-        found: [],
       });
     });
 
@@ -378,7 +375,8 @@ describe("the labels of the tasks", () => {
       LABEL_SET_REPOSITORY,
     );
     const labels = await sets.getById(TASK);
-    labels?.changeByHand({
+    labels?.change({
+      author: { origin: "hand", name: null },
       set: [labelOf("client=Nova")],
       remove: [],
       by: COLLEAGUE_ID,
@@ -407,7 +405,6 @@ describe("the labels of the tasks", () => {
       editable: true,
       nameable: false,
       labels: [{ ...labelOf("client=Acme"), origin: "hand", by: null }],
-      found: [],
     });
     await expect(used(null)).resolves.toEqual([]);
 

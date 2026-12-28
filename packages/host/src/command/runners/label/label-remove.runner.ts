@@ -34,7 +34,6 @@ export class LabelRemoveRunner implements CommandRunner<"label remove"> {
       }
       return found;
     });
-    const byHand = removed.filter(({ origin }) => origin === "hand");
     const said = removed.map(labelText).join(", ");
     return {
       kind: "do",
@@ -50,10 +49,6 @@ export class LabelRemoveRunner implements CommandRunner<"label remove"> {
             id: task.id,
             question: "take a label off the task",
             detail: `Labels: ${said}`,
-            byHand:
-              byHand.length === 0
-                ? null
-                : `Set by hand: ${byHand.map(labelText).join(", ")}`,
           },
         }),
       ],

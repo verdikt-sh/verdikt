@@ -100,7 +100,6 @@ export function useTaskLabelsRead(taskId: string | null): TaskLabelsRead {
           editable: true,
           nameable: space === null,
           labels: [],
-          found: [],
           space,
         }
       : null,

@@ -35,7 +35,6 @@ function written(rows: readonly LabelRow[]) {
         value: update.ref("excluded.value"),
         origin_kind: update.ref("excluded.origin_kind"),
         origin_name: update.ref("excluded.origin_name"),
-        run_id: update.ref("excluded.run_id"),
         set_by: update.ref("excluded.set_by"),
         set_at: update.ref("excluded.set_at"),
       })),

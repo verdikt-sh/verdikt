@@ -4,12 +4,11 @@ import type {
   CommandRunner,
   RunnerInput,
 } from "@repo/host/command/command-plan";
-import { shellWord, table } from "@repo/host/command/command-text";
+import { table } from "@repo/host/command/command-text";
 import { afterEachChange } from "@repo/host/command/command-watch";
 import { shortIdOf } from "@repo/host/command/object-names";
 import { labelsOfTask, taskAsked } from "@repo/host/command/task-labels";
 import type { LabelledTask } from "@repo/sdk";
-import { labelText } from "@repo/sdk/label";
 
 const HAND = "hand";
 
@@ -20,22 +19,16 @@ function setBy({ origin, by }: LabelledTask["labels"][number]): string {
   return by === null ? origin : `${by} (${origin})`;
 }
 
-function labelsText({ taskId, labels, found }: LabelledTask): string {
+function labelsText({ taskId, labels }: LabelledTask): string {
   const task = `--task ${shortIdOf(taskId)}`;
-  return [
-    table(labels, {
-      none: `No label yet. Add one: verdikt label set client=<name> ${task}`,
-      columns: [
-        { head: "key", cell: ({ key }) => key, whole: true },
-        { head: "value", cell: ({ value }) => value, whole: true },
-        { head: "set by", cell: setBy },
-      ],
-    }),
-    ...found.map(
-      (label) =>
-        `${label.by} found ${labelText(label)}. Take it: verdikt label set ${shellWord(labelText(label))} ${task}. Leave it: verdikt label keep ${label.key} ${task}`,
-    ),
-  ].join("\n");
+  return table(labels, {
+    none: `No label yet. Add one: verdikt label set client=<name> ${task}`,
+    columns: [
+      { head: "key", cell: ({ key }) => key, whole: true },
+      { head: "value", cell: ({ value }) => value, whole: true },
+      { head: "set by", cell: setBy },
+    ],
+  });
 }
 
 export class LabelShowRunner implements CommandRunner<"label show"> {

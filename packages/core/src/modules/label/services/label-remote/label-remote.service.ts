@@ -31,7 +31,6 @@ const labelledTaskSchema = z.object({
       .transform(({ originKind, ...label }) => ({
         ...label,
         origin: originKind,
-        runId: null,
       })),
   ),
 });

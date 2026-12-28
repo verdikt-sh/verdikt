@@ -3,17 +3,11 @@ import type { LabelNamesAggregate } from "@repo/core/modules/label/domain/label-
 import { LabelRefusedException } from "@repo/core/modules/label/domain/label-set/label-set.exceptions";
 import type {
   LabelChange,
-  LabelFill,
-  LabelSource,
+  LabelAuthor,
   LabelWriter,
   WrittenLabel,
 } from "@repo/core/modules/label/domain/label-set/label-set.types";
-import {
-  type Label,
-  LABEL_REFUSALS,
-  readLabelParts,
-  sameLabel,
-} from "@repo/sdk/label";
+import { type Label, LABEL_REFUSALS, readLabelParts } from "@repo/sdk/label";
 
 export interface LabelSetProps {
   orgId: string;
@@ -28,22 +22,11 @@ export interface EmptyLabelSetInput {
   at: Date;
 }
 
-export interface LabelChangeByHand extends LabelChange {
+export interface LabelChangeBy extends LabelChange {
+  author: LabelAuthor;
   by: string;
   at: Date;
   names: LabelNamesAggregate;
-}
-
-export interface LabelFilling extends LabelSource {
-  label: Label;
-  by: string;
-  again: boolean;
-  at: Date;
-  names: LabelNamesAggregate;
-}
-
-export interface ReplacedFill extends LabelSource {
-  label: Label;
 }
 
 export interface ReceivedLabels {
@@ -115,13 +98,14 @@ export class LabelSetAggregate extends Entity<LabelSetProps> {
     return this.changedKeys.filter((key) => !keys.has(key));
   }
 
-  public changeByHand({
+  public change({
     set,
     remove,
+    author,
     by,
     at,
     names,
-  }: LabelChangeByHand): boolean {
+  }: LabelChangeBy): boolean {
     const asked = new Map(
       set
         .map((label) => names.shownFor(readOrRefuse(label)))
@@ -130,10 +114,9 @@ export class LabelSetAggregate extends Entity<LabelSetProps> {
     const shown = new Map(
       names.shown(this.labels).map((label) => [label.key, label]),
     );
-    const placed = [...asked.values()].filter(({ key, value }) => {
-      const label = shown.get(key);
-      return label?.value !== value || label.origin !== "hand";
-    });
+    const placed = [...asked.values()].filter(
+      ({ key, value }) => shown.get(key)?.value !== value,
+    );
     const removed = remove.filter((key) => shown.has(key) && !asked.has(key));
     if (removed.length === 0 && placed.length === 0) {
       return false;
@@ -147,9 +130,8 @@ export class LabelSetAggregate extends Entity<LabelSetProps> {
         ...kept,
         ...placed.map((label) => ({
           ...label,
-          origin: "hand" as const,
-          originName: null,
-          runId: null,
+          origin: author.origin,
+          originName: author.name,
           setBy: by,
           setAt: names.visibleFrom(label, at),
         })),
@@ -158,55 +140,6 @@ export class LabelSetAggregate extends Entity<LabelSetProps> {
     );
     this.props.changedBy = by;
     return true;
-  }
-
-  public fillIn({
-    label,
-    origin,
-    name,
-    runId,
-    again,
-    by,
-    at,
-    names,
-  }: LabelFilling): LabelFill {
-    const asked = names.shownFor(readOrRefuse(label));
-    const shown =
-      names.shown(this.labels).find(({ key }) => key === asked.key) ?? null;
-    if (shown !== null && sameLabel(shown, asked)) {
-      return { kind: "same" };
-    }
-    if (shown === null && again) {
-      return { kind: "removed" };
-    }
-    const isOfSameRun =
-      shown !== null &&
-      shown.origin !== "hand" &&
-      runId !== null &&
-      shown.runId === runId;
-    if (shown !== null && !isOfSameRun) {
-      return { kind: "kept", label: { key: shown.key, value: shown.value } };
-    }
-    const kept = this.keptBeside(
-      { placed: new Set([asked.key]), removed: [] },
-      names,
-    );
-    this.write(
-      [
-        ...kept,
-        {
-          ...asked,
-          origin,
-          originName: name,
-          runId,
-          setBy: by,
-          setAt: names.visibleFrom(asked, at),
-        },
-      ],
-      at,
-    );
-    this.props.changedBy = by;
-    return { kind: "filled" };
   }
 
   public follow({ orgId, owner, left, reached }: LabelSetMove): boolean {
@@ -252,29 +185,6 @@ export class LabelSetAggregate extends Entity<LabelSetProps> {
       this.changed(this.labels.map(({ key }) => key));
     }
     return this.changedKeys.length > 0;
-  }
-
-  public fillsReplacedBy(
-    received: readonly Label[],
-    keys: ReadonlySet<string>,
-  ): ReplacedFill[] {
-    return this.labels.flatMap(({ key, value, origin, originName, runId }) => {
-      const other = received.find((label) => label.key === key);
-      return !keys.has(key) ||
-        origin === "hand" ||
-        origin === "agent" ||
-        other === undefined ||
-        sameLabel(other, { key, value })
-        ? []
-        : [
-            {
-              label: { key, value },
-              origin,
-              name: originName ?? origin,
-              runId,
-            },
-          ];
-    });
   }
 
   private keptBeside(

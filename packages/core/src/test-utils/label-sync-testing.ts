@@ -26,7 +26,8 @@ async function writeLabel(
   const labels =
     (await sets.getById(taskId)) ??
     LabelSetAggregate.empty({ taskId, orgId: writer.orgId, at });
-  labels.changeByHand({
+  labels.change({
+    author: { origin: "hand", name: null },
     set: [{ key: "client", value }],
     remove: [],
     by: writer.owner,

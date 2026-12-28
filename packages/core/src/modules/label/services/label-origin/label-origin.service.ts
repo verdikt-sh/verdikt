@@ -2,11 +2,11 @@ import { Injectable, type OnModuleInit } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { FlowLabelsFoundEvent } from "@repo/core/modules/flow/domain/flow-run/flow-labels-found.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
-import {
-  LabelKeptException,
-  LabelNotYoursException,
-} from "@repo/core/modules/label/domain/label-set/label-set.exceptions";
-import type { LabelSource } from "@repo/core/modules/label/domain/label-set/label-set.types";
+import { LabelNotYoursException } from "@repo/core/modules/label/domain/label-set/label-set.exceptions";
+import type {
+  LabelAuthor,
+  LabelChange,
+} from "@repo/core/modules/label/domain/label-set/label-set.types";
 import { LabelEditService } from "@repo/core/modules/label/services/label-edit/label-edit.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -27,7 +27,7 @@ export const LABEL_NOT_YOURS =
 
 @EventsHandler(FlowLabelsFoundEvent)
 @Injectable()
-export class LabelFillService
+export class LabelOriginService
   implements OnModuleInit, IEventHandler<FlowLabelsFoundEvent>
 {
   private readonly logger: LoggerPort;
@@ -49,17 +49,21 @@ export class LabelFillService
 
   public async handle({ props }: FlowLabelsFoundEvent): Promise<void> {
     const { taskId, runId, flow } = props;
-    for (const { step, again, ...label } of props.labels) {
+    for (const { step, ...label } of props.labels) {
       try {
-        await this.edits.fillIn({
+        await this.edits.set({
           taskId,
-          runId,
-          again,
-          labels: [label],
-          origin: step === null ? "flow" : "step",
-          name: step ?? flow,
+          set: [label],
+          remove: [],
+          author: {
+            origin: step === null ? "flow" : "step",
+            name: step ?? flow,
+          },
         });
       } catch (error) {
+        if (error instanceof LabelNotYoursException) {
+          return;
+        }
         this.logger.warn("a label of a run was not written", {
           runId,
           step,
@@ -69,37 +73,23 @@ export class LabelFillService
     }
   }
 
-  public async fillAs(
-    actor: CommandActor,
-    { taskId, labels }: { taskId: string; labels: readonly Label[] },
-  ): Promise<void> {
-    const { filled, kept } = await this.edits.fillIn({
-      taskId,
-      again: false,
-      labels,
-      ...(await this.sourceOf(actor)),
-    });
-    if (kept.length > 0) {
-      throw new LabelKeptException(
-        `This task is already ${kept.map(labelText).join(", ")}.`,
-      );
-    }
-    if (filled.length < labels.length) {
-      throw new LabelNotYoursException(LABEL_NOT_YOURS);
-    }
+  public async setAs(
+    actor: CommandActor | null,
+    change: LabelChange & { taskId: string },
+  ): Promise<Label[]> {
+    return this.edits.set({ ...change, author: await this.authorOf(actor) });
   }
 
-  private async sourceOf(actor: CommandActor): Promise<LabelSource> {
+  private async authorOf(actor: CommandActor | null): Promise<LabelAuthor> {
+    if (actor === null) {
+      return { origin: "hand", name: null };
+    }
     if (actor.kind === "step") {
       const run = await this.flows.standingOf(actor.runId);
-      return {
-        origin: "flow",
-        name: run?.flowName ?? "",
-        runId: actor.runId,
-      };
+      return { origin: "flow", name: run?.flowName ?? "" };
     }
     const caller = await this.sessions.callerOf(actor.sessionId);
-    return { origin: "agent", name: caller?.agent ?? "", runId: null };
+    return { origin: "agent", name: caller?.agent ?? "" };
   }
 
   private async labelled(
@@ -111,16 +101,21 @@ export class LabelFillService
       return { passed: false, text: LABEL_REFUSALS[read.reason] };
     }
     try {
-      await this.fillAs(actor, { taskId: actor.taskId, labels: [read.label] });
+      const replaced = await this.setAs(actor, {
+        taskId: actor.taskId,
+        set: [read.label],
+        remove: [],
+      });
+      const before = replaced.map((label) => ` It was ${labelText(label)}.`);
+      return {
+        passed: true,
+        text: `Task labelled ${labelText(read.label)}.${before.join("")}`,
+      };
     } catch (error) {
-      if (
-        error instanceof LabelKeptException ||
-        error instanceof LabelNotYoursException
-      ) {
-        return { passed: false, text: error.message };
+      if (error instanceof LabelNotYoursException) {
+        return { passed: false, text: LABEL_NOT_YOURS };
       }
       throw error;
     }
-    return { passed: true, text: `Task labelled ${labelText(read.label)}.` };
   }
 }

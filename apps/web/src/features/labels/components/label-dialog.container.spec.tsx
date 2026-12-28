@@ -1,5 +1,4 @@
 import type {
-  DismissFoundLabelInput,
   HiddenLabel,
   HideLabelInput,
   LabelledTasks,
@@ -17,7 +16,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { renderAt } from "~/__tests__/render-at";
@@ -40,7 +39,6 @@ const host = vi.hoisted(() => ({
   set: vi.fn<(input: SetLabelsInput) => Promise<null>>(),
   rename: vi.fn<(input: RenameLabelInput) => Promise<RenamedLabel>>(),
   hide: vi.fn<(input: HideLabelInput) => Promise<HiddenLabel>>(),
-  dismissFound: vi.fn<(input: DismissFoundLabelInput) => Promise<null>>(),
   refused: vi.fn<(error: unknown) => void>(),
   said: vi.fn<(code: string) => void>(),
   shortcuts: new Set<(fired: ShortcutFired) => void>(),
@@ -95,7 +93,6 @@ vi.mock("~/lib/host", async () => {
         set: (input) => host.set(input),
         rename: (input) => host.rename(input),
         hide: (input) => host.hide(input),
-        dismissFound: (input) => host.dismissFound(input),
       },
     },
     {
@@ -119,7 +116,7 @@ function labelled(
   { editable = true, nameable = false } = {},
 ): LabelledTasks {
   return {
-    tasks: [{ taskId: TASK_ID, editable, nameable, labels, found: [] }],
+    tasks: [{ taskId: TASK_ID, editable, nameable, labels }],
   };
 }
 
@@ -187,7 +184,6 @@ beforeEach(() => {
   host.said.mockReset();
   host.rename.mockReset();
   host.hide.mockReset();
-  host.dismissFound.mockReset().mockReturnValue(new Promise(() => undefined));
 });
 
 it("creates budget q1 from budget: q1 and Enter, and shows its chip before the host answers", async () => {
@@ -619,52 +615,4 @@ it("puts a label back when it could not be removed everywhere", async () => {
     expect(host.said).toHaveBeenCalledWith("LABEL.NOT_HIDDEN");
   });
   expect(chips()).toEqual(["Label internal"]);
-});
-
-describe("what a step found for a key that has another value", () => {
-  beforeEach(() => {
-    host.tasks = {
-      tasks: labelled([written("client", "acme")]).tasks.map((task) => ({
-        ...task,
-        found: [{ key: "client", value: "nova", by: "identify" }],
-      })),
-    };
-  });
-
-  it("is taken with Change, at once", async () => {
-    open();
-    expect(await screen.findByText("identify found")).toBeVisible();
-    expect(chips()).toEqual(["Label clientacme"]);
-
-    fireEvent.click(screen.getByRole("button", { name: "Change" }));
-
-    await waitFor(() => {
-      expect(chips()).toEqual(["Label clientnova"]);
-    });
-    expect(screen.queryByText("identify found")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /client/u })).toHaveFocus();
-    expect(host.set).toHaveBeenCalledWith({
-      taskId: TASK_ID,
-      set: [{ key: "client", value: "nova" }],
-      remove: [],
-    });
-  });
-
-  it("goes away with the cross, and the label stays", async () => {
-    open();
-
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Keep the current label" }),
-    );
-
-    await waitFor(() => {
-      expect(screen.queryByText("identify found")).not.toBeInTheDocument();
-    });
-    expect(chips()).toEqual(["Label clientacme"]);
-    expect(screen.getByRole("button", { name: /client/u })).toHaveFocus();
-    expect(host.dismissFound).toHaveBeenCalledWith({
-      taskId: TASK_ID,
-      key: "client",
-    });
-  });
 });

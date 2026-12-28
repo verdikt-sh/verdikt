@@ -2,7 +2,6 @@ import type { Label } from "@repo/sdk/label";
 
 export interface FlowLabelsAsked {
   name: string;
-  runId: string | null;
   labels: readonly Label[];
 }
 

@@ -1,7 +1,6 @@
 import { Module } from "@nestjs/common";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
-import { DismissFoundLabelCommandHandler } from "@repo/core/modules/label/commands/dismiss-found-label/dismiss-found-label.command-handler";
 import { HideLabelCommandHandler } from "@repo/core/modules/label/commands/hide-label/hide-label.command-handler";
 import { RenameLabelCommandHandler } from "@repo/core/modules/label/commands/rename-label/rename-label.command-handler";
 import { SetLabelsCommandHandler } from "@repo/core/modules/label/commands/set-labels/set-labels.command-handler";
@@ -18,8 +17,7 @@ import { ListUsedLabelsQueryHandler } from "@repo/core/modules/label/queries/lis
 import { LabelAccessService } from "@repo/core/modules/label/services/label-access/label-access.service";
 import { LabelAskedService } from "@repo/core/modules/label/services/label-asked/label-asked.service";
 import { LabelEditService } from "@repo/core/modules/label/services/label-edit/label-edit.service";
-import { LabelFillService } from "@repo/core/modules/label/services/label-fill/label-fill.service";
-import { LabelFoundService } from "@repo/core/modules/label/services/label-found/label-found.service";
+import { LabelOriginService } from "@repo/core/modules/label/services/label-origin/label-origin.service";
 import { LabelNameOutboxService } from "@repo/core/modules/label/services/label-outbox/label-name-outbox.service";
 import { TaskLabelOutboxService } from "@repo/core/modules/label/services/label-outbox/task-label-outbox.service";
 import { LabelOwnerService } from "@repo/core/modules/label/services/label-owner/label-owner.service";
@@ -49,9 +47,8 @@ import { CoreTeamModule } from "@repo/core/modules/team/team.module";
     LabelAccessService,
     LabelTaskService,
     LabelWatchService,
-    LabelFoundService,
     LabelEditService,
-    LabelFillService,
+    LabelOriginService,
     LabelOwnerService,
     LabelAskedService,
     LabelReadService,
@@ -63,7 +60,6 @@ import { CoreTeamModule } from "@repo/core/modules/team/team.module";
     SetLabelsCommandHandler,
     RenameLabelCommandHandler,
     HideLabelCommandHandler,
-    DismissFoundLabelCommandHandler,
     UndoLabelNamesCommandHandler,
     ListTaskLabelsQueryHandler,
     ListUsedLabelsQueryHandler,

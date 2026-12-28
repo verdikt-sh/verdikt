@@ -10,7 +10,6 @@ export type LabelDb = Kysely<
     | "known_label_name"
     | "known_label_name_outbox"
     | "label_outbox_target"
-    | "task_label_found"
   >
 >;
 

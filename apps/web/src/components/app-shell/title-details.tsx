@@ -8,7 +8,6 @@ import {
   useArchivedTaskLabels,
   useTaskLabelsRead,
 } from "~/api/label.queries";
-import { FoundLabels } from "~/components/app-shell/found-labels";
 import { TaskLabelList } from "~/components/app-shell/task-label-list";
 import { CostAmount } from "~/components/cost-amount";
 import { MESSAGES } from "~/lib/messages";
@@ -72,7 +71,6 @@ function Details({
         )}
         {cost !== null && <CostLink taskId={taskId} cost={cost} />}
       </div>
-      {labels.task !== null && <FoundLabels task={labels.task} />}
       {notKnownTexts(cost?.total.notKnown ?? []).map((why) => (
         <p key={why} className="text-note-muted">
           {why}

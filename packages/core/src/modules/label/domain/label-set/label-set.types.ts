@@ -3,7 +3,6 @@ import type { Label, LabelOrigin } from "@repo/sdk/label";
 export interface WrittenLabel extends Label {
   origin: LabelOrigin;
   originName: string | null;
-  runId: string | null;
   setBy: string;
   setAt: Date;
 }
@@ -18,21 +17,9 @@ export interface LabelChange {
   remove: readonly string[];
 }
 
-export interface LabelSource {
-  origin: Exclude<LabelOrigin, "hand">;
-  name: string;
-  runId: string | null;
-}
-
-export type LabelFill =
-  | { kind: "filled" }
-  | { kind: "same" }
-  | { kind: "removed" }
-  | { kind: "kept"; label: Label };
-
-export interface FoundLabel extends Label {
-  by: string;
-}
+export type LabelAuthor =
+  | { origin: "hand"; name: null }
+  | { origin: Exclude<LabelOrigin, "hand">; name: string };
 
 export interface LabelWriter {
   orgId: string;

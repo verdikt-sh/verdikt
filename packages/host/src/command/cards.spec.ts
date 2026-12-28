@@ -111,7 +111,7 @@ const ASKS_WHEN = {
   "removes-lanes": ["run stop"],
   "new-audience": ["automation create", "preference set", "task new"],
   "adds-command": ["open set"],
-  "rewrites-person": ["comment edit", "label remove", "label set"],
+  "rewrites-person": ["comment edit"],
 } as const;
 
 function exampleWords(example: string): string[] {

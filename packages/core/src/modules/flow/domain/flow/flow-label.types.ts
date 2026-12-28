@@ -7,6 +7,5 @@ export interface WrittenFlowLabel extends FlowLabel {
 
 export interface LaunchLabels {
   name: string;
-  runId: string | null;
   labels: readonly Label[];
 }

@@ -47,7 +47,8 @@ function change(
   labels: LabelSetAggregate,
   { set = [], remove = [], at = AT }: Change,
 ): LabelSetAggregate {
-  labels.changeByHand({
+  labels.change({
+    author: { origin: "hand", name: null },
     set: set.map(labelOf),
     remove,
     by: "ada",
@@ -107,7 +108,6 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           ...label,
           origin: "hand",
           originName: null,
-          runId: null,
           setBy: "ada",
           setAt: AT,
         })),

@@ -37,6 +37,13 @@ function undoOf(
   ].join(", then ");
 }
 
+function replacedBy(set: readonly Label[], before: readonly Label[]): Label[] {
+  return before.flatMap(({ key, value }) => {
+    const now = set.find((label) => label.key === key);
+    return now === undefined || now.value === value ? [] : [{ key, value }];
+  });
+}
+
 export class LabelSetRunner implements CommandRunner<"label set"> {
   public async plan({
     words,
@@ -46,7 +53,15 @@ export class LabelSetRunner implements CommandRunner<"label set"> {
     const set = labelsTyped(words.label, HELP);
     const task = await taskAsked(at, shared.task);
     const { labels: before } = await labelsOfTask(at, task);
-    const said = set.map(labelText).join(", ");
+    const replaced = replacedBy(set, before);
+    const said = set
+      .map((label) => {
+        const old = replaced.find(({ key }) => key === label.key);
+        return old === undefined
+          ? labelText(label)
+          : `${labelText(label)} (was ${labelText(old)})`;
+      })
+      .join(", ");
     return {
       kind: "do",
       calls: [
@@ -57,7 +72,7 @@ export class LabelSetRunner implements CommandRunner<"label set"> {
       ],
       after: () =>
         Promise.resolve({
-          data: { taskId: task.id, set },
+          data: { taskId: task.id, set, replaced },
           text: `Labelled ${quoted(task.title)} ${said}. Undo: ${undoOf(task.id, { set, before })}`,
         }),
     };

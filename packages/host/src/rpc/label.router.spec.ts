@@ -137,13 +137,8 @@ describe("the labels of the tasks over the host router", () => {
   it("keeps the labels set on a task, lists them by task and by use, and follows its move", async () => {
     await personalTask();
     await expect(client.label.tasks({ orgId: null })).resolves.toEqual({
-      tasks: [
-        { taskId: TASK, editable: true, nameable: true, labels: [], found: [] },
-      ],
+      tasks: [{ taskId: TASK, editable: true, nameable: true, labels: [] }],
     });
-    await expect(
-      client.label.dismissFound({ taskId: TASK, key: "client" }),
-    ).resolves.toBeNull();
 
     await expect(
       client.label.set({
@@ -159,9 +154,7 @@ describe("the labels of the tasks over the host router", () => {
 
     const labels = [{ key: "client", value: "Acme", origin: "hand", by: null }];
     await expect(client.label.tasks({ orgId: null })).resolves.toEqual({
-      tasks: [
-        { taskId: TASK, editable: true, nameable: true, labels, found: [] },
-      ],
+      tasks: [{ taskId: TASK, editable: true, nameable: true, labels }],
     });
     await client.task.moveToOrganisation({
       taskId: TASK,
