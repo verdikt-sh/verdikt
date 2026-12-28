@@ -14,6 +14,7 @@ import type {
   CodexHookTrust,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import { CODEX_HOOK_EVENTS } from "@repo/core/modules/codex/domain/codex-agent/codex-hook.catalog";
+import { mcpArgumentsOf } from "@repo/core/modules/codex/domain/codex-agent/codex-mcp.catalog";
 
 export interface CodexLaunchOptions {
   effort: AgentEffort | null;
@@ -48,6 +49,12 @@ export class CodexLaunchService {
     }));
   }
 
+  public hookSettingsOf(trusted: TrustedHooks | null): string[] {
+    return trusted === null
+      ? []
+      : [...hookArgumentsOf(trusted.hooks), ...trustArgumentsOf(trusted.trust)];
+  }
+
   public joinedInstruction(own: string | null, added: string): string {
     return own === null || own.trim() === "" ? added : `${own}\n\n${added}`;
   }
@@ -65,12 +72,8 @@ export class CodexLaunchService {
       ...(instruction === null
         ? []
         : ["-c", `developer_instructions=${JSON.stringify(instruction)}`]),
-      ...(trusted === null
-        ? []
-        : [
-            ...hookArgumentsOf(trusted.hooks),
-            ...trustArgumentsOf(trusted.trust),
-          ]),
+      ...this.hookSettingsOf(trusted),
+      ...mcpArgumentsOf(start.mcpConfig),
     ];
     const prompt = start.prompt === null ? [] : [start.prompt];
     const { conversation } = start;

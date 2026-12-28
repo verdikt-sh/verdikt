@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import type {
   AgentProviderPort,
+  AgentStartConversation,
   ClosingMessage,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import {
@@ -9,6 +10,7 @@ import {
   type AgentSessionLaunch,
   type AgentUnattendedRuns,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
+import { AgentCannotPlayStepException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
 import type { TaskLock } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
@@ -24,9 +26,15 @@ import type {
   SessionExit,
   SessionPermissionMode,
 } from "@repo/core/modules/session/domain/session/session.types";
-import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
+import {
+  SessionEnvironmentService,
+  type SessionLaunchTools,
+} from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import type { StepOutputSink } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
-import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
+import {
+  SessionLaunchService,
+  type UnattendedCommand,
+} from "@repo/core/modules/session/services/session-launch/session-launch.service";
 import { SessionMailboxService } from "@repo/core/modules/session/services/session-mailbox/session-mailbox.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 
@@ -88,6 +96,21 @@ export class SessionAgentService {
   ): Promise<string | null> {
     const runs = this.unattendedOf(session);
     return runs === null ? null : runs.noticeIn(folder);
+  }
+
+  public async requireIn(
+    session: SessionAggregate,
+    folder: string,
+  ): Promise<void> {
+    const agent = this.agents.get(session.agent);
+    const reason =
+      (await this.unattendedOf(session)?.refusalIn(
+        folder,
+        this.conversationOf(session, agent),
+      )) ?? null;
+    if (reason !== null) {
+      throw new AgentCannotPlayStepException(reason);
+    }
   }
 
   public requireSessionsOf(agent: string): void {
@@ -164,31 +187,34 @@ export class SessionAgentService {
   ): Promise<AgentSessionLaunch> {
     const sessionId = session.id;
     const runs = agent.unattended;
-    if (session.started || runs === null) {
+    const goesOn = session.started && session.pendingPrompt !== null;
+    const conversation = this.conversationOf(session, agent);
+    if (
+      runs === null ||
+      this.isLost(conversation) ||
+      (session.started && !goesOn)
+    ) {
       throw new SessionRunsOnceException(
         "This step runs once; retry the step to run it again.",
         { metadata: { sessionId } },
       );
     }
     const lockedFolder = this.sessionStart.lockedFolderOf(session.taskId, lock);
-    const skillFile = await this.skillFiles.fileOf(sessionId);
-    if (skillFile === null) {
-      throw new SessionSkillFileMissingException(
-        "the skill of this step has no SKILL.md to read",
-        { metadata: { sessionId } },
-      );
-    }
+    const skillFile = goesOn ? null : await this.skillFileOf(sessionId);
     const keys = (await this.sink?.keysOf(sessionId)) ?? null;
-    const version = (await agent.find())?.version ?? null;
     const mailbox =
       lockedFolder === null && runs.runsCommand
         ? await this.mailboxes.open({ taskId: session.taskId, sessionId })
         : null;
     try {
+      const { tools, command } = await this.openedFor(session, agent);
       const launch = await runs.start(
         this.sessionStart.unattendedRunOf(session, {
           lockedFolder,
           requestsFolder: mailbox?.requestsFolder ?? null,
+          hooks: command.hooks,
+          mcpConfig: tools?.config ?? null,
+          conversationNamedBy: this.namedBy(agent),
           skillFile,
           outputs: keys?.declared ?? [],
         }),
@@ -196,17 +222,58 @@ export class SessionAgentService {
       return {
         ...launch,
         env: this.environments.give(sessionId, {
-          ...(await this.launches.commandEnvOf(session, version)),
+          ...command.env,
           ...mailbox?.env,
+          ...tools?.env,
           ...session.stepEnvironment,
           ...launch.env,
         }),
         tellsStatus: true,
       };
     } catch (error) {
+      this.launches.forget(sessionId);
       await this.unattendedGone(session, runs);
       throw error;
     }
+  }
+
+  private async skillFileOf(sessionId: string): Promise<string> {
+    const skillFile = await this.skillFiles.fileOf(sessionId);
+    if (skillFile === null) {
+      throw new SessionSkillFileMissingException(
+        "the skill of this step has no SKILL.md to read",
+        { metadata: { sessionId } },
+      );
+    }
+    return skillFile;
+  }
+
+  private async openedFor(
+    session: SessionAggregate,
+    agent: AgentProviderPort,
+  ): Promise<{ tools: SessionLaunchTools | null; command: UnattendedCommand }> {
+    return {
+      tools: await this.environments.toolsOf(session.id),
+      command: await this.launches.commandOf(session, {
+        agentVersion: (await agent.find())?.version ?? null,
+        agent: agent.sessions,
+      }),
+    };
+  }
+
+  private namedBy({ sessions }: AgentProviderPort): "verdikt" | "agent" {
+    return sessions?.conversation?.namedBy ?? "verdikt";
+  }
+
+  private conversationOf(
+    session: SessionAggregate,
+    agent: AgentProviderPort,
+  ): AgentStartConversation {
+    return this.sessionStart.conversationOf(session, this.namedBy(agent));
+  }
+
+  private isLost({ kind, id }: AgentStartConversation): boolean {
+    return kind === "resume" && id === null;
   }
 
   private async unattendedGone(
@@ -256,10 +323,13 @@ export class SessionAgentService {
   }
 
   private async closingMessageOf(
-    { id: sessionId, agent }: SessionAggregate,
+    { id: sessionId, agent, conversationId }: SessionAggregate,
     runs: AgentUnattendedRuns,
   ): Promise<ClosingMessage | null> {
-    const read = await runs.closingMessage(sessionId);
+    const read = await runs.closingMessage({
+      runId: sessionId,
+      conversationId,
+    });
     if (read.problem !== null) {
       this.logger.warn(
         "the closing message of an unattended run was left out",

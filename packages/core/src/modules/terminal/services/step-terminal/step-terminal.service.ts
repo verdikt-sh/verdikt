@@ -2,6 +2,7 @@ import { Injectable, type OnModuleDestroy } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
+import { stepRefusalOf } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import { FlowRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-changed.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -58,6 +59,10 @@ const TURNED_OFF: ReadonlySet<string> = new Set<string>([
 ]);
 
 function reasonOf(error: unknown): string {
+  const refusal = stepRefusalOf(error);
+  if (refusal !== null) {
+    return refusal;
+  }
   const agent =
     error instanceof ExceptionBase ? error.metadata?.agent : undefined;
   return (REASONS.get(codeOf(error)) ?? NOT_STARTED).replace(

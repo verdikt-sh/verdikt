@@ -331,6 +331,8 @@ export async function askFlowCheckFrom(
     agentId: "claude",
     agentVersion: null,
     agent: null,
+    attended: true,
+    goesOn: false,
   });
   return bed.receiver.askFlowCheck({
     token: hooks?.env.VERDIKT_HOOK_TOKEN ?? "",

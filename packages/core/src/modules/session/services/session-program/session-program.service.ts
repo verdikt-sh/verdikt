@@ -283,6 +283,7 @@ export class SessionProgramService {
       taskId: session.taskId,
       laneId: session.laneId,
       noticeIn: (folder) => this.agents.noticeIn(session, folder),
+      requireIn: (folder) => this.agents.requireIn(session, folder),
       ...(await this.agents.startOf(session, {
         lock,
         accountEnv: account?.env ?? {},

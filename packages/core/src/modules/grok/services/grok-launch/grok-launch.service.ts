@@ -6,7 +6,9 @@ import type {
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/agent-provider/agent-provider.service";
 import type { GrokHook } from "@repo/core/modules/grok/adapters/grok/grok.port";
+import { conversationArgumentsOf } from "@repo/core/modules/grok/domain/grok-agent/grok-conversation.catalog";
 import { GROK_HOOK_EVENTS } from "@repo/core/modules/grok/domain/grok-agent/grok-hook.catalog";
+import type { GrokStartOptions } from "@repo/core/modules/grok/domain/services/grok-start/grok-start.domain-service";
 
 export interface GrokModelChoice {
   model: string;
@@ -46,13 +48,19 @@ export class GrokLaunchService {
     }));
   }
 
-  public argumentsOf(start: AgentStart, pluginFolder: string | null): string[] {
+  public argumentsOf(
+    start: AgentStart,
+    { pluginFolder, serversFolder }: GrokStartOptions,
+  ): string[] {
     const { conversation } = start;
     const isLost = conversation.kind === "resume" && conversation.id === null;
     return [
-      ...this.conversationOf(conversation),
+      ...conversationArgumentsOf(conversation),
       ...PERMISSION_ARGUMENTS[start.permissionMode],
       ...(pluginFolder === null ? [] : ["--plugin-dir", pluginFolder]),
+      ...(serversFolder === null || conversation.kind !== "new"
+        ? []
+        : ["--add-dir", serversFolder]),
       "--rules",
       start.instruction,
       ...(start.prompt === null || isLost ? [] : ["--", start.prompt]),
@@ -82,15 +90,5 @@ export class GrokLaunchService {
     return Object.keys(models).length === 0
       ? {}
       : { [SETTINGS_VARIABLE]: JSON.stringify({ models }) };
-  }
-
-  private conversationOf(conversation: AgentStart["conversation"]): string[] {
-    if (conversation.kind === "new") {
-      return ["--session-id", conversation.id];
-    }
-    if (conversation.kind === "fork") {
-      return ["--resume", conversation.from, "--fork-session"];
-    }
-    return conversation.id === null ? [] : ["--resume", conversation.id];
   }
 }

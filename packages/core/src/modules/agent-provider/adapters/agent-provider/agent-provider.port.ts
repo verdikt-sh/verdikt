@@ -9,6 +9,7 @@ import type {
   AgentEvent,
   AgentPermissionMode,
   AgentStart,
+  AgentStartConversation,
   AgentStop,
   AgentUnattendedRun,
   ClosingMessageReading,
@@ -34,6 +35,7 @@ export type {
   AgentHooks,
   AgentPermissionMode,
   AgentStart,
+  AgentStartConversation,
   AgentStop,
   AgentUnattendedRun,
   ClosingMessage,
@@ -147,12 +149,21 @@ export interface AgentSessions {
   readonly listsSkills: boolean;
 }
 
+export interface EndedRun {
+  runId: string;
+  conversationId: string;
+}
+
 export interface AgentUnattendedRuns {
   start(run: AgentUnattendedRun): Promise<AgentLaunch>;
-  closingMessage(runId: string): Promise<ClosingMessageReading>;
+  closingMessage(run: EndedRun): Promise<ClosingMessageReading>;
   discard(runId: string): Promise<void>;
   confinesOf(mode: AgentPermissionMode): AgentPermissionMode | null;
   noticeIn(folder: string): Promise<string | null>;
+  refusalIn(
+    folder: string,
+    conversation: AgentStartConversation,
+  ): Promise<string | null>;
   readonly runsCommand: boolean;
 }
 

@@ -1,8 +1,10 @@
 import type {
+  GrokConversationPlace,
   GrokHook,
   GrokListedModel,
   GrokPort,
   GrokPrintRequest,
+  GrokServersFolder,
 } from "@repo/core/modules/grok/adapters/grok/grok.port";
 
 export const FAKE_GROK_MODELS: readonly GrokListedModel[] = [
@@ -26,7 +28,13 @@ export class FakeGrokAdapter implements GrokPort {
   public readonly prints: GrokPrintRequest[] = [];
   public readonly deleted: string[] = [];
   public readonly untrusted = new Set<string>();
+  public readonly keptServers = new Map<string, string>();
   private readonly conversations = new Map<string, readonly string[]>();
+  private readonly places = new Map<string, GrokConversationPlace>();
+
+  public heldIn(conversationId: string, place: GrokConversationPlace): void {
+    this.places.set(conversationId, place);
+  }
 
   public wrote(conversationId: string, lines: readonly string[]): void {
     this.conversations.set(conversationId, lines);
@@ -49,6 +57,34 @@ export class FakeGrokAdapter implements GrokPort {
   ): Promise<readonly GrokListedModel[] | null> {
     this.asked.push("models");
     return Promise.resolve(this.models);
+  }
+
+  public isTrusted(
+    _executable: string,
+    folder: string,
+  ): Promise<boolean | null> {
+    return Promise.resolve(!this.untrusted.has(folder));
+  }
+
+  public realFolder(folder: string): Promise<string> {
+    return Promise.resolve(folder);
+  }
+
+  public keepServers({
+    root,
+    name,
+    config,
+  }: GrokServersFolder): Promise<string> {
+    const folder = `${root}/${name}`;
+    this.keptServers.set(folder, config);
+    return Promise.resolve(folder);
+  }
+
+  public conversationPlace(
+    _home: string,
+    conversationId: string,
+  ): Promise<GrokConversationPlace | null> {
+    return Promise.resolve(this.places.get(conversationId) ?? null);
   }
 
   public skipsInstructions(

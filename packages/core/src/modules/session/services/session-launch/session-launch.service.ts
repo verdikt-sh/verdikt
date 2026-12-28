@@ -24,6 +24,11 @@ import {
   SessionPluginsService,
 } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 
+export interface UnattendedCommand {
+  env: Record<string, string>;
+  hooks: AgentStart["hooks"];
+}
+
 export interface SessionLaunchInput {
   agent: AgentSessions;
   ready: ReadyAgent;
@@ -43,7 +48,7 @@ function firstFailureOf(settled: PromiseSettledResult<unknown>[]): unknown {
 
 function agentHooksOf(
   hooks: SessionHooks | null,
-  { env }: SessionPlugins,
+  env: SessionPlugins["env"],
 ): AgentStart["hooks"] {
   return hooks === null
     ? null
@@ -64,10 +69,13 @@ export class SessionLaunchService {
     private readonly environments: SessionEnvironmentService,
   ) {}
 
-  public async commandEnvOf(
+  public async commandOf(
     session: SessionAggregate,
-    agentVersion: string | null,
-  ): Promise<Record<string, string>> {
+    {
+      agentVersion,
+      agent,
+    }: { agentVersion: string | null; agent: AgentSessions | null },
+  ): Promise<UnattendedCommand> {
     const [hooks, command] = await Promise.all([
       this.hooks.open(session.id, {
         taskId: session.taskId,
@@ -77,11 +85,21 @@ export class SessionLaunchService {
         effort: session.effort,
         agentId: session.agent,
         agentVersion,
-        agent: null,
+        agent,
+        attended: false,
+        goesOn: session.resumedConversationId !== null,
       }),
       this.plugins.commandEnv(),
     ]);
-    return { ...command, ...hooks?.env };
+    return {
+      env: { ...command, ...hooks?.env },
+      hooks: agentHooksOf(hooks, command),
+    };
+  }
+
+  public forget(sessionId: string): void {
+    this.hooks.close(sessionId);
+    this.environments.forget(sessionId);
   }
 
   public async launchOf(
@@ -112,6 +130,8 @@ export class SessionLaunchService {
         agentId: session.agent,
         agentVersion: ready.version,
         agent,
+        attended: true,
+        goesOn: session.resumedConversationId !== null,
       }),
       this.plugins.plugins(),
       this.environments.toolsOf(sessionId),
@@ -121,8 +141,7 @@ export class SessionLaunchService {
       pluginsRead.status === "rejected" ||
       toolsOpened.status === "rejected"
     ) {
-      this.hooks.close(sessionId);
-      this.environments.forget(sessionId);
+      this.forget(sessionId);
       throw firstFailureOf([hooksOpened, pluginsRead, toolsOpened]);
     }
     const hooks = hooksOpened.value;
@@ -132,7 +151,7 @@ export class SessionLaunchService {
       const launch = await ready.launch(
         this.sessionStart.agentStartOf(session, {
           accountEnv,
-          hooks: agentHooksOf(hooks, plugins),
+          hooks: agentHooksOf(hooks, plugins.env),
           lockedFolder,
           pluginFolders: plugins.folders,
           mcpConfig: tools?.config ?? null,
@@ -154,8 +173,7 @@ export class SessionLaunchService {
         }),
       };
     } catch (error) {
-      this.hooks.close(sessionId);
-      this.environments.forget(sessionId);
+      this.forget(sessionId);
       throw error;
     }
   }

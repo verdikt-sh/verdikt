@@ -256,6 +256,7 @@ describe("CreateTaskCommandHandler", () => {
       },
       tellsStatus: true,
       noticeIn: expect.any(Function),
+      requireIn: expect.any(Function),
     });
   });
 

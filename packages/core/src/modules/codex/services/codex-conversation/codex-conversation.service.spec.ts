@@ -70,4 +70,30 @@ describe("CodexConversationService", () => {
     expect(conversation.saidIn(text)).toBeNull();
     expect(conversation.turnIn(text)).toBeNull();
   });
+
+  it("counts the tokens of an answer without what Codex read again", () => {
+    expect(
+      conversation.usageIn(
+        JSON.stringify({
+          timestamp: "2026-12-28T10:00:01.000Z",
+          type: "token_usage_record",
+          payload: {
+            thread_id: CONVERSATION,
+            response_id: "resp_1",
+            usage: {
+              input_tokens: 1000,
+              cached_input_tokens: 700,
+              cache_write_input_tokens: 100,
+              output_tokens: 50,
+              reasoning_output_tokens: 20,
+              total_tokens: 1050,
+            },
+          },
+        }),
+      ),
+    ).toEqual({ messageId: "resp_1", tokens: 250 });
+    expect(conversation.usageIn(line("user", ["token_usage_record"]))).toBe(
+      null,
+    );
+  });
 });

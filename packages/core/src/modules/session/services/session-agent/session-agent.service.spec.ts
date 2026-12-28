@@ -5,6 +5,8 @@ import {
   AGENT_PLUGIN_PORT,
   type AgentPluginPort,
 } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.port";
+import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
+import type { InMemoryConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/in-memory-conversation-store.adapter";
 import type { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import type { StepOutput } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
@@ -15,6 +17,7 @@ import {
   SessionSkillFileMissingException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
 import type { StepStart } from "@repo/core/modules/session/domain/session/session.types";
+import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import {
   type NewSession,
   type SessionStart,
@@ -342,6 +345,153 @@ describe("SessionAgentService", () => {
       "Grok does not trust this folder",
     );
     await expect(noticeIn("/code/other")).resolves.toBeNull();
+  });
+
+  describe("that goes on from a conversation, or has MCP servers", () => {
+    const NEXT = "0190a3c2-7b1e-7c00-9000-000000000002";
+    const TOLD = "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b";
+    const HOME = "/home/ada";
+    const fileOf = (id: string): string =>
+      `${HOME}/.codex/sessions/2026/12/28/rollout-2026-12-28T10-00-00-${id}.jsonl`;
+
+    beforeEach(() => {
+      const shell = fakeShellOf(bed.module);
+      shell.launchEnv = { ...shell.launchEnv, HOME };
+      bed.module
+        .get<InMemoryConversationStoreAdapter>(CONVERSATION_STORE_PORT, {
+          strict: false,
+        })
+        .write(fileOf(TOLD), "{}\n");
+    });
+
+    function told(start: SessionStart, event: string): boolean {
+      return bed.module
+        .get<FakeHookReceiverAdapter>(HOOK_RECEIVER_PORT, { strict: false })
+        .deliver({
+          token: start.env.VERDIKT_HOOK_TOKEN ?? "",
+          event,
+          body: {
+            session_id: TOLD,
+            transcript_path: fileOf(TOLD),
+            last_assistant_message: "Not the closing message.",
+          },
+        });
+    }
+
+    async function nextStart(kind: "reuse" | "fork"): Promise<SessionStart> {
+      await sessions.create(
+        { ...NEW_SESSION, id: NEXT },
+        {
+          ...stepOf("codex"),
+          seq: 2,
+          conversation: { kind, sessionId: SESSION },
+        },
+      );
+      return sessions.startOf(NEXT);
+    }
+
+    async function firstEnded(): Promise<void> {
+      const start = await started("codex");
+      told(start, "SessionStart");
+      told(start, "Stop");
+      codex.closesWith(SESSION, JSON.stringify({ reply: "Ok.", outputs: {} }));
+      await sessions.ended(SESSION, CLEAN);
+    }
+
+    it("learns the conversation of a Codex step from its hooks, and its end from its closing message alone", async () => {
+      await firstEnded();
+
+      expect(ended).toEqual([
+        expect.objectContaining({
+          conversationId: TOLD,
+          lastAssistantMessage: "Ok.",
+        }),
+      ]);
+      await expect(
+        bed.module
+          .get(SessionConversationService, { strict: false })
+          .placesOf({ sessionIds: [SESSION] }),
+      ).resolves.toEqual([
+        expect.objectContaining({
+          conversationId: TOLD,
+          conversationFile: fileOf(TOLD),
+        }),
+      ]);
+    });
+
+    it.each([
+      { kind: "reuse", command: "resume" },
+      { kind: "fork", command: "fork" },
+    ] as const)(
+      "goes on from it with session: $kind, in the sandbox of the step",
+      async ({ kind, command }) => {
+        await firstEnded();
+
+        const { args } = await nextStart(kind);
+
+        expect(args.slice(-4, -1)).toEqual([command, "--", TOLD]);
+        expect(args.slice(2, 4)).toEqual(["--sandbox", "workspace-write"]);
+      },
+    );
+
+    it("refuses to go on from a conversation Codex never told", async () => {
+      await started("codex");
+      await sessions.ended(SESSION, CLEAN);
+
+      await expect(nextStart("reuse")).rejects.toMatchObject({
+        code: "AGENT.CANNOT_PLAY_STEP",
+        reason: expect.stringContaining("Codex did not tell Verdikt"),
+      });
+    });
+
+    it("continues a step that was cut, in its own conversation and without its skill again", async () => {
+      const start = await started("codex");
+      told(start, "SessionStart");
+      await sessions.ended(SESSION, CRASH);
+
+      await sessions.continueStep(SESSION, "Go on.");
+      const { args } = await sessions.startOf(SESSION);
+
+      expect(args.slice(-4, -1)).toEqual(["resume", "--", TOLD]);
+      expect(args.at(-1)).toMatch(/\n\nGo on\.$/u);
+    });
+
+    it.each(["codex", "grok"] as const)(
+      "gives the MCP servers of a %s step, with their secret in the environment alone",
+      async (agent) => {
+        fakeShellOf(bed.module).runnables.add("/fake/bin/grok");
+        const closed: string[] = [];
+        sessions.toolsWith({
+          open: () =>
+            Promise.resolve({
+              config: JSON.stringify({
+                mcpServers: {
+                  notes: {
+                    type: "http",
+                    url: "http://127.0.0.1:47000/mcp/notes",
+                    headers: { Authorization: "Bearer ${VERDIKT_MCP_TOKEN}" },
+                  },
+                },
+              }),
+              env: { VERDIKT_MCP_TOKEN: "very-secret" },
+              workflowScript: null,
+              skills: null,
+            }),
+          close: (id) => {
+            closed.push(id);
+            return Promise.resolve();
+          },
+        });
+
+        const { args, env } = await started(agent);
+
+        expect(env.VERDIKT_MCP_TOKEN).toBe("very-secret");
+        expect(args.join(" ")).toMatch(/verdikt_notes|--add-dir/u);
+        expect(args.join(" ")).not.toContain("very-secret");
+        await sessions.ended(SESSION, CLEAN);
+        expect(closed).toContain(SESSION);
+      },
+    );
   });
 
   it("says Codex is missing when no codex is on the PATH", async () => {

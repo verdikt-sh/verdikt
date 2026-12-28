@@ -20,6 +20,10 @@ export const SESSION_EXCEPTION_MESSAGES = {
     detail:
       "It would be able to write in their task folder. Start the session with another agent.",
   },
+  "AGENT.CANNOT_PLAY_STEP": {
+    text: "The agent of this session cannot play this step.",
+    detail: "The step says why in its flow.",
+  },
   "AGENT.WITHOUT_SESSIONS": {
     text: "This agent only plays the steps of a flow.",
     detail: "Start the session with another agent.",

@@ -17,6 +17,7 @@ import {
 export interface CodexStartOptions {
   messageFile: string;
   schemaFile: string;
+  settings: readonly string[];
 }
 
 const OWN_MODEL = "default";
@@ -37,8 +38,12 @@ const LOCKED_SANDBOX = "read-only";
 export class CodexStartDomainService {
   public argumentsOf(
     run: AgentUnattendedRun,
-    { messageFile, schemaFile }: CodexStartOptions,
+    { messageFile, schemaFile, settings }: CodexStartOptions,
   ): string[] {
+    const { conversation } = run;
+    const isNew = conversation.kind === "new";
+    const instruction = this.instructionOf(run);
+    const prompt = skillPromptOf(run);
     return [
       "exec",
       "--skip-git-repo-check",
@@ -50,14 +55,16 @@ export class CodexStartDomainService {
       ...(run.model === OWN_MODEL ? [] : ["-m", run.model]),
       "-c",
       `model_reasoning_effort=${JSON.stringify(run.effort)}`,
-      "-c",
-      `developer_instructions=${JSON.stringify(this.instructionOf(run))}`,
+      ...(isNew
+        ? ["-c", `developer_instructions=${JSON.stringify(instruction)}`]
+        : []),
+      ...settings,
       "--output-schema",
       schemaFile,
       "-o",
       messageFile,
-      "--",
-      skillPromptOf(run),
+      ...this.earlierOf(conversation),
+      isNew ? prompt : `${instruction}\n\n${prompt}`,
     ];
   }
 
@@ -86,6 +93,17 @@ export class CodexStartDomainService {
 
   public confinesOf(mode: AgentPermissionMode): AgentPermissionMode | null {
     return mode === "full-access" ? null : "auto";
+  }
+
+  private earlierOf(
+    conversation: AgentUnattendedRun["conversation"],
+  ): string[] {
+    if (conversation.kind === "fork") {
+      return ["fork", "--", conversation.from];
+    }
+    return conversation.kind === "resume" && conversation.id !== null
+      ? ["resume", "--", conversation.id]
+      : ["--"];
   }
 
   private instructionOf(run: AgentUnattendedRun): string {

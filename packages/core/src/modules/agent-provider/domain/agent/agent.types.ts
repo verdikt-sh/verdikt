@@ -141,6 +141,7 @@ export interface AgentStart {
 
 export interface AgentUnattendedRun {
   runId: string;
+  conversation: AgentStartConversation;
   prompt: string;
   model: string;
   effort: AgentEffort;
@@ -148,7 +149,9 @@ export interface AgentUnattendedRun {
   instruction: string;
   lockedFolder: string | null;
   requestsFolder: string | null;
-  skillFile: string;
+  hooks: AgentHooks | null;
+  mcpConfig: string | null;
+  skillFile: string | null;
   outputs: readonly string[];
 }
 

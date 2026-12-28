@@ -15,9 +15,11 @@ import { describe, expect, it } from "vitest";
 
 const AT = new Date("2026-12-20T10:00:00.000Z");
 const SKILL_FILE = "/work/repo/.claude/skills/review/SKILL.md";
+const EARLIER = "0190a3c2-7b1e-7c00-9000-00000000000e";
 const FILES = {
   messageFile: "/data/codex-sessions/s1.message.json",
   schemaFile: "/data/codex-sessions/s1.schema.json",
+  settings: ["-c", "one=1"],
 };
 const UNATTENDED =
   "Nobody is at the terminal of this run: no one answers a question or an approval. Do the whole step, then end with the final message the output schema asks for. reply holds your answer to the step: when the step asks for a last line once it is done, that line ends reply. outputs holds a text for each output of the step, or null for one you have no value for. This message alone records the outputs of this run: where the step says to record them with a command, leave that command out, and the step is done without it.";
@@ -58,6 +60,9 @@ function codexStep(
   return unattendedRunOf(session, {
     lockedFolder,
     requestsFolder,
+    hooks: null,
+    mcpConfig: null,
+    conversationNamedBy: "agent",
     skillFile: SKILL_FILE,
     outputs: [],
   });
@@ -80,6 +85,8 @@ describe("CodexStartDomainService", () => {
       'model_reasoning_effort="high"',
       "-c",
       `developer_instructions=${JSON.stringify(`${AGENT_INSTRUCTION}\n\n${UNATTENDED}\n\nVerdikt session: ${STARTING_SESSION}`)}`,
+      "-c",
+      "one=1",
       "--output-schema",
       FILES.schemaFile,
       "-o",
@@ -137,6 +144,72 @@ describe("CodexStartDomainService", () => {
     expect(instruction).toContain(
       "Only a question the `verdikt` command puts to the user is answered",
     );
+  });
+
+  describe.each([
+    {
+      goes: "resumes",
+      conversation: { kind: "resume", id: EARLIER },
+      command: ["resume", "--", EARLIER],
+    },
+    {
+      goes: "forks",
+      conversation: { kind: "fork", from: EARLIER, id: "minted" },
+      command: ["fork", "--", EARLIER],
+    },
+  ] as const)(
+    "a step that $goes a conversation",
+    ({ conversation, command }) => {
+      it.each([
+        { mode: "ask", lockedFolder: "/t1", sandbox: "read-only" },
+        { mode: "ask", lockedFolder: null, sandbox: "workspace-write" },
+        {
+          mode: "full-access",
+          lockedFolder: null,
+          sandbox: "danger-full-access",
+        },
+      ] as const)(
+        "passes the sandbox $sandbox again, which Codex would otherwise forget",
+        ({ mode, lockedFolder, sandbox }) => {
+          const args = codex.argumentsOf(
+            {
+              ...codexStep({ permissionMode: mode }, { lockedFolder }),
+              conversation,
+            },
+            FILES,
+          );
+
+          expect(args.slice(0, 4)).toEqual([
+            "exec",
+            "--skip-git-repo-check",
+            "--sandbox",
+            sandbox,
+          ]);
+          expect(args.indexOf("--sandbox")).toBeLessThan(
+            args.indexOf(command[0]),
+          );
+        },
+      );
+
+      it("writes the instruction in the prompt, since Codex reads the option in a new conversation only", () => {
+        const args = codex.argumentsOf({ ...codexStep(), conversation }, FILES);
+
+        expect(args.slice(-4, -1)).toEqual(command);
+        expect(args.at(-1)).toBe(
+          `${AGENT_INSTRUCTION}\n\n${UNATTENDED}\n\nVerdikt session: ${STARTING_SESSION}\n\n${PROMPT}`,
+        );
+        expect(args.join(" ")).not.toContain("developer_instructions");
+      });
+    },
+  );
+
+  it("does not send a step it continues back to its skill", () => {
+    const args = codex.argumentsOf(
+      { ...codexStep(), prompt: "Go on.", skillFile: null },
+      FILES,
+    );
+
+    expect(args.at(-1)).toBe("Go on.");
   });
 
   it("leaves the model to Codex when the step names none, and passes the effort it asks", () => {

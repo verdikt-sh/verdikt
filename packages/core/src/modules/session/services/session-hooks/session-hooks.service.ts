@@ -28,7 +28,6 @@ import {
   type StepPrompt,
 } from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
 import type { CommandActor } from "@repo/core/modules/session/domain/session/command-actor.types";
-import { SessionConversationLeftEvent } from "@repo/core/modules/session/domain/session/session-conversation-left.event";
 import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
 import {
   HOOK_TOKEN_VARIABLE,
@@ -44,6 +43,10 @@ import { SessionConversationService } from "@repo/core/modules/session/services/
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import { SessionFrictionService } from "@repo/core/modules/session/services/session-friction/session-friction.service";
 import { SessionHookAnswersService } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
+import {
+  type FollowedStart,
+  SessionHookConversationService,
+} from "@repo/core/modules/session/services/session-hook-conversation/session-hook-conversation.service";
 import { SessionLastReplyService } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.service";
 import { SessionReplyFinishService } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
@@ -86,14 +89,17 @@ export interface HooksOwner {
   agentId: string;
   agentVersion: string | null;
   agent: Pick<AgentSessions, "status" | "conversation"> | null;
+  attended: boolean;
+  goesOn: boolean;
 }
 
-interface StartHooks extends HooksOwner {
+interface StartHooks
+  extends
+    HooksOwner,
+    Pick<FollowedStart, "reportedConversationId" | "conversationId"> {
   token: string;
   stepPrompt: StepPrompt;
   lastN: number;
-  reportedConversationId: string | null;
-  conversationId: string | null;
   permissionMode: SessionPermissionMode | null;
 }
 
@@ -119,6 +125,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly answers: SessionHookAnswersService,
     private readonly usage: SessionUsageService,
     private readonly workflowRuns: SessionWorkflowRunService,
+    private readonly conversed: SessionHookConversationService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-hooks" });
@@ -311,6 +318,11 @@ export class SessionHooksService implements BeforeApplicationShutdown {
   }: ReceivedReport & { start: StartHooks }): Promise<void> {
     const { facts, ask } = read;
     const conversation = start.agent?.conversation ?? null;
+    if (!start.attended) {
+      await this.recordStale({ queued, report, facts, at });
+      await this.conversed.heard({ queued, start, read });
+      return;
+    }
     const before = await this.status.current(queued);
     const status = await this.status.report(queued, {
       event: read.event,
@@ -326,40 +338,8 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         }),
       );
     }
-    if (
-      facts.conversationId !== null &&
-      facts.conversationId !== start.reportedConversationId
-    ) {
-      start.reportedConversationId = facts.conversationId;
-      await this.follow({
-        queued,
-        start,
-        conversationId: facts.conversationId,
-      });
-    }
-    if (
-      conversation !== null &&
-      facts.conversationId !== null &&
-      facts.conversationFile !== null
-    ) {
-      await this.conversations.located(queued, {
-        taskId: start.taskId,
-        place: {
-          conversationId: facts.conversationId,
-          file: facts.conversationFile,
-        },
-        conversation,
-      });
-    }
+    await this.conversed.heard({ queued, start, read });
     this.calledSkill({ queued, start, read, at });
-    if (conversation !== null) {
-      void this.usage.heard(queued.sessionId, {
-        event: read.event,
-        file: facts.conversationFile,
-        taskId: start.taskId,
-        conversation,
-      });
-    }
     if (
       read.event === "tool-ended" &&
       (facts.workflowRunId ?? facts.workflowScriptPath) !== null
@@ -460,41 +440,5 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       bytes: report.bytes,
       at,
     });
-  }
-
-  private async follow({
-    queued,
-    start,
-    conversationId,
-  }: {
-    queued: QueuedSession;
-    start: StartHooks;
-    conversationId: string;
-  }): Promise<void> {
-    try {
-      const left: SessionConversationLeftEvent[] = [];
-      await this.writer.write(queued, (session, at) => {
-        const { conversationId: earlier, conversationFile } = session;
-        const moved = session.converse(conversationId, at);
-        if (moved && conversationFile !== null) {
-          left.push(
-            new SessionConversationLeftEvent(
-              start.taskId,
-              queued.sessionId,
-              earlier,
-              conversationFile,
-            ),
-          );
-        }
-        return moved;
-      });
-      start.conversationId = conversationId;
-      this.events.publishAll(left);
-    } catch (error) {
-      this.logger.warn("the conversation a session moved to was not kept", {
-        sessionId: queued.sessionId,
-        err: error,
-      });
-    }
   }
 }

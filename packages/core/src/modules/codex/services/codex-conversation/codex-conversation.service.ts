@@ -4,6 +4,7 @@ import { Injectable } from "@nestjs/common";
 import type {
   AgentConversation,
   ConversationMessage,
+  MessageUsage,
   TranscriptMessage,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
@@ -24,6 +25,21 @@ const messageLineSchema = z.object({
     content: z.array(
       z.object({ type: z.string(), text: z.string().optional() }),
     ),
+  }),
+});
+
+const USAGE_MARK = '"token_usage_record"';
+
+const usageLineSchema = z.object({
+  type: z.literal("token_usage_record"),
+  payload: z.object({
+    response_id: z.string().min(1),
+    usage: z.object({
+      input_tokens: z.number(),
+      cached_input_tokens: z.number(),
+      cache_write_input_tokens: z.number().default(0),
+      output_tokens: z.number(),
+    }),
   }),
 });
 
@@ -77,6 +93,22 @@ function saidIn(line: string): ConversationMessage | null {
     : { from: message.from, text: message.texts.join("\n\n") };
 }
 
+function usageIn(line: string): MessageUsage | null {
+  if (!line.includes(USAGE_MARK)) {
+    return null;
+  }
+  const read = usageLineSchema.safeParse(parsed(line));
+  if (!read.success) {
+    return null;
+  }
+  const { response_id: messageId, usage } = read.data.payload;
+  const reused = usage.cached_input_tokens + usage.cache_write_input_tokens;
+  return {
+    messageId,
+    tokens: Math.max(0, usage.input_tokens - reused) + usage.output_tokens,
+  };
+}
+
 @Injectable()
 export class CodexConversationService implements AgentConversation {
   public readonly namedBy = "agent";
@@ -85,14 +117,12 @@ export class CodexConversationService implements AgentConversation {
 
   public readonly saidIn = saidIn;
 
+  public readonly usageIn = usageIn;
+
   public constructor(private readonly home: CodexHomeService) {}
 
   public folder(): string {
     return join(this.home.path(), SESSIONS_FOLDER);
-  }
-
-  public usageIn(): null {
-    return null;
   }
 
   public isNamed(inside: readonly string[], conversationId: string): boolean {
