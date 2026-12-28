@@ -70,7 +70,7 @@ export { SKILL_LEVELS } from "@repo/core/modules/skill/domain/skill/skill.types"
 const NAMESPACE_SEPARATOR = ":";
 
 export interface OfferedSkillsAsk {
-  agent: string;
+  agent: string | null;
   repoId: string;
   start: StartRefAsk;
 }
@@ -130,6 +130,9 @@ export class SkillService {
     repoId,
     start,
   }: OfferedSkillsAsk): Promise<OfferedSkills> {
+    if (agent === null) {
+      return this.list(repoId, start);
+    }
     const source = this.agents.get(agent).sessions?.skills?.source ?? null;
     if (source === null) {
       return NO_SKILL;

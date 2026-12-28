@@ -18,11 +18,12 @@ export const AGENT_DESCRIPTIONS: readonly AgentDescription[] = DESCRIBED;
 
 export const AGENT_NAMES: readonly AgentName[] = DESCRIBED.map(({ id }) => id);
 
-const TASK_DESCRIPTION = CLAUDE_AGENT;
+const SKILL_FILES_DESCRIPTION = CLAUDE_AGENT;
 
-export const TASK_AGENT: AgentName = TASK_DESCRIPTION.id;
+export const SKILL_FILES_AGENT: AgentName = SKILL_FILES_DESCRIPTION.id;
 
-export const PROJECT_SKILLS_FOLDER: string = TASK_DESCRIPTION.skillsFolder;
+export const PROJECT_SKILLS_FOLDER: string =
+  SKILL_FILES_DESCRIPTION.skillsFolder;
 
 export const AGENT_BEFORE_NAMES: AgentName = "claude";
 
@@ -38,6 +39,8 @@ export const AGENT_EFFORTS: readonly AgentEffort[] = [
   "high",
   "xhigh",
   "max",
+  "ultra",
+  "persistent",
 ];
 
 export const NO_HOOK_FACTS: HookFacts = {
@@ -71,8 +74,8 @@ export function eventNamesIn(
   return [...events].flatMap(([name, told]) => (told === event ? [name] : []));
 }
 
-export function startsByDefault(id: AgentName): boolean {
-  return id === TASK_AGENT;
+export function keepsOwnPreferences(id: AgentName): boolean {
+  return id === AGENT_BEFORE_NAMES;
 }
 
 export function isAgentName(value: string | null): boolean {

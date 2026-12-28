@@ -12,6 +12,7 @@ import {
   AgentWithoutCommandException,
   AgentWithoutSessionsException,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
+import { DefaultAgentService } from "@repo/core/modules/agent-provider/services/default-agent/default-agent.service";
 
 export { AgentSkillsUnreadException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 
@@ -21,9 +22,10 @@ export {
   AGENT_DESCRIPTIONS,
   AGENT_EFFORTS,
   eventNamesIn,
+  keepsOwnPreferences,
   NO_HOOK_FACTS,
   PROJECT_SKILLS_FOLDER,
-  TASK_AGENT,
+  SKILL_FILES_AGENT,
   TOKEN_SOURCE_LINES_AT_ONCE,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 
@@ -79,7 +81,12 @@ export class AgentProviderService {
   public constructor(
     @Inject(AGENT_PROVIDERS)
     private readonly providers: readonly AgentProviderPort[],
+    private readonly defaults: DefaultAgentService,
   ) {}
+
+  public defaultAgent(): Promise<string> {
+    return this.defaults.read();
+  }
 
   public all(): readonly AgentProviderPort[] {
     return this.providers;
@@ -188,14 +195,22 @@ export class AgentProviderService {
   }
 
   public async printer(): Promise<AgentPrinter | null> {
-    const found = await Promise.all(
-      this.providers.map(async (agent) => {
-        const { description, print } = agent;
-        return print === null || (await agent.find()) === null
-          ? null
-          : { description, print };
-      }),
+    const [byDefault, found] = await Promise.all([
+      this.defaults.read(),
+      Promise.all(
+        this.providers.map(async (agent) => {
+          const { description, print } = agent;
+          return print === null || (await agent.find()) === null
+            ? null
+            : { description, print };
+        }),
+      ),
+    ]);
+    const printers = found.filter((printer) => printer !== null);
+    return (
+      printers.find(({ description }) => description.id === byDefault) ??
+      printers[0] ??
+      null
     );
-    return found.find((printer) => printer !== null) ?? null;
   }
 }

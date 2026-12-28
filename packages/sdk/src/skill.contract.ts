@@ -6,7 +6,7 @@ import { startAskSchema } from "./repo.contract.js";
 
 export const listSkillsInputSchema = startAskSchema.extend({
   repoId: z.uuid(),
-  agent: agentIdSchema,
+  agent: agentIdSchema.nullable(),
 });
 
 export const listedSkillLevelSchema = z.enum(["project", "personal"]);

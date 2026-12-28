@@ -1,11 +1,6 @@
-import {
-  AGENT_NAMES,
-  TASK_AGENT,
-} from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
+import { AGENT_NAMES } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 
-const OTHER_AGENTS = AGENT_NAMES.filter((name) => name !== TASK_AGENT)
-  .map((name) => ` or ${name}`)
-  .join("");
+const EVERY_AGENT = AGENT_NAMES.join(" or ");
 
 export const FLOW_FORMAT = `# The format of a Verdikt flow
 
@@ -18,7 +13,7 @@ A flow is one YAML file, \`<name>.yaml\`. Its name is the file's: letters, digit
 - \`title:\`: the title of the task the flow starts, in quotes: \`title: "Fix #\${{ inputs.issue }}"\`. Text and \`\${{ inputs.<name> }}\` only.
 - \`labels:\`: the labels of the task the flow starts, one key and its value a line: \`client: \${{ inputs.client }}\`, \`client: \${{ steps.identify.outputs.client }}\`, \`project: reports\`, or \`urgent:\` alone. A value is a text, one whole input or one whole step output, never a secret one. A flow does not start in a task that has another value for a label written as a text; an input the launch does not name takes the value of the task.
 - \`inputs:\`: the values asked at launch, see below.
-- \`model:\`, \`effort:\` (low, medium, high, xhigh, max) and \`permissions:\` (default, ask, accept-edits, auto, full-access): the defaults of every step. Leave out what the user did not ask for.
+- \`model:\`, \`effort:\` (low, medium, high, xhigh, max, ultra, persistent; a model that lacks it takes the nearest it has) and \`permissions:\` (default, ask, accept-edits, auto, full-access): the defaults of every step. Leave out what the user did not ask for.
 - \`requires: [jq, gh]\`: the commands the flow's scripts call.
 - \`keep:\` (artifacts, the default, or none): what stays of the variants not kept. A step may set its own.
 - \`task: false\`: runs the flow in the user's checkout. Without it, each task the flow starts gets a worktree and a branch of its own. Write it only when the user asks for it.
@@ -66,7 +61,7 @@ A step has exactly one of these keys, which says its kind: \`skill:\`, \`run:\`,
 
 - \`args:\`: the text the skill gets; without it, the text typed after \`/<name>\`.
 - \`then:\`: \`waits\` (the default, the user clicks Next step) or \`goes-on\` (goes on by itself once done).
-- \`model:\`, \`effort:\`: for this step only. \`agent:\` is ${TASK_AGENT} (the default)${OTHER_AGENTS}.
+- \`model:\`, \`effort:\`: for this step only. \`agent:\` is ${EVERY_AGENT}. Without it, the default agent of the device plays the step, with the model written here only when it is one of its own: name the agent when the step needs its model.
 - \`session:\`: \`new\` (the default), \`reuse\` (goes on in the conversation of the skill step right before) or \`fork\` (from a copy of it).
 - \`mcp: [linear]\`: MCP servers declared in the repository's \`.verdikt/mcp.yaml\`, or in \`~/.verdikt/mcp.yaml\` for the user alone.
 - \`tools: [clients, stats]\`: tools for the step, each by its name or by a folder of tools. Name only what exists. The user is asked at the start about those that are new or changed, but the agent is not told about them: say in \`args:\` what to use.

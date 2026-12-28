@@ -1,5 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { AgentProviderPort } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import type {
+  AgentEffort,
+  AgentProviderPort,
+} from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import {
   CLAUDE_CODE_PORT,
   ClaudeCodeMissingException,
@@ -69,7 +72,7 @@ function versionIn(printed: string | null): string | null {
 }
 
 interface EffortAsked {
-  wanted: ClaudeEffort;
+  wanted: AgentEffort;
   levels: readonly ClaudeEffort[];
   version: string | null;
   listed: boolean;

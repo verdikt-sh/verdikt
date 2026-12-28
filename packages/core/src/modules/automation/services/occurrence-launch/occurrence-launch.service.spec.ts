@@ -4,6 +4,7 @@ import {
 } from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
@@ -254,7 +255,7 @@ describe("OccurrenceLaunchService", () => {
       expect(automation).toMatchObject({ name: "Weekly report", agent: CODEX });
     });
 
-    it("runs with Claude when it keeps none", async () => {
+    it("runs with the default agent of the device when it keeps none", async () => {
       const { id, agent } = await createAutomation(bed);
       await trustScripts(bed);
 
@@ -262,8 +263,26 @@ describe("OccurrenceLaunchService", () => {
 
       const snapshot = await playedBy(run.task?.id);
       expect(agent).toBeNull();
-      expect(snapshot.steps[2]).toMatchObject({ agent: null });
-      expect(snapshot.launch).toMatchObject({ agent: null });
+      expect(snapshot.steps[2]).toMatchObject({ agent: "claude" });
+      expect(snapshot.launch).toMatchObject({ agent: "claude" });
+    });
+
+    it("follows the default agent chosen since it was written", async () => {
+      fakeShellOf(bed.module).runnables.add(FAKE_CODEX);
+      const { id } = await createAutomation(bed);
+      await trustScripts(bed);
+      await bed.module
+        .get(PreferenceService, { strict: false })
+        .set("defaultAgent", "codex");
+
+      const run = await runAutomation(bed, id);
+
+      const snapshot = await playedBy(run.task?.id);
+      expect(snapshot.steps.slice(2)).toMatchObject([
+        { agent: "codex", model: "default" },
+        { agent: "claude" },
+      ]);
+      expect(snapshot.launch).toMatchObject({ agent: "codex" });
     });
 
     it.each([

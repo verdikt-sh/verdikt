@@ -141,7 +141,7 @@ describe("ItemOverrideDomainService", () => {
         skills: SKILLS,
       }),
     ).toBe(
-      "The item deep asks for the effort extreme, which is none of low, medium, high, xhigh, max.",
+      "The item deep asks for the effort extreme, which is none of low, medium, high, xhigh, max, ultra, persistent.",
     );
   });
 

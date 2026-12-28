@@ -27,7 +27,7 @@ The flows of one folder: one repo's, or the user's own.
 _Avoid_: flow section, flow category
 
 **Step**:
-One link of a flow: a skill it calls, with the **Agent** it names when not the task's, and its own model and effort when they override the flow's, a script it runs, a workflow it runs, or a question it asks the user (ADR-0215).
+One link of a flow: a skill it calls, with the **Agent** it names when not the default one (ADR-0333), and its own model and effort when they override the flow's, a script it runs, a workflow it runs, or a question it asks the user (ADR-0215).
 _Avoid_: stage
 
 **Step session**:

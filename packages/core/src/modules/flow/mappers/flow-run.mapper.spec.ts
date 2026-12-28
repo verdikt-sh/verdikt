@@ -197,7 +197,6 @@ describe("FlowRunMapper", () => {
           new StepIdDomainService(),
           new VariantStepDomainService(),
           new FlowJoinDomainService(),
-          new StepAgentDomainService(),
           new SubFlowDomainService(new FlowReferenceDomainService()),
           new FrozenStepDomainService(),
           new WorkflowStepDomainService(

@@ -66,9 +66,9 @@ Options:
   - `--without-tools`: Leave out the tools you have not trusted yet
   - `--ask-for-tools`: Have the flow ask for its tools instead of trusting them
   - `--organization <organization>`: The organization that sees it, that of your task by default; personal for none
-  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the one that starts by default
+  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the default agent
   - `--model <model>`: The model it runs on, one of verdikt agent models
-  - `--effort <effort>`: low, medium, high, xhigh or max
+  - `--effort <effort>`: low, medium, high, xhigh, max, or another level the model has
   - `--permission <mode>`: own, ask, accept-edits, auto or full-access
   - `--fast`: Turn fast mode on
   - `--wait`: Wait for the end, up to --timeout <90s, 30m>
@@ -139,9 +139,9 @@ verdikt task show 7f3a
 Options:
 
 - `verdikt session new <prompt>`
-  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the one that starts by default
+  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the default agent
   - `--model <model>`: The model it runs on, one of verdikt agent models
-  - `--effort <effort>`: low, medium, high, xhigh or max
+  - `--effort <effort>`: low, medium, high, xhigh, max, or another level the model has
   - `--permission <mode>`: own, ask, accept-edits, auto or full-access
   - `--fast`: Turn fast mode on
   - `--input <name=value>`: An input of the flow the prompt starts with, once per input
@@ -310,7 +310,7 @@ Options:
 
 - `verdikt flow change <flow> <request>`
   - `--model <model>`: The model it runs on, one of verdikt agent models
-  - `--effort <effort>`: low, medium, high, xhigh or max
+  - `--effort <effort>`: low, medium, high, xhigh, max, or another level the model has
   - `--permission <mode>`: own, ask, accept-edits, auto or full-access
   - `--fast`: Turn fast mode on
 - `verdikt flow write <name> <request>`
@@ -318,7 +318,7 @@ Options:
   - `--personal`: Write a personal flow instead of a project one
   - `--from <flow>`: The flow it starts from
   - `--model <model>`: The model it runs on, one of verdikt agent models
-  - `--effort <effort>`: low, medium, high, xhigh or max
+  - `--effort <effort>`: low, medium, high, xhigh, max, or another level the model has
   - `--permission <mode>`: own, ask, accept-edits, auto or full-access
   - `--fast`: Turn fast mode on
 - `verdikt flow test <flow> <step>`
@@ -408,14 +408,14 @@ Options:
   - `--repo <repo>`: The repo of a project tool
   - `--personal`: Write a personal tool instead of a project one
   - `--model <model>`: The model it runs on, one of verdikt agent models
-  - `--effort <effort>`: low, medium, high, xhigh or max
+  - `--effort <effort>`: low, medium, high, xhigh, max, or another level the model has
   - `--permission <mode>`: own, ask, accept-edits, auto or full-access
   - `--fast`: Turn fast mode on
 - `verdikt tool change <tool> <request>`
   - `--repo <repo>`: The repo the tool is of
   - `--personal`: Your personal tool of that name
   - `--model <model>`: The model it runs on, one of verdikt agent models
-  - `--effort <effort>`: low, medium, high, xhigh or max
+  - `--effort <effort>`: low, medium, high, xhigh, max, or another level the model has
   - `--permission <mode>`: own, ask, accept-edits, auto or full-access
   - `--fast`: Turn fast mode on
 - `verdikt tool list [folder...]`
@@ -864,7 +864,7 @@ Options:
   - `--pick`: Choose the folder in the app instead
 - `verdikt skill list`
   - `--repo <repo>`: The repo, the one of the task by default
-  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the one that starts by default
+  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the default agent
   - `--task <task>`: The task, your own or the one of this folder when left out
 
 Examples:
@@ -893,7 +893,7 @@ verdikt skill list --repo storefront
 Options:
 
 - `verdikt agent models`
-  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the one that starts by default
+  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the default agent
   - `--fresh`: Ask the agent again instead of what it last said
 - `verdikt account add`
   - `--wait`: Wait for the end, up to --timeout <90s, 30m>
@@ -1139,7 +1139,7 @@ verdikt storage status
 Options:
 
 - `verdikt preference set <name> <value>`
-  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the one that starts by default
+  - `--agent <agent>`: The coding agent, one of verdikt agent list, or else the default agent
 
 Examples:
 

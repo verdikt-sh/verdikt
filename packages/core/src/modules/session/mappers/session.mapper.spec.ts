@@ -44,7 +44,7 @@ describe("SessionMapper", () => {
   it("reads an effort it does not know as high, and a permission mode it does not know as ask", () => {
     const session = mapper.toDomain({
       ...ROW,
-      effort: "ultra",
+      effort: "boundless",
       permission_mode: "yolo",
     });
 

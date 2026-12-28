@@ -27,6 +27,10 @@ interface ReadValue {
 
 const LIST = "verdikt preference list";
 const NONE = "none";
+const TAKES_NONE: ReadonlySet<Setting> = new Set([
+  "currentOrganisation",
+  "defaultAgent",
+]);
 const SWITCHES = new Map([
   ["on", true],
   ["true", true],
@@ -146,7 +150,7 @@ export class PreferenceSetRunner implements CommandRunner<"preference set"> {
     }
     const said = typeof wanted === "boolean" ? asWritten(wanted) : value;
     const asked = { name, value: wanted };
-    const change = agent.startsByDefault ? null : choiceChangeOf(asked);
+    const change = agent.ownPreferences ? null : choiceChangeOf(asked);
     const call: PlannedCall = {
       path: "preference.set",
       input:
@@ -160,7 +164,10 @@ export class PreferenceSetRunner implements CommandRunner<"preference set"> {
       },
     };
     const undo = this.undoOf(name, before);
-    const forAgent = named === null ? "" : ` --agent ${agent.id}`;
+    const forAgent =
+      named === null && (choice === null || agent.ownPreferences)
+        ? ""
+        : ` --agent ${agent.id}`;
     return {
       kind: "do",
       calls: [call],
@@ -174,8 +181,7 @@ export class PreferenceSetRunner implements CommandRunner<"preference set"> {
 
   private undoOf(name: Setting, before: unknown): string | null {
     const isFinal =
-      name === "firstLaunch" ||
-      (before === null && name !== "currentOrganisation");
+      name === "firstLaunch" || (before === null && !TAKES_NONE.has(name));
     return isFinal ? null : asWritten(before);
   }
 
@@ -185,6 +191,9 @@ export class PreferenceSetRunner implements CommandRunner<"preference set"> {
   ): Promise<unknown> {
     if (name === "currentOrganisation") {
       return value === NONE ? null : (await at.names.organization(value)).id;
+    }
+    if (name === "defaultAgent") {
+      return value === NONE ? null : (await agentNamed(at.host, value)).id;
     }
     if (name === "lastRepo") {
       return (await at.names.find("repo", value)).id;

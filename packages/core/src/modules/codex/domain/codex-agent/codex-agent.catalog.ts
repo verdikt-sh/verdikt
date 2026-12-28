@@ -35,6 +35,7 @@ export const CODEX_AGENT = {
   fastModeCost: "uses more of your allowance",
   skillsFolder: null,
   projectSettings: [],
+  modelPrefixes: ["gpt-", "codex-"],
   modelNameOf: codexModelNameOf,
   step: {
     runs: "unattended",

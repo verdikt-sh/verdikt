@@ -1,7 +1,7 @@
 import {
   AGENT_NAMES,
   type AgentName,
-  TASK_AGENT,
+  AGENT_BEFORE_NAMES,
 } from "@repo/core/modules/session/domain/session/agent.catalog";
 import {
   type ResumedConversation,
@@ -727,7 +727,7 @@ function simulate(history: History): Simulation {
     conversationId: FIRST_CONVERSATION,
     resumedConversationId: null,
     laneId: history.laneId,
-    agent: TASK_AGENT,
+    agent: AGENT_BEFORE_NAMES,
     state: "on",
     status: "idle",
     markedUnread: false,
@@ -914,7 +914,7 @@ function propsOf(history: History): SessionProps {
     conversationId: FIRST_CONVERSATION,
     resumedConversationId: null,
     laneId: history.laneId,
-    agent: TASK_AGENT,
+    agent: AGENT_BEFORE_NAMES,
     title: titleRule(history.prompt),
     prompt: history.prompt,
     state: "on",

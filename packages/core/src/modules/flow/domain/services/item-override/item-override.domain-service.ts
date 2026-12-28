@@ -108,7 +108,11 @@ export class ItemOverrideDomainService {
       ...step,
       agent,
       skill: override.skill ?? step.skill,
-      model: override.model ?? model,
+      model:
+        override.model !== null &&
+        (override.agent !== null || this.agents.hasModel(agent, override.model))
+          ? override.model
+          : model,
       effort: override.effort ?? step.effort,
       args: override.args ?? step.args,
     };
@@ -149,7 +153,7 @@ export class ItemOverrideDomainService {
   public agentsDeclaredBy(
     { definition }: Pick<Flow, "definition">,
     offered: readonly Flow[],
-  ): AgentName[] {
+  ): (AgentName | null)[] {
     const steps = definition?.steps ?? [];
     const called = steps.flatMap((step) =>
       step.kind === "flow"
@@ -157,11 +161,20 @@ export class ItemOverrideDomainService {
             ?.steps ?? [])
         : [],
     );
-    return [...new Set(this.agentsIn([...steps, ...called], []))];
+    return [
+      ...new Set(
+        [...steps, ...called].flatMap((step) => {
+          if (step.kind === "merge") {
+            return [step.resolve.agent];
+          }
+          return runsInSession(step) ? [step.agent] : [];
+        }),
+      ),
+    ];
   }
 
   private agentsIn(
-    steps: readonly (SnapshotStep | Step)[],
+    steps: readonly SnapshotStep[],
     inputs: readonly InputValue[],
   ): AgentName[] {
     return steps.flatMap((step) => {

@@ -1,7 +1,7 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import { isBareCommand } from "@repo/core/libs/text/bare-command";
 import { titleOf } from "@repo/core/libs/text/title";
-import { TASK_AGENT } from "@repo/core/modules/session/domain/session/agent.catalog";
+import { AGENT_BEFORE_NAMES } from "@repo/core/modules/session/domain/session/agent.catalog";
 import type {
   SessionEffort,
   SessionPermissionMode,
@@ -156,7 +156,7 @@ export class SessionAggregate extends Entity<SessionProps> {
         stepIndex: null,
         stepEnvironment: null,
         laneId: input.laneId ?? null,
-        agent: input.agent ?? TASK_AGENT,
+        agent: input.agent ?? AGENT_BEFORE_NAMES,
         model: input.model,
         effort: input.effort,
         permissionMode: input.permissionMode,

@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   FlowNeedsOwnTaskException,
   FlowNotFoundException,
@@ -22,7 +23,6 @@ import {
   type LaunchAgent,
   LaunchAgentDomainService,
 } from "@repo/core/modules/flow/domain/services/launch-agent/launch-agent.domain-service";
-import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
@@ -75,7 +75,7 @@ export class FlowLaunchService {
     private readonly toolTrusts: FlowToolTrustService,
     private readonly flowLabels: FlowLabelDomainService,
     private readonly keptLabels: FlowTaskLabelDomainService,
-    private readonly stepAgents: StepAgentDomainService,
+    private readonly providers: AgentProviderService,
     private readonly launchAgents: LaunchAgentDomainService,
     private readonly subFlows: SubFlowDomainService,
   ) {}
@@ -104,7 +104,7 @@ export class FlowLaunchService {
     if (!input.prompt.trimStart().startsWith("/")) {
       return this.refuseFilledInputs(input.inputs);
     }
-    const agent = this.launchAgentOf(input);
+    const agent = await this.launchAgentOf(input);
     const { flow: chosen, listed } = this.givenTo(
       agent,
       await this.chosenIn({
@@ -192,7 +192,7 @@ export class FlowLaunchService {
             ? null
             : {
                 ...launch.flow.launch,
-                agent: agent?.agent ?? null,
+                agent: agent.agent,
                 serverCode: servers.code,
               },
       },
@@ -217,47 +217,43 @@ export class FlowLaunchService {
     };
   }
 
-  private launchAgentOf({
+  private async launchAgentOf({
     stepsAgent = null,
     choices,
-  }: ExpandInput): LaunchAgent | null {
-    const agent = this.stepAgents.otherThanTask(stepsAgent);
-    return agent === null ? null : { agent, model: choices.model };
+  }: ExpandInput): Promise<LaunchAgent> {
+    return {
+      agent: stepsAgent ?? (await this.providers.defaultAgent()),
+      model: choices.model,
+    };
   }
 
   private givenTo(
-    agent: LaunchAgent | null,
+    agent: LaunchAgent,
     { flow, listed }: ChosenFlow,
   ): ChosenFlow {
-    return agent === null
-      ? { flow, listed }
-      : {
-          flow: flow === null ? null : this.launchAgents.given(flow, agent),
-          listed: {
-            ...listed,
-            flows: listed.flows.map((one) =>
-              this.launchAgents.given(one, agent),
-            ),
-          },
-        };
+    return {
+      flow: flow === null ? null : this.launchAgents.given(flow, agent),
+      listed: {
+        ...listed,
+        flows: listed.flows.map((one) => this.launchAgents.given(one, agent)),
+      },
+    };
   }
 
   private agentRefusalOf(
-    agent: LaunchAgent | null,
+    { agent }: LaunchAgent,
     { flow, listed: { flows } }: { flow: Flow; listed: LaunchableFlows },
   ): string | null {
-    return agent === null
-      ? null
-      : this.launchAgents.refusalOf(agent.agent, {
-          flow,
-          called: (flow.definition?.steps ?? []).flatMap((step) => {
-            const callee =
-              step.kind === "flow"
-                ? this.subFlows.calleeOf({ step, offered: flows })
-                : null;
-            return callee === null ? [] : [callee];
-          }),
-        });
+    return this.launchAgents.refusalOf(agent, {
+      flow,
+      called: (flow.definition?.steps ?? []).flatMap((step) => {
+        const callee =
+          step.kind === "flow"
+            ? this.subFlows.calleeOf({ step, offered: flows })
+            : null;
+        return callee === null ? [] : [callee];
+      }),
+    });
   }
 
   private async fittedTo(

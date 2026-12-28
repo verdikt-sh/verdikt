@@ -10,14 +10,12 @@ import { RESOLVE_MODEL } from "@repo/core/modules/flow/domain/flow/merge.types";
 import type { FrozenFlow } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
 import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
 import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
-import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
 import { ToolStepDomainService } from "@repo/core/modules/flow/domain/services/tool-step/tool-step.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
-import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/session/domain/session/agent.catalog";
 import type { OfferedTool } from "@repo/core/modules/tool/domain/tool/tool.types";
 
 export interface SnapshotStepsInput {
@@ -34,7 +32,6 @@ export class SnapshotStepsDomainService {
     private readonly ids: StepIdDomainService,
     private readonly variants: VariantStepDomainService,
     private readonly joins: FlowJoinDomainService,
-    private readonly agents: StepAgentDomainService,
     private readonly subFlows: SubFlowDomainService,
     private readonly frozen: FrozenStepDomainService,
     private readonly workflowSteps: WorkflowStepDomainService,
@@ -123,11 +120,7 @@ export class SnapshotStepsDomainService {
           joins: joinsAt[index] ?? "",
           resolve: {
             ...step.resolve,
-            model:
-              step.resolve.model ??
-              (this.agents.isTaskAgent(step.resolve.agent)
-                ? RESOLVE_MODEL
-                : AGENT_DEFAULT_MODEL),
+            model: step.resolve.model ?? RESOLVE_MODEL,
           },
           transition: "goes-on",
           foreach: null,
@@ -146,9 +139,7 @@ export class SnapshotStepsDomainService {
           args: step.args,
           transition: step.transition,
           agent: step.agent,
-          model: this.agents.isTaskAgent(step.agent)
-            ? (step.model ?? definition.model ?? choices.model)
-            : (step.model ?? AGENT_DEFAULT_MODEL),
+          model: step.model ?? definition.model ?? choices.model,
           effort: step.effort ?? definition.effort ?? choices.effort,
           session: step.session,
           foreach: step.foreach,

@@ -170,7 +170,7 @@ export class FlowRunMergeViewService {
           next: next === null ? null : { id: next.id, does: doesOf(next) },
           failure: phase === "held" ? (step.merge?.failure ?? held) : null,
           resolve: {
-            agent: this.agents.otherThanTask(policy.agent),
+            agent: this.agents.agentOf(policy.agent),
             model: policy.model,
             effort: policy.effort,
             always: policy.always,

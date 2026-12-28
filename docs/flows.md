@@ -76,7 +76,7 @@ steps:
   - skill: implement
     id: build # names the step; without it, the step is named after its skill
     then: goes-on # goes on by itself once the step is done
-    effort: high # low, medium, high, xhigh or max
+    effort: high # low, medium, high, xhigh, max, or another level the model has
 
   - skill: code-review
     args: focus on $ARGUMENTS # the step's own text; $ARGUMENTS stands for the flow's text
@@ -120,17 +120,21 @@ A skill step starts with `/<skill>` followed by its text:
 
 ## The agent of a step
 
-A step with no `agent:` runs with Claude. `agent:` names another one.
+A step with no `agent:` runs with your default agent. `agent:` names one for the step.
 
 ```yaml
 steps:
   - skill: plan
   - skill: implement
     agent: codex # runs this step with Codex; grok runs it with Grok
-  - skill: code-review # no agent: Claude again
+  - skill: code-review # no agent: the default one again
 ```
 
-A step without `agent:` runs with Claude, whatever agent is chosen in New task or New session: that choice is for a prompt that starts no flow. Only an [automation](#run-a-flow-on-a-schedule-automations) can give these steps another agent.
+The default agent is the one of your device: Claude Code when it is installed, or else the first agent Verdikt finds. With several agents installed, **Settings > Agents** offers **Default agent** to pick another one. The agent chosen in New task or New session changes nothing here: that choice is for a prompt that starts no flow. An [automation](#run-a-flow-on-a-schedule-automations) can give these steps an agent of its own. A run keeps the agents it started with, even when you change the default one while it plays.
+
+The same flow can then play with another agent on another device. Name the agent when the step needs that one: a named agent that is not installed is asked for before the start, and never replaced.
+
+A `model:` belongs to one agent. When a flow asks for `opus` and Codex plays its steps, they run with your default model for Codex, and New task and the flow's page say so before you launch. An `effort:` the model does not have becomes the nearest one it has.
 
 `agent:` takes `claude`, `codex` or `grok`. A step that names another agent is checked when the flow is read: it stays listed with its problem, and cannot start, when
 
@@ -147,7 +151,7 @@ What a step can ask of each agent:
 | `budget:` in `tokens`     | yes    | yes   | no, `minutes` alone                     |
 | `workflow:`               | yes    | no    | no                                      |
 
-A step with another agent takes its own `model:`, or that agent's default model, never the flow's nor the New task bar's. Its agent's command is required like a command of `requires:`: the question at Start names it when it is missing, with those of the items of a `foreach:` list that is known by then, and Claude's for a `merge:` step, whose conflicts it resolves.
+A step that names an agent takes its own `model:`, or the flow's when it is a model of that agent, or else that agent's default model. Its agent's command is required like a command of `requires:`: the question at Start names it when it is missing, with those of the items of a `foreach:` list that is known by then, and the one of a `merge:` step, which resolves its conflicts.
 
 A variant names its own agent with an `agent` field on its item, beside `skill`, `model` and `effort`: the same skill can run with Claude, with Codex and with Grok, and a `choose:` step picks between them. The variant then takes its item's `model`, or its agent's default model. An item's agent is read when the variant starts, not when the flow is: an unknown agent, another one than the step's when the step has `session: reuse` or `fork`, or one whose command is missing fails that variant.
 
@@ -264,7 +268,7 @@ A flow with no `inputs:` still needs the text its steps work on when one of them
 
 ### Skills in a field
 
-In a `prompt` input and in the text of the flow, typing `/` lists the skills to insert: those of the repo at the branch chosen under the form, then your own. They are the skills of the agent that plays the steps, called its way (`$name` for Codex): the agent of the automation when it has one, else Claude when it plays a step, else the first agent the flow names. An input of `type: skill` always lists the skills Verdikt can freeze, those of the repo and of Claude Code. The other types and a `secret: true` input have no such list. A skill named in a value is not frozen with the run: the session reads it as it is when the step runs.
+In a `prompt` input and in the text of the flow, typing `/` lists the skills to insert: those of the repo at the branch chosen under the form, then your own. They are the skills of the agent that plays the steps, called its way (`$name` for Codex): the agent of the automation when it has one, else the default agent when it plays a step, else the first agent the flow names. An input of `type: skill` always lists the skills Verdikt can freeze, those of the repo and of Claude Code. The other types and a `secret: true` input have no such list. A skill named in a value is not frozen with the run: the session reads it as it is when the step runs.
 
 ### The title of the task
 
@@ -627,18 +631,18 @@ Parts keep every lane: each did a different piece of the work, and a later `merg
 
 The merge step checks each lane with `git merge-tree` against the task and the lanes merged before it, then merges them in the order of the file, with no agent: nothing is rewritten and it costs nothing. The task's branch, `HEAD` and index do not move: the merge lands in the task's worktree as uncommitted changes. The documents each lane wrote come back to the task folder in the same order; when two lanes wrote the same document, the first keeps its name and the next one's goes under `variants/<lane>/`. A lane that failed or was skipped is left out.
 
-When a lane changed the same lines as the task or a lane merged before it, git writes that lane with its conflict markers into the task's worktree, and an agent resolves them in a session of its own, titled `Resolve the conflicts of <lane>`, with the agent, model and effort `resolve:` gives: Claude, `sonnet` and `medium` unless the step says otherwise. Each time the agent's reply ends, the step checks the files again: once no marker is left, it goes on with the next lane. When markers are left, or the agent's session stops on an error, the step waits for you: **Resolve in a session** opens that session for you to finish the work and press `Next step`, and **Leave <lane> out** puts the task's files back as they were before that lane and goes on without it. `resolve: always` also has an agent review the whole merge, from the commit the lanes started from to now, even when no lane conflicted.
+When a lane changed the same lines as the task or a lane merged before it, git writes that lane with its conflict markers into the task's worktree, and an agent resolves them in a session of its own, titled `Resolve the conflicts of <lane>`, with the agent, model and effort `resolve:` gives: the default agent and `medium` unless the step says otherwise, with `sonnet` for Claude and the default model of another agent. Each time the agent's reply ends, the step checks the files again: once no marker is left, it goes on with the next lane. When markers are left, or the agent's session stops on an error, the step waits for you: **Resolve in a session** opens that session for you to finish the work and press `Next step`, and **Leave <lane> out** puts the task's files back as they were before that lane and goes on without it. `resolve: always` also has an agent review the whole merge, from the commit the lanes started from to now, even when no lane conflicted.
 
 ```yaml
 - merge: all
   resolve:
-    agent: claude # the agent that resolves a conflict; claude when not set
-    model: opus # sonnet when not set
+    agent: claude # the agent that resolves a conflict; the default agent when not set
+    model: opus # when not set, sonnet for claude, or the default model of another agent
     effort: high # medium when not set
     always: true # review every merge, clean or not
 ```
 
-`agent:` takes the same names as [on a skill step](#the-agent-of-a-step). Another agent than Claude uses its own default model when `model:` is not set, and its command is asked for before the flow starts, like that of any step. Codex and Grok run once, with nobody at their terminal: when one leaves markers or stops on an error, **Open its session** replaces **Resolve in a session**, and you finish the work in the files, then press `Next step` there.
+`agent:` takes the same names as [on a skill step](#the-agent-of-a-step). Its command is asked for before the flow starts, like that of any step. Codex and Grok run once, with nobody at their terminal: when one leaves markers or stops on an error, **Open its session** replaces **Resolve in a session**, and you finish the work in the files, then press `Next step` there.
 
 Git writes no marker for some conflicts: one lane deletes a file another changes, both change an image, or both rename the same file. No agent decides those, you do. The step waits and says what each side did, such as `docs deleted logo.svg, design changed it`, and you click the version to keep, or **Delete the file**. When the lane also conflicts in a text, the agent resolves the text first; when it does not, no session opens. Once each file has its version, the merge goes on by itself, and the merge step says what was kept. If you change such a file yourself while the step waits, your first click replaces nothing: the step says the file changed and offers to keep it as it is. When git has no two versions to offer, you keep the files as they are, after you put them right by hand if needed, or leave the lane out.
 
@@ -895,7 +899,7 @@ The `.js` is frozen with the run, like the script of a `run:` step, and asked ab
 
 Retry and Restart of a `workflow:` step resume its workflow instead of running it from the start: the new session goes on in the conversation of the step's earlier session, and Claude resumes the workflow run that conversation started, so the agents that already finished keep their results. When that conversation is gone, or the workflow has nothing to resume, the workflow starts afresh. A run again starts it afresh too.
 
-Only Claude runs a workflow. A `workflow:` step whose `agent:` is another one, such as Codex, keeps the flow listed with its problem: `Step 2 runs the workflow ship-deep, but Codex can't run a workflow; only Claude does. Use a sub-flow (flow:), whose steps each pick their agent.` A missing `.js` does too.
+Only Claude runs a workflow. Write `agent: claude` on the step when your default agent may be another one: without it, the start is refused where the default agent runs no workflow. A `workflow:` step whose `agent:` is another one, such as Codex, keeps the flow listed with its problem: `Step 2 runs the workflow ship-deep, but Codex can't run a workflow; only Claude does. Use a sub-flow (flow:), whose steps each pick their agent.` A missing `.js` does too.
 
 ## Answer from elsewhere: `notify:`
 
@@ -954,7 +958,7 @@ An **automation** starts a flow by itself, with inputs you give once. Create one
 - Verdikt must be open for a schedule to start anything. After a sleep, or a time when the app was closed, it starts the latest run it missed, once, and the history says how many others it missed.
 - The hours are those of the time zone your computer is in.
 - An automation reads its flow again at each start. A flow, an input or a repository that is missing or no longer fits pauses it, and its page says what to fix.
-- **Runs with**, shown when this computer has another agent than Claude, picks the agent, the model, the effort and the permission mode of the steps that name no `agent:`, and of a `merge:` step that names none. It replaces the `model:` those steps give, which is a Claude model. A step the agent cannot play pauses the automation; an agent this computer lacks holds the run, which names it, and no other agent starts in its place.
+- **Runs with**, shown when this computer has several agents, picks the agent, the model, the effort and the permission mode of the steps that name no `agent:`, and of a `merge:` step that names none. Until you pick one, these steps run with the default agent. A `model:` those steps give is kept when it is one of the agent picked, or else gives way to the model picked here. A step the agent cannot play pauses the automation; an agent this computer lacks holds the run, which names it, and no other agent starts in its place.
 - When a script of the flow changed since you approved it, the run is held until you read the script and approve it.
 - When the previous run is still working, the new one is skipped. A run that waits for you does not hold back the next one.
 - **Run now** starts it at any time, even turned off.

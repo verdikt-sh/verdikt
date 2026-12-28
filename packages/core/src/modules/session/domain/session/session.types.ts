@@ -32,6 +32,8 @@ export const SESSION_EFFORTS = [
   "high",
   "xhigh",
   "max",
+  "ultra",
+  "persistent",
 ] as const;
 
 export type SessionEffort = (typeof SESSION_EFFORTS)[number];

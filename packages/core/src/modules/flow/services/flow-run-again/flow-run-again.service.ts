@@ -191,7 +191,7 @@ export class FlowRunAgainService {
       repoId: place.repoId,
       prompt: `/${run.ref.name} ${argument}`.trim(),
       choices: this.choicesOf(run),
-      stepsAgent: launch?.agent ?? null,
+      stepsAgent: this.agents.agentOf(launch?.agent ?? null),
       inputs:
         argument === "" && inputs.length > 0
           ? Object.fromEntries(
@@ -216,7 +216,9 @@ export class FlowRunAgainService {
     const skill =
       steps.find(
         (step): step is SnapshotSkillStep =>
-          step.kind === "skill" && this.agents.isTaskAgent(step.agent),
+          step.kind === "skill" &&
+          this.agents.agentOf(step.agent) ===
+            this.agents.agentOf(launch?.agent ?? null),
       ) ?? null;
     return {
       model: launch?.model ?? skill?.model ?? AGENT_DEFAULT_MODEL,

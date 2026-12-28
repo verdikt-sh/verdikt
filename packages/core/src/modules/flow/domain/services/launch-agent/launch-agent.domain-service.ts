@@ -6,6 +6,8 @@ import type {
   FlowProblem,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { RESOLVE_MODEL } from "@repo/core/modules/flow/domain/flow/merge.types";
+import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import { declaredOf } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
@@ -13,6 +15,7 @@ import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
+import type { PlayedWith } from "@repo/sdk/step-model";
 
 export interface LaunchAgent {
   agent: AgentName;
@@ -24,15 +27,6 @@ type PlayedFlow = Pick<Flow, "definition" | "ref">;
 export interface PlayedFlows {
   flow: PlayedFlow;
   called: readonly PlayedFlow[];
-}
-
-function givenTo(step: Step, { agent, model }: LaunchAgent): Step {
-  if (step.kind === "skill" || step.kind === "workflow") {
-    return step.agent === null ? { ...step, agent, model } : step;
-  }
-  return step.kind === "merge" && step.resolve.agent === null
-    ? { ...step, resolve: { ...step.resolve, agent, model } }
-    : step;
 }
 
 @Injectable()
@@ -53,9 +47,34 @@ export class LaunchAgentDomainService {
           ...flow,
           definition: {
             ...definition,
-            steps: definition.steps.map((step) => givenTo(step, launch)),
+            steps: definition.steps.map((step) =>
+              this.givenTo(step, { ...launch, flowModel: definition.model }),
+            ),
           },
         };
+  }
+
+  private givenTo(step: Step, played: PlayedWith): Step {
+    if (runsInSession(step)) {
+      return {
+        ...step,
+        agent: step.agent ?? played.agent,
+        model: this.agents.modelOf(step, played),
+      };
+    }
+    return step.kind === "merge"
+      ? {
+          ...step,
+          resolve: {
+            ...step.resolve,
+            agent: step.resolve.agent ?? played.agent,
+            model: this.agents.modelOf(step.resolve, {
+              ...played,
+              flowModel: RESOLVE_MODEL,
+            }),
+          },
+        }
+      : step;
   }
 
   public refusalOf(

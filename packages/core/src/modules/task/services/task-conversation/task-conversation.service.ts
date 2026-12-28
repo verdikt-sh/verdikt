@@ -5,7 +5,6 @@ import {
   FlowService,
   type FlowTarget,
 } from "@repo/core/modules/flow/flow.service";
-import { TASK_AGENT } from "@repo/core/modules/session/session.service";
 import type { ChangeFlowProps } from "@repo/core/modules/task/commands/change-flow/change-flow.command";
 import type { FlowConversationTaskResponseDto } from "@repo/core/modules/task/commands/change-flow/change-flow.response.dto";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
@@ -33,15 +32,19 @@ export class TaskConversationService {
     private readonly agents: AgentProviderService,
   ) {}
 
-  private canWrite({ session }: Pick<ChangeFlowProps, "session">): void {
-    this.agents.requireCommand(session.agent ?? TASK_AGENT);
+  private async canWrite({
+    session,
+  }: Pick<ChangeFlowProps, "session">): Promise<void> {
+    this.agents.requireCommand(
+      session.agent ?? (await this.agents.defaultAgent()),
+    );
   }
 
   public async changeFlow({
     flowId,
     ...props
   }: ChangeFlowProps): Promise<FlowConversationTaskResponseDto> {
-    this.canWrite(props);
+    await this.canWrite(props);
     return this.flowConversation(
       await this.flows.changeTargetOf(flowId),
       props,
@@ -55,7 +58,7 @@ export class TaskConversationService {
     from,
     ...props
   }: NewFlowProps): Promise<FlowConversationTaskResponseDto> {
-    this.canWrite(props);
+    await this.canWrite(props);
     return this.flowConversation(
       await this.flows.newTargetOf({ repoId, level, name, from }),
       props,
@@ -90,7 +93,7 @@ export class TaskConversationService {
     purpose,
     ...props
   }: WriteToolProps): Promise<CreateTaskResponseDto> {
-    this.canWrite(props);
+    await this.canWrite(props);
     const ref = { repoId, name };
     const target = await (purpose === "new"
       ? this.tools.newTargetOf(ref)

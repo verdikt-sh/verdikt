@@ -13,7 +13,8 @@ export interface AgentResponseDto {
   newLineKeys: string | null;
   skillSign: string | null;
   fastModeCost: string | null;
-  startsByDefault: boolean;
+  modelPrefixes: string[];
+  ownPreferences: boolean;
 }
 
 export interface ListAgentsResponseDto {

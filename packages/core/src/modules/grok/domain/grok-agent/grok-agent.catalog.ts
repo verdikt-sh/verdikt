@@ -33,6 +33,7 @@ export const GROK_AGENT = {
   fastModeCost: null,
   skillsFolder: null,
   projectSettings: [],
+  modelPrefixes: ["grok-", "composer-"],
   modelNameOf: grokModelNameOf,
   step: {
     runs: "unattended",

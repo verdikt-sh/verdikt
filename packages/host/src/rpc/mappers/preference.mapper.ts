@@ -27,6 +27,7 @@ export function toPreferences(
     permissionMode: preferences.permissionMode,
     fastMode: preferences.fastMode,
     agent: preferences.agent,
+    defaultAgent: preferences.defaultAgent,
     agentChoices: preferences.agentChoices,
     notifyReplyFinished: preferences.notifyReplyFinished,
     notifyNeedsYou: preferences.notifyNeedsYou,

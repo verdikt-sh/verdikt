@@ -64,6 +64,12 @@ suite(rule, {
         'import type { Agent } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";\nimport { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";',
     },
     {
+      title: "a module the registry reads beside the agents",
+      file: core("session/session.service.ts"),
+      source:
+        'import { PreferenceService } from "@repo/core/modules/preference/preference.service";',
+    },
+    {
       title: "the registry, which is no agent",
       file: `${repo}packages/host/src/host.module.ts`,
       source:

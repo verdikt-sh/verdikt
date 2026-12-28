@@ -4,21 +4,39 @@ import { describe, expect, it } from "vitest";
 const agents = new StepAgentDomainService();
 
 describe("StepAgentDomainService", () => {
-  it("reads a step that names no agent as the task's agent, Claude", () => {
+  it("reads a step kept without an agent as Claude's, the only agent there was", () => {
     expect(agents.agentOf(null)).toBe("claude");
     expect(agents.agentOf("codex")).toBe("codex");
   });
 
-  it("tells whether a step runs with the task's agent, one that names none included", () => {
-    expect(agents.isTaskAgent(null)).toBe(true);
-    expect(agents.isTaskAgent("claude")).toBe(true);
-    expect(agents.isTaskAgent("codex")).toBe(false);
+  it.each([
+    { agent: "claude", model: "opus", has: true },
+    { agent: "claude", model: "gpt-6-astra", has: false },
+    { agent: "codex", model: "gpt-6-astra", has: true },
+    { agent: "codex", model: "opus", has: false },
+    { agent: "grok", model: "claude-opus-5-6", has: false },
+    { agent: "grok", model: "a-model-nobody-knows", has: true },
+  ])("tells whether $agent can play the model $model", (tried) => {
+    expect(agents.hasModel(tried.agent, tried.model)).toBe(tried.has);
   });
 
-  it("gives the agent a step runs with only when it is not the task's", () => {
-    expect(agents.otherThanTask(null)).toBeNull();
-    expect(agents.otherThanTask("claude")).toBeNull();
-    expect(agents.otherThanTask("codex")).toBe("codex");
+  it("gives a step the model of the flow only when the agent that plays it has it", () => {
+    const unnamed = { agent: null, model: null };
+
+    expect(
+      agents.modelOf(unnamed, {
+        agent: "claude",
+        model: "sonnet",
+        flowModel: "opus",
+      }),
+    ).toBe("opus");
+    expect(
+      agents.modelOf(unnamed, {
+        agent: "codex",
+        model: "gpt-6-astra",
+        flowModel: "opus",
+      }),
+    ).toBe("gpt-6-astra");
   });
 
   it("gives every agent MCP servers and conversations, Claude alone workflows, and Grok no tokens to count", () => {

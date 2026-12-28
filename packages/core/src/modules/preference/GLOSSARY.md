@@ -53,15 +53,19 @@ The preference that picks the model a new task's agent runs with, kept as the id
 _Avoid_: engine, LLM
 
 **Chosen agent**:
-The preference that names the agent New task and New session propose, none standing for the first one that is installed.
-_Avoid_: default engine, current agent
+The preference that names the agent New task and New session propose, none standing for the **Default agent**.
+_Avoid_: current agent
+
+**Default agent**:
+The preference that names the agent that plays everything that names none, none standing for the first one that is installed (ADR-0333).
+_Avoid_: default engine, main agent
 
 **Agent choices**:
 The preference that holds the model, the effort, the permission mode and the fast mode kept for each agent other than Claude Code, whose own stay in the preferences of these names.
 _Avoid_: agent profile, agent settings
 
 **Effort**:
-The preference that picks how long the agent of a new session reasons unless its start picks another level: Low, Medium, High, Extra high or Max.
+The preference that picks how long the agent of a new session reasons unless its start picks another level: Low, Medium, High, Extra high or Max, and Ultra or Persistent for the models that have them.
 _Avoid_: thinking level, reasoning budget
 
 **Permission mode**:

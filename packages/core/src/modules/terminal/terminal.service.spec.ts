@@ -4,6 +4,7 @@ import { MessageChannel } from "node:worker_threads";
 import { postMessagePortMessage } from "@orpc/client/message-port";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
@@ -70,6 +71,7 @@ describe("TerminalService", () => {
       sessions: scripts.module.get(SessionService),
       tasks: scripts.module.get(TaskService),
       flows: scripts.module.get(FlowService, { strict: false }),
+      preferences: scripts.module.get(PreferenceService),
       graceMs: GRACE_MS,
     });
   });

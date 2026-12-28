@@ -18,7 +18,7 @@
 
 ## What is Verdikt
 
-Verdikt is a desktop app that runs coding agents, starting with Claude Code, on your own Mac or Linux machine. Each task gets its own git worktree, its terminals and its documents: you write the prompt, the agent works, and you read and comment on what it produced before anything ships. A team shares its tasks, documents and comments through a server it hosts itself.
+Verdikt is a desktop app that runs coding agents, such as Claude Code, Codex and Grok, on your own Mac or Linux machine. Each task gets its own git worktree, its terminals and its documents: you write the prompt, the agent works, and you read and comment on what it produced before anything ships. A team shares its tasks, documents and comments through a server it hosts itself.
 
 Verdikt is young and moves fast. It runs on macOS, and on Linux distributions built on Debian, such as Ubuntu.
 
@@ -68,7 +68,7 @@ To build it from source, see [Development](#development).
 3. Turn the task on: the agent starts in the task's worktree with your prompt.
 4. Read what it wrote, comment, and iterate until you are happy with it.
 
-Verdikt starts the `claude` command installed on your machine; install and sign in to [Claude Code](https://docs.anthropic.com/en/docs/claude-code/overview) first.
+Verdikt starts the coding agents installed on your machine, any one of them or several; install and sign in to [Claude Code](https://docs.anthropic.com/en/docs/claude-code/overview), [Codex](https://developers.openai.com/codex/cli) or Grok first.
 
 ## Self-hosting
 

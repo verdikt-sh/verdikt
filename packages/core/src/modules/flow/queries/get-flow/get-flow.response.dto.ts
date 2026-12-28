@@ -85,6 +85,6 @@ export interface FlowDetailResponseDto extends FlowSummaryResponseDto {
   path: string;
   defaults: FlowDefaults & { trustTools: boolean };
   steps: FlowStepResponseDto[];
-  agents: AgentName[];
+  agents: (AgentName | null)[];
   problemDetail: FlowProblemDetailResponseDto | null;
 }

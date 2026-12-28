@@ -11,7 +11,7 @@ A flow, the inputs or the launch text it is given and a **Schedule**, which one 
 _Avoid_: routine, scheduled task, recurring task, cron job
 
 **Automation agent**:
-The [Agent](../agent-provider/GLOSSARY.md) an automation keeps, with its model, effort, permission mode and fast mode, for the steps of its flow that name none; an automation that keeps none leaves them to Claude (ADR-0331).
+The [Agent](../agent-provider/GLOSSARY.md) an automation keeps, with its model, effort, permission mode and fast mode, for the steps of its flow that name none; an automation that keeps none leaves them to the default agent (ADR-0331, ADR-0333).
 _Avoid_: default agent, runner, executor
 
 **Schedule**:

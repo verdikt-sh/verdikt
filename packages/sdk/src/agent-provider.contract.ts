@@ -40,7 +40,8 @@ export const agentSchema = z.strictObject({
   newLineKeys: z.string().nullable(),
   skillSign: z.string().nullable(),
   fastModeCost: z.string().nullable(),
-  startsByDefault: z.boolean(),
+  modelPrefixes: z.array(z.string()),
+  ownPreferences: z.boolean(),
 });
 
 export const agentListSchema = z.strictObject({

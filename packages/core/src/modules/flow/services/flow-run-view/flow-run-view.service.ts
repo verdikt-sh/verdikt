@@ -45,7 +45,7 @@ import type {
 import { FlowToolAskViewService } from "@repo/core/modules/flow/services/flow-tool-ask/flow-tool-ask-view.service";
 import { FlowToolStepService } from "@repo/core/modules/flow/services/flow-tool-step/flow-tool-step.service";
 import { SubFlowViewService } from "@repo/core/modules/flow/services/sub-flow-view/sub-flow-view.service";
-import { TASK_AGENT } from "@repo/core/modules/session/session.service";
+import { AGENT_BEFORE_NAMES } from "@repo/core/modules/session/session.service";
 
 @Injectable()
 export class FlowRunViewService {
@@ -95,7 +95,7 @@ export class FlowRunViewService {
             ];
       }),
       outputs: this.lastOutputsOf(run),
-      agent: TASK_AGENT,
+      agent: run.snapshot.launch?.agent ?? AGENT_BEFORE_NAMES,
     };
   }
 

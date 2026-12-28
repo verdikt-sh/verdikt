@@ -4,5 +4,4 @@ export {
   AGENT_NAMES,
   type AgentName,
   isAgentName,
-  TASK_AGENT,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";

@@ -9,22 +9,31 @@ import type {
   SnapshotSkillStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
+  AGENT_BEFORE_NAMES,
   type AgentName,
-  TASK_AGENT,
 } from "@repo/core/modules/session/domain/session/agent.catalog";
+import {
+  isModelOfAnother,
+  type PlayedWith,
+  stepModelOf,
+  type WrittenChoice,
+} from "@repo/sdk/step-model";
 
 @Injectable()
 export class StepAgentDomainService {
   public agentOf(agent: AgentName | null): AgentName {
-    return agent ?? TASK_AGENT;
+    return agent ?? AGENT_BEFORE_NAMES;
   }
 
-  public isTaskAgent(agent: AgentName | null): boolean {
-    return this.agentOf(agent) === TASK_AGENT;
+  public modelOf(step: WrittenChoice, played: PlayedWith): string {
+    return stepModelOf(step, { played, agents: AGENT_DESCRIPTIONS }).model;
   }
 
-  public otherThanTask(agent: AgentName | null): AgentName | null {
-    return this.isTaskAgent(agent) ? null : this.agentOf(agent);
+  public hasModel(agent: AgentName | null, model: string): boolean {
+    return !isModelOfAnother(model, {
+      agent: this.agentOf(agent),
+      agents: AGENT_DESCRIPTIONS,
+    });
   }
 
   public isKnown(agent: AgentName): boolean {

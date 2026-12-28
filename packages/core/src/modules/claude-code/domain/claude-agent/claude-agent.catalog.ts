@@ -37,6 +37,7 @@ export const CLAUDE_AGENT = {
   fastModeCost: "billed in usage credits",
   skillsFolder: ".claude/skills",
   projectSettings: [".claude/settings.json", ".claude/settings.local.json"],
+  modelPrefixes: ["claude-", "fable", "haiku", "mythos", "opus", "sonnet"],
   modelNameOf: claudeModelNameOf,
   step: {
     runs: "session",

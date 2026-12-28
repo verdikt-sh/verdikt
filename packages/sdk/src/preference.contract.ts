@@ -23,7 +23,15 @@ export const modelSchema = z
   .max(200)
   .regex(/^[A-Za-z0-9][\w.:@/[\]-]*$/u);
 
-export const effortSchema = z.enum(["low", "medium", "high", "xhigh", "max"]);
+export const effortSchema = z.enum([
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+  "ultra",
+  "persistent",
+]);
 
 export const permissionModeSchema = z.enum([
   "own",
@@ -70,6 +78,7 @@ export const preferencesSchema = z.strictObject({
   permissionMode: permissionModeSchema,
   fastMode: z.boolean(),
   agent: agentIdSchema.nullable(),
+  defaultAgent: agentIdSchema.nullable(),
   agentChoices: agentChoicesSchema,
   notifyReplyFinished: z.boolean(),
   notifyNeedsYou: z.boolean(),
@@ -95,6 +104,10 @@ export const setPreferenceInputSchema = z.discriminatedUnion("name", [
   z.object({ name: z.literal("permissionMode"), value: permissionModeSchema }),
   z.object({ name: z.literal("fastMode"), value: z.boolean() }),
   z.object({ name: z.literal("agent"), value: agentIdSchema.nullable() }),
+  z.object({
+    name: z.literal("defaultAgent"),
+    value: agentIdSchema.nullable(),
+  }),
   z.object({ name: z.literal("agentChoices"), value: agentChoicesSchema }),
   z.object({ name: z.literal("notifyReplyFinished"), value: z.boolean() }),
   z.object({ name: z.literal("notifyNeedsYou"), value: z.boolean() }),

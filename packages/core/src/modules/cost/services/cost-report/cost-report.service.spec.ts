@@ -194,6 +194,14 @@ describe("the cost report", () => {
     expect(labelled).toEqual(whole.total);
   });
 
+  it("offers each agent as a filter, and keeps the total of the one chosen", async () => {
+    await saveWork();
+
+    await expect(offered(MINE)).resolves.toContain("agent");
+    await expect(kept("agent", "codex")).resolves.toBe(4);
+    await expect(kept("agent", "claude")).resolves.toBe(11);
+  });
+
   it("keeps the total of a label, and what is without it", async () => {
     await saveWork();
     await labelTask(bed, { taskId: ONE, texts: ["client=Acme", "internal"] });

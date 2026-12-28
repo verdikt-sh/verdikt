@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import type { AgentEffort } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import type {
   ClaudeEffort,
   ClaudeModel,
@@ -146,7 +147,7 @@ export class ModelListService {
   }
 
   public effortUsed(
-    wanted: ClaudeEffort,
+    wanted: AgentEffort,
     levels: readonly ClaudeEffort[],
   ): ClaudeEffort | null {
     return effortAmong(wanted, levels);
