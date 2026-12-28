@@ -10,9 +10,10 @@ import { stepSettingsOf } from "~/lib/step-settings";
 
 export function useStepSettings(
   step: Pick<FlowStep, "agent" | "model" | "effort">,
-  defaults: FlowDefaults,
+  { defaults, playedBy }: { defaults: FlowDefaults; playedBy: string | null },
 ): string {
-  const byDefault = useDefaultAgent();
+  const defaultAgent = useDefaultAgent();
+  const byDefault = playedBy ?? defaultAgent;
   const agents = useAgentList();
   const agentNameOf = useAgentNames();
   const models = useAgentModels(step.agent ?? byDefault).data?.models;

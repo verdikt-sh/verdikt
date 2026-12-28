@@ -114,6 +114,7 @@ export class FlowDetailViewService {
       ),
       steps,
       agents: this.overrides.agentsDeclaredBy(flow, offered),
+      modelsAsked: this.overrides.modelsAskedBy(flow, offered),
       problemDetail: this.entries.problemDetailOf(flow),
     };
   }

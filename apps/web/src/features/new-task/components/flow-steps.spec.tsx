@@ -56,6 +56,7 @@ async function show(view: FlowView): Promise<void> {
           { ...STEP, id: "tidy", skill: "tidy", agent: "claude" },
           { ...STEP, id: "review", skill: "review", agent: "codex" },
         ],
+        modelsAsked: [],
         defaults: {
           model: null,
           effort: null,

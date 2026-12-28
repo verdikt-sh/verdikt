@@ -456,6 +456,7 @@ const CHECKED_DETAIL: FlowDetail = {
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   label: "platform",
   path: ".verdikt/flows/checked.yaml",
+  modelsAsked: [],
   defaults: { model: null, effort: null, permissions: null, trustTools: false },
   agents: ["claude"],
   problemDetail: null,

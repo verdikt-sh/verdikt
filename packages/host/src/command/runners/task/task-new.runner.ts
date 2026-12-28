@@ -71,6 +71,7 @@ export class TaskNewRunner implements CommandRunner<"task new"> {
       inputs: Object.keys(inputs).length === 0 ? null : inputs,
       from: options.local ? ("local" as const) : ("base" as const),
       startRef: startRefOf(repo, startRef),
+      stepsAgent: choices.agent ?? null,
     };
     const {
       grants,

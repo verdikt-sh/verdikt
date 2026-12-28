@@ -1,9 +1,9 @@
-import type { AgentModel, FlowDefaults, FlowStep } from "@repo/sdk";
+import type { AgentModel, FlowDefaults } from "@repo/sdk";
 import { expect, it } from "vitest";
 
 import { AGENTS } from "~/__tests__/agents";
 import { capitalized } from "~/lib/capitalized";
-import { modelsLeftOut, stepSettingsOf } from "~/lib/step-settings";
+import { stepSettingsOf } from "~/lib/step-settings";
 
 const OPUS: AgentModel = {
   value: "opus",
@@ -23,26 +23,6 @@ const GPT: AgentModel = {
   value: "gpt-5.5",
   displayName: "GPT-5.5",
   version: null,
-};
-
-const FLOW_STEP: FlowStep = {
-  id: "plan",
-  kind: "skill",
-  next: [],
-  skill: "plan",
-  args: null,
-  description: null,
-  transition: "waits",
-  model: null,
-  effort: null,
-  problem: null,
-  place: null,
-  takesLaunchText: false,
-  agent: null,
-  with: null,
-  arguments: null,
-  tools: [],
-  confirm: false,
 };
 
 const DEFAULTS: FlowDefaults = {
@@ -120,29 +100,39 @@ it("gives a step that names its agent the model of the flow when it is one of th
   ).toBe("Claude · Opus");
 });
 
-it("names once each model the playing agent does not have", () => {
-  const flow = {
-    steps: [
-      { ...FLOW_STEP, model: null },
-      { ...FLOW_STEP, model: "sonnet" },
-      { ...FLOW_STEP, model: "gpt-5.5" },
-      { ...FLOW_STEP, model: null },
-      { ...FLOW_STEP, kind: "script" as const, model: null },
-      { ...FLOW_STEP, agent: "claude", model: "haiku" },
-    ],
-    defaults: DEFAULTS,
+it("leaves out the effort of an agent's own model that takes none", () => {
+  const own = { ...GPT, value: "default", effortLevels: [] };
+  const played = {
+    defaults: { ...DEFAULTS, effort: "high" as const },
+    byDefault: "codex",
+    agents: AGENTS,
+    models: [own],
+    agentNameOf: capitalized,
   };
 
   expect(
-    modelsLeftOut(flow, {
-      played: { agent: "codex", model: "gpt-5.5" },
-      agents: AGENTS,
+    stepSettingsOf({
+      ...played,
+      step: { agent: null, model: null, effort: null },
     }),
-  ).toEqual(["opus", "sonnet"]);
+  ).toBe("Default");
   expect(
-    modelsLeftOut(flow, {
-      played: { agent: "claude", model: "opus" },
-      agents: AGENTS,
+    stepSettingsOf({
+      ...played,
+      step: { agent: "codex", model: null, effort: "low" },
     }),
-  ).toEqual(["gpt-5.5"]);
+  ).toBe("Codex · Default");
+});
+
+it("shows the effort the model runs at when it lacks the one asked", () => {
+  expect(
+    stepSettingsOf({
+      step: { agent: "codex", model: "gpt-5.5", effort: "ultra" },
+      defaults: DEFAULTS,
+      byDefault: "claude",
+      agents: AGENTS,
+      models: [GPT],
+      agentNameOf: capitalized,
+    }),
+  ).toBe("Codex · GPT-5.5 · High");
 });

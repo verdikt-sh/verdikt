@@ -1,5 +1,5 @@
 import type { FlowDetail } from "@repo/sdk";
-import { AGENT_OWN_MODEL } from "@repo/sdk/step-model";
+import { AGENT_OWN_MODEL, isModelOfAnother } from "@repo/sdk/step-model";
 
 import {
   useAgentList,
@@ -10,10 +10,9 @@ import { useDefaultChoice } from "~/hooks/use-default-choice";
 import { modelOf } from "~/lib/choices";
 import { cn } from "~/lib/cn";
 import { messageOf } from "~/lib/messages";
-import { modelsLeftOut } from "~/lib/step-settings";
 
 type FlowModelNoteProps = {
-  flow: Pick<FlowDetail, "steps" | "defaults">;
+  flow: Pick<FlowDetail, "modelsAsked">;
   played: { agent: string; model: string } | null;
   className?: string;
 };
@@ -27,7 +26,9 @@ export function FlowModelNote({ flow, played, className }: FlowModelNoteProps) {
     model: byDefault.kept?.model ?? AGENT_OWN_MODEL,
   };
   const models = useAgentModels(agent).data?.models;
-  const leftOut = modelsLeftOut(flow, { played: { agent, model }, agents });
+  const leftOut = flow.modelsAsked.filter((asked) =>
+    isModelOfAnother(asked, { agent, agents }),
+  );
   if (leftOut.length === 0) {
     return null;
   }

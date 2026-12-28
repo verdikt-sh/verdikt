@@ -10,7 +10,11 @@ import type {
 import { mistyped } from "@repo/host/command/command-refusal";
 import { quoted, shellWord } from "@repo/host/command/command-text";
 import { unknownModel } from "@repo/host/command/session-models";
-import { type Preferences, setPreferenceInputSchema } from "@repo/sdk";
+import {
+  type Agent,
+  type Preferences,
+  setPreferenceInputSchema,
+} from "@repo/sdk";
 import {
   type ChoiceChange,
   choiceSettingOf,
@@ -102,6 +106,12 @@ function changeSaid(
   return `From ${asWritten(before)} to ${said}${scope}.`;
 }
 
+function agentOptionOf(agent: Agent | null, named: string | null): string {
+  return agent === null || (named === null && agent.ownPreferences)
+    ? ""
+    : ` --agent ${agent.id}`;
+}
+
 export class PreferenceSetRunner implements CommandRunner<"preference set"> {
   public async plan({
     words: { name: word, value },
@@ -122,7 +132,6 @@ export class PreferenceSetRunner implements CommandRunner<"preference set"> {
         "verdikt help preference set",
       );
     }
-    const agent = await agentNamed(at.host, named);
     const choice = choiceNamed(name);
     if (named !== null && choice === null) {
       throw mistyped(
@@ -130,31 +139,23 @@ export class PreferenceSetRunner implements CommandRunner<"preference set"> {
         "verdikt help preference set",
       );
     }
+    const agent = choice === null ? null : await agentNamed(at.host, named);
     const before =
-      choice === null
+      choice === null || agent === null
         ? preferences[name]
         : keptChoiceOf(preferences, agent)[choice];
     const wanted = await this.read(at, { name, value, before });
-    if (name === "model") {
-      const models = await at.host.agentProvider.models({
-        agent: agent.id,
-        fresh: false,
-      });
-      const warning = unknownModel(value, {
-        ...models,
-        list: modelsCommandOf(agent),
-      });
-      if (warning !== null) {
-        at.say(warning);
-      }
+    if (name === "model" && agent !== null) {
+      await this.warnOfUnknownModel(at, { agent, model: value });
     }
     const said = typeof wanted === "boolean" ? asWritten(wanted) : value;
     const asked = { name, value: wanted };
-    const change = agent.ownPreferences ? null : choiceChangeOf(asked);
+    const change =
+      agent === null || agent.ownPreferences ? null : choiceChangeOf(asked);
     const call: PlannedCall = {
       path: "preference.set",
       input:
-        change === null
+        agent === null || change === null
           ? asked
           : choiceSettingOf(preferences, { agent, change }),
       about: {
@@ -164,10 +165,7 @@ export class PreferenceSetRunner implements CommandRunner<"preference set"> {
       },
     };
     const undo = this.undoOf(name, before);
-    const forAgent =
-      named === null && (choice === null || agent.ownPreferences)
-        ? ""
-        : ` --agent ${agent.id}`;
+    const forAgent = agentOptionOf(agent, named);
     return {
       kind: "do",
       calls: [call],
@@ -177,6 +175,23 @@ export class PreferenceSetRunner implements CommandRunner<"preference set"> {
           text: `Set ${quoted(name)} to ${quoted(said)}.${undo === null ? "" : ` Undo: verdikt preference set ${name} ${shellWord(undo)}${forAgent}`}`,
         }),
     };
+  }
+
+  private async warnOfUnknownModel(
+    at: RunnerPlace,
+    { agent, model }: { agent: Agent; model: string },
+  ): Promise<void> {
+    const models = await at.host.agentProvider.models({
+      agent: agent.id,
+      fresh: false,
+    });
+    const warning = unknownModel(model, {
+      ...models,
+      list: modelsCommandOf(agent),
+    });
+    if (warning !== null) {
+      at.say(warning);
+    }
   }
 
   private undoOf(name: Setting, before: unknown): string | null {

@@ -33,7 +33,7 @@ export function StepCard({
   step,
   defaults,
 }: StepCardProps) {
-  const settings = useStepSettings(step, defaults);
+  const settings = useStepSettings(step, { defaults, playedBy: null });
   return (
     <Card size="snippet">
       <div className="grid h-10 grid-cols-[1.25rem_minmax(0,12rem)_minmax(0,1fr)_auto] items-center gap-2 pr-1 pl-3 text-item">

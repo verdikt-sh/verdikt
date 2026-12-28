@@ -989,6 +989,7 @@ const CHECKED_DETAIL: FlowDetail = {
   localChanges: null,
   label: "widget",
   path: ".verdikt/flows/checked.yaml",
+  modelsAsked: [],
   defaults: {
     model: null,
     effort: null,

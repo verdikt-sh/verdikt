@@ -143,6 +143,7 @@ function detail(name: string): FlowDetail {
     source: null,
     label: "platform",
     path: `.verdikt/flows/${name}.yaml`,
+    modelsAsked: [],
     defaults: {
       model: null,
       effort: null,

@@ -4,6 +4,7 @@ import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { UNREAD_AGENT } from "~/lib/agents";
 import { orpc } from "~/lib/host";
 import { preferencesQuery } from "~/lib/host-queries";
+import { reportWriterQuery } from "~/lib/report-writer-query";
 
 export function agentsQuery() {
   return orpc.agentProvider.list.queryOptions({ staleTime: Infinity });
@@ -41,19 +42,48 @@ export function agentModelsQuery(agent: string) {
   });
 }
 
-export async function lookForMissingAgents(
+export async function readAgentAgain(
   queryClient: QueryClient,
+  agent: string,
+): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: agentModelsQuery(agent).queryKey,
+    }),
+    queryClient.invalidateQueries(reportWriterQuery()),
+  ]);
+}
+
+function isFound(queryClient: QueryClient, agent: string): boolean {
+  const looked = queryClient.getQueryState(agentQuery(agent).queryKey);
+  return (
+    looked?.status === "success" && (looked.data?.installation ?? null) !== null
+  );
+}
+
+async function lookFor(
+  queryClient: QueryClient,
+  { onlyMissing }: { onlyMissing: boolean },
 ): Promise<void> {
   const agents = queryClient.getQueryData(agentsQuery().queryKey)?.agents ?? [];
-  const notFound = agents
-    .map(({ id }) => agentQuery(id).queryKey)
-    .filter((queryKey) => {
-      const looked = queryClient.getQueryState(queryKey);
-      return looked?.status === "error" || looked?.data?.installation === null;
-    });
   await Promise.all(
-    notFound.map((queryKey) => queryClient.refetchQueries({ queryKey })),
+    agents.map(async ({ id }) => {
+      const { queryKey } = agentQuery(id);
+      const wasFound = isFound(queryClient, id);
+      const looked = queryClient.getQueryState(queryKey)?.status ?? "pending";
+      if (looked === "pending" || (wasFound && onlyMissing)) {
+        return;
+      }
+      await queryClient.refetchQueries({ queryKey });
+      if (!wasFound && isFound(queryClient, id)) {
+        await readAgentAgain(queryClient, id);
+      }
+    }),
   );
+}
+
+export function lookForMissingAgents(queryClient: QueryClient): Promise<void> {
+  return lookFor(queryClient, { onlyMissing: true });
 }
 
 export async function readSignInsAgain(
@@ -73,9 +103,7 @@ export async function readSignInsAgain(
 }
 
 export function lookForAgents(queryClient: QueryClient): Promise<void> {
-  return queryClient.refetchQueries({
-    queryKey: orpc.agentProvider.find.key(),
-  });
+  return lookFor(queryClient, { onlyMissing: false });
 }
 
 export async function loadDefaultAgent(

@@ -1,4 +1,4 @@
-import type { FlowDetail, FlowStep, Preferences } from "@repo/sdk";
+import type { FlowDetail, Preferences } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -27,35 +27,7 @@ vi.mock("~/lib/host", async () => {
   });
 });
 
-const STEP: FlowStep = {
-  id: "plan",
-  kind: "skill",
-  next: [],
-  skill: "plan",
-  args: null,
-  description: null,
-  transition: "waits",
-  model: null,
-  effort: null,
-  problem: null,
-  place: null,
-  takesLaunchText: false,
-  agent: null,
-  with: null,
-  arguments: null,
-  tools: [],
-  confirm: false,
-};
-
-const FLOW: Pick<FlowDetail, "steps" | "defaults"> = {
-  steps: [STEP],
-  defaults: {
-    model: "opus",
-    effort: null,
-    permissions: null,
-    trustTools: false,
-  },
-};
+const FLOW: Pick<FlowDetail, "modelsAsked"> = { modelsAsked: ["opus"] };
 
 beforeEach(() => {
   host.found = ["codex"];
@@ -89,12 +61,10 @@ it("says nothing when the agent that plays has the model", async () => {
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
 });
 
-it("says nothing of a step that names its agent and its model", async () => {
-  show({
-    steps: [{ ...STEP, agent: "claude", model: "opus" }],
-    defaults: { ...FLOW.defaults, model: null },
-  });
+it("names every model left out, and only those", async () => {
+  show({ modelsAsked: ["opus", "gpt-5.5", "sonnet"] });
 
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  expect(
+    await screen.findByText(/asks for opus and sonnet, which Codex/u),
+  ).toBeVisible();
 });

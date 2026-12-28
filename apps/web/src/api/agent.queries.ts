@@ -14,6 +14,7 @@ import {
   agentQuery,
   agentSignInQuery,
   agentsQuery,
+  readAgentAgain,
 } from "~/lib/agent-queries";
 import {
   agentCan,
@@ -25,7 +26,6 @@ import {
   UNREAD_AGENT,
 } from "~/lib/agents";
 import { MESSAGES, messageOf } from "~/lib/messages";
-import { reportWriterQuery } from "~/lib/report-writer-query";
 
 export type InstalledAgents = {
   found: readonly Agent[];
@@ -162,7 +162,7 @@ export function useAgentLookups({
               setRelaunched((ids) => [...ids, agent.id]);
               void query.refetch().finally(() => {
                 setRelaunched((ids) => ids.filter((id) => id !== agent.id));
-                void queryClient.invalidateQueries(reportWriterQuery());
+                void readAgentAgain(queryClient, agent.id);
               });
             },
           },

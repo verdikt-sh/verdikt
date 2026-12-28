@@ -38,13 +38,8 @@ export function MissingAgents({
           key={id}
           title={label}
           icon={<AgentIcon path={icon} className="size-4" />}
+          detail={<code className="font-mono">{installCommand}</code>}
         >
-          <code
-            title={installCommand}
-            className="min-w-0 truncate font-mono text-note-muted"
-          >
-            {installCommand}
-          </code>
           <CopyInstallCommand
             agent={label}
             command={installCommand}

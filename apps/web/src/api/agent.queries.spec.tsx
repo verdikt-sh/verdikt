@@ -404,6 +404,37 @@ it("finds an agent installed since, and looks only for those not found", async (
   });
 });
 
+it("reads the models of an agent again once it is installed", async () => {
+  host.find.mockResolvedValue({ installation: null });
+  host.findCodex.mockResolvedValue(FOUND);
+  host.models.mockResolvedValue({
+    models: [],
+    complete: false,
+    hooksOff: false,
+  });
+  const queryClient = newClient();
+  const { result } = renderHook(
+    () => ({ claude: useClaudeLookup(), models: useAgentModels("claude") }),
+    { wrapper: wrapperOf(queryClient) },
+  );
+  await waitFor(() => {
+    expect(result.current.claude.lookup.status).toBe("missing");
+    expect(result.current.models.data?.models).toEqual([]);
+  });
+  host.find.mockResolvedValue(FOUND);
+  host.models.mockResolvedValue({
+    models: aliasesNamed("opus"),
+    complete: true,
+    hooksOff: false,
+  });
+
+  await act(() => lookForMissingAgents(queryClient));
+
+  await waitFor(() => {
+    expect(result.current.models.data?.models).toHaveLength(1);
+  });
+});
+
 function aliasesNamed(...values: string[]) {
   return values.map((value) => ({
     value,

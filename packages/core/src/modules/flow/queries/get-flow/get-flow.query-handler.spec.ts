@@ -56,6 +56,42 @@ describe("GetFlowQuery", () => {
     },
   );
 
+  it.each([
+    [
+      "  - skill: research\n  - skill: plan\n    model: sonnet\n",
+      ["opus", "sonnet"],
+    ],
+    ["  - skill: research\n    agent: claude\n    model: haiku\n", []],
+    ["  - run: ./scripts/a.sh\n", []],
+    [
+      "  - skill: research\n    agent: codex\n  - merge: all\n    resolve: { model: haiku }\n",
+      ["haiku"],
+    ],
+    [
+      '  - skill: research\n    foreach: \'[{ "label": "a", "model": "sonnet" }, { "label": "b", "agent": "claude", "model": "haiku" }]\'\n',
+      ["sonnet"],
+    ],
+    ["  - flow: ship\n", ["gpt-5.5"]],
+  ])(
+    "tells the models asked beside no agent, in %j",
+    async (steps, modelsAsked) => {
+      bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+        {
+          name: "played",
+          text: `version: 2\nmodel: opus\nsteps:\n${steps}`,
+        },
+        {
+          name: "ship",
+          text: "version: 2\nmodel: gpt-5.5\nsteps:\n  - skill: research\n",
+        },
+      ]);
+
+      const flow = await detailOf(`project:${FLOW_BED_ROOT}:played`);
+
+      expect(flow?.modelsAsked).toEqual(modelsAsked);
+    },
+  );
+
   it("shows the problem of a flow whose file is not valid, with its line and the lines around it, in place of its steps", async () => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "typo", text: "effort: high\nstpes:\n  - skill: research\n" },

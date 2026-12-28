@@ -73,9 +73,11 @@ function AgentDefaults({
       : (permissionChoicesOf(agent).find(({ value }) => value === mode)
           ?.label ?? mode);
   return (
-    <li className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-item">
-      <AgentIcon path={agent?.icon ?? null} className="size-3.5 shrink-0" />
-      <span>{agentLabelOf(agents, id)}</span>
+    <li className="col-span-3 grid grid-cols-subgrid items-center text-item">
+      <span className="flex items-center gap-1.5">
+        <AgentIcon path={agent?.icon ?? null} className="size-3.5 shrink-0" />
+        {agentLabelOf(agents, id)}
+      </span>
       <span className="text-muted-foreground">
         {joined([
           model === AGENT_OWN_MODEL
@@ -114,7 +116,7 @@ export function FlowDefaults({ flow }: { flow: ShownFlow }) {
       {kept !== undefined && (
         <ul
           aria-label="Default for every step"
-          className="flex flex-col gap-1.5 empty:hidden"
+          className="grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 empty:hidden"
         >
           {agents.map((id) => (
             <AgentDefaults

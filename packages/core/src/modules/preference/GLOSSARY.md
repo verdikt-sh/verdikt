@@ -57,7 +57,7 @@ The preference that names the agent New task and New session propose, none stand
 _Avoid_: current agent
 
 **Default agent**:
-The preference that names the agent that plays everything that names none, none standing for the first one that is installed (ADR-0333).
+The preference that names the agent chosen as the [Default agent](../agent-provider/GLOSSARY.md), used while it is installed; none leaves the choice to the order of the catalogue (ADR-0333).
 _Avoid_: default engine, main agent
 
 **Agent choices**:

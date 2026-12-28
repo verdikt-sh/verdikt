@@ -37,12 +37,19 @@ const DOES = {
 } as const satisfies Record<FlowStep["kind"], string>;
 
 type FlowStepsProps = {
-  flow: Pick<FlowDetail, "id" | "steps" | "defaults">;
+  flow: Pick<FlowDetail, "id" | "steps" | "defaults" | "modelsAsked">;
   view: FlowView;
   besideList?: boolean;
 };
 
-type StepProps = { step: FlowStep; defaults: FlowDetail["defaults"] };
+type StepProps = {
+  step: FlowStep;
+  defaults: FlowDetail["defaults"];
+  playedBy: string | null;
+};
+
+type ShownStepsProps = Pick<FlowStepsProps, "flow"> &
+  Pick<StepProps, "playedBy">;
 
 function summaryOf(step: FlowStep): string | null {
   const text = step.kind === "skill" ? step.args : stepSubjectOf(step);
@@ -75,8 +82,13 @@ function givenOf({ with: values, arguments: list }: FlowStep): string | null {
   return lines.length === 0 ? null : withShownReferences(lines.join("\n"));
 }
 
-function StepDetail({ step, defaults, id }: StepProps & { id: string }) {
-  const settings = useStepSettings(step, defaults);
+function StepDetail({
+  step,
+  defaults,
+  playedBy,
+  id,
+}: StepProps & { id: string }) {
+  const settings = useStepSettings(step, { defaults, playedBy });
   const session = runsInSession(step);
   const does = doesOf(step);
   const routes = routesOf(step);
@@ -119,6 +131,7 @@ function StepDetail({ step, defaults, id }: StepProps & { id: string }) {
 function StepRow({
   step,
   defaults,
+  playedBy,
   index,
   summary,
   open,
@@ -163,14 +176,19 @@ function StepRow({
       </Button>
       {open && (
         <div className="pt-1 pr-3 pb-3 pl-9.5">
-          <StepDetail id={id} step={step} defaults={defaults} />
+          <StepDetail
+            id={id}
+            step={step}
+            defaults={defaults}
+            playedBy={playedBy}
+          />
         </div>
       )}
     </li>
   );
 }
 
-function StepsList({ flow }: Pick<FlowStepsProps, "flow">) {
+function StepsList({ flow, playedBy }: ShownStepsProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   return (
     <ol aria-label="Steps" className="flex flex-col p-2">
@@ -180,6 +198,7 @@ function StepsList({ flow }: Pick<FlowStepsProps, "flow">) {
           step={step}
           index={index}
           defaults={flow.defaults}
+          playedBy={playedBy}
           summary={summaryOf(step)}
           open={openId === step.id}
           onToggle={() => {
@@ -223,8 +242,9 @@ function StepBox({
 
 function StepsGraph({
   flow: { steps, defaults },
+  playedBy,
   besideList,
-}: Pick<FlowStepsProps, "flow"> & { besideList: boolean }) {
+}: ShownStepsProps & { besideList: boolean }) {
   const id = useId();
   const area = useRef<HTMLDivElement>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -293,6 +313,7 @@ function StepsGraph({
             id={id}
             step={picked}
             defaults={defaults}
+            playedBy={playedBy}
           />
         </section>
       )}
@@ -302,21 +323,22 @@ function StepsGraph({
 
 export function FlowSteps({ flow, view, besideList = false }: FlowStepsProps) {
   const like = useStartLike(flow.id);
+  const playedBy = like?.stepsAgent ?? null;
   return (
     <>
       <FlowModelNote
         flow={flow}
         played={
-          like !== null && like.stepsAgent !== null
-            ? { agent: like.stepsAgent, model: like.choice.model }
+          like !== null && playedBy !== null
+            ? { agent: playedBy, model: like.choice.model }
             : null
         }
         className="px-4 pt-3"
       />
       {view === "graph" ? (
-        <StepsGraph flow={flow} besideList={besideList} />
+        <StepsGraph flow={flow} playedBy={playedBy} besideList={besideList} />
       ) : (
-        <StepsList flow={flow} />
+        <StepsList flow={flow} playedBy={playedBy} />
       )}
     </>
   );
