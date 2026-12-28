@@ -15625,6 +15625,18 @@
                               "minLength": 1,
                               "maxLength": 64
                             },
+                            "digest": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 200
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null
+                            },
                             "state": {
                               "enum": ["updating", "failed", "done"],
                               "type": "string"
@@ -16106,6 +16118,26 @@
                         "message": {
                           "type": "string",
                           "default": "The server only updates to a stable release above the one it runs."
+                        },
+                        "data": {}
+                      },
+                      "required": ["defined", "code", "status", "message"]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "SERVER_UPDATE.RELEASE_UNREAD"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "The server could not check on GitHub that this release is still published."
                         },
                         "data": {}
                       },

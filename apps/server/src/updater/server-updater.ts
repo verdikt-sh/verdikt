@@ -124,6 +124,7 @@ export class ServerUpdater {
   private begin(version: string): void {
     this.#run = {
       version,
+      digest: null,
       state: "updating",
       startedAt: new Date().toISOString(),
       failure: null,
@@ -132,17 +133,21 @@ export class ServerUpdater {
 
   private end(failure: UpdaterFailure | null): void {
     if (this.#run !== null) {
-      const { version } = this.#run;
+      const { version, digest } = this.#run;
       this.#run = {
         ...this.#run,
         state: failure === null ? "done" : "failed",
         failure,
       };
       if (failure === null) {
-        this.options.logger.info("the server was updated", { version });
+        this.options.logger.info("the server was updated", {
+          version,
+          digest,
+        });
       } else {
         this.options.logger.error("the server was not updated", {
           version,
+          digest,
           failure,
         });
       }
@@ -212,8 +217,13 @@ export class ServerUpdater {
   private async pulled(version: string): Promise<DockerImage | null> {
     const { docker, logger } = this.options;
     try {
-      await docker.pull(PUBLISHED_IMAGE, version);
-      const image = await docker.image(`${PUBLISHED_IMAGE}:${version}`);
+      const digest = await docker.digestOf(`${PUBLISHED_IMAGE}:${version}`);
+      logger.info("the image of the update was resolved", { version, digest });
+      if (this.#run !== null) {
+        this.#run = { ...this.#run, digest };
+      }
+      await docker.pull(PUBLISHED_IMAGE, digest);
+      const image = await docker.image(`${PUBLISHED_IMAGE}@${digest}`);
       if (versionOf(image) === version) {
         return image;
       }

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { json } from "node:stream/consumers";
@@ -9,6 +10,8 @@ import { originOf } from "~/updater/test-utils/origin-of";
 const TOKEN = "a-metadata-token";
 const SERVICE_PATH =
   "/v2/projects/1234/locations/europe-west1/services/verdikt";
+const MANIFEST_PATH =
+  /^\/v2\/a-project\/ghcr\/verdikt-sh\/verdikt-server\/manifests\/(.+)$/;
 const REVISION = "verdikt-00001-abc";
 
 const patchSchema = z.object({
@@ -26,12 +29,22 @@ interface FakeAnswer {
   body: unknown;
 }
 
+function manifestOf(version: string): string {
+  return JSON.stringify({ schemaVersion: 2, version });
+}
+
+export function digestOf(version: string): string {
+  const hash = createHash("sha256").update(manifestOf(version)).digest("hex");
+  return `sha256:${hash}`;
+}
+
 export class FakeCloudRun {
   public readonly patches: { query: string; template: Template }[] = [];
   public refusesWith: number | null = null;
   public traffic: unknown[] = [
     { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST", percent: 100 },
   ];
+  readonly #published = new Set(["0.9.0"]);
   #template: Template;
   #reconciling = false;
   #condition: Record<string, string> = { state: "CONDITION_SUCCEEDED" };
@@ -67,6 +80,10 @@ export class FakeCloudRun {
     return originOf(this.#server);
   }
 
+  public publish(version: string): void {
+    this.#published.add(version);
+  }
+
   public settle(condition: Record<string, string>): void {
     this.#reconciling = false;
     this.#condition = condition;
@@ -93,6 +110,12 @@ export class FakeCloudRun {
     }
     if (request.headers.authorization !== `Bearer ${TOKEN}`) {
       return { status: 401, body: {} };
+    }
+    const [, version = null] = MANIFEST_PATH.exec(url.pathname) ?? [];
+    if (version !== null) {
+      return this.#published.has(version)
+        ? { status: 200, body: manifestOf(version) }
+        : { status: 404, body: {} };
     }
     if (url.pathname !== SERVICE_PATH) {
       return { status: 404, body: {} };

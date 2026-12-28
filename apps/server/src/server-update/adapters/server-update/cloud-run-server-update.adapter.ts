@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { z } from "zod";
 
@@ -15,10 +17,19 @@ const GOOGLE_API = "https://run.googleapis.com";
 const GOOGLE_METADATA = "http://metadata.google.internal";
 const CALL_TIMEOUT_MS = 10_000;
 const WHOLE_TRAFFIC = 100;
+const NOT_FOUND = 404;
 const LATEST_REVISION = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST";
 
+const VERSION_ANNOTATION = "verdikt.sh/version";
+const MANIFEST_TYPES = [
+  "application/vnd.oci.image.index.v1+json",
+  "application/vnd.oci.image.manifest.v1+json",
+  "application/vnd.docker.distribution.manifest.list.v2+json",
+  "application/vnd.docker.distribution.manifest.v2+json",
+].join(", ");
+
 const OFFICIAL_IMAGE =
-  /^((?:ghcr\.io|[a-z0-9-]+-docker\.pkg\.dev(?:\/[a-z0-9._-]+){2,3})\/verdikt-sh\/verdikt-server):([\w][\w.-]{0,127})$/;
+  /^([a-z0-9-]+-docker\.pkg\.dev)((?:\/[a-z0-9._-]+){2,3}\/verdikt-sh\/verdikt-server)(?::([\w][\w.-]{0,127})|@(sha256:[0-9a-f]{64}))$/;
 
 const REFUSALS_BY_STATUS: Readonly<Record<number, HostRefusal>> = {
   401: "not-allowed",
@@ -53,7 +64,10 @@ const cloudRunServiceSchema = z.object({
       }),
     )
     .default([]),
-  template: z.looseObject({ containers: z.array(containerSchema).min(1) }),
+  template: z.looseObject({
+    annotations: z.record(z.string(), z.string()).default({}),
+    containers: z.array(containerSchema).min(1),
+  }),
 });
 
 type CloudRunService = z.infer<typeof cloudRunServiceSchema>;
@@ -67,23 +81,33 @@ const placeSchema = z
 
 export interface CloudRunServerUpdateOptions {
   service: string;
-  logger: Pick<LoggerPort, "warn">;
+  logger: Pick<LoggerPort, "info" | "warn">;
   apiOrigin?: string;
   metadataOrigin?: string;
+  registryOrigin?: string;
   timeoutMs?: number;
+}
+
+interface Access {
+  url: string;
+  token: string;
 }
 
 interface OfficialImage {
   image: string;
-  repository: string;
-  tag: string;
+  host: string;
+  path: string;
+  version: string;
+  digest: string | null;
 }
 
 function officialImageOf({ template }: CloudRunService): OfficialImage | null {
   for (const { image } of template.containers) {
-    const [, repository = null, tag = null] = OFFICIAL_IMAGE.exec(image) ?? [];
-    if (repository !== null && tag !== null) {
-      return { image, repository, tag };
+    const [, host = null, path = null, tag = null, digest = null] =
+      OFFICIAL_IMAGE.exec(image) ?? [];
+    const version = tag ?? template.annotations[VERSION_ANNOTATION] ?? null;
+    if (host !== null && path !== null && version !== null) {
+      return { image, host, path, version, digest };
     }
   }
   return null;
@@ -133,7 +157,8 @@ export class CloudRunServerUpdateAdapter implements ServerUpdatePort {
       return null;
     }
     const run = {
-      version: official.tag,
+      version: official.version,
+      digest: official.digest,
       startedAt: service.updateTime ?? null,
       failure: null,
     };
@@ -161,7 +186,19 @@ export class CloudRunServerUpdateAdapter implements ServerUpdatePort {
       return "pinned";
     }
     const { revision: _named, ...template } = service.template;
-    const image = `${official.repository}:${version.toString()}`;
+    const digest = await this.digestOf(official, { version, access });
+    if (digest === null) {
+      return "version-refused";
+    }
+    this.options.logger.info("the image of the update was resolved", {
+      version: version.toString(),
+      digest,
+    });
+    const image = `${official.host}${official.path}@${digest}`;
+    const annotations = {
+      ...template.annotations,
+      [VERSION_ANNOTATION]: version.toString(),
+    };
     const containers = template.containers.map((container) =>
       container.image === official.image ? { ...container, image } : container,
     );
@@ -174,26 +211,46 @@ export class CloudRunServerUpdateAdapter implements ServerUpdatePort {
         method: "PATCH",
         body: JSON.stringify({
           etag: service.etag,
-          template: { ...template, containers },
+          template: { ...template, annotations, containers },
         }),
       }),
     );
     return null;
   }
 
-  private async service({
-    url,
-    token,
-  }: {
-    url: string;
-    token: string;
-  }): Promise<CloudRunService> {
+  private async digestOf(
+    { host, path }: OfficialImage,
+    { version, access }: { version: UpdateVersionVO; access: Access },
+  ): Promise<string | null> {
+    const origin = this.options.registryOrigin ?? `https://${host}`;
+    const response = await fetch(
+      `${origin}/v2${path}/manifests/${version.toString()}`,
+      {
+        headers: {
+          authorization: `Bearer ${access.token}`,
+          accept: MANIFEST_TYPES,
+        },
+        redirect: "error",
+        signal: this.deadline(),
+      },
+    );
+    if (response.status === NOT_FOUND) {
+      return null;
+    }
+    const manifest = Buffer.from(await response.arrayBuffer());
+    if (!response.ok) {
+      throw new CloudRunRefusal(response.status, manifest.toString("utf8"));
+    }
+    return `sha256:${createHash("sha256").update(manifest).digest("hex")}`;
+  }
+
+  private async service({ url, token }: Access): Promise<CloudRunService> {
     return cloudRunServiceSchema.parse(
       JSON.parse(await this.answered(fetch(url, this.request(token)))),
     );
   }
 
-  private async access(): Promise<{ url: string; token: string }> {
+  private async access(): Promise<Access> {
     const [region, token] = await Promise.all([
       this.metadata("instance/region"),
       this.metadata("instance/service-accounts/default/token"),

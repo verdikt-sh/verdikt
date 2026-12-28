@@ -30,6 +30,10 @@ const REFUSALS = {
     code: EXCEPTION_CODES.SERVER_UPDATE_OTHER_IMAGE,
     message: "The server does not run the published image",
   },
+  "release-unread": {
+    code: EXCEPTION_CODES.SERVER_UPDATE_RELEASE_UNREAD,
+    message: "The server could not check that this release is still published",
+  },
   "host-unreachable": {
     code: EXCEPTION_CODES.SERVER_UPDATE_HOST_UNREACHABLE,
     message: "What runs the server did not answer",
@@ -62,4 +66,5 @@ export const UPDATE_REFUSALS: Record<
   pinned: refused("pinned"),
   "other-image": refused("other-image"),
   "host-unreachable": refused("host-unreachable"),
+  "release-unread": refused("release-unread"),
 };

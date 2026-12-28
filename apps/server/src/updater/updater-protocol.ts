@@ -22,6 +22,7 @@ export type UpdaterRefusal = z.infer<typeof updaterRefusalSchema>["refusal"];
 
 const updaterRunSchema = z.object({
   version: z.string(),
+  digest: z.string().nullable().default(null),
   state: z.enum(["updating", "failed", "done"]),
   startedAt: z.iso.datetime(),
   failure: z

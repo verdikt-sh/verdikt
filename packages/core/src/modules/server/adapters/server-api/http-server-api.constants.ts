@@ -100,6 +100,7 @@ export const START_SERVER_UPDATE_REFUSALS: readonly RefusalRule<StartServerUpdat
     { when: "SERVER_UPDATE.PINNED", reason: "pinned" },
     { when: "SERVER_UPDATE.OTHER_IMAGE", reason: "other-image" },
     { when: "SERVER_UPDATE.HOST_UNREACHABLE", reason: "host-unreachable" },
+    { when: "SERVER_UPDATE.RELEASE_UNREAD", reason: "release-unread" },
     { when: FORBIDDEN_STATUS, reason: "forbidden" },
   ];
 

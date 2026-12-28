@@ -15,7 +15,7 @@ const UPDATER_ORIGIN = `http://updater:${String(UPDATER_PORT)}`;
 
 type ReadSetting = (name: string) => string | null;
 
-type Logger = Pick<LoggerPort, "warn">;
+type Logger = Pick<LoggerPort, "info" | "warn">;
 
 interface UpdateWayEntry {
   settings: (read: ReadSetting) => Record<string, string>;

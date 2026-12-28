@@ -33,6 +33,7 @@ export function toServerUpdate({
         ? null
         : {
             version: run.version,
+            digest: run.digest,
             state: run.state,
             startedAt: run.startedAt?.toISOString() ?? null,
             failure: run.failure,

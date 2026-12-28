@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server } from "node:http";
@@ -60,6 +61,10 @@ function imageIdOf(version: string): string {
   return `sha256:${version}`;
 }
 
+export function digestOf(version: string): string {
+  return `sha256:${createHash("sha256").update(version).digest("hex")}`;
+}
+
 function imageEnv(version: string): string[] {
   return ["PATH=/bin", "PORT=3000", `VERDIKT_APP_VERSION=${version}`];
 }
@@ -69,8 +74,10 @@ export class FakeDocker {
   public readonly published = new Map<string, string>();
   public readonly broken = new Set<string>();
   public bootsAlone = true;
+  public movesAfterResolve: string | null = null;
   public containers: FakeContainer[] = [];
   readonly #images = new Map<string, string>();
+  readonly #digests = new Map<string, string>();
   readonly #server: Server;
   #created = 0;
 
@@ -146,6 +153,9 @@ export class FakeDocker {
     if (kind === "version") {
       return { status: 200, body: { ApiVersion: "1.55" } };
     }
+    if (kind === "distribution") {
+      return this.resolve(rest.join("/"));
+    }
     if (kind === "images") {
       return this.images(rest.join("/"), url.searchParams);
     }
@@ -180,14 +190,26 @@ export class FakeDocker {
     });
   }
 
+  private resolve(path: string): FakeAnswer {
+    const version = path.slice(`${REGISTRY}:`.length, -"/json".length);
+    const holds = this.published.get(version);
+    if (holds === undefined) {
+      return MISSING;
+    }
+    const digest = digestOf(holds);
+    this.#digests.set(digest, holds);
+    this.published.set(version, this.movesAfterResolve ?? holds);
+    return { status: 200, body: { Descriptor: { digest } } };
+  }
+
   private images(path: string, query: URLSearchParams): FakeAnswer {
     if (path === "create") {
-      const version = query.get("tag") ?? "";
-      const holds = this.published.get(version) ?? null;
-      if (query.get("fromImage") !== REGISTRY || holds === null) {
+      const asked = query.get("tag") ?? "";
+      const holds = this.#digests.get(asked) ?? this.published.get(asked);
+      if (query.get("fromImage") !== REGISTRY || holds === undefined) {
         return MISSING;
       }
-      this.#images.set(`${REGISTRY}:${version}`, holds);
+      this.#images.set(`${REGISTRY}@${asked}`, holds);
       return { status: 200, body: { status: "Pull complete" } };
     }
     const cut = path.lastIndexOf("/");

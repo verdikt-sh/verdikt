@@ -112,6 +112,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       "pinned",
       "other-image",
       "host-unreachable",
+      "release-unread",
     ] as const)("passes on that the update is refused: %s", async (refusal) => {
       await reached({ way: "compose", refusal });
       const session = await signedIn(ADMIN);

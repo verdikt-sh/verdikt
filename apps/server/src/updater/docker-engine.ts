@@ -53,6 +53,10 @@ const imageSchema = z.object({
 
 const listedSchema = z.array(z.object({ Id: z.string().min(1) }));
 
+const distributionSchema = z.object({
+  Descriptor: z.object({ digest: z.string().regex(/^sha256:[0-9a-f]{64}$/) }),
+});
+
 const createdSchema = z.object({ Id: z.string().min(1) });
 
 const versionSchema = z.object({ ApiVersion: z.string() });
@@ -148,11 +152,21 @@ export class DockerEngine {
     );
   }
 
-  public async pull(repository: string, tag: string): Promise<void> {
+  public async digestOf(name: string): Promise<string> {
+    const { Descriptor } = distributionSchema.parse(
+      await this.json({
+        method: "GET",
+        path: `/distribution/${encodeURIComponent(name)}/json`,
+      }),
+    );
+    return Descriptor.digest;
+  }
+
+  public async pull(repository: string, digest: string): Promise<void> {
     const answer = await this.call({
       method: "POST",
       path: "/images/create",
-      query: { fromImage: repository, tag },
+      query: { fromImage: repository, tag: digest },
       timeoutMs: PULL_TIMEOUT_MS,
     });
     const error = pullErrorIn(answer);

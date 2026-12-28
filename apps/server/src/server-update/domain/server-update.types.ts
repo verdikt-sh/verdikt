@@ -11,16 +11,18 @@ export type UpdateFailure =
 
 export interface UpdateRun {
   version: string;
+  digest: string | null;
   state: UpdateState;
   startedAt: Date | null;
   failure: UpdateFailure | null;
 }
 
 export type HostRefusal =
+  | "version-refused"
   | "running"
   | "not-allowed"
   | "pinned"
   | "other-image"
   | "host-unreachable";
 
-export type UpdateRefusal = "not-offered" | "version-refused" | HostRefusal;
+export type UpdateRefusal = "not-offered" | "release-unread" | HostRefusal;

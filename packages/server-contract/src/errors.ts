@@ -32,6 +32,7 @@ export const SERVER_ERROR_CODES = {
   SKILL_USES_PERSONAL: "SKILL_USES.PERSONAL",
   SERVER_UPDATE_NOT_OFFERED: "SERVER_UPDATE.NOT_OFFERED",
   SERVER_UPDATE_VERSION_REFUSED: "SERVER_UPDATE.VERSION_REFUSED",
+  SERVER_UPDATE_RELEASE_UNREAD: "SERVER_UPDATE.RELEASE_UNREAD",
   SERVER_UPDATE_RUNNING: "SERVER_UPDATE.RUNNING",
   SERVER_UPDATE_NOT_ALLOWED: "SERVER_UPDATE.NOT_ALLOWED",
   SERVER_UPDATE_PINNED: "SERVER_UPDATE.PINNED",
@@ -230,6 +231,11 @@ export const serverUpdateErrors = {
     status: 409,
     message:
       "The server only updates to a stable release above the one it runs.",
+  },
+  [SERVER_ERROR_CODES.SERVER_UPDATE_RELEASE_UNREAD]: {
+    status: 409,
+    message:
+      "The server could not check on GitHub that this release is still published.",
   },
   [SERVER_ERROR_CODES.SERVER_UPDATE_RUNNING]: {
     status: 409,

@@ -15,6 +15,7 @@ export type ServerUpdateFailure =
 
 export interface ServerUpdateRun {
   version: string;
+  digest: string | null;
   state: "updating" | "failed" | "done";
   startedAt: string | null;
   failure: ServerUpdateFailure | null;
@@ -41,7 +42,8 @@ export type StartServerUpdateRefusal =
   | "not-allowed"
   | "pinned"
   | "other-image"
-  | "host-unreachable";
+  | "host-unreachable"
+  | "release-unread";
 
 export interface ServerUpdatesPort {
   read(

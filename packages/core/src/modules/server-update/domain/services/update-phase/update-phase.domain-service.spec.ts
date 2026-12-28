@@ -30,6 +30,7 @@ function status(version: string, run: Partial<ServerUpdateRun> | null = null) {
         ? null
         : {
             version: "0.9.0",
+            digest: null,
             state: "updating" as const,
             startedAt: null,
             failure: null,

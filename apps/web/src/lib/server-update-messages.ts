@@ -42,6 +42,11 @@ export const SERVER_UPDATE_EXCEPTION_MESSAGES = {
     text: "{organisation}'s server does not run the published image",
     detail: "Verdikt only updates that one. Update this server by hand.",
   },
+  "SERVER_UPDATE.RELEASE_UNREAD": {
+    text: "{organisation}'s server could not check this version",
+    detail:
+      "It asks GitHub whether the release is still published. Try again in a moment.",
+  },
   "SERVER_UPDATE.HOST_UNREACHABLE": {
     text: "{organisation}'s server could not start its update",
     detail:

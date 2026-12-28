@@ -16,7 +16,7 @@ describe("UpdateWays", () => {
     });
 
     expect(ways.validSettings()).toEqual({ VERDIKT_UPDATES: "none" });
-    expect(ways.open({ warn: vi.fn() }).way).toBe("none");
+    expect(ways.open({ info: vi.fn(), warn: vi.fn() }).way).toBe("none");
   });
 
   it.each([
@@ -24,7 +24,9 @@ describe("UpdateWays", () => {
     [{ VERDIKT_UPDATES: "cloud-run", K_SERVICE: "verdikt" }, "cloud-run"],
   ])("opens the way the host chose: %j", (environment, way) => {
     expect(waysIn(environment).validSettings()).toEqual(environment);
-    expect(waysIn(environment).open({ warn: vi.fn() }).way).toBe(way);
+    expect(waysIn(environment).open({ info: vi.fn(), warn: vi.fn() }).way).toBe(
+      way,
+    );
   });
 
   it.each([

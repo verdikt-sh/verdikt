@@ -22,6 +22,7 @@ export function serverUpdateRouterOf({
         forbidden: errors["AUTH.FORBIDDEN"],
         "not-offered": errors["SERVER_UPDATE.NOT_OFFERED"],
         "version-refused": errors["SERVER_UPDATE.VERSION_REFUSED"],
+        "release-unread": errors["SERVER_UPDATE.RELEASE_UNREAD"],
         running: errors["SERVER_UPDATE.RUNNING"],
         "not-allowed": errors["SERVER_UPDATE.NOT_ALLOWED"],
         pinned: errors["SERVER_UPDATE.PINNED"],

@@ -51,6 +51,7 @@ export function describeServerUpdate({
         state: "updating",
         failure: null,
       });
+      expect(run).toHaveProperty("digest");
       expect(run?.startedAt).toBeInstanceOf(Date);
 
       await host.succeed();
@@ -59,6 +60,7 @@ export function describeServerUpdate({
         state: "done",
         failure: null,
       });
+      expect((await host.updates.read())?.digest).toMatch(/^sha256:/u);
     });
 
     it("refuses a second update while one runs", async () => {

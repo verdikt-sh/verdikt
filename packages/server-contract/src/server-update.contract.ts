@@ -7,6 +7,7 @@ const versionSchema = z.string().min(1).max(64);
 
 export const serverUpdateRunSchema = z.object({
   version: versionSchema,
+  digest: z.string().max(200).nullable().default(null),
   state: z.enum(["updating", "failed", "done"]).catch("updating"),
   startedAt: z.iso.datetime().nullable(),
   failure: z

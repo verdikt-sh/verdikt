@@ -3,6 +3,11 @@ import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
 import { AccountsModule } from "~/accounts/accounts.module";
+import { GithubPublishedReleaseAdapter } from "~/server-update/adapters/published-release/github-published-release.adapter";
+import {
+  PUBLISHED_RELEASE_PORT,
+  type PublishedReleasePort,
+} from "~/server-update/adapters/published-release/published-release.port";
 import {
   SERVER_UPDATE_PORT,
   type ServerUpdatePort,
@@ -25,6 +30,11 @@ import { ServerUpdateService } from "~/server-update/server-update.service";
           logging.child({ context: "server-update" }),
         ),
       inject: [CoreConfigService, LoggingService],
+    },
+    {
+      provide: PUBLISHED_RELEASE_PORT,
+      useFactory: (): PublishedReleasePort =>
+        new GithubPublishedReleaseAdapter(),
     },
     ServerUpdateService,
     StartServerUpdateCommandHandler,

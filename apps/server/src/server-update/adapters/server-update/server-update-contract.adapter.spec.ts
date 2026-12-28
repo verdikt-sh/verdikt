@@ -41,6 +41,7 @@ describeServerUpdate({
         logger,
         apiOrigin: cloudRun.origin(),
         metadataOrigin: cloudRun.origin(),
+        registryOrigin: cloudRun.origin(),
       }),
       succeed: () =>
         Promise.resolve(cloudRun.settle({ state: "CONDITION_SUCCEEDED" })),

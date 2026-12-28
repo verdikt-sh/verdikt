@@ -7,6 +7,10 @@ import {
   type AppVersionCount,
 } from "~/accounts/accounts.service";
 import {
+  PUBLISHED_RELEASE_PORT,
+  type PublishedReleasePort,
+} from "~/server-update/adapters/published-release/published-release.port";
+import {
   SERVER_UPDATE_PORT,
   type ServerUpdatePort,
 } from "~/server-update/adapters/server-update/server-update.port";
@@ -31,6 +35,8 @@ export class ServerUpdateService {
 
   public constructor(
     @Inject(SERVER_UPDATE_PORT) private readonly updates: ServerUpdatePort,
+    @Inject(PUBLISHED_RELEASE_PORT)
+    private readonly releases: PublishedReleasePort,
     @Inject(CoreConfigService)
     private readonly config: Pick<CoreConfigService, "getAppVersion">,
     @Inject(AccountsService)
@@ -94,9 +100,30 @@ export class ServerUpdateService {
     }
     this.#isStarting = true;
     try {
-      return await this.updates.start(target);
+      return (
+        (await this.releaseRefusal(target)) ??
+        (await this.updates.start(target))
+      );
     } finally {
       this.#isStarting = false;
+    }
+  }
+
+  private async releaseRefusal(
+    target: UpdateVersionVO,
+  ): Promise<UpdateRefusal | null> {
+    if (this.updates.way === "none") {
+      return null;
+    }
+    try {
+      return (await this.releases.isPublished(target))
+        ? null
+        : "version-refused";
+    } catch (error) {
+      this.logging.warn("the release of the server could not be checked", {
+        err: error,
+      });
+      return "release-unread";
     }
   }
 

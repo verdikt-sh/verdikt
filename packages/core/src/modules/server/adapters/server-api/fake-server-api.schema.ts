@@ -260,6 +260,7 @@ export const fakeServerScriptSchema = z.object({
           "pinned",
           "other-image",
           "host-unreachable",
+          "release-unread",
         ])
         .nullable()
         .default(null),

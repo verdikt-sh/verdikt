@@ -58,6 +58,7 @@ export class FakeServerUpdates implements ServerUpdatesPort {
     this.started.push(version);
     this.#run = {
       version,
+      digest: null,
       state: "updating",
       startedAt: new Date().toISOString(),
       failure: null,

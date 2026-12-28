@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  digestOf,
   type FakeCloudRun,
   openFakeCloudRun,
 } from "~/server-update/test-utils/fake-cloud-run";
 import { versionOf } from "~/server-update/test-utils/server-update-contract";
 
 import { CloudRunServerUpdateAdapter } from "./cloud-run-server-update.adapter";
+
+const info = vi.fn();
 
 let cloudRun: FakeCloudRun;
 
@@ -17,14 +20,15 @@ afterEach(() => {
 function updatesOf(): CloudRunServerUpdateAdapter {
   return new CloudRunServerUpdateAdapter({
     service: "verdikt",
-    logger: { warn: vi.fn() },
+    logger: { info, warn: vi.fn() },
     apiOrigin: cloudRun.origin(),
     metadataOrigin: cloudRun.origin(),
+    registryOrigin: cloudRun.origin(),
   });
 }
 
 describe("CloudRunServerUpdateAdapter", () => {
-  it("changes the tag of the image and nothing else of the service", async () => {
+  it("changes the image to the digest of the version, says which version it is, and nothing else of the service", async () => {
     cloudRun = await openFakeCloudRun();
 
     await updatesOf().start(versionOf("0.9.0"));
@@ -33,11 +37,11 @@ describe("CloudRunServerUpdateAdapter", () => {
       {
         query: "?updateMask=template&forceNewRevision=true",
         template: {
+          annotations: { "verdikt.sh/version": "0.9.0" },
           serviceAccount: "verdikt@a-project.iam.gserviceaccount.com",
           containers: [
             {
-              image:
-                "europe-west1-docker.pkg.dev/a-project/ghcr/verdikt-sh/verdikt-server:0.9.0",
+              image: `europe-west1-docker.pkg.dev/a-project/ghcr/verdikt-sh/verdikt-server@${digestOf("0.9.0")}`,
               env: [{ name: "LOG_LEVEL", value: "info" }],
               resources: { limits: { memory: "1Gi" } },
             },
@@ -45,12 +49,43 @@ describe("CloudRunServerUpdateAdapter", () => {
         },
       },
     ]);
+    expect(info).toHaveBeenCalledWith("the image of the update was resolved", {
+      version: "0.9.0",
+      digest: digestOf("0.9.0"),
+    });
+  });
+
+  it("updates again a service it already moved to a digest", async () => {
+    cloudRun = await openFakeCloudRun();
+    await updatesOf().start(versionOf("0.9.0"));
+    cloudRun.settle({ state: "CONDITION_SUCCEEDED" });
+    await expect(updatesOf().read()).resolves.toMatchObject({
+      version: "0.9.0",
+      digest: digestOf("0.9.0"),
+      state: "done",
+    });
+
+    cloudRun.publish("0.9.1");
+    await expect(updatesOf().start(versionOf("0.9.1"))).resolves.toBeNull();
+    await expect(updatesOf().read()).resolves.toMatchObject({
+      version: "0.9.1",
+    });
+  });
+
+  it("refuses a version the registry does not hold, and changes nothing", async () => {
+    cloudRun = await openFakeCloudRun();
+
+    await expect(updatesOf().start(versionOf("0.9.7"))).resolves.toBe(
+      "version-refused",
+    );
+    expect(cloudRun.patches).toEqual([]);
   });
 
   it.each([
     "europe-west1-docker.pkg.dev/a-project/verdikt/server:0.8.0",
     "docker.io/verdikt-sh/verdikt-server:0.8.0",
-    "ghcr.io/verdikt-sh/verdikt-server@sha256:abcd",
+    "ghcr.io/verdikt-sh/verdikt-server:0.8.0",
+    "europe-west1-docker.pkg.dev/a-project/ghcr/verdikt-sh/verdikt-server@sha256:abcd",
   ])("leaves a service that runs %s alone", async (image) => {
     cloudRun = await openFakeCloudRun(image);
 

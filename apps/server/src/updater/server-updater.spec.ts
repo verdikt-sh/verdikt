@@ -3,9 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DockerEngine } from "~/updater/docker-engine";
 import { ServerUpdater } from "~/updater/server-updater";
 import {
+  digestOf,
   type FakeDocker,
   openFakeDocker,
 } from "~/updater/test-utils/fake-docker";
+
+const info = vi.fn();
 
 let docker: FakeDocker;
 
@@ -19,7 +22,7 @@ function updaterOf(
   return new ServerUpdater({
     docker: new DockerEngine(docker.socketPath()),
     project: docker.project(),
-    logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    logger: { info, warn: vi.fn(), error: vi.fn() },
     pollMs: 1,
     ...limits,
   });
@@ -41,8 +44,13 @@ describe("ServerUpdater", () => {
 
     expect(updater.run).toMatchObject({
       version: "0.9.0",
+      digest: digestOf("0.9.0"),
       state: "done",
       failure: null,
+    });
+    expect(info).toHaveBeenCalledWith("the server was updated", {
+      version: "0.9.0",
+      digest: digestOf("0.9.0"),
     });
     expect(docker.installed()).toBe("0.9.0");
     expect(docker.containers).toHaveLength(1);
@@ -90,6 +98,16 @@ describe("ServerUpdater", () => {
     const updater = await updated("0.9.0");
 
     expect(updater.run).toMatchObject({ state: "failed", failure: "stopped" });
+  });
+
+  it("installs the image its tag named first, even when the tag moves meanwhile", async () => {
+    docker = await openFakeDocker();
+    docker.publish("0.9.0");
+    docker.movesAfterResolve = "0.6.6";
+
+    await updated("0.9.0");
+
+    expect(docker.installed()).toBe("0.9.0");
   });
 
   it("leaves the server alone when the version is not published", async () => {

@@ -21,6 +21,7 @@ export class InMemoryServerUpdateAdapter implements ServerUpdatePort {
     }
     this.#run = {
       version: version.toString(),
+      digest: `sha256:${"0".repeat(64)}`,
       state: "updating",
       startedAt: new Date(),
       failure: null,
