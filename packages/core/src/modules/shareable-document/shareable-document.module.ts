@@ -15,6 +15,7 @@ import { DocumentSettingsService } from "@repo/core/modules/shareable-document/s
 import { DocumentSharingService } from "@repo/core/modules/shareable-document/services/document-sharing/document-sharing.service";
 import { DocumentSourceService } from "@repo/core/modules/shareable-document/services/document-source/document-source.service";
 import { DocumentSyncOutboxesService } from "@repo/core/modules/shareable-document/services/document-sync-outboxes/document-sync-outboxes.service";
+import { DocumentTooLargeService } from "@repo/core/modules/shareable-document/services/document-too-large/document-too-large.service";
 import { ShareableContentService } from "@repo/core/modules/shareable-document/services/shareable-content/shareable-content.service";
 import { ShareableDocumentService } from "@repo/core/modules/shareable-document/shareable-document.service";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
@@ -38,6 +39,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     DocumentOutboxService,
     DocumentSourceService,
     DocumentOwnerService,
+    DocumentTooLargeService,
     DocumentScanService,
     DocumentSyncOutboxesService,
     ShareableDocumentService,

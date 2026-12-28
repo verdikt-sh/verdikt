@@ -30,7 +30,7 @@ describe("the tables the migrations create", () => {
 
   function planOf(logged: string[]) {
     const options = new AuthOptions({
-      db,
+      database: { database: { db, type: "postgres" } },
       secret: "a-test-secret-long-enough-for-better-auth",
       publicUrl: "http://localhost:3000",
       log: (level, message) => {

@@ -34,6 +34,7 @@ export interface MemberTasksForgotten {
 export interface ReceivedTaskLabels {
   orgId: string;
   tasks: readonly LabelledTaskRow[];
+  resending: boolean;
 }
 
 export interface SetLabelsInput extends LabelChange {
@@ -144,12 +145,19 @@ export class LabelEditService {
     });
   }
 
-  public async receive({ orgId, tasks }: ReceivedTaskLabels): Promise<void> {
+  public async receive({
+    orgId,
+    tasks,
+    resending,
+  }: ReceivedTaskLabels): Promise<void> {
     if (tasks.length === 0) {
       return;
     }
     const taskIds = tasks.map(({ taskId }) => taskId);
     await this.turns.runAll(taskIds, async () => {
+      if (resending) {
+        await this.outbox.dropHeld(orgId, tasks);
+      }
       const [sets, facts, waiting] = await Promise.all([
         this.sets.findByIds(taskIds),
         this.tasks.factsOf(taskIds),

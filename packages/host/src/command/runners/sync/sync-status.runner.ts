@@ -14,8 +14,11 @@ function statusText(status: SyncStatus): string {
     return "Connected to no organization: nothing leaves this device.";
   }
   if (status.state === "uploading") {
-    const { tasks, documents, percent } = status;
-    return `Sending for the first time, ${String(percent)} %: ${String(tasks.sent)}/${String(tasks.total)} tasks, ${String(documents.sent)}/${String(documents.total)} documents.`;
+    const { again, tasks, documents, percent } = status;
+    const why = again
+      ? "Sending again, since the server was restored from a backup"
+      : "Sending for the first time";
+    return `${why}, ${String(percent)} %: ${String(tasks.sent)}/${String(tasks.total)} tasks, ${String(documents.sent)}/${String(documents.total)} documents.`;
   }
   if (status.state === "syncing") {
     return "Sending and fetching.";
@@ -29,8 +32,26 @@ function statusText(status: SyncStatus): string {
   return `Paused, ${String(status.waiting)} changes wait.`;
 }
 
-function outputOf({ status }: SyncStatusSnapshot): CommandOutput {
-  return { data: status, text: statusText(status) };
+function outputOf({
+  status,
+  unsent: { count, waiting, trouble },
+  restored,
+}: SyncStatusSnapshot): CommandOutput {
+  const notSent = trouble ? count + waiting : count;
+  return {
+    data: { ...status, notSent, restored },
+    text: [
+      statusText(status),
+      ...(notSent === 0
+        ? []
+        : [`${String(notSent)} not sent. See why: verdikt sync unsent`]),
+      ...(restored === null
+        ? []
+        : [
+            `The server was restored from a backup, and this device sent its work again on ${restored.at}. The work of a member whose app is closed may be missing until it opens.`,
+          ]),
+    ].join("\n"),
+  };
 }
 
 interface FollowedSync {

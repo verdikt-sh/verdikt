@@ -1,7 +1,7 @@
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { describe, expect, it, vi } from "vitest";
 
-import type { AccountRepository } from "~/accounts/database/account.repository";
+import type { AccountRepositoryPort } from "~/accounts/database/account.repository.port";
 import { DevicesService } from "~/accounts/devices.service";
 import { DeviceEntity } from "~/accounts/domain/device/device.entity";
 
@@ -30,7 +30,7 @@ function devicesOf(devices: readonly DeviceEntity[]) {
       ),
   );
   const service = new DevicesService(
-    { listDevices, signOutDevice } as unknown as AccountRepository,
+    { listDevices, signOutDevice } as unknown as AccountRepositoryPort,
     new ClockService({
       now: () => NOW,
       timeZone: () => "UTC",

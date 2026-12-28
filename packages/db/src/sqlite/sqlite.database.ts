@@ -273,6 +273,10 @@ import {
   type SyncOrganisationTable,
 } from "@repo/db/sqlite/tables/sync-organisation.table";
 import {
+  SYNC_UNSENT_WRITE_COLUMNS,
+  type SyncUnsentWriteTable,
+} from "@repo/db/sqlite/tables/sync-unsent-write.table";
+import {
   SYNC_WITHDRAWAL_COLUMNS,
   type SyncWithdrawalTable,
 } from "@repo/db/sqlite/tables/sync-withdrawal.table";
@@ -349,6 +353,7 @@ export interface HostTables {
   automation_occurrence: AutomationOccurrenceTable;
   automation_outbox: AutomationOutboxTable;
   automation_outbox_target: AutomationOutboxTargetTable;
+  sync_unsent_write: SyncUnsentWriteTable;
   member_directory: MemberDirectoryTable;
   member_task: MemberTaskTable;
   member_document: MemberDocumentTable;
@@ -437,6 +442,7 @@ export const SQLITE_COLUMNS = {
   automation_occurrence: AUTOMATION_OCCURRENCE_COLUMNS,
   automation_outbox: AUTOMATION_OUTBOX_COLUMNS,
   automation_outbox_target: AUTOMATION_OUTBOX_TARGET_COLUMNS,
+  sync_unsent_write: SYNC_UNSENT_WRITE_COLUMNS,
   member_directory: MEMBER_DIRECTORY_COLUMNS,
   member_task: MEMBER_TASK_COLUMNS,
   member_document: MEMBER_DOCUMENT_COLUMNS,

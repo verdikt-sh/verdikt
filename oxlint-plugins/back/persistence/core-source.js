@@ -15,6 +15,19 @@ export function locateInCore(filename) {
   };
 }
 
+export function locateInCoreOrServer(filename) {
+  const inCore = locateInCore(filename);
+  if (inCore !== null) return { ...inCore, isServer: false };
+  const inServer = locateInPackageSource(filename, "apps/server");
+  if (inServer === null) return null;
+  return {
+    ...inServer,
+    moduleName: inServer.folders[0] ?? null,
+    isSpec: inServer.fileName.endsWith(".spec.ts"),
+    isServer: true,
+  };
+}
+
 export function isInDatabaseModule(place) {
   return place.moduleName === DATABASE_MODULE;
 }

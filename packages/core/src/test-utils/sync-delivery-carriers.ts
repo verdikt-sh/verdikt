@@ -2,7 +2,10 @@ import type {
   PushAnswer,
   PushBatch,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
-import { ServerUnreachableException } from "@repo/core/modules/server/domain/server/server.exceptions";
+import {
+  ServerCallFailedException,
+  ServerUnreachableException,
+} from "@repo/core/modules/server/domain/server/server.exceptions";
 
 export type Carrier = (
   batch: PushBatch,
@@ -47,3 +50,33 @@ export const REFUSED: Carrier = (batch, deliver) =>
       })),
     }),
   );
+
+export const REFUSED_AS_INVALID: Carrier = async (batch, deliver) => {
+  const answer = await REFUSED(batch, deliver);
+  return answer.kind === "pushed"
+    ? {
+        ...answer,
+        results: answer.results.map((result) => ({
+          ...result,
+          code: "SYNC.INVALID_ARGUMENTS",
+        })),
+      }
+    : answer;
+};
+
+export const SERVER_ERROR: Carrier = () =>
+  Promise.reject(new ServerCallFailedException("500", "error"));
+
+export function failingOn(...ids: readonly string[]): Carrier {
+  return (batch, deliver) =>
+    batch.mutations.some(({ args }) => ids.includes(String(args.id)))
+      ? SERVER_ERROR(batch, deliver)
+      : Promise.resolve(deliver(batch));
+}
+
+export function hangingOn(...ids: readonly string[]): Carrier {
+  return (batch, deliver) =>
+    batch.mutations.some(({ args }) => ids.includes(String(args.id)))
+      ? NOTHING_REACHES(batch, deliver)
+      : Promise.resolve(deliver(batch));
+}

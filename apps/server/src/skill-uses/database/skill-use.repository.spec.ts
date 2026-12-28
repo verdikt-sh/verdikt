@@ -6,10 +6,8 @@ import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import {
-  type ReceivedSkillUse,
-  SkillUseRepository,
-} from "./skill-use.repository";
+import { SkillUseRepository } from "./skill-use.repository";
+import type { ReceivedSkillUse } from "./skill-use.repository.port";
 import type { SkillUsesTables } from "./skill-uses.tables";
 
 const ORGANIZATION = "0195f0c4-5b7a-7000-8000-000000000001";

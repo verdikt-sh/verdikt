@@ -1,5 +1,16 @@
 import { Inject, Injectable } from "@nestjs/common";
 
+import type {
+  NewChunk,
+  NewCopy,
+  ConversationFilters,
+  ConversationFigures,
+  OwnCopiesPage,
+  OwnCopy,
+  OwnChunk,
+  LockedCopy,
+  ConversationCopyRepositoryPort,
+} from "~/conversations/database/conversation-copy.repository.port";
 import {
   CONVERSATIONS_DB,
   type ConversationsDb,
@@ -7,67 +18,10 @@ import {
 } from "~/conversations/database/conversations.tables";
 import { lockCopiesToOpen } from "~/conversations/database/task-copies-lock.repository";
 import type {
-  ChunkClaim,
   CopyHead,
   HeldChunk,
 } from "~/conversations/domain/services/chunk/chunk.domain-service";
 import type { StoredSize } from "~/storage/storage.service";
-
-export interface NewChunk extends ChunkClaim {
-  storedSize: number;
-  at: Date;
-}
-
-export type NewCopy = Omit<ChunkClaim, "seq" | "start" | "rawSize" | "hash"> & {
-  at: Date;
-};
-
-export interface ConversationFilters {
-  organizationId: string;
-  since: Date;
-  until: Date | null;
-  memberId: string | null;
-}
-
-export interface ConversationFigures {
-  memberId: string;
-  taskId: string;
-  conversations: number;
-  storedBytes: number;
-}
-
-export interface OwnCopiesPage {
-  organizationId: string;
-  owner: string;
-  sessionIds: readonly string[];
-  before: string | null;
-  limit: number;
-}
-
-export interface OwnCopy {
-  id: string;
-  conversationId: string;
-  sessionId: string;
-  chunks: number;
-  rawBytes: number;
-  isComplete: boolean;
-  updatedAt: Date;
-}
-
-export interface OwnChunk {
-  organizationId: string;
-  owner: string;
-  copyId: string;
-  seq: number;
-}
-
-export interface LockedCopy {
-  head(): Promise<CopyHead | null>;
-  held(seq: number): Promise<HeldChunk | null>;
-  open(copy: NewCopy): Promise<boolean>;
-  addChunk(chunk: NewChunk): Promise<void>;
-  skipChunk(chunk: NewChunk): Promise<void>;
-}
 
 function toHead(row: {
   org_id: string;
@@ -192,7 +146,7 @@ class TransactionCopy implements LockedCopy {
 }
 
 @Injectable()
-export class ConversationCopyRepository {
+export class ConversationCopyRepository implements ConversationCopyRepositoryPort {
   public constructor(
     @Inject(CONVERSATIONS_DB) private readonly db: ConversationsDb,
   ) {}

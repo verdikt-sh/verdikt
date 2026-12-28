@@ -54,7 +54,10 @@ const SETUP_ENV = {
 function git(cwd: string, ...args: string[]): string {
   const result = spawnSync("git", args, { cwd, env: SETUP_ENV });
   if (result.status !== 0) {
-    throw new Error(`git ${args.join(" ")} failed: ${String(result.stderr)}`);
+    const why = result.error?.message ?? String(result.stderr);
+    throw new Error(
+      `git ${args.join(" ")} failed (status ${result.status}, signal ${result.signal}): ${why}`,
+    );
   }
   return String(result.stdout).trim();
 }

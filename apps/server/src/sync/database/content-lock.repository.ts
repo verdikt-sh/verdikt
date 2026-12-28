@@ -1,11 +1,7 @@
 import { sql } from "kysely";
 
+import type { StoredContent } from "~/sync/database/sync-prune.repository.port";
 import type { SyncTransaction } from "~/sync/database/sync.tables";
-
-export interface StoredContent {
-  organizationId: string;
-  hash: string;
-}
 
 function lockKeyOf({ organizationId, hash }: StoredContent) {
   return sql`hashtextextended(${`${organizationId}/${hash}`}, 0)`;

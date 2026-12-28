@@ -20,6 +20,7 @@ import { ConversationCopyRepository } from "~/conversations/database/conversatio
 import type { ChangeFeedLifecycle } from "~/sync/adapters/change-feed/change-feed.port";
 import { SharedContentRepository } from "~/sync/database/shared-content.repository";
 import type { PokeGateway } from "~/sync/poke/poke.gateway";
+import type { SyncEpochService } from "~/sync/services/sync-epoch.service";
 import { SyncService } from "~/sync/sync.service";
 
 import {
@@ -140,6 +141,7 @@ function syncService(): SyncService {
     {} as ChangeFeedLifecycle,
     new SharedContentRepository(db),
     accounts,
+    {} as SyncEpochService,
   );
 }
 

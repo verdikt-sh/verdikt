@@ -13,8 +13,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
+import { WarningDot } from "~/components/ui/warning-dot";
 import { UnreadDot } from "~/components/unread-dot";
 import type { OrganisationMenuProps } from "~/features/sidebar/components/organisation-menu";
+import { formatNotSent } from "~/lib/unsent-item";
 
 const PERSONAL = "personal";
 
@@ -30,6 +32,7 @@ type SpaceItemProps = {
   account: string | null | undefined;
   tile: ReactNode;
   unread: boolean;
+  notSent?: number;
   leaving?: boolean;
 };
 
@@ -74,17 +77,20 @@ export function OrganisationDropdown({
             tile={<PersonalTile />}
             unread={personalUnread}
           />
-          {organisations.map(({ orgId, name, account, unread, leaving }) => (
-            <SpaceItem
-              key={orgId}
-              value={orgId}
-              name={name}
-              account={account}
-              tile={<OrganisationTile name={name} />}
-              unread={unread}
-              leaving={leaving}
-            />
-          ))}
+          {organisations.map(
+            ({ orgId, name, account, unread, notSent: held, leaving }) => (
+              <SpaceItem
+                key={orgId}
+                value={orgId}
+                name={name}
+                account={account}
+                tile={<OrganisationTile name={name} />}
+                unread={unread}
+                notSent={held}
+                leaving={leaving}
+              />
+            ),
+          )}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild variant="space-action">
@@ -106,6 +112,7 @@ function SpaceItem({
   account,
   tile,
   unread,
+  notSent = 0,
   leaving = false,
 }: SpaceItemProps) {
   return (
@@ -123,6 +130,12 @@ function SpaceItem({
       </span>
       {leaving && (
         <span className="shrink-0 text-muted-foreground">Leaving…</span>
+      )}
+      {notSent > 0 && !leaving && (
+        <span className="mr-4 flex shrink-0 items-center gap-1.5 text-note-muted tabular-nums">
+          <WarningDot />
+          {formatNotSent(notSent)}
+        </span>
       )}
       {unread && !leaving && (
         <UnreadDot

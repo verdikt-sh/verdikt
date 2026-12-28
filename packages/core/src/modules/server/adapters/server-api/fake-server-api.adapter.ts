@@ -45,7 +45,6 @@ import type {
   DeleteConversationCopiesRefusal,
   DirectoryMember,
   DocumentContent,
-  DocumentUpload,
   ForbiddenRefusal,
   FrictionsStored,
   FrictionUpload,
@@ -57,7 +56,7 @@ import type {
   PokeListener,
   PokeWatch,
   PullResult,
-  PullWindow,
+  PullWindowInput,
   PushAnswer,
   PushBatch,
   PutConversationChunkRefusal,
@@ -73,6 +72,7 @@ import type {
   SignInRefusal,
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import type { DocumentUpload } from "@repo/core/modules/server/domain/server/server-call.types";
 import type {
   ServerCompatibility,
   ServerIdentity,
@@ -325,7 +325,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
 
   public async pullChanges(
     session: SessionKey,
-    window: PullWindow,
+    window: PullWindowInput,
   ): Promise<ServerAnswer<PullResult>> {
     return this.asMember(session, ({ script }) => ({
       ok: true,

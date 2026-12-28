@@ -124,6 +124,7 @@ describe("the changes an app pulls after a number", () => {
       more: false,
       directory: 0,
       storage: null,
+      history: null,
     });
   });
 
@@ -172,6 +173,7 @@ describe("the changes an app pulls after a number", () => {
       more: false,
       directory: 0,
       storage: null,
+      history: null,
     });
     await expect(owner.sync.pull({ after: pulled.cursor })).resolves.toEqual({
       changes: [],
@@ -180,6 +182,7 @@ describe("the changes an app pulls after a number", () => {
       more: false,
       directory: 0,
       storage: null,
+      history: null,
     });
   });
 
@@ -337,6 +340,7 @@ describe("the changes an app pulls after a number", () => {
       more: false,
       directory: 0,
       storage: null,
+      history: null,
     });
   });
 
@@ -389,6 +393,7 @@ describe("the changes an app pulls after a number", () => {
       more: false,
       directory: 0,
       storage: null,
+      history: null,
     });
     await expect(
       alex.client.sync.pull({ after: before }),
@@ -529,6 +534,7 @@ describe("the changes an app pulls after a number", () => {
         more: false,
         directory: 0,
         storage: null,
+        history: null,
       },
     );
   });
@@ -543,6 +549,7 @@ describe("the changes an app pulls after a number", () => {
       more: false,
       directory: 0,
       storage: null,
+      history: null,
     });
   });
 
@@ -619,6 +626,7 @@ describe("the changes an app pulls after a number", () => {
         more: false,
         directory: 0,
         storage: null,
+        history: null,
       });
       await expect(owner.sync.pull({ after: pulled.cursor })).resolves.toEqual({
         changes: [
@@ -633,6 +641,7 @@ describe("the changes an app pulls after a number", () => {
         more: false,
         directory: 0,
         storage: null,
+        history: null,
       });
     } finally {
       await tasks.release();

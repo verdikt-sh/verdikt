@@ -1,14 +1,18 @@
-import { Injectable, type OnModuleInit } from "@nestjs/common";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 
 import { AccountsService } from "~/accounts/accounts.service";
-import { SkillUseFiguresRepository } from "~/skill-uses/database/skill-use-figures.repository";
+import {
+  SKILL_USE_FIGURES_REPOSITORY,
+  type SkillUseFiguresRepositoryPort,
+} from "~/skill-uses/database/skill-use-figures.repository.port";
 import { StorageService } from "~/storage/storage.service";
 
 @Injectable()
 export class StoredSkillUsesService implements OnModuleInit {
   public constructor(
-    private readonly figures: SkillUseFiguresRepository,
+    @Inject(SKILL_USE_FIGURES_REPOSITORY)
+    private readonly figures: SkillUseFiguresRepositoryPort,
     private readonly accounts: AccountsService,
     private readonly clock: ClockService,
     private readonly storage: StorageService,

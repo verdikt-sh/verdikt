@@ -15,7 +15,6 @@ import {
   type Device,
   type DirectoryMember,
   type DocumentContent,
-  type DocumentUpload,
   type AppendedSkillUses,
   type AppendSkillUsesRefusal,
   type FrictionUpload,
@@ -23,12 +22,13 @@ import {
   type PokeListener,
   type PokeWatch,
   type PullResult,
-  type PullWindow,
+  type PullWindowInput,
   type PushAnswer,
   type PushBatch,
   SERVER_API_PORT,
   type ServerApiPort,
   type SentConversationChunk,
+  type SentDocument,
   type ServerDocument,
   type ServerLoadPort,
   type ServerSkillUsesPort,
@@ -41,10 +41,12 @@ import type {
 } from "@repo/core/modules/server/domain/server/server-answer.types";
 import {
   type ConnectInput,
+  type DocumentCall,
   keyOf,
   type OrganisationCall,
   type OriginCall,
   type PortCall,
+  type SyncCall,
 } from "@repo/core/modules/server/domain/server/server-call.types";
 import type { ServerCosts } from "@repo/core/modules/server/domain/server/server-costs.types";
 import type {
@@ -214,28 +216,28 @@ export class ServerService {
   public pushMutations({
     orgId,
     batch,
-  }: {
-    orgId: string;
-    batch: PushBatch;
-  }): Promise<PushAnswer> {
+    signal,
+  }: SyncCall<{ batch: PushBatch }>): Promise<PushAnswer> {
     return this.call({
       orgId,
-      send: (session) => this.api.pushMutations(session, batch),
+      send: (session) => this.api.pushMutations(session, { ...batch, signal }),
       refusals: {},
+      tellsFailures: true,
+      signal,
     });
   }
 
   public async pullChanges({
     orgId,
     window,
-  }: {
-    orgId: string;
-    window: PullWindow;
-  }): Promise<PullResult> {
+    signal,
+  }: SyncCall<{ window: PullWindowInput }>): Promise<PullResult> {
     const pulled = await this.call({
       orgId,
-      send: (key) => this.api.pullChanges(key, window),
+      send: (key) => this.api.pullChanges(key, { ...window, signal }),
       refusals: {},
+      tellsFailures: true,
+      signal,
     });
     const session = this.registry.peek(orgId)?.session ?? null;
     await this.directory.follow(session, pulled.directory);
@@ -245,17 +247,22 @@ export class ServerService {
   public putDocument({
     orgId,
     upload,
-  }: {
-    orgId: string;
-    upload: DocumentUpload;
-  }): Promise<boolean> {
+    signal,
+    sentTogether,
+  }: DocumentCall): Promise<SentDocument> {
     return this.call({
       orgId,
       send: async (session) => {
-        const put = await this.api.putDocument(session, upload);
-        return put.ok ? { ok: true, value: true } : put;
+        const put = await this.api.putDocument(session, {
+          ...upload,
+          signal,
+          sentTogether,
+        });
+        return put.ok ? { ok: true, value: "stored" as const } : put;
       },
       refusals: PUT_DOCUMENT_REFUSALS,
+      tellsFailures: true,
+      signal,
     });
   }
 

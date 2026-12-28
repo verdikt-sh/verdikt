@@ -211,7 +211,13 @@ it("finds the sections by their context, Settings first, and marks only their ow
       items.map(({ name }) => [name.text, name.marks]),
     ]),
   ).toEqual([
-    ["Go to", [["Settings", [[0, 4]]]]],
+    [
+      "Go to",
+      [
+        ["Settings", [[0, 4]]],
+        ["Not sent", [[4, 8]]],
+      ],
+    ],
     [
       "Settings",
       [

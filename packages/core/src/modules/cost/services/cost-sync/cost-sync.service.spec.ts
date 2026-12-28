@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { EventBus } from "@nestjs/cqrs";
 import { CoreCostModule } from "@repo/core/modules/cost/cost.module";
 import {
   COST_DB,
@@ -19,6 +20,7 @@ import type { GetTaskCostResponseDto } from "@repo/core/modules/cost/queries/get
 import { CostQueueService } from "@repo/core/modules/cost/services/cost-queue/cost-queue.service";
 import { CostRecordService } from "@repo/core/modules/cost/services/cost-record/cost-record.service";
 import { COSTS_SENT_EVERY_MS } from "@repo/core/modules/cost/services/cost-sync/cost-sync.service";
+import { ResendStartedEvent } from "@repo/core/modules/sync/domain/sync-organisation/resend-started.event";
 import {
   openCostGap,
   replyTokens,
@@ -396,6 +398,25 @@ describe("costs between the devices and members of an organisation", () => {
     expect(await amounts(marie, "skill")).toEqual({
       ["long".repeat(64)]: 1200,
     });
+  });
+
+  it("sends the costs again to a server restored from a backup", async () => {
+    const mac = await macs.open();
+    await work(mac, { id: "a", usd: 2 });
+    await macs.synced(mac);
+    await shows(mac, { usd: 2 });
+    macs.loseCosts();
+
+    mac.bed.module
+      .get(EventBus, { strict: false })
+      .publish(new ResendStartedEvent(NORTHWIND_ID));
+
+    const other = await macs.open({ index: 2 });
+    await vi.waitFor(async () => {
+      await macs.synced(other);
+      expect((await reportOn(other)).total.usd).toBe(2);
+    }, SOON);
+    await shows(mac, { usd: 2 });
   });
 
   it("keeps nothing of the others once the organisation is left", async () => {

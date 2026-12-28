@@ -7,7 +7,7 @@ import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { SYNC_CHANNEL } from "~/sync/database/sync.tables";
+import { SYNC_CHANNEL } from "~/libs/postgres/sync-sequence";
 
 import type {
   ChangeFeedLifecycle,

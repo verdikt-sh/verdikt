@@ -1,17 +1,24 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import type { LinkKind, LinkState } from "@repo/server-contract/links.contract";
 
 import {
-  AccountRepository,
+  ACCOUNT_REPOSITORY,
   type Admission,
   type Newcomer,
-} from "~/accounts/database/account.repository";
-import { OrganizationRepository } from "~/accounts/database/organization.repository";
-import { ResetLinkRepository } from "~/accounts/database/reset-link.repository";
+  type AccountRepositoryPort,
+} from "~/accounts/database/account.repository.port";
+import {
+  ORGANIZATION_REPOSITORY,
+  type OrganizationRepositoryPort,
+} from "~/accounts/database/organization.repository.port";
+import {
+  RESET_LINK_REPOSITORY,
+  type ResetLinkRepositoryPort,
+} from "~/accounts/database/reset-link.repository.port";
 import {
   LinkNotFoundException,
   MemberEmailRequiredException,
@@ -71,14 +78,17 @@ export class AccountsService {
   #organizationId: string | null = null;
 
   public constructor(
-    private readonly accounts: AccountRepository,
+    @Inject(ACCOUNT_REPOSITORY)
+    private readonly accounts: AccountRepositoryPort,
     private readonly auth: AuthService,
     private readonly clock: ClockService,
     private readonly config: CoreConfigService,
     private readonly firstAdmin: FirstAdminService,
     private readonly members: MembersService,
-    private readonly organization: OrganizationRepository,
-    private readonly resetLinks: ResetLinkRepository,
+    @Inject(ORGANIZATION_REPOSITORY)
+    private readonly organization: OrganizationRepositoryPort,
+    @Inject(RESET_LINK_REPOSITORY)
+    private readonly resetLinks: ResetLinkRepositoryPort,
   ) {}
 
   public async ensureOrganization(): Promise<void> {

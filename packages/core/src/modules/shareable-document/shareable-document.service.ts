@@ -1,18 +1,16 @@
 import { Injectable } from "@nestjs/common";
-import type {
-  SyncOutbox,
-  SyncSent,
-  SyncWriter,
-} from "@repo/core/libs/sync/sync-outbox";
+import type { SyncOutbox } from "@repo/core/libs/sync/sync-outbox";
 import type {
   DocumentWriter,
   TaskWriter,
 } from "@repo/core/modules/shareable-document/database/document/document.repository.port";
 import type {
   DocumentReadInput,
+  DocumentRefusal,
   DocumentSaveArgs,
   DocumentUploadScope,
   NotShared,
+  TooLargeDocument,
 } from "@repo/core/modules/shareable-document/domain/document/document.types";
 import { DocumentFactsService } from "@repo/core/modules/shareable-document/services/document-facts/document-facts.service";
 import {
@@ -27,6 +25,7 @@ import {
   DocumentSourceService,
 } from "@repo/core/modules/shareable-document/services/document-source/document-source.service";
 import { DocumentSyncOutboxesService } from "@repo/core/modules/shareable-document/services/document-sync-outboxes/document-sync-outboxes.service";
+import { DocumentTooLargeService } from "@repo/core/modules/shareable-document/services/document-too-large/document-too-large.service";
 import { ShareableContentService } from "@repo/core/modules/shareable-document/services/shareable-content/shareable-content.service";
 import type { ShareableTask } from "@repo/core/modules/task/task.service";
 import {
@@ -40,7 +39,10 @@ export type {
   DocumentSaveArgs,
   DocumentUploadScope,
   NotShared,
+  TooLargeDocument,
 } from "@repo/core/modules/shareable-document/domain/document/document.types";
+
+export { DocumentHeldBackEvent } from "@repo/core/modules/shareable-document/domain/document/document-held-back.event";
 
 export type { DocumentSourceFile };
 
@@ -59,6 +61,7 @@ export class ShareableDocumentService {
     private readonly facts: DocumentFactsService,
     private readonly sharing: DocumentSharingService,
     private readonly owners: DocumentOwnerService,
+    private readonly large: DocumentTooLargeService,
   ) {}
 
   public leaveOrganisation(orgId: string, to: DocumentWriter): Promise<void> {
@@ -134,13 +137,6 @@ export class ShareableDocumentService {
     return this.syncs.ofTasks(writer, taskIds);
   }
 
-  public refusedByServer(
-    writer: SyncWriter,
-    sent: readonly SyncSent[],
-  ): Promise<void> {
-    return this.syncs.refused(writer, sent);
-  }
-
   public scan(taskId: string): Promise<void> {
     return this.scans.scan(taskId);
   }
@@ -157,7 +153,11 @@ export class ShareableDocumentService {
     return this.sharing.heldBack(taskId);
   }
 
-  public refuse(document: DocumentReadInput): Promise<void> {
+  public tooLarge(writer: DocumentWriter): Promise<TooLargeDocument[]> {
+    return this.large.of(writer);
+  }
+
+  public refuse(document: DocumentRefusal): Promise<void> {
     return this.scans.refuse(document);
   }
 

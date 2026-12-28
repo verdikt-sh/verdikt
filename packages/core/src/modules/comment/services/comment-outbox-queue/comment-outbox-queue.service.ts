@@ -5,6 +5,7 @@ import {
   type CommentDb,
 } from "@repo/core/modules/comment/database/comment.tables";
 import type { CommentKind } from "@repo/core/modules/comment/services/comment-outbox/comment-outbox.types";
+import { sql } from "kysely";
 
 type CommentQueue = SyncWriter & { kind: CommentKind };
 
@@ -76,6 +77,33 @@ export class CommentOutboxQueueService {
       .where("kind", "=", queue.kind)
       .where("row_id", "in", ids)
       .where("row_id", "in", this.rowsOf(queue))
+      .execute();
+  }
+
+  public async requeue(
+    queue: CommentQueue,
+    ids: readonly string[],
+  ): Promise<void> {
+    if (ids.length === 0) {
+      return;
+    }
+    await this.db
+      .insertInto("comment_outbox")
+      .columns(["org_id", "kind", "row_id", "revision"])
+      .expression(
+        this.rowsOf(queue)
+          .clearSelect()
+          .select([
+            "org_id",
+            sql.lit(queue.kind).as("kind"),
+            "id",
+            sql.lit(1).as("revision"),
+          ])
+          .where("id", "in", ids),
+      )
+      .onConflict((conflict) =>
+        conflict.columns(["org_id", "kind", "row_id"]).doNothing(),
+      )
       .execute();
   }
 

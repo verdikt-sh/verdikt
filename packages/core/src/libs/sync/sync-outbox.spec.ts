@@ -126,6 +126,49 @@ describe.each(SYNC_OUTBOX_IMPLEMENTATIONS)(
       },
     );
 
+    it.runIf(queues)(
+      "hands out only the entries it is asked for by id",
+      async () => {
+        await opened();
+        await bed.write(1);
+        const second = await bed.write(2);
+
+        const asked = await bed.outbox.outboxPage(
+          { ...ORGANISATION, ids: [second] },
+          10,
+        );
+        const none = await bed.outbox.outboxPage(
+          { ...ORGANISATION, ids: [] },
+          10,
+        );
+
+        expect(idsOf(asked.map(({ args }) => args))).toEqual([second]);
+        expect(none).toEqual([]);
+      },
+    );
+
+    it.runIf(queues && uploads)(
+      "queues again a row it no longer holds, and leaves one it holds at its revision",
+      async () => {
+        await opened();
+        const first = await bed.write(1);
+        const second = await bed.write(2);
+        const held = (await queued(ORGANISATION)).find(
+          ({ id }) => id === second,
+        );
+        await bed.outbox.drop(ORGANISATION, [first]);
+
+        await bed.outbox.requeue(ORGANISATION, []);
+        await bed.outbox.requeue(OTHER_ORGANISATION, [first]);
+        expect(idsOf(await queued(ORGANISATION))).toEqual([second]);
+        await bed.outbox.requeue(ORGANISATION, [first, second]);
+
+        const entries = await queued(ORGANISATION);
+        expect(idsOf(entries)).toEqual([first, second]);
+        expect(entries[1]).toEqual(held);
+      },
+    );
+
     async function writtenByTwoMembers(): Promise<{
       mine: string;
       theirs: string;

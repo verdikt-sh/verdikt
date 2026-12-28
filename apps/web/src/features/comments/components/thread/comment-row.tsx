@@ -14,9 +14,11 @@ import {
 import { CommentAuthor } from "~/features/comments/components/comment-author";
 import { CommentBody } from "~/features/comments/components/comment-body";
 import { CommentField } from "~/features/comments/components/thread/comment-field";
+import { usePointedComment } from "~/features/comments/hooks/use-pointed-comment";
 import { useCommentViewActions } from "~/hooks/use-comment-view";
 import { useFold } from "~/hooks/use-fold";
 import { formatAge } from "~/lib/age";
+import { cn } from "~/lib/cn";
 
 type CommentRowProps = {
   docKey: string;
@@ -24,6 +26,7 @@ type CommentRowProps = {
   expanded: boolean;
   now: Date;
   mine: boolean;
+  mark?: React.ReactNode;
   onEdit: (body: string) => void;
   onAskDelete: (commentId: string, opener: HTMLElement | null) => void;
 };
@@ -122,12 +125,14 @@ export function CommentRow({
   expanded,
   now,
   mine,
+  mark,
   onEdit,
   onAskDelete,
 }: CommentRowProps) {
   const field = `edit:${comment.id}`;
   const { keepText, textOf } = useCommentViewActions();
   const [editing, setEditing] = useState(() => textOf(docKey, field) !== "");
+  const { ref, pointed } = usePointedComment(docKey, comment.id);
   if (comment.deleted) {
     return (
       <p className="px-0.5 py-1 text-body-muted italic">Comment deleted</p>
@@ -139,7 +144,14 @@ export function CommentRow({
   };
   const open = editing && expanded;
   return (
-    <div className="group/comment px-0.5">
+    <div
+      ref={ref}
+      data-pointed={pointed || undefined}
+      className={cn(
+        "group/comment rounded-md px-0.5 transition-colors duration-500 motion-reduce:transition-none",
+        pointed && "bg-warning/12",
+      )}
+    >
       <div className="flex h-6 items-center gap-2">
         <MemberAvatar name={comment.author.name} size="sm" />
         <CommentAuthor comment={comment} className="text-row font-medium" />
@@ -147,6 +159,7 @@ export function CommentRow({
           {formatAge(new Date(comment.createdAt), now)}
           {comment.editedAt === null ? null : " · edited"}
         </span>
+        {mark}
         {mine && expanded && !editing ? (
           <CommentMenu
             onEdit={() => {

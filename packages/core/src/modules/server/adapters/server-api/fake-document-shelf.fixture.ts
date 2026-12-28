@@ -1,13 +1,13 @@
 import { refused } from "@repo/core/modules/server/adapters/server-api/fake-server-api.constants";
 import type {
   DocumentContent,
-  DocumentUpload,
   PutDocumentRefusal,
   ReadDocumentRefusal,
   ServerAnswer,
   ServerDocument,
   SyncChange,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import type { DocumentUpload } from "@repo/core/modules/server/domain/server/server-call.types";
 import {
   documentContentHash,
   isDocumentText,

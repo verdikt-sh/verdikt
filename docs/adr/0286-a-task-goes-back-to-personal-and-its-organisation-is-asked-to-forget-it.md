@@ -4,6 +4,8 @@ status: accepted
 
 # 0286 — A task goes back to Personal, and its organisation is asked to forget it
 
+A deletion the server acknowledged is kept, to be sent again if that server goes back in time, since [ADR-0324](0324-an-app-sends-its-work-again-to-a-server-that-went-back-in-time.md).
+
 [ADR-0183](0183-each-task-belongs-to-one-organisation.md) let a Personal task move to an organisation and never back, since what the others saw cannot be taken back. That is still true of what they read, but it left a member no way to stop sharing a task they moved by mistake, short of leaving the organisation. A **Return** gives the task back to Personal on this device first, then asks the server to delete what it holds of it. Only the author of the task can ask for it, and it stops nothing: sessions, worktree and branch stay as they are.
 
 **A Return is a row that outlives it.** `returned_task` holds the task, the organisation it leaves and the member it belonged to there. It says `returning` until this device is done, then `returned`, and it stays until the organisation is left: the deletions of [ADR-0259](0259-a-flow-is-written-and-changed-in-flow-conversations-kept-out-of-the-tasks.md) leave `sync_withdrawal` once the server acknowledged them, while a pull must go on skipping the threads of that organisation on the task. "Skip every thread on a Personal task" would not do, since a thread of another member on a task a Disconnect gave back is kept on purpose. The row also says whether the conversation copies of the server are still to be deleted ([ADR-0267](0267-a-member-deletes-the-server-s-copies-of-their-conversations-by-task.md)), and until that is asked the upload rows of the task stay on the device, unsent.

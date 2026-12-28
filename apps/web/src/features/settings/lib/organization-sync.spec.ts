@@ -8,6 +8,7 @@ it.each([
   [
     {
       state: "uploading",
+      again: false,
       tasks: { sent: 1, total: 4 },
       documents: { sent: 0, total: 2 },
       percent: 16,

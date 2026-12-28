@@ -1,8 +1,11 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { type IQueryHandler, QueryHandler } from "@nestjs/cqrs";
 
 import { AccountsService } from "~/accounts/accounts.service";
-import { DocumentRepository } from "~/documents/database/document.repository";
+import {
+  DOCUMENT_REPOSITORY,
+  type DocumentRepositoryPort,
+} from "~/documents/database/document.repository.port";
 import { ListTaskDocumentsQuery } from "~/documents/queries/list-task-documents/list-task-documents.query";
 import type { ListTaskDocumentsResponseDto } from "~/documents/queries/list-task-documents/list-task-documents.response.dto";
 
@@ -10,7 +13,8 @@ import type { ListTaskDocumentsResponseDto } from "~/documents/queries/list-task
 @Injectable()
 export class ListTaskDocumentsQueryHandler implements IQueryHandler<ListTaskDocumentsQuery> {
   public constructor(
-    private readonly documents: DocumentRepository,
+    @Inject(DOCUMENT_REPOSITORY)
+    private readonly documents: DocumentRepositoryPort,
     private readonly accounts: AccountsService,
   ) {}
 

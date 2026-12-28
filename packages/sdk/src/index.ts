@@ -253,27 +253,7 @@ export {
   type StartBranch,
 } from "./repo.contract.js";
 
-export {
-  type SyncAnnouncement,
-  syncAnnouncementSchema,
-  syncContract,
-  type SyncDone,
-  syncDoneSchema,
-  type RefusalNotice,
-  refusalNoticeSchema,
-  syncSentSchema,
-  syncStatusSchema,
-  syncStatusSnapshotSchema,
-  type SyncSent,
-  type SyncStatus,
-  type SyncStatusSnapshot,
-  type WatchSyncStatusInput,
-  watchSyncStatusInputSchema,
-  type DisconnectInput,
-  disconnectInputSchema,
-  type WakeSyncInput,
-  wakeSyncInputSchema,
-} from "./sync.contract.js";
+export * from "./sync.contract.js";
 
 export {
   effortSchema,

@@ -14,6 +14,10 @@ const CONNECTED: SyncFacts = {
   pending: false,
   behind: false,
   lastSyncedAt: null,
+  unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+  unsentElsewhere: [],
+  live: true,
+  restored: null,
 };
 
 function uploading(
@@ -21,6 +25,7 @@ function uploading(
   documents: [number, number],
 ): SyncUpload {
   return {
+    again: false,
     tasks: { sent: tasks[0], total: tasks[1] },
     documents: { sent: documents[0], total: documents[1] },
   };
@@ -74,6 +79,7 @@ describe("SyncStatusDomainService", () => {
       sync.statusOf({ ...CONNECTED, upload: uploading([18, 42], [12, 37]) }),
     ).toEqual({
       state: "uploading",
+      again: false,
       tasks: { sent: 18, total: 42 },
       documents: { sent: 12, total: 37 },
       percent: 37,
@@ -97,6 +103,7 @@ describe("SyncStatusDomainService", () => {
       sync.statusOf({ ...CONNECTED, upload: uploading([42, 42], [0, 0]) }),
     ).toEqual({
       state: "uploading",
+      again: false,
       tasks: { sent: 42, total: 42 },
       documents: { sent: 0, total: 0 },
       percent: 99,
@@ -131,6 +138,27 @@ describe("SyncStatusDomainService", () => {
       state: "syncing",
     });
   });
+
+  it.each([
+    { facts: { link: "unreachable" }, trouble: false, waiting: 4 },
+    { facts: { compatible: false }, trouble: false, waiting: 4 },
+    { facts: {}, trouble: true, waiting: 4 },
+    { facts: {}, trouble: false, waiting: 0 },
+  ] as const)(
+    "says what waits while $facts and trouble $trouble: $waiting",
+    ({ facts, trouble, waiting }) => {
+      const read: SyncFacts = {
+        ...CONNECTED,
+        ...facts,
+        unsent: { count: 1, waiting: 4, version: 2, trouble },
+      };
+
+      expect(sync.unsentOf(read, sync.statusOf(read))).toEqual({
+        ...read.unsent,
+        waiting,
+      });
+    },
+  );
 
   it("is synced once every outbox is empty and the pull reached what the server announced", () => {
     expect(sync.statusOf(CONNECTED)).toEqual({ state: "synced" });

@@ -18,10 +18,12 @@ import type {
   DocumentContent,
   PokeWatch,
   PullResult,
-  PullWindow,
+  PullWindowInput,
+  SentDocument,
   ServerDocument,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
+  ServerCallFailedException,
   ServerSessionEndedException,
   ServerTooManyAttemptsException,
 } from "@repo/core/modules/server/domain/server/server.exceptions";
@@ -73,6 +75,9 @@ export interface SyncLogging {
 function failureOf(error: unknown): SyncFailure {
   if (error instanceof ServerTooManyAttemptsException) {
     return { ok: false, failure: "busy", retryAfterMs: error.retryAfterMs };
+  }
+  if (error instanceof ServerCallFailedException) {
+    return { ok: false, failure: "failed", cause: error.failure };
   }
   if (error instanceof ServerSessionEndedException) {
     return { ok: false, failure: "unauthorized" };
@@ -156,9 +161,10 @@ export class SyncSessionService implements BeforeApplicationShutdown {
   public async push({
     identity,
     batch,
+    signal,
   }: SyncPushInput): Promise<SyncAnswer<SyncPushed>> {
     return sameIdentity(identity, await this.memberIdentity(identity.orgId))
-      ? this.pushToServer({ orgId: identity.orgId, batch })
+      ? this.pushToServer({ orgId: identity.orgId, batch, signal })
       : { ok: false, failure: "detached" };
   }
 
@@ -189,25 +195,29 @@ export class SyncSessionService implements BeforeApplicationShutdown {
   public async pull({
     identity,
     window,
+    signal,
   }: SyncPullInput): Promise<SyncAnswer<PullResult>> {
     if (!(await this.connected(identity.orgId))) {
       return (await this.unreadable()) ? UNREACHABLE : this.pullNothing(window);
     }
     return sameIdentity(identity, await this.memberIdentity(identity.orgId))
-      ? this.pullFromServer({ orgId: identity.orgId, window })
+      ? this.pullFromServer({ orgId: identity.orgId, window, signal })
       : { ok: false, failure: "detached" };
   }
 
-  private pullNothing(window: PullWindow): Promise<SyncAnswer<PullResult>> {
+  private pullNothing(
+    window: PullWindowInput,
+  ): Promise<SyncAnswer<PullResult>> {
     return Promise.resolve({
       ok: true,
       value: {
         changes: [],
         cursor: window.after,
-        reached: 0,
+        reached: window.after,
         more: false,
         directory: null,
         storage: null,
+        history: null,
       },
     });
   }
@@ -220,16 +230,16 @@ export class SyncSessionService implements BeforeApplicationShutdown {
 
   public async putDocument({
     identity,
-    upload,
-  }: SyncDocumentPutInput): Promise<SyncAnswer<boolean>> {
+    ...put
+  }: SyncDocumentPutInput): Promise<SyncAnswer<SentDocument>> {
     return sameIdentity(identity, await this.memberIdentity(identity.orgId))
-      ? this.putDocumentToServer({ orgId: identity.orgId, upload })
+      ? this.putDocumentToServer({ orgId: identity.orgId, ...put })
       : DETACHED;
   }
 
   private putDocumentToServer(
     put: OrganisationUpload,
-  ): Promise<SyncAnswer<boolean>> {
+  ): Promise<SyncAnswer<SentDocument>> {
     return attempt(() => this.server.putDocument(put));
   }
 
@@ -338,6 +348,10 @@ export class SyncSessionService implements BeforeApplicationShutdown {
     return membership === null
       ? null
       : { orgId: membership.organisationId, owner: membership.memberId };
+  }
+
+  public async reachable(orgId: string): Promise<boolean> {
+    return (await this.server.connection(orgId))?.link !== "unreachable";
   }
 
   private async connected(orgId: string): Promise<boolean> {

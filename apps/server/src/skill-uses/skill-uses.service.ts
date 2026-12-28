@@ -1,12 +1,13 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import {
+  SKILL_USE_FIGURES_REPOSITORY,
   type DayUses,
   type SkillFigures,
-  SkillUseFiguresRepository,
   type SkillUseFilters,
-} from "~/skill-uses/database/skill-use-figures.repository";
+  type SkillUseFiguresRepositoryPort,
+} from "~/skill-uses/database/skill-use-figures.repository.port";
 import { FlowStartDomainService } from "~/skill-uses/domain/flow-start/flow-start.domain-service";
 import type { FlowStart } from "~/skill-uses/domain/flow-start/flow-start.types";
 
@@ -17,7 +18,8 @@ type UseFilters = Omit<SkillUseFilters, "organizationId">;
 @Injectable()
 export class SkillUsesService {
   public constructor(
-    private readonly figures: SkillUseFiguresRepository,
+    @Inject(SKILL_USE_FIGURES_REPOSITORY)
+    private readonly figures: SkillUseFiguresRepositoryPort,
     private readonly starts: FlowStartDomainService,
     private readonly accounts: AccountsService,
   ) {}

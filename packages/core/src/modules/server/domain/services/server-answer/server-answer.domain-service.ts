@@ -13,6 +13,7 @@ import type {
   PutFrictionsRefusal,
   ReadDocumentRefusal,
   SentConversationChunk,
+  SentDocument,
   SentFrictions,
   SignInRefusal,
   SignOutDeviceRefusal,
@@ -69,12 +70,13 @@ export const APPEND_SKILL_USES_REFUSALS: Refusals<
     new ServerSkillUsesRefusedException("The server refused the batch"),
 };
 
-export const PUT_DOCUMENT_REFUSALS: Refusals<boolean, PutDocumentRefusal> = {
-  "hash-mismatch": () => ({ value: false }),
-  "not-text": () => ({ value: false }),
-  "kind-not-kept": () => ({ value: false }),
-  "too-large": () => ({ value: false }),
-};
+export const PUT_DOCUMENT_REFUSALS: Refusals<SentDocument, PutDocumentRefusal> =
+  {
+    "hash-mismatch": () => ({ value: "hash-mismatch" }),
+    "not-text": () => ({ value: "not-text" }),
+    "kind-not-kept": () => ({ value: "kind-not-kept" }),
+    "too-large": () => ({ value: "too-large" }),
+  };
 
 export const FRICTIONS_REFUSALS: Refusals<SentFrictions, PutFrictionsRefusal> =
   {

@@ -8,56 +8,28 @@ import {
 } from "kysely";
 
 import {
+  deleteLeavingRows,
+  sizeOfLeavingRows,
+  sizeOfStoredRows,
+} from "~/libs/postgres/leaving-rows";
+import {
+  COUNTED_LEVELS,
+  type SkillUseFilters,
+  type FlowUseFilters,
+  type SkillFigures,
+  type DayUses,
+  type SkillUseFiguresRepositoryPort,
+  type CountedLevel,
+} from "~/skill-uses/database/skill-use-figures.repository.port";
+import {
   SKILL_USES_DB,
   type SkillUsesDb,
   type SkillUsesTables,
 } from "~/skill-uses/database/skill-uses.tables";
 import type { FlowUse } from "~/skill-uses/domain/flow-start/flow-start.types";
-import {
-  deleteLeavingRows,
-  type RowPrune,
-  sizeOfLeavingRows,
-  sizeOfStoredRows,
-  type StoredSize,
-} from "~/storage/storage.service";
+import type { RowPrune, StoredSize } from "~/storage/storage.service";
 
 const STORED_TABLES = ["skill_use", "flow_step_start"] as const;
-
-const COUNTED_LEVELS = ["organisation", "project"] as const;
-
-type CountedLevel = (typeof COUNTED_LEVELS)[number];
-
-type CountedCaller = "person" | "flow" | "agent";
-
-export interface SkillUseFilters {
-  organizationId: string;
-  since: Date;
-  until: Date | null;
-  repoName: string | null;
-  memberId: string | null;
-  level: CountedLevel | null;
-  caller: CountedCaller | null;
-}
-
-export type FlowUseFilters = Pick<
-  SkillUseFilters,
-  "organizationId" | "since" | "level"
->;
-
-export interface SkillFigures {
-  skill: string;
-  level: CountedLevel;
-  uses: number;
-  members: number;
-  byPerson: number;
-  byFlow: number;
-  byAgent: number;
-}
-
-export interface DayUses {
-  day: string;
-  uses: number;
-}
 
 function matching(
   eb: ExpressionBuilder<SkillUsesTables, "skill_use">,
@@ -88,7 +60,7 @@ function flowRepo(
 }
 
 @Injectable()
-export class SkillUseFiguresRepository {
+export class SkillUseFiguresRepository implements SkillUseFiguresRepositoryPort {
   public constructor(@Inject(SKILL_USES_DB) private readonly db: SkillUsesDb) {}
 
   public async skills(filters: SkillUseFilters): Promise<SkillFigures[]> {

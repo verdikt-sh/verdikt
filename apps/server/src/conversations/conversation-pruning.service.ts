@@ -1,18 +1,19 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { BlobStoreService } from "~/blob-store/blob-store.service";
 import {
+  CONVERSATION_PRUNING_REPOSITORY,
   type ConversationPrune,
-  ConversationPruningRepository,
   type CopyTrim,
-  sizeOf,
-} from "~/conversations/database/conversation-pruning.repository";
+  type ConversationPruningRepositoryPort,
+} from "~/conversations/database/conversation-pruning.repository.port";
 import {
   chunkKeyOf,
   copyFolderOf,
 } from "~/conversations/domain/conversation-copy/chunk-key";
+import { sizeOf } from "~/conversations/domain/conversation-copy/trimmed-chunk";
 import type {
   StorageLimits,
   StoragePolicy,
@@ -33,7 +34,8 @@ export interface MemberTask {
 @Injectable()
 export class ConversationPruningService {
   public constructor(
-    private readonly copies: ConversationPruningRepository,
+    @Inject(CONVERSATION_PRUNING_REPOSITORY)
+    private readonly copies: ConversationPruningRepositoryPort,
     private readonly blobs: BlobStoreService,
     private readonly accounts: AccountsService,
     private readonly clock: ClockService,

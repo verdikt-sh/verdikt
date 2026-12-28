@@ -59,6 +59,16 @@ class Warnings {
   }
 }
 
+function documentOf(size: number) {
+  return {
+    hash: "a".repeat(64),
+    kind: "markdown" as const,
+    bytes: new Uint8Array(size).fill(97),
+  };
+}
+
+const UPLOAD_THAT_FITS = documentOf(128 * 1024);
+
 describe("HttpServerApiAdapter on the wire", () => {
   let server: Server;
   let origin: string;
@@ -188,6 +198,7 @@ describe("HttpServerApiAdapter on the wire", () => {
         more: false,
         directory: null,
         storage: null,
+        history: null,
       },
     });
   });
@@ -257,6 +268,7 @@ describe("HttpServerApiAdapter on the wire", () => {
     await expect(api.listDevices({ origin, token: TOKEN })).resolves.toEqual({
       ok: false,
       failure: "unreachable",
+      cause: "error",
     });
     expect(warnings.lines).toHaveLength(1);
   });
@@ -270,6 +282,7 @@ describe("HttpServerApiAdapter on the wire", () => {
     await expect(api.compatibility(origin)).resolves.toEqual({
       ok: false,
       failure: "unreachable",
+      cause: "error",
     });
     expect(warnings.lines).toHaveLength(1);
   });
@@ -280,6 +293,7 @@ describe("HttpServerApiAdapter on the wire", () => {
     await expect(api.compatibility(origin)).resolves.toEqual({
       ok: false,
       failure: "unreachable",
+      cause: "error",
     });
     expect(warnings.lines).toHaveLength(1);
   });
@@ -293,6 +307,7 @@ describe("HttpServerApiAdapter on the wire", () => {
     await expect(api.listDevices({ origin, token: TOKEN })).resolves.toEqual({
       ok: false,
       failure: "unreachable",
+      cause: "rejected",
     });
     expect(warnings.lines).toHaveLength(1);
   });
@@ -747,6 +762,53 @@ describe("HttpServerApiAdapter on the wire", () => {
     await expect(broken.signOut(session)).rejects.toThrow(unloaded);
     expect(attempts).toHaveLength(3);
     expect(seen).toEqual([]);
+  });
+
+  describe("a document that takes longer to send than a call may last", () => {
+    const LONGER_THAN_A_CALL_MS = 500;
+
+    beforeEach(() => {
+      const done = json(200, {});
+      answer = (request, response) => {
+        setTimeout(() => {
+          done(request, response);
+        }, LONGER_THAN_A_CALL_MS);
+      };
+    });
+
+    it("arrives when its size gives it the time", async () => {
+      await expect(
+        api.putDocument({ origin, token: TOKEN }, UPLOAD_THAT_FITS),
+      ).resolves.toEqual({
+        ok: true,
+        value: null,
+      });
+    });
+
+    it("is told as a call that lasted too long when it is too small for that time", async () => {
+      await expect(
+        api.putDocument({ origin, token: TOKEN }, documentOf(1)),
+      ).resolves.toEqual({
+        ok: false,
+        failure: "unreachable",
+        cause: "timeout",
+      });
+    });
+
+    it("ends at once when the sync stops", async () => {
+      const stop = new AbortController();
+      const sent = api.putDocument(
+        { origin, token: TOKEN },
+        { ...UPLOAD_THAT_FITS, signal: stop.signal },
+      );
+      stop.abort();
+
+      await expect(sent).resolves.toEqual({
+        ok: false,
+        failure: "unreachable",
+        cause: "stopped",
+      });
+    });
   });
 
   it("never writes a token in its warnings", async () => {

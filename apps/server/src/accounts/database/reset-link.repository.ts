@@ -6,6 +6,7 @@ import {
   type AccountsTransaction,
 } from "~/accounts/database/accounts.tables";
 import { LinkMapper } from "~/accounts/database/link.mapper";
+import type { ResetLinkRepositoryPort } from "~/accounts/database/reset-link.repository.port";
 import type { LinkAggregate } from "~/accounts/domain/link/link.aggregate";
 
 interface AcceptedToken {
@@ -22,7 +23,7 @@ interface Revocation {
 }
 
 @Injectable()
-export class ResetLinkRepository {
+export class ResetLinkRepository implements ResetLinkRepositoryPort {
   readonly #mapper = new LinkMapper();
 
   public constructor(@Inject(ACCOUNTS_DB) private readonly db: AccountsDb) {}

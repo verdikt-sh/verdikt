@@ -4,6 +4,7 @@ import {
   FileTerminal,
   CalendarClock,
   ChartColumn,
+  CloudOff,
   type LucideIcon,
   Settings,
   Workflow,
@@ -21,6 +22,7 @@ import {
   type SettingsSection,
   settingsPath,
 } from "~/lib/settings-section";
+import { UNSENT_TEXTS } from "~/lib/unsent-messages";
 
 type PageRow = {
   id: string;
@@ -32,6 +34,7 @@ type PageRow = {
     | "/automations"
     | "/flows"
     | "/insights"
+    | "/settings/organization/not-sent"
     | "/flows/tools"
     | "/settings"
     | `/settings/${SettingsSection}`;
@@ -89,6 +92,15 @@ const COSTS_PAGE: PageRow = {
   title: "Costs",
 };
 
+const NOT_SENT_PAGE: PageRow = {
+  id: "page:not-sent",
+  title: UNSENT_TEXTS.mark,
+  context: "sync errors offline retry",
+  icon: CloudOff,
+  to: "/settings/organization/not-sent",
+  shortcut: null,
+};
+
 const SETTINGS_PAGE: PageRow = {
   id: "page:settings",
   title: "Settings",
@@ -107,7 +119,7 @@ const RESTING_PAGES: readonly PageRow[] = [
   INSIGHTS_PAGE,
 ];
 
-const PAGES: readonly PageRow[] = [...RESTING_PAGES, COSTS_PAGE];
+const PAGES: readonly PageRow[] = [...RESTING_PAGES, COSTS_PAGE, NOT_SENT_PAGE];
 
 const SETTINGS_ROWS: readonly PageRow[] = SETTINGS_SECTIONS.map((section) => ({
   id: `page:settings/${section}`,

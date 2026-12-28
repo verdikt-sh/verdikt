@@ -33,8 +33,9 @@ import * as createAutomationCopy from "@repo/db/postgres/migrations/0031-create-
 import * as addCommentWrittenWith from "@repo/db/postgres/migrations/0032-add-comment-written-with";
 import * as createTaskLabels from "@repo/db/postgres/migrations/0033-create-task-labels";
 import * as createCosts from "@repo/db/postgres/migrations/0034-create-costs";
-import * as addFrictionAgent from "@repo/db/postgres/migrations/0035-add-friction-agent";
-import * as addAutomationCopyAgent from "@repo/db/postgres/migrations/0036-add-automation-copy-agent";
+import * as createSyncEpoch from "@repo/db/postgres/migrations/0035-create-sync-epoch";
+import * as addFrictionAgent from "@repo/db/postgres/migrations/0036-add-friction-agent";
+import * as addAutomationCopyAgent from "@repo/db/postgres/migrations/0037-add-automation-copy-agent";
 
 export const postgresMigrations: Migrations = {
   "0001-create-auth-tables": createAuthTables,
@@ -71,6 +72,7 @@ export const postgresMigrations: Migrations = {
   "0032-add-comment-written-with": addCommentWrittenWith,
   "0033-create-task-labels": createTaskLabels,
   "0034-create-costs": createCosts,
-  "0035-add-friction-agent": addFrictionAgent,
-  "0036-add-automation-copy-agent": addAutomationCopyAgent,
+  "0035-create-sync-epoch": createSyncEpoch,
+  "0036-add-friction-agent": addFrictionAgent,
+  "0037-add-automation-copy-agent": addAutomationCopyAgent,
 };

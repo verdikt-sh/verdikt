@@ -375,10 +375,10 @@ export const SERVICES: readonly Reach[] = [
       ...core("sync"),
       ...feature("sync"),
       ...server("sync"),
-      ...settings("upload"),
+      ...settings("upload", "restored"),
     ],
     words: ["disconnect", "outbox", "sharing", "sync", "uploading"],
-    specs: [...REAL_SERVER, "sync-status", "personal-connect"],
+    specs: [...REAL_SERVER, "sync-not-sent", "sync-status", "personal-connect"],
   },
   {
     area: "system",

@@ -4,19 +4,23 @@ import {
   ACCOUNTS_DB,
   type AccountsDb,
 } from "~/accounts/database/accounts.tables";
+import type { OrganizationRepositoryPort } from "~/accounts/database/organization.repository.port";
+import { namingMissingTable } from "~/libs/postgres/missing-table";
 
 const ORGANIZATION_ID = "organization-id";
 
 @Injectable()
-export class OrganizationRepository {
+export class OrganizationRepository implements OrganizationRepositoryPort {
   public constructor(@Inject(ACCOUNTS_DB) private readonly db: AccountsDb) {}
 
   public async findId(): Promise<string | null> {
-    const kept = await this.db
-      .selectFrom("server_setting")
-      .select("value")
-      .where("name", "=", ORGANIZATION_ID)
-      .executeTakeFirst();
+    const kept = await namingMissingTable(
+      this.db
+        .selectFrom("server_setting")
+        .select("value")
+        .where("name", "=", ORGANIZATION_ID)
+        .executeTakeFirst(),
+    );
     return kept?.value ?? null;
   }
 

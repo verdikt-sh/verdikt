@@ -6,7 +6,10 @@ import { isPersonalFlowStepStart } from "@repo/server-contract/shared-flow-step-
 import { AccountsService } from "~/accounts/accounts.service";
 import { AppendFlowStepStartsCommand } from "~/skill-uses/commands/append-flow-step-starts/append-flow-step-starts.command";
 import type { AppendFlowStepStartsResponseDto } from "~/skill-uses/commands/append-flow-step-starts/append-flow-step-starts.response.dto";
-import { FlowStepStartRepository } from "~/skill-uses/database/flow-step-start.repository";
+import {
+  FLOW_STEP_START_REPOSITORY,
+  type FlowStepStartRepositoryPort,
+} from "~/skill-uses/database/flow-step-start.repository.port";
 import { PersonalFlowStepStartException } from "~/skill-uses/domain/skill-uses.exceptions";
 import { StorageService } from "~/storage/storage.service";
 
@@ -14,7 +17,8 @@ import { StorageService } from "~/storage/storage.service";
 @Injectable()
 export class AppendFlowStepStartsCommandHandler implements ICommandHandler<AppendFlowStepStartsCommand> {
   public constructor(
-    private readonly stepStarts: FlowStepStartRepository,
+    @Inject(FLOW_STEP_START_REPOSITORY)
+    private readonly stepStarts: FlowStepStartRepositoryPort,
     private readonly accounts: AccountsService,
     private readonly clock: ClockService,
     @Inject(StorageService)

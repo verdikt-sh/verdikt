@@ -56,6 +56,10 @@ export class FakeCostShelf implements ServerCosts {
     >,
   ) {}
 
+  public loseAll(): void {
+    this.kept.clear();
+  }
+
   public async append(
     session: SessionKey,
     { slots, sessions }: AppendCostsInput,

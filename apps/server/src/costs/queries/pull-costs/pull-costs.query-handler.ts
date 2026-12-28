@@ -1,8 +1,11 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { QueryHandler, type IQueryHandler } from "@nestjs/cqrs";
 
 import { AccountsService } from "~/accounts/accounts.service";
-import { CostRepository } from "~/costs/database/cost.repository";
+import {
+  COST_REPOSITORY,
+  type CostRepositoryPort,
+} from "~/costs/database/cost.repository.port";
 import { PullCostsQuery } from "~/costs/queries/pull-costs/pull-costs.query";
 import type { PullCostsResponseDto } from "~/costs/queries/pull-costs/pull-costs.response.dto";
 
@@ -10,7 +13,7 @@ import type { PullCostsResponseDto } from "~/costs/queries/pull-costs/pull-costs
 @Injectable()
 export class PullCostsQueryHandler implements IQueryHandler<PullCostsQuery> {
   public constructor(
-    private readonly costs: CostRepository,
+    @Inject(COST_REPOSITORY) private readonly costs: CostRepositoryPort,
     private readonly accounts: AccountsService,
   ) {}
 

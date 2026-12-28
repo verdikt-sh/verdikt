@@ -14,7 +14,7 @@ export const writeOnlyInRepository = {
     type: "problem",
     docs: {
       description:
-        "Write a table of the server only inside a *.repository.ts file, so every write goes through the repository that owns the table; reads stay open to query handlers.",
+        "Write a table of the server only inside a *.repository.ts file, so every write goes through the repository that owns the table.",
     },
     schema: [],
   },
@@ -38,7 +38,7 @@ export const writeOnlyInRepository = {
           return;
         context.report({
           node,
-          message: `\`.${callee.property.name}()\` writes a table outside a repository. On the server, a table is written only by the repository that owns it, so its invariants, its transaction and its rows' shape stay in one place. Add a method named after the operation to that \`*.repository.ts\` file and call it from the command handler or service; a query handler may keep reading the table with \`selectFrom\`.`,
+          message: `\`.${callee.property.name}()\` writes a table outside a repository. On the server, a table is written only by the repository that owns it, so its invariants, its transaction and its rows' shape stay in one place. Add a method named after the operation to that \`*.repository.ts\` file and to its port, and call it from the command handler or service. A read goes through a repository port as well (ADR-0325).`,
         });
       },
     };

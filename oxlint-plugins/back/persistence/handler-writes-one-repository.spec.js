@@ -56,6 +56,15 @@ suite(rule, {
   ],
   rejects: [
     {
+      title: "a server handler writes two repositories",
+      file: "/work/verdikt/apps/server/src/tasks/commands/archive-task/archive-task.command-handler.ts",
+      source: handler(
+        "await this.tasks.save(task);",
+        "await this.boards.save(board);",
+      ),
+      problems: [{ says: twoWrites }],
+    },
+    {
       title: "the handler saves the task and the board",
       file,
       source: handler(

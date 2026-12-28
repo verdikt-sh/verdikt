@@ -4,6 +4,8 @@ status: accepted
 
 # 0259 — A flow is written and changed in flow conversations, kept out of the tasks
 
+A withdrawal the server acknowledged is kept, to be sent again if that server goes back in time, since [ADR-0324](0324-an-app-sends-its-work-again-to-a-server-that-went-back-in-time.md).
+
 A change to a flow opened a checkout task ([ADR-0218](0218-a-local-copy-of-a-flow-sits-beside-its-base-and-is-changed-in-a-checkout-task.md)), and so did a new flow ([ADR-0219](0219-a-new-flow-is-written-by-claude-in-a-checkout-task-or-opened-empty-in-the-editor.md)). The user left the flow for a task to answer Claude, the task list and the organisation's board filled with tasks that were no work to follow, and only the last change of a flow was kept ([ADR-0220](0220-a-flow-change-is-shown-as-a-graph-against-the-file-before-it-or-the-base.md)). A personal flow could not be changed with Claude at all, and a new one needed a connected repository.
 
 **A flow conversation is a checkout task no list of tasks holds.** Underneath, it is still a checkout task with its session: the terminal, the permission requests, the notifications, the archive and the restore work as they do for any task, with nothing written twice. A row of the host's `flow_conversation` table, under the id of the task, says it is one, with the flow, the request, the session and the text of the flow file as it stood just before. The task list answers these conversations apart from its tasks, so the sidebar's task sections, the board, the command menu and the screen the app opens on never see one. The Edit with Claude page holds the conversation on the left and the flow on the right, and the user never leaves it while Claude works.

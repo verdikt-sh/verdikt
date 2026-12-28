@@ -69,6 +69,8 @@ export type {
   TaskOrigin,
 };
 
+export type { TaskSaveArgs };
+
 export type {
   TaskArchive,
   TaskFacts,
@@ -378,6 +380,13 @@ export class TaskService implements OnApplicationBootstrap {
 
   public async createdAtOf(taskId: string): Promise<Date | null> {
     return (await this.tasks.getById(taskId))?.createdAt ?? null;
+  }
+
+  public async titlesOf(
+    taskIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const tasks = await this.tasks.findByIds(taskIds);
+    return new Map(tasks.map(({ id, title }) => [id, title]));
   }
 
   public async ownershipOf(taskId: string): Promise<TaskOwnership | null> {

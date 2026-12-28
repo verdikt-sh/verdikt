@@ -1,12 +1,21 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { ExpressionBuilder } from "kysely";
 
+import type {
+  Newcomer,
+  LinkAcceptance,
+  MemberWithDevices,
+  MemberAt,
+  SessionsAt,
+  AccountRepositoryPort,
+} from "~/accounts/database/account.repository.port";
 import {
   ACCOUNTS_DB,
   type AccountsDb,
   type AccountsTables,
   type AccountsTransaction,
 } from "~/accounts/database/accounts.tables";
+import { CredentialMapper } from "~/accounts/database/credential.mapper";
 import { DeviceMapper } from "~/accounts/database/device.mapper";
 import {
   LinkMapper,
@@ -22,46 +31,7 @@ import {
 import type { DeviceEntity } from "~/accounts/domain/device/device.entity";
 import type { LinkAggregate } from "~/accounts/domain/link/link.aggregate";
 import type { MemberEntity } from "~/accounts/domain/member/member.entity";
-import type { PasswordCredential } from "~/auth/password-credential";
-import type { PasswordRemoval } from "~/auth/password-removal";
-import type { SessionGrant } from "~/auth/session-grant";
-
-export interface Newcomer {
-  id: string;
-  name: string;
-  email: string;
-}
-
-export type Admission =
-  | { kind: "reset" }
-  | { kind: "join"; newcomer: Newcomer };
-
-export interface LinkAcceptance {
-  tokenHash: string;
-  at: Date;
-  admission: Admission;
-  credential: PasswordCredential;
-  session: SessionGrant;
-}
-
-export interface MemberWithDevices {
-  member: MemberEntity;
-  deviceCount: number;
-}
-
-export interface MemberAt {
-  memberId: string;
-  at: Date;
-}
-
-export interface SessionsAt {
-  ids: string[];
-  at: Date;
-}
-
-export interface PasswordReset extends MemberAt {
-  removal: PasswordRemoval;
-}
+import { CREDENTIAL_PROVIDER_ID } from "~/auth/auth.constants";
 
 type AcceptedMember = MemberRow & { credential_version: number };
 
@@ -112,10 +82,12 @@ function isUniqueViolation(
 }
 
 @Injectable()
-export class AccountRepository {
+export class AccountRepository implements AccountRepositoryPort {
   readonly #mapper = new LinkMapper();
 
   readonly #devices = new DeviceMapper();
+
+  readonly #credentials = new CredentialMapper();
 
   public constructor(
     @Inject(ACCOUNTS_DB) private readonly db: AccountsDb,
@@ -291,8 +263,7 @@ export class AccountRepository {
   public async resetPassword({
     memberId,
     at,
-    removal,
-  }: PasswordReset): Promise<number | null> {
+  }: MemberAt): Promise<number | null> {
     return this.db.transaction().execute(async (trx) => {
       const retired = await this.retireCredential({ trx, memberId, at });
       if (retired === null) {
@@ -300,9 +271,9 @@ export class AccountRepository {
       }
       await trx
         .updateTable("auth_account")
-        .set(removal.row())
+        .set(this.#credentials.toRemovedPassword(at))
         .where("user_id", "=", memberId)
-        .where("provider_id", "=", removal.providerId)
+        .where("provider_id", "=", CREDENTIAL_PROVIDER_ID)
         .execute();
       return retired.devicesSignedOut;
     });
@@ -353,7 +324,7 @@ export class AccountRepository {
         await trx
           .insertInto("auth_session")
           .values(
-            acceptance.session.rowFor({
+            this.#credentials.toSession(acceptance.session, {
               id: member.id,
               credentialVersion: member.credential_version,
             }),
@@ -408,7 +379,7 @@ export class AccountRepository {
     }
     await trx
       .insertInto("auth_account")
-      .values(acceptance.credential.rowFor(member.id))
+      .values(this.#credentials.toAccount(acceptance.credential, member.id))
       .execute();
     return member;
   }
@@ -427,15 +398,15 @@ export class AccountRepository {
     }
     const updated = await trx
       .updateTable("auth_account")
-      .set(acceptance.credential.newPassword())
+      .set(this.#credentials.toNewPassword(acceptance.credential))
       .where("user_id", "=", memberId)
-      .where("provider_id", "=", acceptance.credential.providerId)
+      .where("provider_id", "=", CREDENTIAL_PROVIDER_ID)
       .returning("id")
       .executeTakeFirst();
     if (updated === undefined) {
       await trx
         .insertInto("auth_account")
-        .values(acceptance.credential.rowFor(memberId))
+        .values(this.#credentials.toAccount(acceptance.credential, memberId))
         .execute();
     }
     return retired.member;

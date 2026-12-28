@@ -43,6 +43,11 @@ function stampOf({ size, modifiedAt }: Stated): string {
   return `${modifiedAt.getTime()}:${size}`;
 }
 
+export function statedBy(stamp: string): Stated {
+  const [modifiedAt, size] = stamp.split(":").map(Number);
+  return { size: size ?? 0, modifiedAt: new Date(modifiedAt ?? 0) };
+}
+
 @Injectable()
 export class DocumentSourceService {
   public constructor(

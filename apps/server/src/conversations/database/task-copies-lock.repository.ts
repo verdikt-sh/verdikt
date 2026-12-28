@@ -1,12 +1,7 @@
 import { sql } from "kysely";
 
+import type { TaskCopies } from "~/conversations/database/conversation-pruning.repository.port";
 import type { ConversationsTransaction } from "~/conversations/database/conversations.tables";
-
-export interface TaskCopies {
-  organizationId: string;
-  owner: string;
-  taskId: string;
-}
 
 function lockKeyOf({ organizationId, owner, taskId }: TaskCopies) {
   return sql`hashtextextended(${`conversations/${organizationId}/${owner}/${taskId}`}, 0)`;

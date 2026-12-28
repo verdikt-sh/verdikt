@@ -1,36 +1,23 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { type RawBuilder, sql } from "kysely";
 
+import type {
+  ConversationPrune,
+  CopyTrim,
+  TaskCopies,
+  ConversationPruningRepositoryPort,
+} from "~/conversations/database/conversation-pruning.repository.port";
 import {
   CONVERSATIONS_DB,
   type ConversationsDb,
 } from "~/conversations/database/conversations.tables";
+import { lockCopiesToDelete } from "~/conversations/database/task-copies-lock.repository";
 import {
-  lockCopiesToDelete,
-  type TaskCopies,
-} from "~/conversations/database/task-copies-lock.repository";
-import {
-  leaving,
-  type RowPrune,
-  type StoredSize,
-} from "~/storage/storage.service";
-
-export interface ConversationPrune extends RowPrune {
-  organizationId: string;
-  newestCopyId: string | null;
-}
-
-export interface CopyTrim {
-  copyId: string;
-  prune: ConversationPrune;
-  budget: number | null;
-}
-
-export interface TrimmedChunk {
-  seq: number;
-  hash: string;
-  size: number;
-}
+  sizeOf,
+  type TrimmedChunk,
+} from "~/conversations/domain/conversation-copy/trimmed-chunk";
+import { leaving } from "~/libs/postgres/leaving-rows";
+import type { StoredSize } from "~/storage/storage.service";
 
 interface LeavingChunk {
   copy_id: string;
@@ -88,12 +75,8 @@ function withinBudget(
   });
 }
 
-export function sizeOf(chunks: readonly TrimmedChunk[]): number {
-  return chunks.reduce((total, { size }) => total + size, 0);
-}
-
 @Injectable()
-export class ConversationPruningRepository {
+export class ConversationPruningRepository implements ConversationPruningRepositoryPort {
   public constructor(
     @Inject(CONVERSATIONS_DB) private readonly db: ConversationsDb,
   ) {}

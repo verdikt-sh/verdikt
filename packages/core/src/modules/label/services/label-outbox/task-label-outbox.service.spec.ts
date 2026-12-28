@@ -22,6 +22,7 @@ import {
   NORTHWIND_ID,
 } from "@repo/core/test-utils/macs-on-one-server";
 import { seeServerFeatures } from "@repo/core/test-utils/server-testing";
+import { failingOn } from "@repo/core/test-utils/sync-delivery-carriers";
 import {
   bootSyncDelivery,
   type SyncDeliveryBed,
@@ -29,7 +30,7 @@ import {
 import { labelText } from "@repo/sdk/label";
 import { LABELS_FEATURE } from "@repo/server-contract/protocol";
 import type { TaskLabelArgs } from "@repo/server-contract/sync.contract";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK = documentTaskId(1);
 const THEIR_TASK = documentTaskId(8);
@@ -133,6 +134,7 @@ describe("the labels an organisation shares", () => {
         orgId: bed.orgId,
         tasks: bed.rowsOnServer("task"),
         names: [],
+        resending: false,
       });
 
       await expect(shown()).resolves.toEqual([
@@ -238,6 +240,166 @@ describe("the labels an organisation shares", () => {
       await change({ taskId: THEIR_TASK, set: ["client=Acme"] });
       await bed.settle();
       expect(onServer(THEIR_TASK)).toEqual(named(["client", "Acme"]));
+    });
+
+    it("holds back only the label the server fails on, and sends it once it saves it", async () => {
+      await bed.createTask(2, "Report for Nova");
+      await bed.settle();
+      bed.pushThrough((batch, deliver) =>
+        batch.mutations[0]?.name === "task.label"
+          ? failingOn(TASK)(batch, deliver)
+          : Promise.resolve(deliver(batch)),
+      );
+
+      await change({ set: ["client=Acme"] });
+      await change({ taskId: documentTaskId(2), set: ["client=Nova"] });
+      await bed.rename(1, "Renamed");
+      await bed.settle();
+
+      expect(onServer(documentTaskId(2))).toEqual(named(["client", "Nova"]));
+      expect(bed.titlesOn(bed.orgId)).toContain("Renamed");
+      expect(onServer()).toEqual([]);
+      await expect(shown()).resolves.toEqual(["client=Acme"]);
+
+      bed.pushThrough(null);
+      await bed.settle();
+
+      expect(onServer()).toEqual(named(["client", "Acme"]));
+    });
+
+    it("does not say a label waits when its task is what is not sent", async () => {
+      await bed.createTask(2, "Report for Nova");
+      await bed.settle();
+      bed.pushThrough(failingOn(documentTaskId(2)));
+      await bed.rename(2, "Renamed");
+      await change({ taskId: documentTaskId(2), set: ["client=Nova"] });
+      await bed.settle();
+
+      const [outbox] = bed.core.module.get(LabelService).syncOutboxes();
+      const identity = await bed.connect();
+
+      await expect(outbox?.waiting(identity)).resolves.toBe(0);
+    });
+
+    it("does not show the older label a pull read before mine went through", async () => {
+      setOnAnotherDevice(TASK, "client=Nova");
+      const pull = vi.mocked(bed.server.pullChanges).getMockImplementation();
+      const held = Promise.withResolvers<void>();
+      const read = Promise.withResolvers<void>();
+      vi.mocked(bed.server.pullChanges).mockImplementationOnce(
+        async (input) => {
+          const page = await pull?.(input);
+          read.resolve();
+          await held.promise;
+          if (page === undefined) throw new Error("nothing was pulled");
+          return page;
+        },
+      );
+      const received: unknown[] = [];
+      const labels = bed.core.module.get(LabelService);
+      const receive = labels.receive.bind(labels);
+      vi.spyOn(labels, "receive").mockImplementation(async (rows) => {
+        await receive(rows);
+        received.push(await shown());
+      });
+
+      const passing = bed.settle();
+      await read.promise;
+      await change({ set: ["client=Acme"] });
+      await vi.waitFor(() => {
+        expect(onServer()).toEqual(named(["client", "Acme"]));
+      });
+      held.resolve();
+      await passing;
+      await bed.settle();
+
+      expect(received).not.toContainEqual(["client=Nova"]);
+      await expect(shown()).resolves.toEqual(["client=Acme"]);
+    });
+
+    describe("once the server came back from an older backup", () => {
+      let restore: () => void;
+
+      beforeEach(async () => {
+        await change({ set: ["client=Nova"] });
+        await bed.settle();
+        bed.tick();
+        restore = bed.backUpServer();
+      });
+
+      async function restored(meanwhile = () => {}): Promise<void> {
+        restore();
+        bed.tick();
+        meanwhile();
+        await bed.restart();
+        await bed.settle();
+      }
+
+      it("brings back the labels written since", async () => {
+        await change({ set: ["client=Acme", "urgent"] });
+        await bed.settle();
+
+        await restored();
+
+        expect(onServer()).toEqual(
+          expect.arrayContaining(named(["client", "Acme"], ["urgent", null])),
+        );
+        await expect(shown()).resolves.toEqual(["client=Acme", "urgent"]);
+      });
+
+      it("leaves the label another device wrote since the restore", async () => {
+        await change({ set: ["client=Acme", "urgent"] });
+        await bed.settle();
+
+        await restored(() => {
+          setOnAnotherDevice(TASK, "client=Initech");
+        });
+
+        expect(onServer()).toEqual(
+          expect.arrayContaining(
+            named(["client", "Initech"], ["urgent", null]),
+          ),
+        );
+        await expect(shown()).resolves.toEqual(["client=Initech", "urgent"]);
+      });
+
+      it("keeps the label of a colleague's task until their device brings the task back", async () => {
+        becomeAdmin(bed);
+        bed.letManageLabels();
+        await pullFromAColleague(bed, { id: THEIR_TASK });
+        await change({ taskId: THEIR_TASK, set: ["client=Acme"] });
+        await bed.settle();
+        expect(onServer(THEIR_TASK)).toEqual(named(["client", "Acme"]));
+
+        await restored();
+
+        await expect(shown(THEIR_TASK)).resolves.toEqual(["client=Acme"]);
+        expect(onServer(THEIR_TASK)).toBeUndefined();
+
+        await pullFromAColleague(bed, { id: THEIR_TASK });
+        await bed.settle();
+
+        expect(onServer(THEIR_TASK)).toEqual(named(["client", "Acme"]));
+        await expect(shown(THEIR_TASK)).resolves.toEqual(["client=Acme"]);
+      });
+
+      it("brings back the name an administrator gave a label", async () => {
+        becomeAdmin(bed);
+        await bed.core.commands.execute(
+          new RenameLabelCommand({
+            orgId: bed.orgId,
+            from: labelOf("client=Nova"),
+            to: labelOf("client=Nova SA"),
+          }),
+        );
+        await bed.settle();
+        expect(bed.rowsOnServer("label_name")).toHaveLength(1);
+
+        await restored();
+
+        expect(bed.rowsOnServer("label_name")).toHaveLength(1);
+        await expect(shown()).resolves.toEqual(["client=Nova SA"]);
+      });
     });
 
     it("sends nothing more of an organisation I left", async () => {

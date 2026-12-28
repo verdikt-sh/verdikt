@@ -1,5 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
 
+import { namingMissingTable } from "~/libs/postgres/missing-table";
+import type {
+  SeededPolicies,
+  ChangedPolicy,
+  StoragePolicyRepositoryPort,
+} from "~/storage/database/storage-policy.repository.port";
 import { STORAGE_DB, type StorageDb } from "~/storage/database/storage.tables";
 import type {
   StorageLimits,
@@ -9,21 +15,6 @@ import {
   STORED_KINDS,
   type StoredKindName,
 } from "~/storage/domain/stored-kind";
-
-export interface SeededPolicies {
-  organizationId: string;
-  policies: readonly StoragePolicy[];
-  at: Date;
-}
-
-export interface ChangedPolicy {
-  organizationId: string;
-  kind: StoredKindName;
-  limits: StorageLimits;
-  revision: number;
-  memberId: string;
-  at: Date;
-}
 
 interface PolicyRow {
   keep: boolean;
@@ -58,7 +49,7 @@ function toPolicy(kind: StoredKindName, row: PolicyRow): StoragePolicy {
 }
 
 @Injectable()
-export class StoragePolicyRepository {
+export class StoragePolicyRepository implements StoragePolicyRepositoryPort {
   public constructor(@Inject(STORAGE_DB) private readonly db: StorageDb) {}
 
   public async seed({
@@ -101,12 +92,14 @@ export class StoragePolicyRepository {
     organizationId: string,
     kind: StoredKindName,
   ): Promise<StoragePolicy | null> {
-    const row = await this.db
-      .selectFrom("storage_policy")
-      .select(COLUMNS)
-      .where("org_id", "=", organizationId)
-      .where("kind", "=", kind)
-      .executeTakeFirst();
+    const row = await namingMissingTable(
+      this.db
+        .selectFrom("storage_policy")
+        .select(COLUMNS)
+        .where("org_id", "=", organizationId)
+        .where("kind", "=", kind)
+        .executeTakeFirst(),
+    );
     return row === undefined ? null : toPolicy(kind, row);
   }
 

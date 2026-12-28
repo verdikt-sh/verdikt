@@ -19,10 +19,9 @@ import {
 } from "~/frictions/database/frictions.tables";
 import {
   deleteLeavingRows,
-  type RowPrune,
   sizeOfLeavingRows,
-  type StoredSize,
-} from "~/storage/storage.service";
+} from "~/libs/postgres/leaving-rows";
+import type { RowPrune, StoredSize } from "~/storage/storage.service";
 
 function matching(
   eb: ExpressionBuilder<FrictionsTables, "friction">,

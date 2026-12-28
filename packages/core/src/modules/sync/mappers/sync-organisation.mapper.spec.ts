@@ -144,4 +144,37 @@ describe("SyncOrganisationMapper", () => {
       documents: { sent: 2, total: 9 },
     });
   });
+
+  it("keeps a resend halfway and the ones before it, and reads a row that never had one", () => {
+    const text = JSON.stringify({
+      v: 2,
+      value: {
+        since: null,
+        tasks: { sent: 0, total: 0 },
+        documents: { sent: 0, total: 0 },
+        seen: { id: "epoch-1", seq: 12 },
+        resend: { phase: "sending", total: { tasks: 3, documents: 1 } },
+        resends: {
+          inARow: 1,
+          startedAt: AT.toISOString(),
+          owedAt: null,
+          endedAt: null,
+        },
+      },
+    });
+
+    const organisation = mapper.toDomain(rowWith({ upload_json: text }));
+
+    expect(organisation.resend).toEqual({
+      phase: "sending",
+      total: { tasks: 3, documents: 1 },
+    });
+    expect(organisation.resends.startedAt).toEqual(AT);
+    expect(mapper.toPersistence(organisation).upload_json).toBe(text);
+    expect(mapper.toDomain(rowWith({}))).toMatchObject({
+      seen: null,
+      resend: null,
+      owesResend: false,
+    });
+  });
 });

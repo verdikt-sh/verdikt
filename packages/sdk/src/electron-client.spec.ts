@@ -1239,7 +1239,16 @@ describe("the request of a failed call", () => {
     const router = os.router({
       sync: {
         watchStatus: os.sync.watchStatus.handler(async function* () {
-          yield { status: { state: "solo" as const }, pulled: 0, next: 1 };
+          yield {
+            orgId: null,
+            status: { state: "solo" as const },
+            pulled: 0,
+            next: 1,
+            unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+            unsentElsewhere: [],
+            live: true,
+            restored: null,
+          };
           await Promise.reject(new Error("boom"));
         }),
       },
@@ -1358,7 +1367,16 @@ function streamingHost(): ServedHost {
   const router = os.router({
     sync: {
       watchStatus: os.sync.watchStatus.handler(async function* () {
-        yield { status: { state: "solo" as const }, pulled: 0, next: 1 };
+        yield {
+          orgId: null,
+          status: { state: "solo" as const },
+          pulled: 0,
+          next: 1,
+          unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+          unsentElsewhere: [],
+          live: true,
+          restored: null,
+        };
         await new Promise<never>(() => {});
       }),
     },

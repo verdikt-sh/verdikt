@@ -31,7 +31,7 @@ describe("SyncRunnersService", () => {
     runners = new SyncRunnersService(new LoggingService(logger));
     started = [];
     ends = [];
-    runners.serve((orgId) => {
+    runners.serve(({ orgId }) => {
       started.push(orgId);
       const { promise, resolve } = Promise.withResolvers<void>();
       ends.push(resolve);
@@ -71,51 +71,49 @@ describe("SyncRunnersService", () => {
     expect(await settledAfterFlush(removed)).toBe(true);
   });
 
-  it("runs again once, after the wait a busy server gave", async () => {
-    const run = runners.wake(NORTHWIND);
-    runners.refused(NORTHWIND, 3_000);
-    ends[0]?.();
-    await run;
-
-    await vi.advanceTimersByTimeAsync(2_999);
-    expect(started).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(started).toHaveLength(2);
-  });
-
-  it("leaves a retry refused again to the next wake, which may be retried in turn", async () => {
-    runners.serve(async (orgId) => {
-      started.push(orgId);
-      await Promise.resolve();
-      runners.refused(orgId, 3_000);
+  it("tells the run in flight to stop when its runner is removed or closed", async () => {
+    const signals: AbortSignal[] = [];
+    runners.serve(async ({ signal, nudge }) => {
+      signals.push(signal);
+      while (!signal.aborted) {
+        await nudge.after(nudge.count);
+      }
     });
-    await runners.wake(NORTHWIND);
-    await vi.advanceTimersByTimeAsync(60_000);
-    const first = started.length;
 
-    await runners.wake(NORTHWIND);
-    await vi.advanceTimersByTimeAsync(60_000);
+    void runners.wake(NORTHWIND);
+    void runners.wake(CONTOSO);
+    await flushed();
+    expect(signals.map(({ aborted }) => aborted)).toEqual([false, false]);
 
-    expect(first).toBe(2);
-    expect(started).toHaveLength(4);
+    expect(await settledAfterFlush(runners.remove(NORTHWIND))).toBe(true);
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true, false]);
+    expect(await settledAfterFlush(runners.close())).toBe(true);
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true, true]);
   });
 
-  it("runs no more for a busy server once its runner is removed", async () => {
-    const run = runners.wake(NORTHWIND);
-    runners.refused(NORTHWIND, 3_000);
-    ends[0]?.();
-    await run;
+  it("nudges the run in flight, which is not made to wait for the next one", async () => {
+    let heard = 0;
+    runners.serve(async ({ nudge, signal }) => {
+      while (!signal.aborted) {
+        await nudge.after(nudge.count);
+        heard += 1;
+      }
+    });
 
-    await runners.remove(NORTHWIND);
-    await vi.advanceTimersByTimeAsync(10_000);
+    void runners.wake(NORTHWIND);
+    await flushed();
+    const before = heard;
+    void runners.wake(NORTHWIND);
+    await flushed();
+    const after = heard;
+    await runners.close();
 
-    expect(started).toHaveLength(1);
+    expect(after - before).toBe(1);
   });
 
   it("closes once every run in flight ended, and runs nothing after", async () => {
     void runners.wake(NORTHWIND);
     void runners.wake(NORTHWIND);
-    runners.refused(NORTHWIND, 3_000);
     const closed = runners.close();
     expect(runners.isClosed).toBe(true);
     expect(await settledAfterFlush(closed)).toBe(false);
@@ -129,7 +127,7 @@ describe("SyncRunnersService", () => {
   });
 
   it("logs a run that fails, and runs again at the next wake", async () => {
-    runners.serve((orgId) => {
+    runners.serve(({ orgId }) => {
       started.push(orgId);
       return Promise.reject(new Error("the database is busy"));
     });
