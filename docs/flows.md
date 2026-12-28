@@ -157,7 +157,7 @@ A variant names its own agent with an `agent` field on its item, beside `skill`,
     [{ "label": "claude" }, { "label": "codex", "agent": "codex" }]
 ```
 
-The task view shows the agent of each session step, and the sidebar names it after a step whose agent is not Claude, as `implement · Codex`.
+The task view shows the agent of each session step, and the sidebar shows its icon at the right of the step.
 
 A Codex step runs `codex exec` once, in the step's terminal, with nobody to answer it: it reads the `SKILL.md` of its skill, as it was when the flow started, does the step, and ends with its reply and a value for each output the step declares. Once it exits, the outputs are recorded as if the step had posted them, and the reply ends the step as in a session: the step goes on when it carries the done marker, and waits otherwise. A Codex step that fails, or whose skill has no `SKILL.md`, waits; retry it to run it again, since it does not start twice.
 
