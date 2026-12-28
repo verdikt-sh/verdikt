@@ -1,3 +1,4 @@
+import type { Agent, AgentCapability } from "@repo/sdk";
 import type { ReactNode } from "react";
 
 import { type LookedUpAgent, useAgentSignIn } from "~/api/agent.queries";
@@ -5,8 +6,20 @@ import { AgentIcon } from "~/components/agent-icon";
 import { Button } from "~/components/ui/button";
 import { SettingLine } from "~/features/settings/components/setting-line";
 import { AGENT_SETTINGS } from "~/features/settings/lib/agent-settings";
-import { agentLimitsOf } from "~/lib/agent-limits";
 import { MESSAGES, messageOf } from "~/lib/messages";
+
+const LIMITS: readonly { capability: AgentCapability; text: string }[] = [
+  { capability: "skills", text: "its skills are not listed" },
+  { capability: "locks-folder", text: "no picked-up tasks" },
+  { capability: "accounts", text: "one account" },
+];
+
+function agentLimitsOf({ capabilities }: Agent): string | null {
+  const limits = LIMITS.filter(
+    ({ capability }) => !capabilities.includes(capability),
+  ).map(({ text }) => text);
+  return limits.length === 0 ? null : `In Verdikt: ${limits.join(", ")}.`;
+}
 
 function Command({ children }: { children: string }) {
   return (
