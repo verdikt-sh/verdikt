@@ -1,14 +1,25 @@
 import type { PublishedRelease } from "@repo/sdk";
 import { CircleArrowUp } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "~/components/ui/button";
-import { Card } from "~/components/ui/card";
 import { useUpdateBlocked } from "~/hooks/use-update-blocked";
 import { useUpdateReady } from "~/hooks/use-update-ready";
+import { hasBreakingNews } from "~/lib/breaking-news";
 import { installUpdate, moveToApplications, requestUpdate } from "~/lib/host";
-import { type Message, messageOf } from "~/lib/messages";
+import { loadedCode, loadedComponent } from "~/lib/loaded-code";
+import { type Message, MESSAGES, messageOf } from "~/lib/messages";
 import { openOutside } from "~/lib/open-outside";
+
+const AppUpdateDialog = loadedComponent(
+  loadedCode(
+    () =>
+      import("~/components/app-update-dialog").then(
+        (module) => module.AppUpdateDialog,
+      ),
+    "update question",
+  ),
+);
 
 type NoticeState = "newer" | "downloaded" | "outside-applications";
 
@@ -33,15 +44,17 @@ function useNoticeState(version: string): NoticeState {
 
 export function NewerReleaseNotice({ release }: { release: PublishedRelease }) {
   const state = useNoticeState(release.version);
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
   useEffect(() => {
     requestUpdate(release.version);
   }, [release.version]);
+  const asksFirst = hasBreakingNews(release.breaking);
   const { text, detail, action } = noticeMessage(state, release.version);
   const viewRelease = (): void => {
     openOutside(release.url);
   };
   return (
-    <Card tone="info" size="list" className="mx-2 mt-auto mb-2 shrink-0">
+    <>
       <div className="flex items-start gap-2 px-2.5 py-2">
         <CircleArrowUp
           aria-hidden="true"
@@ -52,12 +65,19 @@ export function NewerReleaseNotice({ release }: { release: PublishedRelease }) {
           {detail === undefined ? null : (
             <div className="text-muted-foreground">{detail}</div>
           )}
+          {release.breaking.changes.length > 0 && (
+            <div className="text-muted-foreground">
+              {MESSAGES["RELEASE.BREAKS"].text}
+            </div>
+          )}
           <div className="flex flex-wrap gap-x-3">
             <Button
               variant="inline-link"
               size="inline"
-              onClick={() => {
-                if (state === "downloaded") {
+              onClick={(event) => {
+                if (state === "downloaded" && asksFirst) {
+                  setOpener(event.currentTarget);
+                } else if (state === "downloaded") {
                   installUpdate();
                 } else if (state === "outside-applications") {
                   moveToApplications();
@@ -76,6 +96,16 @@ export function NewerReleaseNotice({ release }: { release: PublishedRelease }) {
           </div>
         </div>
       </div>
-    </Card>
+      {opener !== null && (
+        <AppUpdateDialog
+          release={release}
+          focus={{ opener, moveOn: () => undefined }}
+          onClose={() => {
+            setOpener(null);
+          }}
+          onInstall={installUpdate}
+        />
+      )}
+    </>
   );
 }

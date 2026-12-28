@@ -1,3 +1,4 @@
+import type { PublishedRelease } from "@repo/sdk";
 import { useEffect } from "react";
 
 import { useNewerRelease } from "~/api/release.queries";
@@ -10,11 +11,9 @@ import { useUpdateReady } from "~/hooks/use-update-ready";
 import { hostAvailable, requestUpdate } from "~/lib/host";
 
 export type UpdateState =
-  | {
+  | ({
       status: "ready" | "outside-applications" | "downloading" | "newer";
-      version: string;
-      url: string;
-    }
+    } & PublishedRelease)
   | { status: ReleaseCheckState };
 
 export function useUpdateState(): UpdateState {
@@ -31,15 +30,14 @@ export function useUpdateState(): UpdateState {
   if (newer === null) {
     return { status: check };
   }
-  const found = { version: newer.version, url: newer.url };
   if (ready === newer.version) {
-    return { status: "ready", ...found };
+    return { status: "ready", ...newer };
   }
   if (blocked === "outside-applications") {
-    return { status: "outside-applications", ...found };
+    return { status: "outside-applications", ...newer };
   }
   if (hostAvailable && blocked === null) {
-    return { status: "downloading", ...found };
+    return { status: "downloading", ...newer };
   }
-  return { status: "newer", ...found };
+  return { status: "newer", ...newer };
 }

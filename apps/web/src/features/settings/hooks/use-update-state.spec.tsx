@@ -1,3 +1,4 @@
+import type { PublishedRelease } from "@repo/sdk";
 import type { UpdateBlock } from "@repo/sdk/electron-bridge";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
@@ -6,7 +7,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { useUpdateState } from "~/features/settings/hooks/use-update-state";
 
 const host = vi.hoisted(() => ({
-  newer: null as { version: string; url: string } | null,
+  newer: null as PublishedRelease | null,
   ready: null as string | null,
   blocked: null as UpdateBlock | null,
   requestUpdate: vi.fn<(version: string) => void>(),
@@ -28,6 +29,7 @@ vi.mock("~/lib/host", async () => {
 const RELEASE = {
   version: "0.5.0",
   url: "https://github.com/verdikt-sh/verdikt/releases/tag/v0.5.0",
+  breaking: { changes: [], isComplete: true },
 };
 
 function renderUpdateState() {

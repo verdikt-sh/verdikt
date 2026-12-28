@@ -13,6 +13,7 @@ const host = vi.hoisted(() => ({
       release: {
         version: "0.5.0",
         url: "https://github.com/verdikt-sh/verdikt/releases/tag/v0.5.0",
+        breaking: { changes: [], isComplete: true },
       },
     }),
   ),
@@ -58,6 +59,7 @@ it("opens About and checks for updates now when the app menu asks", async () => 
     expect(queryClient.getQueryData(newerReleaseQuery().queryKey)).toEqual({
       version: "0.5.0",
       url: "https://github.com/verdikt-sh/verdikt/releases/tag/v0.5.0",
+      breaking: { changes: [], isComplete: true },
     });
   });
   expect(host.checkNow).toHaveBeenCalledOnce();

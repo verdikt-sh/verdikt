@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import {
@@ -10,6 +10,7 @@ import type { UpdateState } from "~/features/settings/hooks/use-update-state";
 const RELEASE = {
   version: "0.5.0",
   url: "https://github.com/verdikt-sh/verdikt/releases/tag/v0.5.0",
+  breaking: { changes: [], isComplete: true },
 };
 
 type Actions = {
@@ -73,6 +74,29 @@ it("restarts to update once the newer release is ready", () => {
 
   expect(screen.getByText("Verdikt 0.5.0 is ready")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Restart to update" }));
+  expect(onInstall).toHaveBeenCalledOnce();
+});
+
+it("shows the breaking changes before it restarts", () => {
+  const onInstall = vi.fn();
+  renderRow(
+    {
+      status: "ready",
+      ...RELEASE,
+      breaking: {
+        changes: [{ version: "0.5.0", text: "flows move" }],
+        isComplete: true,
+      },
+    },
+    { onInstall },
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Restart to update" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("flows move")).toBeInTheDocument();
+  expect(onInstall).not.toHaveBeenCalled();
+
+  fireEvent.click(dialog.getByRole("button", { name: /^Restart to update/u }));
   expect(onInstall).toHaveBeenCalledOnce();
 });
 

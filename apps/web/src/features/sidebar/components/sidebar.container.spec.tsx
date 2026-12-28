@@ -1088,6 +1088,7 @@ it("tells of a newer release once the host has found one", async () => {
   host.newer.mockResolvedValue({
     version: "0.3.0",
     url: "https://github.com/verdikt-sh/verdikt/releases/tag/v0.3.0",
+    breaking: { changes: [], isComplete: true },
   });
   renderSidebar();
 
