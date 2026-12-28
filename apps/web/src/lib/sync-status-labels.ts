@@ -1,12 +1,12 @@
 import type { SyncStatus } from "@repo/sdk";
 
-export const SYNC_STATUS_LABELS: Record<
-  Exclude<SyncStatus["state"], "solo">,
-  string
-> = {
+type ShownSyncState = Exclude<SyncStatus["state"], "solo"> | "live-off";
+
+export const SYNC_STATUS_LABELS: Record<ShownSyncState, string> = {
   uploading: "Uploading",
   syncing: "Syncing",
   synced: "Synced",
   offline: "Offline",
   paused: "Sync paused",
+  "live-off": "Live updates off",
 };

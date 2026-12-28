@@ -15,11 +15,11 @@ import { useVersionedDocuments } from "~/api/versioned-document.queries";
 import { useWorktreePresence } from "~/api/worktree-presence.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { LeftConflictBanner } from "~/components/app-shell/left-conflict-banner";
+import { NotSentMark } from "~/components/app-shell/not-sent-mark";
 import { Page, PageHeader, PageTitle } from "~/components/app-shell/page";
 import { PutBackBanner } from "~/components/app-shell/put-back-banner";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
 import { LoadingIndicator } from "~/components/loading-indicator";
-import { WorktreeFailed } from "~/components/worktree-failed";
 import { DocumentList } from "~/features/task-view/components/document-list";
 import {
   FlowRunLine,
@@ -35,6 +35,7 @@ import {
 import { RunList } from "~/features/task-view/components/run-list";
 import { SessionList } from "~/features/task-view/components/session-list";
 import { TaskBreadcrumb } from "~/features/task-view/components/task-breadcrumb";
+import { TaskLine } from "~/features/task-view/components/task-line";
 import { TaskMenu } from "~/features/task-view/components/task-menu";
 import { TaskMeta } from "~/features/task-view/components/task-meta";
 import {
@@ -42,13 +43,14 @@ import {
   TaskStateSwitch,
 } from "~/features/task-view/components/task-state-switch";
 import { TaskViewColumns } from "~/features/task-view/components/task-view-columns";
+import { WorktreeLine } from "~/features/task-view/components/worktree-line";
 import { WorktreeMissing } from "~/features/task-view/components/worktree-missing";
+import { useDocumentsNotSent } from "~/features/task-view/hooks/use-documents-not-sent";
 import { useViewPosition } from "~/features/task-view/hooks/use-view-position";
 import { useArchiveRequestActions } from "~/hooks/use-archive-request";
 import { useFlowEntries } from "~/hooks/use-flow-entries";
 import { useNow } from "~/hooks/use-now";
 import { useRestore } from "~/hooks/use-restore";
-import { useRetryWorktree } from "~/hooks/use-retry-worktree";
 import { useShortcut } from "~/hooks/use-shortcut";
 import { useTaskAutomation } from "~/hooks/use-task-automation";
 import { useTaskMoves } from "~/hooks/use-task-moves";
@@ -110,6 +112,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   ).data;
   const unreadComments = useUnreadCommentsByPath(taskId);
   const notShared = useNotShared(taskId);
+  const notSent = useDocumentsNotSent(taskId);
   const documents = useVersionedDocuments(
     task === null || pickedUp ? null : taskId,
   );
@@ -221,6 +224,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
               blockReason={agentLaunchBlock}
               onTurn={onTurn}
             />
+            <NotSentMark kind="task" rowId={task.id} />
           </TaskMeta>
           {pickedUp && <PickedUpActivity taskId={task.id} />}
           <HeaderOutputs run={shownRun} />
@@ -265,6 +269,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                     readAt={new Date(documentList.dataUpdatedAt)}
                     unreadComments={unreadComments}
                     notShared={notShared}
+                    notSent={notSent}
                   />
                 )
               }
@@ -476,24 +481,4 @@ function RestoreInPlace({
       }}
     />
   );
-}
-
-function WorktreeLine({ task }: { task: Task }) {
-  const { worktree } = task;
-  const retry = useRetryWorktree(task);
-  if (worktree.status === "creating" && worktree.kind === "worktree") {
-    return <TaskLine>{MESSAGES["WORKTREE.CREATING"].text}</TaskLine>;
-  }
-  if (worktree.status === "failed") {
-    return (
-      <TaskLine>
-        <WorktreeFailed failure={worktree.failure} {...retry} />
-      </TaskLine>
-    );
-  }
-  return null;
-}
-
-function TaskLine({ children }: { children: React.ReactNode }) {
-  return <p className="mt-7 text-body-muted">{children}</p>;
 }

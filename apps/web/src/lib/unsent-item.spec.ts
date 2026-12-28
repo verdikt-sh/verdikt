@@ -1,0 +1,95 @@
+import { expect, it } from "vitest";
+
+import {
+  formatNotSent,
+  formatUnsentReturns,
+  repliesInside,
+  unsentMark,
+  unsentSubject,
+  unsentExcerpt,
+  unsentHeading,
+  unsentLine,
+} from "~/lib/unsent-item";
+
+const COMMENT = {
+  kind: "comment",
+  title: "Per key?",
+  path: ".verdikt/tasks/x/plan.md",
+  taskTitle: "Limit the rate",
+  deleted: false,
+} as const;
+
+it.each([
+  [COMMENT, "Comment on plan.md"],
+  [{ ...COMMENT, path: null }, "Comment"],
+  [{ ...COMMENT, deleted: true }, "Deletion of a comment on plan.md"],
+  [{ ...COMMENT, kind: "resolution" } as const, "Resolved thread on plan.md"],
+  [{ ...COMMENT, kind: "document", title: "plan.md" } as const, "plan.md"],
+  [
+    {
+      ...COMMENT,
+      kind: "task",
+      title: "Limit the rate",
+      deleted: true,
+    } as const,
+    "Deletion of “Limit the rate”",
+  ],
+  [
+    { ...COMMENT, kind: "task", title: "", deleted: true } as const,
+    "Deletion of a task",
+  ],
+  [
+    { ...COMMENT, kind: "activity", title: "" } as const,
+    "Activity of the task",
+  ],
+  [
+    { ...COMMENT, kind: "automation", title: "Nightly triage" } as const,
+    "Nightly triage",
+  ],
+  [
+    { ...COMMENT, kind: "automation", title: "", deleted: true } as const,
+    "Deletion of an automation",
+  ],
+])("names %o", (item, heading) => {
+  expect(unsentHeading(item)).toBe(heading);
+});
+
+it("quotes what was written, and nothing of a deletion", () => {
+  expect(unsentExcerpt(COMMENT)).toBe("Per key?");
+  expect(unsentExcerpt({ ...COMMENT, deleted: true })).toBeNull();
+  expect(unsentLine({ ...COMMENT, title: "" })).toBe("Comment on plan.md");
+});
+
+it("counts the replies that wait with a thread, without its first comment", () => {
+  expect(repliesInside({ kind: "thread", inside: 1 })).toBeNull();
+  expect(repliesInside({ kind: "thread", inside: 2 })).toBe(
+    "1 reply waits with it",
+  );
+  expect(repliesInside({ kind: "thread", inside: 3 })).toBe(
+    "2 replies wait with it",
+  );
+});
+
+it("stops counting at 99", () => {
+  expect(formatNotSent(99)).toBe("99 not sent");
+  expect(formatNotSent(100)).toBe("99+ not sent");
+});
+
+it("says what comes back to Personal", () => {
+  expect(formatUnsentReturns(1)).toBe(
+    "1 change is not on the server yet. It comes back to Personal too.",
+  );
+});
+
+it("says the replies of a thread wait with it", () => {
+  const thread = { kind: "thread", inside: 3 } as const;
+
+  expect(unsentMark(thread)).toBe("Thread not sent");
+  expect(unsentSubject(thread)).toBe(
+    "Your team has not received this thread or its 2 replies",
+  );
+  expect(unsentMark({ ...thread, inside: 1 })).toBe("Not sent");
+  expect(unsentSubject({ kind: "comment", inside: 0 })).toBe(
+    "Your team has not received this",
+  );
+});

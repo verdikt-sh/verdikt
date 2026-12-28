@@ -1,4 +1,4 @@
-import type { ServerConnection, SyncStatus } from "@repo/sdk";
+import type { ServerConnection, SyncStatus, SyncUnsent } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -64,6 +64,7 @@ vi.mock("~/lib/host", async () => {
     comment: { listUnread: () => new Promise(() => undefined) },
     sync: {
       status: () => new Promise(() => undefined),
+      listUnsent: () => new Promise(() => undefined),
       disconnect: () => new Promise(() => undefined),
     },
     export: {
@@ -86,9 +87,16 @@ beforeEach(() => {
 type Seed = {
   connection?: ServerConnection | null;
   status?: SyncStatus;
+  unsent?: SyncUnsent;
+  live?: boolean;
 };
 
-async function mount({ connection, status }: Seed, at = "/settings") {
+const NOTHING_UNSENT: SyncUnsent = { count: 0, version: 0, trouble: false };
+
+async function mount(
+  { connection, status, unsent = NOTHING_UNSENT, live = true }: Seed,
+  at = "/settings",
+) {
   const queryClient = new QueryClient();
   if (connection !== undefined) {
     seedCurrentConnection(queryClient, connection);
@@ -96,6 +104,8 @@ async function mount({ connection, status }: Seed, at = "/settings") {
   if (status !== undefined) {
     queryClient.setQueryData(syncStatusQuery().queryKey, {
       status,
+      unsent,
+      live,
       pulled: 0,
       next: 1,
     });
@@ -168,6 +178,60 @@ it.each([
   expect(shownStatus()).toBe(label);
 });
 
+it.each([
+  [{ state: "synced" }, false, /^4 not sent/u],
+  [{ state: "syncing" }, false, /^4 not sent/u],
+  [{ state: "syncing" }, true, /^4 not sent/u],
+  [{ state: "paused", waiting: 3 }, true, /^Sync paused/u],
+] as const)(
+  "with four changes not sent, a sync %o and trouble %s, says %s",
+  async (status, trouble, label) => {
+    await mount({
+      connection: CONNECTION,
+      status,
+      unsent: { count: 4, version: 1, trouble },
+    });
+
+    expect(shownStatus()).toMatch(label);
+  },
+);
+
+it.each([
+  [{ state: "synced" }, 0, /^Live updates off/u],
+  [{ state: "syncing" }, 0, /^Live updates off/u],
+  [{ state: "paused", waiting: 0 }, 0, /^Sync paused/u],
+  [{ state: "synced" }, 1, /^1 not sent/u],
+] as const)(
+  "with the live updates off, a sync %o and %i change not sent, says %s",
+  async (status, count, label) => {
+    await mount({
+      connection: CONNECTION,
+      status,
+      unsent: { count, version: 1, trouble: false },
+      live: false,
+    });
+
+    expect(shownStatus()).toMatch(label);
+  },
+);
+
+it("says in the menu how many changes wait while the server is unreachable", async () => {
+  await mount({
+    connection: CONNECTION,
+    status: { state: "offline", waiting: 1, lastSyncedAt: null },
+  });
+
+  fireEvent.keyDown(screen.getByRole("button", { name: /^Northwind/u }), {
+    key: "Enter",
+  });
+
+  expect(
+    await screen.findByRole("menuitem", {
+      name: "1 change waits on this device",
+    }),
+  ).toBeInTheDocument();
+});
+
 it("says Syncing, never Synced, while the server is unreachable within the grace, then Offline", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const { queryClient } = await mount({
@@ -178,6 +242,8 @@ it("says Syncing, never Synced, while the server is unreachable within the grace
   act(() => {
     queryClient.setQueryData(syncStatusQuery().queryKey, {
       status: { state: "offline", waiting: 0, lastSyncedAt: null },
+      unsent: { count: 0, version: 0, trouble: false },
+      live: true,
       pulled: 0,
       next: 2,
     });
@@ -204,6 +270,8 @@ it("keeps Syncing shown for 400 ms before Synced", async () => {
     act(() => {
       queryClient.setQueryData(syncStatusQuery().queryKey, {
         status: state,
+        unsent: { count: 0, version: 0, trouble: false },
+        live: true,
         pulled: 0,
         next,
       });

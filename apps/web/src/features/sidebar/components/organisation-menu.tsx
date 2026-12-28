@@ -1,3 +1,4 @@
+import type { UnsentItem } from "@repo/sdk";
 import { ChevronsUpDown } from "lucide-react";
 import {
   type ComponentProps,
@@ -19,11 +20,19 @@ export type MenuOrganisation = {
   leaving: boolean;
 };
 
+export type MenuNotSent = {
+  count: number;
+  asOne: boolean;
+  items: readonly UnsentItem[] | null;
+  failed: boolean;
+};
+
 export type OrganisationMenuProps = {
   organisations: readonly MenuOrganisation[];
   current: string | null;
   personalUnread: boolean;
   personalAccount?: string | null | undefined;
+  notSent: MenuNotSent;
   onSwitch: (space: string | null) => void;
   children: ReactNode;
 };

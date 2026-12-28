@@ -1,0 +1,281 @@
+import {
+  type ElectronApplication,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
+import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
+
+import { cleanCreatedTasks, createTask } from "./created-task.js";
+import {
+  createCommentThread,
+  installHostClientProbe,
+  probedDocumentPath,
+  replyToCommentThread,
+} from "./host-client-probe.js";
+import { withApp } from "./launch-app.js";
+import { writeTaskDocument } from "./reader-screen.js";
+import {
+  comeToTheFront,
+  connectedApp,
+  openOrganization,
+  openSpaceMenu,
+  sidebar,
+} from "./server-screen.js";
+import { showTaskView } from "./session-status-screen.js";
+import { NORTHWIND, TestServer } from "./test-server.js";
+import {
+  NOTHING_TO_SEND,
+  TestSync,
+  type TestSyncScript,
+  type TestUnsentItem,
+} from "./test-sync.js";
+
+const TITLE = "Limit the rate of the public API";
+const QUESTION = "Per key, or per route too?";
+const SINCE = "2026-11-14T10:00:00.000Z";
+const MANY = 45;
+const REPLIES = 12;
+
+test.afterEach(() => {
+  cleanCreatedTasks();
+});
+
+function scripted() {
+  const server = new TestServer(test.info().outputPath("test-server"));
+  const sync = new TestSync(test.info().outputPath("test-sync"));
+  server.write(NORTHWIND);
+  sync.write(NOTHING_TO_SEND);
+  const play = async (
+    page: Page,
+    script: Partial<TestSyncScript>,
+  ): Promise<void> => {
+    sync.write({ ...NOTHING_TO_SEND, ...script });
+    await comeToTheFront(page);
+  };
+  return { env: { ...server.env, ...sync.env }, play };
+}
+
+function commentNotSent(index: number): TestUnsentItem {
+  return {
+    id: `c${String(index)}`,
+    kind: "comment",
+    rowId: `c${String(index)}`,
+    title: `Question ${String(index)}`,
+    reason: "server-error",
+    since: SINCE,
+    copies: true,
+  };
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`what is not sent says so on the item, in the sidebar and in Settings, in the ${theme} theme`, async () => {
+    const { env, play } = scripted();
+    await withApp(
+      test.info().outputPath("user-data"),
+      async (app) => {
+        const page = await connectedApp(app, theme);
+        const foot = sidebar(page).locator("footer");
+        await page.keyboard.press("Escape");
+        const { taskId, path, thread } = await documentWithThread(app, page);
+        const place = { taskId, taskTitle: TITLE, since: SINCE };
+        await showTaskView(page, TITLE);
+
+        await play(page, {
+          unsent: [
+            {
+              ...place,
+              id: "thread",
+              kind: "thread",
+              rowId: thread,
+              threadId: thread,
+              path,
+              title: QUESTION,
+              reason: "server-error",
+              copies: true,
+            },
+            {
+              ...place,
+              id: "document",
+              kind: "document",
+              rowId: "document",
+              path,
+              title: "plan.md",
+              reason: "timeout",
+            },
+            {
+              ...place,
+              id: "task",
+              kind: "task",
+              rowId: taskId,
+              title: TITLE,
+              reason: "too-large",
+              retries: false,
+              copies: true,
+            },
+          ],
+        });
+
+        await expect(foot.getByText("3 not sent")).toBeVisible();
+        const chip = page
+          .getByRole("main", { name: "Task" })
+          .getByRole("button", { name: "Not sent" });
+        const why = page.getByRole("dialog", { name: "Not sent" });
+        await chip.focus();
+        await page.keyboard.press("Enter");
+        await expect(why).toContainText("It is too large to send.");
+        await expect(why.getByRole("button", { name: "Retry" })).toBeFocused();
+        await expectNoAccessibilityViolations(page, { electron: true });
+        await page.keyboard.press("Escape");
+        await expect(why).toBeHidden();
+        await expect(chip).toBeFocused();
+
+        const menu = await openSpaceMenu(page, "Northwind");
+        await expectNoAccessibilityViolations(page, { electron: true });
+        await menu.getByRole("menuitem", { name: QUESTION }).click();
+        await expect(
+          page
+            .getByRole("status")
+            .filter({ hasText: "did not answer in time" }),
+        ).toBeVisible();
+        await page
+          .getByRole("article")
+          .getByRole("button", { name: "Not sent" })
+          .click();
+        await expect(why).toContainText("The server could not save it.");
+        await expectNoAccessibilityViolations(page, { electron: true });
+        await page.keyboard.press("Escape");
+
+        await openOrganization(app, page);
+        const card = page.getByRole("group", { name: "Not sent" });
+        await expect(card).toContainText(
+          "3 changes have not reached your team.",
+        );
+        await expect(
+          card
+            .getByRole("list", { name: "Changes not sent" })
+            .getByRole("listitem"),
+        ).toHaveCount(3);
+        await expectNoAccessibilityViolations(page, { electron: true });
+
+        await play(page, { live: false });
+        await expect(card).toBeHidden();
+        await expect(
+          page.getByText("Your team’s changes still arrive"),
+        ).toBeVisible();
+        await expectNoAccessibilityViolations(page, { electron: true });
+
+        await page.keyboard.press("Escape");
+        await expect(foot.getByText("Live updates off")).toBeVisible();
+        await play(page, {});
+        await expect(foot.getByText("Synced")).toBeVisible();
+      },
+      { env },
+    );
+  });
+}
+
+async function documentWithThread(
+  app: ElectronApplication,
+  page: Page,
+): Promise<{ taskId: string; path: string; thread: string }> {
+  const { taskId, taskFolder } = await createTask(app, page, TITLE);
+  writeTaskDocument(taskFolder, "plan.md", "# The plan\n\nShort.\n");
+  await installHostClientProbe(page, test.info().outputPath("probe"));
+  let path = "";
+  await expect
+    .poll(async () => {
+      path = await probedDocumentPath(page, taskId, "plan.md").catch(() => "");
+      return path;
+    })
+    .not.toBe("");
+  const thread = await createCommentThread(page, {
+    taskId,
+    path,
+    body: QUESTION,
+  });
+  return { taskId, path, thread };
+}
+
+test("a reply not sent opens on itself, however tall its thread is", async () => {
+  const { env, play } = scripted();
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await connectedApp(app, "light");
+      await page.keyboard.press("Escape");
+      const { taskId, path, thread } = await documentWithThread(app, page);
+      let last = "";
+      for (let index = 1; index <= REPLIES; index += 1) {
+        last = await replyToCommentThread(
+          page,
+          thread,
+          `Reply ${String(index)}\n${"One more line.\n".repeat(4)}`,
+        );
+      }
+      await showTaskView(page, TITLE);
+      await play(page, {
+        unsent: [
+          {
+            id: "last",
+            kind: "comment",
+            rowId: last,
+            taskId,
+            taskTitle: TITLE,
+            threadId: thread,
+            path,
+            title: "The last reply",
+            reason: "server-error",
+            since: SINCE,
+            copies: true,
+          },
+        ],
+      });
+      await expect(sidebar(page).getByText("1 not sent")).toBeVisible();
+
+      const menu = await openSpaceMenu(page, "Northwind");
+      await menu.getByRole("menuitem", { name: "The last reply" }).click();
+
+      await expect(
+        page.getByRole("article").getByRole("button", { name: "Not sent" }),
+      ).toBeInViewport();
+    },
+    { env },
+  );
+});
+
+test("a long list shows twenty changes at a time, and a server that saves nothing shows one line in place of the list", async () => {
+  const { env, play } = scripted();
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await connectedApp(app, "light");
+      const card = page.getByRole("group", { name: "Not sent" });
+      const rows = page
+        .getByRole("list", { name: "Changes not sent" })
+        .getByRole("listitem");
+
+      await play(page, {
+        unsent: Array.from({ length: MANY }, (_item, index) =>
+          commentNotSent(index),
+        ),
+      });
+      await expect(rows).toHaveCount(20);
+      await expect(card).toContainText("20 of 45 shown");
+      await card.getByRole("button", { name: "Show more" }).click();
+      await card.getByRole("button", { name: "Show more" }).click();
+      await expect(rows).toHaveCount(MANY);
+      await expect(
+        card.getByRole("button", { name: "Show more" }),
+      ).toBeHidden();
+
+      await play(page, { waiting: 12, trouble: true });
+      const trouble = page.getByText("The server has trouble saving");
+      await expect(trouble).toBeVisible();
+      await expect(card).toContainText("12 changes wait on this device.");
+      await expect(rows).toHaveCount(0);
+      await expectNoAccessibilityViolations(page, { electron: true });
+    },
+    { env },
+  );
+});

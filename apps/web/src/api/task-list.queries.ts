@@ -41,3 +41,12 @@ export function useCachedTaskSessions(taskId: string): readonly Session[] {
   });
   return data ?? NO_SESSIONS;
 }
+
+export function useCachedIsMyTask(taskId: string | null): boolean {
+  const { data } = useQuery({
+    ...taskListQuery(),
+    enabled: false,
+    select: ({ tasks }) => tasks.some(({ id }) => id === taskId),
+  });
+  return data !== false;
+}

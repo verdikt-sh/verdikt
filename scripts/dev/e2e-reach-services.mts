@@ -350,7 +350,7 @@ export const SERVICES: readonly Reach[] = [
       ...settings("upload"),
     ],
     words: ["disconnect", "outbox", "sharing", "sync", "uploading"],
-    specs: [...REAL_SERVER, "sync-status", "personal-connect"],
+    specs: [...REAL_SERVER, "sync-not-sent", "sync-status", "personal-connect"],
   },
   {
     area: "system",

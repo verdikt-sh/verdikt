@@ -5,8 +5,13 @@ import { cn } from "~/lib/cn";
 export type DialogPoint = {
   icon: LucideIcon;
   text: string;
-  tone?: "success";
+  tone?: "success" | "warning";
 };
+
+const TONES = {
+  success: "text-success",
+  warning: "text-warning",
+} as const satisfies Record<NonNullable<DialogPoint["tone"]>, string>;
 
 export function DialogPoints({ points }: { points: readonly DialogPoint[] }) {
   return (
@@ -17,7 +22,7 @@ export function DialogPoints({ points }: { points: readonly DialogPoint[] }) {
             aria-hidden="true"
             className={cn(
               "mt-0.5 size-3.5 shrink-0",
-              tone === "success" ? "text-success" : "text-muted-foreground",
+              tone === undefined ? "text-muted-foreground" : TONES[tone],
             )}
           />
           <span>{text}</span>

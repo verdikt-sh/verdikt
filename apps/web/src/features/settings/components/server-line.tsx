@@ -16,15 +16,25 @@ type ServerLineProps = {
   retrying: boolean;
   paused: boolean;
   sync: OrganizationSync;
+  live: boolean;
   onRetry: () => void;
 };
 
-type ServerState = "unreachable" | "paused" | "uploading" | "connected";
+type ServerState =
+  | "unreachable"
+  | "paused"
+  | "uploading"
+  | "live-off"
+  | "connected";
+
+const LIVE_OFF_NOTE =
+  "Your team’s changes still arrive, about every two minutes, until live updates are back.";
 
 const STATE_LABELS: Record<ServerState, string> = {
   unreachable: "Unreachable",
   paused: SYNC_STATUS_LABELS.paused,
   uploading: SYNC_STATUS_LABELS.uploading,
+  "live-off": SYNC_STATUS_LABELS["live-off"],
   connected: "Connected",
 };
 
@@ -32,6 +42,7 @@ const STATE_DOTS: Record<ServerState, string> = {
   unreachable: "bg-warning",
   paused: "bg-warning",
   uploading: "bg-success",
+  "live-off": "bg-warning",
   connected: "bg-success",
 };
 
@@ -39,14 +50,21 @@ function stateOf({
   unreachable,
   paused,
   sync,
-}: Pick<ServerLineProps, "unreachable" | "paused" | "sync">): ServerState {
+  live,
+}: Pick<
+  ServerLineProps,
+  "unreachable" | "paused" | "sync" | "live"
+>): ServerState {
   if (unreachable) {
     return "unreachable";
   }
   if (paused) {
     return "paused";
   }
-  return sync.uploading ? "uploading" : "connected";
+  if (sync.uploading) {
+    return "uploading";
+  }
+  return live ? "connected" : "live-off";
 }
 
 function changesWait(waiting: number, until: string): string | null {
@@ -86,9 +104,10 @@ export function ServerLine({
   retrying,
   paused,
   sync,
+  live,
   onRetry,
 }: ServerLineProps) {
-  const state = stateOf({ unreachable, paused, sync });
+  const state = stateOf({ unreachable, paused, sync, live });
   return (
     <SettingLine
       title="Server"
@@ -103,6 +122,9 @@ export function ServerLine({
             </span>
           )}
           {unreachable && <OfflineNote sync={sync} />}
+          {state === "live-off" && (
+            <span className="block">{LIVE_OFF_NOTE}</span>
+          )}
         </>
       }
     >

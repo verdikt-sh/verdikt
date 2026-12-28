@@ -48,6 +48,8 @@ function mount(status: SyncStatus, connection: typeof CONNECTION | null) {
   seedCurrentConnection(queryClient, connection);
   queryClient.setQueryData(syncStatusQuery().queryKey, {
     status,
+    unsent: { count: 0, version: 0, trouble: false },
+    live: true,
     pulled: 0,
     next: 1,
   });

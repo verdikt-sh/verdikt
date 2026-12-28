@@ -33,9 +33,12 @@ const host = vi.hoisted(() => ({
   status: "connected",
   snapshot: {
     status: { state: "solo" },
+    unsent: { count: 0, version: 0, trouble: false },
+    live: true,
     pulled: 0,
     next: 0,
   } as unknown,
+  server: vi.fn<() => Promise<unknown>>(),
   watchStatus:
     vi.fn<
       (
@@ -59,7 +62,7 @@ vi.mock("~/lib/host", async () => {
       listUnread: () => Promise.resolve({ threads: [] }),
     },
     server: {
-      get: () => Promise.resolve({ connection: null }),
+      get: () => host.server(),
       listMembers: () => Promise.resolve({ members: [] }),
     },
     sync: {
@@ -87,7 +90,13 @@ const UPLOADING: SyncStatus = {
 let queryClient: QueryClient;
 
 function snapshot(status: SyncStatus, next: number): SyncStatusSnapshot {
-  return { status, pulled: 0, next };
+  return {
+    status,
+    unsent: { count: 0, version: 0, trouble: false },
+    live: true,
+    pulled: 0,
+    next,
+  };
 }
 
 async function* hanging(
@@ -130,6 +139,7 @@ beforeEach(async () => {
   queryClient = new QueryClient();
   host.status = "connected";
   host.snapshot = snapshot({ state: "solo" }, 0);
+  host.server.mockReset().mockResolvedValue({ connections: [], shown: null });
   host.watchStatus.mockReset();
   logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
@@ -170,6 +180,55 @@ it("opens the stream after the status the page already holds", async () => {
       { signal: expect.any(AbortSignal) },
     );
   });
+});
+
+it("reads the server again when the host says offline, and when it is back", async () => {
+  const { promise: cut, resolve: goOffline } = Promise.withResolvers<null>();
+  const { promise: back, resolve: comeBack } = Promise.withResolvers<null>();
+  const offline = { state: "offline", lastSyncedAt: null } as const;
+  async function* statuses(signal: AbortSignal | undefined) {
+    yield snapshot({ state: "synced" }, 1);
+    await cut;
+    yield snapshot({ ...offline, waiting: 1 }, 2);
+    yield snapshot({ ...offline, waiting: 2 }, 3);
+    await back;
+    yield* hanging(
+      signal,
+      snapshot({ state: "syncing" }, 4),
+      snapshot({ state: "synced" }, 5),
+    );
+  }
+  host.watchStatus.mockImplementation((_input, { signal }) =>
+    Promise.resolve(statuses(signal)),
+  );
+  const shown = () =>
+    queryClient.getQueryData<SyncStatusSnapshot>(syncStatusQuery().queryKey)
+      ?.next;
+  const server = new QueryObserver(queryClient, {
+    ...serverQuery(),
+    staleTime: Infinity,
+  });
+  const stop = server.subscribe(() => undefined);
+
+  follow();
+  await vi.waitFor(() => {
+    expect(shown()).toBe(1);
+    expect(server.getCurrentResult().isSuccess).toBe(true);
+  });
+  expect(host.server).toHaveBeenCalledOnce();
+
+  goOffline(null);
+  await vi.waitFor(() => {
+    expect(shown()).toBe(3);
+  });
+  expect(host.server).toHaveBeenCalledTimes(2);
+
+  comeBack(null);
+  await vi.waitFor(() => {
+    expect(shown()).toBe(5);
+  });
+  expect(host.server).toHaveBeenCalledTimes(3);
+  stop();
 });
 
 it("tells once that the upload is over, with the totals of the last progress it saw", async () => {
@@ -346,6 +405,8 @@ it("reads the tasks, the comments, their author, the unread comments and the ser
   const keys = heldLists();
   streams(snapshot({ state: "synced" }, 4), {
     ...snapshot({ state: "synced" }, 5),
+    unsent: { count: 0, version: 0, trouble: false },
+    live: true,
     pulled: 1,
   });
 
@@ -371,6 +432,8 @@ it("reads the lists again when the status the page holds already counts a pull, 
   const keys = heldLists();
   queryClient.setQueryData(syncStatusQuery().queryKey, {
     ...snapshot({ state: "synced" }, 4),
+    unsent: { count: 0, version: 0, trouble: false },
+    live: true,
     pulled: 3,
   });
   streams();
@@ -397,6 +460,8 @@ it("writes the status of a pull only once the task list shown was read again", a
   });
   streams(snapshot({ state: "syncing" }, 4), {
     ...snapshot({ state: "synced" }, 5),
+    unsent: { count: 0, version: 0, trouble: false },
+    live: true,
     pulled: 1,
   });
 

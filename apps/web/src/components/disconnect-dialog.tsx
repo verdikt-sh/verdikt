@@ -1,4 +1,4 @@
-import { Check, CloudUpload, Link2Off } from "lucide-react";
+import { Check, CloudOff, CloudUpload, Link2Off } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { type DialogPoint, DialogPoints } from "~/components/dialog-points";
@@ -15,9 +15,11 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { useConfirmDialog } from "~/hooks/use-confirm";
+import { formatUnsentReturns } from "~/lib/unsent-item";
 
 type DisconnectDialogProps = {
   organisation: string;
+  notSent?: number;
   busy: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -39,8 +41,17 @@ const POINTS: readonly DialogPoint[] = [
   },
 ];
 
+function notSentPoint(count: number): DialogPoint {
+  return {
+    icon: CloudOff,
+    tone: "warning",
+    text: formatUnsentReturns(count),
+  };
+}
+
 export function DisconnectDialog({
   organisation,
+  notSent = 0,
   busy,
   onCancel,
   onConfirm,
@@ -52,6 +63,7 @@ export function DisconnectDialog({
       : null,
   );
   useConfirmDialog(onConfirm, !busy);
+  const points = notSent > 0 ? [notSentPoint(notSent), ...POINTS] : POINTS;
 
   return (
     <Dialog
@@ -79,7 +91,7 @@ export function DisconnectDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <DialogPoints points={POINTS} />
+          <DialogPoints points={points} />
         </DialogBody>
         <DialogFooter>
           <DialogClose asChild>

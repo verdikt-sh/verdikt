@@ -40,6 +40,7 @@ async function showTrigger(
         organisations={ORGANISATIONS}
         current={NORTHWIND}
         personalUnread={false}
+        notSent={{ count: 0, asOne: false, items: [], failed: false }}
         onSwitch={onSwitch}
         {...props}
       >

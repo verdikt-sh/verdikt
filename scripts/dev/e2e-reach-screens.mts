@@ -287,6 +287,7 @@ export const SCREENS: readonly Reach[] = [
       "sidebar*",
       "start-with-many-tasks",
       "sub-flow",
+      "sync-not-sent",
       "sync-status",
       "task-view",
       "turn-off-on",

@@ -31,7 +31,7 @@ vi.mock("~/lib/host", async () => {
       readFile: (input: { path: string }) => host.readFile(input),
     },
     comment: { listThreads: pending, author: pending, listUnread: pending },
-    sync: { mode: pending },
+    sync: { mode: pending, status: pending, listUnsent: pending },
     openIn: {
       list: () => Promise.resolve({ items: [], detected: true }),
       openFile: () => Promise.resolve({ name: "Zed" }),

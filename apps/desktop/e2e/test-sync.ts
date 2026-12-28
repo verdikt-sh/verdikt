@@ -2,14 +2,24 @@ import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { HOST_ENV } from "@repo/host/host-protocol";
+import type { UnsentItem } from "@repo/sdk";
 
 type Sent = { sent: number; total: number };
+
+export type TestUnsentItem = Pick<
+  UnsentItem,
+  "id" | "kind" | "rowId" | "title" | "reason" | "since"
+> &
+  Partial<UnsentItem>;
 
 export type TestSyncScript = {
   upload: { tasks: Sent; documents: Sent } | null;
   waiting: number;
   behind: boolean;
   lastSyncedAt: string | null;
+  unsent: readonly TestUnsentItem[];
+  trouble: boolean;
+  live: boolean;
 };
 
 export const NOTHING_TO_SEND: TestSyncScript = {
@@ -17,6 +27,9 @@ export const NOTHING_TO_SEND: TestSyncScript = {
   waiting: 0,
   behind: false,
   lastSyncedAt: null,
+  unsent: [],
+  trouble: false,
+  live: true,
 };
 
 export function uploadAt(tasks: Sent, documents: Sent): TestSyncScript {

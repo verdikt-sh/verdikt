@@ -1,6 +1,7 @@
 import { TabLink } from "~/components/app-shell/tab-link";
 import { DocumentKindIcon } from "~/components/ui/document-thumbnail";
 import { VersionMark } from "~/components/version-mark";
+import { NotSentBadge } from "~/features/task-view/components/not-sent-badge";
 import { NotSharedBadge } from "~/features/task-view/components/not-shared-badge";
 import { OpenCommentCount } from "~/features/task-view/components/open-comment-count";
 import type { VersionedDocument } from "~/lib/document-versions";
@@ -14,6 +15,7 @@ type DocumentRowProps = {
   openComments: number;
   unreadComments: number;
   notShared: string | null;
+  notSent: string | null;
 };
 
 export function DocumentRow({
@@ -25,6 +27,7 @@ export function DocumentRow({
   openComments,
   unreadComments,
   notShared,
+  notSent,
 }: DocumentRowProps) {
   const { kind, excerpt, initialPrompt } = document.front.document;
   return (
@@ -55,6 +58,7 @@ export function DocumentRow({
           <div className="truncate text-row-muted">{excerpt}</div>
         </div>
         <NotSharedBadge text={notShared} />
+        <NotSentBadge text={notShared === null ? notSent : null} />
         <OpenCommentCount count={openComments} unread={unreadComments} />
         <span className="shrink-0 text-detail-muted">{age}</span>
       </TabLink>

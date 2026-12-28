@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { UnreadDot } from "~/components/unread-dot";
+import { NotSentSection } from "~/features/sidebar/components/not-sent-section";
 import type { OrganisationMenuProps } from "~/features/sidebar/components/organisation-menu";
 
 const PERSONAL = "personal";
@@ -38,6 +39,7 @@ export function OrganisationDropdown({
   current,
   personalUnread,
   personalAccount,
+  notSent,
   onSwitch,
   trigger,
   startsOpen,
@@ -60,6 +62,7 @@ export function OrganisationDropdown({
         className="w-60"
         size="compact"
       >
+        {notSent.count > 0 && <NotSentSection {...notSent} />}
         <DropdownMenuRadioGroup
           aria-label="Space"
           value={current ?? PERSONAL}

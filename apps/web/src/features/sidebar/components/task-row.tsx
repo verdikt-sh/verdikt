@@ -1,8 +1,9 @@
 import { TASK_TITLE_LENGTH } from "@repo/sdk/task-title";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, FolderGit2, GripVertical } from "lucide-react";
+import { ChevronRight, CloudOff, FolderGit2, GripVertical } from "lucide-react";
 
 import { useTaskUnreadComments } from "~/api/comment.queries";
+import { useTaskHasUnsent } from "~/api/unsent.queries";
 import { CreatorAvatar } from "~/components/creator-avatar";
 import { Input } from "~/components/ui/input";
 import {
@@ -22,6 +23,7 @@ import { useRenameField } from "~/hooks/use-rename-field";
 import { MESSAGES } from "~/lib/messages";
 import { isPickedUp, pickedUpEndOf } from "~/lib/picked-up-task";
 import { type Waiting, waitingCount, waitingName } from "~/lib/unread-label";
+import { UNSENT_TEXTS } from "~/lib/unsent-messages";
 
 type TaskRowProps = {
   row: Extract<TreeRow, { kind: "task" }>;
@@ -111,6 +113,7 @@ export function TaskRow({
   const attention = useAttention(row);
   const needed = needsYou(attention);
   const mark = markOf(row);
+  const notSent = useTaskHasUnsent(row.task.id);
   const movable = !isPickedUp(row.task);
   return (
     <div
@@ -122,7 +125,11 @@ export function TaskRow({
       aria-posinset={row.posInSet}
       aria-expanded={row.expanded}
       aria-selected={selected}
-      aria-label={nameOf(row, attention.waiting)}
+      aria-label={
+        notSent
+          ? `${nameOf(row, attention.waiting)}, ${UNSENT_TEXTS.inTask}`
+          : nameOf(row, attention.waiting)
+      }
       draggable={movable && !renaming}
       data-dragging={dragging || undefined}
       data-drop-before={drop === "top" || undefined}
@@ -203,6 +210,19 @@ export function TaskRow({
         >
           {` ${mark}`}
         </span>
+      )}
+      {notSent && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span
+              aria-hidden="true"
+              className="relative z-10 shrink-0 text-muted-foreground"
+            >
+              <CloudOff className="size-3.5" />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="right">{UNSENT_TEXTS.inTask}</TooltipContent>
+        </Tooltip>
       )}
       <AttentionMarks attention={attention} />
     </div>

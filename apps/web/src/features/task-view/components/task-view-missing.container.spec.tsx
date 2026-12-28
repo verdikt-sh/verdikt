@@ -79,6 +79,7 @@ vi.mock("~/lib/host", async () => {
       rerunStep: never,
     },
     server: { get: never },
+    sync: { status: never, listUnsent: never },
     preference: { get: never, set: never },
     document: {
       list: never,

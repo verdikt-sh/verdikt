@@ -1,0 +1,152 @@
+import type { UnsentItem } from "@repo/sdk";
+
+import { formatCounted, type Noun } from "~/lib/format";
+import { UNSENT_TEXTS } from "~/lib/unsent-messages";
+
+type Named = Pick<
+  UnsentItem,
+  "kind" | "title" | "path" | "taskTitle" | "deleted"
+>;
+
+const REPLY: Noun = { one: "reply waits", other: "replies wait" };
+
+const WITH_REPLIES: Noun = { one: "reply", other: "replies" };
+
+const CHANGE: Noun = { one: "change", other: "changes" };
+
+const REACH: Noun = {
+  one: "change has not reached your team",
+  other: "changes have not reached your team",
+};
+
+const WAIT: Noun = {
+  one: "change waits on this device",
+  other: "changes wait on this device",
+};
+
+const RETURN: Noun = {
+  one: "change is not on the server yet. It comes back",
+  other: "changes are not on the server yet. They come back",
+};
+
+const NAMED_BY_TITLE: ReadonlySet<UnsentItem["kind"]> = new Set([
+  "task",
+  "document",
+  "automation",
+]);
+
+const PLACES: Partial<Record<UnsentItem["kind"], string>> = {
+  task: "Task",
+  automation: "Automation",
+};
+
+const MOST_SHOWN = 99;
+
+const HEADINGS: Record<
+  UnsentItem["kind"],
+  { written: (item: Named) => string; deleted: (item: Named) => string }
+> = {
+  task: {
+    written: ({ title }) => title,
+    deleted: ({ title }) => (title === "" ? "a task" : `“${title}”`),
+  },
+  document: {
+    written: ({ title }) => title,
+    deleted: ({ title }) => (title === "" ? "a document" : title),
+  },
+  thread: {
+    written: (item) => onFile("Comment", item),
+    deleted: (item) => onFile("a comment", item),
+  },
+  comment: {
+    written: (item) => onFile("Comment", item),
+    deleted: (item) => onFile("a comment", item),
+  },
+  resolution: {
+    written: (item) => onFile("Resolved thread", item),
+    deleted: (item) => onFile("a comment", item),
+  },
+  automation: {
+    written: ({ title }) => title,
+    deleted: ({ title }) => (title === "" ? "an automation" : `“${title}”`),
+  },
+  activity: {
+    written: () => "Activity of the task",
+    deleted: () => "the activity of a task",
+  },
+};
+
+function onFile(what: string, { path }: Named): string {
+  const file = path?.split("/").at(-1);
+  return file === undefined ? what : `${what} on ${file}`;
+}
+
+export function unsentHeading(item: Named): string {
+  const { written, deleted } = HEADINGS[item.kind];
+  return item.deleted ? `Deletion of ${deleted(item)}` : written(item);
+}
+
+export function unsentExcerpt({ kind, title, deleted }: Named): string | null {
+  return deleted || title === "" || NAMED_BY_TITLE.has(kind) ? null : title;
+}
+
+export function unsentPlace({ kind, taskTitle }: Named): string | null {
+  return PLACES[kind] ?? taskTitle;
+}
+
+export function unsentLine(item: Named): string {
+  return unsentExcerpt(item) ?? unsentHeading(item);
+}
+
+export function repliesInside({
+  kind,
+  inside,
+}: Pick<UnsentItem, "kind" | "inside">): string | null {
+  return kind === "thread" && inside > 1
+    ? `${formatCounted(inside - 1, REPLY)} with it`
+    : null;
+}
+
+export function unsentSubject({
+  kind,
+  inside,
+}: Pick<UnsentItem, "kind" | "inside">): string {
+  if (kind !== "thread" || inside < 2) {
+    return "Your team has not received this";
+  }
+  const replies = inside - 1;
+  return replies === 1
+    ? "Your team has not received this thread or its reply"
+    : `Your team has not received this thread or its ${formatCounted(replies, WITH_REPLIES)}`;
+}
+
+export function unsentMark({
+  kind,
+  inside,
+}: Pick<UnsentItem, "kind" | "inside">): string {
+  return kind === "thread" && inside > 1
+    ? "Thread not sent"
+    : UNSENT_TEXTS.mark;
+}
+
+export function formatNotSent(count: number): string {
+  return count > MOST_SHOWN
+    ? `${String(MOST_SHOWN)}+ not sent`
+    : `${String(count)} not sent`;
+}
+
+export function formatChangesNotSent(count: number): string {
+  return `${formatCounted(count, CHANGE)} not sent`;
+}
+
+export function formatNotReached(count: number): string {
+  return formatCounted(count, REACH);
+}
+
+export function formatWaitingHere(count: number): string {
+  return formatCounted(count, WAIT);
+}
+
+export function formatUnsentReturns(count: number): string {
+  return `${formatCounted(count, RETURN)} to Personal too.`;
+}

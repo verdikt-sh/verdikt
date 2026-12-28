@@ -17,6 +17,7 @@ import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
 import {
   archivedQuery,
+  invalidateServerState,
   serverQuery,
   syncStatusQuery,
   taskListQuery,
@@ -58,6 +59,17 @@ function watchUploads(onUploaded: (uploaded: SyncUploaded) => void): SeeStatus {
     }
     if (status.state === "solo") {
       upload = null;
+    }
+  };
+}
+
+function watchLink(queryClient: QueryClient): SeeStatus {
+  let offline = false;
+  return ({ state }) => {
+    const now = state === "offline";
+    if (now !== offline) {
+      offline = now;
+      void invalidateServerState(queryClient);
     }
   };
 }
@@ -113,7 +125,12 @@ export function useSyncStatusFeed(
       return;
     }
     const stop = new AbortController();
-    const see = watchUploads(uploaded);
+    const seeUpload = watchUploads(uploaded);
+    const seeLink = watchLink(queryClient);
+    const see: SeeStatus = (status) => {
+      seeUpload(status);
+      seeLink(status);
+    };
     void followAgainOnce(queryClient, {
       name: "sync status",
       signal: stop.signal,
@@ -197,4 +214,13 @@ export function useSyncStatus<Selected>(
     ...syncStatusQuery(),
     select: (snapshot) => select(snapshot.status),
   });
+}
+
+export function useLiveUpdates(): boolean {
+  const { data } = useQuery({
+    ...syncStatusQuery(),
+    enabled: false,
+    select: (snapshot) => snapshot.live,
+  });
+  return data ?? true;
 }

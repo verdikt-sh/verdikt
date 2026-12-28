@@ -30,6 +30,7 @@ type ThreadCardProps = {
   onMarkUnread: (commentId: string) => void;
   actions?: React.ReactNode;
   raised?: boolean;
+  markOf?: (commentId: string) => React.ReactNode;
 };
 
 type DeleteOffer = {
@@ -167,6 +168,7 @@ export function ThreadCard({
   onMarkUnread,
   actions,
   raised = false,
+  markOf,
 }: ThreadCardProps) {
   const first = thread.comments[0];
   const last = thread.comments.at(-1);
@@ -210,6 +212,7 @@ export function ThreadCard({
                 expanded={expanded}
                 now={now}
                 mine={isMine(comment, me)}
+                mark={markOf?.(comment.id)}
                 onEdit={(body) => {
                   onEdit({ commentId: comment.id, body });
                 }}

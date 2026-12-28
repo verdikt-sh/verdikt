@@ -64,7 +64,13 @@ vi.mock("~/lib/host", async () => {
     preference: { get: () => Promise.resolve(SHOWING_NORTHWIND) },
     sync: {
       status: () =>
-        Promise.resolve({ status: { state: "solo" }, next: 0, pulled: 0 }),
+        Promise.resolve({
+          status: { state: "solo" },
+          unsent: { count: 0, version: 0, trouble: false },
+          live: true,
+          next: 0,
+          pulled: 0,
+        }),
       watchStatus: ((_input: unknown, options: { signal?: AbortSignal }) =>
         Promise.resolve(host.streamOf(host.changes, options.signal))) as never,
       watchRefusalNotices: ((
@@ -87,7 +93,13 @@ vi.mock("~/lib/notify", async () => {
 });
 
 function snapshot(status: unknown, next: number): SyncStatusSnapshot {
-  return { status, next, pulled: 0 } as SyncStatusSnapshot;
+  return {
+    status,
+    unsent: { count: 0, version: 0, trouble: false },
+    live: true,
+    next,
+    pulled: 0,
+  } as SyncStatusSnapshot;
 }
 
 function mount({ server = "read" }: { server?: ServerCopy } = {}) {

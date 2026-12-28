@@ -22,6 +22,13 @@ import {
   type SidebarFooterStatus,
 } from "~/features/sidebar/components/sidebar-footer";
 
+const NOTHING_UNSENT = {
+  count: 0,
+  asOne: false,
+  items: [],
+  failed: false,
+};
+
 const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
 
 const SOLO = {
@@ -65,6 +72,7 @@ function connected(status: SidebarFooterStatus | null) {
       { orgId: NORTHWIND, name: "Northwind", unread: false, leaving: false },
     ],
     personalUnread: false,
+    notSent: NOTHING_UNSENT,
     shown: {
       orgId: NORTHWIND,
       name: "Northwind",
@@ -136,6 +144,7 @@ it("says Personal when no organisation is shown", async () => {
       { orgId: NORTHWIND, name: "Northwind", unread: false, leaving: false },
     ],
     personalUnread: false,
+    notSent: NOTHING_UNSENT,
     shown: null,
     onSwitch: vi.fn(),
     onReport: vi.fn(),
@@ -203,6 +212,7 @@ it.each(["solo", "connected"])(
             mode: "connected",
             organisations: [],
             personalUnread: false,
+            notSent: NOTHING_UNSENT,
             shown: null,
             onSwitch: vi.fn(),
             onReport,
