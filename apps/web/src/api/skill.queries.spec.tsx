@@ -21,6 +21,7 @@ const REPO_ID = "0190a4c0-0000-7000-8000-0000000000aa";
 const TDD: SkillList = {
   skills: [{ name: "tdd", description: "Red.", level: "project" }],
   outranked: [],
+  folders: { project: [], personal: [] },
 };
 
 beforeEach(() => {
@@ -78,6 +79,7 @@ it("reads the skills again when asked, and keeps the old ones until they answer"
       { name: "deploy", description: null, level: "project" },
     ],
     outranked: [],
+    folders: { project: [], personal: [] },
   });
 
   act(() => {

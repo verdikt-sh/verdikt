@@ -121,6 +121,7 @@ async function openNewTask(models: AgentModels): Promise<void> {
   queryClient.setQueryData(skillListQuery(REPO.id).queryKey, {
     skills: [],
     outranked: [],
+    folders: { project: [], personal: [] },
   });
   queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, models);
   queryClient.setQueryData(flowListQuery(REPO.id).queryKey, { flows: [] });

@@ -29,7 +29,7 @@ it("passes each agent through, field by field", () => {
     ],
     newLineKeys: null,
     skillSign: null,
-    skillsFolder: ".codex/skills",
+    fastModeCost: "uses more of your allowance",
     startsByDefault: false,
   };
 

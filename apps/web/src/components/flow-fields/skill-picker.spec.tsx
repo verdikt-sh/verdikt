@@ -42,6 +42,7 @@ function picker(
       skills={{
         skills: [MY_NOTES, RETITLE, JUDGE],
         outranked: [],
+        folders: { project: [], personal: [] },
         loading: false,
         failed: false,
         reread,
@@ -94,7 +95,11 @@ it("finds a skill by its name, typed with or without its slash, and picks it on 
 });
 
 it("offers both skills of one name, each in its group, and sends the one picked", () => {
-  const { onChoose } = picker({ skills: [MY_RETITLE], outranked: [RETITLE] });
+  const { onChoose } = picker({
+    skills: [MY_RETITLE],
+    outranked: [RETITLE],
+    folders: { project: [], personal: [] },
+  });
   openList();
 
   expect(namesIn("This repository")).toEqual([
@@ -108,7 +113,11 @@ it("offers both skills of one name, each in its group, and sends the one picked"
 
 it("says which one is chosen when a project skill and a personal skill have the same name", () => {
   picker(
-    { skills: [MY_RETITLE], outranked: [RETITLE] },
+    {
+      skills: [MY_RETITLE],
+      outranked: [RETITLE],
+      folders: { project: [], personal: [] },
+    },
     { value: "project/retitle" },
   );
 
@@ -139,7 +148,11 @@ it.each([
   "says which of two skills of one name the default of a %s flow runs",
   (flowLevel, from) => {
     picker(
-      { skills: [MY_RETITLE], outranked: [RETITLE] },
+      {
+        skills: [MY_RETITLE],
+        outranked: [RETITLE],
+        folders: { project: [], personal: [] },
+      },
       { value: "retitle", flowLevel },
     );
 

@@ -43,7 +43,7 @@ export const CLAUDE: Agent = {
     { mode: "full-access", label: "Full access", description: "Never asks" },
   ],
   newLineKeys: "\u001B\r",
-  skillsFolder: ".claude/skills",
+  fastModeCost: "billed in usage credits",
   skillSign: "/",
   startsByDefault: true,
 };
@@ -73,7 +73,7 @@ export const CODEX: Agent = {
     },
   ],
   newLineKeys: "\n",
-  skillsFolder: null,
+  fastModeCost: "uses more of your allowance",
   skillSign: "$",
   startsByDefault: false,
 };

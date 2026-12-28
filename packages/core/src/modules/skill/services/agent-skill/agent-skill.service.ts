@@ -10,7 +10,11 @@ import {
   type StartRefAsk,
 } from "@repo/core/modules/repo/repo.service";
 import { SkillCatalogDomainService } from "@repo/core/modules/skill/domain/services/skill-catalog/skill-catalog.domain-service";
-import type { OfferedSkills } from "@repo/core/modules/skill/domain/skill/skill.types";
+import type {
+  OfferedSkills,
+  SkillFolders,
+} from "@repo/core/modules/skill/domain/skill/skill.types";
+import { SkillFilesService } from "@repo/core/modules/skill/services/skill-files/skill-files.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 export type AgentSkillReading = (
@@ -34,6 +38,7 @@ export class AgentSkillService {
     private readonly repos: RepoService,
     private readonly worktrees: WorktreeService,
     private readonly catalog: SkillCatalogDomainService,
+    private readonly files: SkillFilesService,
   ) {}
 
   public async offered(
@@ -44,7 +49,8 @@ export class AgentSkillService {
       start.taskId === null
         ? null
         : await this.worktrees.repoPlaceOf(start.taskId);
-    const skills = await read(place?.path ?? root);
+    const at = place?.path ?? root;
+    const skills = await read(at);
     if (skills === null) {
       throw new AgentSkillsUnreadException("the agent gave no list of skills");
     }
@@ -52,9 +58,31 @@ export class AgentSkillService {
       place === null
         ? await this.leftOut({ root, ref: start.startRef }, skills)
         : new Set<AgentSkill>();
+    const kept = skills.filter((skill) => !left.has(skill));
+    const offered = this.catalog.offered(kept);
+    const names = new Set(offered.map(({ name }) => name));
     return {
-      skills: this.catalog.offered(skills.filter((skill) => !left.has(skill))),
+      skills: offered,
       outranked: [],
+      folders: this.foldersOf(
+        at,
+        kept.filter(({ name }) => names.has(name)),
+      ),
+    };
+  }
+
+  private foldersOf(root: string, skills: readonly AgentSkill[]): SkillFolders {
+    const project = skills.flatMap(
+      (skill) => this.heldIn(root, skill)?.folder ?? [],
+    );
+    const personal = skills.flatMap(({ level, file }) =>
+      level === "personal" && file !== null
+        ? [this.files.personalPlace(dirname(dirname(file)))]
+        : [],
+    );
+    return {
+      project: [...new Set(project)].toSorted(),
+      personal: [...new Set(personal)].toSorted(),
     };
   }
 

@@ -160,7 +160,11 @@ async function openAt(
   seed(preferencesQuery().queryKey, { ...SHOWING_NORTHWIND, agent });
   seed(agentsQuery().queryKey, { agents: AGENTS });
   seed(flowQuery(SHIP.id).queryKey, flow);
-  seed(skillListQuery(PLATFORM.id).queryKey, { skills: [], outranked: [] });
+  seed(skillListQuery(PLATFORM.id).queryKey, {
+    skills: [],
+    outranked: [],
+    folders: { project: [], personal: [] },
+  });
   seed(agentModelsQuery(TASK_AGENT).queryKey, {
     complete: false,
     hooksOff: false,

@@ -126,6 +126,7 @@ vi.mock("~/lib/host", async () => {
             .skills(agent)
             .map((name) => ({ name, description: null, level: "project" })),
           outranked: [],
+          folders: { project: [], personal: [] },
         }),
     },
     repo: {

@@ -12,7 +12,7 @@ export interface AgentResponseDto {
   permissionModes: AgentPermissionModeOption[];
   newLineKeys: string | null;
   skillSign: string | null;
-  skillsFolder: string | null;
+  fastModeCost: string | null;
   startsByDefault: boolean;
 }
 

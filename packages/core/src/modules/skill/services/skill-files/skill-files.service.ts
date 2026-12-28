@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
 import {
@@ -50,6 +50,13 @@ export class SkillFilesService {
     return source?.from === "folders"
       ? source.personal(this.disk.home())
       : join(await this.configFolder(), SKILLS_FOLDER);
+  }
+
+  public personalPlace(folder: string): string {
+    const inHome = relative(this.disk.home(), folder);
+    return inHome.startsWith("..") || isAbsolute(inHome)
+      ? folder
+      : join("~", inHome);
   }
 
   public async personal(): Promise<SkillFile[]> {

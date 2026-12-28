@@ -274,6 +274,7 @@ function openNewTask({
   queryClient.setQueryData(skillListQuery(PLATFORM.id).queryKey, {
     skills: [],
     outranked: [],
+    folders: { project: [], personal: [] },
   });
   queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, MODELS);
   queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, {

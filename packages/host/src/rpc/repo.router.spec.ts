@@ -497,6 +497,10 @@ describe("the repos and the real tasks over the host router", () => {
         },
       ],
       outranked: [],
+      folders: {
+        project: [".claude/skills"],
+        personal: ["~/.claude/skills"],
+      },
     });
   });
 

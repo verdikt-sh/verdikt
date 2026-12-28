@@ -2,10 +2,11 @@ import type { AgentModel, AgentModels } from "@repo/sdk";
 import { effortSchema, permissionModeSchema } from "@repo/sdk/preference";
 import { describe, expect, it } from "vitest";
 
-import { CLAUDE } from "~/__tests__/agents";
+import { CLAUDE, CODEX } from "~/__tests__/agents";
 import {
   effortChoicesOf,
   startChoiceOf,
+  fastModeOf,
   modelChoicesOf,
   modelOf,
   olderModelChoicesOf,
@@ -73,6 +74,25 @@ describe("modelChoicesOf", () => {
         description: "For complex tasks · Default in Claude Code",
       },
       { value: "claude-opus-4-8", label: "Opus 4.8", description: null },
+    ]);
+  });
+
+  it("says once that the model comes from the agent's own settings", () => {
+    expect(
+      newChoicesOf([
+        {
+          ...HAIKU,
+          displayName: "Default",
+          description: "The model of your Codex settings",
+          isDefault: true,
+        },
+      ]),
+    ).toEqual([
+      {
+        value: "haiku",
+        label: "Default",
+        description: "The model of your Codex settings",
+      },
     ]);
   });
 
@@ -382,4 +402,13 @@ it("names the five permission modes the way the mockup does", () => {
     ["Auto", "Asks only for risky actions"],
     ["Full access", "Never asks"],
   ]);
+});
+
+it.each([
+  [CLAUDE, "Fast mode, billed in usage credits"],
+  [CODEX, "Fast mode, uses more of your allowance"],
+  [{ ...CODEX, fastModeCost: null }, "Fast mode"],
+  [null, "Fast mode"],
+])("names the fast mode with what it costs with the agent", (agent, name) => {
+  expect(fastModeOf(agent).name).toBe(name);
 });

@@ -39,6 +39,10 @@ describe("ListSkillsQueryHandler", () => {
         { name: "tdd", description: "Red, then green.", level: "project" },
       ],
       outranked: [],
+      folders: {
+        project: [".claude/skills"],
+        personal: ["~/.claude/skills"],
+      },
     });
   });
 

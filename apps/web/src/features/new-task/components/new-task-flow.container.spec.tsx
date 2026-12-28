@@ -308,11 +308,16 @@ function openNewTask({
   queryClient.setQueryData(skillListQuery(PLATFORM.id).queryKey, {
     skills,
     outranked: [],
+    folders: { project: [], personal: [] },
   });
   queryClient.setQueryData(agentsQuery().queryKey, { agents: AGENTS });
   queryClient.setQueryData(
     skillListQuery(PLATFORM.id, { ...AT_DEFAULT, agent: "codex" }).queryKey,
-    { skills: codexSkills, outranked: [] },
+    {
+      skills: codexSkills,
+      outranked: [],
+      folders: { project: [], personal: [] },
+    },
   );
   queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, MODELS);
   if (!loading) {

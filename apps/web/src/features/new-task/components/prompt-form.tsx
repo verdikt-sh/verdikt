@@ -66,7 +66,7 @@ export function PromptForm({
   const start = startAskOf(repo);
   const startBranch = useStartBranch(repo);
   const gone = branchGoneOf(repo, flows);
-  const { skills, chosen } = usePromptSkills(
+  const { skills, calling, chosen } = usePromptSkills(
     useAgentChoice(chosenEffort, {
       needs: "sessions",
       flowStart: flowStartOf(prompt, flows),
@@ -170,7 +170,7 @@ export function PromptForm({
               onChange={draft.change}
               skills={skills.skills}
               flows={flows.flows}
-              calling={chosen.calling}
+              calling={calling}
               onListOpen={() => {
                 skills.reread();
                 flows.reread();

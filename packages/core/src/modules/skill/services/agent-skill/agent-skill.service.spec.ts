@@ -89,6 +89,10 @@ describe("AgentSkillService, through SkillService", () => {
         { name: "write", description: "write it.", level: "personal" },
       ],
       outranked: [],
+      folders: {
+        project: [".agents/skills"],
+        personal: ["/plugins/.agents/skills", "~/.agents/skills"],
+      },
     });
     expect(fakeCodexCliOf(bed.module).asked).toEqual([
       `skills ${SKILL_BED_ROOT}`,
@@ -138,7 +142,12 @@ describe("AgentSkillService, through SkillService", () => {
   });
 
   it("are the ones of the folders for an agent whose skills Verdikt reads itself", async () => {
-    const { skills } = await offered(null, "claude");
+    const { skills, folders } = await offered(null, "claude");
+
+    expect(folders).toEqual({
+      project: [".claude/skills"],
+      personal: ["~/.claude/skills"],
+    });
 
     expect(skills.map(({ name }) => name)).toEqual(["of-another-agent"]);
   });

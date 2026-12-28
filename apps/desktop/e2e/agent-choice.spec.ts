@@ -333,10 +333,8 @@ test("the prompt lists the skills of the agent chosen, calls them with its own s
     test.info().outputPath("user-data"),
     async (app) => {
       const page = await app.firstWindow();
-      const offered = page
-        .getByRole("listbox", { name: "Skills" })
-        .getByRole("option")
-        .locator(".font-mono");
+      const list = page.getByRole("listbox", { name: "Skills" });
+      const offered = list.getByRole("option").locator(".font-mono");
       await openNewTask(app, page);
       await addGitRepository(app, page, root);
       await prompt(page).pressSequentially("/");
@@ -346,6 +344,7 @@ test("the prompt lists the skills of the agent chosen, calls them with its own s
       await choose(page, "Agent", /^Codex/u);
       await prompt(page).pressSequentially("/");
       await expect(offered).toHaveText(["$tidy"]);
+      await expect(list).toContainText("This repository .agents/skills/");
       await page.keyboard.press("Enter");
       await expect(prompt(page)).toHaveValue("$tidy ");
       await submitSession(page, "$tidy now");
@@ -356,6 +355,7 @@ test("the prompt lists the skills of the agent chosen, calls them with its own s
       await choose(page, "Agent", /^Grok/u);
       await prompt(page).pressSequentially("/");
       await expect(offered).toHaveText(["/bake"]);
+      await expect(list).toContainText("This repository .claude/skills/");
       await page.keyboard.press("Enter");
       await expect(prompt(page)).toHaveValue("/bake ");
       await submitSession(page, "/bake now");

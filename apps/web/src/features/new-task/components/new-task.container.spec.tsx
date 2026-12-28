@@ -220,6 +220,7 @@ const SKILLS: SkillList = {
     { name: "tdd", description: null, level: "project" },
   ],
   outranked: [],
+  folders: { project: [], personal: [] },
 };
 
 type Opening = {
@@ -2108,6 +2109,7 @@ it("lists the skills of the chosen agent with its own sign, and turns the calls 
       { name: "polish", description: "Of Codex.", level: "personal" },
     ],
     outranked: [],
+    folders: { project: [], personal: [] },
   });
   const { prompt } = await openNewTask();
   fireEvent.change(prompt, { target: { value: "Fix it with /tdd in /tmp" } });

@@ -25,7 +25,7 @@ export class ListAgentsQueryHandler implements IQueryHandler<ListAgentsQuery> {
           permissionModes: [...description.permissionModes],
           newLineKeys: description.newLineKeys,
           skillSign: agent.sessions?.skills?.sign ?? null,
-          skillsFolder: description.skillsFolder,
+          fastModeCost: description.fastModeCost,
           startsByDefault: startsByDefault(description.id),
         };
       }),

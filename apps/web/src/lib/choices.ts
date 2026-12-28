@@ -34,13 +34,17 @@ export type OfferedModels = {
 
 const DEFAULT_CHOICE = "Default";
 
-export const FAST_MODE = {
-  label: "Fast",
-  name: "Fast mode, billed in usage credits",
-  hint: "Faster output, billed in usage credits",
-} as const;
-
 export const NOT_OFFERED = messageOf("AGENT.MODEL_NOT_LISTED");
+
+export function fastModeOf(agent: Agent | null): {
+  name: string;
+  hint: string;
+} {
+  const cost = agent?.fastModeCost ?? null;
+  return cost === null
+    ? { name: "Fast mode", hint: "Faster output" }
+    : { name: `Fast mode, ${cost}`, hint: `Faster output, ${cost}` };
+}
 
 export function permissionChoicesOf(
   agent: Agent | null,
@@ -54,6 +58,9 @@ export function permissionChoicesOf(
 
 function descriptionOf(model: AgentModel, agent: Agent | null): string | null {
   if (!model.isDefault) {
+    return model.description;
+  }
+  if (model.displayName === DEFAULT_CHOICE && model.description !== null) {
     return model.description;
   }
   const byDefault =

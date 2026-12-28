@@ -30,6 +30,7 @@ export const GROK_AGENT = {
   newLineKeys: "\u001B\r",
   accounts: false,
   environmentPrefix: "GROK",
+  fastModeCost: null,
   skillsFolder: null,
   projectSettings: [],
   modelNameOf: grokModelNameOf,

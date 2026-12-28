@@ -42,6 +42,7 @@ it("passes each skill through, described or not", () => {
         { name: "tdd", description: null, level: "personal" },
       ],
       outranked: [{ name: "tdd", description: "Red.", level: "project" }],
+      folders: { project: [".codex/skills"], personal: ["~/.agents/skills"] },
     }),
   ).toEqual({
     skills: [
@@ -53,5 +54,6 @@ it("passes each skill through, described or not", () => {
       { name: "tdd", description: null, level: "personal" },
     ],
     outranked: [{ name: "tdd", description: "Red.", level: "project" }],
+    folders: { project: [".codex/skills"], personal: ["~/.agents/skills"] },
   });
 });

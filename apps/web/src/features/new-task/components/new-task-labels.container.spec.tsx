@@ -225,6 +225,7 @@ async function openNewTaskAt(
   queryClient.setQueryData(skillListQuery(REPO.id).queryKey, {
     skills: [],
     outranked: [],
+    folders: { project: [], personal: [] },
   });
   queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, {
     models: [OPUS],

@@ -41,7 +41,7 @@ function toAgent(agent: AgentResponseDto): Agent {
     ),
     newLineKeys: agent.newLineKeys,
     skillSign: agent.skillSign,
-    skillsFolder: agent.skillsFolder,
+    fastModeCost: agent.fastModeCost,
     startsByDefault: agent.startsByDefault,
   };
 }

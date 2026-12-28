@@ -24,7 +24,7 @@ import {
 import {
   type CalledSkills,
   useCalledSkills,
-  useCallingOf,
+  useSkillSignOf,
 } from "~/hooks/use-called-skills";
 import { promptAgentOf } from "~/lib/agents";
 import { capitalized } from "~/lib/capitalized";
@@ -183,7 +183,7 @@ function useFormSkills(
     read,
   }: { repo: Repo | null; draft: AutomationDraft; read: FlowDetail | null },
 ): FormSkills {
-  const callingOf = useCallingOf();
+  const signOf = useSkillSignOf();
   const repoId = offersSkills(flow) ? (repo?.id ?? null) : null;
   const start = startAskOf(repo);
   const agent = draft.agent?.id ?? promptAgentOf(read?.agents ?? []);
@@ -201,7 +201,7 @@ function useFormSkills(
               flow,
               skills: called.skills,
               from: called.calling.sign,
-              to: callingOf(next).sign,
+              to: signOf(next),
             }),
           };
     },

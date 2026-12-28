@@ -34,6 +34,7 @@ export interface AgentDescription {
   newLineKeys: string | null;
   accounts: boolean;
   environmentPrefix: string;
+  fastModeCost: string | null;
   skillsFolder: string | null;
   projectSettings: readonly string[];
   modelNameOf: (model: string) => string | null;

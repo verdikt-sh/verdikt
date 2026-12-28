@@ -32,6 +32,7 @@ export const CODEX_AGENT = {
   newLineKeys: "\n",
   accounts: false,
   environmentPrefix: "CODEX",
+  fastModeCost: "uses more of your allowance",
   skillsFolder: null,
   projectSettings: [],
   modelNameOf: codexModelNameOf,

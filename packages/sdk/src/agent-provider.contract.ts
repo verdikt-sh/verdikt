@@ -39,7 +39,7 @@ export const agentSchema = z.strictObject({
   permissionModes: z.array(agentPermissionModeSchema),
   newLineKeys: z.string().nullable(),
   skillSign: z.string().nullable(),
-  skillsFolder: z.string().nullable(),
+  fastModeCost: z.string().nullable(),
   startsByDefault: z.boolean(),
 });
 
