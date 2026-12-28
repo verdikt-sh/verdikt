@@ -6,7 +6,7 @@ status: accepted
 
 [ADR-0095](0095-the-sync-status-is-a-host-stream-fed-by-the-server-module-s-events.md) has the sidebar's foot say "Synced" whenever no first upload runs. It said so while a write still waited in an outbox, while a push was in flight, before the first pull after the app connected, and for as long as a pull of what another Mac pushed took: on a server holding 1,500 changes, the foot said "Synced" for 40 s while the tasks came in. A user who reads "Synced" and closes the lid, or looks for a colleague's task, was told something false. This ADR amends the order of states of ADR-0095, "When it pulls" of [ADR-0098](0098-the-sync-engine-also-runs-on-a-poke-and-a-wake-and-yields-to-what-waits.md), and the handling of a busy server of [ADR-0097](0097-the-sync-engine-runs-only-on-triggers-and-numbers-only-on-an-answer.md).
 
-Writes shown as not sent no longer keep the app from saying "Synced", and a busy answer is retried for as long as it takes, since [ADR-0322](0322-a-write-the-server-does-not-take-stays-on-the-device-and-holds-nothing-back.md).
+Writes shown as not sent no longer keep the app from saying "Synced", and a busy answer is retried for as long as it takes, since [ADR-0323](0323-a-write-the-server-does-not-take-stays-on-the-device-and-holds-nothing-back.md).
 
 **A sixth state, `syncing`, sits between `uploading` and `synced`.** `SyncStatusDomainService.statusOf` now reads, in this order: `solo`, `offline`, `paused`, `uploading`, then `syncing` while a write waits or the pull is behind, and `synced` otherwise. The SDK's `syncStatusSchema` gains `{ state: "syncing" }`, with no field: the foot says "Syncing" as it says "Synced", to a screen reader and in the page but not on screen, and nothing counts what is left.
 

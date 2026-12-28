@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0324 — The server reaches its database only through ports
+# 0325 — The server reaches its database only through ports
 
 Two of the server's repositories had a port; the others were Kysely classes injected as they were into services, handlers and guards, `StorageService` handed SQL helpers to the other modules, two values of the auth module were typed as rows, and the startup ran SQL itself. Any of them could grow a query of its own, and a service could not be tested without casting a fake to a class.
 

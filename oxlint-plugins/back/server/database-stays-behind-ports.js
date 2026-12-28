@@ -21,11 +21,11 @@ export const databaseStaysBehindPorts = {
     schema: [],
     messages: {
       library:
-        "`{{source}}` is how the server stores its data today, and only an adapter knows it: a file of a module's `database/` or `adapters/` folder, or of `src/libs/postgres/`. A port names plain types too, so that nothing of the database crosses it. Add the operation to the module's `*.repository.port.ts` and inject its token (ADR-0324).",
+        "`{{source}}` is how the server stores its data today, and only an adapter knows it: a file of a module's `database/` or `adapters/` folder, or of `src/libs/postgres/`. A port names plain types too, so that nothing of the database crosses it. Add the operation to the module's `*.repository.port.ts` and inject its token (ADR-0325).",
       implementation:
-        "`{{source}}` is the inside of an adapter. From outside, a `database/` folder offers its `*.port` alone, and only the adapters and the `*.module.ts` of the same module see the rest: write `@Inject(<NAME>_REPOSITORY)` and type the parameter with the port's interface. For another module's data, ask that module's service (ADR-0324).",
+        "`{{source}}` is the inside of an adapter. From outside, a `database/` folder offers its `*.port` alone, and only the adapters and the `*.module.ts` of the same module see the rest: write `@Inject(<NAME>_REPOSITORY)` and type the parameter with the port's interface. For another module's data, ask that module's service (ADR-0325).",
       tables:
-        "`.{{name}}()` hands over the tables themselves. A `*.module.ts` calls `provideTables(<MODULE>_DB)` for its own repositories, and an adapter that cannot do with that calls `forTables()`; everything else injects a port (ADR-0324).",
+        "`.{{name}}()` hands over the tables themselves. A `*.module.ts` calls `provideTables(<MODULE>_DB)` for its own repositories, and an adapter that cannot do with that calls `forTables()`; everything else injects a port (ADR-0325).",
     },
   },
   create(context) {
