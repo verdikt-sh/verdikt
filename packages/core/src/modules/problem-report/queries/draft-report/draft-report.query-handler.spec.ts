@@ -32,6 +32,7 @@ describe("DraftReportQueryHandler", () => {
     expect(draft).toEqual({
       title: "It  broke on [device], realy",
       type: "Bug",
+      writer: null,
       sections: [
         {
           kind: "words",

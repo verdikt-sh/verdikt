@@ -34,6 +34,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const DRAFT: Report = {
   title: "It broke",
   type: "Bug",
+  writer: null,
   sections: [{ kind: "words", text: "It broke" }],
 };
 
@@ -113,6 +114,7 @@ describe("the writing of a report over the host router", () => {
         draft: {
           title: "Saving fails",
           type: "Bug",
+          writer: "Claude",
           sections: [
             expect.objectContaining({ kind: "words", text: "It broke" }),
             expect.objectContaining({ kind: "writing", text: "1. Save" }),

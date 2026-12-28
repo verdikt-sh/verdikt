@@ -35,6 +35,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const DRAFT: ProblemReportFields = {
   title: "It broke",
   type: "Bug",
+  writer: null,
   sections: [
     { kind: "words", text: "It broke,\n- twice" },
     { kind: "diagnostics", text: "Verdikt: 0.3.0" },
@@ -99,6 +100,7 @@ describe("WriteReportService", () => {
       draft: {
         title: "The terminal freezes",
         type: "Bug",
+        writer: "Claude",
         sections: [
           {
             kind: "words",
@@ -117,7 +119,7 @@ describe("WriteReportService", () => {
               Bug: "Steps to reproduce",
               Feature: "What you propose",
             },
-            note: "_Added by an agent._",
+            note: "_Added by Claude._",
             text: "1. Open a task\n2. Wait\n\nExpected: It scrolls.\n\nLead: the host",
           },
           {
@@ -145,6 +147,7 @@ describe("WriteReportService", () => {
     await expect(write()).resolves.toMatchObject({
       draft: {
         type: "Feature",
+        writer: "Claude",
         sections: [
           { kind: "words", text: "It broke,\n- twice" },
           { kind: "writing", text: "A dark mode" },
@@ -268,7 +271,7 @@ describe("WriteReportService", () => {
             kind: "duplicates",
             author: "agent",
             headings: { Bug: "Possible duplicates" },
-            note: "_Added by an agent._",
+            note: "_Added by Claude._",
             text: "- #213",
           },
           { kind: "diagnostics" },

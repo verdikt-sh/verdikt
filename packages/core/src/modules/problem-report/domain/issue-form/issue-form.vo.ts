@@ -48,13 +48,13 @@ export class IssueFormVO extends ValueObject<ProblemReportFields> {
     if (withoutAdded.length <= URL_LENGTH) {
       return {
         url: withoutAdded,
-        overflow: textOf(added, type),
+        overflow: textOf(added, this.props),
         pasteUnder: FORMS[type].pasteAddedUnder,
       };
     }
     return {
       url: this.urlWith({ words: [], added: [] }),
-      overflow: textOf(sections, type),
+      overflow: textOf(sections, this.props),
       pasteUnder: WORDS_HEADINGS[type],
     };
   }
@@ -78,7 +78,7 @@ export class IssueFormVO extends ValueObject<ProblemReportFields> {
       [
         form.added,
         [
-          ...added.map((section) => sectionText(section, this.props.type)),
+          ...added.map((section) => sectionText(section, this.props)),
           FROM_APP_MARKER,
         ],
       ] as const,
@@ -94,6 +94,9 @@ export class IssueFormVO extends ValueObject<ProblemReportFields> {
   }
 }
 
-function textOf(sections: readonly ReportSection[], type: ReportType): string {
-  return sections.map((section) => sectionText(section, type)).join("\n\n");
+function textOf(
+  sections: readonly ReportSection[],
+  report: Pick<ProblemReportFields, "type" | "writer">,
+): string {
+  return sections.map((section) => sectionText(section, report)).join("\n\n");
 }

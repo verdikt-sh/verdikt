@@ -17,6 +17,7 @@ import { expect, expectTypeOf, it } from "vitest";
 const REPORT: Report = {
   title: "It broke",
   type: "Feature",
+  writer: "Codex",
   sections: [
     { kind: "words", text: "It broke." },
     { kind: "diagnostics", text: "Versions" },
@@ -68,6 +69,7 @@ it("gives the page each section as it will be posted, its heading and its note",
   const draft: ReportDraft = {
     title: "It broke",
     type: "Bug",
+    writer: "Codex",
     sections: [
       {
         kind: "diagnostics",

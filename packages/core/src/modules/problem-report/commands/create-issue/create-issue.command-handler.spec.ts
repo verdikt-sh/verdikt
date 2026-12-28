@@ -19,6 +19,7 @@ it("creates the issue with the text the user reviewed, changed in nothing", asyn
       new CreateIssueCommand({
         title: "It broke on alexs-mbp",
         type: "Bug",
+        writer: null,
         sections: [
           {
             kind: "words",

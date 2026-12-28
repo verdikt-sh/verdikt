@@ -17,7 +17,7 @@ interface WrittenReport {
   readonly report: Report;
   readonly draft: Pick<
     OutputAt<"problemReport.draft">,
-    "title" | "type" | "sections" | "hidden"
+    "title" | "type" | "writer" | "sections" | "hidden"
   >;
 }
 
@@ -199,6 +199,7 @@ export class ReportCreateRunner implements CommandRunner<"report create"> {
       report: {
         title,
         type,
+        writer: draft.writer,
         sections: draft.sections.map(({ kind, text }) => ({ kind, text })),
       },
     };

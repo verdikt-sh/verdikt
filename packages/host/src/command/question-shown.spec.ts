@@ -15,6 +15,7 @@ const QUESTION = {
 const REPORT = {
   title: "It closed",
   type: "Bug",
+  writer: null,
   sections: [{ kind: "words", text: "It closed on its own." }],
 } as const;
 

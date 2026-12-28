@@ -220,7 +220,7 @@ function draftAs(
 ): Draft {
   return (sources) => {
     const { title, type, sections } = ProblemReportVO.draft(sources);
-    return new Report({ title, type, sections });
+    return new Report({ title, type, writer: null, sections });
   };
 }
 

@@ -134,7 +134,7 @@ test("Claude writes the issue from the words and finds its duplicates, and gh po
     );
     expect(issue?.stdin).toContain(`### What happened\n\n${WORDS}`);
     expect(issue?.stdin).toContain(
-      "### Possible duplicates\n\n_Added by an agent._\n\n- #213\n",
+      "### Possible duplicates\n\n_Added by Claude._\n\n- #213\n",
     );
     expect(issue?.stdin).not.toContain(DUPLICATE.title);
   });
@@ -196,7 +196,7 @@ test("the words go as they are when Claude fails", async () => {
 
     await expect(dialog).toHaveCount(0);
     expect(gh.issues()[0]?.stdin).toContain(WORDS);
-    expect(gh.issues()[0]?.stdin).not.toContain("Added by an agent");
+    expect(gh.issues()[0]?.stdin).not.toContain("Added by Claude");
   });
 });
 
@@ -226,7 +226,7 @@ test("Send as is stops Claude, for this report only", async () => {
       await create(dialog).click();
 
       await expect(dialog).toHaveCount(0);
-      expect(gh.issues()[0]?.stdin).not.toContain("Added by an agent");
+      expect(gh.issues()[0]?.stdin).not.toContain("Added by Claude");
       await page
         .getByRole("button", { name: "Report a problem", exact: true })
         .click();
