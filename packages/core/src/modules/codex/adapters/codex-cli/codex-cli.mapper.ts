@@ -17,6 +17,11 @@ const LISTED = "list";
 
 const OPENAI = "openai";
 
+const OPENAI_ADDRESSES: ReadonlySet<string> = new Set([
+  "https://chatgpt.com/backend-api",
+  "https://api.openai.com/v1",
+]);
+
 const FROM_THE_COMMAND_LINE = "sessionFlags";
 
 function parsed(text: string): unknown {
@@ -25,6 +30,10 @@ function parsed(text: string): unknown {
   } catch {
     return null;
   }
+}
+
+function isOwnAddress(address: string | null): boolean {
+  return address !== null && !OPENAI_ADDRESSES.has(address.replace(/\/$/u, ""));
 }
 
 export function listedModelsIn(text: string): CodexListedModel[] | null {
@@ -99,8 +108,8 @@ export function settingsIn(line: string): CodexSettings | null {
     writableRoots: config.sandbox_workspace_write?.writable_roots ?? [],
     ownServer:
       (config.model_provider ?? OPENAI) !== OPENAI ||
-      config.openai_base_url !== null ||
-      config.chatgpt_base_url !== null,
+      isOwnAddress(config.openai_base_url) ||
+      isOwnAddress(config.chatgpt_base_url),
     credentialStore: config.cli_auth_credentials_store,
   };
 }

@@ -352,6 +352,17 @@ describe("NodeCodexCliAdapter", () => {
     expect(settingsIn(line)?.ownServer).toBe(true);
   });
 
+  it.each([
+    'model_provider: "openai"',
+    'openai_base_url: "https://api.openai.com/v1"',
+    'chatgpt_base_url: "https://chatgpt.com/backend-api/"',
+  ])("takes what Codex fills in by default for no server: %s", (setting) => {
+    const [key = "", value = ""] = setting.split(": ");
+    const line = `{"id":2,"result":{"config":{"${key}":${value}}}}`;
+
+    expect(settingsIn(line)?.ownServer).toBe(false);
+  });
+
   it("opens the Codex home of the user for the sign-in, the settings and the skills alone", async () => {
     const { cli, executable, homes, close } = await onDisk(SOUND);
     try {

@@ -26,7 +26,7 @@ Grok is the third agent behind the port of [ADR-0326](0326-a-coding-agent-is-a-m
 
 **An untrusted folder is told, never trusted.** `grok --single` skips the `AGENTS.md` of a project in a folder the user never trusted, and says nothing. Verdikt asks `grok inspect --json` before a step, writes one sentence above what the step prints when instructions are skipped, and leaves the choice to the user. A check that fails says nothing and stops nothing.
 
-**The plugin folder never moves.** A resumed conversation keeps the plugin folders it was created with, so the folder stays beside the database across starts and updates of the app, and is rewritten in place.
+**The plugin folder never moves.** A resumed conversation keeps the plugin folders it was created with, and Grok warns when it is given `--plugin-dir` again, so a resume passes none and the folder stays beside the database across starts and updates of the app, and is rewritten in place.
 
 ## Consequences
 

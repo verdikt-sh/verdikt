@@ -31,6 +31,15 @@ export function conversationArgumentsOf(
   return conversation.id === null ? [] : ["--resume", conversation.id];
 }
 
+export function pluginArgumentsOf(
+  conversation: AgentStartConversation,
+  folder: string | null,
+): string[] {
+  const keepsItsOwn =
+    conversation.kind === "resume" && conversation.id !== null;
+  return folder === null || keepsItsOwn ? [] : ["--plugin-dir", folder];
+}
+
 export function insideProjectOf(conversationId: string): string[] {
   return [
     TRANSCRIPTS_FOLDER,

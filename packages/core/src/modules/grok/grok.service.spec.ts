@@ -227,6 +227,16 @@ describe("GrokService", () => {
     expect(JSON.stringify([bed.grok.keptHooks, args])).not.toContain("53124");
   });
 
+  it("lets a resumed conversation keep the plugin it was created with", async () => {
+    const { args, tellsStatus } = await launched({
+      hooks: HOOKS,
+      conversation: { kind: "resume", id: CONVERSATION },
+    });
+
+    expect(tellsStatus).toBe(true);
+    expect(args).not.toContain("--plugin-dir");
+  });
+
   it("starts without hooks when their plugin cannot be written", async () => {
     bed.grok.keepsHooks = false;
 
@@ -408,11 +418,15 @@ describe("GrokService", () => {
     });
 
     it.each([
-      { conversation: resume, flags: ["--resume", EARLIER] },
-      { conversation: fork, flags: ["--resume", EARLIER, "--fork-session"] },
+      { conversation: resume, flags: ["--resume", EARLIER], plugin: [] },
+      {
+        conversation: fork,
+        flags: ["--resume", EARLIER, "--fork-session"],
+        plugin: ["--plugin-dir", "/fake/grok-plugin"],
+      },
     ])(
       "goes on with $flags in the same sandbox, its instruction in the prompt",
-      async ({ conversation, flags }) => {
+      async ({ conversation, flags, plugin }) => {
         const { launch } = await unattended({ conversation, hooks: HOOKS });
 
         expect(launch.args.slice(0, -2)).toEqual([
@@ -421,8 +435,7 @@ describe("GrokService", () => {
           "bypassPermissions",
           "--sandbox",
           "workspace",
-          "--plugin-dir",
-          "/fake/grok-plugin",
+          ...plugin,
         ]);
         expect(launch.args.at(-1)).toMatch(
           /^Say hi\.[\s\S]*\/review the login$/u,

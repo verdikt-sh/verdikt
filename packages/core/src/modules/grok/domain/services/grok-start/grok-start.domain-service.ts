@@ -10,7 +10,10 @@ import {
   unattendedInstructionOf,
 } from "@repo/core/modules/agent-provider/domain/agent/unattended-run.catalog";
 import { GROK_AGENT } from "@repo/core/modules/grok/domain/grok-agent/grok-agent.catalog";
-import { conversationArgumentsOf } from "@repo/core/modules/grok/domain/grok-agent/grok-conversation.catalog";
+import {
+  conversationArgumentsOf,
+  pluginArgumentsOf,
+} from "@repo/core/modules/grok/domain/grok-agent/grok-conversation.catalog";
 
 export interface GrokStartOptions {
   pluginFolder: string | null;
@@ -49,7 +52,7 @@ export class GrokStartDomainService {
       "--permission-mode",
       "bypassPermissions",
       ...(sandbox === NO_SANDBOX ? [] : ["--sandbox", sandbox]),
-      ...(pluginFolder === null ? [] : ["--plugin-dir", pluginFolder]),
+      ...pluginArgumentsOf(run.conversation, pluginFolder),
       ...(serversFolder === null || !isNew ? [] : ["--add-dir", serversFolder]),
       ...(isNew ? ["--rules", instruction] : []),
       "--single",
