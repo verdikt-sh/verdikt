@@ -2,7 +2,7 @@
 # blocks a pull request through the `ci-ok` job. Every job runs only once the
 # repository is public, or when started by hand (ADR-0116); what needs no macOS
 # runs on Linux (ADR-0151). Performance and size are measured at night, by
-# performance.yml (ADR-0311). The unit tests and the end-to-end core run in
+# performance.yml (ADR-0322). The unit tests and the end-to-end core run in
 # parts, side by side (ADR-0260). A pull request skips the suites its files
 # cannot reach, and on main the macOS job runs for the newest commit only
 # (ADR-0261). verify-release.yml calls it to run every
@@ -196,7 +196,7 @@ jobs:
           if-no-files-found: ignore
 
   # Lets the macOS job run, until ci-rerun.yml gives up on finding it a runner
-  # and runs this job again (ADR-0311). That rerun is the signal: a job cancelled
+  # and runs this job again (ADR-0322). That rerun is the signal: a job cancelled
   # for want of a runner makes the whole run red, and only an attempt that skips
   # it takes that back. A person who runs everything again gets the macOS job.
   # This job needs no other, so an ordinary rerun of failed jobs never takes it
@@ -277,7 +277,7 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # On main, a run whose macOS job was replaced, or got no runner (ADR-0311),
+  # On main, a run whose macOS job was replaced, or got no runner (ADR-0322),
   # has no verdict: ci-ok is then skipped, neither red nor a success, so beta.yml
   # cuts nothing from that commit. Anywhere else it always runs.
   ci-ok:

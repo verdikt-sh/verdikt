@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0311 — A red CI on main means broken code, and performance is measured at night
+# 0322 — A red CI on main means broken code, and performance is measured at night
 
 GitHub gives a free organisation few macOS runners. When none takes a job within about 15 minutes, GitHub cancels it, and that alone turns the whole run red, whatever `ci-ok` says. Of eight red runs of `main` looked at on 26 and 27 December 2026, four were red for that reason only, two of them for the `performance` job, which blocks nothing. A red cross nobody believes hides the real ones.
 

@@ -4,7 +4,7 @@
 # release verification run when such a job stranded it, at most twice per run.
 # After that, or once a newer commit took over, a CI or Performance run of main
 # is closed: its gate runs again, the macOS job is skipped, and the run says in
-# words that it did not run, without a failure and without a verdict (ADR-0311).
+# words that it did not run, without a failure and without a verdict (ADR-0322).
 # scripts/ci/stranded.mts decides; it never touches a run whose other jobs failed
 # on their own. It runs none of the pull request's code: a workflow_run event
 # checks out the default branch.

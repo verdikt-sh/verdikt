@@ -1,5 +1,5 @@
 # Measures performance and size at night, on the newest commit of main
-# (ADR-0311), or when started by hand on main. Performance is tracked, not
+# (ADR-0322), or when started by hand on main. Performance is tracked, not
 # budgeted (ADR-0142): nothing here blocks anything, and a broken measure shows
 # in the report (ADR-0143). The figures join the history on gh-pages. A night
 # whose commit already has its figures measures nothing. When no macOS runner
