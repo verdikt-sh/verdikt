@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 
 import {
+  BENCHMARK,
   benchmarkOf,
   compare,
   type Comparison,
@@ -35,8 +36,6 @@ export interface ReportInput {
   runUrl: string;
   sizesMissing?: boolean;
 }
-
-const BENCHMARK = "Verdikt";
 
 function round(value: number, digits: number): string {
   return value.toLocaleString("en-US", {

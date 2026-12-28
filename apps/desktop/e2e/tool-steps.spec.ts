@@ -116,7 +116,7 @@ function strip(page: Page): Locator {
 function taskRow(page: Page): Locator {
   return page
     .getByRole("tree", { name: "Tasks" })
-    .getByRole("treeitem", { level: 1 });
+    .locator('[role="treeitem"][data-row-key^="task:"]');
 }
 
 function toolsUsed(page: Page): Locator {

@@ -15,6 +15,7 @@ import type { ToolRun } from "~/features/tools/hooks/use-tool-run";
 import { secretPlaceOf } from "~/features/tools/lib/tool-text";
 import {
   ARGUMENTS,
+  type ToolValues,
   valueOf,
   valueProblem,
 } from "~/features/tools/lib/tool-values";
@@ -110,18 +111,14 @@ function UnreadableSecrets() {
   );
 }
 
-function useSamePress(): { again: () => boolean; forget: () => void } {
-  const pressedAt = useRef(Number.NEGATIVE_INFINITY);
-  return {
-    again: () => {
-      const now = performance.now();
-      if (now - pressedAt.current < SAME_PRESS_MS) return true;
-      pressedAt.current = now;
-      return false;
-    },
-    forget: () => {
-      pressedAt.current = Number.NEGATIVE_INFINITY;
-    },
+function useSamePress(typed: ToolValues): () => boolean {
+  const last = useRef({ at: Number.NEGATIVE_INFINITY, typed });
+  return () => {
+    const at = performance.now();
+    const same =
+      last.current.typed === typed && at - last.current.at < SAME_PRESS_MS;
+    if (!same) last.current = { at, typed };
+    return same;
   };
 }
 
@@ -146,13 +143,12 @@ export function ToolForm({
     : secrets.filter(({ ready }) => !ready);
   const entry = useSecretEntry(missing);
   const [tried, setTried] = useState(false);
-  const samePress = useSamePress();
+  const isSamePress = useSamePress(run.typed);
   const problemOf = (input: ToolInput): string | null =>
     valueProblem(input, run.typed);
   const isLeftEmpty = (name: string): boolean =>
     run.leftEmpty.includes(name) && (run.typed[name] ?? "") === "";
   const change = (name: string, value: string): void => {
-    samePress.forget();
     run.type({ ...run.typed, [name]: value });
   };
   const ready =
@@ -170,7 +166,7 @@ export function ToolForm({
       focus(wrong.name);
       return;
     }
-    if (samePress.again()) return;
+    if (isSamePress()) return;
     if (missing.length > 0) {
       const refused = await entry.save();
       if (refused !== null) {
@@ -266,7 +262,7 @@ export function ToolForm({
             size="sm"
             variant="outline"
             onClick={() => {
-              if (!samePress.again()) run.stop();
+              if (!isSamePress()) run.stop();
             }}
           >
             <UploadingSpinner className="size-3.5" />

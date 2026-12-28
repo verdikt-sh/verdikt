@@ -60,7 +60,7 @@ Keep the `.p12`: an app signed with another certificate cannot update the instal
 ## When something goes wrong
 
 - **The workflow says no release pull request is open.** Nothing releasable was merged since the last release: there is nothing to beta.
-- **`ci-ok` never finishes on `main`.** When its runners do not come and you still want the beta, start the **Beta** workflow with `force`: see [Cut a beta](#cut-a-beta).
+- **`ci-ok` is skipped on `main`.** The commit has a yellow dot and its CI run warns `Not verified on macOS`: no macOS runner came. Run all the jobs of that run again. If none comes and you still want the beta, start the **Beta** workflow with `force`: see [Cut a beta](#cut-a-beta).
 - **A beta was cut from the wrong commit.** Delete its pre-release and tag (`gh release delete vX.Y.Z-beta.N --cleanup-tag`), then cut the next one. Its number is not reused unless it was the highest.
 - **`ci-ok` is red on the release pull request.** Its log says why: the commit was not verified, its verification failed, or it is behind `main`. If the verification passed and `ci-ok` is still red, look at that run's last job, which runs `ci-ok` again.
 - **The verification waits for a macOS runner.** It never passes without one. An administrator can still merge past `ci-ok`, which the rules of `main` allow; the release's notes then open with a warning that it was not verified.
