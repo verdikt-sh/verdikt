@@ -37,7 +37,7 @@ it("shows the model of the flow on a step of the task's agent", () => {
     stepSettingsOf({
       step: { agent: null, model: null, effort: "high" },
       defaults: DEFAULTS,
-      byDefault: "claude",
+      played: { agent: "claude", model: "default" },
       agents: AGENTS,
       models: [OPUS],
       agentNameOf: capitalized,
@@ -50,7 +50,7 @@ it("shows the other agent of a step with its own default model, never the model 
     stepSettingsOf({
       step: { agent: "codex", model: null, effort: null },
       defaults: DEFAULTS,
-      byDefault: "claude",
+      played: { agent: "claude", model: "default" },
       agents: AGENTS,
       models: [OPUS],
       agentNameOf: capitalized,
@@ -66,7 +66,7 @@ it.each([
     stepSettingsOf({
       step: { agent: "codex", model: "gpt-5.5", effort: "high" },
       defaults: DEFAULTS,
-      byDefault: "claude",
+      played: { agent: "claude", model: "default" },
       agents: AGENTS,
       models,
       agentNameOf: capitalized,
@@ -79,7 +79,7 @@ it("leaves out a model of another agent, on a step the default agent plays", () 
     stepSettingsOf({
       step: { agent: null, model: null, effort: "high" },
       defaults: DEFAULTS,
-      byDefault: "codex",
+      played: { agent: "codex", model: "default" },
       agents: AGENTS,
       models: [GPT],
       agentNameOf: capitalized,
@@ -92,7 +92,7 @@ it("gives a step that names its agent the model of the flow when it is one of th
     stepSettingsOf({
       step: { agent: "claude", model: null, effort: null },
       defaults: DEFAULTS,
-      byDefault: "codex",
+      played: { agent: "codex", model: "default" },
       agents: AGENTS,
       models: [OPUS],
       agentNameOf: capitalized,
@@ -102,9 +102,9 @@ it("gives a step that names its agent the model of the flow when it is one of th
 
 it("leaves out the effort of an agent's own model that takes none", () => {
   const own = { ...GPT, value: "default", effortLevels: [] };
-  const played = {
+  const shown = {
     defaults: { ...DEFAULTS, effort: "high" as const },
-    byDefault: "codex",
+    played: { agent: "codex", model: "default" },
     agents: AGENTS,
     models: [own],
     agentNameOf: capitalized,
@@ -112,13 +112,13 @@ it("leaves out the effort of an agent's own model that takes none", () => {
 
   expect(
     stepSettingsOf({
-      ...played,
+      ...shown,
       step: { agent: null, model: null, effort: null },
     }),
   ).toBe("Default");
   expect(
     stepSettingsOf({
-      ...played,
+      ...shown,
       step: { agent: "codex", model: null, effort: "low" },
     }),
   ).toBe("Codex · Default");
@@ -129,10 +129,23 @@ it("shows the effort the model runs at when it lacks the one asked", () => {
     stepSettingsOf({
       step: { agent: "codex", model: "gpt-5.5", effort: "ultra" },
       defaults: DEFAULTS,
-      byDefault: "claude",
+      played: { agent: "claude", model: "default" },
       agents: AGENTS,
       models: [GPT],
       agentNameOf: capitalized,
     }),
   ).toBe("Codex · GPT-5.5 · High");
+});
+
+it("shows the model and the effort kept for the agent that plays the step", () => {
+  expect(
+    stepSettingsOf({
+      step: { agent: null, model: null, effort: "high" },
+      defaults: DEFAULTS,
+      played: { agent: "codex", model: "gpt-5.5" },
+      agents: AGENTS,
+      models: [GPT],
+      agentNameOf: capitalized,
+    }),
+  ).toBe("GPT-5.5 · High");
 });

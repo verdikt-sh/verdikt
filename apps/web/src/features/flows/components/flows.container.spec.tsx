@@ -609,7 +609,7 @@ it("shows a flow read-only: breadcrumb, name, description, place, defaults and s
   expect(screen.queryByText(/^Trusts its tools/u)).not.toBeInTheDocument();
   const steps = screen.getByRole("list", { name: "Steps" });
   expect(steps).toHaveTextContent(
-    "1/researchMap how the code works today.HighSessionGoes on by itself2/implementMediumSession",
+    "1/researchMap how the code works today.Opus · HighSessionGoes on by itself2/implementOpus · MediumSession",
   );
   expect(
     screen.queryByRole("list", { name: "Inputs" }),

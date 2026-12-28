@@ -6,25 +6,22 @@ import {
   useAgentModels,
   useAgentNames,
 } from "~/api/agent.queries";
-import { useDefaultChoice } from "~/hooks/use-default-choice";
+import { usePlayedWith } from "~/hooks/use-played-with";
 import { modelOf } from "~/lib/choices";
 import { cn } from "~/lib/cn";
 import { messageOf } from "~/lib/messages";
+import type { PlayedChoice } from "~/lib/step-settings";
 
 type FlowModelNoteProps = {
   flow: Pick<FlowDetail, "modelsAsked">;
-  played: { agent: string; model: string } | null;
+  played: PlayedChoice | null;
   className?: string;
 };
 
 export function FlowModelNote({ flow, played, className }: FlowModelNoteProps) {
-  const byDefault = useDefaultChoice();
   const agents = useAgentList();
   const nameOf = useAgentNames();
-  const { agent, model } = played ?? {
-    agent: byDefault.id,
-    model: byDefault.kept?.model ?? AGENT_OWN_MODEL,
-  };
+  const { agent, model } = usePlayedWith(played);
   const models = useAgentModels(agent).data?.models;
   const leftOut = flow.modelsAsked.filter((asked) =>
     isModelOfAnother(asked, { agent, agents }),
