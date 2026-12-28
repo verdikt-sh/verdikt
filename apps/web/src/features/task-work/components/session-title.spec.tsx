@@ -9,6 +9,7 @@ import {
 import { act, render, renderHook, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import type * as Tooltip from "~/components/ui/tooltip";
 import type * as Component from "~/features/task-work/components/session-title";
 import type * as SessionStatuses from "~/hooks/use-session-statuses";
 
@@ -21,12 +22,14 @@ vi.mock("~/lib/host", async () => {
 });
 
 let SessionTitle: typeof Component.SessionTitle;
+let TooltipProvider: typeof Tooltip.TooltipProvider;
 let hooks: typeof SessionStatuses;
 
 beforeEach(async () => {
   vi.resetModules();
   ({ SessionTitle } =
     await import("~/features/task-work/components/session-title"));
+  ({ TooltipProvider } = await import("~/components/ui/tooltip"));
   hooks = await import("~/hooks/use-session-statuses");
 });
 
@@ -42,15 +45,17 @@ const SESSION: Session = {
   agent: "claude",
 };
 
-it("shows the listed status of the session beside its title, then the one the stream gives", async () => {
+function renderTitle(session: Session): void {
   const rootRoute = createRootRoute({
     component: () => (
-      <SessionTitle
-        taskId={TASK_ID}
-        taskTitle="Fix the login"
-        session={SESSION}
-        hooksOff={false}
-      />
+      <TooltipProvider>
+        <SessionTitle
+          taskId={TASK_ID}
+          taskTitle="Fix the login"
+          session={session}
+          hooksOff={false}
+        />
+      </TooltipProvider>
     ),
   });
   const router = createRouter({
@@ -62,6 +67,10 @@ it("shows the listed status of the session beside its title, then the one the st
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+}
+
+it("shows the listed status of the session beside its title, then the one the stream gives", async () => {
+  renderTitle(SESSION);
 
   expect(
     await screen.findByRole("heading", { name: "Write the tests" }),
@@ -83,4 +92,25 @@ it("shows the listed status of the session beside its title, then the one the st
 
   expect(screen.getByRole("img", { name: "Needs input" })).toBeVisible();
   expect(screen.queryByRole("img", { name: "Failed" })).not.toBeInTheDocument();
+});
+
+it("says No status for a session whose agent took no hook, once the stream tells it", async () => {
+  renderTitle({ ...SESSION, status: "idle", state: "on" });
+  await screen.findByRole("heading", { name: "Write the tests" });
+  expect(screen.queryByText("No status")).not.toBeInTheDocument();
+
+  const { apply } = renderHook(() => hooks.useSessionStatusActions()).result
+    .current;
+  act(() => {
+    apply([
+      {
+        sessionId: SESSION.id,
+        status: "idle",
+        markedUnread: false,
+        silent: true,
+      },
+    ]);
+  });
+
+  expect(screen.getByText("No status")).toBeVisible();
 });

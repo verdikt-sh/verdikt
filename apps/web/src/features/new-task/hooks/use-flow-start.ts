@@ -2,6 +2,7 @@ import type { FlowDetail, LaunchFrom } from "@repo/sdk";
 
 import { useAgentModels } from "~/api/agent.queries";
 import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
+import { TASK_AGENT } from "~/lib/agents";
 import { startChoiceOf } from "~/lib/choices";
 import { type FlowFill, filledOf } from "~/lib/flow-form";
 import { launchFromOf } from "~/lib/flow-launch-from";
@@ -40,7 +41,12 @@ export function useFlowStart(flowId: string): FlowStart {
           from: launchFromOf(flow, from),
           flow,
         },
-        { repo, choice, orgId: preferences.data?.currentOrganisation ?? null },
+        {
+          repo,
+          choice,
+          orgId: preferences.data?.currentOrganisation ?? null,
+          agent: TASK_AGENT,
+        },
       );
     },
   };

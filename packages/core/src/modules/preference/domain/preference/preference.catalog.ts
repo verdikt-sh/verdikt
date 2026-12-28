@@ -6,6 +6,7 @@ import {
   DARK_THEMES,
   LIGHT_THEMES,
 } from "@repo/core/libs/themes/theme-ids.gen";
+import { TASK_AGENT } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 import { z } from "zod";
 
 const themeModeSchema = z.enum(["system", "light", "dark"]);
@@ -94,8 +95,6 @@ export type PermissionMode = z.infer<typeof permissionModeSchema>;
 
 const AGENT_ID_MAX_LENGTH = 64;
 
-const AGENT_OF_THE_PLAIN_CHOICES = "claude";
-
 const agentIdSchema = z
   .string()
   .max(AGENT_ID_MAX_LENGTH)
@@ -111,7 +110,7 @@ const agentChoicesSchema = z
       fastMode: z.boolean(),
     }),
   )
-  .refine((choices) => !(AGENT_OF_THE_PLAIN_CHOICES in choices));
+  .refine((choices) => !(TASK_AGENT in choices));
 
 export type AgentChoices = z.infer<typeof agentChoicesSchema>;
 

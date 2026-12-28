@@ -59,13 +59,18 @@ export type PageCode =
   | "TERMINAL.LOST"
   | "TERMINAL.NOT_RESIZED"
   | "PAGE.NOT_LOADED"
+  | "AGENTS.CHOOSE_ANOTHER"
+  | "AGENTS.FLOW_RUNS_WITH"
   | "AGENTS.LOOKING"
   | "AGENTS.LOOKING_FOR_ONE"
   | "AGENTS.MISSING"
+  | "AGENTS.NO_PICKED_UP_TASK"
   | "AGENTS.NONE_INSTALLED"
   | "AGENTS.NOT_FOUND"
   | "AGENTS.NOT_INSTALLED"
   | "AGENTS.NOT_LOOKED"
+  | "AGENTS.SIGNED_IN"
+  | "AGENTS.SIGNED_OUT"
   | "AGENTS.NOT_ON_THIS_DEVICE"
   | "RELEASE.NEWER"
   | "RELEASE.DOWNLOADED"
@@ -126,6 +131,7 @@ export type PageCode =
   | "SESSION.TASK_OFF"
   | "SESSION.HOOKS_OFF"
   | "SESSION.NO_STATUS"
+  | "SESSION.SILENT"
   | "SESSIONS.TASK_OFF"
   | "MODELS.NOT_LOADED"
   | "PROMPT.TOO_LONG"
@@ -282,6 +288,13 @@ export const PAGE_MESSAGES = {
     detail: "Verdikt could not load this page. Try again in a moment.",
     action: "Try again",
   },
+  "AGENTS.CHOOSE_ANOTHER": { text: "Choose another agent." },
+  "AGENTS.FLOW_RUNS_WITH": {
+    text: "This flow runs with {agent}. Its steps can name another agent.",
+  },
+  "AGENTS.NO_PICKED_UP_TASK": {
+    text: "{agent} can't work in a picked-up task.",
+  },
   "AGENTS.LOOKING": {
     text: "Looking for your coding agents…",
     detail: "In your PATH and the usual install folders",
@@ -302,6 +315,8 @@ export const PAGE_MESSAGES = {
     text: "{agent} is not installed",
     detail: "Verdikt drives the real {command}, with your own subscription.",
   },
+  "AGENTS.SIGNED_IN": { text: "Signed in" },
+  "AGENTS.SIGNED_OUT": { text: "Signed out. In a terminal, run" },
   "AGENTS.NOT_LOOKED": {
     text: "Verdikt could not look for {agent}.",
     action: "Check again",
@@ -413,6 +428,10 @@ export const PAGE_MESSAGES = {
     text: "This task is off. Launching turns it back on: {script}, then the agent.",
   },
   "SESSION.NO_STATUS": { text: "No status" },
+  "SESSION.SILENT": {
+    text: "{agent} did not accept the hooks that tell Verdikt what it is doing.",
+    detail: "Its session works as usual, but its status is not known.",
+  },
   "SESSION.HOOKS_OFF": {
     text: "No status: hooks are off in {agent}.",
     detail:

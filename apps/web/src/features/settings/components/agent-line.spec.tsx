@@ -1,3 +1,5 @@
+import type { Agent } from "@repo/sdk";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -8,20 +10,32 @@ import {
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-import { CLAUDE } from "~/__tests__/agents";
+import { CLAUDE, CODEX } from "~/__tests__/agents";
 import type { AgentLookup } from "~/api/agent.queries";
 import { AgentLine } from "~/features/settings/components/agent-line";
 
+const signIn = vi.hoisted(() => vi.fn<() => Promise<unknown>>());
+
+vi.mock("~/lib/host", async () => {
+  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
+  return {
+    orpc: createTanstackQueryUtils({ agentProvider: { signIn } }),
+  };
+});
+
 async function renderLine(
   lookup: AgentLookup,
-  { onCheckAgain = vi.fn() }: { onCheckAgain?: () => void } = {},
+  {
+    onCheckAgain = vi.fn(),
+    agent = CLAUDE,
+  }: { onCheckAgain?: () => void; agent?: Agent } = {},
 ) {
   const rootRoute = createRootRoute();
   const agents = createRoute({
     getParentRoute: () => rootRoute,
     path: "/",
     component: () => (
-      <AgentLine agent={CLAUDE} lookup={lookup} checkAgain={onCheckAgain} />
+      <AgentLine agent={agent} lookup={lookup} checkAgain={onCheckAgain} />
     ),
   });
   const firstLaunch = createRoute({
@@ -33,8 +47,12 @@ async function renderLine(
     routeTree: rootRoute.addChildren([agents, firstLaunch]),
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
-  render(<RouterProvider router={router} />);
-  await screen.findByText("Claude Code");
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  await screen.findByText(agent.label);
 }
 
 it("gives the version and the path of Claude Code, and checks again in place", async () => {
@@ -89,4 +107,22 @@ it("says the search failed, and lets it be asked again in place", async () => {
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Check again" }));
   expect(onCheckAgain).toHaveBeenCalledOnce();
+});
+
+it("tells how to sign in to an agent that is signed out, and what it cannot do yet", async () => {
+  signIn.mockResolvedValue({ state: "signed-out", command: "codex login" });
+  await renderLine(
+    {
+      status: "found",
+      installation: { path: "/usr/local/bin/codex", version: "0.150.0" },
+    },
+    { agent: CODEX },
+  );
+
+  expect(await screen.findByText("codex login")).toBeVisible();
+  expect(
+    screen.getByText(
+      "In Verdikt: its skills are not listed, no picked-up tasks, one account.",
+    ),
+  ).toBeVisible();
 });

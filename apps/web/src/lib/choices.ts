@@ -5,7 +5,6 @@ import type {
   Effort,
   Model,
   PermissionMode,
-  Preferences,
 } from "@repo/sdk";
 import {
   EFFORTS,
@@ -15,6 +14,7 @@ import {
   startChoiceFrom,
   type StartPreferences,
 } from "@repo/sdk/start-choice";
+import type { ReactNode } from "react";
 
 import { EFFORT_LABELS } from "~/lib/effort";
 import { messageOf } from "~/lib/messages";
@@ -22,6 +22,7 @@ import { messageOf } from "~/lib/messages";
 export type Choice<Value extends string> = {
   value: Value;
   label: string;
+  icon?: ReactNode;
   detail?: string;
   description: string | null;
 };
@@ -111,7 +112,7 @@ export function effortChoicesOf(
   }));
 }
 
-export function withEffort<Kept extends Pick<Preferences, "effort">>(
+export function withEffort<Kept extends Pick<StartPreferences, "effort">>(
   preferences: Kept | undefined,
   effort: Effort | null,
 ): Kept | undefined {

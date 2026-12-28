@@ -13,6 +13,10 @@ export function agentQuery(agent: string) {
   });
 }
 
+export function agentSignInQuery(agent: string) {
+  return orpc.agentProvider.signIn.queryOptions({ input: { agent } });
+}
+
 export function agentModelsQuery(agent: string) {
   return queryOptions({
     queryKey: orpc.agentProvider.models.queryKey({ input: { agent } }),

@@ -89,6 +89,7 @@ function ChoiceItem<Value extends string>({
 }) {
   return (
     <DropdownMenuRadioItem value={choice.value} variant="choice">
+      {choice.icon}
       <span className="flex min-w-0 flex-1 flex-col">
         <span>
           {choice.label}

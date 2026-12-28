@@ -1,79 +1,95 @@
-import type { LookedUpAgent } from "~/api/agent.queries";
+import type { ReactNode } from "react";
+
+import { type LookedUpAgent, useAgentSignIn } from "~/api/agent.queries";
+import { AgentIcon } from "~/components/agent-icon";
 import { Button } from "~/components/ui/button";
 import { SettingLine } from "~/features/settings/components/setting-line";
 import { AGENT_SETTINGS } from "~/features/settings/lib/agent-settings";
+import { agentLimitsOf } from "~/lib/agent-limits";
 import { MESSAGES, messageOf } from "~/lib/messages";
 
-export function AgentLine({
-  agent: { label, installCommand },
-  lookup,
-  checkAgain,
-}: LookedUpAgent) {
-  const setting = { ...AGENT_SETTINGS["installed-agents"], title: label };
+function Command({ children }: { children: string }) {
+  return (
+    <span title={children} className="block truncate font-mono text-command">
+      {children}
+    </span>
+  );
+}
+
+function FoundDetail(found: LookedUpAgent & { place: string }) {
+  const { data: signIn } = useAgentSignIn(found);
+  const limits = agentLimitsOf(found.agent);
+  return (
+    <>
+      <Command>{found.place}</Command>
+      {signIn?.state === "signed-in" && (
+        <span className="block">{MESSAGES["AGENTS.SIGNED_IN"].text}</span>
+      )}
+      {signIn?.state === "signed-out" && signIn.command !== null && (
+        <span className="block text-warning">
+          {MESSAGES["AGENTS.SIGNED_OUT"].text}{" "}
+          <code className="font-mono text-command">{signIn.command}</code>
+        </span>
+      )}
+      {limits !== null && <span className="block">{limits}</span>}
+    </>
+  );
+}
+
+function detailOf(looked: LookedUpAgent): ReactNode {
+  const { agent, lookup } = looked;
   switch (lookup.status) {
     case "checking": {
-      return (
-        <SettingLine
-          setting={setting}
-          detail={messageOf("AGENTS.LOOKING_FOR_ONE", { agent: label }).text}
-        >
-          <Button size="sm" variant="outline" disabled>
-            Check again
-          </Button>
-        </SettingLine>
-      );
+      return messageOf("AGENTS.LOOKING_FOR_ONE", { agent: agent.label }).text;
     }
     case "failed": {
-      const { text, action } = messageOf("AGENTS.NOT_LOOKED", { agent: label });
-      return (
-        <SettingLine setting={setting} detail={text}>
-          <Button size="sm" variant="outline" onClick={checkAgain}>
-            {action}
-          </Button>
-        </SettingLine>
-      );
+      return messageOf("AGENTS.NOT_LOOKED", { agent: agent.label }).text;
     }
     case "found": {
       const { path, version } = lookup.installation;
       return (
-        <SettingLine
-          setting={setting}
-          detail={
-            <span
-              title={path}
-              className="block truncate font-mono text-command"
-            >
-              {version === null ? path : `${version} · ${path}`}
-            </span>
-          }
-        >
-          <Button size="sm" variant="outline" onClick={checkAgain}>
-            Check again
-          </Button>
-        </SettingLine>
+        <FoundDetail
+          {...looked}
+          place={version === null ? path : `${version} · ${path}`}
+        />
       );
     }
     case "missing": {
       return (
-        <SettingLine
-          setting={setting}
-          detail={
-            <>
-              {MESSAGES["AGENTS.NOT_ON_THIS_DEVICE"].text}
-              <span
-                title={installCommand}
-                className="block truncate font-mono text-command"
-              >
-                {installCommand}
-              </span>
-            </>
-          }
-        >
-          <Button size="sm" variant="outline" onClick={checkAgain}>
-            Check again
-          </Button>
-        </SettingLine>
+        <>
+          {MESSAGES["AGENTS.NOT_ON_THIS_DEVICE"].text}
+          <Command>{agent.installCommand}</Command>
+        </>
       );
     }
   }
+}
+
+export function AgentLine(looked: LookedUpAgent) {
+  const { agent, lookup, checkAgain } = looked;
+  const signIn = useAgentSignIn(looked);
+  return (
+    <SettingLine
+      setting={{
+        ...AGENT_SETTINGS["installed-agents"],
+        title: agent.label,
+      }}
+      icon={<AgentIcon path={agent.icon} className="size-4" />}
+      detail={detailOf(looked)}
+    >
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={lookup.status === "checking"}
+        onClick={() => {
+          checkAgain();
+          if (signIn.data !== undefined) {
+            void signIn.refetch();
+          }
+        }}
+      >
+        {MESSAGES["AGENTS.NOT_LOOKED"].action}
+      </Button>
+    </SettingLine>
+  );
 }

@@ -15,12 +15,16 @@ type ViewedSession = { sessionId: string; heard: boolean; opened: boolean };
 
 type MarkedStatus = Pick<Session, "status" | "markedUnread">;
 
+type HeardStatus = MarkedStatus & { silent: boolean };
+
 export type ListedSession = Pick<Session, "id" | "status" | "markedUnread">;
+
+type RunningSession = Pick<Session, "id" | "state">;
 
 type TaskWithSessions = { id: string; sessions: readonly ListedSession[] };
 
 type SessionStatusState = {
-  statuses: ReadonlyMap<string, MarkedStatus>;
+  statuses: ReadonlyMap<string, HeardStatus>;
   viewed: ViewedSession | null;
   epoch: number;
   openedAgain: { sessionId: string } | null;
@@ -83,11 +87,11 @@ const useSessionStatusStore = create<SessionStatusState>()((set) => ({
 
 function statusesOf(
   changes: readonly SessionStatusChange[],
-  from: ReadonlyMap<string, MarkedStatus> = new Map(),
-): Map<string, MarkedStatus> {
+  from: ReadonlyMap<string, HeardStatus> = new Map(),
+): Map<string, HeardStatus> {
   const statuses = new Map(from);
-  for (const { sessionId, status, markedUnread } of changes) {
-    statuses.set(sessionId, { status, markedUnread });
+  for (const { sessionId, status, markedUnread, silent } of changes) {
+    statuses.set(sessionId, { status, markedUnread, silent });
   }
   return statuses;
 }
@@ -131,6 +135,21 @@ export function useSessionStatus(session: ListedSession): SessionStatus {
 
 export function readSessionStatus(session: ListedSession): SessionStatus {
   return statusIn(useSessionStatusStore.getState(), session);
+}
+
+function silentIn(
+  { statuses }: SessionStatusState,
+  { id, state }: RunningSession,
+): boolean {
+  return state === "on" && statuses.get(id)?.silent === true;
+}
+
+export function useSessionSilent(session: RunningSession): boolean {
+  return useSessionStatusStore((state) => silentIn(state, session));
+}
+
+export function readSessionSilent(session: RunningSession): boolean {
+  return silentIn(useSessionStatusStore.getState(), session);
 }
 
 export function readSessionWorking(session: ListedSession): boolean {

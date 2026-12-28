@@ -130,6 +130,8 @@ steps:
   - skill: code-review # no agent: Claude again
 ```
 
+A step without `agent:` runs with Claude, whatever agent is chosen in New task or New session: that choice is for a prompt that starts no flow.
+
 `agent:` takes `claude` or `codex`. A step that names another agent is checked when the flow is read: it stays listed with its problem, and cannot start, when
 
 - the agent is unknown, ``Unknown agent `codx`. Did you mean `codex`? Agents: claude, codex.``;

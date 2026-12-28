@@ -46,6 +46,7 @@ export type WorkingSession = {
   id: string;
   title: string;
   taskTitle: string;
+  silent: boolean;
 };
 
 export type RunningScript = {
@@ -65,11 +66,15 @@ type QuitConfirmDialogProps = {
 
 function titleOf(
   ask: string,
-  { agents, scripts }: { agents: number; scripts: number },
+  {
+    agents,
+    scripts,
+    unsure,
+  }: { agents: number; scripts: number; unsure: boolean },
 ): string {
   const be = pluralOf(agents + scripts, BE);
   if (scripts === 0) {
-    return `${ask} while ${formatCounted(agents, AGENT)} ${be} working?`;
+    return `${ask} while ${formatCounted(agents, AGENT)} ${unsure ? "may be" : be} working?`;
   }
   const running = [
     ...(agents === 0 ? [] : [formatCounted(agents, AGENT)]),
@@ -121,6 +126,7 @@ export function QuitConfirmDialog({
             {titleOf(wording.ask, {
               agents: sessions.length,
               scripts: scripts.length,
+              unsure: sessions.some(({ silent }) => silent),
             })}
           </DialogTitle>
           <DialogDescription scale="dialog">

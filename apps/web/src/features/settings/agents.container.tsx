@@ -1,7 +1,7 @@
 import { EFFORTS } from "@repo/sdk/start-choice";
 import { useQuery } from "@tanstack/react-query";
 
-import { useAgentLookups } from "~/api/agent.queries";
+import { type LookedUpAgent, useAgentLookups } from "~/api/agent.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
 import { Page, PageHeader } from "~/components/app-shell/page";
@@ -19,6 +19,7 @@ import {
 import { SettingChoice } from "~/features/settings/components/setting-line";
 import { SpaceAccounts } from "~/features/settings/components/space-accounts";
 import { AGENT_SETTINGS } from "~/features/settings/lib/agent-settings";
+import { choiceSettingOf, keptChoiceOf } from "~/lib/agent-choices";
 import { EFFORT_LABELS } from "~/lib/effort";
 import {
   agentInstructionQuery,
@@ -32,20 +33,31 @@ const EFFORT_OPTIONS = EFFORTS.map((value) => ({
   label: EFFORT_LABELS[value],
 }));
 
-function DefaultEffort() {
+function DefaultEffort({ agent }: Pick<LookedUpAgent, "agent">) {
   const preferences = usePreferences();
   const savePreference = useSavePreference(notifySaveRefused);
   if (preferences.data === undefined) {
     return null;
   }
+  const { data } = preferences;
+  const setting = AGENT_SETTINGS["default-effort"];
   return (
     <SettingChoice
-      setting={AGENT_SETTINGS["default-effort"]}
+      setting={
+        agent.startsByDefault
+          ? setting
+          : { ...setting, title: `${setting.title} of ${agent.label}` }
+      }
       detail="How long the agent thinks. You can change it for each session."
-      value={preferences.data.effort}
+      value={keptChoiceOf(data, agent).effort}
       options={EFFORT_OPTIONS}
       onValueChange={(value) => {
-        savePreference({ name: "effort", value });
+        savePreference(
+          choiceSettingOf(data, {
+            agent,
+            change: { name: "effort", value },
+          }),
+        );
       }}
     />
   );
@@ -84,13 +96,18 @@ function Additions() {
 
 export function AgentsContainer() {
   const agents = useAgentLookups();
+  const thinking = agents.filter(
+    ({ agent, lookup }) => agent.startsByDefault || lookup.status === "found",
+  );
   return (
     <Page>
       <PageHeader title="Agents" />
       <SettingGroup title="New sessions">
-        <DefaultEffort />
-        {agents.map((agent) => (
-          <AgentLine key={agent.agent.id} {...agent} />
+        {thinking.map(({ agent }) => (
+          <DefaultEffort key={agent.id} agent={agent} />
+        ))}
+        {agents.map((looked) => (
+          <AgentLine key={looked.agent.id} {...looked} />
         ))}
       </SettingGroup>
       <AgentAccounts />

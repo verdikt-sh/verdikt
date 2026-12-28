@@ -16,10 +16,8 @@ import {
 } from "~/features/new-task/components/launch-breadcrumb";
 import { LaunchFrame } from "~/features/new-task/components/launch-frame";
 import { NewTaskUnavailable } from "~/features/new-task/components/new-task-unavailable";
-import {
-  type ChosenEffort,
-  PromptForm,
-} from "~/features/new-task/components/prompt-form";
+import { PromptForm } from "~/features/new-task/components/prompt-form";
+import type { ChosenEffort } from "~/features/new-task/hooks/use-agent-choice";
 import { useFlowStartAsk } from "~/features/new-task/hooks/use-flow-start-ask";
 import { useFlowSummary } from "~/features/new-task/hooks/use-flow-summary";
 import { useLaunchedFlow } from "~/features/new-task/hooks/use-launched-flow";

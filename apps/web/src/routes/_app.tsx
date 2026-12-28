@@ -143,6 +143,11 @@ export const Route = createFileRoute("/_app")({
       context.queryClient.query(preferencesQuery()),
     ])
       .then(([list, preferences]) => {
+        if (preferences.agent !== null) {
+          void context.queryClient
+            .query(agentModelsQuery(preferences.agent))
+            .catch(() => null);
+        }
         const repo = chosenRepoOf(list.repos, preferences.lastRepo);
         return repo === null
           ? null

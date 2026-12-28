@@ -5,7 +5,10 @@ import { useEffect, useState } from "react";
 
 import { useTaskList } from "~/api/task.queries";
 import { readLiveScripts } from "~/hooks/use-live-scripts";
-import { readSessionWorking } from "~/hooks/use-session-statuses";
+import {
+  readSessionSilent,
+  readSessionWorking,
+} from "~/hooks/use-session-statuses";
 import { answerQuit, onQuitRequest } from "~/lib/host";
 import { taskListQuery } from "~/lib/host-queries";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
@@ -31,6 +34,7 @@ export function QuitConfirmContainer() {
   const [question, setQuestion] = useState<{
     subject: QuitSubject;
     working: readonly string[];
+    silent: readonly string[];
     running: readonly LiveScript[];
   } | null>(null);
 
@@ -38,18 +42,17 @@ export function QuitConfirmContainer() {
     () =>
       onQuitRequest((subject) => {
         const list = queryClient.getQueryData(taskListQuery().queryKey);
-        const found = (list === undefined ? [] : everyTask(list)).flatMap(
-          (task) =>
-            task.sessions
-              .filter((session) => readSessionWorking(session))
-              .map((session) => session.id),
+        const sessions = (list === undefined ? [] : everyTask(list)).flatMap(
+          (task) => task.sessions,
         );
+        const found = sessions.filter(readSessionWorking).map(({ id }) => id);
+        const silent = sessions.filter(readSessionSilent).map(({ id }) => id);
         const running = readLiveScripts();
-        if (found.length === 0 && running.length === 0) {
+        if (found.length === 0 && silent.length === 0 && running.length === 0) {
           answerQuit("quit");
           return;
         }
-        setQuestion({ subject, working: found, running });
+        setQuestion({ subject, working: found, silent, running });
       }),
     [queryClient],
   );
@@ -69,11 +72,13 @@ export function QuitConfirmContainer() {
 function QuitQuestion({
   subject,
   working,
+  silent,
   running,
   onAnswer,
 }: {
   subject: QuitSubject;
   working: readonly string[];
+  silent: readonly string[];
   running: readonly LiveScript[];
   onAnswer: (answer: QuitDecision) => void;
 }) {
@@ -81,11 +86,12 @@ function QuitQuestion({
   const tasks = list === undefined ? [] : everyTask(list);
   const sessions = tasks.flatMap((task) =>
     task.sessions
-      .filter((session) => working.includes(session.id))
+      .filter(({ id }) => working.includes(id) || silent.includes(id))
       .map((session) => ({
         id: session.id,
         title: session.title,
         taskTitle: task.title,
+        silent: silent.includes(session.id),
       })),
   );
   const scripts = running.map((script) => ({

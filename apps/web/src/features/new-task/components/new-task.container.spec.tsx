@@ -1106,7 +1106,7 @@ it("says it needs Claude Code in place of its form when Claude Code is missing, 
   expect(host.create).not.toHaveBeenCalled();
 });
 
-it("keeps the form open with Codex alone: a prompt says Claude Code is needed, a flow that misses it names it", async () => {
+it("starts a prompt with Codex when it is alone, and a flow that misses Claude Code names it", async () => {
   host.findClaudeCode.mockImplementation((input) =>
     Promise.resolve({
       installation:
@@ -1135,12 +1135,11 @@ it("keeps the form open with Codex alone: a prompt says Claude Code is needed, a
   const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
   fireEvent.change(prompt, { target: { value: "Fix the logout" } });
 
+  await screen.findByRole("button", { name: "Permissions: Default" });
+  expect(launchButton()).toBeEnabled();
   expect(
-    await screen.findByText(
-      "Needs Claude Code, which is not installed on this device.",
-    ),
-  ).toBeInTheDocument();
-  expect(launchButton()).toBeDisabled();
+    screen.queryByRole("button", { name: /^Agent:/u }),
+  ).not.toBeInTheDocument();
 
   fireEvent.change(prompt, { target: { value: "/checked the logout" } });
   expect(launchButton()).toBeEnabled();
@@ -1215,6 +1214,7 @@ it("launches with ⌘↵: the task is at the top of the list at once with its fi
     askToolsOf: [],
     session: {
       id: expect.stringMatching(UUID_V7),
+      agent: "claude",
       model: "opus",
       effort: "high",
       permissionMode: "own",
@@ -1284,6 +1284,7 @@ it.each([
         expect.objectContaining({
           session: {
             id: expect.stringMatching(UUID_V7),
+            agent: "claude",
             model,
             effort: "low",
             permissionMode: "ask",
@@ -1947,4 +1948,134 @@ it("creates nothing when the question about the flow is cancelled", async () => 
   });
   expect(host.create).not.toHaveBeenCalled();
   expect(host.trust).not.toHaveBeenCalled();
+});
+
+const CODEX_MODELS: AgentModels = {
+  complete: true,
+  hooksOff: false,
+  models: [
+    {
+      value: "default",
+      displayName: "Default",
+      description: null,
+      effortLevels: ["low", "medium", "high"],
+      supportsFastMode: false,
+      isDefault: true,
+      disabled: false,
+      version: null,
+      older: false,
+      resolvedModel: null,
+    },
+  ],
+};
+
+function findBothAgents(): void {
+  host.findClaudeCode.mockImplementation((input) =>
+    Promise.resolve({
+      installation: { path: `/bin/${input?.agent ?? ""}`, version: "1.0.0" },
+    }),
+  );
+}
+
+it("offers the agents once two are installed, and keeps the choices of each apart", async () => {
+  findBothAgents();
+  host.create.mockReturnValue(new Promise(() => undefined));
+  host.listModels.mockResolvedValue(CODEX_MODELS);
+  const { prompt } = await openNewTask({
+    preferences: { ...PREFERENCES, model: "opus", effort: "high" },
+  });
+  fireEvent.change(prompt, { target: { value: "Fix the login" } });
+
+  await screen.findByRole("button", { name: "Agent: Claude Code" });
+  openMenu("Agent: Claude Code");
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Codex" }));
+  await vi.waitFor(() => {
+    expect(host.setPreference).toHaveBeenCalledWith({
+      name: "agent",
+      value: "codex",
+    });
+  });
+
+  await screen.findByRole("button", { name: "Agent: Codex" });
+  await screen.findByRole("button", { name: "Model: Default" });
+  openMenu("Permissions: Default");
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: /^Ask/u }));
+  await vi.waitFor(() => {
+    expect(host.setPreference).toHaveBeenCalledWith({
+      name: "agentChoices",
+      value: {
+        codex: {
+          model: "default",
+          effort: null,
+          permissionMode: "ask",
+          fastMode: false,
+        },
+      },
+    });
+  });
+
+  pressConfirm();
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        session: {
+          id: expect.stringMatching(UUID_V7),
+          agent: "codex",
+          model: "default",
+          effort: "high",
+          permissionMode: "ask",
+          fastMode: false,
+        },
+      }),
+    );
+  });
+});
+
+it("runs a flow with the agent of the flows whatever the chosen agent, and says so", async () => {
+  findBothAgents();
+  const { prompt } = await openNewTask({
+    preferences: { ...PREFERENCES, agent: "codex" },
+    flows: { flows: [CHECKED] },
+  });
+  await screen.findByRole("button", { name: "Agent: Codex" });
+
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+
+  expect(
+    await screen.findByText(
+      "This flow runs with Claude Code. Its steps can name another agent.",
+    ),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: /^Agent:/u }),
+  ).not.toBeInTheDocument();
+});
+
+it("starts no other agent by itself when the chosen one is gone", async () => {
+  host.findClaudeCode.mockImplementation((input) =>
+    Promise.resolve({
+      installation:
+        input?.agent === "claude"
+          ? { path: "/bin/claude", version: "2.4.1" }
+          : null,
+    }),
+  );
+  const { prompt } = await openNewTask({
+    preferences: { ...PREFERENCES, agent: "codex" },
+  });
+  fireEvent.change(prompt, { target: { value: "Fix the login" } });
+
+  expect(
+    await screen.findByText(
+      "Needs Codex, which is not installed on this device. Choose another agent.",
+    ),
+  ).toBeVisible();
+  expect(launchButton()).toBeDisabled();
+  openMenu("Agent: Codex");
+  fireEvent.click(
+    await screen.findByRole("menuitemradio", { name: "Claude Code" }),
+  );
+  await vi.waitFor(() => {
+    expect(launchButton()).toBeEnabled();
+  });
 });

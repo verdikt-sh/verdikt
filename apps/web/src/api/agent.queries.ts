@@ -2,7 +2,12 @@ import type { Agent, AgentInstallation, FoundAgent } from "@repo/sdk";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { agentModelsQuery, agentQuery, agentsQuery } from "~/lib/agent-queries";
+import {
+  agentModelsQuery,
+  agentQuery,
+  agentSignInQuery,
+  agentsQuery,
+} from "~/lib/agent-queries";
 import {
   ACCOUNT_AGENT,
   agentCan,
@@ -149,6 +154,18 @@ export function useIsUnknownAgent(agent: string): boolean {
   return agents !== undefined && agentIn(agents, agent) === null;
 }
 
+export function useAgentMark(id: string): Agent | null {
+  const agents = useAgents();
+  const usable = useQueries({
+    queries: (agents ?? NO_AGENTS).map((agent) => agentQuery(agent.id)),
+    combine: (queries) =>
+      queries.filter(({ data }) => (data?.installation ?? null) !== null)
+        .length,
+  });
+  const agent = agentIn(agents, id);
+  return usable > 1 || agent?.startsByDefault === false ? agent : null;
+}
+
 export function useNewLineKeys(agent: string = TASK_AGENT): string | null {
   return useAgent(agent)?.newLineKeys ?? null;
 }
@@ -159,6 +176,13 @@ export function useAgentLaunchBlock(agent: string = TASK_AGENT): string | null {
 
 export function useAnyAgentLaunchBlock(): string | null {
   return useAgentLaunchBlocks().any;
+}
+
+export function useAgentSignIn({ agent, lookup }: LookedUpAgent) {
+  return useQuery({
+    ...agentSignInQuery(agent.id),
+    enabled: lookup.status === "found" && agentCan(agent, "sign-in"),
+  });
 }
 
 export function useAgentModels(agent: string = TASK_AGENT) {

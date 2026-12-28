@@ -29,6 +29,7 @@ it("passes each agent through, field by field", () => {
     ],
     newLineKeys: null,
     skillsFolder: ".codex/skills",
+    startsByDefault: false,
   };
 
   expect(toAgentList({ agents: [codex] })).toEqual({ agents: [codex] });

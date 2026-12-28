@@ -1,4 +1,5 @@
 import type { Session, TaskRun, TaskRunStep } from "@repo/sdk";
+import type * as ReactQuery from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -19,6 +20,7 @@ import type * as Tooltip from "~/components/ui/tooltip";
 import type * as Component from "~/features/task-view/components/session-list";
 import type * as SessionStatuses from "~/hooks/use-session-statuses";
 
+let query: typeof ReactQuery;
 let SessionList: typeof Component.SessionList;
 let TooltipProvider: typeof Tooltip.TooltipProvider;
 let hooks: typeof SessionStatuses;
@@ -27,6 +29,7 @@ beforeEach(async () => {
   vi.resetModules();
   ({ SessionList } =
     await import("~/features/task-view/components/session-list"));
+  query = await import("@tanstack/react-query");
   ({ TooltipProvider } = await import("~/components/ui/tooltip"));
   hooks = await import("~/hooks/use-session-statuses");
 });
@@ -106,7 +109,11 @@ async function showList({
     routeTree: rootRoute,
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
-  render(<RouterProvider router={router} />);
+  render(
+    <query.QueryClientProvider client={new query.QueryClient()}>
+      <RouterProvider router={router} />
+    </query.QueryClientProvider>,
+  );
   return screen.findByRole("region", { name: "Sessions" });
 }
 

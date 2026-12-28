@@ -1,17 +1,11 @@
-import type { Effort } from "@repo/sdk";
 import { useEffect, useId, useRef, useState } from "react";
 
-import {
-  useAgent,
-  useAgentLaunchBlock,
-  useAgentModels,
-} from "~/api/agent.queries";
-import { useSavePreference } from "~/api/preference.mutations";
 import { useSkills } from "~/api/skill.queries";
 import { ErrorLine } from "~/components/error-line";
 import { PromptField } from "~/components/flow-fields/prompt-field";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
+import { AgentMenus } from "~/features/new-task/components/agent-menus";
 import { PaneHeader } from "~/features/new-task/components/flow-pane-header";
 import { FlowVersion } from "~/features/new-task/components/flow-version";
 import {
@@ -21,37 +15,32 @@ import {
 import { LaunchPane } from "~/features/new-task/components/launch-frame";
 import { LaunchScriptRow } from "~/features/new-task/components/launch-script-row";
 import { NewTaskNote } from "~/features/new-task/components/new-task-note";
-import { PreferenceMenus } from "~/features/new-task/components/preference-menus";
 import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
+import {
+  type ChosenEffort,
+  useAgentChoice,
+} from "~/features/new-task/hooks/use-agent-choice";
 import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
 import { useFlowVersion } from "~/features/new-task/hooks/use-flow-version";
 import { useStartBranch } from "~/features/new-task/hooks/use-start-branch";
 import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import {
-  placeholderOf,
-  PREFERENCES_LOAD,
+  NO_SKILLS,
   PROMPT_PLACEHOLDER,
-  retryOf,
 } from "~/features/new-task/lib/composer";
 import { branchGoneOf } from "~/features/new-task/lib/start-branch-problem";
 import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
 import { useConfirm } from "~/hooks/use-confirm";
 import { useConnectRepo } from "~/hooks/use-connect-repo";
-import { startChoiceOf, withEffort } from "~/lib/choices";
 import { pathOfFile } from "~/lib/dropped-file";
 import { MESSAGES } from "~/lib/messages";
 import { newTaskOf } from "~/lib/new-task";
 import { NO_FLOW_NAME, PLAIN_SESSION } from "~/lib/new-task-search";
-import { notify, notifySaveRefused } from "~/lib/notify";
+import { notify } from "~/lib/notify";
 import { isTooLong } from "~/lib/prompt-limit";
 import { flowNamedIn, localDraftOf, mayStartAFlow } from "~/lib/skill-tokens";
 import { startAskOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
-
-export type ChosenEffort = {
-  effort: Effort | null;
-  onEffort: (effort: Effort) => void;
-};
 
 type PromptFormProps = {
   back: BackToList;
@@ -62,7 +51,7 @@ type PromptFormProps = {
 
 export function PromptForm({
   back,
-  chosenEffort: { effort, onEffort },
+  chosenEffort,
   starting,
   onLaunch,
 }: PromptFormProps) {
@@ -76,24 +65,20 @@ export function PromptForm({
   const start = startAskOf(repo);
   const startBranch = useStartBranch(repo);
   const gone = branchGoneOf(repo, flows);
-  const agent = useAgent();
-  const models = useAgentModels();
-  const agentBlock = useAgentLaunchBlock();
-  const agentMissing = mayStartAFlow(prompt, flows) ? null : agentBlock;
+  const chosen = useAgentChoice(chosenEffort, {
+    needs: "sessions",
+    startsFlow: mayStartAFlow(prompt, flows),
+  });
+  const { choice, problem } = chosen;
   const chooseRepo = useChooseRepo();
   const addRepository = useConnectRepo(({ id }) => {
     chooseRepo(id);
   });
-  const choose = useSavePreference(notifySaveRefused);
   const skills = useSkills(repo?.id ?? null, start);
   const version = useFlowVersion(prompt, { flows: flows.flows, start });
   const localDraft = localDraftOf(prompt, flows.flows);
   const onCheckout = flowNamedIn(prompt, flows.flows)?.onCheckout ?? false;
   const tooLong = isTooLong(prompt);
-  const choice = startChoiceOf(
-    withEffort(preferences.data, effort),
-    models.data,
-  );
   useEffect(() => {
     field.current?.focus();
   }, []);
@@ -104,7 +89,7 @@ export function PromptForm({
       tooLong ||
       repo === null ||
       gone !== null ||
-      agentMissing !== null ||
+      problem !== null ||
       choice?.offered !== true
     ) {
       setTried(true);
@@ -120,7 +105,12 @@ export function PromptForm({
           from: version.from,
           flow: version.flow,
         },
-        { repo, choice, orgId: preferences.data?.currentOrganisation ?? null },
+        {
+          repo,
+          choice,
+          orgId: preferences.data?.currentOrganisation ?? null,
+          agent: chosen.id,
+        },
       ),
     );
   };
@@ -147,7 +137,7 @@ export function PromptForm({
               size="sm"
               aria-busy={starting ? true : undefined}
               disabled={
-                prompt.trim() === "" || gone !== null || agentMissing !== null
+                prompt.trim() === "" || gone !== null || problem !== null
               }
               onClick={launch}
             >
@@ -171,7 +161,7 @@ export function PromptForm({
               aria-describedby={missing ? errorId : undefined}
               value={prompt}
               onChange={draft.change}
-              skills={skills.skills}
+              skills={chosen.listsSkills ? skills.skills : NO_SKILLS}
               flows={flows.flows}
               onListOpen={() => {
                 skills.reread();
@@ -213,7 +203,8 @@ export function PromptForm({
         }
         footer={
           <NewTaskNote
-            agentMissing={agentMissing}
+            problem={problem}
+            flowNote={chosen.flowNote}
             notOffered={choice?.offered === false}
             tooLong={tooLong}
             onCheckout={onCheckout}
@@ -222,18 +213,7 @@ export function PromptForm({
         }
       >
         <div className="flex flex-col divide-y px-4 py-1">
-          <PreferenceMenus
-            agent={agent}
-            layout="rows"
-            preferences={preferences.data ?? null}
-            effort={effort}
-            onEffort={onEffort}
-            models={models.data?.models}
-            placeholder={placeholderOf(preferences, PREFERENCES_LOAD)}
-            extras={retryOf(preferences, PREFERENCES_LOAD.failed)}
-            modelExtras={retryOf(models, "MODELS.NOT_LOADED")}
-            onChoose={choose}
-          />
+          <AgentMenus layout="rows" chosen={chosen} />
           <LaunchScriptRow
             start={startBranch}
             onCheckout={onCheckout}

@@ -328,6 +328,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Agent provider → Terminal**: a terminal that runs an agent outside any session starts the command of the agent of a task (ADR-0313).
 - **Agent provider → Friction**: a **Friction** kept before agents had a name reads as one of the agent the catalogue gives for them (ADR-0313).
 - **Agent provider → Agent account**: the **Agent accounts** are those of the agent whose **Description** offers them (ADR-0298, ADR-0313).
+- **Agent provider → Preference**: Preference reads which agent starts by default, whose choices stay in the plain preferences, and refuses it among the Agent choices
 - **Process → Problem report**: the user's `gh`, which posts a report, is a dialogue started, recorded and reaped through `ProcessService` (ADR-0197).
 - **Shell environment → Problem report**: the **Diagnostics** name the agent environment's variables that concern an agent, Orca or Verdikt (`CLAUDE_`, `CODEX_`, `ORCA_` and `VERDIKT_`), without their values, when no session is on screen.
 - **Database → Task activity**: the **Task activity** of each task, its **Activity entries** and the **Member activities** are rows of the host's database, in `task_activity`, `task_activity_outbox` and `member_task_activity`.

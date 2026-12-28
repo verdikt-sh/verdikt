@@ -42,6 +42,7 @@ export const CLAUDE: Agent = {
   ],
   newLineKeys: "\u001B\r",
   skillsFolder: ".claude/skills",
+  startsByDefault: true,
 };
 
 export const CODEX: Agent = {
@@ -51,10 +52,25 @@ export const CODEX: Agent = {
   icon: "M12 2.8l8 4.6",
   command: "codex",
   installCommand: "npm install -g @openai/codex",
-  capabilities: ["unattended"],
-  permissionModes: [],
-  newLineKeys: null,
+  capabilities: [
+    "sessions",
+    "unattended",
+    "models",
+    "status",
+    "resume",
+    "sign-in",
+  ],
+  permissionModes: [
+    { mode: "own", label: "Default", description: "Your Codex settings" },
+    {
+      mode: "ask",
+      label: "Ask",
+      description: "Reads freely, asks before edits",
+    },
+  ],
+  newLineKeys: "\n",
   skillsFolder: null,
+  startsByDefault: false,
 };
 
 export const AGENTS: Agent[] = [CLAUDE, CODEX];

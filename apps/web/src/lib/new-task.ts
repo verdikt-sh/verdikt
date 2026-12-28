@@ -9,11 +9,16 @@ type Given = Pick<NewTask, "prompt" | "inputs" | "from"> & {
   flow: Pick<FlowDetail, "token" | "inputs" | "onCheckout"> | null;
 };
 
-type Within = { repo: Repo; choice: StartChoice; orgId: string | null };
+type Within = {
+  repo: Repo;
+  choice: StartChoice;
+  orgId: string | null;
+  agent: string;
+};
 
 export function newTaskOf(
   { flow, ...given }: Given,
-  { repo, choice, orgId }: Within,
+  { repo, choice, orgId, agent }: Within,
 ): NewTask {
   return {
     ...given,
@@ -31,6 +36,7 @@ export function newTaskOf(
     orgId,
     session: {
       id: createUuidV7(),
+      agent,
       model: choice.model,
       effort: choice.effort,
       permissionMode: choice.permissionMode,

@@ -9,7 +9,7 @@ const LAUNCH_SCRIPT = "{script}";
 
 const REPO_NAME = "{repoName}";
 
-function Note({ children }: { children: React.ReactNode }) {
+export function Note({ children }: { children: React.ReactNode }) {
   return <p className="mt-3 text-center text-note-muted">{children}</p>;
 }
 

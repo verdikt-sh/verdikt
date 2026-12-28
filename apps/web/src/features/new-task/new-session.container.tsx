@@ -89,6 +89,7 @@ function TaskSession({ task }: { task: Task }) {
       repo={repo}
       flowTaskId={task.id}
       newWorktree={false}
+      needs={task.pickedUp === null ? "sessions" : "locks-folder"}
       note={<TaskSessionNote task={task} standalone={standalone} />}
       send={(session) => createSession.mutateAsync(session)}
     />
@@ -110,6 +111,7 @@ function MemberTaskSession({ view: { task, member } }: { view: MemberTask }) {
       repo={repo}
       flowTaskId={null}
       newWorktree={newWorktree}
+      needs="locks-folder"
       repositoryMenu={menu}
       onRepositoryMissing={unknown ? ask : null}
       note={

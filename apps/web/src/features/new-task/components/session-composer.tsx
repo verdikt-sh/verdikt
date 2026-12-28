@@ -1,4 +1,5 @@
 import type {
+  AgentCapability,
   CreateSessionInput,
   Effort,
   Repo,
@@ -8,44 +9,32 @@ import { createUuidV7 } from "@repo/sdk/uuid-v7";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
-import {
-  useAgent,
-  useAgentLaunchBlock,
-  useAgentModels,
-} from "~/api/agent.queries";
 import { useFlows } from "~/api/flow.queries";
-import { useSavePreference } from "~/api/preference.mutations";
-import { usePreferences } from "~/api/preference.queries";
 import { useSkills } from "~/api/skill.queries";
 import { AccountLabel } from "~/components/app-shell/account-label";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle, PageHeader } from "~/components/app-shell/page";
 import { WorkTitle } from "~/components/work-title";
+import { AgentMenus } from "~/features/new-task/components/agent-menus";
 import { FlowVersion } from "~/features/new-task/components/flow-version";
 import { ModelNotOffered } from "~/features/new-task/components/model-not-offered";
-import { PreferenceMenus } from "~/features/new-task/components/preference-menus";
 import { PromptBlock } from "~/features/new-task/components/prompt-block";
 import { PromptStage } from "~/features/new-task/components/prompt-stage";
-import { TooLongNote } from "~/features/new-task/components/session-note";
+import { Note, TooLongNote } from "~/features/new-task/components/session-note";
+import { useAgentChoice } from "~/features/new-task/hooks/use-agent-choice";
 import { useFlowVersion } from "~/features/new-task/hooks/use-flow-version";
 import { useSessionArrival } from "~/features/new-task/hooks/use-session-arrival";
-import {
-  placeholderOf,
-  PREFERENCES_LOAD,
-  retryOf,
-  typedIn,
-} from "~/features/new-task/lib/composer";
+import { NO_SKILLS, typedIn } from "~/features/new-task/lib/composer";
 import {
   useSessionDraft,
   useSessionDraftActions,
 } from "~/features/new-task/stores/session-drafts";
 import { useClose } from "~/hooks/use-close";
 import { useConfirm } from "~/hooks/use-confirm";
-import { startChoiceOf, withEffort } from "~/lib/choices";
 import { pathOfFile } from "~/lib/dropped-file";
 import type { Space } from "~/lib/in-space";
 import { newSessionLabel } from "~/lib/new-session-label";
-import { notify, notifySaveRefused } from "~/lib/notify";
+import { notify } from "~/lib/notify";
 import { isTooLong } from "~/lib/prompt-limit";
 import { mayStartAFlow } from "~/lib/skill-tokens";
 
@@ -57,6 +46,7 @@ type SessionComposerProps = {
   repo: Pick<Repo, "id"> | null;
   flowTaskId: string | null;
   newWorktree: boolean;
+  needs: AgentCapability;
   repositoryMenu?: React.ReactNode;
   onRepositoryMissing?: (() => void) | null;
   note: React.ReactNode;
@@ -73,6 +63,7 @@ export function SessionComposer({
   repo,
   flowTaskId,
   newWorktree,
+  needs,
   repositoryMenu,
   onRepositoryMissing = null,
   note,
@@ -80,10 +71,6 @@ export function SessionComposer({
 }: SessionComposerProps) {
   const navigate = useNavigate();
   const { arrive, dialog } = useSessionArrival();
-  const preferences = usePreferences();
-  const agent = useAgent();
-  const models = useAgentModels();
-  const choose = useSavePreference(notifySaveRefused);
   const prompt = useSessionDraft(taskId);
   const draft = useSessionDraftActions();
   const start = { startRef: null, taskId: flowTaskId };
@@ -92,16 +79,15 @@ export function SessionComposer({
   const version = useFlowVersion(prompt, { flows: flows.flows, start });
   const tooLong = isTooLong(prompt);
   const [effort, setEffort] = useState<Effort | null>(null);
-  const choice = startChoiceOf(
-    withEffort(preferences.data, effort),
-    models.data,
+  const chosen = useAgentChoice(
+    { effort, onEffort: setEffort },
+    { needs, startsFlow: mayStartAFlow(prompt, flows) },
   );
-  const agentBlock = useAgentLaunchBlock();
-  const agentMissing = mayStartAFlow(prompt, flows) ? null : agentBlock;
+  const { choice, problem, flowNote } = chosen;
   const canCreate =
     prompt.trim() !== "" &&
     !tooLong &&
-    agentMissing === null &&
+    problem === null &&
     choice?.offered === true;
 
   const create = (): void => {
@@ -138,6 +124,7 @@ export function SessionComposer({
           prompt,
           from: version.from,
           ...answers,
+          agent: chosen.id,
           ...started,
         }),
       refused: {
@@ -202,7 +189,7 @@ export function SessionComposer({
             draft.change(taskId, text);
           }}
           placeholder={PROMPT_PLACEHOLDER}
-          skills={skills.skills}
+          skills={chosen.listsSkills ? skills.skills : NO_SKILLS}
           flows={flows.flows}
           onSkillListOpen={() => {
             skills.reread();
@@ -217,29 +204,21 @@ export function SessionComposer({
           menus={
             <>
               {repositoryMenu}
-              <PreferenceMenus
-                agent={agent}
-                preferences={preferences.data ?? null}
-                effort={effort}
-                onEffort={setEffort}
-                models={models.data?.models}
-                placeholder={placeholderOf(preferences, PREFERENCES_LOAD)}
-                extras={retryOf(preferences, PREFERENCES_LOAD.failed)}
-                modelExtras={retryOf(models, "MODELS.NOT_LOADED")}
-                onChoose={choose}
-              />
+              <AgentMenus chosen={chosen} />
             </>
           }
         />
         <FlowVersion version={version} />
-        {agentMissing !== null ? (
+        {problem !== null ? (
           <p role="alert" className="text-note-muted">
-            {agentMissing}
+            {problem}
           </p>
         ) : choice?.offered === false ? (
           <ModelNotOffered />
         ) : tooLong ? (
           <TooLongNote />
+        ) : flowNote !== null ? (
+          <Note>{flowNote}</Note>
         ) : (
           note
         )}

@@ -341,3 +341,30 @@ it("stops listening once it leaves the page", () => {
 
   expect(host.requests.size).toBe(0);
 });
+
+it("asks when a session that tells no status may be working", async () => {
+  show({
+    tasks: [task(1, [session(1, "idle"), session(2, "idle")])],
+    flowConversations: [],
+    toolConversations: [],
+  });
+  const { apply } = renderHook(() => useSessionStatusActions()).result.current;
+  act(() => {
+    apply([
+      {
+        sessionId: session(1, "idle").id,
+        status: "idle",
+        markedUnread: false,
+        silent: true,
+      },
+    ]);
+  });
+
+  requestQuit();
+
+  expect(
+    await screen.findByText("Quit while 1 agent may be working?"),
+  ).toBeVisible();
+  expect(screen.getByText("Session 1")).toBeVisible();
+  expect(screen.queryByText("Session 2")).not.toBeInTheDocument();
+});

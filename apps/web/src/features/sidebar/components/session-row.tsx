@@ -2,6 +2,8 @@ import { TASK_TITLE_LENGTH } from "@repo/sdk/task-title";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 
+import { useAgentMark } from "~/api/agent.queries";
+import { AgentIcon } from "~/components/agent-icon";
 import { StatusGlyph } from "~/components/status-glyph";
 import { Input } from "~/components/ui/input";
 import { RowAgent, useRowName } from "~/features/sidebar/components/row-agent";
@@ -46,6 +48,7 @@ export function SessionRow({
   const emphasis = SESSION_STATUS_LOOK[status].title;
   const off = state === "off";
   const name = useRowName(row);
+  const mark = useAgentMark(row.session.agent);
   return (
     <div
       id={`row-${row.key}`}
@@ -108,6 +111,15 @@ export function SessionRow({
             {row.label}
           </Link>
           <RowAgent agent={row.agent} />
+          {row.agent === null && mark !== null && (
+            <span
+              title={mark.label}
+              className="ml-auto shrink-0 text-muted-foreground group-data-dim/row:opacity-65"
+            >
+              <AgentIcon path={mark.icon} className="size-3.5" />
+              <span className="sr-only">{mark.shortLabel}</span>
+            </span>
+          )}
         </span>
       )}
     </div>

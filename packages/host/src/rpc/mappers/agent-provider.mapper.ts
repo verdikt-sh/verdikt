@@ -41,6 +41,7 @@ function toAgent(agent: AgentResponseDto): Agent {
     ),
     newLineKeys: agent.newLineKeys,
     skillsFolder: agent.skillsFolder,
+    startsByDefault: agent.startsByDefault,
   };
 }
 

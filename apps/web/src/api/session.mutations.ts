@@ -110,8 +110,10 @@ function reverted(
     : withSession;
 }
 
-function readHooksAgain(queryClient: QueryClient): void {
-  const models = agentModelsQuery(TASK_AGENT);
+function readHooksAgain(queryClient: QueryClient, turn: SessionTurn): void {
+  const list = queryClient.getQueryData(taskListQuery().queryKey);
+  const session = list === undefined ? undefined : sessionOf(list, turn);
+  const models = agentModelsQuery(session?.agent ?? TASK_AGENT);
   if (queryClient.getQueryData(models.queryKey)?.hooksOff === true) {
     void queryClient.query({ ...models, staleTime: 0 }).catch(() => null);
   }
@@ -147,7 +149,7 @@ export function useTurnSession() {
         endWaking(turn.sessionId);
         throw error;
       }
-      readHooksAgain(queryClient);
+      readHooksAgain(queryClient, turn);
       return null;
     },
   });

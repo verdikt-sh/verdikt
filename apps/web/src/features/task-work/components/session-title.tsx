@@ -1,6 +1,7 @@
 import type { Session } from "@repo/sdk";
 
-import { useAgentLabel } from "~/api/agent.queries";
+import { useAgentLabel, useAgentMark } from "~/api/agent.queries";
+import { AgentIcon } from "~/components/agent-icon";
 import { StatusGlyph } from "~/components/status-glyph";
 import { Badge } from "~/components/ui/badge";
 import {
@@ -9,7 +10,10 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { WorkHere, WorkTitle } from "~/components/work-title";
-import { useSessionStatus } from "~/hooks/use-session-statuses";
+import {
+  useSessionSilent,
+  useSessionStatus,
+} from "~/hooks/use-session-statuses";
 import { MESSAGES, messageOf } from "~/lib/messages";
 
 type SessionTitleProps = {
@@ -29,7 +33,11 @@ export function SessionTitle({
 }: SessionTitleProps) {
   const status = useSessionStatus(session);
   const agent = useAgentLabel(session.agent);
-  const hooks = messageOf("SESSION.HOOKS_OFF", { agent });
+  const mark = useAgentMark(session.agent);
+  const silent = useSessionSilent(session);
+  const unheard = messageOf(hooksOff ? "SESSION.HOOKS_OFF" : "SESSION.SILENT", {
+    agent,
+  });
   return (
     <span className="flex min-w-0 items-center gap-2">
       <WorkTitle taskId={taskId} title={taskTitle} />
@@ -41,7 +49,13 @@ export function SessionTitle({
       </span>
       <WorkHere taskId={taskId}>{session.title}</WorkHere>
       <StatusGlyph status={status} />
-      {hooksOff && session.state === "on" && (
+      {mark !== null && (
+        <span className="flex shrink-0 items-center gap-1 text-row-muted">
+          <AgentIcon path={mark.icon} className="size-3.5" />
+          <span className="max-lg:sr-only">{mark.shortLabel}</span>
+        </span>
+      )}
+      {(hooksOff || silent) && session.state === "on" && (
         <Tooltip>
           <TooltipTrigger asChild>
             <Badge variant="hint" tabIndex={0} className="app-no-drag">
@@ -49,7 +63,7 @@ export function SessionTitle({
             </Badge>
           </TooltipTrigger>
           <TooltipContent>
-            {hooks.text} {hooks.detail}
+            {unheard.text} {unheard.detail}
           </TooltipContent>
         </Tooltip>
       )}

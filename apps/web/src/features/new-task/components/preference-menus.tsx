@@ -1,11 +1,5 @@
-import type {
-  Agent,
-  AgentModel,
-  Effort,
-  Preferences,
-  SetPreferenceInput,
-} from "@repo/sdk";
-import { effortUsedOf } from "@repo/sdk/start-choice";
+import type { Agent, AgentModel, Effort } from "@repo/sdk";
+import { effortUsedOf, type StartPreferences } from "@repo/sdk/start-choice";
 import { ShieldCheck, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -13,6 +7,7 @@ import { ChoiceMenu } from "~/components/choice-menu";
 import { FastModeToggle } from "~/features/new-task/components/fast-mode-toggle";
 import { SettingRow } from "~/features/new-task/components/setting-row";
 import type { MenuExtra } from "~/features/new-task/lib/composer";
+import type { ChoiceChange } from "~/lib/agent-choices";
 import {
   effortChoicesOf,
   FAST_MODE,
@@ -24,26 +19,28 @@ import {
 
 const MORE_MODELS = "More models";
 
+export type MenusLayout = "inline" | "rows";
+
 type PreferenceMenusProps = {
   agent: Agent | null;
-  preferences: Preferences | null;
+  preferences: StartPreferences | null;
   effort: Effort | null;
   onEffort: (effort: Effort) => void;
   models: readonly AgentModel[] | undefined;
   placeholder: string;
   extras: readonly MenuExtra[];
   modelExtras: readonly MenuExtra[];
-  onChoose: (choice: SetPreferenceInput) => void;
-  layout?: "inline" | "rows";
+  onChoose: (choice: ChoiceChange) => void;
+  layout?: MenusLayout;
 };
 
-function Preference({
+export function Preference({
   label,
   layout,
   children,
 }: {
   label: string;
-  layout: "inline" | "rows";
+  layout: MenusLayout;
   children: ReactNode;
 }) {
   return layout === "inline" ? (

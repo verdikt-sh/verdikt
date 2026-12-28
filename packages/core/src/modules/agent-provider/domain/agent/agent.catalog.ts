@@ -57,6 +57,10 @@ export const NO_HOOK_FACTS: HookFacts = {
   workflowRunning: false,
 };
 
+export function startsByDefault(id: AgentName): boolean {
+  return id === TASK_AGENT;
+}
+
 export function isAgentName(value: string | null): boolean {
   return AGENT_NAMES.some((name) => name === value);
 }

@@ -414,7 +414,7 @@ it("heads the session with no On or Off of its task and no branch, unlike the ta
 
   const banner = await screen.findByRole("banner");
   await within(banner).findByRole("heading", { name: "Write the tests" });
-  expect(banner).toHaveTextContent(/^Fix the login\/Write the tests$/u);
+  expect(banner).toHaveTextContent(/^Fix the login\/Write the testsClaude$/u);
   expect(within(banner).queryByText(/^(?:On|Off)$/u)).not.toBeInTheDocument();
   expect(banner).not.toHaveTextContent("ada/fix-the-login");
 });
