@@ -92,6 +92,17 @@ describe.each(AGENT_NAMES.map((name) => ({ name })))(
       expect(clashes).toEqual([]);
     });
 
+    it("calls a skill with one sign, and answers the skills of a folder", async () => {
+      const skills = agent.sessions?.skills ?? null;
+      const listed =
+        skills?.source.from === "agent"
+          ? await skills.source.list("/code/platform")
+          : [];
+
+      expect(skills?.sign ?? "/").toMatch(/^[^\s\w]$/u);
+      expect(listed).not.toBeNull();
+    });
+
     it("answers whether it is installed without starting a session", async () => {
       await expect(agent.find()).resolves.not.toMatchObject({ path: "" });
     });

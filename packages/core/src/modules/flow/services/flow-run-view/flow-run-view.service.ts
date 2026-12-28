@@ -146,6 +146,7 @@ export class FlowRunViewService {
           step: index,
           steps: run.snapshot.steps.length,
           skill: this.resolution.snapshotLabelOf(step),
+          callsSkill: step.kind === "skill",
         };
   }
 

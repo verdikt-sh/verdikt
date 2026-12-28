@@ -40,6 +40,7 @@ function toAgent(agent: AgentResponseDto): Agent {
       ({ mode, label, description }) => ({ mode, label, description }),
     ),
     newLineKeys: agent.newLineKeys,
+    skillSign: agent.skillSign,
     skillsFolder: agent.skillsFolder,
     startsByDefault: agent.startsByDefault,
   };

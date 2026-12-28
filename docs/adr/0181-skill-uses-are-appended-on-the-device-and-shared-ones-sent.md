@@ -4,7 +4,7 @@ status: accepted
 
 # 0181 — Skill uses are appended on the device, and the shared ones sent
 
-An organisation wants to know which of its skills and flows its members call, and in which tasks. Each skill call a session reports is a fact that never changes once it happened, and most of them concern only the member who made them.
+An organisation wants to know which of its skills and flows its members call, and in which tasks. Each skill call a session reports, or a step of a flow makes (ADR-0330), is a fact that never changes once it happened, and most of them concern only the member who made them.
 
 **The device appends every call to a file of its own.** `SkillUseService` writes one JSON line per call to `skill-uses.jsonl`, next to the host's database, and never rewrites it. A line is a versioned JSON line (`versionedJson`) that carries its own version, and a line a stop cut short is skipped by every reader. A line a newer Verdikt wrote is never skipped: the upload stops before it, with a warning, and goes on once the device runs that version. The file is not a synced table: nothing on the device reads it back to show it, and a log that only grows needs no row per call in SQLite.
 

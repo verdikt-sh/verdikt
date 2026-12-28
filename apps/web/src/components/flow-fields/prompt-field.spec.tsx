@@ -311,6 +311,16 @@ it("shows no list without skills", () => {
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
 });
 
+it("asks for the list again even while it knows no skill", () => {
+  const { prompt, onListOpen } = open([]);
+
+  type(prompt, "Fix it");
+  expect(onListOpen).not.toHaveBeenCalled();
+  type(prompt, "Fix it with /");
+
+  expect(onListOpen).toHaveBeenCalledOnce();
+});
+
 it("shows no list for a / inside a path", () => {
   const { prompt } = open();
   type(prompt, "Read ~/notes/t");

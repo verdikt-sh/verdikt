@@ -10,8 +10,8 @@ export class ListSkillsQueryHandler implements IQueryHandler<ListSkillsQuery> {
   public constructor(private readonly skills: SkillService) {}
 
   public async execute({
-    props: { repoId, ...start },
+    props: { repoId, agent, ...start },
   }: ListSkillsQuery): Promise<ListSkillsResponseDto> {
-    return this.skills.list(repoId, start);
+    return this.skills.offeredBy({ agent, repoId, start });
   }
 }

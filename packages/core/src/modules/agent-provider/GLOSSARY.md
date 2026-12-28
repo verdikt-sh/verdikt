@@ -6,6 +6,14 @@ Each **Agent** is one module: it writes its **Description** in its own `domain/`
 
 ## Language
 
+**Skill sign**:
+The character a prompt puts before the name of a skill to call it, `/` for Claude Code and Grok and `$` for Codex (ADR-0330).
+_Avoid_: skill prefix, trigger character, sigil
+
+**Skill source**:
+Where the skills of an agent are known from: folders Verdikt reads, or the list the agent answers for a folder without a turn (ADR-0330).
+_Avoid_: skill provider, skill registry
+
 **Agent**:
 A coding agent Verdikt can start, known by an id that is stored and never given to another one, such as `claude`, `codex` or `grok`.
 _Avoid_: vendor, engine, assistant

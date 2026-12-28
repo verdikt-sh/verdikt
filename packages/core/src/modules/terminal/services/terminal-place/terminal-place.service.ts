@@ -7,7 +7,10 @@ import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
 import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { StartPtyInput } from "@repo/core/modules/pty/pty.service";
-import { ScriptService } from "@repo/core/modules/script/script.service";
+import {
+  ScriptService,
+  type ShellPlaceInput,
+} from "@repo/core/modules/script/script.service";
 import {
   SessionService,
   TASK_AGENT,
@@ -77,7 +80,14 @@ export class TerminalPlaceService {
     if (program !== "agent") {
       throw new ArgumentInvalidException("a session runs only its agent");
     }
-    const request = { sessionId, folders: this.tasks, signal, runId };
+    const request = {
+      sessionId,
+      folders: this.tasks,
+      signal,
+      runId,
+      folderOf: async (placed: ShellPlaceInput) =>
+        (await this.scripts.shellPlace(placed)).cwd,
+    };
     return this.sessions.start(request, async (session) => {
       const { cwd, env } = await this.scripts.shellPlace({
         taskId: session.taskId,

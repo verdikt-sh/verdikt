@@ -65,6 +65,38 @@ const AVAILABLE = [
   { modelId: "composer-2.5", name: "Composer 2.5" },
 ];
 
+const SKILLS = [
+  {
+    name: "review",
+    description: "Read a diff.",
+    source: { type: "project", path: "/work/repo/.claude/skills/review" },
+    userInvocable: true,
+  },
+  {
+    name: "docs",
+    description: null,
+    source: { type: "plugin", path: null },
+    userInvocable: true,
+    invocableAs: "tools:docs",
+  },
+  {
+    name: "hidden",
+    description: null,
+    source: { type: "user", path: null },
+    userInvocable: false,
+  },
+];
+
+const CALLED = [
+  {
+    name: "review",
+    description: "Read a diff.",
+    source: "project",
+    file: "/work/repo/.claude/skills/review",
+  },
+  { name: "tools:docs", description: null, source: "plugin", file: null },
+];
+
 const SAID: Readonly<Record<Told, string>> = {
   in: "Logged in as ada@example.com",
   out: "Not logged in",
@@ -85,12 +117,12 @@ const { createInterface } = require("node:readline");
 const args = process.argv.slice(2);
 if (${String(told === "failure")}) process.exit(3);
 if (args[0] === "--version") console.log(${JSON.stringify(VERSION)});
-if (args[0] === "inspect") {
+if (args.join(" ") === "inspect --json") {
   const { basename } = require("node:path");
   const trusted = process.env.GROK_FOLDER_TRUST === "0" || basename(process.cwd()) === "trusted";
   const projectInstructions = [{ scope: "global" }, ...(trusted && basename(process.cwd()) !== "bare" ? [{ scope: "project" }] : [])];
   console.error("a warning");
-  console.log(JSON.stringify({ projectTrusted: trusted, projectInstructions }));
+  console.log(JSON.stringify({ cwd: process.cwd(), skills: ${JSON.stringify(SKILLS)}, projectTrusted: trusted, projectInstructions }));
 }
 if (args[0] === "sessions") require("node:fs").appendFileSync(__filename + ".deleted", args.slice(1).join(" "));
 if (args.includes("--single")) {
@@ -154,8 +186,10 @@ async function onDisk(told: Told): Promise<Opened> {
 function inMemory(told: Told): Promise<Opened> {
   const grok = new FakeGrokAdapter();
   grok.signedIn = SIGNED_IN[told];
+  grok.skills = CALLED;
   if (told === "failure") {
     grok.models = null;
+    grok.skills = null;
     grok.version = null;
   }
   return Promise.resolve({
@@ -207,6 +241,14 @@ describe.each([
     await expect(grok.listedModels(executable)).resolves.toEqual(MODELS);
   });
 
+  it("reads the skills Grok finds in a folder, by the name that calls each", async () => {
+    const { grok, executable } = await open();
+
+    await expect(grok.listedSkills(executable, tmpdir())).resolves.toEqual(
+      CALLED,
+    );
+  });
+
   it.each(["in", "out", "nothing"] as const)(
     "says whether the user is signed in: %s",
     async (told) => {
@@ -222,6 +264,7 @@ describe.each([
     await expect(grok.printedVersion(executable)).resolves.toBeNull();
     await expect(grok.listedModels(executable)).resolves.toBeNull();
     await expect(grok.isSignedIn(executable)).resolves.toBeNull();
+    await expect(grok.listedSkills(executable, tmpdir())).resolves.toBeNull();
   });
 
   it("reads the lines of a conversation, and nothing for one it does not know", async () => {

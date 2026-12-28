@@ -1,3 +1,6 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
@@ -25,7 +28,11 @@ import {
   scanBothThemes,
   submitSession,
 } from "./new-task-screen.js";
-import { repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
+import {
+  commitAll,
+  repoWithoutLaunch,
+  type ScriptRepo,
+} from "./script-tasks.js";
 import { reopenApp } from "./server-screen.js";
 import { resumeButton } from "./session-screen.js";
 import { askToQuit, headerGlyph, quitDialog } from "./session-status-screen.js";
@@ -61,6 +68,14 @@ function effortOf(page: Page, agent: string): Locator {
     name: `Default effort of ${agent}`,
     exact: true,
   });
+}
+
+function writeSkill(root: string, path: string, description: string): void {
+  mkdirSync(join(root, path), { recursive: true });
+  writeFileSync(
+    join(root, path, "SKILL.md"),
+    `---\ndescription: ${description}\n---\n`,
+  );
 }
 
 async function choose(page: Page, menu: string, name: RegExp): Promise<void> {
@@ -265,5 +280,52 @@ test("Grok says when it waits for an answer while another of its tools ends, and
       ]);
     },
     { env, home },
+  );
+});
+
+test("the prompt lists the skills of the agent chosen, calls them with its own sign, and the program gets the call", async () => {
+  const root = repository();
+  writeSkill(root, ".agents/skills/tidy", "Tidies the code.");
+  writeSkill(root, ".claude/skills/bake", "Bakes the build.");
+  commitAll(root, "add the skills");
+  const claude = fakeClaude();
+  const env = {
+    ...claude,
+    PATH: [fakeCodex(), fakeGrok(), claude.PATH ?? ""].join(":"),
+  };
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      const offered = page
+        .getByRole("listbox", { name: "Skills" })
+        .getByRole("option")
+        .locator(".font-mono");
+      await openNewTask(app, page);
+      await addGitRepository(app, page, root);
+      await prompt(page).pressSequentially("/");
+      await expect(offered).toHaveText(["/bake"]);
+      await prompt(page).fill("");
+
+      await choose(page, "Agent", /^Codex/u);
+      await prompt(page).pressSequentially("/");
+      await expect(offered).toHaveText(["$tidy"]);
+      await page.keyboard.press("Enter");
+      await expect(prompt(page)).toHaveValue("$tidy ");
+      await submitSession(page, "$tidy now");
+      await expectTerminalText(page, "fake codex did: $tidy now");
+      expect(codexRuns()[0]?.args).toContain("$tidy now");
+
+      await openNewTask(app, page);
+      await choose(page, "Agent", /^Grok/u);
+      await prompt(page).pressSequentially("/");
+      await expect(offered).toHaveText(["/bake"]);
+      await page.keyboard.press("Enter");
+      await expect(prompt(page)).toHaveValue("/bake ");
+      await submitSession(page, "/bake now");
+      await expectTerminalText(page, "fake grok did: /bake now");
+      expect(grokRuns()[0]?.args).toContain("/bake now");
+    },
+    { env },
   );
 });

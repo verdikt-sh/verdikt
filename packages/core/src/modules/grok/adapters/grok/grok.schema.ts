@@ -14,6 +14,18 @@ export const inspectAnswerSchema = z.object({
   projectInstructions: z.array(z.object({ scope: z.string() })),
 });
 
+export const inspectedSchema = z.object({
+  skills: z.array(
+    z.object({
+      name: z.string().min(1),
+      description: text,
+      source: z.object({ type: z.string(), path: text }),
+      userInvocable: z.boolean().catch(true),
+      invocableAs: text,
+    }),
+  ),
+});
+
 export const initializeAnswerSchema = z.object({
   result: z.object({
     _meta: z.object({

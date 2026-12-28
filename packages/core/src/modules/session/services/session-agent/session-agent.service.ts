@@ -11,7 +11,10 @@ import {
 } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
-import type { TaskLock } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
+import type {
+  FolderOfSession,
+  TaskLock,
+} from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import { StepOutputDomainService } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
 import { SessionEndedEvent } from "@repo/core/modules/session/domain/session/session-ended.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
@@ -41,6 +44,7 @@ export interface AgentConfines {
 interface AgentStartInput {
   lock: TaskLock;
   accountEnv: Readonly<Record<string, string>>;
+  folderOf: FolderOfSession;
 }
 
 const NO_SKILL_FILES: SessionSkillFiles = {
@@ -100,7 +104,7 @@ export class SessionAgentService {
 
   public async startOf(
     session: SessionAggregate,
-    { lock, accountEnv }: AgentStartInput,
+    { lock, accountEnv, folderOf }: AgentStartInput,
   ): Promise<AgentSessionLaunch> {
     const agent = this.agents.get(session.agent);
     const { sessions } = agent;
@@ -120,6 +124,7 @@ export class SessionAgentService {
       ready,
       accountEnv,
       lock,
+      folder: () => folderOf(session),
     });
   }
 

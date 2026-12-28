@@ -1,7 +1,10 @@
 import { join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
-import { PROJECT_SKILLS_FOLDER } from "@repo/core/modules/agent-provider/agent-provider.service";
+import {
+  AgentProviderService,
+  PROJECT_SKILLS_FOLDER,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   RepoService,
   type StartRefAsk,
@@ -30,6 +33,7 @@ import type {
   SkillLevel,
   ListedSkillLevel,
 } from "@repo/core/modules/skill/domain/skill/skill.types";
+import { AgentSkillService } from "@repo/core/modules/skill/services/agent-skill/agent-skill.service";
 import { KeptSkillService } from "@repo/core/modules/skill/services/kept-skill/kept-skill.service";
 import {
   type ChangedSkillsInput,
@@ -65,6 +69,14 @@ export { SKILL_LEVELS } from "@repo/core/modules/skill/domain/skill/skill.types"
 
 const NAMESPACE_SEPARATOR = ":";
 
+export interface OfferedSkillsAsk {
+  agent: string;
+  repoId: string;
+  start: StartRefAsk;
+}
+
+const NO_SKILL: OfferedSkills = { skills: [], outranked: [] };
+
 export interface SkillPlace {
   path: string;
   repoId: string;
@@ -83,6 +95,8 @@ export class SkillService {
     private readonly levels: SkillLevelDomainService,
     @Inject(CLAUDE_PLUGINS_PORT)
     private readonly claudePlugins: ClaudePluginsPort,
+    private readonly agents: AgentProviderService,
+    private readonly agentSkills: AgentSkillService,
   ) {}
 
   public async levelOf(
@@ -104,6 +118,25 @@ export class SkillService {
       project: this.catalog.namesOf(project),
       installed,
       enabled,
+    });
+  }
+
+  public async offeredBy({
+    agent,
+    repoId,
+    start,
+  }: OfferedSkillsAsk): Promise<OfferedSkills> {
+    const source = this.agents.get(agent).sessions?.skills?.source ?? null;
+    if (source === null) {
+      return NO_SKILL;
+    }
+    if (source.from === "folders") {
+      return this.list(repoId, start);
+    }
+    const { root } = await this.repos.get(repoId);
+    return this.agentSkills.offered((folder) => source.list(folder), {
+      root,
+      start,
     });
   }
 

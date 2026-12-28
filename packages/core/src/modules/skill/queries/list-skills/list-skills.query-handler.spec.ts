@@ -30,6 +30,7 @@ describe("ListSkillsQueryHandler", () => {
           startRef: null,
           taskId: null,
           repoId: bed.repoId,
+          agent: "claude",
         }),
       ),
     ).resolves.toEqual({
@@ -48,6 +49,7 @@ describe("ListSkillsQueryHandler", () => {
           startRef: null,
           taskId: null,
           repoId: "0190a3c2-7b1e-7c00-8000-0000000000ff",
+          agent: "claude",
         }),
       ),
     ).rejects.toBeInstanceOf(RepoGoneException);

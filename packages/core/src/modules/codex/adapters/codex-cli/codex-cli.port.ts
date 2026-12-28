@@ -22,6 +22,13 @@ export interface CodexInstructions {
   text: string | null;
 }
 
+export interface CodexSkill {
+  name: string;
+  description: string | null;
+  scope: string;
+  file: string;
+}
+
 export interface CodexCliPort {
   listedModels(executable: string): Promise<readonly CodexListedModel[] | null>;
   isSignedIn(executable: string): Promise<boolean | null>;
@@ -29,5 +36,9 @@ export interface CodexCliPort {
     executable: string,
     hooks: readonly CodexHook[],
   ): Promise<readonly CodexHookTrust[] | null>;
+  listedSkills(
+    executable: string,
+    folder: string,
+  ): Promise<readonly CodexSkill[] | null>;
   ownInstructions(executable: string): Promise<CodexInstructions | null>;
 }

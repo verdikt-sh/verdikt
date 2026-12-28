@@ -11,12 +11,15 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
 import {
+  type FolderOfSession,
   type LockedFolders,
   NO_LOCKED_FOLDER,
+  NO_SESSION_FOLDER,
   type SessionStart,
   type SessionStartInput,
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import { SessionProgramEndedEvent } from "@repo/core/modules/session/domain/session/session-program-ended.event";
+import { SessionStepStartedEvent } from "@repo/core/modules/session/domain/session/session-step-started.event";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
   SessionConversationNotFoundException,
@@ -42,6 +45,7 @@ import {
 
 interface PreparedStartInput {
   folders: LockedFolders;
+  folderOf: FolderOfSession;
   account: AccountOfStart | null;
   queued?: QueuedSession | null;
 }
@@ -81,6 +85,7 @@ export class SessionProgramService {
       folders = NO_LOCKED_FOLDER,
       signal,
       runId = null,
+      folderOf = NO_SESSION_FOLDER,
     }: SessionStartInput,
     spawn: (start: SessionStart) => Promise<T>,
   ): Promise<T> {
@@ -88,10 +93,16 @@ export class SessionProgramService {
       queued: QueuedSession,
       account: AccountOfStart | null,
     ): Promise<{ started: T } | "account-changed"> => {
-      const start = await this.startedOrOff(queued, { folders, account });
+      const start = await this.startedOrOff(queued, {
+        folders,
+        folderOf,
+        account,
+      });
       if (!(await this.settles({ sessionId, taskId: start.taskId }, account))) {
         return "account-changed";
       }
+      const session = await this.writer.found(sessionId);
+      const playsStep = session.awaitsFirstStart();
       const started = await spawn(start).catch(async (error: unknown) => {
         this.hooks.close(sessionId);
         this.environments.forget(sessionId);
@@ -99,6 +110,9 @@ export class SessionProgramService {
         throw error;
       });
       this.endedByTurn.delete(sessionId);
+      if (playsStep) {
+        this.stepStarted(session);
+      }
       await this.status.keepStarted(queued, { silent: !start.tellsStatus });
       return { started };
     };
@@ -130,7 +144,11 @@ export class SessionProgramService {
     sessionId: string,
     folders: LockedFolders = NO_LOCKED_FOLDER,
   ): Promise<SessionStart> {
-    return this.preparedStart(sessionId, { folders, account: null });
+    return this.preparedStart(sessionId, {
+      folders,
+      folderOf: NO_SESSION_FOLDER,
+      account: null,
+    });
   }
 
   public async ended(
@@ -218,6 +236,24 @@ export class SessionProgramService {
     return this.processes.isOwnerLive({ kind: "session", id: sessionId });
   }
 
+  private stepStarted(session: SessionAggregate): void {
+    const { id: sessionId, stepIndex } = session;
+    if (stepIndex === null) {
+      return;
+    }
+    this.events.publish(
+      new SessionStepStartedEvent({
+        taskId: session.taskId,
+        sessionId,
+        conversationId: session.conversationId,
+        stepIndex,
+        model: session.model,
+        effort: session.effort,
+        at: this.clock.now(),
+      }),
+    );
+  }
+
   private async leftByQuit(id: string, at: Date): Promise<void> {
     try {
       const session = await this.writer.found(id);
@@ -255,7 +291,7 @@ export class SessionProgramService {
 
   private async preparedStart(
     sessionId: string,
-    { folders, account, queued = null }: PreparedStartInput,
+    { folders, folderOf, account, queued = null }: PreparedStartInput,
   ): Promise<SessionStart> {
     const session = await this.writer.found(sessionId);
     const lock = await folders.lockOf(session.taskId);
@@ -286,6 +322,7 @@ export class SessionProgramService {
       ...(await this.agents.startOf(session, {
         lock,
         accountEnv: account?.env ?? {},
+        folderOf,
       })),
     };
   }
@@ -330,7 +367,7 @@ export class SessionProgramService {
 
   private async startedOrOff(
     queued: QueuedSession,
-    input: Pick<PreparedStartInput, "account" | "folders">,
+    input: Pick<PreparedStartInput, "account" | "folders" | "folderOf">,
   ): Promise<SessionStart> {
     try {
       return await this.preparedStart(queued.sessionId, { ...input, queued });

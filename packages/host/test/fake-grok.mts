@@ -4,6 +4,7 @@ import {
   appendFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -81,16 +82,6 @@ function countTurn(id: string): void {
   );
 }
 
-function inspect(): void {
-  const trusted =
-    process.env.FAKE_GROK_UNTRUSTED !== "1" ||
-    process.env.GROK_FOLDER_TRUST === "0";
-  const projectInstructions = trusted ? [{ scope: "project" }] : [];
-  process.stdout.write(
-    JSON.stringify({ projectTrusted: trusted, projectInstructions }),
-  );
-}
-
 function printAnswer(): void {
   readFileSync(process.stdin.fd);
   countTurn(valueOf("--session-id") ?? randomUUID());
@@ -148,6 +139,34 @@ async function runOnce(prompt: string): Promise<void> {
   write(file, { role: "assistant", text: "I read the skill first." });
   write(file, { role: "assistant", text: readFileSync(answer, "utf8") });
   countTurn(id);
+}
+
+function inspect(): void {
+  const folder = join(process.cwd(), ".claude/skills");
+  const names = existsSync(folder) ? readdirSync(folder) : [];
+  const skills = names.map((name) => {
+    const path = join(folder, name, "SKILL.md");
+    const description = /^description: (.*)$/mu.exec(
+      readFileSync(path, "utf8"),
+    );
+    return {
+      name,
+      description: description?.[1] ?? "",
+      source: { type: "project", path },
+      userInvocable: true,
+    };
+  });
+  const trusted =
+    process.env.FAKE_GROK_UNTRUSTED !== "1" ||
+    process.env.GROK_FOLDER_TRUST === "0";
+  process.stdout.write(
+    JSON.stringify({
+      cwd: process.cwd(),
+      skills,
+      projectTrusted: trusted,
+      projectInstructions: trusted ? [{ scope: "project" }] : [],
+    }),
+  );
 }
 
 function serveModels(): void {
