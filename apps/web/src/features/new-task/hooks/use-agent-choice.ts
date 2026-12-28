@@ -126,6 +126,14 @@ function useProposal(
   };
 }
 
+export function useProposedAgent(): string {
+  const preferences = usePreferences();
+  return useProposal(preferences.data?.agent ?? null, {
+    needs: "sessions",
+    flowStart: "none",
+  }).id;
+}
+
 function isUnsure(
   flowStart: FlowStart,
   choosing: ChoosingAgent | null,

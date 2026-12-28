@@ -60,11 +60,14 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   },
 ];
 
+const NONE_ABSENT: readonly string[] = [];
+
 type SettingsNavProps = {
   back: AppScreen;
   organization: string;
   inOrganisation: boolean;
   severalAccounts?: boolean;
+  absent?: readonly string[];
   platform?: string | null;
   onFind: (setting: Setting) => void;
 };
@@ -93,6 +96,7 @@ export function SettingsNav({
   organization,
   inOrganisation,
   severalAccounts = false,
+  absent = NONE_ABSENT,
   platform = hostPlatform,
   onFind,
 }: SettingsNavProps) {
@@ -112,7 +116,13 @@ export function SettingsNav({
         className="flex min-h-0 flex-col overflow-y-auto px-2 pb-3"
       >
         <SettingsSearch
-          scope={{ platform, organization, inOrganisation, severalAccounts }}
+          scope={{
+            platform,
+            organization,
+            inOrganisation,
+            severalAccounts,
+            absent,
+          }}
           onFind={onFind}
         >
           {GROUPS.map((group) => (

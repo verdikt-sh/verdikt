@@ -2,7 +2,6 @@ import type { AgentAccountOverview } from "@repo/sdk/agent-account";
 import { Plus } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
-import { useAccountAgentName } from "~/api/agent.queries";
 import { AccountSignInRow } from "~/components/account-sign-in-row";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { Button } from "~/components/ui/button";
@@ -16,6 +15,7 @@ import { useSignInAccount } from "~/hooks/use-sign-in-account";
 import { accountName, listedAccounts, planOf } from "~/lib/agent-accounts";
 
 type AccountQuestionDialogProps = {
+  agent: { id: string; name: string };
   overview: AgentAccountOverview;
   space: string;
   confirmLabel: string;
@@ -26,6 +26,7 @@ type AccountQuestionDialogProps = {
 };
 
 export function AccountQuestionDialog({
+  agent,
   overview,
   space,
   confirmLabel,
@@ -37,9 +38,8 @@ export function AccountQuestionDialog({
   const [picked, setPicked] = useState<string | null>(null);
   const first = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const agentName = useAccountAgentName();
   const { signIn: adding, ...addition } = useSignInAccount(
-    NEW_ACCOUNT,
+    { key: NEW_ACCOUNT, agent: agent.id },
     setPicked,
   );
   const accounts = listedAccounts(overview);
@@ -52,7 +52,7 @@ export function AccountQuestionDialog({
   };
   return (
     <ConfirmDialog
-      title={`Which ${agentName} account for ${space}?`}
+      title={`Which ${agent.name} account for ${space}?`}
       description={`Every session in ${space} starts with it. You can change it in Settings.`}
       confirmLabel={confirmLabel}
       variant="default"
@@ -72,7 +72,7 @@ export function AccountQuestionDialog({
     >
       <RadioGroup
         layout="list"
-        aria-label={`${agentName} account`}
+        aria-label={`${agent.name} account`}
         value={picked ?? ""}
         onValueChange={setPicked}
       >

@@ -404,3 +404,11 @@ it("asks for no account when the chosen agent has none", async () => {
   });
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+
+it("names no account while the chosen agent has none", async () => {
+  await openNewTask(overviewOf(), "codex");
+
+  expect(
+    screen.queryByRole("link", { name: /account:/u }),
+  ).not.toBeInTheDocument();
+});

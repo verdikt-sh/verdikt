@@ -1,6 +1,9 @@
 import type { AgentAccountOverview } from "@repo/sdk/agent-account";
 
-import { useAccountSignInRun } from "~/api/account-sign-in.mutations";
+import {
+  type SignInPlace,
+  useAccountSignInRun,
+} from "~/api/account-sign-in.mutations";
 import { useEnterAccountCode } from "~/api/agent-account.mutations";
 import {
   type AccountSignIn,
@@ -20,16 +23,17 @@ export type AccountSignInControl = {
 };
 
 export function useSignInAccount(
-  key: string,
+  place: SignInPlace,
   onSignedIn?: (accountId: string) => void,
 ): AccountSignInControl {
+  const { key } = place;
   const signIn = useAccountSignIn(key);
   const run = useAccountSignInRun();
   const { mutate: enterCode } = useEnterAccountCode();
   return {
     signIn,
     onBegin: () => {
-      run.begin(key, {
+      run.begin(place, {
         onLink: openOutside,
         ...(onSignedIn === undefined ? {} : { onSignedIn }),
       });
@@ -66,9 +70,12 @@ export function useSignInAccount(
 export function useResumeSignIns(): (overview: AgentAccountOverview) => void {
   const { resume } = useAccountSignInRun();
   return ({ accounts }) => {
-    for (const { id, own, email, signingIn } of accounts) {
+    for (const { id, provider, own, email, signingIn } of accounts) {
       if (signingIn) {
-        resume(own || email !== null ? id : NEW_ACCOUNT, id);
+        resume(
+          { key: own || email !== null ? id : NEW_ACCOUNT, agent: provider },
+          id,
+        );
       }
     }
   };

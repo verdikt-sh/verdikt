@@ -4,7 +4,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { linkOptions, useNavigate, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { useAgentCan } from "~/api/agent.queries";
 import {
   useFlowSignInSettled,
   usePrepareFlow,
@@ -61,7 +60,6 @@ export function useSessionArrival(): Arrive {
   const asked = useStartQuestion();
   const starting = useIsLaunchUnderWay();
   const account = useAccountQuestion();
-  const agentHas = useAgentCan();
   const {
     shown: shownQuestion,
     ask: setAsked,
@@ -251,7 +249,7 @@ export function useSessionArrival(): Arrive {
 
   const arrive = (arrival: SessionArrival): void => {
     const { space, agent, refused } = arrival;
-    if (!agentHas(agent, "accounts") || !account.missesAccount(space)) {
+    if (!account.missesAccount({ agent, space })) {
       launch(arrival);
       return;
     }
@@ -260,6 +258,7 @@ export function useSessionArrival(): Arrive {
       return;
     }
     account.ask({
+      agent,
       space,
       confirmLabel: "Launch",
       onChosen: () => {

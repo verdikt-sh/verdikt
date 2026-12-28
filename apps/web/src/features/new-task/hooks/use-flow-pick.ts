@@ -2,6 +2,7 @@ import type { FlowDetail, FlowSummary, LaunchFrom } from "@repo/sdk";
 import { useState } from "react";
 
 import { usePreloadedFlows } from "~/api/flow.queries";
+import { useProposedAgent } from "~/features/new-task/hooks/use-agent-choice";
 import { useFlowStart } from "~/features/new-task/hooks/use-flow-start";
 import { useFlowsFrom } from "~/features/new-task/hooks/use-flows-from";
 import { useHeldPress } from "~/features/new-task/hooks/use-held-press";
@@ -104,6 +105,7 @@ export function useFlowPick({
   onLaunch,
   focusLaunch,
 }: Picking): {
+  agent: string;
   list: FlowPick;
   previewed: PreviewedFlow | null;
 } {
@@ -121,8 +123,9 @@ export function useFlowPick({
     start: startAt,
     asked: { id: pick, from: asked },
   });
-  const { startOf, loading } = useFlowStart(summary?.id ?? "");
+  const { agent, startOf, loading } = useFlowStart(summary?.id ?? "");
   const repo = read.chosen.repo?.id ?? "";
+  const ownAgent = useProposedAgent();
   const blocked = isBlocked(detail.flow, from);
 
   const remember = (): void => {
@@ -159,6 +162,7 @@ export function useFlowPick({
   );
 
   return {
+    agent: summary === null ? ownAgent : agent,
     list: {
       read,
       typed,

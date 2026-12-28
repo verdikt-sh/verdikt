@@ -1,3 +1,4 @@
+import type { Agent } from "@repo/sdk";
 import type {
   AgentAccount,
   AgentAccountOverview,
@@ -7,8 +8,10 @@ import { Plus } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { useRemoveAccount } from "~/api/agent-account.mutations";
-import { useAgentAccounts } from "~/api/agent-account.queries";
-import { useAccountAgentName } from "~/api/agent.queries";
+import {
+  useAccountsOfAgent,
+  useAgentAccounts,
+} from "~/api/agent-account.queries";
 import { AccountSignInRow } from "~/components/account-sign-in-row";
 import type { ConfirmFocus } from "~/components/confirm-dialog";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -64,10 +67,13 @@ function notifyNotRemoved(error: unknown): void {
   }
 }
 
-export function AgentAccounts() {
-  const { overview, failed } = useAgentAccounts();
-  const agentName = useAccountAgentName();
-  const { signIn: adding, ...addition } = useSignInAccount(NEW_ACCOUNT);
+export function AgentAccounts({ agent }: { agent: Agent }) {
+  const { failed } = useAgentAccounts();
+  const overview = useAccountsOfAgent()(agent.id);
+  const { signIn: adding, ...addition } = useSignInAccount({
+    key: NEW_ACCOUNT,
+    agent: agent.id,
+  });
   const [removing, setRemoving] = useState<Removing | null>(null);
   const { mutate: remove } = useRemoveAccount(notifyNotRemoved);
   const add = useRef<HTMLButtonElement>(null);
@@ -77,7 +83,7 @@ export function AgentAccounts() {
   return (
     <SettingGroup
       setting={AGENT_SETTINGS["agent-accounts"]}
-      note="kept on this device"
+      note={`of ${agent.label}, kept on this device`}
       action={
         <Button
           ref={add}
@@ -101,7 +107,7 @@ export function AgentAccounts() {
       )}
       {overview !== null && (
         <ul
-          aria-label={`${agentName} accounts`}
+          aria-label={`${agent.shortLabel} accounts`}
           className="divide-y divide-border/60"
         >
           {accounts.map((account) => (
@@ -165,7 +171,10 @@ export function AgentAccounts() {
 }
 
 function AccountLine({ account, actionsRef, onRemove }: AccountLineProps) {
-  const { signIn, ...actions } = useSignInAccount(account.id);
+  const { signIn, ...actions } = useSignInAccount({
+    key: account.id,
+    agent: account.provider,
+  });
   if (signIn !== null) {
     return (
       <AccountSignInRow

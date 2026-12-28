@@ -16,6 +16,7 @@ export const CLAUDE: Agent = {
     "skills",
     "accounts",
     "print",
+    "cost",
   ],
   permissionModes: [
     {

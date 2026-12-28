@@ -9,6 +9,8 @@ import { GatherDiagnosticsQuery } from "@repo/core/modules/problem-report/querie
 import type { GatherDiagnosticsResponseDto } from "@repo/core/modules/problem-report/queries/gather-diagnostics/gather-diagnostics.response.dto";
 import { ReadTrackerQuery } from "@repo/core/modules/problem-report/queries/read-tracker/read-tracker.query";
 import type { ReadTrackerResponseDto } from "@repo/core/modules/problem-report/queries/read-tracker/read-tracker.response.dto";
+import { ReadWriterQuery } from "@repo/core/modules/problem-report/queries/read-writer/read-writer.query";
+import type { ReadWriterResponseDto } from "@repo/core/modules/problem-report/queries/read-writer/read-writer.response.dto";
 import type {
   CreatedIssue,
   Diagnostics,
@@ -19,6 +21,7 @@ import type {
   ReportDraft,
   ReportDraftInput,
   ReportTracker,
+  ReportWriterAgent,
 } from "@repo/sdk";
 
 export function toGatherDiagnosticsQuery(
@@ -78,6 +81,16 @@ export function toReportTracker(
   tracker: ReadTrackerResponseDto,
 ): ReportTracker {
   return { signedIn: tracker.signedIn };
+}
+
+export function toReadWriterQuery(): ReadWriterQuery {
+  return new ReadWriterQuery();
+}
+
+export function toReportWriterAgent({
+  agent,
+}: ReadWriterResponseDto): ReportWriterAgent {
+  return { agent };
 }
 
 export function toCreateIssueCommand(report: Report): CreateIssueCommand {

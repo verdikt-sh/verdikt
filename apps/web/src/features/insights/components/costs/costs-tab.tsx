@@ -6,6 +6,7 @@ import type {
 } from "@repo/sdk";
 import { useState } from "react";
 
+import { useAgentCan, useInstalledAgents } from "~/api/agent.queries";
 import { useCostChoices, useCostFeed, useCostReport } from "~/api/cost.queries";
 import { useServer } from "~/api/server.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -61,6 +62,8 @@ type CostsProps = {
 };
 
 const NO_DIMENSIONS: Dimensions = [];
+
+const AND = new Intl.ListFormat("en", { type: "conjunction" });
 
 function sinceOf({ countedSince }: Pick<CostReport, "countedSince">) {
   return countedSince === null ? null : dayOf(new Date(countedSince));
@@ -294,11 +297,29 @@ function Nothing({ onClear }: { onClear: (() => void) | null }) {
   );
 }
 
+function useNotIncluded(): string {
+  const { found, missing } = useInstalledAgents();
+  const agentHas = useAgentCan();
+  const printing = found
+    .filter(({ id }) => agentHas(id, "print"))
+    .map(({ shortLabel }) => shortLabel);
+  const isRead = [...found, ...missing].every(({ id }) => agentHas(id, "cost"));
+  return AND.format([
+    "work started outside Verdikt",
+    ...(isRead ? [] : ["agents whose cost Verdikt cannot read"]),
+    "paid tools",
+    ...(printing.length === 0
+      ? []
+      : [`the small background requests of ${AND.format(printing)}`]),
+  ]);
+}
+
 function CountedSince({
   report: { countedSince, othersAsOf, serverTooOld },
 }: {
   report: Pick<CostReport, "countedSince" | "othersAsOf" | "serverTooOld">;
 }) {
+  const notIncluded = useNotIncluded();
   const since =
     countedSince === null
       ? ""
@@ -312,8 +333,7 @@ function CountedSince({
     : "";
   return (
     <p className="max-w-3xl text-note-muted">
-      {since}Not included: work started outside Verdikt, agents whose cost
-      Verdikt cannot read, paid tools, and small background requests.{received}
+      {since}Not included: {notIncluded}.{received}
       {alone}
     </p>
   );

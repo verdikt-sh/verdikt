@@ -1,7 +1,10 @@
+import type { Agent } from "@repo/sdk";
 import { choiceSettingOf, EFFORTS, keptChoiceOf } from "@repo/sdk/start-choice";
 import { useQuery } from "@tanstack/react-query";
+import { Fragment } from "react";
 
-import { type LookedUpAgent, useAgentLookups } from "~/api/agent.queries";
+import { useAgentsWithAccounts } from "~/api/agent-account.queries";
+import { useAgentLookups, useInstalledAgents } from "~/api/agent.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
 import { Page, PageHeader } from "~/components/app-shell/page";
@@ -19,6 +22,7 @@ import {
 import { SettingChoice } from "~/features/settings/components/setting-line";
 import { SpaceAccounts } from "~/features/settings/components/space-accounts";
 import { AGENT_SETTINGS } from "~/features/settings/lib/agent-settings";
+import { agentCan } from "~/lib/agents";
 import { EFFORT_LABELS } from "~/lib/effort";
 import {
   agentInstructionQuery,
@@ -32,7 +36,7 @@ const EFFORT_OPTIONS = EFFORTS.map((value) => ({
   label: EFFORT_LABELS[value],
 }));
 
-function DefaultEffort({ agent }: Pick<LookedUpAgent, "agent">) {
+function DefaultEffort({ agent }: { agent: Agent }) {
   const preferences = usePreferences();
   const savePreference = useSavePreference(notifySaveRefused);
   if (preferences.data === undefined) {
@@ -42,14 +46,10 @@ function DefaultEffort({ agent }: Pick<LookedUpAgent, "agent">) {
   const setting = AGENT_SETTINGS["default-effort"];
   return (
     <SettingChoice
-      setting={
-        agent.startsByDefault
-          ? setting
-          : { ...setting, title: `${setting.title} of ${agent.label}` }
-      }
+      setting={{ ...setting, title: `${setting.title} of ${agent.label}` }}
       detail={
         agent.startsByDefault
-          ? "How long the agent thinks. You can change it for each session."
+          ? `How long ${agent.label} thinks. You can change it for each session.`
           : `How long ${agent.label} thinks with a model you choose. Its Default model follows your ${agent.label} settings.`
       }
       value={keptChoiceOf(data, agent).effort}
@@ -99,22 +99,27 @@ function Additions() {
 
 export function AgentsContainer() {
   const agents = useAgentLookups();
-  const thinking = agents.filter(
-    ({ agent, lookup }) => agent.startsByDefault || lookup.status === "found",
-  );
+  const { found } = useInstalledAgents();
+  const withAccounts = useAgentsWithAccounts();
   return (
     <Page>
       <PageHeader title="Agents" />
       <SettingGroup title="New sessions">
-        {thinking.map(({ agent }) => (
-          <DefaultEffort key={agent.id} agent={agent} />
-        ))}
+        {found
+          .filter((agent) => agentCan(agent, "models"))
+          .map((agent) => (
+            <DefaultEffort key={agent.id} agent={agent} />
+          ))}
         {agents.map((looked) => (
           <AgentLine key={looked.agent.id} {...looked} />
         ))}
       </SettingGroup>
-      <AgentAccounts />
-      <SpaceAccounts />
+      {withAccounts.map((agent) => (
+        <Fragment key={agent.id}>
+          <AgentAccounts agent={agent} />
+          <SpaceAccounts agent={agent} />
+        </Fragment>
+      ))}
       <SettingGroup
         title="Instructions"
         note="what Verdikt tells every agent it starts"

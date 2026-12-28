@@ -8,12 +8,14 @@ import {
   useAnyAgentLaunchBlock,
   useAgentModels,
 } from "~/api/agent.queries";
+import { useReportWriterAgent } from "~/api/report-writer.queries";
 import { agentModelsQuery } from "~/lib/agent-queries";
 import { TASK_AGENT } from "~/lib/agents";
 
 const host = vi.hoisted(() => ({
   find: vi.fn<() => Promise<unknown>>(),
   findCodex: vi.fn<() => Promise<unknown>>(),
+  writer: vi.fn<() => Promise<{ agent: string | null }>>(),
   models: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
@@ -27,6 +29,7 @@ vi.mock("~/lib/host", async () => {
         agent === "claude" ? host.find() : host.findCodex(),
       models: (input: unknown) => host.models(input),
     },
+    problemReport: { writer: () => host.writer() },
   };
   return { orpc: createTanstackQueryUtils(client as never) };
 });
@@ -35,6 +38,7 @@ beforeEach(() => {
   host.find.mockReset();
   host.findCodex.mockReset().mockReturnValue(new Promise(() => undefined));
   host.models.mockReset();
+  host.writer.mockReset().mockResolvedValue({ agent: null });
 });
 
 const MISSING_REASON =
@@ -294,6 +298,28 @@ it("checks again on demand, saying so while it looks", async () => {
   answer.resolve(FOUND);
   await waitFor(() => {
     expect(result.current.lookup.status).toBe("found");
+  });
+});
+
+it("reads again who writes a report once an agent was looked for again", async () => {
+  host.find.mockResolvedValueOnce({ installation: null });
+  const { result } = renderHook(
+    () => ({ claude: useClaudeLookup(), writer: useReportWriterAgent() }),
+    { wrapper: wrapperOf(newClient()) },
+  );
+  await waitFor(() => {
+    expect(result.current.claude.lookup.status).toBe("missing");
+    expect(result.current.writer).toBeNull();
+  });
+  host.find.mockResolvedValueOnce(FOUND);
+  host.writer.mockResolvedValue({ agent: "claude" });
+
+  act(() => {
+    result.current.claude.checkAgain();
+  });
+
+  await waitFor(() => {
+    expect(result.current.writer?.id).toBe("claude");
   });
 });
 

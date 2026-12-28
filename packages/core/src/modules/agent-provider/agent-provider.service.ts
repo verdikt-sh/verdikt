@@ -169,12 +169,14 @@ export class AgentProviderService {
   }
 
   public async printer(): Promise<AgentPrinter | null> {
-    for (const agent of this.providers) {
-      const { description, print } = agent;
-      if (print !== null && (await agent.find()) !== null) {
-        return { description, print };
-      }
-    }
-    return null;
+    const found = await Promise.all(
+      this.providers.map(async (agent) => {
+        const { description, print } = agent;
+        return print === null || (await agent.find()) === null
+          ? null
+          : { description, print };
+      }),
+    );
+    return found.find((printer) => printer !== null) ?? null;
   }
 }

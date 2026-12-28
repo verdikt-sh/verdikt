@@ -32,6 +32,12 @@ vi.mock("~/lib/host", async () => {
     agentAccount: {
       overview: () => Promise.resolve({ overview: overviewOf(), next: 1 }),
     },
+    agentProvider: {
+      find: () =>
+        Promise.resolve({
+          installation: { path: "/usr/local/bin/agent", version: "1.0.0" },
+        }),
+    },
     preference: { get: () => Promise.resolve(preferencesShowing(null)) },
     server: { get: () => Promise.resolve(CONNECTED_TO_NORTHWIND) },
     script: {
@@ -74,6 +80,7 @@ const EVERYTHING = searchableSettings({
   organization: "Northwind",
   inOrganisation: true,
   severalAccounts: true,
+  absent: [],
 });
 
 const ROWS = EVERYTHING.filter(({ id }) => !id.startsWith("page-"));
