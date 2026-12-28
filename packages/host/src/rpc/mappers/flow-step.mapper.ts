@@ -25,6 +25,7 @@ export function toFlowStep(
     takesLaunchText: step.takesLaunchText,
     description: step.description,
     transition: step.transition,
+    agent: step.agent,
     model: step.model,
     effort: step.effort,
     problem: step.problem,

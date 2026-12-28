@@ -1,22 +1,31 @@
 import type { ClaudeModel, FlowDefaults, FlowStep } from "@repo/sdk";
 
+import { agentLabel } from "~/lib/agent";
 import { modelOf } from "~/lib/choices";
 import { EFFORT_LABELS } from "~/lib/effort";
+
+const DEFAULT = "Default";
+
+function joined(labels: readonly (string | null)[]): string {
+  return labels.filter((label) => label !== null).join(" · ");
+}
 
 export function stepSettingsOf({
   step,
   defaults,
   models,
 }: {
-  step: Pick<FlowStep, "model" | "effort">;
+  step: Pick<FlowStep, "agent" | "model" | "effort">;
   defaults: FlowDefaults;
   models: readonly ClaudeModel[] | undefined;
 }): string {
-  const model = step.model ?? defaults.model;
   const effort = step.effort ?? defaults.effort;
-  const labels = [
-    model === null ? null : (modelOf(model, models)?.displayName ?? model),
-    effort === null ? null : EFFORT_LABELS[effort],
-  ].filter((label) => label !== null);
-  return labels.length === 0 ? "Default" : labels.join(" · ");
+  const effortLabel = effort === null ? null : EFFORT_LABELS[effort];
+  if (step.agent !== null) {
+    return joined([agentLabel(step.agent), step.model ?? DEFAULT, effortLabel]);
+  }
+  const model = step.model ?? defaults.model;
+  const modelLabel =
+    model === null ? null : (modelOf(model, models)?.displayName ?? model);
+  return joined([modelLabel, effortLabel]) || DEFAULT;
 }

@@ -938,6 +938,7 @@ describe("the flow routes", () => {
             model: null,
             effort: null,
             takesLaunchText: true,
+            agent: null,
             with: null,
             arguments: null,
             tools: [],

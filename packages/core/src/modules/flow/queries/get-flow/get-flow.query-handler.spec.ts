@@ -261,6 +261,37 @@ describe("GetFlowQuery", () => {
     ]);
   });
 
+  it("names the agent a step picks when it is not the agent of the task, with the model written on the step", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "agents",
+        text: [
+          "model: opus",
+          "steps:",
+          "  - skill: research",
+          "  - skill: plan",
+          "    agent: claude",
+          "  - skill: review",
+          "    agent: codex",
+          "  - workflow: audit",
+          "    model: haiku",
+          "",
+        ].join("\n"),
+      },
+    ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:agents`);
+
+    expect(
+      flow?.steps.map(({ skill, agent, model }) => [skill, agent, model]),
+    ).toEqual([
+      ["research", null, null],
+      ["plan", null, null],
+      ["review", "codex", null],
+      ["audit", null, "haiku"],
+    ]);
+  });
+
   it("shows an ask step whose description is its question", async () => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       {

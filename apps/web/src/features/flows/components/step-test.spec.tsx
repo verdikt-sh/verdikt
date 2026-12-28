@@ -155,6 +155,7 @@ function stepOf(
     problem: null,
     place: null,
     takesLaunchText: false,
+    agent: null,
     with: null,
     arguments: null,
     tools: [],

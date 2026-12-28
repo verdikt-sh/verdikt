@@ -10,7 +10,10 @@ import type {
   FlowSummaryResponseDto,
   NotReadyInResponseDto,
 } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
-import type { SessionEffort } from "@repo/core/modules/session/session.service";
+import type {
+  AgentName,
+  SessionEffort,
+} from "@repo/core/modules/session/session.service";
 import type { ScriptDiff } from "@repo/core/modules/trust/trust.service";
 
 export interface FlowStepResponseDto {
@@ -22,6 +25,7 @@ export interface FlowStepResponseDto {
   takesLaunchText: boolean;
   description: string | null;
   transition: Transition;
+  agent: AgentName | null;
   model: string | null;
   effort: SessionEffort | null;
   problem: string | null;
