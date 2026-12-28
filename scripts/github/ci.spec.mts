@@ -172,17 +172,16 @@ for (const [file, workflow, gate, macos] of [
 function playGate(noRunner: string): string {
   const script =
     job(MACOS_GATE).steps?.find(({ id }) => id === "gate")?.run ?? "";
-  const { status, output, stdout } = playStep({
+  const { status, output, summary, stdout } = playStep({
     script,
     gh: "exit 1",
     env: {
       NO_RUNNER: noRunner,
       GITHUB_SHA: "58d23e0b",
-      GITHUB_STEP_SUMMARY: "/dev/stdout",
     },
   });
   assert.equal(status, 0, stdout);
-  return `${output}\n${stdout}`;
+  return `${output}\n${summary}`;
 }
 
 test("a run that gave up names the job that did not run, and says it is not verified", () => {
