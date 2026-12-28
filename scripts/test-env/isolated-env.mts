@@ -23,7 +23,7 @@ interface IsolationOptions extends TestHome {
 const REAL_AGENT_EXCEPTION = "VERDIKT_TEST_REAL_AGENT";
 const TEST_HOME_VARIABLE = "VERDIKT_TEST_HOME";
 
-const FALSE_BINARY = "/usr/bin/false";
+export const FALSE_BINARY = "/usr/bin/false";
 const SOCKET_OVERRIDE = "TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE";
 const SOCKET_INSIDE_VM = "/var/run/docker.sock";
 const RYUK_DISABLED = "TESTCONTAINERS_RYUK_DISABLED";

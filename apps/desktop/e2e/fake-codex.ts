@@ -4,12 +4,15 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   writeFileSync,
 } from "node:fs";
 import { basename, join } from "node:path";
 
 import { test } from "@playwright/test";
 import { fakeCodexProgram } from "@repo/host/test/process-probe";
+
+import { FALSE_BINARY } from "../../../scripts/test-env/isolated-env.mts";
 
 const FAKE_CODEX_BIN = "fake-codex-bin";
 
@@ -53,7 +56,8 @@ export function withoutInstalledCodex(searchPath: string): string {
     .filter(
       (folder) =>
         basename(folder) === FAKE_CODEX_BIN ||
-        !existsSync(join(folder, "codex")),
+        !existsSync(join(folder, "codex")) ||
+        realpathSync(join(folder, "codex")) === FALSE_BINARY,
     )
     .join(":");
 }
