@@ -800,8 +800,8 @@ describe("SyncEngineService delivers every write as it last was", () => {
     });
     expect(bed.ownersOnServer("comment")).toEqual({ [COMMENT]: member.owner });
     await expect(
-      bed.core.module.get(SyncOutboxesService).pending(member),
-    ).resolves.toBe(false);
+      bed.core.module.get(SyncOutboxesService).waitingInAll(member),
+    ).resolves.toBe(0);
   });
 
   it("finishes a leave cut short only once the keychain can be read, and keeps the sessions of the other organisations", async () => {

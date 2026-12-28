@@ -1,3 +1,4 @@
+import type { SyncTable } from "@repo/core/libs/sync/sync-table";
 import type {
   AcceptAccessLinkRefusal,
   AppendSkillUsesRefusal,
@@ -15,7 +16,6 @@ import type {
   SetStoragePolicyRefusal,
   SignInRefusal,
   SignOutDeviceRefusal,
-  SyncTable,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { SIGN_IN_INVALID_EMAIL_CODE } from "@repo/server-contract/sign-in";
 

@@ -35,6 +35,12 @@ export function nextUploadPhase(
   return SYNC_UPLOAD_PHASES[SYNC_UPLOAD_PHASES.indexOf(phase) + 1] ?? null;
 }
 
+export function receivesIn(phase: SyncUploadPhase): boolean {
+  return (
+    SYNC_UPLOAD_PHASES.indexOf(phase) >= SYNC_UPLOAD_PHASES.indexOf("displayed")
+  );
+}
+
 export function sentIn(
   phase: SyncUploadPhase,
   counted: number,

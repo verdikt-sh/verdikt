@@ -27,6 +27,7 @@ import { CommentOwnerService } from "@repo/core/modules/comment/services/comment
 import { CommentReadService } from "@repo/core/modules/comment/services/comment-read/comment-read.service";
 import { CommentResolutionOutboxService } from "@repo/core/modules/comment/services/comment-resolution-outbox/comment-resolution-outbox.service";
 import { CommentThreadOutboxService } from "@repo/core/modules/comment/services/comment-thread-outbox/comment-thread-outbox.service";
+import { CommentThreadTextService } from "@repo/core/modules/comment/services/comment-thread-text/comment-thread-text.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
@@ -44,6 +45,7 @@ import { CoreTaskModule } from "@repo/core/modules/task/task.module";
     CommentOutboxService,
     CommentResolutionOutboxService,
     CommentCountService,
+    CommentThreadTextService,
     CommentArrivalDomainService,
     CommentReadService,
     ListCommentThreadsQueryHandler,

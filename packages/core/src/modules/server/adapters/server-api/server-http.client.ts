@@ -1,6 +1,11 @@
 import type { ClientContext } from "@orpc/client";
 import type { ContractRouterClient } from "@orpc/contract";
 import type { JsonifiedClient } from "@orpc/openapi-client";
+import {
+  callLimits,
+  type HttpLoss,
+  type SendOptions,
+} from "@repo/core/modules/server/adapters/server-api/call-limits.mapper";
 import type { Account, Member } from "@repo/server-contract/account.contract";
 import type { Compatibility } from "@repo/server-contract/compatibility.contract";
 import type { Devices } from "@repo/server-contract/devices.contract";
@@ -23,8 +28,6 @@ import type {
   Pushed,
 } from "@repo/server-contract/sync.contract";
 import { z } from "zod";
-
-export type HttpLoss = "network" | "timeout" | "unreadable" | "not-the-server";
 
 export type HttpOutcome<Value> =
   | { kind: "answered"; value: Value }
@@ -103,7 +106,7 @@ export interface Call<Value> {
   schemaOf: (loaded: ServerHttpModules) => z.ZodType<Value>;
 }
 
-export interface RouteOptions {
+export interface RouteOptions extends SendOptions {
   alwaysServed?: boolean;
 }
 
@@ -334,24 +337,30 @@ export class ServerHttpClient {
 
   public push(
     key: HttpSessionKey,
-    input: PushInput,
+    { signal, ...input }: PushInput & SendOptions,
   ): Promise<HttpOutcome<Pushed>> {
-    return this.call({
-      key,
-      send: (client, options) => client.sync.push(input, options),
-      schemaOf: (loaded) => loaded.sync.pushOutputSchema,
-    });
+    return this.call(
+      {
+        key,
+        send: (client, options) => client.sync.push(input, options),
+        schemaOf: (loaded) => loaded.sync.pushOutputSchema,
+      },
+      { signal, sentBytes: Buffer.byteLength(JSON.stringify(input)) },
+    );
   }
 
   public pull(
     key: HttpSessionKey,
-    input: PullInput,
+    { signal, ...input }: PullInput & SendOptions,
   ): Promise<HttpOutcome<Pulled>> {
-    return this.call({
-      key,
-      send: (client, options) => client.sync.pull(input, options),
-      schemaOf: (loaded) => loaded.sync.pullOutputSchema,
-    });
+    return this.call(
+      {
+        key,
+        send: (client, options) => client.sync.pull(input, options),
+        schemaOf: (loaded) => loaded.sync.pullOutputSchema,
+      },
+      { signal },
+    );
   }
 
   public async signIn(
@@ -359,7 +368,7 @@ export class ServerHttpClient {
     input: HttpSignInInput,
   ): Promise<HttpOutcome<SignInResponse>> {
     const { signIn } = await this.load();
-    const signal = AbortSignal.timeout(this.options.timeoutMs);
+    const { signal, lossOf } = callLimits(this.options.timeoutMs);
     try {
       const response = await fetch(new URL(signIn.SIGN_IN_PATH, origin), {
         method: "POST",
@@ -400,16 +409,16 @@ export class ServerHttpClient {
         ? { kind: "answered", value: parsed.data }
         : { kind: "lost", cause: "unreadable" };
     } catch (error) {
-      return { kind: "lost", cause: this.lossOf(error, signal) };
+      return { kind: "lost", cause: lossOf(error) };
     }
   }
 
   public async call<Value>(
     { key, send, schemaOf }: Call<Value>,
-    { alwaysServed = false }: RouteOptions = {},
+    { alwaysServed = false, ...sending }: RouteOptions = {},
   ): Promise<HttpOutcome<Value>> {
     const loaded = await this.load();
-    const signal = AbortSignal.timeout(this.options.timeoutMs);
+    const { signal, lossOf } = callLimits(this.options.timeoutMs, sending);
     try {
       const raw = await send(this.clientFor(loaded, key.origin), {
         context: { token: key.token },
@@ -440,15 +449,8 @@ export class ServerHttpClient {
           data: error.data,
         };
       }
-      return { kind: "lost", cause: this.lossOf(error, signal) };
+      return { kind: "lost", cause: lossOf(error) };
     }
-  }
-
-  private lossOf(error: unknown, signal: AbortSignal): HttpLoss {
-    if (signal.aborted) {
-      return "timeout";
-    }
-    return error instanceof TypeError ? "network" : "unreadable";
   }
 
   private clientFor(loaded: ServerHttpModules, origin: string): ContractClient {

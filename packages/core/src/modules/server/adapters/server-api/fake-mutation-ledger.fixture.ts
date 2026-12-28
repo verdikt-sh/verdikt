@@ -1,3 +1,4 @@
+import type { SyncTable } from "@repo/core/libs/sync/sync-table";
 import type {
   PokeListener,
   PokeWatch,
@@ -8,7 +9,6 @@ import type {
   PushedMutation,
   SyncChange,
   SyncMutation,
-  SyncTable,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 
 const PARENT_NOT_FOUND = "SYNC.PARENT_NOT_FOUND";

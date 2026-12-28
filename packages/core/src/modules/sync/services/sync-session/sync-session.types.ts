@@ -5,6 +5,9 @@ import type {
   PullWindow,
   PushBatch,
   PushedMutation,
+  ServerCallFailure,
+  ServerCallOptions,
+  UploadCallOptions,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import type {
   SyncLinkFacts,
@@ -16,17 +19,17 @@ export interface SyncWatchInput {
   listener: PokeListener;
 }
 
-export interface OrganisationPush {
+export interface OrganisationPush extends ServerCallOptions {
   orgId: string;
   batch: PushBatch;
 }
 
-export interface OrganisationPull {
+export interface OrganisationPull extends ServerCallOptions {
   orgId: string;
   window: PullWindow;
 }
 
-export interface OrganisationUpload {
+export interface OrganisationUpload extends UploadCallOptions {
   orgId: string;
   upload: DocumentUpload;
 }
@@ -44,14 +47,16 @@ export interface OrganisationDocument {
 export interface SyncPushInput {
   identity: WriteIdentity;
   batch: PushBatch;
+  signal?: AbortSignal | undefined;
 }
 
 export interface SyncPullInput {
   identity: WriteIdentity;
   window: PullWindow;
+  signal?: AbortSignal | undefined;
 }
 
-export interface SyncDocumentPutInput {
+export interface SyncDocumentPutInput extends UploadCallOptions {
   identity: WriteIdentity;
   upload: DocumentUpload;
 }
@@ -75,6 +80,7 @@ export type SyncPushed = {
 export type SyncAnswer<Value> =
   | { ok: true; value: Value }
   | { ok: false; failure: "unreachable" | "unauthorized" | "detached" }
+  | { ok: false; failure: "failed"; cause: ServerCallFailure }
   | { ok: false; failure: "busy"; retryAfterMs: number | null }
   | { ok: false; failure: "out-of-order"; lastMutationId: number };
 

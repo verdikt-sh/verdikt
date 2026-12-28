@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { CommandBus, EventBus } from "@nestjs/cqrs";
-import { RetryOnce } from "@repo/core/libs/async/retry-once";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
@@ -26,6 +25,7 @@ import {
 import { StorageSeqPulledEvent } from "@repo/core/modules/sync/domain/sync-organisation/storage-seq-pulled.event";
 import { SyncEngineService } from "@repo/core/modules/sync/services/sync-engine/sync-engine.service";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
+import { SyncRetryService } from "@repo/core/modules/sync/services/sync-retry/sync-retry.service";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
 import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
@@ -494,7 +494,9 @@ describe("SyncPullService, run by the sync engine", () => {
     await until(async () => pulls.mock.calls.length >= asked + 3);
     await until(async () => (await cursor()) === reached);
     expect(
-      pulls.mock.calls.slice(asked).map(([{ window }]) => window.after),
+      pulls.mock.calls
+        .slice(asked, asked + 3)
+        .map(([{ window }]) => window.after),
     ).toEqual([before, before + 1, 0]);
     await expect(mirroredTaskIds(bed.module)).resolves.toEqual([THEIR_TASK]);
   });
@@ -537,7 +539,9 @@ describe("SyncPullService, run by the sync engine", () => {
     await until(async () => (await cursor()) === reached);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(
-      pulls.mock.calls.slice(asked).map(([{ window }]) => window.after),
+      pulls.mock.calls
+        .slice(asked, asked + 4)
+        .map(([{ window }]) => window.after),
     ).toEqual([before, before + 1, 0, 1]);
     expect(await cursor()).toBe(reached);
     await expect(mirroredTaskIds(bed.module)).resolves.toEqual([THEIR_TASK]);
@@ -885,7 +889,7 @@ describe("SyncPullService, run by the sync engine", () => {
   );
 
   it.each(["refused", "unreachable"] as const)(
-    "leaves a socket closed as %s closed until the next trigger",
+    "checks the server once a socket closed as %s, and opens a new one at the next trigger",
     async (why: PokeClosure) => {
       await connectWithTask();
       const check = vi.spyOn(server, "check");
@@ -895,12 +899,12 @@ describe("SyncPullService, run by the sync engine", () => {
       await engine.wake(null);
 
       expect([check.mock.calls.length, before, sockets.length]).toEqual([
-        0, 1, 2,
+        1, 1, 2,
       ]);
     },
   );
 
-  it("leaves a socket its check reopened closed when it drops again before a change, until the next trigger", async () => {
+  it("leaves a socket its check reopened closed when it drops again before a change, until the next check or trigger", async () => {
     await connectWithTask();
     const check = vi.spyOn(server, "check");
     sockets.at(-1)?.closed("lost", null);
@@ -915,19 +919,21 @@ describe("SyncPullService, run by the sync engine", () => {
     ]);
   });
 
-  it("asks for one retry after the wait a busy server gave to its pull", async () => {
+  it("holds the pulls for the wait a busy server gave", async () => {
     await connectWithTask();
     await engine.wake(null);
-    const refused = vi.spyOn(RetryOnce.prototype, "refused");
+    const retries = bed.module.get(SyncRetryService);
     vi.mocked(server.pullChanges).mockRejectedValueOnce(
-      new ServerTooManyAttemptsException("slow", 2_000),
+      new ServerTooManyAttemptsException("slow", 60_000),
     );
 
     sockets.at(-1)?.poke((await cursor()) + 1);
-    await vi.waitFor(() => {
-      expect(refused).toHaveBeenCalledWith(2_000);
-    });
-    refused.mockRestore();
+    await until(() =>
+      Promise.resolve(retries.pullsHeld(CONNECTED_ORGANISATION_ID)),
+    );
+    bed.clock.advance(60_000);
+
+    expect(retries.pullsHeld(CONNECTED_ORGANISATION_ID)).toBe(false);
   });
 
   it("closes its poke socket once the app is solo again", async () => {

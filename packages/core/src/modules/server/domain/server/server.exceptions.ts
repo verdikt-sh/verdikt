@@ -1,10 +1,22 @@
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
-import type { OrganisationHolder } from "@repo/core/modules/server/domain/server/server.types";
+import type {
+  OrganisationHolder,
+  ServerCallFailure,
+} from "@repo/core/modules/server/domain/server/server.types";
 
 export class ServerUnreachableException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.SERVER_UNREACHABLE;
+}
+
+export class ServerCallFailedException extends ServerUnreachableException {
+  public readonly failure: ServerCallFailure;
+
+  public constructor(message: string, failure: ServerCallFailure) {
+    super(message);
+    this.failure = failure;
+  }
 }
 
 export class ServerAppTooOldException extends ExceptionBase {

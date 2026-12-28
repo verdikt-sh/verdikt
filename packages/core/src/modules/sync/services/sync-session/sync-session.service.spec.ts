@@ -14,6 +14,7 @@ import type {
   PullWindow,
   PushAnswer,
   PushBatch,
+  SentDocument,
   ServerDocument,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
@@ -55,7 +56,7 @@ interface ServerState {
   push?: (batch: PushBatch) => Promise<PushAnswer>;
   pull?: (window: PullWindow) => Promise<PullResult>;
   watch?: (listener: PokeListener) => Promise<PokeWatch | null>;
-  put?: (upload: DocumentUpload) => Promise<boolean>;
+  put?: (upload: DocumentUpload) => Promise<SentDocument>;
   read?: (id: string) => Promise<DocumentContent | null>;
 }
 
@@ -193,8 +194,8 @@ function fakeOf(state: ServerState): FakeSyncSessionService {
   return new FakeSyncSessionService({ ...partsOf(state), scriptFile });
 }
 
-function storedByServer(_upload: DocumentUpload): Promise<boolean> {
-  return Promise.resolve(true);
+function storedByServer(_upload: DocumentUpload): Promise<SentDocument> {
+  return Promise.resolve("stored");
 }
 
 const TASK_ID = "0193f5a0-7c1e-7a00-8000-0000000000d1";
@@ -450,13 +451,13 @@ describe.each([
       ...CONNECTED,
       put: (upload) => {
         uploads.push(upload);
-        return Promise.resolve(true);
+        return Promise.resolve("stored");
       },
     });
 
     await expect(
       sync.putDocument({ identity: MEMBER, upload: UPLOADED }),
-    ).resolves.toEqual({ ok: true, value: true });
+    ).resolves.toEqual({ ok: true, value: "stored" });
     await expect(
       sync.documents({ identity: MEMBER, taskId: TASK_ID }),
     ).resolves.toEqual({ ok: true, value: [SERVER_DOCUMENT] });
@@ -469,13 +470,16 @@ describe.each([
   it("says when the server refused a content or lost a document", async () => {
     const sync = create({
       ...CONNECTED,
-      put: () => Promise.resolve(false),
+      put: () => Promise.resolve("not-text"),
       read: () => Promise.resolve(null),
     });
 
     await expect(
       sync.putDocument({ identity: MEMBER, upload: UPLOADED }),
-    ).resolves.toEqual({ ok: true, value: false });
+    ).resolves.toEqual({
+      ok: true,
+      value: "not-text",
+    });
     await expect(
       sync.readDocument({ identity: MEMBER, id: SERVER_DOCUMENT.id }),
     ).resolves.toEqual({ ok: true, value: null });
@@ -488,7 +492,7 @@ describe.each([
       membership: { ...MEMBERSHIP, memberId: LOCAL.owner },
       put: (upload) => {
         uploads.push(upload);
-        return Promise.resolve(true);
+        return Promise.resolve("stored");
       },
     });
 

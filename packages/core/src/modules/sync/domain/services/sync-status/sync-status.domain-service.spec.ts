@@ -14,6 +14,8 @@ const CONNECTED: SyncFacts = {
   pending: false,
   behind: false,
   lastSyncedAt: null,
+  unsent: { count: 0, version: 0, trouble: false },
+  live: true,
 };
 
 function uploading(

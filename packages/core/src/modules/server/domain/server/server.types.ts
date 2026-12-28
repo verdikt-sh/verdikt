@@ -64,9 +64,21 @@ export interface ServerConnection {
 
 export type CommonRefusal = "busy";
 
+export type ServerCallFailure = "timeout" | "error" | "rejected" | "stopped";
+
+export interface ServerCallOptions {
+  signal?: AbortSignal | undefined;
+}
+
+export interface UploadCallOptions extends ServerCallOptions {
+  sentTogether?: number | undefined;
+}
+
 export type ServerAnswer<Value, Refusal extends string = never> =
   | { ok: true; value: Value }
-  | { ok: false; failure: "unreachable" | "unauthorized" }
+  | { ok: false; failure: "unreachable" }
+  | { ok: false; failure: "unreachable"; cause: ServerCallFailure }
+  | { ok: false; failure: "unauthorized" }
   | { ok: false; failure: "refused"; reason: Refusal }
   | {
       ok: false;

@@ -50,6 +50,8 @@ const SYNCED: SyncFacts = {
   pending: false,
   behind: false,
   lastSyncedAt: null,
+  unsent: { count: 0, version: 0, trouble: false },
+  live: true,
 };
 
 function sending(tasks: number, total = 100): SyncFacts {
@@ -68,6 +70,8 @@ const NO_PROGRESS: SyncProgress = {
   pending: false,
   behind: false,
   lastSyncedAt: null,
+  unsent: { count: 0, version: 0, trouble: false },
+  live: true,
 };
 
 class ScriptedProgress {
@@ -87,7 +91,9 @@ function playedBy(facts: SyncLinkFacts | SyncFacts): SyncSessionStatus {
             waiting: facts.waiting,
             pending: facts.pending,
             behind: facts.behind,
+            live: facts.live,
             lastSyncedAt: facts.lastSyncedAt,
+            unsent: facts.unsent,
           }
         : null,
   };
@@ -181,6 +187,8 @@ describe("SyncStatusService", () => {
 
     await expect(shown()).resolves.toEqual({
       status: { state: "synced" },
+      unsent: { count: 0, version: 0, trouble: false },
+      live: true,
       pulled: 0,
       next,
     });

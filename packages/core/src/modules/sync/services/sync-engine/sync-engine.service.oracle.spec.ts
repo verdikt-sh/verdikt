@@ -345,7 +345,7 @@ async function play(
   observe("in flight together", bed.mostInFlight);
   observe(
     "waiting",
-    await bed.core.module.get(SyncOutboxesService).pending(member),
+    (await bed.core.module.get(SyncOutboxesService).waitingInAll(member)) > 0,
   );
 }
 

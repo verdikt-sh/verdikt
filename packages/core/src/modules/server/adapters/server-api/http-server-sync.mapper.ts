@@ -1,6 +1,6 @@
+import type { SyncTable } from "@repo/core/libs/sync/sync-table";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { SYNC_TABLES } from "@repo/core/modules/server/adapters/server-api/http-server-api.constants";
-import type { SyncTable } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 
 interface PulledChange {
   seq: number;

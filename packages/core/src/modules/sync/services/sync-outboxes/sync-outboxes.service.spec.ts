@@ -74,7 +74,7 @@ describe("SyncOutboxesService", () => {
   });
 
   it.each(SYNC_UPLOAD_PHASES)(
-    "says a write is pending while the %s outbox alone holds one",
+    "counts a write as waiting in all while the %s outbox alone holds one",
     async (holding) => {
       for (const phase of SYNC_UPLOAD_PHASES) {
         vi.spyOn(outboxes.of(phase), "waiting").mockResolvedValue(
@@ -82,15 +82,15 @@ describe("SyncOutboxesService", () => {
         );
       }
 
-      await expect(outboxes.pending(MEMBER)).resolves.toBe(true);
+      await expect(outboxes.waitingInAll(MEMBER)).resolves.toBe(1);
     },
   );
 
-  it("says nothing is pending once every outbox is empty", async () => {
+  it("counts nothing waiting in all once every outbox is empty", async () => {
     for (const phase of SYNC_UPLOAD_PHASES) {
       vi.spyOn(outboxes.of(phase), "waiting").mockResolvedValue(0);
     }
 
-    await expect(outboxes.pending(MEMBER)).resolves.toBe(false);
+    await expect(outboxes.waitingInAll(MEMBER)).resolves.toBe(0);
   });
 });

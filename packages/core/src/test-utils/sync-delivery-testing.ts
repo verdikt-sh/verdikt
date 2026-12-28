@@ -3,6 +3,7 @@ import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import type { SyncTable } from "@repo/core/libs/sync/sync-table";
 import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 import { InMemorySecretStoreAdapter } from "@repo/core/modules/secret-store/adapters/secret-store/in-memory-secret-store.adapter";
 import { FakeMutationLedger } from "@repo/core/modules/server/adapters/server-api/fake-mutation-ledger.fixture";
@@ -11,7 +12,6 @@ import {
   type PushAnswer,
   type PushBatch,
   type SyncMutation,
-  type SyncTable,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerUnreachableException } from "@repo/core/modules/server/domain/server/server.exceptions";
 import { ServerService } from "@repo/core/modules/server/server.service";

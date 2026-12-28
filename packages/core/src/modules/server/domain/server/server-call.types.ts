@@ -1,5 +1,6 @@
 import type { ServerAnswer } from "@repo/core/modules/server/domain/server/server-answer.types";
 import type {
+  ServerCallOptions,
   ServerSession,
   SessionKey,
 } from "@repo/core/modules/server/domain/server/server.types";
@@ -23,7 +24,14 @@ export interface Turn {
   generation: number;
 }
 
-export interface OrganisationCall<Value, Refusal extends string> {
+export interface OrganisationCallOptions extends ServerCallOptions {
+  tellsFailures?: boolean;
+}
+
+export interface OrganisationCall<
+  Value,
+  Refusal extends string,
+> extends OrganisationCallOptions {
   orgId: string;
   send: (session: SessionKey) => Promise<ServerAnswer<Value, Refusal>>;
   refusals: Refusals<Value, Refusal>;

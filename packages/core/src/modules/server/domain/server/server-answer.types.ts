@@ -16,6 +16,8 @@ export type PutDocumentRefusal =
   | "kind-not-kept"
   | "too-large";
 
+export type SentDocument = "stored" | PutDocumentRefusal;
+
 export type DocumentContent = { kind: DocumentKind; bytes: Uint8Array };
 
 export type ReadDocumentRefusal = "document-gone";

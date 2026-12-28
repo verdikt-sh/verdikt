@@ -29,6 +29,8 @@ import {
   SERVER_API_PORT,
   type ServerApiPort,
   type SentConversationChunk,
+  type SentDocument,
+  type UploadCallOptions,
   type ServerDocument,
   type ServerLoadPort,
   type ServerSkillUsesPort,
@@ -213,28 +215,36 @@ export class ServerService {
   public pushMutations({
     orgId,
     batch,
+    signal,
   }: {
     orgId: string;
     batch: PushBatch;
+    signal?: AbortSignal | undefined;
   }): Promise<PushAnswer> {
     return this.call({
       orgId,
-      send: (session) => this.api.pushMutations(session, batch),
+      send: (session) => this.api.pushMutations(session, { ...batch, signal }),
       refusals: {},
+      tellsFailures: true,
+      signal,
     });
   }
 
   public async pullChanges({
     orgId,
     window,
+    signal,
   }: {
     orgId: string;
     window: PullWindow;
+    signal?: AbortSignal | undefined;
   }): Promise<PullResult> {
     const pulled = await this.call({
       orgId,
-      send: (key) => this.api.pullChanges(key, window),
+      send: (key) => this.api.pullChanges(key, { ...window, signal }),
       refusals: {},
+      tellsFailures: true,
+      signal,
     });
     const session = this.registry.peek(orgId)?.session ?? null;
     await this.directory.follow(session, pulled.directory);
@@ -244,17 +254,25 @@ export class ServerService {
   public putDocument({
     orgId,
     upload,
+    signal,
+    sentTogether,
   }: {
     orgId: string;
     upload: DocumentUpload;
-  }): Promise<boolean> {
+  } & UploadCallOptions): Promise<SentDocument> {
     return this.call({
       orgId,
       send: async (session) => {
-        const put = await this.api.putDocument(session, upload);
-        return put.ok ? { ok: true, value: true } : put;
+        const put = await this.api.putDocument(session, {
+          ...upload,
+          signal,
+          sentTogether,
+        });
+        return put.ok ? { ok: true, value: "stored" as const } : put;
       },
       refusals: PUT_DOCUMENT_REFUSALS,
+      tellsFailures: true,
+      signal,
     });
   }
 

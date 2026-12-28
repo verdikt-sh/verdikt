@@ -14,12 +14,20 @@ export interface SyncLinkFacts {
   compatible: boolean;
 }
 
+export interface SyncUnsent {
+  count: number;
+  version: number;
+  trouble: boolean;
+}
+
 export interface SyncProgress {
   upload: SyncUpload | null;
   waiting: number;
   pending: boolean;
   behind: boolean;
+  live: boolean;
   lastSyncedAt: string | null;
+  unsent: SyncUnsent;
 }
 
 export type SyncFacts = SyncLinkFacts & SyncProgress;

@@ -1,9 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import type {
-  SyncOutbox,
-  SyncSent,
-  SyncWriter,
-} from "@repo/core/libs/sync/sync-outbox";
+import type { SyncOutbox } from "@repo/core/libs/sync/sync-outbox";
 import type {
   DocumentWriter,
   TaskWriter,
@@ -132,13 +128,6 @@ export class ShareableDocumentService {
     taskIds: readonly string[],
   ): Promise<DocumentSaveArgs[]> {
     return this.syncs.ofTasks(writer, taskIds);
-  }
-
-  public refusedByServer(
-    writer: SyncWriter,
-    sent: readonly SyncSent[],
-  ): Promise<void> {
-    return this.syncs.refused(writer, sent);
   }
 
   public scan(taskId: string): Promise<void> {

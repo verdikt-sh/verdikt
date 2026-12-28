@@ -22,12 +22,8 @@ function textOf(args: AnsweredMutation["args"], field: string): string | null {
   return typeof value === "string" ? value : null;
 }
 
-function isOwnedElsewhere({ name, outcome, code }: AnsweredMutation): boolean {
-  return (
-    outcome === "refused" &&
-    code === SYNC_REFUSAL_CODES.NOT_OWNER &&
-    name !== "commentThread.resolve"
-  );
+function isOwnedElsewhere({ outcome, code }: AnsweredMutation): boolean {
+  return outcome === "refused" && code === SYNC_REFUSAL_CODES.NOT_OWNER;
 }
 
 function merged(

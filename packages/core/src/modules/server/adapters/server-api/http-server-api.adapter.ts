@@ -35,7 +35,7 @@ import type {
   DevicesSignedOut,
   DirectoryMember,
   DocumentContent,
-  DocumentUpload,
+  UploadCall,
   ForbiddenRefusal,
   FrictionUpload,
   FrictionsStored,
@@ -47,9 +47,9 @@ import type {
   PokeListener,
   PokeWatch,
   PullResult,
-  PullWindow,
+  PullCall,
   PushAnswer,
-  PushBatch,
+  PushCall,
   PutConversationChunkRefusal,
   PutDocumentRefusal,
   PutFrictionsRefusal,
@@ -343,7 +343,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
 
   public async pushMutations(
     session: SessionKey,
-    batch: PushBatch,
+    batch: PushCall,
   ): Promise<ServerAnswer<PushAnswer>> {
     const outcome = await this.http.push(session, {
       clientId: batch.clientId,
@@ -352,6 +352,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
         name,
         args: { ...args },
       })),
+      signal: batch.signal,
     });
     if (outcome.kind === "error" && outcome.code === OUT_OF_ORDER) {
       const known = outOfOrderSchema.safeParse(outcome.data);
@@ -384,13 +385,15 @@ export class HttpServerApiAdapter implements ServerApiPort {
 
   public async pullChanges(
     session: SessionKey,
-    window: PullWindow,
+    { after, limit, signal }: PullCall,
   ): Promise<ServerAnswer<PullResult>> {
     return this.answer({
       procedure: "sync.pull",
       outcome: await this.http.pull(session, {
-        ...window,
+        after,
+        limit,
         kinds: [...DOCUMENT_KINDS],
+        signal,
       }),
       refusals: [],
       toValue: (pulled) => ({
@@ -406,11 +409,14 @@ export class HttpServerApiAdapter implements ServerApiPort {
 
   public async putDocument(
     session: SessionKey,
-    upload: DocumentUpload,
+    { sentTogether, ...upload }: UploadCall,
   ): Promise<ServerAnswer<null, PutDocumentRefusal>> {
     return this.answer({
       procedure: "documents.upload",
-      outcome: await this.documents.put(session, upload),
+      outcome: await this.documents.put(session, {
+        ...upload,
+        sentBytes: sentTogether,
+      }),
       refusals: PUT_DOCUMENT_REFUSALS,
       toValue: () => null,
     });

@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import { Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { VersionedStream } from "@repo/core/libs/async/versioned-stream";
@@ -9,7 +11,10 @@ import { MemberDirectoryChangedEvent } from "@repo/core/modules/server/domain/me
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import { SyncStatusDomainService } from "@repo/core/modules/sync/domain/services/sync-status/sync-status.domain-service";
-import type { SyncStatus } from "@repo/core/modules/sync/domain/sync-status/sync-status.types";
+import type {
+  SyncStatus,
+  SyncUnsent,
+} from "@repo/core/modules/sync/domain/sync-status/sync-status.types";
 import type { GetSyncStatusResponseDto } from "@repo/core/modules/sync/queries/get-sync-status/get-sync-status.response.dto";
 import { SyncProgressService } from "@repo/core/modules/sync/services/sync-progress/sync-progress.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
@@ -27,6 +32,8 @@ export interface WatchSyncStatusOptions {
 
 interface ShownStatus {
   status: SyncStatus;
+  unsent: SyncUnsent;
+  live: boolean;
   pulled: number;
 }
 
@@ -90,6 +97,10 @@ export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
     ) {
       this.notePulled();
     }
+    return this.show();
+  }
+
+  public show(): Promise<void> {
     return this.refresh().catch((error: unknown) => {
       this.logger.warn("the sync status could not be read", { err: error });
     });
@@ -103,6 +114,12 @@ export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
 
   public notePulled(): void {
     this.pulled += 1;
+  }
+
+  public async showPulled(): Promise<void> {
+    if (this.stream.latest?.value.pulled !== this.pulled) {
+      await this.show();
+    }
   }
 
   public async current(): Promise<GetSyncStatusResponseDto> {
@@ -137,17 +154,21 @@ export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
       this.progress.progress(orgId),
       this.sync.status(orgId),
     ]);
-    const status = this.statuses.statusOf({ ...link, ...(played ?? progress) });
+    const facts = { ...link, ...(played ?? progress) };
+    const status = this.statuses.statusOf(facts);
+    const { unsent, live } = facts;
     const shown = this.stream.latest?.value ?? null;
     const now = this.clock.now().getTime();
     if (
       shown?.pulled === this.pulled &&
+      shown.live === live &&
+      isDeepStrictEqual(shown.unsent, unsent) &&
       stepOfSameUpload(shown.status, status) &&
       now - this.publishedAt < PROGRESS_INTERVAL_MS
     ) {
       return;
     }
-    if (this.stream.publish({ status, pulled: this.pulled })) {
+    if (this.stream.publish({ status, unsent, live, pulled: this.pulled })) {
       this.publishedAt = now;
     }
   }

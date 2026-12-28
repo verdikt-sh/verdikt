@@ -38,6 +38,10 @@ import type {
 import { CommentOwnerService } from "@repo/core/modules/comment/services/comment-owner/comment-owner.service";
 import { CommentResolutionOutboxService } from "@repo/core/modules/comment/services/comment-resolution-outbox/comment-resolution-outbox.service";
 import { CommentThreadOutboxService } from "@repo/core/modules/comment/services/comment-thread-outbox/comment-thread-outbox.service";
+import {
+  type CommentThreadText,
+  CommentThreadTextService,
+} from "@repo/core/modules/comment/services/comment-thread-text/comment-thread-text.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
@@ -53,7 +57,7 @@ export type {
 
 export type { OpenThreadCounts };
 
-export type { CommentArrival };
+export type { CommentArrival, CommentThreadText };
 
 export type {
   CommentResponseDto,
@@ -122,6 +126,7 @@ export class CommentService {
     private readonly authors: CommentAuthorService,
     private readonly owners: CommentOwnerService,
     private readonly counts: CommentCountService,
+    private readonly texts: CommentThreadTextService,
     private readonly clock: ClockService,
     private readonly arrivals: CommentArrivalDomainService,
     private readonly events: EventBus,
@@ -324,6 +329,12 @@ export class CommentService {
 
   public taskOfThread(threadId: string): Promise<string | null> {
     return this.counts.taskOfThread(threadId);
+  }
+
+  public threadTexts(
+    threadIds: readonly string[],
+  ): Promise<ReadonlyMap<string, CommentThreadText>> {
+    return this.texts.textsOf(threadIds);
   }
 
   public async threadsOf(taskId: string): Promise<CommentThreadResponseDto[]> {

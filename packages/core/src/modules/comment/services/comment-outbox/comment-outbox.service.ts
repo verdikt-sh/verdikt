@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type {
   SyncOutbox,
+  SyncOutboxPageInput,
   SyncSent,
   SyncUploadPageInput,
   SyncUploadScope,
@@ -47,6 +48,8 @@ function commentArgsOf(
 @Injectable()
 export class CommentOutboxService implements SyncOutbox<CommentSaveArgs> {
   public readonly name = "comment.save";
+
+  public readonly pageMax = null;
 
   public constructor(
     @Inject(COMMENT_DB) private readonly db: CommentDb,
@@ -137,7 +140,7 @@ export class CommentOutboxService implements SyncOutbox<CommentSaveArgs> {
   }
 
   public async outboxPage(
-    { orgId, owner }: SyncWriter,
+    { orgId, owner, ids }: SyncOutboxPageInput,
     limit: number,
   ): Promise<CommentOutboxEntry<"comment">[]> {
     const rows = await this.db
@@ -146,6 +149,9 @@ export class CommentOutboxService implements SyncOutbox<CommentSaveArgs> {
       .select([...COMMENT_FIELDS, "comment_outbox.revision"])
       .where("comment_outbox.org_id", "=", orgId)
       .where("comment_outbox.kind", "=", "comment")
+      .$if(ids !== undefined, (query) =>
+        query.where("comment_outbox.row_id", "in", ids ?? []),
+      )
       .where("comment.owner", "=", owner)
       .orderBy("comment.updated_at")
       .orderBy("comment.id")
@@ -169,6 +175,13 @@ export class CommentOutboxService implements SyncOutbox<CommentSaveArgs> {
 
   public drop(writer: SyncWriter, ids: readonly string[]): Promise<void> {
     return this.queue.drop(
+      { orgId: writer.orgId, owner: writer.owner, kind: "comment" },
+      ids,
+    );
+  }
+
+  public requeue(writer: SyncWriter, ids: readonly string[]): Promise<void> {
+    return this.queue.requeue(
       { orgId: writer.orgId, owner: writer.owner, kind: "comment" },
       ids,
     );

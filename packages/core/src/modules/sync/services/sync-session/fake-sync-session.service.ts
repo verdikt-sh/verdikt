@@ -3,6 +3,10 @@ import { readFile } from "node:fs/promises";
 import type { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { SyncProgress } from "@repo/core/modules/sync/domain/sync-status/sync-status.types";
 import {
+  UNSENT_KINDS,
+  UNSENT_REASONS,
+} from "@repo/core/modules/sync/domain/unsent-write/unsent-write.types";
+import {
   type SyncLogging,
   type SyncPreferences,
   type SyncServer,
@@ -16,11 +20,32 @@ const sentSchema = z.object({
   total: z.number().int().nonnegative(),
 });
 
+const unsentItemSchema = z.object({
+  id: z.string(),
+  kind: z.enum(UNSENT_KINDS),
+  rowId: z.string(),
+  taskId: z.string().nullable().default(null),
+  taskTitle: z.string().nullable().default(null),
+  title: z.string(),
+  path: z.string().nullable().default(null),
+  threadId: z.string().nullable().default(null),
+  deleted: z.boolean().default(false),
+  reason: z.enum(UNSENT_REASONS),
+  since: z.iso.datetime(),
+  retries: z.boolean().default(true),
+  retryable: z.boolean().default(true),
+  copies: z.boolean().default(false),
+  inside: z.number().int().nonnegative().default(0),
+});
+
 const fakeSyncScriptSchema = z.object({
   upload: z.object({ tasks: sentSchema, documents: sentSchema }).nullable(),
   waiting: z.number().int().nonnegative().default(0),
   behind: z.boolean().default(false),
+  live: z.boolean().default(true),
   lastSyncedAt: z.iso.datetime().nullable().default(null),
+  unsent: z.array(unsentItemSchema).default([]),
+  trouble: z.boolean().default(false),
 });
 
 type FakeSyncScript = z.infer<typeof fakeSyncScriptSchema>;
@@ -35,11 +60,26 @@ export interface FakeSyncSessionInput {
   scriptFile: string;
 }
 
+export async function readFakeSyncScript(
+  scriptFile: string,
+): Promise<FakeSyncScript | null> {
+  try {
+    return fakeSyncScriptSchema.parse(
+      JSON.parse(await readFile(scriptFile, "utf8")),
+    );
+  } catch {
+    return null;
+  }
+}
+
 function playedOf({
   upload,
   waiting,
   behind,
+  live,
   lastSyncedAt,
+  unsent,
+  trouble,
 }: FakeSyncScript): SyncProgress {
   const finished =
     upload !== null &&
@@ -48,9 +88,15 @@ function playedOf({
   return {
     upload: finished ? null : upload,
     waiting,
-    pending: waiting > 0,
+    pending: waiting > 0 && !trouble,
     behind,
+    live,
     lastSyncedAt,
+    unsent: {
+      count: trouble ? waiting : unsent.length,
+      version: unsent.length,
+      trouble,
+    },
   };
 }
 
@@ -73,18 +119,8 @@ export class FakeSyncSessionService extends SyncSessionService {
   ): Promise<SyncSessionStatus> {
     const [status, script] = await Promise.all([
       super.status(orgId),
-      this.script(),
+      readFakeSyncScript(this.scriptFile),
     ]);
     return { ...status, played: script === null ? null : playedOf(script) };
-  }
-
-  private async script(): Promise<FakeSyncScript | null> {
-    try {
-      return fakeSyncScriptSchema.parse(
-        JSON.parse(await readFile(this.scriptFile, "utf8")),
-      );
-    } catch {
-      return null;
-    }
   }
 }
