@@ -10,9 +10,12 @@ import {
 } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
+import { fakeClaude } from "./fake-claude.js";
+import { codexRuns, fakeCodex } from "./fake-codex.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
+  menuButton,
   openNewTask,
   scanBothThemes,
 } from "./new-task-screen.js";
@@ -24,6 +27,7 @@ import {
 import { putBackSchedule } from "./seed-automations.js";
 import { seedTasks } from "./seed-tasks.js";
 import { reopenApp } from "./server-screen.js";
+import { claudeStarts } from "./session-screen.js";
 import { resize } from "./shots.js";
 
 const REPORT = `version: 2
@@ -295,4 +299,54 @@ test("a paused automation carries its triangle until what it lacks is back", asy
     await expect(toLookAt).toHaveCount(0);
     await expect(main).not.toContainText("The repository platform is not on");
   });
+});
+
+test("an automation keeps the agent chosen in its form, which plays the step that names none", async () => {
+  const platform = repoWithoutLaunch();
+  scratch.push(platform);
+  const skill = join(platform.root, ".claude", "skills", "tidy");
+  mkdirSync(skill, { recursive: true });
+  writeFileSync(join(skill, "SKILL.md"), "Tidy the changelog.\n");
+  mkdirSync(dirname(flowFile(platform)), { recursive: true });
+  writeFileSync(flowFile(platform), "version: 2\nsteps:\n  - skill: tidy\n");
+  commitAll(platform.root, "add the tidy flow");
+  const claude = fakeClaude();
+  const codex = fakeCodex({ reply: "Tidied.\n<verdikt-step-done/>" });
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      await page
+        .getByRole("navigation", { name: "Main" })
+        .getByRole("link", { name: "Automations" })
+        .click();
+      await page.getByRole("link", { name: "New automation" }).click();
+      await page.getByRole("combobox", { name: "Flow" }).click();
+      await page.getByRole("option", { name: /^\/report/u }).click();
+      await page
+        .getByRole("textbox", { name: "What should it work on?" })
+        .fill("The last week");
+      await expect(menuButton(page, "Agent")).toHaveAccessibleName(
+        "Agent: Claude Code",
+      );
+      await menuButton(page, "Agent").click();
+      await page.getByRole("menuitemradio", { name: /^Codex/u }).click();
+      await expect(menuButton(page, "Agent")).toHaveAccessibleName(
+        "Agent: Codex",
+      );
+      await scanBothThemes(page);
+      await page.getByRole("button", { name: "Create" }).click();
+      await automationRow(page).getByRole("link").click();
+      await page.getByRole("button", { name: "Run now" }).click();
+
+      await expect.poll(() => codexRuns().length).toBe(1);
+      const [run] = codexRuns();
+      expect(run?.args[0]).toBe("exec");
+      expect(run?.args.at(-1)).toContain("The last week");
+      expect(claudeStarts()).toHaveLength(0);
+    },
+    { env: { ...claude, PATH: [codex, claude.PATH ?? ""].join(":") } },
+  );
 });

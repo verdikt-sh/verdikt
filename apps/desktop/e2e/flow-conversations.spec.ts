@@ -12,6 +12,9 @@ import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { board, boardColumns, openBoard } from "./board-screen.js";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
+import { fakeClaude } from "./fake-claude.js";
+import { fakeCodex } from "./fake-codex.js";
+import { fakeGrok, grokRuns } from "./fake-grok.js";
 import { withApp } from "./launch-app.js";
 import { addGitRepository, openNewTask } from "./new-task-screen.js";
 import {
@@ -239,6 +242,42 @@ test("a personal flow is changed with no repository connected, then deleted whil
     await expect(page.getByText("This flow is no longer there.")).toBeVisible();
     await expectTerminalText(page, "fake claude");
   });
+});
+
+test("a flow is changed by the agent picked beside the button, among those that can", async () => {
+  const claude = fakeClaude();
+  const path = [fakeCodex(), fakeGrok(), claude.PATH ?? ""].join(":");
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      const flows = join(await homeOf(app), ".verdikt", "flows");
+      mkdirSync(flows, { recursive: true });
+      writeFileSync(join(flows, "tidy.yaml"), FLOW);
+      await mainLink(page, "Flows").click();
+      await flowRow(page, "tidy").click();
+
+      await page.getByRole("link", { name: "Edit with Claude" }).click();
+      const field = page.getByRole("textbox", {
+        name: "What should change in /tidy?",
+      });
+      await expect(field).toBeFocused();
+      await page.keyboard.type(REQUEST);
+      await page.getByRole("button", { name: /^Agent: Claude/u }).click();
+      await expect(
+        page.getByRole("menuitemradio", { name: /^Codex/u }),
+      ).toHaveCount(0);
+      await page.getByRole("menuitemradio", { name: /^Grok/u }).click();
+      await expect(field).toHaveValue(REQUEST);
+      await expectNoAccessibilityViolations(page, { electron: true });
+      await page.getByRole("button", { name: /^Ask Grok/u }).click();
+
+      await expect.poll(() => grokRuns().length).toBe(1);
+      await expect.poll(() => conversationIdOf(page)).not.toBe("");
+      expect(claudeStarts()).toHaveLength(0);
+    },
+    { env: { ...claude, PATH: path } },
+  );
 });
 
 test.describe("with a server", () => {
