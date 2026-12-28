@@ -1,16 +1,17 @@
-import { Injectable, type OnApplicationShutdown } from "@nestjs/common";
+import { Inject, Injectable, type OnApplicationShutdown } from "@nestjs/common";
 import { DatabaseService } from "@repo/core/modules/database/database.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { sql } from "kysely";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { AuthService } from "~/auth/auth.service";
 import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { DatabaseReachService } from "~/startup/database-reach.service";
+import {
+  SERVER_DATABASE,
+  type ServerDatabasePort,
+} from "~/startup/database/server-database.port";
 import { StorageService } from "~/storage/storage.service";
 import { SyncService } from "~/sync/sync.service";
-
-const SORTING_COLLATION = "C";
 
 @Injectable()
 export class StartupService implements OnApplicationShutdown {
@@ -20,6 +21,8 @@ export class StartupService implements OnApplicationShutdown {
 
   public constructor(
     private readonly database: DatabaseService,
+    @Inject(SERVER_DATABASE)
+    private readonly serverDatabase: ServerDatabasePort,
     private readonly auth: AuthService,
     private readonly accounts: AccountsService,
     private readonly sync: SyncService,
@@ -32,7 +35,7 @@ export class StartupService implements OnApplicationShutdown {
   public async run(): Promise<void> {
     try {
       await this.databaseReach.reach({
-        probe: () => sql`select 1`.execute(this.database.forTables<unknown>()),
+        probe: () => this.serverDatabase.reach(),
         signal: this.#shutdown.signal,
       });
       await this.database.migrate();
@@ -43,7 +46,7 @@ export class StartupService implements OnApplicationShutdown {
       await this.sync.ensureEpochOpen();
       await this.storage.start();
       await this.sync.startPoke();
-      await this.warnAboutCollation();
+      await this.warnAboutDatabase();
       await this.accounts.ensureFirstAdminLink();
     } catch (error) {
       if (this.#shutdown.signal.aborted) {
@@ -64,17 +67,10 @@ export class StartupService implements OnApplicationShutdown {
     return this.complete;
   }
 
-  private async warnAboutCollation(): Promise<void> {
-    const { rows } = await sql<{
-      collation: string;
-    }>`select datcollate as collation from pg_database where datname = current_database()`.execute(
-      this.database.forTables<unknown>(),
-    );
-    const collation = rows[0]?.collation ?? null;
-    if (collation !== SORTING_COLLATION) {
-      this.logger.warn(
-        `The database sorts text with the ${String(collation)} collation, not C: create it with POSTGRES_INITDB_ARGS="--locale=C", as the compose file does, so that an upgrade of the system's locales never reorders an index (ADR-0032).`,
-      );
+  private async warnAboutDatabase(): Promise<void> {
+    const warning = await this.serverDatabase.warning();
+    if (warning !== null) {
+      this.logger.warn(warning);
     }
   }
 }
