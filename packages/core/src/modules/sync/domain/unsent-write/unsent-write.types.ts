@@ -35,7 +35,11 @@ export interface UnsentRule {
   shown: "after-tries" | "at-once";
   mayBeReceived: boolean;
   waitsForParent: boolean;
-  ignored: { deletions: boolean; names: readonly SyncedName[] };
+  ignored: {
+    deletions: boolean;
+    names: readonly SyncedName[];
+    evenIfParentHere: boolean;
+  };
 }
 
 export interface UnsentKey {

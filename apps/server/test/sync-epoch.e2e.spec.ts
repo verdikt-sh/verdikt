@@ -252,4 +252,17 @@ describe("the epochs that tell an app its server went back in time", () => {
     expect(await historyFor(atBackup.epoch)).toMatchObject({ follows: true });
     expect(await historyFor(history.epoch)).toMatchObject({ follows: true });
   });
+
+  it("follows once restored from a backup older than its last starts, when nothing was written in between", async () => {
+    await writeTask(owner);
+    await backUp();
+    await restart();
+    await restart();
+    const { epoch } = await historyFor(null);
+
+    await restart(restore);
+    await writeTask(owner);
+
+    expect(await historyFor(epoch)).toMatchObject({ follows: true });
+  });
 });

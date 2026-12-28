@@ -10,14 +10,14 @@ Sync is how this device shares its tasks, documents and comments with the organi
 
 The automations of its member go up in the last phase of the **First upload** and come back through `AutomationService.receive`, before the **Cursor** moves; those of other members never reach this device (ADR-0293). A **Leave** gives them back to Personal with the rest, through `AutomationService.leaveOrganisation`.
 
-A pull names this device's **Client** and the last **Epoch** it saw, and the answer says where the server stands. `SyncRollbackService` judges that answer, and a push the server finds out of order, before anything of it is used: `ServerRollbackDomainService` asks each clue of `ROLLBACK_CLUES`, one file each, whether it betrays a **Server rollback**. `SyncResendService` then runs the **Resend**: it queues every row through the `requeue` of each **Outbox**, waits for a pull from 0, during which `SyncSettleService` takes off the queue what the server holds at the same date or later, and ends once nothing is left to send. A **Resend** that would follow another too soon is owed, and waits (ADR-0312).
+A pull names this device's **Client** and the last **Epoch** it saw, and the answer says where the server stands. `SyncRollbackService` judges that answer, and a push the server finds out of order, before anything of it is used: `ServerRollbackDomainService` asks each clue of `ROLLBACK_CLUES`, one file each, whether it betrays a **Server rollback**. `SyncResendService` then runs the **Resend**: it queues every row through the `requeue` of each **Outbox**, waits for a pull from 0, during which `SyncSettleService` takes out of the **Outbox**es what the server holds at the same date or later (a document only when later, since its content may be missing), and ends once nothing is left to send. A **Resend** that would follow another too soon is owed, and waits (ADR-0312).
 
 `SyncDocumentService` lists and reads the documents the organisation's server holds of a task, for a restore that puts them back and for an archived task that shows them without keeping them (ADR-0291).
 
 ## Language
 
 **Sync status**:
-How the sync goes right now: solo, uploading, syncing (a write waits or a pull has not caught up yet), synced (every **Outbox** holds nothing but the **Unsent write**s the page shows, and this device pulled up to what the server announced), offline (the server is unreachable, or the session is an **Unreadable session**) or paused (the versions differ, the server's **Sharing pause**); beside it, whether the live updates are on, that is whether the socket that brings each **Poke** hears the server.
+How the sync goes right now: solo, uploading, syncing (a write waits or a pull has not caught up yet, or a **Resend** is owed), synced (every **Outbox** holds nothing but the **Unsent write**s the page shows, and this device pulled up to what the server announced), offline (the server is unreachable, or the session is an **Unreadable session**) or paused (the versions differ, the server's **Sharing pause**); beside it, whether the live updates are on, that is whether the socket that brings each **Poke** hears the server.
 _Avoid_: sync state, connection status, server status
 
 **First upload**:
@@ -90,7 +90,7 @@ _Avoid_: generation, boot, term
 
 **Resend**:
 Everything this device holds for an organisation, deletions included, sent once more after a **Server rollback**, except what that server still holds (ADR-0312).
-_Avoid_: recovery, second upload, resync
+_Avoid_: recovery, second upload
 
 **Client**:
 The id this device speaks to an organisation's server as, minted once per **Sync organisation** and kept while the row lasts.

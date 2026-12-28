@@ -57,12 +57,6 @@ export interface SendInput {
   counts: boolean;
 }
 
-interface LostParent {
-  name: SyncOutbox["name"];
-  reason: UnsentReason;
-  entry: SyncOutboxEntry;
-}
-
 export function triedKeyOf(
   { name }: SyncOutbox,
   { args }: SyncOutboxEntry,
@@ -256,6 +250,7 @@ export class SyncIsolateService {
     const passed: SyncOutboxEntry[] = [];
     const dropped: SyncOutboxEntry[] = [];
     const unsent: UnsentEntry[] = [];
+    const threads = await this.threadsHere(name, sent);
     for (const [index, entry] of sent.entries()) {
       const answer = pushed.answers[index] ?? null;
       const reason =
@@ -263,8 +258,12 @@ export class SyncIsolateService {
       if (reason === null) {
         passed.push(entry);
       } else if (
-        isIgnored({ name, reason, deletes: deletesRow(entry) }) &&
-        !(await this.outlivesItsParent({ name, reason, entry }))
+        isIgnored({
+          name,
+          reason,
+          deletes: deletesRow(entry),
+          parentHere: threads.has(entry.args.id),
+        })
       ) {
         this.logger.warn("the server refused a change", {
           mutation: answer?.id,
@@ -286,16 +285,17 @@ export class SyncIsolateService {
     }
   }
 
-  private async outlivesItsParent({
-    name,
-    reason,
-    entry,
-  }: LostParent): Promise<boolean> {
-    if (name !== "commentThread.resolve" || reason !== "parent-missing") {
-      return false;
-    }
-    const { id } = entry.args;
-    return (await this.comments.threadTexts([id])).has(id);
+  private async threadsHere(
+    name: SyncOutbox["name"],
+    sent: readonly SyncOutboxEntry[],
+  ): Promise<ReadonlySet<string>> {
+    return name === "commentThread.resolve"
+      ? new Set(
+          (
+            await this.comments.threadTexts(sent.map(({ args }) => args.id))
+          ).keys(),
+        )
+      : new Set();
   }
 
   private async blamed(

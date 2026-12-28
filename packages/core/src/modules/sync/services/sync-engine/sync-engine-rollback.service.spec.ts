@@ -372,6 +372,18 @@ describe("SyncEngineService facing a server that went back in time", () => {
     expect(resends()).toBe(0);
   });
 
+  it("sends nothing again when the server restarted between the backup and its restore", async () => {
+    const restore = bed.backUpServer();
+    bed.restartServer();
+    await reopened();
+    restore();
+
+    await reopened();
+
+    expect(bed.pushes).toEqual([]);
+    expect(resends()).toBe(0);
+  });
+
   it("sends an automation again, once the server said it takes them", async () => {
     await bed.close();
     await open(false, { features: ["automations"] });
@@ -746,6 +758,65 @@ describe("SyncEngineService facing a server that went back in time", () => {
     ]);
     await bed.settle();
 
+    await vi.waitFor(() => {
+      expect(told()).toEqual([
+        expect.stringContaining("Before"),
+        expect.stringContaining("After"),
+      ]);
+    });
+  });
+
+  it("tells of a reply that arrives while the next resend waits", async () => {
+    await bed.close();
+    await open(false, { imports: [fakeNotifications()] });
+    await commented();
+    const reached = async (): Promise<void> => {
+      bed.core.module.get(SyncPokeService).announced(bed.orgId, 1_000);
+      await bed.settle();
+    };
+    const told = () =>
+      notifierOf(bed.core.module).notified.map(({ body }) => body);
+    const reply = (id: string, body: string) => ({
+      name: "comment.save" as const,
+      args: {
+        id,
+        visibility: "organization",
+        createdAt: now(),
+        updatedAt: now(),
+        deletedAt: null,
+        threadId: THREAD,
+        body,
+        editedAt: null,
+      },
+    });
+    bed.writeAsAColleague([theirTask(now())]);
+    await bed.settle();
+    const restore = bed.backUpServer();
+    bed.writeAsAColleague([
+      reply(REPLY, "Before"),
+      ...Array.from({ length: 30 }, () => theirTask(now())),
+    ]);
+    await bed.settle();
+    await vi.waitFor(() => {
+      expect(told()).toEqual([expect.stringContaining("Before")]);
+    });
+    await renamed("Fix the login today");
+    restore();
+    await reached();
+    expect(resends()).toBe(1);
+    bed.writeAsAColleague(Array.from({ length: 30 }, () => theirTask(now())));
+    await reached();
+    restore();
+    await reached();
+    expect(resends()).toBe(1);
+
+    bed.writeAsAColleague([
+      reply("0190a3c2-7b1e-7c00-8000-000000020003", "After"),
+    ]);
+    bed.tick(6 * 60_000);
+    await reached();
+
+    expect(resends()).toBe(1);
     await vi.waitFor(() => {
       expect(told()).toEqual([
         expect.stringContaining("Before"),

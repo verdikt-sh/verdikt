@@ -51,11 +51,11 @@ export class SyncEpochRepository implements SyncEpochRepositoryPort {
     seen,
   }: HistoryAsked): Promise<SyncHistory | null> {
     const row = await this.db
-      .selectFrom("sync_epoch as latest")
-      .innerJoin("sync_counter as counter", "counter.org_id", "latest.org_id")
+      .selectFrom("sync_epoch as written")
+      .innerJoin("sync_counter as counter", "counter.org_id", "written.org_id")
       .leftJoin("sync_epoch as known", (join) =>
         join
-          .onRef("known.org_id", "=", "latest.org_id")
+          .onRef("known.org_id", "=", "written.org_id")
           .on("known.id", "=", seen.epoch?.id ?? null),
       )
       .leftJoin("sync_epoch as next", (join) =>
@@ -71,14 +71,18 @@ export class SyncEpochRepository implements SyncEpochRepositoryPort {
           .on("client.member_id", "=", memberId),
       )
       .select([
-        "latest.id",
+        "written.id",
         "counter.sync_seq",
         "known.id as known_id",
         "next.started_seq as next_started_seq",
         "client.last_mutation_id",
       ])
-      .where("latest.org_id", "=", organizationId)
-      .orderBy("latest.ordinal", "desc")
+      .where("written.org_id", "=", organizationId)
+      .orderBy(
+        (eb) => eb("written.started_seq", "<", eb.ref("counter.sync_seq")),
+        "desc",
+      )
+      .orderBy("written.ordinal", "desc")
       .limit(1)
       .executeTakeFirst();
     if (row === undefined) {
@@ -90,6 +94,7 @@ export class SyncEpochRepository implements SyncEpochRepositoryPort {
       epoch: { id: row.id, seq },
       follows:
         seen.epoch === null ||
+        seen.epoch.seq === 0 ||
         (row.known_id !== null && keptUpTo >= seen.epoch.seq),
       lastMutationId: Number(row.last_mutation_id ?? 0),
     };

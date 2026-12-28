@@ -214,16 +214,21 @@ export class FakeMutationLedger {
     seen: PullSeen | undefined,
   ): SyncHistory | null {
     const { epochs, reached } = this.organisationOf(orgId);
-    const latest = epochs.at(-1);
-    if (!this.tellsHistory || seen === undefined || latest === undefined) {
+    const written =
+      epochs.findLast(({ startedSeq }) => startedSeq < reached) ??
+      epochs.at(-1);
+    if (!this.tellsHistory || seen === undefined || written === undefined) {
       return null;
     }
     const { clientId, epoch } = seen;
     const known = epochs.findIndex(({ id }) => id === epoch?.id);
     const keptUpTo = epochs[known + 1]?.startedSeq ?? reached;
     return {
-      epoch: { id: latest.id, seq: reached },
-      follows: epoch === null || (known !== -1 && keptUpTo >= epoch.seq),
+      epoch: { id: written.id, seq: reached },
+      follows:
+        epoch === null ||
+        epoch.seq === 0 ||
+        (known !== -1 && keptUpTo >= epoch.seq),
       lastMutationId: this.clients.get(clientId)?.lastMutationId ?? 0,
     };
   }

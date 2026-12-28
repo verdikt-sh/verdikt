@@ -122,17 +122,15 @@ export class SyncReturnedTaskService {
   public async deleteCopiesAgain({
     orgId,
     owner,
-  }: Omit<ReturnedTask, "taskId">): Promise<string[]> {
-    const rows = await this.db
+  }: Omit<ReturnedTask, "taskId">): Promise<void> {
+    await this.db
       .updateTable("returned_task")
       .set({ conversations: "pending" })
       .where("org_id", "=", orgId)
       .where("owner", "=", owner)
       .where("stage", "=", "returned")
       .where("conversations", "=", "deleted")
-      .returning("task_id")
       .execute();
-    return rows.map(({ task_id: taskId }) => taskId);
   }
 
   public async all(): Promise<Omit<ReturnedTask, "owner">[]> {

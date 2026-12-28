@@ -94,6 +94,7 @@ export class SyncRollbackService {
     if (clue === null) {
       return "none";
     }
+    this.events.publish(new ServerRolledBackEvent(organisation.orgId));
     const { lastMutationId, reached } = evidence.answer;
     const starts = organisation.rolledBack({
       epoch,
@@ -124,6 +125,5 @@ export class SyncRollbackService {
     );
     await this.organisations.save(organisation);
     this.pokes.rolledBack(organisation.orgId);
-    this.events.publish(new ServerRolledBackEvent(organisation.orgId));
   }
 }

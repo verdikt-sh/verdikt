@@ -17,7 +17,7 @@ import {
   RESEND_AGAIN,
 } from "@repo/core/modules/sync/domain/sync-pace/sync-pace.catalog";
 
-const NEVER_RESENT: SyncResendHistory = {
+export const NEVER_RESENT: SyncResendHistory = {
   inARow: 0,
   startedAt: null,
   owedAt: null,

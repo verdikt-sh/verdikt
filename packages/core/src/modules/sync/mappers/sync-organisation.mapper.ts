@@ -1,6 +1,9 @@
 import type { PersistenceMapper } from "@repo/core/libs/ddd/mapper.interface";
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
-import { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
+import {
+  NEVER_RESENT,
+  SyncOrganisationAggregate,
+} from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import {
   SYNC_RESEND_PHASES,
   SYNC_UPLOAD_PHASES,
@@ -58,13 +61,6 @@ const progressSchema = uploadV2Schema.extend({
 
 type Progress = z.infer<typeof progressSchema>;
 
-const NEVER_RESENT: z.infer<typeof resendsSchema> = {
-  inARow: 0,
-  startedAt: null,
-  owedAt: null,
-  endedAt: null,
-};
-
 const PROGRESS = versionedJson(uploadV1Schema).nextVersion<Progress>(
   progressSchema,
   (upload) => ({ ...upload, documents: { sent: 0, total: 0 } }),
@@ -108,14 +104,15 @@ function dateOf(text: string | null): Date | null {
 }
 
 function resendsOf(progress: Progress | null): SyncResendHistory {
-  const { inARow, startedAt, owedAt, endedAt } =
-    progress?.resends ?? NEVER_RESENT;
-  return {
-    inARow,
-    startedAt: dateOf(startedAt),
-    owedAt: dateOf(owedAt),
-    endedAt: dateOf(endedAt),
-  };
+  const resends = progress?.resends;
+  return resends === undefined
+    ? NEVER_RESENT
+    : {
+        inARow: resends.inARow,
+        startedAt: dateOf(resends.startedAt),
+        owedAt: dateOf(resends.owedAt),
+        endedAt: dateOf(resends.endedAt),
+      };
 }
 
 function textOf(date: Date | null): string | null {
