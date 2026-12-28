@@ -4,12 +4,13 @@ import {
   ACCOUNTS_DB,
   type AccountsDb,
 } from "~/accounts/database/accounts.tables";
+import type { OrganizationRepositoryPort } from "~/accounts/database/organization.repository.port";
 import { namingMissingTable } from "~/libs/postgres/missing-table";
 
 const ORGANIZATION_ID = "organization-id";
 
 @Injectable()
-export class OrganizationRepository {
+export class OrganizationRepository implements OrganizationRepositoryPort {
   public constructor(@Inject(ACCOUNTS_DB) private readonly db: AccountsDb) {}
 
   public async findId(): Promise<string | null> {

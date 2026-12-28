@@ -10,9 +10,12 @@ import {
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { Admission } from "~/accounts/database/account.repository";
+import {
+  ACCOUNT_REPOSITORY,
+  type AccountRepositoryPort,
+  type Admission,
+} from "~/accounts/database/account.repository.port";
 import { LinkTokenVO } from "~/accounts/domain/link/link-token.vo";
-import { PasswordCredential } from "~/auth/password-credential";
 import { SessionGrant } from "~/auth/session-grant";
 
 import {
@@ -254,17 +257,14 @@ describe("an invitation, from the link an owner copies to the member who signs i
     admission: Admission,
   ): Promise<unknown> {
     const at = new Date();
-    const { AccountRepository } =
-      await import("~/accounts/database/account.repository");
-    return app.get(AccountRepository, { strict: false }).acceptLink({
+    const accounts = app.get<AccountRepositoryPort>(ACCOUNT_REPOSITORY, {
+      strict: false,
+    });
+    return accounts.acceptLink({
       tokenHash: new LinkTokenVO({ value: token }).hash(),
       at,
       admission,
-      credential: new PasswordCredential({
-        id: randomUUIDv7(),
-        passwordHash: "salt:hash",
-        at,
-      }),
+      credential: { id: randomUUIDv7(), passwordHash: "salt:hash", at },
       session: new SessionGrant({
         id: randomUUIDv7(),
         token: "t".repeat(32),

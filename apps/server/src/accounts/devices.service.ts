@@ -1,7 +1,10 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 
-import { AccountRepository } from "~/accounts/database/account.repository";
+import {
+  ACCOUNT_REPOSITORY,
+  type AccountRepositoryPort,
+} from "~/accounts/database/account.repository.port";
 import { DeviceNotFoundException } from "~/accounts/domain/accounts.exceptions";
 import type { DeviceEntity } from "~/accounts/domain/device/device.entity";
 
@@ -26,7 +29,8 @@ function currentThenLatest(left: ListedDevice, right: ListedDevice): number {
 @Injectable()
 export class DevicesService {
   public constructor(
-    private readonly accounts: AccountRepository,
+    @Inject(ACCOUNT_REPOSITORY)
+    private readonly accounts: AccountRepositoryPort,
     private readonly clock: ClockService,
   ) {}
 

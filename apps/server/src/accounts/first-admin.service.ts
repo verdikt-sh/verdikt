@@ -1,13 +1,16 @@
 import { randomUUIDv7 } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { DatabaseService } from "@repo/core/modules/database/database.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
-import { AccountRepository } from "~/accounts/database/account.repository";
+import {
+  ACCOUNT_REPOSITORY,
+  type AccountRepositoryPort,
+} from "~/accounts/database/account.repository.port";
 import { LinkTokenVO } from "~/accounts/domain/link/link-token.vo";
 import { LinkAggregate } from "~/accounts/domain/link/link.aggregate";
 import { type IssuedLink, LinkUrl } from "~/accounts/link-url";
@@ -35,7 +38,8 @@ const STATE_TIMEOUT_MS = 2000;
 @Injectable()
 export class FirstAdminService {
   public constructor(
-    private readonly accounts: AccountRepository,
+    @Inject(ACCOUNT_REPOSITORY)
+    private readonly accounts: AccountRepositoryPort,
     private readonly config: CoreConfigService,
     private readonly database: DatabaseService,
     private readonly clock: ClockService,
