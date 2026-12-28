@@ -16,7 +16,7 @@ export const SERVICES: readonly Reach[] = [
     area: "agent accounts",
     paths: [
       ...core("agent-account", "claude-account"),
-      ...settings("account", "claude-accounts", "space-account"),
+      ...settings("account", "agent-accounts", "space-account"),
     ],
     words: ["account", "sign", "space"],
     specs: ["accounts-by-space", "several-organisations"],
@@ -25,7 +25,6 @@ export const SERVICES: readonly Reach[] = [
     area: "agents",
     paths: core("agent-provider", "claude-code", "codex"),
     words: [
-      "claude",
       "agent-provider",
       "agent.queries",
       "agents.ts",
