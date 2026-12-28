@@ -26,6 +26,7 @@ export type TestServerScript = {
     lastActiveAt: string;
   }[];
   features: string[];
+  serverUpdate: { way: "none" | "compose" | "cloud-run" };
   session: "valid" | "revoked";
   links: {
     token: string;
@@ -181,6 +182,7 @@ export const NORTHWIND: TestServerScript = {
   ],
   devices: [],
   features: [],
+  serverUpdate: { way: "none" },
   session: "valid",
   links: [],
   members: [],
