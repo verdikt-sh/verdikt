@@ -62,6 +62,7 @@ describe("SyncUnsentListService", () => {
       taskId: TASK,
       title: "Fix the sign-in",
       reason: "invalid",
+      nextAttemptAt: null,
       retries: false,
       copies: true,
     });

@@ -32,6 +32,7 @@ const unsentItemSchema = z.object({
   deleted: z.boolean().default(false),
   reason: z.enum(UNSENT_REASONS),
   since: z.iso.datetime(),
+  nextAttemptAt: z.iso.datetime().nullable().default(null),
   retries: z.boolean().default(true),
   retryable: z.boolean().default(true),
   copies: z.boolean().default(false),

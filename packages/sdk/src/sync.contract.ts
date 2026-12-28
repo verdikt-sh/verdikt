@@ -91,6 +91,7 @@ export const unsentItemSchema = z.strictObject({
   deleted: z.boolean(),
   reason: unsentReasonSchema,
   since: z.iso.datetime(),
+  nextAttemptAt: z.iso.datetime().nullable(),
   retries: z.boolean(),
   retryable: z.boolean(),
   copies: z.boolean(),

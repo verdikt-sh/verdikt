@@ -291,6 +291,7 @@ describe("the sync status over the host router", () => {
           deleted: false,
           reason: "not-owner",
           since: "2026-11-14T10:00:00.000Z",
+          nextAttemptAt: null,
           retries: false,
           retryable: true,
           copies: true,

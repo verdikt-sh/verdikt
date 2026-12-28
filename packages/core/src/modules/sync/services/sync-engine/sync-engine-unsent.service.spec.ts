@@ -396,6 +396,9 @@ describe("SyncEngineService never stops at a write that does not go", () => {
       copies: true,
       inside: 0,
     });
+    expect(Date.parse(item?.nextAttemptAt ?? "")).toBeGreaterThan(
+      bed.core.clock.now().getTime(),
+    );
     await expect(
       bed.core.module
         .get(SyncUnsentListService)
@@ -448,6 +451,23 @@ describe("SyncEngineService never stops at a write that does not go", () => {
     await expect(list()).resolves.toMatchObject([
       { kind: "comment", rowId: COMMENT, deleted: true, copies: false },
     ]);
+  });
+
+  it("tells that what is not sent changed while no organisation is shown", async () => {
+    const versionInPersonal = async (): Promise<number> => {
+      const { unsent } = await bed.core.module
+        .get(SyncProgressService)
+        .progress(null);
+      return unsent.version;
+    };
+    await tasks(1);
+    const before = await versionInPersonal();
+
+    bed.pushThrough(REFUSED_AS_INVALID);
+    await rename(1);
+    await bed.settle();
+
+    expect(await versionInPersonal()).toBeGreaterThan(before);
   });
 
   it("asks a refusal nobody will settle again only at a retry or at the next launch", async () => {

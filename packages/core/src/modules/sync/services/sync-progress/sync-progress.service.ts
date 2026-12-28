@@ -10,8 +10,6 @@ import { SyncUnsentListService } from "@repo/core/modules/sync/services/sync-uns
 
 const NOTHING_SENT = { sent: 0, total: 0 };
 
-const NOTHING_UNSENT = { count: 0, version: 0, trouble: false };
-
 @Injectable()
 export class SyncProgressService {
   public constructor(
@@ -33,7 +31,7 @@ export class SyncProgressService {
         behind: true,
         live: true,
         lastSyncedAt: null,
-        unsent: NOTHING_UNSENT,
+        unsent: this.unsent.none(),
       };
     }
     const { writer } = attached;

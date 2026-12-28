@@ -62,6 +62,10 @@ export class SyncUnsentListService implements UnsentListPort {
     private readonly team: TeamService,
   ) {}
 
+  public none(): SyncUnsent {
+    return { count: 0, version: this.unsent.version, trouble: false };
+  }
+
   public async counts(writer: SyncWriter): Promise<UnsentCounts> {
     const waiting = await this.outboxes.waitingInAll(writer);
     const { version } = this.unsent;
@@ -102,6 +106,7 @@ export class SyncUnsentListService implements UnsentListPort {
               deleted: deletesRow(entry),
               reason: unsent.reason,
               since: unsent.firstFailedAt.toISOString(),
+              nextAttemptAt: unsent.nextAttemptAt?.toISOString() ?? null,
               retries: unsent.retriesAlone,
               retryable: unsent.retryable,
               inside: inside.get(unsent.id) ?? 0,

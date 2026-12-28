@@ -15,6 +15,7 @@ export interface UnsentItemResponseDto {
   deleted: boolean;
   reason: UnsentReason;
   since: string;
+  nextAttemptAt: string | null;
   retries: boolean;
   retryable: boolean;
   copies: boolean;
