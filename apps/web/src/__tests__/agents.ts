@@ -45,7 +45,8 @@ export const CLAUDE: Agent = {
   newLineKeys: "\u001B\r",
   fastModeCost: "billed in usage credits",
   skillSign: "/",
-  startsByDefault: true,
+  modelPrefixes: ["claude", "opus", "sonnet", "haiku", "fable"],
+  ownPreferences: true,
 };
 
 export const CODEX: Agent = {
@@ -75,7 +76,8 @@ export const CODEX: Agent = {
   newLineKeys: "\n",
   fastModeCost: "uses more of your allowance",
   skillSign: "$",
-  startsByDefault: false,
+  modelPrefixes: ["gpt"],
+  ownPreferences: false,
 };
 
 export const AGENTS: Agent[] = [CLAUDE, CODEX];

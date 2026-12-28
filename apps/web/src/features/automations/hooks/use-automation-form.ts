@@ -7,6 +7,7 @@ import type {
   SchedulePreview,
 } from "@repo/sdk";
 
+import { useDefaultAgent } from "~/api/agent.queries";
 import { useFlowAsks, useSchedulePreview } from "~/api/automation.queries";
 import { useFlow, useFlowGroups } from "~/api/flow.queries";
 import { useBranches, useRepos } from "~/api/repo.queries";
@@ -26,7 +27,7 @@ import {
   useCalledSkills,
   useSkillSignOf,
 } from "~/hooks/use-called-skills";
-import { promptAgentOf } from "~/lib/agents";
+import { playedAgents, promptAgentOf } from "~/lib/agents";
 import { capitalized } from "~/lib/capitalized";
 import { repoOfFlow } from "~/lib/chosen-repo";
 import {
@@ -64,7 +65,7 @@ export type AutomationForm = {
   repos: readonly Repo[];
   repo: Repo | null;
   branch: string | null;
-  steps: FlowDetail["steps"];
+  read: FlowDetail | null;
   values: FormValues;
   keptSecrets: readonly string[];
   skills: OfferedSkills;
@@ -81,8 +82,6 @@ export type AutomationForm = {
 const NO_GROUPS: readonly FlowGroup[] = [];
 
 const NO_REPOS: readonly Repo[] = [];
-
-const NO_STEPS: FlowDetail["steps"] = [];
 
 const NO_VALUES: FormValues = {};
 
@@ -184,9 +183,12 @@ function useFormSkills(
   }: { repo: Repo | null; draft: AutomationDraft; read: FlowDetail | null },
 ): FormSkills {
   const signOf = useSkillSignOf();
+  const byDefault = useDefaultAgent();
   const repoId = offersSkills(flow) ? (repo?.id ?? null) : null;
   const start = startAskOf(repo);
-  const agent = draft.agent?.id ?? promptAgentOf(read?.agents ?? []);
+  const agent =
+    draft.agent?.id ??
+    promptAgentOf(playedAgents(read?.agents ?? [], byDefault), byDefault);
   const called = useCalledSkills(repoId, { start, agent });
   return {
     skills: useSkills(repoId, start),
@@ -262,7 +264,7 @@ export function useAutomationForm(
     repos,
     repo,
     branch,
-    steps: read?.steps ?? NO_STEPS,
+    read,
     values,
     keptSecrets: secrets.kept,
     skills,

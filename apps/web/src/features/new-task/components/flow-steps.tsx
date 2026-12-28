@@ -2,13 +2,15 @@ import type { FlowDetail, FlowStep } from "@repo/sdk";
 import { ChevronRight, X } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 
-import { useAgentModels, useAgentNames } from "~/api/agent.queries";
+import { FlowModelNote } from "~/components/app-shell/flow-model-note";
 import { StepAgent } from "~/components/app-shell/step-agent";
 import { FlowGraphFrame } from "~/components/flow-graph-frame";
 import { LongText } from "~/components/long-text";
 import { PlacedBox } from "~/components/placed-box";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import { useStartLike } from "~/features/new-task/hooks/use-start-like";
+import { useStepSettings } from "~/hooks/use-step-settings";
 import { cn } from "~/lib/cn";
 import { flowGraph } from "~/lib/flow-graph";
 import {
@@ -21,7 +23,6 @@ import {
   withShownReferences,
 } from "~/lib/flow-step";
 import type { FlowView } from "~/lib/flow-view-storage";
-import { stepSettingsOf } from "~/lib/step-settings";
 
 const DOES = {
   skill: "Prompt",
@@ -36,7 +37,7 @@ const DOES = {
 } as const satisfies Record<FlowStep["kind"], string>;
 
 type FlowStepsProps = {
-  flow: Pick<FlowDetail, "steps" | "defaults">;
+  flow: Pick<FlowDetail, "id" | "steps" | "defaults">;
   view: FlowView;
   besideList?: boolean;
 };
@@ -75,8 +76,7 @@ function givenOf({ with: values, arguments: list }: FlowStep): string | null {
 }
 
 function StepDetail({ step, defaults, id }: StepProps & { id: string }) {
-  const models = useAgentModels(step.agent ?? undefined);
-  const agentNameOf = useAgentNames();
+  const settings = useStepSettings(step, defaults);
   const session = runsInSession(step);
   const does = doesOf(step);
   const routes = routesOf(step);
@@ -106,16 +106,7 @@ function StepDetail({ step, defaults, id }: StepProps & { id: string }) {
           <span className="font-mono">{step.tools.join(", ")}</span>
         </Detail>
       )}
-      {session && (
-        <Detail label="Model">
-          {stepSettingsOf({
-            step,
-            defaults,
-            models: models.data?.models,
-            agentNameOf,
-          })}
-        </Detail>
-      )}
+      {session && <Detail label="Model">{settings}</Detail>}
       <Detail label="Then">
         {routes === null
           ? TRANSITIONS[step.transition]
@@ -310,9 +301,23 @@ function StepsGraph({
 }
 
 export function FlowSteps({ flow, view, besideList = false }: FlowStepsProps) {
-  return view === "graph" ? (
-    <StepsGraph flow={flow} besideList={besideList} />
-  ) : (
-    <StepsList flow={flow} />
+  const like = useStartLike(flow.id);
+  return (
+    <>
+      <FlowModelNote
+        flow={flow}
+        played={
+          like !== null && like.stepsAgent !== null
+            ? { agent: like.stepsAgent, model: like.choice.model }
+            : null
+        }
+        className="px-4 pt-3"
+      />
+      {view === "graph" ? (
+        <StepsGraph flow={flow} besideList={besideList} />
+      ) : (
+        <StepsList flow={flow} />
+      )}
+    </>
   );
 }

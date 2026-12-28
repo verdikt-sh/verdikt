@@ -28,7 +28,7 @@ import {
   overviewOf,
   WORK_ACCOUNT,
 } from "~/__tests__/agent-accounts";
-import { AGENTS } from "~/__tests__/agents";
+import { CLAUDE, AGENTS } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import {
   CONNECTED_TO_NORTHWIND,
@@ -44,7 +44,6 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import { agentAccountsQuery } from "~/lib/agent-accounts-query";
 import { agentModelsQuery, agentsQuery } from "~/lib/agent-queries";
-import { TASK_AGENT } from "~/lib/agents";
 import {
   flowQuery,
   preferencesQuery,
@@ -165,7 +164,7 @@ async function openAt(
     outranked: [],
     folders: { project: [], personal: [] },
   });
-  seed(agentModelsQuery(TASK_AGENT).queryKey, {
+  seed(agentModelsQuery(CLAUDE.id).queryKey, {
     complete: false,
     hooksOff: false,
     models: [

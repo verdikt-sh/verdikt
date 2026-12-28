@@ -165,13 +165,21 @@ function useTerminalOfThisWake(sessionId: string): {
 function useSessionShown(
   taskId: string,
   sessionId: string,
-): { session: Session | undefined; reportedTaskId: string | null } {
+): {
+  session: Session | undefined;
+  agent: string | null;
+  reportedTaskId: string | null;
+} {
   const { data: list } = useTaskList();
   const session = (list === undefined ? [] : everyTask(list))
     .find((task) => task.id === taskId)
     ?.sessions.find((one) => one.id === sessionId);
   const listed = list?.tasks.some(({ id }) => id === taskId) ?? false;
-  return { session, reportedTaskId: listed ? taskId : null };
+  return {
+    session,
+    agent: session?.agent ?? null,
+    reportedTaskId: listed ? taskId : null,
+  };
 }
 
 export function SessionTerminalContainer({
@@ -181,7 +189,7 @@ export function SessionTerminalContainer({
   taskId: string;
   sessionId: string;
 }) {
-  const { session, reportedTaskId } = useSessionShown(taskId, sessionId);
+  const { session, agent, reportedTaskId } = useSessionShown(taskId, sessionId);
   const state: SessionState | undefined = session?.state;
   const paths = useOpenPath(taskId);
   const { shownId, waking, formerEnding } = useTerminalOfThisWake(sessionId);
@@ -192,7 +200,7 @@ export function SessionTerminalContainer({
   const turning = useSessionTurning(sessionId);
   const creating = useSessionCreating(sessionId);
   useWakingUntilDrawn(sessionId, { waking, shownId, formerEnding });
-  const agentLaunchBlock = useAgentLaunchBlock(session?.agent);
+  const agentLaunchBlock = useAgentLaunchBlock(agent);
   const seenOff = useRef(false);
 
   useEffect(() => {
@@ -239,7 +247,7 @@ export function SessionTerminalContainer({
     return (
       <ShownSession
         sessionId={sessionId}
-        agent={session?.agent}
+        agent={agent}
         terminalId={shownId}
         paths={paths}
         waking={waking}
@@ -279,7 +287,7 @@ function ShownSession({
   waking,
 }: {
   sessionId: string;
-  agent: string | undefined;
+  agent: string | null;
   terminalId: string;
   paths: OpenPath;
   waking: boolean;

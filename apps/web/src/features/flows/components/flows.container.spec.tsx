@@ -25,6 +25,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { preferencesShowing } from "~/__tests__/server-state";
 import { toolGroups, toolRepoId, toolSummary } from "~/__tests__/tools";
 import {
   HeaderSlot,
@@ -66,6 +67,7 @@ vi.mock("~/lib/host", async () => {
     },
     tool: { groups: () => Promise.resolve(TOOLS) },
     agentProvider: { models: () => Promise.resolve(MODELS) },
+    preference: { get: () => Promise.resolve(preferencesShowing(null)) },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
   });
 });
@@ -602,7 +604,7 @@ it("shows a flow read-only: breadcrumb, name, description, place, defaults and s
   ).toHaveTextContent("Flowsship");
   expect(screen.getByText("Research then build.")).toBeVisible();
   expect(screen.getByText("platform · .verdikt/flows/ship.yaml")).toBeVisible();
-  expect(screen.getByText("High · Default permissions")).toBeVisible();
+  expect(await screen.findByText(/High · Default permissions$/u)).toBeVisible();
   expect(screen.queryByText(/^Trusts its tools/u)).not.toBeInTheDocument();
   const steps = screen.getByRole("list", { name: "Steps" });
   expect(steps).toHaveTextContent(

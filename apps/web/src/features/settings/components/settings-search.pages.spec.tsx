@@ -9,6 +9,7 @@ import { render } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { CLAUDE, CODEX } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import {
   CONNECTED_TO_NORTHWIND,
@@ -25,6 +26,8 @@ import { ScriptsContainer } from "~/features/settings/scripts.container";
 import { ShortcutsContainer } from "~/features/settings/shortcuts.container";
 import type { SettingsSection } from "~/lib/settings-section";
 
+const ABSENT = { ...CODEX, id: "absent", label: "Absent" };
+
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   const { overviewOf } = await import("~/__tests__/agent-accounts");
@@ -33,9 +36,32 @@ vi.mock("~/lib/host", async () => {
       overview: () => Promise.resolve({ overview: overviewOf(), next: 1 }),
     },
     agentProvider: {
-      find: () =>
+      list: () => Promise.resolve({ agents: [CLAUDE, CODEX, ABSENT] }),
+      find: ({ agent }) =>
         Promise.resolve({
-          installation: { path: "/usr/local/bin/agent", version: "1.0.0" },
+          installation:
+            agent === ABSENT.id
+              ? null
+              : { path: "/usr/local/bin/agent", version: "1.0.0" },
+        }),
+      models: () =>
+        Promise.resolve({
+          complete: true,
+          hooksOff: false,
+          models: [
+            {
+              value: "default",
+              displayName: "Default",
+              description: null,
+              effortLevels: ["low", "high"],
+              supportsFastMode: false,
+              isDefault: true,
+              disabled: false,
+              version: null,
+              older: false,
+              resolvedModel: null,
+            },
+          ],
         }),
     },
     preference: { get: () => Promise.resolve(preferencesShowing(null)) },

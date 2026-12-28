@@ -25,6 +25,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CLAUDE } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { resetStores } from "~/__tests__/resettable-stores";
 import { TitleDetails } from "~/components/app-shell/title-details";
@@ -32,7 +33,6 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { LabelDialogContainer } from "~/features/labels/label-dialog.container";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import { agentModelsQuery } from "~/lib/agent-queries";
-import { TASK_AGENT } from "~/lib/agents";
 import {
   flowListQuery,
   flowQuery,
@@ -118,6 +118,7 @@ const PREFERENCES: Preferences = {
   permissionMode: "own",
   fastMode: false,
   agent: null,
+  defaultAgent: null,
   agentChoices: {},
   notifyReplyFinished: true,
   notifyNeedsYou: true,
@@ -227,7 +228,7 @@ async function openNewTaskAt(
     outranked: [],
     folders: { project: [], personal: [] },
   });
-  queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, {
+  queryClient.setQueryData(agentModelsQuery(CLAUDE.id).queryKey, {
     models: [OPUS],
     complete: true,
     hooksOff: false,

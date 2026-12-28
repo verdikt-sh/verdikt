@@ -116,6 +116,7 @@ const PREFERENCES: Preferences = {
   permissionMode: "own",
   fastMode: false,
   agent: null,
+  defaultAgent: null,
   agentChoices: {},
   notifyReplyFinished: true,
   notifyNeedsYou: true,

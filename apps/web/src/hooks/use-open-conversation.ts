@@ -6,6 +6,7 @@ import { useAgentModels } from "~/api/agent.queries";
 import { usePreferences } from "~/api/preference.queries";
 import { useInFlight } from "~/hooks/use-in-flight";
 import { useWritingAgent, type WritingAgent } from "~/hooks/use-writing-agent";
+import { UNREAD_AGENT } from "~/lib/agents";
 import { startChoiceOf } from "~/lib/choices";
 import { notifyFailure } from "~/lib/notify";
 
@@ -22,7 +23,7 @@ export function useOpenConversation(): ConversationOpening {
   const preferences = usePreferences();
   const writing = useWritingAgent();
   const { agent } = writing;
-  const models = useAgentModels(agent?.id);
+  const models = useAgentModels(agent?.id ?? UNREAD_AGENT.id);
   const lock = useInFlight();
   const kept =
     preferences.data === undefined || agent === null

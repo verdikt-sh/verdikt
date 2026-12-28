@@ -32,6 +32,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CLAUDE } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import {
   HeaderSlot,
@@ -42,7 +43,6 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewSessionContainer } from "~/features/new-task/new-session.container";
 import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
 import { agentModelsQuery } from "~/lib/agent-queries";
-import { TASK_AGENT } from "~/lib/agents";
 import {
   flowListQuery,
   preferencesQuery,
@@ -147,6 +147,7 @@ const PREFERENCES: Preferences = {
   permissionMode: "own",
   fastMode: false,
   agent: null,
+  defaultAgent: null,
   agentChoices: {},
   notifyReplyFinished: true,
   notifyNeedsYou: true,
@@ -332,10 +333,13 @@ async function openNewSession({
   });
   queryClient.setQueryData(preferencesQuery().queryKey, preferences);
   if (models !== null) {
-    queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, models);
+    queryClient.setQueryData(agentModelsQuery(CLAUDE.id).queryKey, models);
   }
   const start = { startRef: null, taskId: at === TASK_ID ? at : null };
-  queryClient.setQueryData(skillListQuery(WIDGET.id, start).queryKey, SKILLS);
+  queryClient.setQueryData(
+    skillListQuery(WIDGET.id, { ...start, agent: CLAUDE.id }).queryKey,
+    SKILLS,
+  );
   if (flows !== null) {
     queryClient.setQueryData(flowListQuery(WIDGET.id, start).queryKey, {
       flows,

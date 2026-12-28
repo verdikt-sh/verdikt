@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent } from "react";
 
 import { BannerPortal } from "~/components/app-shell/banner-slot";
-import { useWindowFocus } from "~/features/server/hooks/use-window-focus";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useServerCheck } from "~/hooks/use-server-check";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
+import { useWindowFocus } from "~/hooks/use-window-focus";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 
 const CompatibilityBanner = loadedComponent(

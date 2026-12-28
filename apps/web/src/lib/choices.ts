@@ -34,6 +34,14 @@ export type OfferedModels = {
 
 const DEFAULT_CHOICE = "Default";
 
+const COMMON_EFFORTS: readonly Effort[] = [
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+];
+
 export const NOT_OFFERED = messageOf("AGENT.MODEL_NOT_LISTED");
 
 export function fastModeOf(agent: Agent | null): {
@@ -101,18 +109,31 @@ export function modelOf(
   return models === undefined ? null : modelRowOf(value, models);
 }
 
-function effortLevelsOf(model: AgentModel | null): Effort[] {
-  return EFFORTS.filter(
-    (level) => model === null || model.effortLevels.includes(level),
+export function effortLevelsAmong(models: readonly AgentModel[]): Effort[] {
+  return EFFORTS.filter((level) =>
+    models.some(
+      ({ disabled, effortLevels }) => !disabled && effortLevels.includes(level),
+    ),
   );
+}
+
+function effortLevelsOf(
+  model: AgentModel | null,
+  models: readonly AgentModel[],
+): readonly Effort[] {
+  if (model !== null) {
+    return effortLevelsAmong([{ ...model, disabled: false }]);
+  }
+  const levels = effortLevelsAmong(models);
+  return levels.length === 0 ? COMMON_EFFORTS : levels;
 }
 
 export function effortChoicesOf(
   model: AgentModel | null,
-  kept: Effort | null,
+  { kept, models }: { kept: Effort | null; models: readonly AgentModel[] },
 ): Choice<Effort>[] {
   const byDefault = kept === null ? null : effortUsedOf(kept, model);
-  return effortLevelsOf(model).map((level) => ({
+  return effortLevelsOf(model, models).map((level) => ({
     value: level,
     label: EFFORT_LABELS[level],
     description: level === byDefault ? DEFAULT_CHOICE : null,

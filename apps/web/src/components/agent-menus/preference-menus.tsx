@@ -70,7 +70,10 @@ export function PreferenceMenus({
   const fastMode = fastModeOf(agent);
   const model =
     preferences === null ? null : modelOf(preferences.model, models);
-  const efforts = effortChoicesOf(model, preferences?.effort ?? null);
+  const efforts = effortChoicesOf(model, {
+    kept: preferences?.effort ?? null,
+    models: models ?? [],
+  });
   return (
     <>
       <Preference label="Model" layout={layout}>

@@ -8,12 +8,10 @@ import type {
 } from "@repo/sdk";
 import { type ReactNode, useState } from "react";
 
-import { useAgentModels } from "~/api/agent.queries";
 import { usePrepareFlow, useTrustFlowScripts } from "~/api/flow.mutations";
-import { usePreferences } from "~/api/preference.queries";
 import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
 import { useLeft } from "~/features/automations/hooks/use-left";
-import { startChoiceOf } from "~/lib/choices";
+import { useDefaultChoice } from "~/hooks/use-default-choice";
 import { launchPromptOf } from "~/lib/launch-ask";
 import { notifyFailure } from "~/lib/notify";
 import { startRefOf } from "~/lib/start-ask";
@@ -44,8 +42,7 @@ export function useScriptQuestion(): {
 } {
   const prepare = usePrepareFlow();
   const trust = useTrustFlowScripts();
-  const preferences = usePreferences().data;
-  const models = useAgentModels().data;
+  const byDefault = useDefaultChoice();
   const [asked, setAsked] = useState<Asked | null>(null);
   const left = useLeft();
 
@@ -53,7 +50,7 @@ export function useScriptQuestion(): {
     { flow, repo, launchText, inputs, agent }: AskedAbout,
     proceed: () => void,
   ): void => {
-    const choice = agent ?? startChoiceOf(preferences, models);
+    const choice = agent ?? byDefault.choice;
     if (choice === null) {
       proceed();
       return;

@@ -55,24 +55,21 @@ async function renderLine(
   await screen.findByText(agent.label);
 }
 
-it("gives the version and the path of Claude Code, and checks again in place", async () => {
-  const onCheckAgain = vi.fn();
-  await renderLine(
-    {
-      status: "found",
-      installation: {
-        path: "/opt/homebrew/bin/claude",
-        version: "2.4.1",
-      },
+it("gives the version and the path of Claude Code", async () => {
+  await renderLine({
+    status: "found",
+    installation: {
+      path: "/opt/homebrew/bin/claude",
+      version: "2.4.1",
     },
-    { onCheckAgain },
-  );
+  });
 
   expect(
     screen.getByText("2.4.1 · /opt/homebrew/bin/claude"),
   ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Check again" }));
-  expect(onCheckAgain).toHaveBeenCalledOnce();
+  expect(
+    screen.queryByRole("button", { name: "Check again" }),
+  ).not.toBeInTheDocument();
 });
 
 it("shows the path alone when Claude Code gave no version", async () => {
@@ -87,21 +84,10 @@ it("shows the path alone when Claude Code gave no version", async () => {
   expect(screen.getByText("/opt/homebrew/bin/claude")).toBeInTheDocument();
 });
 
-it("says it is looking, with Check again unavailable", async () => {
+it("says it is looking", async () => {
   await renderLine({ status: "checking" });
 
   expect(screen.getByText("Looking for Claude Code…")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Check again" })).toBeDisabled();
-});
-
-it("says the agent is not on this device with what installs it, and checks again in place", async () => {
-  const onCheckAgain = vi.fn();
-  await renderLine({ status: "missing" }, { onCheckAgain });
-
-  expect(screen.getByText("Not found on this device")).toBeInTheDocument();
-  expect(screen.getByText(CLAUDE.installCommand)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Check again" }));
-  expect(onCheckAgain).toHaveBeenCalledOnce();
 });
 
 it("says the search failed, and lets it be asked again in place", async () => {

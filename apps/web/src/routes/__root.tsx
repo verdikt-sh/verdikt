@@ -33,6 +33,7 @@ import { StorageBannerContainer } from "~/features/storage-alert/storage-banner.
 import { StorageStatusContainer } from "~/features/storage-alert/storage-status.container";
 import { SyncStatusContainer } from "~/features/sync/sync-status.container";
 import { TerminalAttachContainer } from "~/features/terminal/terminal-attach.container";
+import { useAgentDetection } from "~/hooks/use-agent-detection";
 import { useAppLink } from "~/hooks/use-app-link";
 import { useResumeSignIns } from "~/hooks/use-sign-in-account";
 import { useOwnTaskId } from "~/hooks/use-task-on-screen";
@@ -76,6 +77,7 @@ function OpenAppFeeds() {
 function RootLayout() {
   useAppLink();
   useUpdateCheckMenu();
+  useAgentDetection();
   const open = useMatches({
     select: (matches) =>
       matches.some((match) => OPEN_APP_ROUTES.has(match.routeId)),

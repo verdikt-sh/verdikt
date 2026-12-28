@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef } from "react";
 
+import { useDefaultAgent } from "~/api/agent.queries";
 import { useTaskList } from "~/api/task.queries";
 import { useNewTaskInstead } from "~/features/new-task/hooks/use-new-task-instead";
 import { useSessionArrival } from "~/features/new-task/hooks/use-session-arrival";
@@ -8,7 +9,6 @@ import {
   type NewTaskRequest,
   useNewTaskRequestActions,
 } from "~/hooks/use-new-task-request";
-import { TASK_AGENT } from "~/lib/agents";
 
 export function StartInNewTask({
   request: { taskId, flowId, token, start },
@@ -19,6 +19,7 @@ export function StartInNewTask({
   const { close } = useNewTaskRequestActions();
   const { arrive, dialog } = useSessionArrival();
   const tasks = useTaskList().data?.tasks ?? [];
+  const byDefault = useDefaultAgent();
   const begun = useRef(false);
   const startNewTask = useNewTaskInstead((arrival) => {
     arrive({
@@ -43,7 +44,7 @@ export function StartInNewTask({
       inputs,
       from,
       choice: choices,
-      agent: TASK_AGENT,
+      agent: byDefault,
       agents: start.agents,
       stepsAgent: start.stepsAgent,
       restore: close,

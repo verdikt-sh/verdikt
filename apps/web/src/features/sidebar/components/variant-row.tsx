@@ -10,7 +10,6 @@ import {
 import { LaneEnd } from "~/features/sidebar/components/lane-end";
 import { RowMark, useRowName } from "~/features/sidebar/components/row-agent";
 import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
-import { TASK_AGENT } from "~/lib/agents";
 import { cn } from "~/lib/cn";
 
 type VariantsRowProps = {
@@ -97,7 +96,7 @@ function VariantLabel({ row }: { row: VariantRowProps["row"] }) {
 }
 
 export function VariantRow({ row, selected }: VariantRowProps) {
-  const mark = useAgentMark(row.agent ?? TASK_AGENT);
+  const mark = useAgentMark(row.agent ?? row.runAgent);
   const played = row.agent !== null || row.open?.kind === "session";
   const name = useRowName(row);
   const attention = useRowAttention(row.attention);

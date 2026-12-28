@@ -18,6 +18,7 @@ vi.mock("~/lib/host", async () => {
 });
 
 const REPO_ID = "0190a4c0-0000-7000-8000-0000000000aa";
+const CLAUDE_ASK = { ...AT_DEFAULT, agent: "claude" };
 const TDD: SkillList = {
   skills: [{ name: "tdd", description: "Red.", level: "project" }],
   outranked: [],
@@ -60,7 +61,7 @@ it("asks nothing and lists no skill without a repo", async () => {
 
 it("lists the skills already loaded for the repo without asking again", async () => {
   const queryClient = newClient();
-  queryClient.setQueryData(skillListQuery(REPO_ID).queryKey, TDD);
+  queryClient.setQueryData(skillListQuery(REPO_ID, CLAUDE_ASK).queryKey, TDD);
 
   const { result } = render(queryClient);
 
@@ -71,7 +72,7 @@ it("lists the skills already loaded for the repo without asking again", async ()
 
 it("reads the skills again when asked, and keeps the old ones until they answer", async () => {
   const queryClient = newClient();
-  queryClient.setQueryData(skillListQuery(REPO_ID).queryKey, TDD);
+  queryClient.setQueryData(skillListQuery(REPO_ID, CLAUDE_ASK).queryKey, TDD);
   const { result } = render(queryClient);
   host.list.mockResolvedValue({
     skills: [
@@ -104,7 +105,9 @@ it("reads the skills again when asked, and keeps the old ones until they answer"
 it("lists no skill when the read fails, and does not read again on mount", async () => {
   const queryClient = newClient();
   host.list.mockRejectedValue(new Error("lost"));
-  await queryClient.query(skillListQuery(REPO_ID)).catch(() => null);
+  await queryClient
+    .query(skillListQuery(REPO_ID, CLAUDE_ASK))
+    .catch(() => null);
   host.list.mockClear();
 
   const { result } = render(queryClient);
@@ -120,7 +123,7 @@ it("lists no skill when the read fails, and does not read again on mount", async
 
 it("never shows the skills of one agent for another", () => {
   const queryClient = newClient();
-  queryClient.setQueryData(skillListQuery(REPO_ID).queryKey, TDD);
+  queryClient.setQueryData(skillListQuery(REPO_ID, CLAUDE_ASK).queryKey, TDD);
   host.list.mockReturnValue(new Promise(() => undefined));
 
   const { result } = render(queryClient, { agent: "codex" });

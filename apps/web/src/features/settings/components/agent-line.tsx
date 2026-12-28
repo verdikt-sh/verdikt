@@ -74,19 +74,13 @@ function detailOf(looked: LookedUpAgent): ReactNode {
       );
     }
     case "missing": {
-      return (
-        <>
-          {MESSAGES["AGENTS.NOT_ON_THIS_DEVICE"].text}
-          <Command>{agent.installCommand}</Command>
-        </>
-      );
+      return MESSAGES["AGENTS.NOT_ON_THIS_DEVICE"].text;
     }
   }
 }
 
 export function AgentLine(looked: LookedUpAgent) {
   const { agent, lookup, checkAgain } = looked;
-  const signIn = useAgentSignIn(looked);
   return (
     <SettingLine
       setting={{
@@ -96,19 +90,11 @@ export function AgentLine(looked: LookedUpAgent) {
       icon={<AgentIcon path={agent.icon} className="size-4" />}
       detail={detailOf(looked)}
     >
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={lookup.status === "checking"}
-        onClick={() => {
-          checkAgain();
-          if (signIn.data !== undefined) {
-            void signIn.refetch();
-          }
-        }}
-      >
-        {MESSAGES["AGENTS.NOT_LOOKED"].action}
-      </Button>
+      {lookup.status === "failed" ? (
+        <Button size="sm" variant="outline" onClick={checkAgain}>
+          {MESSAGES["AGENTS.NOT_LOOKED"].action}
+        </Button>
+      ) : undefined}
     </SettingLine>
   );
 }

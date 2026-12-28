@@ -11,7 +11,7 @@ import type {
 import { taskTitleOf } from "@repo/sdk/task-title";
 import type { QueryClient } from "@tanstack/react-query";
 
-import { TASK_AGENT } from "~/lib/agents";
+import { UNREAD_AGENT } from "~/lib/agents";
 import { orpc } from "~/lib/host";
 import { taskListQuery } from "~/lib/host-queries";
 
@@ -32,7 +32,7 @@ export type PickUp = PickUpInput & {
 export function creatingSession({
   id,
   prompt,
-  agent = TASK_AGENT,
+  agent = UNREAD_AGENT.id,
 }: Pick<CreateSessionInput, "id" | "prompt" | "agent">): Session {
   return {
     id,

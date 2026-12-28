@@ -22,14 +22,13 @@ import {
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
-import { AGENTS } from "~/__tests__/agents";
+import { CLAUDE, AGENTS } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { flowTrust, startTool, startTools } from "~/__tests__/tools";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import { agentModelsQuery, agentsQuery } from "~/lib/agent-queries";
-import { TASK_AGENT } from "~/lib/agents";
 import {
   flowListQuery,
   preferencesQuery,
@@ -38,6 +37,7 @@ import {
   taskListQuery,
 } from "~/lib/host-queries";
 import { validateNewTaskSearch } from "~/lib/new-task-search";
+import { AT_DEFAULT } from "~/lib/start-ask";
 
 const host = vi.hoisted(() => ({
   listTasks: vi.fn<() => Promise<unknown>>(),
@@ -117,6 +117,7 @@ const PREFERENCES: Preferences = {
   permissionMode: "own",
   fastMode: false,
   agent: null,
+  defaultAgent: null,
   agentChoices: {},
   notifyReplyFinished: true,
   notifyNeedsYou: true,
@@ -252,11 +253,14 @@ async function openNewTask({
     queryClient.setQueryData(preferencesQuery().queryKey, preferences);
   }
   if (skills !== null) {
-    queryClient.setQueryData(skillListQuery(PLATFORM.id).queryKey, skills);
+    queryClient.setQueryData(
+      skillListQuery(PLATFORM.id, { ...AT_DEFAULT, agent: CLAUDE.id }).queryKey,
+      skills,
+    );
   }
   queryClient.setQueryData(agentsQuery().queryKey, { agents: AGENTS });
   if (models !== null) {
-    queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, models);
+    queryClient.setQueryData(agentModelsQuery(CLAUDE.id).queryKey, models);
   }
   if (flows !== null) {
     queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, flows);
@@ -2057,7 +2061,8 @@ it("runs a flow with the agent of the flows whatever the chosen agent, and says 
   ).not.toBeInTheDocument();
 });
 
-it("starts no other agent by itself when the chosen one is gone", async () => {
+it("proposes the default agent when the one picked last is gone", async () => {
+  host.create.mockReturnValue(new Promise(() => undefined));
   host.findClaudeCode.mockImplementation((input) =>
     Promise.resolve({
       installation:
@@ -2071,18 +2076,21 @@ it("starts no other agent by itself when the chosen one is gone", async () => {
   });
   fireEvent.change(prompt, { target: { value: "Fix the login" } });
 
-  expect(
-    await screen.findByText(
-      "Needs Codex, which is not installed on this device. Choose another agent.",
-    ),
-  ).toBeVisible();
-  expect(launchButton()).toBeDisabled();
-  openMenu("Agent: Codex");
-  fireEvent.click(
-    await screen.findByRole("menuitemradio", { name: "Claude Code" }),
-  );
   await vi.waitFor(() => {
     expect(launchButton()).toBeEnabled();
+  });
+  expect(screen.queryByText(/^Needs Codex/u)).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /^Agent:/u }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(launchButton());
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        session: expect.objectContaining({ agent: CLAUDE.id }),
+      }),
+    );
   });
 });
 

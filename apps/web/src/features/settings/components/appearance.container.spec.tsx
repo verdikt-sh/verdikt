@@ -34,6 +34,7 @@ vi.mock("~/lib/host", async () => {
           permissionMode: "own",
           fastMode: false,
           agent: null,
+          defaultAgent: null,
           agentChoices: {},
           notifyReplyFinished: true,
           notifyNeedsYou: true,

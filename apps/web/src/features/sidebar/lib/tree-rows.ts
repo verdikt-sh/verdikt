@@ -138,6 +138,7 @@ export type TreeRow =
       key: VariantRowKey | SessionRowKey | StepRowKey;
       mark: string;
       agent: string | null;
+      runAgent: string;
       colour: VariantColour | null;
       open: StepTarget | null;
       worktree: string | null;

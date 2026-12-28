@@ -190,7 +190,7 @@ describe("modelOf", () => {
 
 describe("effortChoicesOf", () => {
   it("offers only the levels of the chosen model, in order, with no description but Default on the default effort", () => {
-    expect(effortChoicesOf(SONNET, "high")).toEqual([
+    expect(effortChoicesOf(SONNET, { kept: "high", models: [] })).toEqual([
       { value: "medium", label: "Medium", description: null },
       { value: "high", label: "High", description: "Default" },
     ]);
@@ -198,21 +198,27 @@ describe("effortChoicesOf", () => {
 
   it("marks as Default the level a model uses for a default effort it lacks", () => {
     expect(
-      effortChoicesOf(SONNET, "max").map((choice) => choice.description),
+      effortChoicesOf(SONNET, { kept: "max", models: [] }).map(
+        (choice) => choice.description,
+      ),
     ).toEqual([null, "Default"]);
   });
 
   it("offers the five levels while the model is unknown, and no Default while the preferences have not arrived", () => {
     expect(
-      effortChoicesOf(null, "low").map((choice) => choice.description),
+      effortChoicesOf(null, { kept: "low", models: [] }).map(
+        (choice) => choice.description,
+      ),
     ).toEqual(["Default", null, null, null, null]);
     expect(
-      effortChoicesOf(null, null).map((choice) => choice.description),
+      effortChoicesOf(null, { kept: null, models: [] }).map(
+        (choice) => choice.description,
+      ),
     ).toEqual([null, null, null, null, null]);
   });
 
   it("offers nothing for a model with no levels", () => {
-    expect(effortChoicesOf(HAIKU, "high")).toEqual([]);
+    expect(effortChoicesOf(HAIKU, { kept: "high", models: [] })).toEqual([]);
   });
 });
 
@@ -366,9 +372,11 @@ describe("startChoiceOf", () => {
 });
 
 it("offers every effort and permission mode the host keeps, once each, in order", () => {
-  expect(effortChoicesOf(null, null).map((choice) => choice.value)).toEqual(
-    effortSchema.options,
-  );
+  expect(
+    effortChoicesOf(null, { kept: null, models: [] }).map(
+      (choice) => choice.value,
+    ),
+  ).toEqual(effortSchema.options);
   expect(permissionChoicesOf(CLAUDE).map((choice) => choice.value)).toEqual(
     permissionModeSchema.options,
   );
@@ -376,10 +384,9 @@ it("offers every effort and permission mode the host keeps, once each, in order"
 
 it("names the five efforts, with nothing under their names", () => {
   expect(
-    effortChoicesOf(null, null).map(({ label, description }) => [
-      label,
-      description,
-    ]),
+    effortChoicesOf(null, { kept: null, models: [] }).map(
+      ({ label, description }) => [label, description],
+    ),
   ).toEqual([
     ["Low", null],
     ["Medium", null],

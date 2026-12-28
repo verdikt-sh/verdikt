@@ -1,15 +1,14 @@
 import type { Agent, AutomationAgent } from "@repo/sdk";
 import { keptChoiceOf, type StartPreferences } from "@repo/sdk/start-choice";
 
-import { useAgentLookups, useAgentModels } from "~/api/agent.queries";
+import {
+  useAgentLookups,
+  useAgentModels,
+  useDefaultAgent,
+} from "~/api/agent.queries";
 import { usePreferences } from "~/api/preference.queries";
 import type { ChosenInMenus } from "~/components/agent-menus/agent-menus";
-import {
-  agentCan,
-  type ChoosingAgent,
-  TASK_AGENT,
-  UNREAD_TASK_AGENT,
-} from "~/lib/agents";
+import { agentCan, type ChoosingAgent, UNREAD_AGENT } from "~/lib/agents";
 import { messageOf } from "~/lib/messages";
 
 export type AutomationAgentChoice = {
@@ -38,8 +37,9 @@ export function useAutomationAgent({
   onChange,
 }: Kept): AutomationAgentChoice | null {
   const lookups = useAgentLookups();
+  const byDefault = useDefaultAgent();
   const preferences = usePreferences();
-  const id = kept?.id ?? TASK_AGENT;
+  const id = kept?.id ?? byDefault;
   const models = useAgentModels(id);
   const known = lookups.find(({ agent }) => agent.id === id) ?? null;
   const found = lookups
@@ -55,7 +55,7 @@ export function useAutomationAgent({
     preferences.data === undefined
       ? null
       : keptChoiceOf(preferences.data, agent);
-  const choice = kept ?? preferred(known?.agent ?? UNREAD_TASK_AGENT);
+  const choice = kept ?? preferred(known?.agent ?? UNREAD_AGENT);
   const keep = (changed: Partial<StartPreferences>): void => {
     if (choice !== null) {
       onChange(agentWith(id, { ...choice, ...changed }));

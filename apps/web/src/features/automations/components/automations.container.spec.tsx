@@ -123,7 +123,7 @@ vi.mock("~/lib/host", async () => {
       list: ({ agent }) =>
         Promise.resolve({
           skills: host
-            .skills(agent)
+            .skills(agent ?? "claude")
             .map((name) => ({ name, description: null, level: "project" })),
           outranked: [],
           folders: { project: [], personal: [] },
@@ -172,6 +172,7 @@ const PREFERENCES: Preferences = {
   permissionMode: "own",
   fastMode: false,
   agent: null,
+  defaultAgent: null,
   agentChoices: {},
   notifyReplyFinished: true,
   notifyNeedsYou: true,

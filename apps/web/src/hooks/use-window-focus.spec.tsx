@@ -1,7 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-import { useWindowFocus } from "~/features/server/hooks/use-window-focus";
+import { useWindowFocus } from "~/hooks/use-window-focus";
 
 it("calls back each time the window comes to the front", () => {
   const onFocus = vi.fn();

@@ -24,13 +24,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { CLAUDE } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
 import { agentModelsQuery } from "~/lib/agent-queries";
-import { TASK_AGENT } from "~/lib/agents";
 import {
   flowListQuery,
   flowQuery,
@@ -89,6 +89,7 @@ const PREFERENCES: Preferences = {
   permissionMode: "own",
   fastMode: false,
   agent: null,
+  defaultAgent: null,
   agentChoices: {},
   notifyReplyFinished: true,
   notifyNeedsYou: true,
@@ -276,7 +277,7 @@ function openNewTask({
     outranked: [],
     folders: { project: [], personal: [] },
   });
-  queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, MODELS);
+  queryClient.setQueryData(agentModelsQuery(CLAUDE.id).queryKey, MODELS);
   queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, {
     flows: [
       { ...SHIP_SUMMARY, launchAsk: detail.launchAsk, inputs: detail.inputs },

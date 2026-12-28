@@ -167,6 +167,7 @@ export function variantRows(
           marks?.[index] ??
           variantMarkOf(variant, subFlowAt(run.steps, variant.seq)),
         agent: variantAgentOf(run, variant),
+        runAgent: run.agent,
         colour: variantDotOf(variant),
         open,
         worktree: variant.worktree,
