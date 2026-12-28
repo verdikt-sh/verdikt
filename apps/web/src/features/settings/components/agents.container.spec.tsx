@@ -139,6 +139,21 @@ it("says a refused effort was not saved, and puts the default one back", async (
   expect(screen.getByRole("radio", { name: "High" })).toBeChecked();
 });
 
+it("lists the installed programs under their own title, apart from new sessions", async () => {
+  openAgents();
+
+  const efforts = await screen.findByRole("region", { name: "New sessions" });
+  const programs = screen.getByRole("region", {
+    name: "Agents on this device",
+  });
+  expect(
+    within(programs).getAllByRole("button", { name: "Check again" }),
+  ).not.toHaveLength(0);
+  expect(
+    within(efforts).queryByRole("button", { name: "Check again" }),
+  ).not.toBeInTheDocument();
+});
+
 it("folds the text of every session under its line count, and shows it whole on demand", async () => {
   const user = userEvent.setup();
   openAgents();

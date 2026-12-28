@@ -7,7 +7,7 @@ import { SPACE_ACCOUNTS_ID } from "~/lib/settings-section";
 export const AGENT_SETTINGS = settingsOf("agents", {
   "default-effort": {
     title: "Default effort",
-    words: "thinking model low medium high max",
+    words: `${AGENT_SEARCH_WORDS} thinking model low medium high max`,
   },
   "installed-agents": {
     title: "Agents on this device",

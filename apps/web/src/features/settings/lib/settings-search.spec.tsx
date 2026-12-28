@@ -43,6 +43,19 @@ it("puts a title that matches before a setting that only means the same", () => 
   expect(found).toContain("Agents");
 });
 
+it.each(["claude", "codex", "grok"])(
+  "finds the settings of each agent by the name %s",
+  (agent) => {
+    expect(titles(agent)).toEqual(
+      expect.arrayContaining([
+        "Default effort",
+        "Who writes the issue",
+        "Agents on this device",
+      ]),
+    );
+  },
+);
+
 it("leaves out what only an organization can tell when there is none", () => {
   const alone = searchableSettings({
     platform: "darwin",

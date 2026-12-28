@@ -9,16 +9,22 @@ import { AGENT_SETTINGS } from "~/features/settings/lib/agent-settings";
 import { MESSAGES, messageOf } from "~/lib/messages";
 
 const LIMITS: readonly { capability: AgentCapability; text: string }[] = [
-  { capability: "skills", text: "its skills are not listed" },
-  { capability: "locks-folder", text: "no picked-up tasks" },
-  { capability: "accounts", text: "one account" },
+  { capability: "skills", text: "Its skills are not listed." },
+  {
+    capability: "locks-folder",
+    text: "It cannot open a task you picked up from someone else.",
+  },
+  {
+    capability: "accounts",
+    text: "It uses the one account it is signed in to.",
+  },
 ];
 
 function agentLimitsOf({ capabilities }: Agent): string | null {
   const limits = LIMITS.filter(
     ({ capability }) => !capabilities.includes(capability),
   ).map(({ text }) => text);
-  return limits.length === 0 ? null : `In Verdikt: ${limits.join(", ")}.`;
+  return limits.length === 0 ? null : limits.join(" ");
 }
 
 function Command({ children }: { children: string }) {

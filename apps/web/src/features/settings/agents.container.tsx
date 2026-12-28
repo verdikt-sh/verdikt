@@ -100,16 +100,19 @@ function Additions() {
 export function AgentsContainer() {
   const agents = useAgentLookups();
   const { found } = useInstalledAgents();
+  const withModels = found.filter((agent) => agentCan(agent, "models"));
   const withAccounts = useAgentsWithAccounts();
   return (
     <Page>
       <PageHeader title="Agents" />
-      <SettingGroup title="New sessions">
-        {found
-          .filter((agent) => agentCan(agent, "models"))
-          .map((agent) => (
+      {withModels.length > 0 && (
+        <SettingGroup title="New sessions">
+          {withModels.map((agent) => (
             <DefaultEffort key={agent.id} agent={agent} />
           ))}
+        </SettingGroup>
+      )}
+      <SettingGroup title={AGENT_SETTINGS["installed-agents"].title}>
         {agents.map((looked) => (
           <AgentLine key={looked.agent.id} {...looked} />
         ))}
