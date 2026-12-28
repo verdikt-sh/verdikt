@@ -125,6 +125,15 @@ describe("the commands of the agent accounts", () => {
     });
   });
 
+  it("takes the words of the terminal for the agent that has several accounts", async () => {
+    const { bed } = connected;
+    await added();
+
+    await expect(
+      bed.run(["account", "use", "terminal", "northwind"]),
+    ).resolves.toMatchObject({ exit: 0 });
+  });
+
   it("gives up a sign-in", async () => {
     const { bed } = connected;
     const id = await opened();
@@ -200,7 +209,7 @@ describe("the commands of the agent accounts", () => {
     const { bed } = connected;
     const id = await added();
     await expect(
-      bed.run(["account", "remove", "own", "--yes"]),
+      bed.run(["account", "remove", "terminal", "--yes"]),
     ).resolves.toMatchObject({ exit: 1 });
     await expect(
       bed.run(["account", "remove", WORK], { tty: true }),

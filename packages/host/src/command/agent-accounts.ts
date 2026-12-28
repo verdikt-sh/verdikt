@@ -43,6 +43,16 @@ export function accountTitle({ email }: Pick<AgentAccount, "email">): string {
   return email ?? TERMINAL_ACCOUNT;
 }
 
+function answeringTo(
+  accounts: readonly AgentAccount[],
+): ReadonlySet<AgentAccount> {
+  const chosenAmong = accounts.filter(
+    ({ provider }) =>
+      accounts.filter((other) => other.provider === provider).length > 1,
+  );
+  return new Set(chosenAmong.length > 0 ? chosenAmong : accounts.slice(0, 1));
+}
+
 export class AgentAccounts {
   public constructor(private readonly at: RunnerPlace) {}
 
@@ -55,6 +65,7 @@ export class AgentAccounts {
     const labels = new Map(
       agents.map(({ id, shortLabel }) => [id, shortLabel]),
     );
+    const answering = answeringTo(overview.accounts);
     return {
       overview,
       accounts: overview.accounts.map((account) => {
@@ -64,7 +75,9 @@ export class AgentAccounts {
         return {
           id: account.id,
           title: isShared ? `${title} (${agent})` : title,
-          also: [title, ...(account.own ? ["own", "terminal"] : [])],
+          also: answering.has(account)
+            ? [title, ...(account.own ? ["own", "terminal"] : [])]
+            : [],
           account,
           agent,
         };

@@ -82,7 +82,14 @@ export class NodeAccountFolderAdapter implements AccountFolderPort {
   }
 
   public async readText(path: string): Promise<string | null> {
-    return readFile(path, "utf8").catch(() => null);
+    try {
+      return await readFile(path, "utf8");
+    } catch (error) {
+      if (MISSING_CODES.has(codeOf(error))) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   public async realPath(path: string): Promise<string | null> {

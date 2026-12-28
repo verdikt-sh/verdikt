@@ -263,9 +263,13 @@ describe("NodeCodexAccountAdapter", () => {
     await mark("other-provider");
 
     await expect(port.status(input)).resolves.toStrictEqual({
-      kind: "overridden",
+      kind: "outside-sign-in",
       by: "model_provider",
     });
+    const own = await onDisk({ env: { CODEX_HOME: input.folder } });
+    await expect(
+      own.port.status({ ...own.input, own: true }),
+    ).resolves.toMatchObject({ kind: "read", signedIn: true });
   });
 
   it("tells an added account that Codex would bypass through a workload identity", async () => {
@@ -274,7 +278,7 @@ describe("NodeCodexAccountAdapter", () => {
     });
 
     await expect(port.status(input)).resolves.toStrictEqual({
-      kind: "overridden",
+      kind: "outside-sign-in",
       by: "OPENAI_FEDERATION_RULE_ID",
     });
     await mkdir(join(input.folder, "..", "..", "..", ".codex"));

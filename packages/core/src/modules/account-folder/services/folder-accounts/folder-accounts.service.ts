@@ -46,7 +46,7 @@ export class FolderAccountsService {
     const status = await this.home.program.status(
       this.inputOf(account, { executable, ...folder }),
     );
-    if (status.kind !== "overridden") {
+    if (status.kind !== "outside-sign-in") {
       return status;
     }
     this.options.logger.warn(

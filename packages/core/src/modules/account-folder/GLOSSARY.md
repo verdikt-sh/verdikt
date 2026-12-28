@@ -19,8 +19,12 @@ A file or folder of the agent's own folder that each account folder takes, such 
 _Avoid_: synced setting
 
 **Copied item**:
-A **Shared item** the agent refuses to read through a link, copied again each time the original changes.
+A **Shared item** an account folder holds as a copy, since the agent refuses to read it through a link.
 _Avoid_: snapshot, backup
+
+**Outside sign-in**:
+What an agent would use instead of the sign-in of an account, from the shell or its settings: a key, a token, another provider or another address.
+_Avoid_: override, credential leak
 
 **Conversations of an account**:
 The conversations an agent wrote on one account, kept outside its account folder, so they stay when the account is removed.

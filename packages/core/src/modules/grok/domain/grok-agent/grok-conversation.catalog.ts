@@ -2,7 +2,7 @@ import type { AgentStartConversation } from "@repo/core/modules/agent-provider/d
 
 export const GROK_PROJECTS_FOLDER = "agent-host/projects";
 
-const SESSIONS_FOLDER = "agent-host/sessions";
+export const GROK_SESSIONS_FOLDER = "agent-host/sessions";
 
 const ABOUT_FILE = "meta.json";
 
@@ -52,7 +52,7 @@ export function aboutFilesOf(
   home: string,
   conversationId: string,
 ): { about: string; sandbox: string } {
-  const folder = [home, SESSIONS_FOLDER, conversationId].join("/");
+  const folder = [home, GROK_SESSIONS_FOLDER, conversationId].join("/");
   return {
     about: `${folder}/${ABOUT_FILE}`,
     sandbox: `${folder}/${SANDBOX_FILE}`,
@@ -64,7 +64,7 @@ export function serversFolderIn(home: string): string {
 }
 
 export function usageFileOf(home: string, conversationId: string): string {
-  return [home, SESSIONS_FOLDER, conversationId, USAGE_FILE].join("/");
+  return [home, GROK_SESSIONS_FOLDER, conversationId, USAGE_FILE].join("/");
 }
 
 export function homeOfProjects(projectsFolder: string): string {
@@ -74,13 +74,13 @@ export function homeOfProjects(projectsFolder: string): string {
 export function carriedConversationTo(
   projectsFolder: string,
   file: string,
-): { file: string; folders: { from: string; to: string }[] } {
+): { file: string; folders: { from: string; to: string }[] } | null {
   const { home, project, id } = CONVERSATION_FILE.exec(file)?.groups ?? {};
   if (home === undefined || project === undefined || id === undefined) {
-    return { file, folders: [] };
+    return null;
   }
   const sessionIn = (one: string): string =>
-    [one, SESSIONS_FOLDER, id].join("/");
+    [one, GROK_SESSIONS_FOLDER, id].join("/");
   return {
     file: [projectsFolder, project, ...insideProjectOf(id)].join("/"),
     folders: [

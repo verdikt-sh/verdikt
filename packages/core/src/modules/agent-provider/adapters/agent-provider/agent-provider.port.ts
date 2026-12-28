@@ -143,7 +143,7 @@ export interface AgentConversation {
   readonly namedBy: "verdikt" | "agent";
   folder(): string;
   isNamed(inside: readonly string[], conversationId: string): boolean;
-  carriedTo(folder: string, file: string): CarriedConversation;
+  carriedTo(folder: string, file: string): CarriedConversation | null;
   turnIn(line: string): TranscriptMessage | null;
   saidIn(line: string): ConversationMessage | null;
   usageIn(line: string): MessageUsage | null;

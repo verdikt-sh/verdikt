@@ -155,7 +155,7 @@ function statusIn(printed: string, { own }: { own: boolean }): AccountStatus {
   }
   const outside = own ? null : outsideSignInOf(read.data);
   if (outside !== null) {
-    return { kind: "overridden", by: outside };
+    return { kind: "outside-sign-in", by: outside };
   }
   return {
     kind: "read",
@@ -190,7 +190,7 @@ export class NodeClaudeAccountAdapter implements ClaudeAccountPort {
     let dialogue: Dialogue;
     try {
       dialogue = await this.processes.openDialogue({
-        owner: { kind: "claude-account", id: accountId },
+        owner: { kind: "agent-account", id: accountId },
         command: executable,
         args: accountArgs(env, STATUS_ARGS),
         cwd: folder,
@@ -222,7 +222,7 @@ export class NodeClaudeAccountAdapter implements ClaudeAccountPort {
     let dialogue: Dialogue;
     try {
       dialogue = await this.processes.openDialogue({
-        owner: { kind: "claude-account", id: accountId },
+        owner: { kind: "agent-account", id: accountId },
         command: executable,
         args: accountArgs(env, SIGN_IN_ARGS),
         cwd: folder,
@@ -259,7 +259,7 @@ export class NodeClaudeAccountAdapter implements ClaudeAccountPort {
   }: AccountProgramInput): Promise<SignOutEnd> {
     const env = accountEnvironment({ folder, own });
     const dialogue = await this.processes.openDialogue({
-      owner: { kind: "claude-account", id: accountId },
+      owner: { kind: "agent-account", id: accountId },
       command: executable,
       args: accountArgs(env, SIGN_OUT_ARGS),
       cwd: folder,

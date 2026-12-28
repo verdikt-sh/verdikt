@@ -108,7 +108,12 @@ export class AccountFolderService {
     if (place.kind === "missing") {
       await this.port.makeFolder(folder, PRIVATE_FOLDER);
     }
-    await this.seed(folder, own);
+    const { seed } = this.layout;
+    if (seed !== null) {
+      await this.tried({ accountId, folder, own, item: seed.name }, () =>
+        this.seed(folder, own),
+      );
+    }
     await this.share({ accountId, folder, own });
     return folder;
   }
@@ -219,13 +224,15 @@ export class AccountFolderService {
     { folder, own }: SharedWith,
     item: string,
   ): Promise<void> {
-    const text = await this.port.readText(join(own.folder, item));
+    const copiesPath = join(folder, COPIES_FILE);
+    const copies = copiesIn(await this.port.readText(copiesPath));
+    const text =
+      (await this.port.readText(join(own.folder, item))) ??
+      (copies[item] === undefined ? null : "");
     if (text === null) {
       return;
     }
     const path = join(folder, item);
-    const copiesPath = join(folder, COPIES_FILE);
-    const copies = copiesIn(await this.port.readText(copiesPath));
     const digest = digestOf(text);
     if (
       copies[item] === digest &&
@@ -265,8 +272,9 @@ export class AccountFolderService {
   }
 
   private async realFolder(path: string): Promise<string | null> {
-    return (await this.port.entryAt(path)) === "folder"
-      ? this.port.realPath(path)
+    const real = await this.port.realPath(path);
+    return real !== null && (await this.port.entryAt(real)) === "folder"
+      ? real
       : null;
   }
 

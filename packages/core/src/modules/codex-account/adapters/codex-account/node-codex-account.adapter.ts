@@ -50,7 +50,7 @@ export class NodeCodexAccountAdapter implements CodexAccountPort {
     const { own } = input;
     const outside = own ? null : this.workloadIdentity();
     if (outside !== null) {
-      return { kind: "overridden", by: outside };
+      return { kind: "outside-sign-in", by: outside };
     }
     const reading = lineAnswer({
       isAnswer,

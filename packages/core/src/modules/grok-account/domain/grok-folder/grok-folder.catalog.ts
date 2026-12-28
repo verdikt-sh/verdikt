@@ -2,6 +2,10 @@ import type {
   AccountFolderLayout,
   FileSources,
 } from "@repo/core/modules/account-folder/domain/account-folder.types";
+import {
+  GROK_PROJECTS_FOLDER,
+  GROK_SESSIONS_FOLDER,
+} from "@repo/core/modules/grok/domain/grok-agent/grok-conversation.catalog";
 
 const DECIDED_AT = /^decided_at\s*=\s*(?<at>\d+)\s*$/mu;
 const HEADER = /^\[[^\n]*\]\s*$/u;
@@ -56,8 +60,8 @@ export const GROK_FOLDER_LAYOUT: AccountFolderLayout = {
   accounts: "grok-accounts",
   conversations: "grok-conversations",
   kept: [
-    { seen: "agent-host/projects", kept: "agent-host/projects" },
-    { seen: "agent-host/sessions", kept: "agent-host/sessions" },
+    { seen: GROK_PROJECTS_FOLDER, kept: GROK_PROJECTS_FOLDER },
+    { seen: GROK_SESSIONS_FOLDER, kept: GROK_SESSIONS_FOLDER },
   ],
   links: [
     "pager.toml",

@@ -50,12 +50,12 @@ export function statusIn(
   }
   const { account, requiresOpenaiAuth } = read.data.result;
   if (!own && !requiresOpenaiAuth) {
-    return { kind: "overridden", by: "model_provider" };
+    return { kind: "outside-sign-in", by: "model_provider" };
   }
   const plan = account?.planType ?? null;
   return {
     kind: "read",
-    signedIn: account !== null,
+    signedIn: account !== null || !requiresOpenaiAuth,
     email: account?.email ?? null,
     plan: plan === UNKNOWN_PLAN ? null : plan,
   };

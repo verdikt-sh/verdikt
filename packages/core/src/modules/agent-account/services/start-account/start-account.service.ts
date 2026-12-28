@@ -49,6 +49,20 @@ interface Wait {
 
 const LOOK_AGAIN_MS = 5000;
 
+export function knownOf(
+  agent: AgentName,
+  {
+    accounts,
+    spaces,
+  }: { accounts: readonly ListedAccount[]; spaces: AccountsKnown["spaces"] },
+): AccountsKnown {
+  return {
+    ownId: ownAccountIdOf(agent),
+    accountIds: accounts.map(({ id }) => id),
+    spaces,
+  };
+}
+
 async function wokenWithin(woken: Promise<void>, ms: number): Promise<void> {
   const { promise: late, resolve } = Promise.withResolvers<void>();
   const timer = setTimeout(resolve, ms);
@@ -91,11 +105,7 @@ export class StartAccountService implements OnModuleDestroy {
       this.list.listed(agent),
       this.spaces.chosen(agent),
     ]);
-    return {
-      ownId: ownAccountIdOf(agent),
-      accountIds: accounts.map(({ id }) => id),
-      spaces,
-    };
+    return knownOf(agent, { accounts, spaces });
   }
 
   public async take(

@@ -100,7 +100,7 @@ export class GrokConversationService implements AgentConversation {
     return null;
   }
 
-  public carriedTo(folder: string, file: string): CarriedConversation {
+  public carriedTo(folder: string, file: string): CarriedConversation | null {
     return carriedConversationTo(folder, file);
   }
 

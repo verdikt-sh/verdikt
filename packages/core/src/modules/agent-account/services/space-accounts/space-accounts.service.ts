@@ -64,15 +64,25 @@ export class SpaceAccountsService {
     ];
   }
 
+  public async chosenByAgent(): Promise<
+    Map<AgentName, Map<string, string | null>>
+  > {
+    const rows = await this.db
+      .selectFrom("space_account")
+      .select(["space_id", "provider", "account_id"])
+      .execute();
+    const chosen = new Map<AgentName, Map<string, string | null>>();
+    for (const { space_id, provider, account_id } of rows) {
+      const spaces = chosen.get(provider) ?? new Map<string, string | null>();
+      chosen.set(provider, spaces.set(space_id, account_id));
+    }
+    return chosen;
+  }
+
   public async chosen(
     provider: AgentName,
   ): Promise<Map<string, string | null>> {
-    const rows = await this.db
-      .selectFrom("space_account")
-      .select(["space_id", "account_id"])
-      .where("provider", "=", provider)
-      .execute();
-    return new Map(rows.map((row) => [row.space_id, row.account_id]));
+    return (await this.chosenByAgent()).get(provider) ?? new Map();
   }
 
   public async choose(

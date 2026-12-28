@@ -32,7 +32,9 @@ export type SignInRead =
     }
   | { kind: "unreadable" };
 
-export type AccountStatus = SignInRead | { kind: "overridden"; by: string };
+export type AccountStatus =
+  | SignInRead
+  | { kind: "outside-sign-in"; by: string };
 
 export interface KeptAccount {
   id: string;

@@ -4,10 +4,7 @@ import {
   type VersionedChangesOptions,
   VersionedStream,
 } from "@repo/core/libs/async/versioned-stream";
-import {
-  ACCOUNT_AGENTS,
-  PERSONAL_SPACE_ID,
-} from "@repo/core/modules/agent-account/domain/agent-account.catalog";
+import { PERSONAL_SPACE_ID } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import type { AgentName } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import type {
   AgentAccountOverview,
@@ -28,7 +25,10 @@ import { AccountStateService } from "@repo/core/modules/agent-account/services/a
 import { RunningSessionsService } from "@repo/core/modules/agent-account/services/running-sessions/running-sessions.service";
 import { SessionChoicesService } from "@repo/core/modules/agent-account/services/session-choices/session-choices.service";
 import { SpaceAccountsService } from "@repo/core/modules/agent-account/services/space-accounts/space-accounts.service";
-import { StartAccountService } from "@repo/core/modules/agent-account/services/start-account/start-account.service";
+import {
+  knownOf,
+  StartAccountService,
+} from "@repo/core/modules/agent-account/services/start-account/start-account.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
 interface ProviderListed {
@@ -70,9 +70,7 @@ export class AccountOverviewService implements OnModuleInit {
   public async shown({
     readsSignIns,
   }: AgentAccountOverviewInput): Promise<AgentAccountOverviewSnapshot> {
-    const byAgent = await Promise.all(
-      ACCOUNT_AGENTS.map((agent) => this.list.listed(agent)),
-    );
+    const byAgent = [...(await this.list.byAgent()).values()];
     await Promise.all(
       byAgent
         .filter((accounts) => readsSignIns || accounts.length > 1)
@@ -104,14 +102,19 @@ export class AccountOverviewService implements OnModuleInit {
   }
 
   private async built(): Promise<AgentAccountOverview> {
-    const spaceIds = await this.spaces.known();
-    const listed = await Promise.all(
-      ACCOUNT_AGENTS.map(async (provider): Promise<ProviderListed> => ({
-        provider,
-        accounts: await this.list.listed(provider),
-        known: await this.starts.known(provider),
-      })),
-    );
+    const [spaceIds, byAgent, chosen] = await Promise.all([
+      this.spaces.known(),
+      this.list.byAgent(),
+      this.spaces.chosenByAgent(),
+    ]);
+    const listed = [...byAgent].map(([provider, accounts]): ProviderListed => ({
+      provider,
+      accounts,
+      known: knownOf(provider, {
+        accounts,
+        spaces: chosen.get(provider) ?? new Map(),
+      }),
+    }));
     const accounts = listed.flatMap((one) => one.accounts);
     return {
       accounts: accounts.map(({ id, provider, own, email, plan }) => {
@@ -154,7 +157,7 @@ export class AccountOverviewService implements OnModuleInit {
     const waiting = new Map(
       this.starts.waiting().map((session) => [session.sessionId, session]),
     );
-    const knownOf = (accountId: string): AccountsKnown | null =>
+    const knownWith = (accountId: string): AccountsKnown | null =>
       listed.find(({ known }) => known.accountIds.includes(accountId))?.known ??
       null;
     const places = new Map<string, SessionPlace & { known: AccountsKnown }>();
@@ -162,7 +165,7 @@ export class AccountOverviewService implements OnModuleInit {
       ...choices.values(),
       ...this.running.all(),
     ]) {
-      const known = knownOf(accountId);
+      const known = knownWith(accountId);
       if (known !== null) {
         places.set(sessionId, { sessionId, taskId, known });
       }

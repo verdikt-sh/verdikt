@@ -35,25 +35,32 @@ export class AccountListService {
   ) {}
 
   public async all(): Promise<ListedAccount[]> {
-    const byAgent = await Promise.all(
-      ACCOUNT_AGENTS.map((agent) => this.listed(agent)),
-    );
-    return byAgent.flat();
+    return [...(await this.byAgent()).values()].flat();
   }
 
-  public async listed(provider: AgentName): Promise<ListedAccount[]> {
+  public async byAgent(): Promise<Map<AgentName, ListedAccount[]>> {
     const rows = await this.db
       .selectFrom("agent_account")
-      .select(["id", "email", "plan"])
-      .where("provider", "=", provider)
+      .select(["id", "provider", "email", "plan"])
       .where("email", "is not", null)
       .orderBy("added_at")
       .orderBy("id")
       .execute();
-    return [
-      ownAccountOf(provider),
-      ...rows.map((row) => ({ ...row, provider, own: false })),
-    ];
+    return new Map(
+      ACCOUNT_AGENTS.map((agent) => [
+        agent,
+        [
+          ownAccountOf(agent),
+          ...rows
+            .filter(({ provider }) => provider === agent)
+            .map((row) => ({ ...row, own: false })),
+        ],
+      ]),
+    );
+  }
+
+  public async listed(provider: AgentName): Promise<ListedAccount[]> {
+    return (await this.byAgent()).get(provider) ?? [ownAccountOf(provider)];
   }
 
   public async get(id: string): Promise<ListedAccount> {

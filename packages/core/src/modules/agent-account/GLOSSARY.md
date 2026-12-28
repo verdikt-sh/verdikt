@@ -17,7 +17,7 @@ Personal, or one organisation this device is connected to: where a task is.
 _Avoid_: workspace, team
 
 **Account of a space**:
-The agent account the sessions of a space start with. A space without one has it chosen before its next start.
+The agent account the sessions of one agent start with in a space, which has one for each agent. A space without one has it chosen before its next start.
 _Avoid_: binding, linked account
 
 **Session account choice**:

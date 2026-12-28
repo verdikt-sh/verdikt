@@ -439,7 +439,7 @@ describe("NodeClaudeAccountAdapter", () => {
       email: folder,
       plan: null,
     });
-    expect(owners).toStrictEqual([{ kind: "claude-account", id: ACCOUNT }]);
+    expect(owners).toStrictEqual([{ kind: "agent-account", id: ACCOUNT }]);
   });
 
   it("runs claude auth logout with CLAUDE_CONFIG_DIR set to the account folder, as spelled", async () => {
@@ -522,7 +522,7 @@ printf '%s' '{"loggedIn":true,"authMethod":"${method}","apiKeySource":"${source}
 
       await expect(
         port.status({ ...input, own: false }),
-      ).resolves.toStrictEqual({ kind: "overridden", by });
+      ).resolves.toStrictEqual({ kind: "outside-sign-in", by });
       await expect(port.status({ ...input, own: true })).resolves.toMatchObject(
         { kind: "read", signedIn: true },
       );
@@ -703,7 +703,7 @@ printf '{"loggedIn":false,"email":"%s"}' "$ANTHROPIC_API_KEY$ANTHROPIC_AUTH_TOKE
     await run.cancel();
 
     expect(() => process.kill(pid, 0)).toThrow("ESRCH");
-    expect(service.isOwnerLive({ kind: "claude-account", id: ACCOUNT })).toBe(
+    expect(service.isOwnerLive({ kind: "agent-account", id: ACCOUNT })).toBe(
       false,
     );
   });

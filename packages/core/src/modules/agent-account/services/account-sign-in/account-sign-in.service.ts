@@ -214,6 +214,13 @@ export class AccountSignInService {
   private async follow(run: Run, live: SignInRun): Promise<void> {
     const ended = endOf(run, await live.ended);
     if (ended !== null) {
+      if (ended.kind === "failed") {
+        this.logger.warn("the sign-in of an agent account failed", {
+          accountId: run.accountId,
+          provider: run.provider,
+          reason: ended.reason,
+        });
+      }
       await this.end(run, ended);
       return;
     }

@@ -6,6 +6,7 @@ import {
   readdir,
   readFile,
   readlink,
+  realpath,
   rm,
   stat,
   symlink,
@@ -14,13 +15,16 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { AccountFolderService } from "@repo/core/modules/account-folder/account-folder.service";
+import {
+  type AccountFolderLayout,
+  AccountFolderService,
+} from "@repo/core/modules/account-folder/account-folder.service";
 import { InMemoryAccountFolderAdapter } from "@repo/core/modules/account-folder/adapters/account-folder/in-memory-account-folder.adapter";
 import { NodeAccountFolderAdapter } from "@repo/core/modules/account-folder/adapters/account-folder/node-account-folder.adapter";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CLAUDE_FOLDER_LAYOUT } from "@repo/core/test-utils/claude-account-testing";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 const ACCOUNT = "0193f5a0-7c1e-7a00-8000-0000000000a1";
 
@@ -470,5 +474,98 @@ describe.each(ADAPTERS)("AccountFolderService $name", ({ create }) => {
     const disk = await open();
 
     await expect(disk.folders.remove(ACCOUNT)).resolves.toBeUndefined();
+  });
+});
+
+describe("AccountFolderService for an agent that refuses links", () => {
+  const LAYOUT: AccountFolderLayout = {
+    provider: "claude",
+    accounts: "accounts",
+    conversations: "conversations",
+    kept: [{ seen: "projects", kept: "" }],
+    links: [],
+    copies: ["settings"],
+    written: [
+      {
+        name: "answers",
+        ownFolder: "hooks",
+        textOf: ({ own, here, ownFolder }) =>
+          [here, own, ownFolder].filter((one) => one !== null).join("|"),
+      },
+    ],
+    seed: null,
+  };
+
+  async function openCopies() {
+    const base = await realpath(await mkdtemp(join(tmpdir(), "verdikt ")));
+    onTestFinished(() => rm(base, { recursive: true, force: true }));
+    const own = join(base, "own");
+    await mkdir(own);
+    const logger = new FakeLoggerAdapter();
+    const folders = new AccountFolderService(
+      new NodeAccountFolderAdapter({ root: join(base, "accounts") }),
+      LAYOUT,
+      new LoggingService(logger),
+    );
+    return {
+      base,
+      own,
+      logger,
+      folder: join(base, "accounts", ACCOUNT),
+      prepare: () =>
+        folders.prepare(ACCOUNT, {
+          folder: own,
+          userHome: base,
+          seedFile: null,
+        }),
+    };
+  }
+
+  it("copies an item again only once the user changed theirs, and empties the copy once they delete it", async () => {
+    const { own, folder, prepare } = await openCopies();
+    const copy = (): Promise<string> =>
+      readFile(join(folder, "settings"), "utf8");
+    await writeFile(join(own, "settings"), "one");
+    await prepare();
+    await expect(copy()).resolves.toBe("one");
+
+    await writeFile(join(folder, "settings"), "changed on the account");
+    await prepare();
+    await expect(copy()).resolves.toBe("changed on the account");
+
+    await writeFile(join(own, "settings"), "two");
+    await prepare();
+    await expect(copy()).resolves.toBe("two");
+
+    await rm(join(own, "settings"));
+    await prepare();
+    await expect(copy()).resolves.toBe("");
+  });
+
+  it("names the user's own folder by its real path, through a link", async () => {
+    const { base, own, folder, prepare } = await openCopies();
+    const real = join(base, "dotfiles");
+    await mkdir(real);
+    await symlink(real, join(own, "hooks"));
+
+    await prepare();
+
+    await expect(readFile(join(folder, "answers"), "utf8")).resolves.toBe(real);
+  });
+
+  it("writes over nothing it cannot read, and warns", async () => {
+    const { own, folder, logger, prepare } = await openCopies();
+    await mkdir(join(folder, "answers"), { recursive: true });
+    await writeFile(join(own, "answers"), "yes");
+
+    await prepare();
+
+    expect((await stat(join(folder, "answers"))).isDirectory()).toBe(true);
+    expect(logger.entries).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        fields: expect.objectContaining({ item: "answers" }),
+      }),
+    );
   });
 });
