@@ -113,7 +113,7 @@ const agentChoicesSchema = z
     agentIdSchema,
     z.strictObject({
       model: modelSchema,
-      effort: effortSchema.nullable(),
+      effort: effortSchema.catch("high").nullable(),
       permissionMode: permissionModeSchema,
       fastMode: z.boolean(),
     }),

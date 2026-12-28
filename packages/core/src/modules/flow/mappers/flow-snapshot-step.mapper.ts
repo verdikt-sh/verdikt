@@ -18,6 +18,8 @@ import {
 } from "@repo/core/modules/session/session.service";
 import { z } from "zod";
 
+const storedEffortSchema = z.enum(SESSION_EFFORTS).catch("high");
+
 const frozenMcpServerSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("local"),
@@ -135,7 +137,7 @@ const snapshotMergeStepSchema = z.object({
   resolve: z.object({
     agent: z.string().nullable().default(null),
     model: z.string(),
-    effort: z.enum(SESSION_EFFORTS),
+    effort: storedEffortSchema,
     always: z.boolean(),
   }),
   transition: z.literal("goes-on"),
@@ -148,7 +150,7 @@ const snapshotMergeStepSchema = z.object({
 const snapshotLaunchSchema = z.object({
   agent: z.string().nullable().default(null),
   model: z.string().nullable().default(null),
-  effort: z.enum(SESSION_EFFORTS).nullable().default(null),
+  effort: storedEffortSchema.nullable().default(null),
   serverCode: z
     .array(
       z.object({
@@ -166,7 +168,7 @@ export const snapshotStepV1Schema = z.object({
   skill: z.string(),
   transition: z.enum(TRANSITIONS),
   model: z.string(),
-  effort: z.enum(SESSION_EFFORTS),
+  effort: storedEffortSchema,
 });
 
 export const snapshotStepV2Schema = snapshotStepV1Schema.extend({
@@ -258,7 +260,7 @@ export const snapshotWorkflowStepSchema = z.object({
   args: z.string().nullable(),
   agent: z.string().nullable(),
   model: z.string(),
-  effort: z.enum(SESSION_EFFORTS),
+  effort: storedEffortSchema,
   transition: z.literal("goes-on"),
   foreach: z.string().nullable(),
   variantStep: variantStepSchema,
