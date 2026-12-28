@@ -1,6 +1,9 @@
 import { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import type {
   SyncPageUploaded,
+  SyncResendHistory,
+  SyncResendState,
+  SyncSeenEpoch,
   SyncStage,
   SyncUnansweredNumber,
   SyncUploadPhase,
@@ -130,6 +133,9 @@ interface Attachment {
   counted: boolean;
   lastMutationId: number;
   cursor: number;
+  seen: SyncSeenEpoch | null;
+  resend: SyncResendState | null;
+  resends: SyncResendHistory;
   lastSyncedAt: number | null;
   detachedAt: number | null;
   leavingAt: number | null;
