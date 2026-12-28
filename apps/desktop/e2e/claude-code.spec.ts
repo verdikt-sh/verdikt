@@ -64,7 +64,7 @@ async function findCall(page: Page): Promise<HostCall | undefined> {
   return calls.find((call) => call.procedure === "agentProvider.find");
 }
 
-test("without Claude Code, New task is greyed out with its reason, New task's screen says it in place of its form, and the Agents page says it is not found", async () => {
+test("without Claude Code, New task is greyed out with its reason, New task's screen says it in place of its form, and the Agents page says how to install one", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -85,10 +85,17 @@ test("without Claude Code, New task is greyed out with its reason, New task's sc
       await scanBothThemes(page);
 
       await page.goto(`${APP_URL}settings/agents`);
-      await expect(page.getByText("Not found on this device")).toHaveCount(3);
+      await expect(page.getByText("No coding agent found")).toBeVisible();
+      const others = page.getByRole("region", { name: "Add an agent" });
+      await expect(others.getByText(INSTALL_COMMAND)).toBeVisible();
+      await expect(
+        others.getByRole("button", {
+          name: /^Copy the install command of /u,
+        }),
+      ).toHaveCount(3);
       await expect(
         page.getByRole("button", { name: "Check again" }),
-      ).toHaveCount(3);
+      ).toHaveCount(1);
       await scanBothThemes(page);
     },
     { env: { PATH: PATH_WITHOUT_CLAUDE } },
