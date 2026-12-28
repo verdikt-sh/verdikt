@@ -68,6 +68,7 @@ describe("TaskCutLaunchService", () => {
       new AddSessionCommand({
         withoutTools: [],
         askToolsOf: [],
+        stepsAgent: null,
         ...firstSessionOf(taskId),
         id: ADDED,
         taskId,

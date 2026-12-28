@@ -391,19 +391,22 @@ export function addFlowSession(
     inputs = null,
     withoutTools = [],
     askToolsOf = [],
+    stepsAgent = null,
     ...props
   }: Omit<
     AddSessionProps,
-    "from" | "inputs" | "withoutTools" | "askToolsOf"
+    "from" | "inputs" | "withoutTools" | "askToolsOf" | "stepsAgent"
   > & {
     from?: AddSessionProps["from"];
     inputs?: AddSessionProps["inputs"];
     withoutTools?: AddSessionProps["withoutTools"];
     askToolsOf?: AddSessionProps["askToolsOf"];
+    stepsAgent?: AddSessionProps["stepsAgent"];
   },
 ): Promise<FlowStart> {
   return bed.commands.execute(
     new AddSessionCommand({
+      stepsAgent,
       from,
       inputs,
       withoutTools,

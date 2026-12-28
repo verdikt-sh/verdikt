@@ -59,6 +59,7 @@ export const createSessionInputSchema = sessionChoicesSchema.extend({
   from: launchFromSchema,
   withoutTools: withoutToolsSchema,
   askToolsOf: askToolsOfSchema,
+  stepsAgent: agentIdSchema.nullish(),
 });
 
 export const sessionCreatedSchema = z.strictObject({

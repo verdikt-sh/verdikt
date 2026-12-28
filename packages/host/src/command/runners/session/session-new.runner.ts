@@ -67,6 +67,7 @@ export class SessionNewRunner implements CommandRunner<"session new"> {
         ? await at.names.own("task")
         : await at.names.find("task", shared.task);
     const choices = await sessionChoices(at, options);
+    const stepsAgent = choices.agent ?? null;
     const from = options.local ? ("local" as const) : ("base" as const);
     const given = namedValues(options.input, {
       option: "input",
@@ -88,6 +89,7 @@ export class SessionNewRunner implements CommandRunner<"session new"> {
         prompt,
         inputs,
         from,
+        stepsAgent,
         ...choices,
       },
       repo,
@@ -106,6 +108,7 @@ export class SessionNewRunner implements CommandRunner<"session new"> {
             prompt,
             inputs,
             from,
+            stepsAgent,
             ...choices,
             ...tools,
           },

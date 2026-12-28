@@ -14,6 +14,7 @@ export interface AddSessionProps {
   from: FlowLaunchFrom;
   withoutTools: readonly string[];
   askToolsOf: readonly string[];
+  stepsAgent: string | null;
   agent: string | null;
   model: string;
   effort: SessionEffort;

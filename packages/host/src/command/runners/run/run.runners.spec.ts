@@ -149,6 +149,20 @@ describe("the commands of runs and steps", () => {
     await bed.createTask({ id: TASK, sessionId: SESSION, prompt });
   }
 
+  it("plays a flow started in a task with the agent named", async () => {
+    bed.app
+      .get<symbol, FakeShellEnvironmentAdapter>(SHELL_ENVIRONMENT_PORT, {
+        strict: false,
+      })
+      .runnables.add("/usr/bin/codex");
+    await start("Fix the login");
+    await expect(
+      bed.run(["session", "new", "/ship", "--task", TASK, "--agent", "codex"]),
+    ).resolves.toMatchObject({ exit: 0 });
+    const { out } = await bed.run(["session", "list", "--json"]);
+    expect(out).toContain('"agent":"codex"');
+  });
+
   it("lists and shows a run, for a person in every task and for an agent in its own", async () => {
     await start("/ship the logout");
 
@@ -266,7 +280,7 @@ describe("the commands of runs and steps", () => {
     ).resolves.toMatchObject({
       exit: 1,
       err: expect.stringMatching(
-        /this task has project=mine[\s\S]*Try: verdikt task new \/report --input client=acme --repo \S+$/u,
+        /this task has project=mine[\s\S]*Try: verdikt task new \/report --input client=acme --repo \S+ --agent claude$/u,
       ),
     });
   });
@@ -301,7 +315,7 @@ describe("the commands of runs and steps", () => {
     const refused = await bed.run(["run", "again", "--task", taskId]);
 
     expect(refused.err).toMatch(
-      /Try: verdikt task new \/vault --input client=acme --input token=<value> --repo \S+$/u,
+      /Try: verdikt task new \/vault --input client=acme --input token=<value> --repo \S+ --agent claude$/u,
     );
     expect(refused.err).not.toContain("s3cret");
   });

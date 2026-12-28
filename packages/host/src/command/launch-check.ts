@@ -191,11 +191,11 @@ function namedSecret(
 
 export function ownTaskLine({
   repo,
-  input: { prompt, inputs, from },
+  input: { prompt, inputs, from, stepsAgent = null },
   secrets,
 }: {
   repo: Pick<Repo, "name"> | null;
-  input: Pick<PrepareFlowInput, "prompt" | "inputs" | "from">;
+  input: Pick<PrepareFlowInput, "prompt" | "inputs" | "from" | "stepsAgent">;
   secrets: SecretInputs;
 }): string {
   return [
@@ -207,6 +207,7 @@ export function ownTaskLine({
     ),
     ...(repo === null ? [] : [`--repo ${shellWord(repo.name)}`]),
     ...(from === "local" ? ["--local"] : []),
+    ...(stepsAgent === null ? [] : [`--agent ${shellWord(stepsAgent)}`]),
   ].join(" ");
 }
 

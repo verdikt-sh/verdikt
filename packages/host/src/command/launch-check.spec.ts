@@ -212,12 +212,23 @@ describe("what a start asks about the setup script of a repo", () => {
     await bed.run(["label", "set", "client=acme", "--task", TASK]);
 
     await expect(
-      bed.run(["session", "new", "/audit", "--input", "note=soon"], {
-        actor: { kind: "session", taskId: TASK, sessionId: SESSION },
-      }),
+      bed.run(
+        [
+          "session",
+          "new",
+          "/audit",
+          "--input",
+          "note=soon",
+          "--agent",
+          "claude",
+        ],
+        {
+          actor: { kind: "session", taskId: TASK, sessionId: SESSION },
+        },
+      ),
     ).resolves.toMatchObject({
       exit: 1,
-      err: "/audit sets client=house, but this task has client=acme: the flow needs a task of its own.\nTry: verdikt task new /audit --input note=soon --repo platform",
+      err: "/audit sets client=house, but this task has client=acme: the flow needs a task of its own.\nTry: verdikt task new /audit --input note=soon --repo platform --agent claude",
     });
 
     await expect(

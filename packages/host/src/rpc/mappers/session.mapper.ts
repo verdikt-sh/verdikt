@@ -59,6 +59,7 @@ export function toAddSessionCommand(
     from: input.from,
     withoutTools: input.withoutTools,
     askToolsOf: input.askToolsOf,
+    stepsAgent: input.stepsAgent ?? null,
     agent: input.agent ?? null,
     model: input.model,
     effort: input.effort,

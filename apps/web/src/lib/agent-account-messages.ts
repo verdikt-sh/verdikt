@@ -71,6 +71,6 @@ export const AGENT_ACCOUNT_EXCEPTION_MESSAGES = {
     text: "This sign-in is over. Start it again.",
   },
   "AGENT_ACCOUNT.SIGN_OUT_FAILED": {
-    text: "The account could not be signed out, so it was not removed.",
+    text: "The account could not be signed out, so it was not removed. Check that its agent is installed, then try again.",
   },
 } as const satisfies Record<string, Message>;
