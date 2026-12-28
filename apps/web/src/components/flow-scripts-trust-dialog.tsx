@@ -164,7 +164,7 @@ function descriptionOf(check: StartCheck, about: About): string {
   if (check.refused !== null) {
     return MESSAGES["FLOW_START.REFUSED"].detail;
   }
-  if (check.missingAgents.length > 0) {
+  if (check.missingAgents.length > 0 && check.missing.length === 0) {
     return MESSAGES["FLOW_START.AGENT_MISSING"].detail;
   }
   if (check.missing.length > 0) {

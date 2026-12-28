@@ -308,6 +308,9 @@ it("names the missing agents and the missing commands together", async () => {
   expect(
     screen.getByRole("list", { name: "Missing agents" }),
   ).toHaveTextContent("Codex");
+  expect(screen.getByRole("dialog")).toHaveTextContent(
+    "Install what is missing where your agents find it, then start the flow again.",
+  );
   expect(
     screen.getByRole("list", { name: "Missing commands" }),
   ).toHaveTextContent("jq");
