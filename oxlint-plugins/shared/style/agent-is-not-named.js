@@ -1,6 +1,6 @@
 import { hasFolder } from "../../kit/paths.js";
 
-const AGENT = /claude|codex(?!ml)/i;
+const AGENT = /claude|codex(?!ml)|\bgrok/i;
 const SHIPPED =
   /\/(?:apps\/(?:web|desktop|server)|packages\/(?:core|host|sdk|server-contract|db|logging))\/src\//;
 const SCREENS = /\/(?:apps\/web|packages\/sdk)\/src\//;
@@ -11,7 +11,7 @@ const CORE = String.raw`/packages/core/src/modules/`;
 
 export const NAMES_ALLOWED = [
   {
-    files: String.raw`${CORE}(?:claude-code|claude-account|codex)/`,
+    files: String.raw`${CORE}(?:claude-code|claude-account|codex|grok)/`,
     reason: "the module of one agent speaks of that agent",
   },
   {

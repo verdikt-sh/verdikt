@@ -8,6 +8,7 @@ import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import { goBackTo } from "./created-task.js";
 import { fakeClaude } from "./fake-claude.js";
 import { codexRuns, fakeCodex } from "./fake-codex.js";
+import { fakeGrok, grokRuns } from "./fake-grok.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
@@ -1297,6 +1298,52 @@ test("a Codex step runs codex exec once with the review skill, its answer's outp
         await page.emulateMedia({ colorScheme: scheme });
         await expectNoAccessibilityViolations(page, { electron: true });
       }
+    },
+    { env },
+  );
+});
+
+const REVIEWED_BY_GROK = `description: Review with Grok, then ship
+steps:
+  - skill: review
+    id: review
+    agent: grok
+    then: goes-on
+    outputs:
+      verdict: { type: text, required: true }
+  - skill: ship
+    args: \${{ steps.review.outputs.verdict }}
+`;
+
+test("a Grok step runs grok once in the task's new worktree, and the outputs of its last message feed the next Claude step", async () => {
+  const platform = repoWithReviewedFlow();
+  scratch.push(platform);
+  const flows = join(platform.root, ".verdikt", "flows");
+  writeFileSync(join(flows, "grok-first.yaml"), REVIEWED_BY_GROK);
+  commitAll(platform.root, "add a flow with Grok");
+  const grokBin = fakeGrok({
+    reply: "The change reads well.\n<verdikt-step-done/>",
+    outputs: { verdict: "approve" },
+  });
+  const claude = fakeClaude();
+  const env = { ...claude, PATH: `${grokBin}:${claude.PATH ?? ""}` };
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      await submitSession(page, `/grok-first ${ARGUMENT}`);
+
+      const next = await nextClaudeStart(0);
+      expect(next.args.at(-1)).toContain("approve");
+      expect(grokRuns()).toHaveLength(1);
+      const [review] = grokRuns();
+      expect(review?.cwd).not.toBe(platform.root);
+      expect(review?.args).toContain("workspace");
+      expect(review?.args.at(-1)).toContain(
+        join("skills", "review", "SKILL.md"),
+      );
     },
     { env },
   );

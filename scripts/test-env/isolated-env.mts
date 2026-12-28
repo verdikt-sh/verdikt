@@ -186,6 +186,7 @@ export function prepareTestHome(): TestHome {
   mkdirSync(bin);
   symlinkSync(FALSE_BINARY, join(bin, "claude"));
   symlinkSync(FALSE_BINARY, join(bin, "codex"));
+  symlinkSync(FALSE_BINARY, join(bin, "grok"));
   writeFileSync(join(home, ".gitconfig"), GIT_IDENTITY);
   writeFileSync(join(home, ".zshrc"), "");
   writeFileSync(

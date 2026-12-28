@@ -5,8 +5,9 @@ import type {
 } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import { CLAUDE_AGENT } from "@repo/core/modules/claude-code/domain/claude-agent/claude-agent.catalog";
 import { CODEX_AGENT } from "@repo/core/modules/codex/domain/codex-agent/codex-agent.catalog";
+import { GROK_AGENT } from "@repo/core/modules/grok/domain/grok-agent/grok-agent.catalog";
 
-const DESCRIBED = [CLAUDE_AGENT, CODEX_AGENT] as const;
+const DESCRIBED = [CLAUDE_AGENT, CODEX_AGENT, GROK_AGENT] as const;
 
 export type ListedAgent = (typeof DESCRIBED)[number]["id"];
 

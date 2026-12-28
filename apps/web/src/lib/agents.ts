@@ -2,7 +2,7 @@ import type { Agent, AgentCapability } from "@repo/sdk";
 
 import { capitalized } from "~/lib/capitalized";
 
-export const AGENT_SEARCH_WORDS = "claude code codex";
+export const AGENT_SEARCH_WORDS = "claude code codex grok";
 
 export const TASK_AGENT = "claude";
 

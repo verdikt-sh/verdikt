@@ -825,10 +825,10 @@ describe.each([
       expect.arrayContaining([
         [
           "typo",
-          "Unknown agent `codx`. Did you mean `codex`? Agents: claude, codex.",
+          "Unknown agent `codx`. Did you mean `codex`? Agents: claude, codex, grok.",
           4,
         ],
-        ["far", "Unknown agent `gemini`. Agents: claude, codex.", 4],
+        ["far", "Unknown agent `gemini`. Agents: claude, codex, grok.", 4],
         [
           "script",
           "The flow is not valid at steps.1.run: a run: step has no agent and takes no agent:.",

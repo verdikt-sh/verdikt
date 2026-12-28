@@ -325,7 +325,7 @@ describe("GatherDiagnosticsQueryHandler", () => {
     const { text } = await gather();
 
     expect(text).toContain(
-      "Claude Code: unknown\n  Codex: not found\n  Server: unknown\n",
+      "Claude Code: unknown\n  Codex: not found\n  Grok: not found\n  Server: unknown\n",
     );
     expect(text).not.toContain("payroll");
   });

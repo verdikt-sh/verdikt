@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
 
+import { lineAnswer } from "@repo/core/libs/process/line-answer";
 import {
   answerIdIn,
   hookArgumentsOf,
@@ -17,7 +18,6 @@ import type {
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type {
   Dialogue,
-  OutputPiece,
   ProcessOwner,
   ProcessService,
   RunOutput,
@@ -128,7 +128,11 @@ export class NodeCodexCliAdapter implements CodexCliPort {
     executable: string,
     { id, args, env, method, params, read }: CodexQuestion<T>,
   ): Promise<T | null> {
-    const reading = this.reading(read);
+    const reading = lineAnswer({
+      isAnswer: (line) => answerIdIn(line) === QUESTION_ID,
+      read,
+      maxBytes: ANSWER_OUTPUT_BYTES,
+    });
     let dialogue: Dialogue;
     try {
       await mkdir(this.options.home, { recursive: true });
@@ -177,38 +181,6 @@ export class NodeCodexCliAdapter implements CodexCliPort {
     ]
       .map((request) => `${JSON.stringify(request)}\n`)
       .join("");
-  }
-
-  private reading<T>(read: (line: string) => T | null): {
-    take: (piece: OutputPiece) => void;
-    settled: Promise<T | null>;
-  } {
-    const decoder = new TextDecoder();
-    const settled = Promise.withResolvers<T | null>();
-    let bytes = 0;
-    let pending = "";
-    return {
-      settled: settled.promise,
-      take: (piece) => {
-        if (piece.stream !== "out") {
-          return;
-        }
-        bytes += piece.bytes.length;
-        if (bytes > ANSWER_OUTPUT_BYTES) {
-          settled.resolve(null);
-          return;
-        }
-        const lines =
-          `${pending}${decoder.decode(piece.bytes, { stream: true })}`.split(
-            "\n",
-          );
-        pending = lines.pop() ?? "";
-        const answer = lines.find((line) => answerIdIn(line) === QUESTION_ID);
-        if (answer !== undefined) {
-          settled.resolve(read(answer));
-        }
-      },
-    };
   }
 
   private async run(

@@ -4,16 +4,15 @@ import type {
   AgentUnattendedRun,
   ClosingMessageReading,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
-import { z } from "zod";
+import {
+  closingMessageIn,
+  skillPromptOf,
+} from "@repo/core/modules/agent-provider/domain/agent/unattended-run.catalog";
+import { CODEX_AGENT } from "@repo/core/modules/codex/domain/codex-agent/codex-agent.catalog";
 
 export interface CodexStartOptions {
   messageFile: string;
   schemaFile: string;
-}
-
-export interface CodexPromptInput {
-  prompt: string;
-  skillFile: string;
 }
 
 const OWN_MODEL = "default";
@@ -30,11 +29,6 @@ const SANDBOXES: Readonly<Record<AgentPermissionMode, string>> = {
 };
 
 const LOCKED_SANDBOX = "read-only";
-
-const closingMessageSchema = z.object({
-  reply: z.string(),
-  outputs: z.record(z.string(), z.string().nullable()),
-});
 
 @Injectable()
 export class CodexStartDomainService {
@@ -59,13 +53,8 @@ export class CodexStartDomainService {
       "-o",
       messageFile,
       "--",
-      this.promptOf(run),
+      skillPromptOf(run),
     ];
-  }
-
-  public promptOf({ prompt, skillFile }: CodexPromptInput): string {
-    const call = prompt.split(/\s/u, 1)[0] ?? "";
-    return `Follow the skill ${call}: its instructions are in ${skillFile}. Read that file first, then do what it says with what follows.\n\n${prompt}`;
   }
 
   public schemaOf(keys: readonly string[]): Record<string, unknown> {
@@ -88,21 +77,6 @@ export class CodexStartDomainService {
   }
 
   public closingMessageOf(text: string | null): ClosingMessageReading {
-    if (text === null) {
-      return { message: null, problem: "Codex wrote no closing message" };
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      return { message: null, problem: "the closing message is not JSON" };
-    }
-    const read = closingMessageSchema.safeParse(parsed);
-    return read.success
-      ? { message: read.data, problem: null }
-      : {
-          message: null,
-          problem: "the closing message does not follow its schema",
-        };
+    return closingMessageIn(text, CODEX_AGENT.label);
   }
 }

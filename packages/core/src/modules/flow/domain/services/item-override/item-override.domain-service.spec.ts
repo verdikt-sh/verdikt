@@ -270,7 +270,7 @@ describe("ItemOverrideDomainService", () => {
   it("refuses an item whose agent is unknown, or cannot do what its step asks", () => {
     expect(problem("codex")).toBeNull();
     expect(problem("gemini")).toBe(
-      "The item deep asks for the agent gemini, which is none of claude, codex.",
+      "The item deep asks for the agent gemini, which is none of claude, codex, grok.",
     );
     expect(problem("codex", { mcp: [LINEAR] })).toBe(
       "The item deep runs with Codex, which can't use the step's MCP servers yet; only Claude does.",

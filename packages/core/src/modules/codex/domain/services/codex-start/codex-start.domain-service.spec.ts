@@ -129,39 +129,6 @@ describe("CodexStartDomainService", () => {
     );
   });
 
-  it.each([
-    {
-      level: "a project skill",
-      file: "/work/repo/.claude/skills/review/SKILL.md",
-      call: "/review",
-    },
-    {
-      level: "a personal skill",
-      file: "/home/me/.claude/skills/notes/SKILL.md",
-      call: "/notes",
-    },
-    {
-      level: "an organisation skill",
-      file: "/plugins/acme/skills/audit/SKILL.md",
-      call: "/acme:audit",
-    },
-  ])(
-    "names the file of $level and keeps the step's prompt as is",
-    ({ file, call }) => {
-      expect(codex.promptOf({ prompt: `${call} now`, skillFile: file })).toBe(
-        `Follow the skill ${call}: its instructions are in ${file}. Read that file first, then do what it says with what follows.\n\n${call} now`,
-      );
-    },
-  );
-
-  it("keeps the data block of the step after its call", () => {
-    const prompt = "/review the login\n\n<data>\nplan: ship it\n</data>";
-
-    expect(codex.promptOf({ prompt, skillFile: SKILL_FILE })).toBe(
-      `Follow the skill /review: its instructions are in ${SKILL_FILE}. Read that file first, then do what it says with what follows.\n\n${prompt}`,
-    );
-  });
-
   it("asks a reply and an empty set of outputs of a step that declares none", () => {
     expect(codex.schemaOf([])).toEqual({
       type: "object",

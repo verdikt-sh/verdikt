@@ -119,6 +119,21 @@ describe("SessionStatusDomainService", () => {
       ).toBe("working");
     });
 
+    it("keeps a request that names no tool until the last tool started before it is done", () => {
+      const asked = replay([
+        report("prompt-submitted"),
+        report("tool-started", tool("a")),
+        report("tool-started", tool("b")),
+        report("permission-asked"),
+        report("tool-ended", { toolUseId: "a" }),
+      ]);
+
+      expect(asked.status).toBe("needs-input");
+      expect(
+        statusAfter([report("tool-ended", { toolUseId: "b" })], asked),
+      ).toBe("working");
+    });
+
     it("needs input when the tool asks the user a question, until that tool is done", () => {
       const asked = replay([
         report("prompt-submitted"),

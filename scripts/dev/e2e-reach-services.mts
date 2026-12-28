@@ -23,7 +23,7 @@ export const SERVICES: readonly Reach[] = [
   },
   {
     area: "agents",
-    paths: core("agent-provider", "claude-code", "codex"),
+    paths: core("agent-provider", "claude-code", "codex", "grok"),
     words: [
       "agent-provider",
       "agent.queries",

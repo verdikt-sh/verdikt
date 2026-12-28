@@ -1,0 +1,79 @@
+import { grokBed } from "@repo/core/test-utils/grok-testing";
+import { describe, expect, it } from "vitest";
+
+const CONVERSATION = "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b";
+const FILE = `${CONVERSATION}.jsonl`;
+
+function line(role: string, texts: string[]): string {
+  return JSON.stringify({
+    role,
+    message: { content: texts.map((text) => ({ type: "text", text })) },
+  });
+}
+
+describe("GrokConversationService", () => {
+  const { conversation, shell } = grokBed();
+
+  it("keeps its conversations under the projects folder of the Grok home", () => {
+    shell.launchEnv = { HOME: "/home/ada" };
+    expect(conversation.folder()).toBe("/home/ada/.grok/agent-host/projects");
+
+    shell.launchEnv = { HOME: "/home/ada", GROK_HOME: "/work/grok" };
+    expect(conversation.folder()).toBe("/work/grok/agent-host/projects");
+  });
+
+  it.each([
+    { inside: ["repo", "agent-transcripts", CONVERSATION, FILE], named: true },
+    { inside: ["agent-transcripts", CONVERSATION, FILE], named: false },
+    {
+      inside: ["repo", "agent-transcripts", "parent", "subagents", FILE],
+      named: false,
+    },
+    {
+      inside: ["repo", "agent-transcripts", CONVERSATION, "other.jsonl"],
+      named: false,
+    },
+  ])("takes $inside for its file: $named", ({ inside, named }) => {
+    expect(conversation.isNamed(inside, CONVERSATION)).toBe(named);
+  });
+
+  it("reads what the user asked, out of what Grok puts around it, and what Grok answered", () => {
+    const asked = line("user", [
+      "<timestamp>Monday</timestamp>\n<user_query>\nFix the login\n</user_query>",
+    ]);
+    expect(conversation.saidIn(asked)).toEqual({
+      from: "user",
+      text: "Fix the login",
+    });
+    expect(conversation.turnIn(asked)).toEqual({ from: "user" });
+    expect(conversation.saidIn(line("assistant", ["One", "Two"]))).toEqual({
+      from: "assistant",
+      text: "One\n\nTwo",
+    });
+    expect(conversation.turnIn(line("assistant", ["One", "Two"]))).toEqual({
+      from: "assistant",
+      text: "Two",
+    });
+  });
+
+  it.each([
+    ["a line that is no JSON", "{"],
+    ["the context Grok adds", line("user", ["<system-reminder>x"])],
+    ["a line of another role", line("system", ["Rules"])],
+  ])("reads nothing in %s", (_name, text) => {
+    expect(conversation.saidIn(text)).toBeNull();
+    expect(conversation.turnIn(text)).toBeNull();
+  });
+
+  it("gives the last reply that holds a text", () => {
+    expect(
+      conversation.lastReplyIn([
+        line("assistant", ["One"]),
+        line("assistant", ["Two"]),
+        line("assistant", []),
+        line("user", ["Three"]),
+      ]),
+    ).toBe("Two");
+    expect(conversation.lastReplyIn([])).toBeNull();
+  });
+});

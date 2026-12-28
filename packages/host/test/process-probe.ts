@@ -27,6 +27,10 @@ export const fakeCodexProgram = fileURLToPath(
   new URL("fake-codex.mts", import.meta.url),
 );
 
+export const fakeGrokProgram = fileURLToPath(
+  new URL("fake-grok.mts", import.meta.url),
+);
+
 export const electronParentPort = fileURLToPath(
   new URL("electron-parent-port.mts", import.meta.url),
 );

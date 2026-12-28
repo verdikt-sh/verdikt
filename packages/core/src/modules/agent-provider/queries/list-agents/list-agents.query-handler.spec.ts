@@ -44,6 +44,19 @@ it("lists each agent with its names, what installs it and what it can do", async
         "sign-in",
       ],
     },
+    {
+      id: "grok",
+      label: "Grok",
+      command: "grok",
+      capabilities: [
+        "sessions",
+        "unattended",
+        "models",
+        "status",
+        "resume",
+        "sign-in",
+      ],
+    },
   ]);
   await module.close();
 });

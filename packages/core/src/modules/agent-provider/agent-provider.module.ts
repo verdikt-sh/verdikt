@@ -13,6 +13,8 @@ import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code
 import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
 import { CoreCodexModule } from "@repo/core/modules/codex/codex.module";
 import { CodexService } from "@repo/core/modules/codex/codex.service";
+import { CoreGrokModule } from "@repo/core/modules/grok/grok.module";
+import { GrokService } from "@repo/core/modules/grok/grok.service";
 
 interface AgentModule {
   module: Type;
@@ -22,6 +24,7 @@ interface AgentModule {
 const AGENTS: Readonly<Record<ListedAgent, AgentModule>> = {
   claude: { module: CoreClaudeCodeModule, service: ClaudeCodeService },
   codex: { module: CoreCodexModule, service: CodexService },
+  grok: { module: CoreGrokModule, service: GrokService },
 };
 
 @Module({

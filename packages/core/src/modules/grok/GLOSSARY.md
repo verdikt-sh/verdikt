@@ -1,0 +1,13 @@
+# Grok
+
+Capability: holds a session with Grok, and runs it once without a terminal user.
+
+`GrokService.agent()` gives Grok to the rest of Verdikt as an [agent provider](../agent-provider/GLOSSARY.md) (ADR-0313): `GrokInstallationService` finds the program, its version, its models and its sign-in, `GrokLaunchService` writes its command line and its environment, `GrokReportService` reads its hooks and `GrokConversationService` its conversation files (ADR-0315). `GrokPort` asks the program for what it knows, writes the **Hook plugin** and reads a conversation. `grok --version` runs only for a file whose stamp changed; the models are asked of `grok agent stdio`, whose first answer lists them.
+
+The model and the effort of a start are given in `GROK_CONFIG` alone: Grok keeps the ones of its options as the user's own defaults. An unattended run is one `grok --single` in its step's terminal, in a sandbox of Grok; once the process ends, `closingMessage()` reads the session's **Closing message** (see [Session](../session/GLOSSARY.md)) from the last reply of its conversation file.
+
+## Language
+
+**Hook plugin**:
+The folder beside `app.db` that holds the hooks of Verdikt in the plugin format of Grok, given to one **Start** (see [Session](../session/GLOSSARY.md)) with `--plugin-dir` and the same for all of them (ADR-0315).
+_Avoid_: agent plugin, extension

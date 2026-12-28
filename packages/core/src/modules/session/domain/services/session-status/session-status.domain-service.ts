@@ -199,8 +199,9 @@ export class SessionStatusDomainService {
     const paired = live.tools.findLast(
       (tool) =>
         tool.agentId === facts.agentId &&
-        tool.toolName === facts.toolName &&
-        tool.toolInputDigest === facts.toolInputDigest,
+        (facts.toolName === null ||
+          (tool.toolName === facts.toolName &&
+            tool.toolInputDigest === facts.toolInputDigest)),
     );
     return paired?.toolUseId ?? null;
   }

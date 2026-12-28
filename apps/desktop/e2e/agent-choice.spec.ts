@@ -3,6 +3,7 @@ import { type Page, test, expect } from "@playwright/test";
 import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import { fakeClaude } from "./fake-claude.js";
 import { codexRuns, fakeCodex } from "./fake-codex.js";
+import { fakeGrok, grokRuns } from "./fake-grok.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
@@ -16,8 +17,8 @@ import {
 import { repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
 import { reopenApp } from "./server-screen.js";
 import { resumeButton } from "./session-screen.js";
-import { askToQuit, quitDialog } from "./session-status-screen.js";
-import { expectTerminalText } from "./terminal-screen.js";
+import { askToQuit, headerGlyph, quitDialog } from "./session-status-screen.js";
+import { expectTerminalText, focusTerminal } from "./terminal-screen.js";
 
 const APP_URL = "verdikt-app://app/";
 const PATH_WITHOUT_AGENTS = "/usr/bin:/bin:/usr/sbin:/sbin";
@@ -151,5 +152,50 @@ test("a Codex that starts without its hooks says No status, is asked about befor
     {
       env: bothAgents({ FAKE_CODEX_NO_TRUST: "1", FAKE_CODEX_SIGNED_OUT: "1" }),
     },
+  );
+});
+
+test("Grok says when it waits for an answer while another of its tools ends, and goes back to its conversation once the app reopens", async () => {
+  const root = repository();
+  const home = prepareTestHome();
+  const userData = test.info().outputPath("user-data");
+  const claude = fakeClaude();
+  const env = { ...claude, PATH: [fakeGrok(), claude.PATH ?? ""].join(":") };
+  const { taskId, sessionId } = await withApp(
+    userData,
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, root);
+      await choose(page, "Agent", /^Grok/u);
+      await choose(page, "Model", /^Grok 4\.7/u);
+      const started = await submitSession(page, "Fix the login");
+      await expectTerminalText(page, "fake grok did: Fix the login");
+      expect(grokRuns()[0]?.config).toContain('"default":"grok-4.7"');
+
+      await focusTerminal(page);
+      await page.keyboard.type("ask");
+      await page.keyboard.press("Enter");
+      await expectTerminalText(page, "Allow Grok to run rm -rf dist?");
+      await expect(headerGlyph(page)).toHaveAccessibleName("Needs input");
+      return started;
+    },
+    { env, home },
+  );
+
+  await withApp(
+    userData,
+    async (app) => {
+      const page = await reopenApp(app);
+      await page.goto(`${APP_URL}tasks/${taskId}/sessions/${sessionId}`);
+      await resumeButton(page).click();
+      await expect.poll(() => grokRuns().length).toBe(2);
+      const [first, second] = grokRuns();
+      expect(second?.args.slice(0, 2)).toEqual([
+        "--resume",
+        first?.conversation,
+      ]);
+    },
+    { env, home },
   );
 });

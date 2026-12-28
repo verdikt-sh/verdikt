@@ -126,22 +126,22 @@ A step with no `agent:` runs with Claude. `agent:` names another one.
 steps:
   - skill: plan
   - skill: implement
-    agent: codex # runs this step with Codex
+    agent: codex # runs this step with Codex; grok runs it with Grok
   - skill: code-review # no agent: Claude again
 ```
 
 A step without `agent:` runs with Claude, whatever agent is chosen in New task or New session: that choice is for a prompt that starts no flow.
 
-`agent:` takes `claude` or `codex`. A step that names another agent is checked when the flow is read: it stays listed with its problem, and cannot start, when
+`agent:` takes `claude`, `codex` or `grok`. A step that names another agent is checked when the flow is read: it stays listed with its problem, and cannot start, when
 
-- the agent is unknown, ``Unknown agent `codx`. Did you mean `codex`? Agents: claude, codex.``;
+- the agent is unknown, ``Unknown agent `codx`. Did you mean `codex`? Agents: claude, codex, grok.``;
 - it is a script step, which has no agent;
 - it gives that agent an MCP server it cannot use yet, `Step 2 gives Codex the MCP server sentry, but Codex can't use MCP servers yet; only Claude does.`;
 - it says `session: reuse` or `fork` while that agent cannot go on from a conversation yet, or after a step that runs with another agent.
 
-Codex can do none of this yet: it takes no MCP server and goes on from no conversation. A step with another agent takes its own `model:`, or that agent's default model, never the flow's nor the New task bar's. Its agent's command is required like a command of `requires:`: the question at Start names it when it is missing, with those of the items of a `foreach:` list that is known by then, and Claude's for a `merge:` step, whose conflicts it resolves.
+Codex and Grok can do none of this yet: they take no MCP server and go on from no conversation. A step with another agent takes its own `model:`, or that agent's default model, never the flow's nor the New task bar's. Its agent's command is required like a command of `requires:`: the question at Start names it when it is missing, with those of the items of a `foreach:` list that is known by then, and Claude's for a `merge:` step, whose conflicts it resolves.
 
-A variant names its own agent with an `agent` field on its item, beside `skill`, `model` and `effort`: the same skill can run with Claude and with Codex, and a `choose:` step picks between them. The variant then takes its item's `model`, or its agent's default model. An item's agent is read when the variant starts, not when the flow is: an unknown agent, one that cannot do what the step asks, or one whose command is missing fails that variant.
+A variant names its own agent with an `agent` field on its item, beside `skill`, `model` and `effort`: the same skill can run with Claude, with Codex and with Grok, and a `choose:` step picks between them. The variant then takes its item's `model`, or its agent's default model. An item's agent is read when the variant starts, not when the flow is: an unknown agent, one that cannot do what the step asks, or one whose command is missing fails that variant.
 
 ```yaml
 - skill: implement
@@ -152,6 +152,8 @@ A variant names its own agent with an `agent` field on its item, beside `skill`,
 The task view shows the agent of each session step, and the sidebar names it after a step whose agent is not Claude, as `implement · Codex`.
 
 A Codex step runs `codex exec` once, in the step's terminal, with nobody to answer it: it reads the `SKILL.md` of its skill, as it was when the flow started, does the step, and ends with its reply and a value for each output the step declares. Once it exits, the outputs are recorded as if the step had posted them, and the reply ends the step as in a session: the step goes on when it carries the done marker, and waits otherwise. A Codex step that fails, or whose skill has no `SKILL.md`, waits; retry it to run it again, since it does not start twice.
+
+A Grok step runs `grok --single` once, in the same way. Its limits are the sandbox of Grok: it writes in the folder of its step and the temporary folders alone, nothing in a locked task folder, and anywhere with `permissions: full-access`.
 
 ## The conversation of a step
 
@@ -465,7 +467,7 @@ steps:
     tools: [clients, stats] # every tool of clients/, and the tool stats
 ```
 
-The agent of the step is told these names. They are advice: it can still use the other tools of the project. A Codex step is told them only with full access, `permissions: full-access`, since its sandbox lets it run no tool otherwise: check it when a flow gives `tools:` to a Codex step.
+The agent of the step is told these names. They are advice: it can still use the other tools of the project. A Codex step is told them only with full access, `permissions: full-access`, since its sandbox lets it run no tool otherwise: check it when a flow gives `tools:` to a Codex step. A Grok step runs them in its sandbox.
 
 A name that is neither a tool nor a folder of tools keeps the flow listed with its problem, and the question at Start covers the tools named here that are new or changed.
 
@@ -605,7 +607,7 @@ A step that fails stops the flow: the step shows in red with its log and, in the
 - **Retry** plays the step again, as the same step run and round. A script gets the same `VERDIKT_STEP_RUN_ID`, so it can tell it already ran and avoid acting twice. The earlier attempts stay on the step, each with its log or its conversation, its exit code and its dates: the arrow beside the step's name and the step's panel in the graph list them as runs. Retry, like an answer, an approval or a variant kept, turns on a task that is off.
 - **Skip** ends the step as skipped, with no outputs, and goes on where its `next:` leads. When that depends on the step's answer, Verdikt asks: `Skip step 3. Where does the flow go next?`, with a button for each step `next:` names. A step with no `next:` goes on to the step below it in the file, and skipping the last step ends the run. On a paused run, Skip passes the step and the run stays paused until **Resume**. A later step that reads an output of a skipped step does not start: the task shows `Step 4 needs the outputs of open-pr, which did not run`, with **Skip**.
 
-A step cut by **Turn off**, or found running when Verdikt starts with no process left behind it, did not fail: it reads `Step 2 was stopped`, with **Retry** and **Skip**. A step an agent plays offers **Continue** first: the same conversation goes on where it was cut, while **Retry** starts from scratch in a new one. A step that runs with Codex has no **Continue**. Verdikt starts no script again by itself, except [right after a Keep](#each-variant-from-the-same-start); for a script step the banner adds `This step may already have acted.`, and the step's page keeps the log the script had written.
+A step cut by **Turn off**, or found running when Verdikt starts with no process left behind it, did not fail: it reads `Step 2 was stopped`, with **Retry** and **Skip**. A step an agent plays offers **Continue** first: the same conversation goes on where it was cut, while **Retry** starts from scratch in a new one. A step that runs with Codex or Grok has no **Continue**. Verdikt starts no script again by itself, except [right after a Keep](#each-variant-from-the-same-start); for a script step the banner adds `This step may already have acted.`, and the step's page keeps the log the script had written.
 
 Quitting Verdikt, or closing its window, while an agent works or a script runs, a step's or `launch.sh`, asks first and lists them.
 
@@ -764,7 +766,7 @@ steps:
 
 ### A budget for each variant
 
-`budget:` on a variant step gives each variant a limit, in `minutes` from its start, in `tokens` its session spends (input and output, read from its transcript), or both; an item's own `budget` replaces the step's. A `run:` step reads only `minutes`, and so does a variant that runs with Codex, whose tokens Verdikt does not count. A `tool:` step takes no `budget:` of its own, only the `minutes` of an item's, and the time its question waits for your answer does not count, nor does the time the question of a tool waits in a sub-flow the variant plays. A variant still running when Verdikt opens again gets all its minutes again, since Verdikt does not know how long it waited or was closed.
+`budget:` on a variant step gives each variant a limit, in `minutes` from its start, in `tokens` its session spends (input and output, read from its transcript), or both; an item's own `budget` replaces the step's. A `run:` step reads only `minutes`, and so does a variant that runs with Codex or Grok, whose tokens Verdikt does not count. A `tool:` step takes no `budget:` of its own, only the `minutes` of an item's, and the time its question waits for your answer does not count, nor does the time the question of a tool waits in a sub-flow the variant plays. A variant still running when Verdikt opens again gets all its minutes again, since Verdikt does not know how long it waited or was closed.
 
 ```yaml
 - id: try
@@ -840,7 +842,7 @@ The `.js` is frozen with the run, like the script of a `run:` step, and asked ab
 
 Retry and Restart of a `workflow:` step resume its workflow instead of running it from the start: the new session goes on in the conversation of the step's earlier session, and Claude resumes the workflow run that conversation started, so the agents that already finished keep their results. When that conversation is gone, or the workflow has nothing to resume, the workflow starts afresh. A run again starts it afresh too.
 
-Only Claude runs a workflow. A `workflow:` step whose `agent:` is Codex keeps the flow listed with its problem: `Step 2 runs the workflow ship-deep, but Codex can't run a workflow; only Claude does. Use a sub-flow (flow:), whose steps each pick their agent.` A missing `.js` does too.
+Only Claude runs a workflow. A `workflow:` step whose `agent:` is another one, such as Codex, keeps the flow listed with its problem: `Step 2 runs the workflow ship-deep, but Codex can't run a workflow; only Claude does. Use a sub-flow (flow:), whose steps each pick their agent.` A missing `.js` does too.
 
 ## Answer from elsewhere: `notify:`
 

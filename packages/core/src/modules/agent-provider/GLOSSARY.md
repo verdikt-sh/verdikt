@@ -7,7 +7,7 @@ Each **Agent** is one module: it writes its **Description** in its own `domain/`
 ## Language
 
 **Agent**:
-A coding agent Verdikt can start, known by an id that is stored and never given to another one, such as `claude` or `codex`.
+A coding agent Verdikt can start, known by an id that is stored and never given to another one, such as `claude`, `codex` or `grok`.
 _Avoid_: vendor, engine, assistant
 
 **Agent provider**:

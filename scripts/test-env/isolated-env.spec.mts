@@ -87,11 +87,12 @@ test("moves the home and puts a claude that fails first in the PATH", () => {
   assert.equal(env.GIT_CONFIG_NOSYSTEM, "1");
 });
 
-test("the throwaway home puts a claude and a codex that fail first", () => {
+test("the throwaway home puts agents that fail first", () => {
   const { home, bin } = prepareTestHome();
   try {
     assert.equal(readlinkSync(join(bin, "claude")), "/usr/bin/false");
     assert.equal(readlinkSync(join(bin, "codex")), "/usr/bin/false");
+    assert.equal(readlinkSync(join(bin, "grok")), "/usr/bin/false");
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

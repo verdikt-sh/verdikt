@@ -1,0 +1,63 @@
+import type {
+  GrokHook,
+  GrokListedModel,
+  GrokPort,
+} from "@repo/core/modules/grok/adapters/grok/grok.port";
+
+export const FAKE_GROK_MODELS: readonly GrokListedModel[] = [
+  {
+    id: "grok-4.7",
+    name: "Grok 4.7",
+    description: "Built for complex coding.",
+    efforts: ["low", "medium", "high", "xhigh"],
+  },
+  { id: "composer-2.5", name: "Composer 2.5", description: null, efforts: [] },
+];
+
+export class FakeGrokAdapter implements GrokPort {
+  public readonly asked: string[] = [];
+  public models: readonly GrokListedModel[] | null = FAKE_GROK_MODELS;
+  public signedIn: boolean | null = true;
+  public version: string | null = "grok 2.0.25 (d45bc0d81417) [unified]";
+  public keptHooks: readonly GrokHook[] | null = null;
+  public keepsHooks = true;
+  private readonly conversations = new Map<string, readonly string[]>();
+
+  public wrote(conversationId: string, lines: readonly string[]): void {
+    this.conversations.set(conversationId, lines);
+  }
+
+  public stamp(executable: string): Promise<string | null> {
+    return Promise.resolve(`${executable}:${String(this.version)}`);
+  }
+
+  public printedVersion(_executable: string): Promise<string | null> {
+    return Promise.resolve(this.version);
+  }
+
+  public isSignedIn(_executable: string): Promise<boolean | null> {
+    return Promise.resolve(this.signedIn);
+  }
+
+  public listedModels(
+    _executable: string,
+  ): Promise<readonly GrokListedModel[] | null> {
+    this.asked.push("models");
+    return Promise.resolve(this.models);
+  }
+
+  public keepHooks(hooks: readonly GrokHook[]): Promise<string> {
+    if (!this.keepsHooks) {
+      return Promise.reject(new Error("the disk is full"));
+    }
+    this.keptHooks = hooks;
+    return Promise.resolve("/fake/grok-plugin");
+  }
+
+  public conversationLines(
+    _home: string,
+    conversationId: string,
+  ): Promise<readonly string[] | null> {
+    return Promise.resolve(this.conversations.get(conversationId) ?? null);
+  }
+}

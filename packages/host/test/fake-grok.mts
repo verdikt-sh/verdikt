@@ -1,0 +1,178 @@
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+
+type HookFile = { hooks: Record<string, { hooks: { command: string }[] }[]> };
+
+const [stateFile, answerFile, ...args] = process.argv.slice(2);
+if (stateFile === undefined || answerFile === undefined) {
+  throw new Error("usage: fake-grok <state file> <answer file> [grok args]");
+}
+const state = stateFile;
+const answer = answerFile;
+
+const THINKS_FOR_MS = Number(process.env.FAKE_GROK_THINKS_MS ?? "600");
+
+const MODELS = [
+  {
+    modelId: "grok-4.7",
+    name: "Grok 4.7",
+    description: "Built for complex coding.",
+    _meta: {
+      reasoningEfforts: ["low", "medium", "high"].map((value) => ({ value })),
+    },
+  },
+  { modelId: "composer-2.5", name: "Composer 2.5", description: null },
+];
+
+function valueOf(option: string): string | null {
+  const at = args.indexOf(option);
+  return at === -1 ? null : (args[at + 1] ?? null);
+}
+
+function record(id: string): void {
+  const line = {
+    args,
+    cwd: process.cwd(),
+    conversation: id,
+    config: process.env.GROK_CONFIG ?? null,
+  };
+  appendFileSync(state, `${JSON.stringify(line)}\n`);
+}
+
+function transcriptOf(id: string): string {
+  const home = process.env.GROK_HOME ?? join(homedir(), ".grok");
+  const folder = join(
+    home,
+    "agent-host/projects",
+    process.cwd().slice(1).replaceAll("/", "-"),
+    "agent-transcripts",
+    id,
+  );
+  mkdirSync(folder, { recursive: true });
+  return join(folder, `${id}.jsonl`);
+}
+
+function write(
+  file: string,
+  { role, text }: { role: "user" | "assistant"; text: string },
+): void {
+  const shown = role === "user" ? `<user_query>\n${text}\n</user_query>` : text;
+  const message = { content: [{ type: "text", text: shown }] };
+  appendFileSync(file, `${JSON.stringify({ role, message })}\n`);
+}
+
+function hooksGiven(): HookFile["hooks"] {
+  const folder = valueOf("--plugin-dir");
+  return folder === null
+    ? {}
+    : (
+        JSON.parse(
+          readFileSync(join(folder, "hooks/hooks.json"), "utf8"),
+        ) as HookFile
+      ).hooks;
+}
+
+function runOnce(prompt: string): void {
+  const id = valueOf("--session-id") ?? randomUUID();
+  record(id);
+  const file = transcriptOf(id);
+  write(file, { role: "user", text: prompt });
+  write(file, { role: "assistant", text: "I read the skill first." });
+  write(file, { role: "assistant", text: readFileSync(answer, "utf8") });
+}
+
+function serveModels(): void {
+  createInterface({ input: process.stdin }).on("line", (line) => {
+    const { id } = JSON.parse(line) as { id: number };
+    const result = { _meta: { modelState: { availableModels: MODELS } } };
+    process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id, result })}\n`);
+  });
+}
+
+function say(text: string): void {
+  process.stdout.write(`${text}\r\n`);
+}
+
+function interact(): void {
+  const resumed = args.includes("--fork-session") ? null : valueOf("--resume");
+  const id = valueOf("--session-id") ?? resumed ?? randomUUID();
+  const separator = args.indexOf("--");
+  const prompt = separator === -1 ? null : (args[separator + 1] ?? null);
+  const file = transcriptOf(id);
+  const hooks = hooksGiven();
+  let working: NodeJS.Timeout | null = null;
+
+  const tell = (event: string, fields: Record<string, unknown> = {}): void => {
+    for (const { hooks: commands } of hooks[event] ?? []) {
+      for (const { command } of commands) {
+        spawnSync("/bin/sh", ["-c", command], {
+          input: JSON.stringify({
+            session_id: id,
+            transcript_path: file,
+            hook_event_name: event,
+            ...fields,
+          }),
+          stdio: ["pipe", "ignore", "ignore"],
+        });
+      }
+    }
+  };
+  const turn = (text: string): void => {
+    say(`> ${text}`);
+    tell("UserPromptSubmit", { prompt: text });
+    write(file, { role: "user", text });
+    working = setTimeout(() => {
+      working = null;
+      const reply = `fake grok did: ${text}`;
+      write(file, { role: "assistant", text: reply });
+      say(reply);
+      tell("Stop", { last_assistant_message: reply });
+    }, THINKS_FOR_MS);
+  };
+  const ask = (): void => {
+    const long = { tool_name: "run_terminal_command", tool_use_id: "long" };
+    tell("PreToolUse", long);
+    tell("PreToolUse", { ...long, tool_use_id: "asked" });
+    tell("Notification", {
+      notification_type: "permission_prompt",
+      message: "Tool permission requested",
+    });
+    tell("PostToolUse", long);
+    say("Allow Grok to run rm -rf dist?");
+  };
+  const leave = (code: number): void => {
+    if (working !== null) clearTimeout(working);
+    tell("SessionEnd", { reason: "shutdown" });
+    process.exit(code);
+  };
+
+  record(id);
+  say("fake grok");
+  tell("SessionStart", { source: resumed === null ? "new" : "resume" });
+  if (prompt !== null) turn(prompt);
+
+  const lines = createInterface({ input: process.stdin });
+  lines.on("line", (line) => {
+    if (line === "ask") ask();
+    else if (line === "exit") leave(0);
+    else if (line !== "") turn(line);
+  });
+  lines.on("close", () => leave(0));
+  process.on("SIGTERM", () => leave(0));
+  process.on("SIGHUP", () => leave(0));
+}
+
+const single = valueOf("--single");
+if (args[0] === "agent") {
+  serveModels();
+} else if (args[0] === "whoami") {
+  process.stdout.write("Logged in as ada@example.com\n");
+} else if (single === null) {
+  interact();
+} else {
+  runOnce(single);
+}

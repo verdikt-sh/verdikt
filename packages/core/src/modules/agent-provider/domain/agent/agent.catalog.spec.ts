@@ -6,11 +6,11 @@ import {
 import { describe, expect, it } from "vitest";
 
 describe("agent catalog", () => {
-  it("names Claude and Codex, in that order, and labels them", () => {
-    expect(AGENT_NAMES).toEqual(["claude", "codex"]);
+  it("names Claude, Codex and Grok, in that order, and labels them", () => {
+    expect(AGENT_NAMES).toEqual(["claude", "codex", "grok"]);
     expect(
       AGENT_NAMES.map((name) => agentDescriptionOf(name)?.shortLabel),
-    ).toEqual(["Claude", "Codex"]);
+    ).toEqual(["Claude", "Codex", "Grok"]);
   });
 
   it("knows only the agents it names", () => {
@@ -20,7 +20,7 @@ describe("agent catalog", () => {
     expect(agentDescriptionOf("codx")).toBeNull();
   });
 
-  it("gives a step of Claude MCP servers, resumed conversations, workflows and a usage to read, and one of Codex none of them", () => {
+  it("gives a step of Claude MCP servers, resumed conversations, workflows and a usage to read, and one of another agent none of them", () => {
     expect(agentDescriptionOf("claude")?.step.capabilities).toEqual([
       "mcp",
       "resume",
@@ -28,5 +28,6 @@ describe("agent catalog", () => {
       "usage",
     ]);
     expect(agentDescriptionOf("codex")?.step.capabilities).toEqual([]);
+    expect(agentDescriptionOf("grok")?.step.capabilities).toEqual([]);
   });
 });
