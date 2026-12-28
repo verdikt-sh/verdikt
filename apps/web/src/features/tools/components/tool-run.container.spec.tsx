@@ -263,6 +263,26 @@ it("runs once for a double press, and again at once when a value changed", async
   expect(await runButton(/^Run/)).toBeVisible();
 });
 
+it("runs again at once with the values of an earlier run", async () => {
+  host.calls.mockResolvedValue({ calls: [CALL] });
+  vi.spyOn(performance, "now").mockReturnValue(1000);
+  const { user } = open();
+  const name = await screen.findByRole("textbox", { name: "name" });
+  await user.type(name, "Other");
+  await user.click(await runButton(/^Run/));
+  await screen.findByRole("region", { name: /^Result/ });
+
+  const runs = await screen.findByRole("list", { name: "Last runs" });
+  await user.click(within(runs).getByRole("button", { name: /You/ }));
+  expect(name).toHaveValue("Nova");
+  const next = { ...CALL, id: "second-call" };
+  host.run.mockResolvedValue({ answer: { kind: "started", callId: next.id } });
+  host.watchCall.mockImplementation(() => streamOf(changeOf(next)));
+  await user.click(await runButton(/^Run/));
+  expect(host.run).toHaveBeenCalledTimes(2);
+  expect(await runButton(/^Run/)).toBeVisible();
+});
+
 it("says which field is wrong and runs nothing", async () => {
   const { user } = open();
   await user.click(await runButton(/^Run/));
