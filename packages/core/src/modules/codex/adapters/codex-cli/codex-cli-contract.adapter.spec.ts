@@ -68,12 +68,21 @@ const LISTED = {
   service_tiers: [{ id: "priority", name: "Fast" }],
 };
 
+const REVIEW = {
+  name: "review",
+  description: "Read a diff.",
+  scope: "repo",
+  path: "/work/repo/.agents/skills/review/SKILL.md",
+};
+
+const OFF = { ...REVIEW, name: "off", scope: "user" };
+
 function programOf({ signedIn, trusts, broken }: Codex, homes: string): string {
   return `#!${process.execPath}
 const { appendFileSync } = require("node:fs");
 const { createInterface } = require("node:readline");
 const args = process.argv.slice(2);
-const asked = !args.includes("app-server") ? args[0] : args.length === 1 ? "instructions" : "trust";
+const asked = !args.includes("app-server") ? args[0] : args.length === 1 ? "home" : "trust";
 appendFileSync(${JSON.stringify(homes)}, JSON.stringify([asked, process.env.CODEX_HOME ?? null]) + "\\n");
 if (${String(broken)}) process.exit(3);
 if (asked === "debug") {
@@ -89,9 +98,13 @@ if (asked === "debug") {
 } else if (asked === "login") {
   console.error(${JSON.stringify(signedIn ? "Logged in using ChatGPT" : "Not logged in")});
   process.exitCode = ${signedIn ? "0" : "1"};
-} else if (asked === "instructions") {
+} else if (asked === "home") {
   createInterface({ input: process.stdin }).on("line", (line) => {
-    const { id, method } = JSON.parse(line);
+    const { id, method, params } = JSON.parse(line);
+    if (method === "skills/list") {
+      appendFileSync(${JSON.stringify(homes)}, JSON.stringify(["skills", process.env.CODEX_HOME ?? null]) + "\\n");
+      console.log(JSON.stringify({ id, result: { data: params.cwds.map((cwd) => ({ cwd, errors: [], skills: [${JSON.stringify({ ...REVIEW, enabled: true })}, ${JSON.stringify({ ...OFF, enabled: false })}] })) } }));
+    }
     if (method === "config/read") console.log(JSON.stringify({ id, result: { config: { model: "gpt-5.5", service_tier: "fast", sandbox_mode: "read-only", default_permissions: "mine", model_provider: "openai", cli_auth_credentials_store: "keyring", sandbox_workspace_write: { writable_roots: ["/opt/shared"], network_access: false }, developer_instructions: "Answer in haiku." } } }));
   });
 } else if (asked === "trust") {
@@ -157,8 +170,12 @@ function inMemory(codex: Codex): Promise<Opened> {
     codex.trusts && !codex.broken ? "given" : "refused",
   );
   cli.settings = codex.broken ? null : SETTINGS;
+  cli.skills = [{ ...REVIEW, file: REVIEW.path }].map(
+    ({ path: _, ...skill }) => skill,
+  );
   if (codex.broken) {
     cli.models = null;
+    cli.skills = null;
   }
   return Promise.resolve({
     cli,
@@ -234,6 +251,19 @@ describe.each([
     await expect(cli.ownSettings(executable)).resolves.toEqual(SETTINGS);
   });
 
+  it("reads the skills Codex finds in a folder, without the ones turned off", async () => {
+    const { cli, executable } = await open();
+
+    await expect(cli.listedSkills(executable, "/work/repo")).resolves.toEqual([
+      {
+        name: "review",
+        description: "Read a diff.",
+        scope: "repo",
+        file: "/work/repo/.agents/skills/review/SKILL.md",
+      },
+    ]);
+  });
+
   it("answers nothing when the program fails", async () => {
     const { cli, executable } = await open({ broken: true });
 
@@ -241,6 +271,9 @@ describe.each([
     await expect(cli.isSignedIn(executable)).resolves.toBeNull();
     await expect(cli.trustOf(executable, HOOKS)).resolves.toBeNull();
     await expect(cli.ownSettings(executable)).resolves.toBeNull();
+    await expect(
+      cli.listedSkills(executable, "/work/repo"),
+    ).resolves.toBeNull();
   });
 });
 
@@ -319,19 +352,21 @@ describe("NodeCodexCliAdapter", () => {
     expect(settingsIn(line)?.ownServer).toBe(true);
   });
 
-  it("opens the Codex home of the user for the sign-in and the instructions alone", async () => {
+  it("opens the Codex home of the user for the sign-in, the settings and the skills alone", async () => {
     const { cli, executable, homes, close } = await onDisk(SOUND);
     try {
       await cli.listedModels(executable);
       await cli.trustOf(executable, HOOKS);
       await cli.isSignedIn(executable);
       await cli.ownSettings(executable);
+      await cli.listedSkills(executable, "/work/repo");
 
       await expect(homes()).resolves.toEqual({
         debug: "/codex-home",
         trust: "/codex-home",
         login: USERS_HOME,
-        instructions: USERS_HOME,
+        home: USERS_HOME,
+        skills: USERS_HOME,
       });
     } finally {
       await close();

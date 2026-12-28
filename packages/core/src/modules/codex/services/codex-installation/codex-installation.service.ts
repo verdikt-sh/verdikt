@@ -6,6 +6,7 @@ import type {
   AgentModel,
   AgentModelList,
   AgentSignInState,
+  AgentSkill,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import {
   AGENT_DEFAULT_MODEL,
@@ -18,6 +19,7 @@ import {
   type CodexHookTrust,
   type CodexSettings,
   type CodexListedModel,
+  type CodexSkill,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import {
   CODEX_PORT,
@@ -31,6 +33,8 @@ import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/sh
 const COMMAND = CODEX_AGENT.command;
 
 const VERSION_TIMEOUT_MS = 2000;
+
+const PROJECT_SKILL = "repo";
 
 const VERSION = /\d+\.\d+\.\d+\S*/u;
 
@@ -54,12 +58,26 @@ interface Kept<T> {
   value: T;
 }
 
+function skillOf({ name, description, scope, file }: CodexSkill): AgentSkill {
+  return {
+    name,
+    description,
+    level: scope === PROJECT_SKILL ? "project" : "personal",
+    file,
+  };
+}
+
 @Injectable()
 export class CodexInstallationService {
   private version: Kept<string> | null = null;
   private models: Kept<readonly CodexListedModel[]> | null = null;
   private trust: Kept<Promise<readonly CodexHookTrust[] | null>> | null = null;
   private settings: Kept<CodexSettings> | null = null;
+
+  private readonly skills = new Map<
+    string,
+    Promise<readonly AgentSkill[] | null>
+  >();
 
   public constructor(
     @Inject(CODEX_PORT) private readonly port: CodexPort,
@@ -158,6 +176,18 @@ export class CodexInstallationService {
     return value;
   }
 
+  public skillsIn(folder: string): Promise<readonly AgentSkill[] | null> {
+    const running = this.skills.get(folder);
+    if (running !== undefined) {
+      return running;
+    }
+    const reading = this.readSkills(folder).finally(() =>
+      this.skills.delete(folder),
+    );
+    this.skills.set(folder, reading);
+    return reading;
+  }
+
   public async signInState(): Promise<AgentSignInState> {
     const path = await this.locate();
     const signedIn = path === null ? null : await this.cli.isSignedIn(path);
@@ -173,6 +203,21 @@ export class CodexInstallationService {
       this.port.stamp(join(this.home.path(), SETTINGS_FILE)),
     ]);
     return JSON.stringify(stamps);
+  }
+
+  private async readSkills(
+    folder: string,
+  ): Promise<readonly AgentSkill[] | null> {
+    const path = await this.locate();
+    const listed =
+      path === null ? [] : await this.cli.listedSkills(path, folder);
+    return (
+      listed
+        ?.filter(
+          ({ name }, at) => listed.findIndex((one) => one.name === name) === at,
+        )
+        .map(skillOf) ?? null
+    );
   }
 
   private async versionOf(path: string): Promise<string | null> {

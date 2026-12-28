@@ -113,6 +113,8 @@ import {
 import { SessionReplyFinishService } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.service";
 import { SessionRightsService } from "@repo/core/modules/session/services/session-rights/session-rights.service";
 import { SessionScreenService } from "@repo/core/modules/session/services/session-screen/session-screen.service";
+import { SessionSkillCallService } from "@repo/core/modules/session/services/session-skill-call/session-skill-call.service";
+import { SessionSkillsService } from "@repo/core/modules/session/services/session-skills/session-skills.service";
 import {
   DEFAULT_STATUS_REPORT_TIMINGS,
   STATUS_REPORT_TIMINGS,
@@ -263,6 +265,8 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionTitleService,
     SessionPromptService,
     SessionViewService,
+    SessionSkillCallService,
+    SessionSkillsService,
     SessionStatusReportService,
     SessionToolQuestionService,
     SessionReplyFinishService,

@@ -1,19 +1,24 @@
 import type { Preferences } from "@repo/sdk";
+import type { AgentAccountOverview } from "@repo/sdk/agent-account";
 import type { SessionAdditions } from "@repo/sdk/session";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { HOME_ACCOUNT, overviewOf } from "~/__tests__/agent-accounts";
 import { preferencesShowing } from "~/__tests__/server-state";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
+import { TooltipProvider } from "~/components/ui/tooltip";
 import { AgentsContainer } from "~/features/settings/agents.container";
 
 const host = vi.hoisted(() => ({
+  accounts: vi.fn<() => AgentAccountOverview>(),
   preferences: vi.fn<() => Promise<Preferences>>(),
   save: vi.fn<(choice: unknown) => Promise<null>>(),
   agentInstruction: vi.fn<() => Promise<{ text: string; lines: number }>>(),
   additions: vi.fn<() => Promise<SessionAdditions>>(),
+  found: [] as string[],
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -22,6 +27,17 @@ vi.mock("~/lib/host", async () => {
     preference: {
       get: () => host.preferences(),
       set: (choice) => host.save(choice),
+    },
+    agentProvider: {
+      find: ({ agent }) =>
+        Promise.resolve({
+          installation: host.found.includes(agent)
+            ? { path: `/usr/local/bin/${agent}`, version: "1.0.0" }
+            : null,
+        }),
+    },
+    agentAccount: {
+      overview: () => Promise.resolve({ overview: host.accounts(), next: 1 }),
     },
     session: {
       agentInstruction: () => host.agentInstruction(),
@@ -67,6 +83,8 @@ const ADDITIONS: SessionAdditions = {
 };
 
 beforeEach(() => {
+  host.found = ["claude"];
+  host.accounts.mockReset().mockReturnValue(overviewOf());
   host.preferences.mockReset().mockResolvedValue({
     ...preferencesShowing(null),
     effort: "high",
@@ -84,8 +102,10 @@ function openAgents(): void {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <AgentsContainer />
-      <ToasterMount />
+      <TooltipProvider>
+        <AgentsContainer />
+        <ToasterMount />
+      </TooltipProvider>
     </QueryClientProvider>,
   );
 }
@@ -104,7 +124,7 @@ it("offers the five efforts, checks the default one and keeps the one picked", a
   });
   expect(
     screen.getByText(
-      "How long the agent thinks. You can change it for each session.",
+      "How long Claude Code thinks. You can change it for each session.",
     ),
   ).toBeVisible();
 });
@@ -220,4 +240,47 @@ it("says the text could not be loaded when the host refuses", async () => {
     screen.queryByRole("button", { name: /Every session$/u }),
   ).not.toBeInTheDocument();
   expect(screen.queryByText(/down/u)).not.toBeInTheDocument();
+});
+
+it("names each installed agent on its own effort, and keeps the one picked for it", async () => {
+  host.found = ["claude", "codex"];
+  openAgents();
+
+  const codex = await screen.findByRole("radiogroup", {
+    name: "Default effort of Codex",
+  });
+  expect(
+    screen.getByRole("radiogroup", { name: "Default effort of Claude Code" }),
+  ).toBeVisible();
+  await userEvent.click(within(codex).getByRole("radio", { name: "Low" }));
+
+  await waitFor(() => {
+    expect(host.save).toHaveBeenCalledOnce();
+  });
+  expect(host.save).not.toHaveBeenCalledWith({ name: "effort", value: "low" });
+});
+
+it("shows neither the effort nor the accounts of an agent that is not installed", async () => {
+  host.found = ["codex"];
+  host.accounts.mockReturnValue(overviewOf({ accounts: [HOME_ACCOUNT] }));
+  openAgents();
+
+  expect(
+    await screen.findByRole("radiogroup", { name: "Default effort of Codex" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("radiogroup", { name: "Default effort of Claude Code" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("region", { name: "Agent accounts" }),
+  ).not.toBeInTheDocument();
+});
+
+it("keeps the accounts of a missing agent while several are listed", async () => {
+  host.found = ["codex"];
+  openAgents();
+
+  expect(
+    await screen.findByRole("region", { name: "Agent accounts" }),
+  ).toBeVisible();
 });

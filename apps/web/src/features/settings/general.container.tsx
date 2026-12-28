@@ -1,9 +1,10 @@
-import type { ReportWriter } from "@repo/sdk";
+import type { Agent, ReportWriter } from "@repo/sdk";
 import { useQuery } from "@tanstack/react-query";
 
 import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
 import { useCheckReleasesNow } from "~/api/release.queries";
+import { useReportWriterAgent } from "~/api/report-writer.queries";
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { useChangeCommandInstall } from "~/features/settings/api/command-install.mutations";
 import { useCommandInstall } from "~/features/settings/api/command-install.queries";
@@ -23,10 +24,14 @@ import { installUpdate, moveToApplications } from "~/lib/host";
 import { hostInfoQuery } from "~/lib/host-queries";
 import { notifySaveRefused } from "~/lib/notify";
 
-const WRITERS = [
-  { value: "agent", label: "An agent" },
-  { value: "as-is", label: "Me" },
-] as const satisfies { value: ReportWriter; label: string }[];
+type WriterOption = { value: ReportWriter; label: string };
+
+function writersOf({ shortLabel }: Agent): WriterOption[] {
+  return [
+    { value: "agent", label: shortLabel },
+    { value: "as-is", label: "Me" },
+  ];
+}
 
 function About() {
   const { data: app } = useQuery(hostInfoQuery());
@@ -59,6 +64,7 @@ function About() {
 }
 
 function ProblemReports() {
+  const writer = useReportWriterAgent() ?? null;
   const preferences = usePreferences();
   const savePreference = useSavePreference(notifySaveRefused);
   if (preferences.data === undefined) {
@@ -66,14 +72,16 @@ function ProblemReports() {
   }
   return (
     <SettingGroup title="Problem reports">
-      <SettingChoice
-        setting={GENERAL_SETTINGS["report-writer"]}
-        value={preferences.data.reportWriter}
-        options={WRITERS}
-        onValueChange={(value) => {
-          savePreference({ name: "reportWriter", value });
-        }}
-      />
+      {writer !== null && (
+        <SettingChoice
+          setting={GENERAL_SETTINGS["report-writer"]}
+          value={preferences.data.reportWriter}
+          options={writersOf(writer)}
+          onValueChange={(value) => {
+            savePreference({ name: "reportWriter", value });
+          }}
+        />
+      )}
       <SettingSwitch
         setting={GENERAL_SETTINGS["report-with-gh"]}
         detail="When it is signed in. Otherwise, your browser opens."

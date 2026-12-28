@@ -2,7 +2,7 @@ import type { Skill } from "@repo/sdk";
 import { useQuery } from "@tanstack/react-query";
 
 import { skillListQuery } from "~/lib/host-queries";
-import { AT_DEFAULT, type StartAsk } from "~/lib/start-ask";
+import { AT_DEFAULT, type SkillAsk } from "~/lib/start-ask";
 
 export type OfferedSkills = {
   skills: readonly Skill[];
@@ -14,10 +14,10 @@ export type OfferedSkills = {
 
 export function useSkills(
   repoId: string | null,
-  start: StartAsk = AT_DEFAULT,
+  ask: SkillAsk = AT_DEFAULT,
 ): OfferedSkills {
   const query = useQuery({
-    ...skillListQuery(repoId, start),
+    ...skillListQuery(repoId, ask),
     retryOnMount: false,
   });
   return {
@@ -27,7 +27,7 @@ export function useSkills(
     failed: query.isError && query.data === undefined,
     reread: () => {
       if (repoId !== null) {
-        void query.refetch();
+        void query.refetch({ cancelRefetch: false });
       }
     },
   };

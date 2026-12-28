@@ -255,6 +255,7 @@ describe("CreateTaskCommandHandler", () => {
         VERDIKT_HOOK_URL: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/u),
       },
       tellsStatus: true,
+      noticeIn: expect.any(Function),
     });
   });
 

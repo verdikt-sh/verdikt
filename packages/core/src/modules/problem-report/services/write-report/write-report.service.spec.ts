@@ -1,4 +1,9 @@
 import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
+import {
+  type AgentPrint,
+  AgentProviderService,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
+import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { DIAGNOSTIC_FILE_PORT } from "@repo/core/modules/problem-report/adapters/diagnostic-file/diagnostic-file.port";
 import { FakeDiagnosticFileAdapter } from "@repo/core/modules/problem-report/adapters/diagnostic-file/fake-diagnostic-file.adapter";
@@ -16,7 +21,9 @@ import {
   REPORT_ISSUE_SKILL,
   SessionService,
 } from "@repo/core/modules/session/session.service";
+import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import { CoreSystemModule } from "@repo/core/modules/system/system.module";
+import { fakeGrokOf } from "@repo/core/test-utils/grok-testing";
 import {
   bootTaskCreation,
   createTaskInRepo,
@@ -364,6 +371,59 @@ describe("WriteReportService", () => {
     environment.mockResolvedValue(null);
     await expect(write()).resolves.toEqual({ kind: "unavailable" });
     expect(bed.claudeCode.asked).toHaveLength(asked);
+  });
+
+  it("has the first installed agent that prints write the report, without the account of another", async () => {
+    await boot(false);
+    vi.spyOn(bed.module.get(ClaudeCodeService), "find").mockResolvedValue(null);
+    vi.spyOn(
+      bed.module.get(ShellEnvironmentService),
+      "locate",
+    ).mockImplementation((command) =>
+      Promise.resolve(command === "grok" ? "/usr/bin/grok" : null),
+    );
+    const environment = vi.spyOn(
+      bed.module.get(AgentAccountService),
+      "environmentShown",
+    );
+    const grok = fakeGrokOf(bed.module);
+    grok.printAnswer = WRITTEN;
+
+    await expect(write()).resolves.toMatchObject({
+      kind: "written",
+      draft: { title: "The terminal freezes" },
+    });
+
+    expect(grok.prints).toHaveLength(1);
+    expect(bed.claudeCode.asked).toEqual([]);
+    expect(environment).not.toHaveBeenCalled();
+  });
+
+  it("asks an agent without accounts whatever the account of the space on screen", async () => {
+    await boot(false);
+    const agents = bed.module.get(AgentProviderService);
+    const answer = vi.fn<AgentPrint["answer"]>().mockResolvedValue(WRITTEN);
+    const claude = agents.get("claude");
+    vi.spyOn(agents, "printer").mockResolvedValue({
+      description: { ...claude.description, accounts: false },
+      print: { answer, writesTitles: false },
+    });
+    vi.spyOn(
+      bed.module.get(AgentAccountService),
+      "environmentShown",
+    ).mockResolvedValue(null);
+
+    await expect(write()).resolves.toMatchObject({ kind: "written" });
+    expect(answer.mock.calls[0]?.[0].env).toEqual({});
+  });
+
+  it("is unavailable when no installed agent can print", async () => {
+    await boot(false);
+    bed.claudeCode.answerPrintsInTurn(WRITTEN);
+    vi.spyOn(bed.claudeCode, "locate").mockResolvedValue(null);
+
+    await expect(write()).resolves.toEqual({ kind: "unavailable" });
+    expect(bed.claudeCode.asked).toEqual([]);
   });
 
   it("asks Claude nothing and searches nothing when it cannot tell what to hide", async () => {

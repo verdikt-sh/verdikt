@@ -6,6 +6,14 @@ Each **Agent** is one module: it writes its **Description** in its own `domain/`
 
 ## Language
 
+**Skill sign**:
+The character a prompt puts before the name of a skill to call it, `/` for Claude Code and Grok and `$` for Codex (ADR-0330).
+_Avoid_: skill prefix, trigger character, sigil
+
+**Skill source**:
+Where the skills of an agent are known from: folders Verdikt reads, or the list the agent answers for a folder without a turn (ADR-0330).
+_Avoid_: skill provider, skill registry
+
 **Agent**:
 A coding agent Verdikt can start, known by an id that is stored and never given to another one, such as `claude`, `codex` or `grok`.
 _Avoid_: vendor, engine, assistant
@@ -51,9 +59,9 @@ One thing that happened in a session, named by a word from a closed list no agen
 _Avoid_: hook event, hook name
 
 **Unattended run**:
-One start of an agent with nobody at its terminal, which ends by itself and leaves a closing message.
+One start of an agent with nobody at its terminal, which ends by itself and leaves a closing message. The agent may have one sentence to tell about the folder it runs in, which the terminal shows above what it prints.
 _Avoid_: headless run, batch run
 
 **Print**:
-One answer asked of an agent outside any session, for a short title or a report.
+One answer asked of an agent outside any session, for a report, or for a short title when the agent answers fast and cheaply enough to write them. An agent never titles the session of another.
 _Avoid_: one-shot, completion

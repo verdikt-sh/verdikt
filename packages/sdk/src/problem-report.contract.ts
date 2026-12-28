@@ -1,6 +1,8 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { agentIdSchema } from "./preference.contract.js";
+
 export const hiddenKindSchema = z.enum([
   "secret",
   "home",
@@ -93,6 +95,10 @@ export const reportDraftSchema = renderedReportSchema.extend({
 
 export const reportTrackerSchema = z.strictObject({ signedIn: z.boolean() });
 
+export const reportWriterAgentSchema = z.strictObject({
+  agent: agentIdSchema.nullable(),
+});
+
 export const createdIssueSchema = z.strictObject({
   number: z.number().int(),
   url: z.url(),
@@ -134,6 +140,7 @@ export const problemReportContract = {
   diagnostics: oc.input(diagnosticsInputSchema).output(diagnosticsSchema),
   draft: oc.input(reportDraftInputSchema).output(reportDraftSchema),
   tracker: oc.output(reportTrackerSchema),
+  writer: oc.output(reportWriterAgentSchema),
   watchWriting: oc
     .input(reportWritingInputSchema)
     .output(eventIterator(reportWritingSchema)),
@@ -155,6 +162,7 @@ export type Report = z.infer<typeof reportSchema>;
 export type ReportDraftInput = z.infer<typeof reportDraftInputSchema>;
 export type ReportDraft = z.infer<typeof reportDraftSchema>;
 export type ReportTracker = z.infer<typeof reportTrackerSchema>;
+export type ReportWriterAgent = z.infer<typeof reportWriterAgentSchema>;
 export type DuplicateIssue = z.infer<typeof duplicateIssueSchema>;
 export type ReportWriting = z.infer<typeof reportWritingSchema>;
 export type CreatedIssue = z.infer<typeof createdIssueSchema>;

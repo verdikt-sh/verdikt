@@ -8,6 +8,7 @@ import {
   hookTrustIn,
   settingsIn,
   listedModelsIn,
+  listedSkillsIn,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.mapper";
 import type {
   CodexCliPort,
@@ -17,6 +18,7 @@ import type {
   CodexPrintRequest,
   CodexSettings,
   CodexListedModel,
+  CodexSkill,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import { printArgumentsOf } from "@repo/core/modules/codex/adapters/codex-cli/codex-print.constants";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -27,6 +29,8 @@ import type {
   RunOutput,
 } from "@repo/core/modules/process/process.service";
 import type { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
+
+const LOCAL_GIT_ONLY = { GIT_ALLOW_PROTOCOL: "file" };
 
 export interface NodeCodexCliOptions {
   home: string;
@@ -114,6 +118,20 @@ export class NodeCodexCliAdapter implements CodexCliPort {
       method: "hooks/list",
       params: { cwds: [this.options.home] },
       read: (line) => hookTrustIn(line, hooks),
+    });
+  }
+
+  public listedSkills(
+    executable: string,
+    folder: string,
+  ): Promise<readonly CodexSkill[] | null> {
+    return this.answered(executable, {
+      id: "skills",
+      args: [],
+      env: this.options.shell.agentEnvironment(LOCAL_GIT_ONLY),
+      method: "skills/list",
+      params: { cwds: [folder], forceReload: true },
+      read: listedSkillsIn,
     });
   }
 

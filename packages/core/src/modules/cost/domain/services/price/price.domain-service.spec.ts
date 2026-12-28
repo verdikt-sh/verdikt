@@ -1,9 +1,11 @@
+import type { AgentPrices } from "@repo/core/modules/agent-provider/domain/agent/agent-cost.types";
 import { CLAUDE_PRICES } from "@repo/core/modules/claude-code/domain/claude-price/claude-price.catalog";
 import { CODEX_PRICES } from "@repo/core/modules/codex/domain/codex-price/codex-price.catalog";
 import {
   type PricedReply,
   PriceDomainService,
 } from "@repo/core/modules/cost/domain/services/price/price.domain-service";
+import { GROK_PRICES } from "@repo/core/modules/grok/domain/grok-price/grok-price.catalog";
 import { describe, expect, it } from "vitest";
 
 const NOTHING = {
@@ -14,6 +16,13 @@ const NOTHING = {
   output: 0,
 };
 const MILLION = 1_000_000;
+
+function pricesOf(model: string): AgentPrices {
+  if (model.startsWith("gpt")) {
+    return CODEX_PRICES;
+  }
+  return /^(?:grok|composer)-/u.test(model) ? GROK_PRICES : CLAUDE_PRICES;
+}
 
 function usdOf(
   tokens: Partial<PricedReply["tokens"]>,
@@ -30,10 +39,7 @@ function usdOf(
     ...given,
     tokens: { ...NOTHING, ...tokens },
   };
-  const nanos = new PriceDomainService().nanosOf(
-    reply,
-    model.startsWith("gpt") ? CODEX_PRICES : CLAUDE_PRICES,
-  );
+  const nanos = new PriceDomainService().nanosOf(reply, pricesOf(model));
   return nanos === null ? null : nanos / 1_000_000_000;
 }
 
@@ -121,6 +127,20 @@ describe("PriceDomainService", () => {
     expect(
       usdOf({ output: MILLION }, { model: "gpt-6-luna", speed: "flex" }),
     ).toBe(0.25);
+  });
+
+  it("prices a reply of Grok at the public price of its model and the length of its prompt", () => {
+    const grok = { model: "grok-4.7-latest", promptTokens: 199_999 };
+    const long = { ...grok, promptTokens: 200_000 };
+
+    expect(usdOf({ input: MILLION }, grok)).toBe(2);
+    expect(usdOf({ cacheRead: MILLION }, grok)).toBe(0.5);
+    expect(usdOf({ output: MILLION }, grok)).toBe(6);
+    expect(usdOf({ input: MILLION }, long)).toBe(4);
+    expect(usdOf({ output: MILLION }, long)).toBe(12);
+    expect(usdOf({ cacheRead: MILLION }, { model: "grok-4.5" })).toBe(0.3);
+    expect(usdOf({ cacheRead: MILLION }, { model: "composer-2.5" })).toBe(0.2);
+    expect(usdOf({ input: MILLION }, { model: "composer-3" })).toBeNull();
   });
 
   it("prices a fast reply only for the prompts its speed has a public price for", () => {

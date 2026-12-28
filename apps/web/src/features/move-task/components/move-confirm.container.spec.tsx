@@ -42,6 +42,7 @@ const WHAT_MOVES =
   "The task moves to the Northwind space, and you keep working on it as before. Your team will see the task, its documents and its comments.";
 
 const host = vi.hoisted(() => ({
+  agent: "claude",
   get: vi.fn<() => Promise<Server>>(),
   check: vi.fn<(input: unknown) => Promise<null>>(),
   move: vi.fn<(input: unknown) => Promise<null>>(),
@@ -58,6 +59,10 @@ vi.mock("~/lib/host", async () =>
     server: { get: host.get, check: host.check },
     preference: { set: host.setPreference },
     task: {
+      list: async () => {
+        const { taskListOf } = await import("~/__tests__/task-list");
+        return taskListOf(TASK_ID, [host.agent]);
+      },
       moveToOrganisation: host.move,
       moveToPersonal: host.moveToPersonal,
       moveToPersonalFacts: host.facts,
@@ -100,6 +105,7 @@ function answerCopies(
 }
 
 beforeEach(() => {
+  host.agent = "claude";
   host.accounts.mockReset();
   host.accounts.mockReturnValue(host.never());
   host.get.mockReset();
@@ -426,17 +432,17 @@ it.each([
   [
     NORTHWIND,
     WORK_ACCOUNT.id,
-    "From their next start, its sessions use robin@acme.example.com, the account of Northwind. Their conversations come along.",
+    "From their next start, its Claude sessions use robin@acme.example.com, the account of Northwind. Their conversations come along.",
   ],
   [
     PERSONAL,
     WORK_ACCOUNT.id,
-    "From their next start, its sessions use robin@example.com, the account of Personal. Their conversations come along.",
+    "From their next start, its Claude sessions use robin@example.com, the account of Personal. Their conversations come along.",
   ],
   [
     NORTHWIND,
     null,
-    "At the next start, Verdikt asks which account Northwind uses. The conversations come along.",
+    "At the next start, Verdikt asks which Claude account Northwind uses. The conversations come along.",
   ],
 ])(
   "says which account the sessions take in %o when it uses %s",
@@ -467,6 +473,18 @@ it.each([
     }),
     next: 1,
   });
+
+  const dialog = await openQuestion();
+  await waitFor(() => {
+    expect(descriptionOf(dialog)).toContain("Its conversations are copied");
+  });
+
+  expect(dialog).not.toHaveTextContent(/account/u);
+});
+
+it("says nothing about accounts for a task whose agents have none", async () => {
+  host.agent = "codex";
+  host.accounts.mockResolvedValue({ overview: overviewOf(), next: 1 });
 
   const dialog = await openQuestion();
   await waitFor(() => {

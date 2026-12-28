@@ -2,7 +2,9 @@ import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import {
   appendFileSync,
+  existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   writeFileSync,
 } from "node:fs";
@@ -103,11 +105,42 @@ function trustedHooks(): Hook[] {
   );
 }
 
+function skillsIn(folder: string): Record<string, unknown>[] {
+  const skills = join(folder, ".agents/skills");
+  if (!existsSync(skills)) return [];
+  return readdirSync(skills).map((name) => {
+    const path = join(skills, name, "SKILL.md");
+    const description = /^description: (.*)$/mu.exec(
+      readFileSync(path, "utf8"),
+    );
+    return {
+      name,
+      description: description?.[1] ?? "",
+      path,
+      scope: "repo",
+      enabled: true,
+    };
+  });
+}
+
 function serveHooks(): void {
   const lines = createInterface({ input: process.stdin });
   lines.on("line", (line) => {
-    const { id, method } = JSON.parse(line) as { id?: number; method: string };
+    const { id, method, params } = JSON.parse(line) as {
+      id?: number;
+      method: string;
+      params?: { cwds?: string[] };
+    };
     if (id === undefined) return;
+    if (method === "skills/list") {
+      const data = (params?.cwds ?? []).map((cwd) => ({
+        cwd,
+        skills: skillsIn(cwd),
+        errors: [],
+      }));
+      process.stdout.write(`${JSON.stringify({ id, result: { data } })}\n`);
+      return;
+    }
     const result =
       method === "config/read"
         ? {

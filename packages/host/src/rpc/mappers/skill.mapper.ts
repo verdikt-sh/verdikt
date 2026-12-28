@@ -5,6 +5,7 @@ import type { ListSkillsInput, Skill, SkillList } from "@repo/sdk";
 export function toListSkillsQuery(input: ListSkillsInput): ListSkillsQuery {
   return new ListSkillsQuery({
     repoId: input.repoId,
+    agent: input.agent,
     startRef: input.startRef,
     taskId: input.taskId,
   });

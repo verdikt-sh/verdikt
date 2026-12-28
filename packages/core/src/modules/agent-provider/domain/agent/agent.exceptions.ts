@@ -9,6 +9,10 @@ export class AgentCannotLockException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.AGENT_CANNOT_LOCK;
 }
 
+export class AgentSkillsUnreadException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.AGENT_SKILLS_UNREAD;
+}
+
 export class AgentNotSetUpException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.AGENT_NOT_SET_UP;
 }

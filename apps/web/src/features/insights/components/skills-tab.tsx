@@ -27,7 +27,7 @@ function callersOf({ byPerson, byFlow, byAgent }: InsightsSkill): string {
   return [
     `${formatCount(byPerson)} by a person`,
     `${formatCount(byFlow)} by a flow`,
-    `${formatCount(byAgent)} by the agent`,
+    ...(byAgent === 0 ? [] : [`${formatCount(byAgent)} by the agent`]),
   ].join(" · ");
 }
 
@@ -49,7 +49,7 @@ export function SkillsTab({ skills: found, narrowed }: SkillsTabProps) {
     <div className="flex flex-col gap-4">
       <FiguresCard
         title="Skills"
-        description="Personal skills never leave the device"
+        description="Personal skills never leave the device. A dash means no agent told it picked the skill by itself: not every agent does."
         empty={skills.length === 0 ? "No skill use matches" : null}
       >
         <SkillsTable rows={skills} />
@@ -101,7 +101,13 @@ function SkillsTable({ rows }: { rows: readonly InsightsSkill[] }) {
             )}
             <WideCell>{formatCount(row.byPerson)}</WideCell>
             <WideCell>{formatCount(row.byFlow)}</WideCell>
-            <WideCell>{formatCount(row.byAgent)}</WideCell>
+            <WideCell>
+              {row.byAgent === 0 ? (
+                <span className="text-muted-foreground">–</span>
+              ) : (
+                formatCount(row.byAgent)
+              )}
+            </WideCell>
           </TableRow>
         ))}
       </TableBody>

@@ -8,6 +8,8 @@ Most people describe a problem in one sentence, where a maintainer needs steps, 
 
 **Claude writes by default, and the user can send as is.** The raw draft is on screen at once, and Claude's sections join it when they come. What the user already edited is never overwritten, unless they go Back and Claude writes that text again, which drops their edit; their own words are never rewritten, and a print that fails leaves the raw draft. "Create issue" waits for Claude, or for the click that sends the report as is. Closing the report kills the print.
 
+**The writer is the first installed agent that can print, and is named.** Claude is the first one that could. The host says which agent writes, so the app and the `verdikt` command name the same one. When no installed agent can print, neither offers a choice nor waits, and the words go as they are.
+
 **A report takes two prints, apart from the titles.** The first writes the draft and the words to search; the second, when the search found something, names which issues found are about the same problem. They have their own queue, so a report of a minute never holds back the title of a new session.
 
 **The prints of a report are isolated.** Added to what every print already refuses, its tools, hooks and MCP servers, such a print runs in safe mode, with the user's settings alone and from the root folder, so no project's `CLAUDE.md`, plugin or skill joins it. A Claude Code that refuses one of these flags writes no report: an isolated print is never retried with fewer.

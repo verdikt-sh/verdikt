@@ -9,16 +9,28 @@ export interface LockedFolders {
   lockOf(taskId: string): Promise<TaskLock>;
 }
 
+export interface SessionPlaced {
+  taskId: string;
+  laneId: string | null;
+}
+
+export type FolderOfSession = (
+  session: SessionPlaced,
+) => Promise<string | null>;
+
 export interface SessionStartInput {
   sessionId: string;
   folders?: LockedFolders;
   signal?: AbortSignal;
   runId?: string | null;
+  folderOf?: FolderOfSession;
 }
 
 export const NO_LOCKED_FOLDER: LockedFolders = {
   lockOf: () => Promise.resolve({ kind: "none" }),
 };
+
+export const NO_SESSION_FOLDER: FolderOfSession = () => Promise.resolve(null);
 
 export interface SessionStart {
   taskId: string;
@@ -27,6 +39,7 @@ export interface SessionStart {
   args: string[];
   env: Record<string, string>;
   tellsStatus: boolean;
+  noticeIn: (folder: string) => Promise<string | null>;
 }
 
 export interface NewSession extends SessionChoices {

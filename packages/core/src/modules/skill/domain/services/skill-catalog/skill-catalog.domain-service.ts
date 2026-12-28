@@ -44,6 +44,21 @@ export class SkillCatalogDomainService {
       .map(({ skill, source }) => ({ ...skill, level: source }));
   }
 
+  public offered(skills: readonly ListedSkill[]): ListedSkill[] {
+    return skills
+      .filter(({ name }) => !REFUSED_IN_A_NAME.test(name))
+      .map(({ name, description, level }) => ({
+        name,
+        description: this.cut(this.filled(description)),
+        level,
+      }))
+      .toSorted(
+        (a, b) =>
+          LISTED_FIRST[a.level] - LISTED_FIRST[b.level] ||
+          a.name.localeCompare(b.name, "en"),
+      );
+  }
+
   public outranked({ project, personal }: SkillSources): ListedSkill[] {
     const winning = this.byName({ project: [], personal });
     return this.listed({ project, personal: [] }).filter(({ name }) =>
@@ -108,16 +123,16 @@ export class SkillCatalogDomainService {
     }
     const description =
       this.filled(fields.get("description") ?? null) ?? this.firstLineOf(body);
-    return {
-      name,
-      description:
-        description === null ? null : description.slice(0, DESCRIPTION_MAX),
-    };
+    return { name, description: this.cut(description) };
   }
 
   private nameOf(folder: string, { fields }: Frontmatter): string | null {
     const name = this.filled(fields.get("name") ?? null) ?? folder;
     return name.length > NAME_MAX || REFUSED_IN_A_NAME.test(name) ? null : name;
+  }
+
+  private cut(description: string | null): string | null {
+    return description?.slice(0, DESCRIPTION_MAX) ?? null;
   }
 
   private filled(value: string | null): string | null {

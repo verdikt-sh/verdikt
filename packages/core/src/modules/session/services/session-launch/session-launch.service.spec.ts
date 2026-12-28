@@ -1,3 +1,4 @@
+import { EventBus } from "@nestjs/cqrs";
 import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { AGENT_PLUGIN_PORT } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.port";
 import { FakeAgentPluginAdapter } from "@repo/core/modules/session/adapters/agent-plugin/fake-agent-plugin.adapter";
@@ -6,7 +7,9 @@ import { InMemoryConversationStoreAdapter } from "@repo/core/modules/session/ada
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import type { SessionStart } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
+import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { fakeCodexCliOf } from "@repo/core/test-utils/codex-testing";
 import {
   FakeShellEnvironmentAdapter,
   SHELL_ENVIRONMENT_PORT,
@@ -29,7 +32,10 @@ describe("a session of Codex", () => {
   let receiver: FakeHookReceiverAdapter;
   let store: InMemoryConversationStoreAdapter;
 
-  async function open(executable: string | null): Promise<void> {
+  async function open(
+    executable: string | null,
+    prompt = "Fix the login",
+  ): Promise<void> {
     receiver = new FakeHookReceiverAdapter();
     store = new InMemoryConversationStoreAdapter();
     const shell = new FakeShellEnvironmentAdapter();
@@ -54,7 +60,7 @@ describe("a session of Codex", () => {
     await sessions.create({
       id: SESSION,
       taskId: TASK,
-      prompt: "Fix the login",
+      prompt,
       agent: "codex",
       model: "default",
       effort: "high",
@@ -72,6 +78,13 @@ describe("a session of Codex", () => {
   function started(): Promise<SessionStart> {
     return sessions.start({ sessionId: SESSION }, (start) =>
       Promise.resolve(start),
+    );
+  }
+
+  function startedIn(folder: string | null): Promise<SessionStart> {
+    return sessions.start(
+      { sessionId: SESSION, folderOf: () => Promise.resolve(folder) },
+      (start) => Promise.resolve(start),
     );
   }
 
@@ -159,5 +172,78 @@ describe("a session of Codex", () => {
         lockOf: () => Promise.resolve({ kind: "folder", folder: "/work/task" }),
       }),
     ).rejects.toMatchObject({ code: "AGENT.CANNOT_LOCK" });
+  });
+
+  describe("its skills", () => {
+    const FOLDER = "/worktrees/fix-login";
+
+    async function openWith(prompt: string): Promise<void> {
+      await bed.module.close();
+      await open("/app/verdikt", prompt);
+      fakeCodexCliOf(bed.module).skills = [
+        {
+          name: "review",
+          description: null,
+          scope: "repo",
+          file: `${FOLDER}/.agents/skills/review/SKILL.md`,
+        },
+      ];
+    }
+
+    it.each([
+      { prompt: "/review the login", given: "$review the login" },
+      { prompt: "/review", given: "$review" },
+      { prompt: "$review the login", given: "$review the login" },
+      { prompt: "/unknown the login", given: "/unknown the login" },
+      { prompt: "Then /review it", given: "Then /review it" },
+    ])("gives Codex $given for $prompt", async ({ prompt, given }) => {
+      await openWith(prompt);
+
+      const { args } = await startedIn(FOLDER);
+
+      expect(args.at(-1)).toBe(given);
+    });
+
+    it("leaves the prompt as it is when the folder or the list is unknown", async () => {
+      await openWith("/review the login");
+      expect((await startedIn(null)).args.at(-1)).toBe("/review the login");
+
+      await openWith("/review the login");
+      fakeCodexCliOf(bed.module).skills = null;
+      expect((await startedIn(FOLDER)).args.at(-1)).toBe("/review the login");
+    });
+
+    it("tells the skills a prompt typed later calls, with the level Codex gives", async () => {
+      await openWith("Fix the login");
+      const called: SessionSkillCalledEvent["props"][] = [];
+      bed.module.get(EventBus).subscribe((event) => {
+        if (event instanceof SessionSkillCalledEvent) {
+          called.push(event.props);
+        }
+      });
+      const { env } = await startedIn(FOLDER);
+
+      receiver.deliver({
+        token: env.VERDIKT_HOOK_TOKEN ?? "",
+        event: "UserPromptSubmit",
+        body: {
+          session_id: CONVERSATION,
+          prompt: "$review it for $5 or $HOME",
+        },
+      });
+
+      await vi.waitFor(() => {
+        expect(called).toEqual([
+          expect.objectContaining({
+            sessionId: SESSION,
+            conversationId: CONVERSATION,
+            skill: "review",
+            level: "project",
+            caller: "person",
+            stepIndex: null,
+          }),
+        ]);
+      });
+    });
   });
 });

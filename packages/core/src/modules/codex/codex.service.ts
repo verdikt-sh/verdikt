@@ -91,13 +91,20 @@ export class CodexService implements OnApplicationBootstrap {
         resumes: true,
         locksFolder: true,
         commandDoor: "mailbox",
-        listsSkills: false,
+        skills: {
+          sign: "$",
+          source: {
+            from: "agent",
+            list: (folder) => this.installation.skillsIn(folder),
+          },
+        },
       },
       unattended: {
         start: (run) => this.start(run),
         closingMessage: (runId) => this.closingMessage(runId),
         discard: (runId) => this.discard(runId),
         confinesOf: (mode) => this.starts.confinesOf(mode),
+        noticeIn: () => Promise.resolve(null),
         runsCommand: true,
       },
       signIn: {

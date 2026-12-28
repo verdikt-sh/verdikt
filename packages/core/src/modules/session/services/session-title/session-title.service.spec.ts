@@ -16,6 +16,7 @@ import {
   type NewSession,
   SessionService,
 } from "@repo/core/modules/session/session.service";
+import { fakeGrokOf } from "@repo/core/test-utils/grok-testing";
 import {
   bootTaskCreation,
   type TaskCreationBed,
@@ -263,24 +264,23 @@ describe("SessionTitleService", () => {
     expect(JSON.stringify(claudeCode.asked)).not.toContain(FIRST_LINE);
   });
 
-  it("asks another agent for the short title when the agent of the first step cannot print one", async () => {
+  it("keeps the first line of a flow's first step when its agent writes no titles, and asks no other agent", async () => {
     await create(NEW_SESSION, {
       seq: 1,
       title: null,
       prompt: "/research Fix the login page",
-      agent: "codex",
+      agent: "grok",
       model: "default",
       effort: "low",
       instruction: null,
       conversation: { kind: "new" },
       environment: {},
     });
+    await setImmediate();
 
-    printed.resolve({ kind: "answered", text: "Login crash on Safari" });
-
-    await vi.waitFor(() => {
-      expect(titled).toHaveLength(1);
-    });
+    expect(titled).toEqual([]);
+    expect(claudeCode.asked).toEqual([]);
+    expect(fakeGrokOf(bed.module).prints).toEqual([]);
   });
 
   it("asks no short title for a session made for a later step, whose pending prompt titles no task, and keeps its step's title", async () => {

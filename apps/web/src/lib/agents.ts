@@ -1,12 +1,10 @@
-import type { Agent, AgentCapability } from "@repo/sdk";
+import type { Agent, AgentCapability, Preferences } from "@repo/sdk";
 
 import { capitalized } from "~/lib/capitalized";
 
 export const AGENT_SEARCH_WORDS = "claude code codex grok";
 
 export const TASK_AGENT = "claude";
-
-export const ACCOUNT_AGENT = "claude";
 
 export type ChoosingAgent = Pick<Agent, "id" | "startsByDefault">;
 
@@ -43,4 +41,10 @@ export function agentShortNameOf(
   id: string,
 ): string {
   return agentIn(agents, id)?.shortLabel ?? capitalized(id);
+}
+
+export function agentsPromptedBy(
+  preferences: Pick<Preferences, "agent"> | undefined,
+): string[] {
+  return [...new Set([TASK_AGENT, preferences?.agent ?? TASK_AGENT])];
 }

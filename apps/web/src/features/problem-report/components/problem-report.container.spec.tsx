@@ -71,6 +71,7 @@ const host = vi.hoisted(() => ({
     vi.fn<
       (input: { draft: Report }, signal: AbortSignal) => Promise<ReportWriting>
     >(),
+  writer: vi.fn<() => Promise<{ agent: string | null }>>(),
   draft: vi.fn<(input: ReportDraftInput) => Promise<ReportDraft>>(),
   tracker: vi.fn<() => Promise<ReportTracker>>(),
   create: vi.fn<(report: Report) => Promise<CreatedIssue>>(),
@@ -170,6 +171,7 @@ vi.mock("~/lib/host", async () => {
       problemReport: {
         diagnostics: host.diagnostics,
         draft: host.draft,
+        writer: host.writer,
         tracker: host.tracker,
         create: host.create,
         browserUrl: host.browserUrl,
@@ -198,6 +200,7 @@ beforeEach(() => {
   host.preferences
     .mockReset()
     .mockResolvedValue({ ...preferencesShowing(null), reportWriter: "as-is" });
+  host.writer.mockReset().mockResolvedValue({ agent: "claude" });
   host.writing.mockReset().mockReturnValue(new Promise(() => undefined));
   host.copy.mockReset().mockResolvedValue();
   host.diagnostics.mockReset().mockResolvedValue({ text: "DIAG", hidden: [] });
@@ -1198,7 +1201,7 @@ describe("the report an agent writes", () => {
   it("writes by default, for this report until the writer is changed", async () => {
     await described();
 
-    await screen.findByText("an agent, from your text");
+    await screen.findByText("Claude, from your text");
     press("Send as is");
     expect(screen.getByText("Sent as you wrote it.")).toBeInTheDocument();
     press("Review");
@@ -1207,11 +1210,27 @@ describe("the report an agent writes", () => {
     expect(shown("Title")).toBe(WORDS);
   });
 
+  it("offers no writer and sends the words when no installed agent can write", async () => {
+    host.writer.mockResolvedValue({ agent: null });
+    await described();
+    await waitFor(() => {
+      expect(host.writer).toHaveBeenCalled();
+    });
+
+    expect(
+      screen.queryByRole("button", { name: /write it$|^Send as is$/u }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/from your text/u)).not.toBeInTheDocument();
+    press("Review");
+    await primary(CREATE);
+    expect(host.writing).not.toHaveBeenCalled();
+  });
+
   it("lets an agent write one report when the setting says as is", async () => {
     prefer({ reportWriter: "as-is" });
     host.writing.mockResolvedValue(WRITTEN);
     await described();
-    fireEvent.click(await primary(/^Let an agent write it$/u));
+    fireEvent.click(await primary(/^Let Claude write it$/u));
     press("Review");
 
     expect(
@@ -1225,7 +1244,7 @@ describe("the report an agent writes", () => {
 
     expect(shown("What happened")).toBe(WORDS);
     expect(shown("Diagnostics")).toBe("DIAG");
-    expect(screen.getByText("An agent is writing…")).toBeInTheDocument();
+    expect(screen.getByText("Claude is writing…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: CREATE })).toBeDisabled();
     await write(WRITTEN);
     await screen.findByRole("textbox", { name: "Steps to reproduce" });
@@ -1351,7 +1370,7 @@ describe("the report an agent writes", () => {
     await waitFor(() => {
       expect(host.ended).toHaveBeenCalled();
     });
-    expect(screen.queryByText("An agent is writing…")).not.toBeInTheDocument();
+    expect(screen.queryByText("Claude is writing…")).not.toBeInTheDocument();
     fireEvent.click(await primary(CREATE));
     await waitFor(() => {
       expect(host.create).toHaveBeenCalledExactlyOnceWith(POSTED);
@@ -1392,7 +1411,7 @@ describe("the report an agent writes", () => {
     await reviewedByAgent();
 
     expect(
-      await screen.findByText(/The agent couldn't write it/u),
+      await screen.findByText(/Claude couldn't write it/u),
     ).toBeInTheDocument();
     expect(withinScroll()).not.toHaveTextContent("couldn't write it");
     fireEvent.click(await primary(CREATE));

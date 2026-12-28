@@ -1,3 +1,4 @@
+import { FAKE_CLAUDE_CODE } from "@repo/core/test-utils/agent-provider-testing";
 import {
   type FakeReporting,
   fakeReportingOf,
@@ -67,6 +68,13 @@ describe("the report command", () => {
     const alone = await bed.run(REPORT, inTerminal);
     expect(alone.err).toContain("these are your own words");
     expect(alone.err).toContain("Title: The sidebar flickers");
+  });
+
+  it("keeps the words of the person, without naming an agent, when none can write", async () => {
+    claude.replace({ ...FAKE_CLAUDE_CODE, executable: false });
+    const alone = await bed.run(REPORT, { tty: true, answer: "y" });
+    expect(alone.err).toContain("Title: The sidebar flickers");
+    expect(alone.err).not.toMatch(/writes it from your words|could not write/u);
   });
 
   it("keeps the words an agent wrote", async () => {

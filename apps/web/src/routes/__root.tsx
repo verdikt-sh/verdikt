@@ -40,6 +40,7 @@ import { useUpdateCheckMenu } from "~/hooks/use-update-check-menu";
 import { agentAccountsQuery } from "~/lib/agent-accounts-query";
 import { agentQuery, agentsQuery } from "~/lib/agent-queries";
 import { serverQuery, syncStatusQuery } from "~/lib/host-queries";
+import { reportWriterQuery } from "~/lib/report-writer-query";
 
 export type RouterContext = { queryClient: QueryClient };
 
@@ -120,6 +121,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       )
       .catch(() => null);
     void context.queryClient.query(agentAccountsQuery()).catch(() => null);
+    void context.queryClient.query(reportWriterQuery()).catch(() => null);
   },
   component: RootLayout,
 });

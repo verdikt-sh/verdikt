@@ -11,13 +11,16 @@ export type GrokRun = {
   config: string;
 };
 
-export function fakeGrok(answer: unknown = {}): string {
+export function fakeGrok(
+  answer: unknown = {},
+  env: Readonly<Record<string, string>> = {},
+): string {
   return installFakeProgram(
     {
       command: COMMAND,
       program: fakeGrokProgram,
       version: "grok 2.0.25 (d45bc0d81417) [unified]",
-      env: {},
+      env,
     },
     answer,
   );

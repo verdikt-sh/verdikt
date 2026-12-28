@@ -40,6 +40,7 @@ const hookBodySchema = z.object({
   turn_id: text,
   model: text,
   last_assistant_message: text,
+  prompt: text,
 });
 
 type HookBody = z.infer<typeof hookBodySchema>;
@@ -53,7 +54,10 @@ const EMPTY_BODY: HookBody = {
   turn_id: null,
   model: null,
   last_assistant_message: null,
+  prompt: null,
 };
+
+const TYPED_SKILL = /(?<![\w$])\$([\p{L}\p{N}_]+(?:[:-][\p{L}\p{N}_]+)*)/gu;
 
 const commandSchema = z.object({
   command: z.union([z.string(), z.array(z.string())]),
@@ -103,6 +107,7 @@ export class CodexReportService implements AgentStatus {
         promptId: isSubagent ? null : data.turn_id,
         switchedModel: isSubagent ? null : data.model,
         lastAssistantMessage: data.last_assistant_message,
+        typedSkills: data.agent_id === null ? this.typedIn(data.prompt) : [],
       },
       ask: asksUser
         ? this.questionOf(data)
@@ -131,6 +136,14 @@ export class CodexReportService implements AgentStatus {
       ask: "answer",
       request: questions.map(({ question }) => oneLine(question)).join(" "),
     };
+  }
+
+  private typedIn(prompt: string | null): string[] {
+    return [
+      ...new Set(
+        [...(prompt ?? "").matchAll(TYPED_SKILL)].map(([, name]) => name ?? ""),
+      ),
+    ];
   }
 
   private askOf({ tool_name: tool, tool_input: input }: HookBody): AgentAsk {

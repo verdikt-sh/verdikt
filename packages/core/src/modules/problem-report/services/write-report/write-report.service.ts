@@ -125,6 +125,11 @@ export class WriteReportService {
     };
   }
 
+  public async agent(): Promise<string | null> {
+    const printer = await this.agents.printer();
+    return printer?.description.id ?? null;
+  }
+
   private async cleaner(): Promise<Cleaner | null> {
     try {
       return await this.cleaners.open();

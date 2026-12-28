@@ -21,6 +21,8 @@ const NO_PRICE = {
 
 const host = vi.hoisted(() => ({
   cost: null as TaskCostRead,
+  agents: [] as string[],
+  listed: vi.fn<() => void>(),
   changed: (): void => undefined,
 }));
 
@@ -38,6 +40,13 @@ vi.mock("zustand", () => import("~/__tests__/resettable-stores"));
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost({
+    task: {
+      list: async () => {
+        const { taskListOf } = await import("~/__tests__/task-list");
+        host.listed();
+        return taskListOf(TASK_ID, host.agents);
+      },
+    },
     cost: {
       ofTask: () => Promise.resolve(host.cost),
       watchChanges: (() => Promise.resolve(costChanges())) as never,
@@ -70,6 +79,8 @@ function details(): Promise<HTMLElement> {
 }
 
 beforeEach(() => {
+  host.agents = ["claude"];
+  host.listed.mockReset();
   resetStores();
 });
 
@@ -141,4 +152,28 @@ it("leads to the sessions of the task in Costs", async () => {
   expect(searchParams.get("by")).toBe("session");
   expect(searchParams.get("date")).toBe("all");
   expect(searchParams.get("where")).toContain("task");
+});
+
+it.each([
+  ["claude", 0],
+  ["codex", 1.5],
+])("shows the cost of a task of %s that spent %d", async (agent, usd) => {
+  host.agents = [agent];
+  host.cost = costing({ usd, notKnown: [] });
+  show();
+
+  expect(await screen.findByText("Cost")).toBeVisible();
+});
+
+it("shows no cost for a task whose agents tell none", async () => {
+  host.agents = ["codex"];
+  host.cost = costing({ usd: 0, notKnown: [] });
+  show();
+
+  await waitFor(() => {
+    expect(host.listed).toHaveBeenCalled();
+  });
+  await waitFor(() => {
+    expect(screen.queryByText("Cost")).not.toBeInTheDocument();
+  });
 });

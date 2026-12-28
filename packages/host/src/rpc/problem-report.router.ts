@@ -9,8 +9,10 @@ import {
   toGatherDiagnosticsQuery,
   toIssueFormLink,
   toReadTrackerQuery,
+  toReadWriterQuery,
   toReportDraft,
   toReportTracker,
+  toReportWriterAgent,
 } from "@repo/host/rpc/mappers/problem-report.mapper";
 import { hostContract } from "@repo/sdk";
 
@@ -32,6 +34,9 @@ export const problemReportRouter = {
   ),
   tracker: os.problemReport.tracker.handler(async ({ context }) =>
     toReportTracker(await context.queryBus.execute(toReadTrackerQuery())),
+  ),
+  writer: os.problemReport.writer.handler(async ({ context }) =>
+    toReportWriterAgent(await context.queryBus.execute(toReadWriterQuery())),
   ),
   create: os.problemReport.create.handler(async ({ context, input }) =>
     toCreatedIssue(

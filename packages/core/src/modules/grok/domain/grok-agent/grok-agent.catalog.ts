@@ -1,4 +1,5 @@
 import type { AgentDescription } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
+import { grokModelNameOf } from "@repo/core/modules/grok/domain/grok-price/grok-price.catalog";
 
 export const GROK_AGENT = {
   id: "grok",
@@ -31,7 +32,7 @@ export const GROK_AGENT = {
   environmentPrefix: "GROK",
   skillsFolder: null,
   projectSettings: [],
-  modelNameOf: () => null,
+  modelNameOf: grokModelNameOf,
   step: {
     runs: "unattended",
     capabilities: [],

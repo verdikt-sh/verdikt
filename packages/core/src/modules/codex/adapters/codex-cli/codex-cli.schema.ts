@@ -36,6 +36,25 @@ export const hooksListAnswerSchema = z.object({
   }),
 });
 
+export const skillsAnswerSchema = z.object({
+  id: z.number(),
+  result: z.object({
+    data: z.array(
+      z.object({
+        skills: z.array(
+          z.object({
+            name: z.string().min(1),
+            description: text,
+            path: z.string(),
+            scope: z.string(),
+            enabled: z.boolean().catch(true),
+          }),
+        ),
+      }),
+    ),
+  }),
+});
+
 export const configAnswerSchema = z.object({
   id: z.number(),
   result: z.object({

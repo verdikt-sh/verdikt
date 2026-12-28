@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path";
 
 import { Module } from "@nestjs/common";
+import { CoreAgentProviderModule } from "@repo/core/modules/agent-provider/agent-provider.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -31,13 +32,16 @@ import { SkillCatalogDomainService } from "@repo/core/modules/skill/domain/servi
 import { SkillLevelDomainService } from "@repo/core/modules/skill/domain/services/skill-level/skill-level.domain-service";
 import { SkillVersionDomainService } from "@repo/core/modules/skill/domain/services/skill-version/skill-version.domain-service";
 import { ListSkillsQueryHandler } from "@repo/core/modules/skill/queries/list-skills/list-skills.query-handler";
+import { AgentSkillService } from "@repo/core/modules/skill/services/agent-skill/agent-skill.service";
 import { KeptSkillService } from "@repo/core/modules/skill/services/kept-skill/kept-skill.service";
 import { SkillChangeService } from "@repo/core/modules/skill/services/skill-change/skill-change.service";
 import { SkillFilesService } from "@repo/core/modules/skill/services/skill-files/skill-files.service";
 import { SkillVersionService } from "@repo/core/modules/skill/services/skill-version/skill-version.service";
 import { SkillService } from "@repo/core/modules/skill/skill.service";
+import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
 
 @Module({
+  imports: [CoreAgentProviderModule, CoreWorktreeModule],
   providers: [
     {
       provide: SKILL_DISK_PORT,
@@ -87,6 +91,7 @@ import { SkillService } from "@repo/core/modules/skill/skill.service";
     },
     SkillFilesService,
     KeptSkillService,
+    AgentSkillService,
     SkillVersionService,
     SkillChangeService,
     SkillVersionDomainService,

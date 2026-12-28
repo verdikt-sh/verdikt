@@ -10,6 +10,7 @@ import {
 import { NORTHWIND_ID } from "~/__tests__/server-state";
 import {
   accountName,
+  accountsOfAgent,
   accountOfSpace,
   hasAccountToChoose,
   hasSeveralAccounts,
@@ -101,4 +102,18 @@ it("counts the sessions running on an account, not those that wait for it", () =
   });
 
   expect(runningOn(overview, WORK_ACCOUNT.id)).toBe(1);
+});
+
+it("keeps the accounts and the spaces of one agent", () => {
+  const theirs = account({ id: "theirs", provider: "codex" });
+  const overview = overviewOf({ accounts: [HOME_ACCOUNT, theirs] });
+
+  expect(accountsOfAgent(overview, "codex")).toMatchObject({
+    accounts: [theirs],
+    spaces: [],
+  });
+  expect(accountsOfAgent(overview, "claude")).toMatchObject({
+    accounts: [HOME_ACCOUNT],
+    spaces: overview.spaces,
+  });
 });

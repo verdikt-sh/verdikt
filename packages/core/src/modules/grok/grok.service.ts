@@ -17,28 +17,39 @@ import {
   GrokModelNotListedException,
   type GrokPort,
 } from "@repo/core/modules/grok/adapters/grok/grok.port";
+import {
+  GROK_TOKEN_SOURCE,
+  type GrokTokenSourcePort,
+} from "@repo/core/modules/grok/adapters/token-source/grok-token-source.port";
 import { GROK_AGENT } from "@repo/core/modules/grok/domain/grok-agent/grok-agent.catalog";
+import { GROK_PRICES } from "@repo/core/modules/grok/domain/grok-price/grok-price.catalog";
 import { GrokStartDomainService } from "@repo/core/modules/grok/domain/services/grok-start/grok-start.domain-service";
 import { GrokConversationService } from "@repo/core/modules/grok/services/grok-conversation/grok-conversation.service";
 import { GrokHomeService } from "@repo/core/modules/grok/services/grok-home/grok-home.service";
 import { GrokInstallationService } from "@repo/core/modules/grok/services/grok-installation/grok-installation.service";
 import { GrokLaunchService } from "@repo/core/modules/grok/services/grok-launch/grok-launch.service";
+import { GrokPrintService } from "@repo/core/modules/grok/services/grok-print/grok-print.service";
 import { GrokReportService } from "@repo/core/modules/grok/services/grok-report/grok-report.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { effortUsedOf } from "@repo/sdk/start-choice";
 
 const MODELS_WAIT_MS = 3000;
 
+const UNTRUSTED_FOLDER =
+  "Grok does not trust this folder, so this step runs without the project's own instructions, such as AGENTS.md: to have them read, run `grok --trust` once in the main folder of the repository.";
+
 @Injectable()
 export class GrokService {
   public constructor(
     @Inject(GROK_PORT) private readonly port: GrokPort,
+    @Inject(GROK_TOKEN_SOURCE) private readonly tokens: GrokTokenSourcePort,
     private readonly starts: GrokStartDomainService,
     private readonly home: GrokHomeService,
     private readonly installation: GrokInstallationService,
     private readonly launches: GrokLaunchService,
     private readonly status: GrokReportService,
     private readonly conversation: GrokConversationService,
+    private readonly print: GrokPrintService,
     private readonly logger: LoggingService,
   ) {}
 
@@ -54,21 +65,28 @@ export class GrokService {
         resumes: true,
         locksFolder: false,
         commandDoor: "loopback",
-        listsSkills: false,
+        skills: {
+          sign: "/",
+          source: {
+            from: "agent",
+            list: (folder) => this.installation.skillsIn(folder),
+          },
+        },
       },
       unattended: {
         start: (run) => this.start(run),
         closingMessage: (runId) => this.closingMessage(runId),
         discard: () => Promise.resolve(),
         confinesOf: (mode) => this.starts.confinesOf(mode),
+        noticeIn: (folder) => this.noticeIn(folder),
         runsCommand: false,
       },
       signIn: {
         command: "grok login",
         state: () => this.installation.signInState(),
       },
-      print: null,
-      cost: null,
+      print: this.print,
+      cost: { tokens: this.tokens, prices: GROK_PRICES },
     };
   }
 
@@ -159,6 +177,13 @@ export class GrokService {
       args: this.starts.argumentsOf(run),
       env: this.launches.settingsOf(run),
     };
+  }
+
+  private async noticeIn(folder: string): Promise<string | null> {
+    const path = await this.installation.locate();
+    return path !== null && (await this.port.skipsInstructions(path, folder))
+      ? UNTRUSTED_FOLDER
+      : null;
   }
 
   private async closingMessage(runId: string): Promise<ClosingMessageReading> {
