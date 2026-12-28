@@ -304,8 +304,8 @@ describe("GithubReleaseAdapter", () => {
           notes: "### BREAKING CHANGES",
           isInstallable: true,
         },
-        { version: "v0.4.0", url: PAGE_URL, notes: "", isInstallable: false },
-        { version: "v0.3.0", url: PAGE_URL, notes: "", isInstallable: false },
+        { version: "v0.4.0", url: PAGE_URL, notes: null, isInstallable: false },
+        { version: "v0.3.0", url: PAGE_URL, notes: null, isInstallable: false },
       ],
     });
     expect(asked).toEqual([`${HISTORY_URL}?per_page=50`]);

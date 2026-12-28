@@ -34,6 +34,12 @@ interface Candidate {
   url: string;
 }
 
+function notesOf({ body }: GithubRelease): string | null {
+  return body === undefined || body === null || body.trim() === ""
+    ? null
+    : body;
+}
+
 export interface GithubReleaseAdapterOptions {
   latestUrl: string;
   releasesUrl: string;
@@ -85,7 +91,7 @@ export class GithubReleaseAdapter implements ReleasePort {
         .map((release) => ({
           version: release.tag_name,
           url: release.html_url,
-          notes: release.body ?? "",
+          notes: notesOf(release),
           isInstallable:
             release.prerelease !== true &&
             this.installable(release, "stable") !== null,

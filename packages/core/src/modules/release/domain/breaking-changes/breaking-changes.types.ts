@@ -1,7 +1,7 @@
 export interface ReleaseNotes {
   version: string;
   url: string;
-  notes: string;
+  notes: string | null;
   isInstallable: boolean;
 }
 

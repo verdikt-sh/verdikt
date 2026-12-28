@@ -41,11 +41,17 @@ function plainText(text: string): string {
     : plain;
 }
 
-function breakingTextsIn(notes: string): string[] {
+interface BreakingTexts {
+  texts: string[];
+  isWhole: boolean;
+}
+
+function breakingTextsIn(notes: string): BreakingTexts {
   const texts: string[] = [];
   let isInside = false;
   let isOpen = false;
-  for (const whole of notes.split(/\r?\n/, MAX_LINES)) {
+  const lines = notes.split(/\r?\n/, MAX_LINES + 1);
+  for (const whole of lines.slice(0, MAX_LINES)) {
     const line = whole.slice(0, MAX_LINE_LENGTH);
     if (HEADING.test(line)) {
       isInside = BREAKING_HEADING.test(line);
@@ -62,10 +68,11 @@ function breakingTextsIn(notes: string): string[] {
       isOpen = true;
     }
   }
-  return texts
-    .map(plainText)
-    .filter((text) => text !== "")
-    .slice(0, MAX_CHANGES);
+  const changes = texts.map(plainText).filter((text) => text !== "");
+  return {
+    texts: changes.slice(0, MAX_CHANGES),
+    isWhole: lines.length <= MAX_LINES && changes.length <= MAX_CHANGES,
+  };
 }
 
 @Injectable()
@@ -80,7 +87,7 @@ export class BreakingChangesDomainService {
     if (start === null || end === null) {
       return { changes: [], isComplete: false };
     }
-    const crossed: { version: ReleaseVersionVO; notes: string }[] = [];
+    const crossed: { version: ReleaseVersionVO; read: BreakingTexts }[] = [];
     let reachesStart = history.isWhole;
     for (const release of history.releases) {
       const version = ReleaseVersionVO.parse(release.version);
@@ -90,7 +97,13 @@ export class BreakingChangesDomainService {
       if (!version.isAbove(start)) {
         reachesStart = true;
       } else if (!version.isAbove(end)) {
-        crossed.push({ version, notes: release.notes });
+        crossed.push({
+          version,
+          read:
+            release.notes === null
+              ? { texts: [], isWhole: false }
+              : breakingTextsIn(release.notes),
+        });
       }
     }
     return {
@@ -98,13 +111,13 @@ export class BreakingChangesDomainService {
         .toSorted((left, right) =>
           left.version.isAbove(right.version) ? -1 : 1,
         )
-        .flatMap(({ version, notes }) =>
-          breakingTextsIn(notes).map((text) => ({
+        .flatMap(({ version, read }) =>
+          read.texts.map((text) => ({
             version: version.toString(),
             text,
           })),
         ),
-      isComplete: reachesStart,
+      isComplete: reachesStart && crossed.every(({ read }) => read.isWhole),
     };
   }
 }

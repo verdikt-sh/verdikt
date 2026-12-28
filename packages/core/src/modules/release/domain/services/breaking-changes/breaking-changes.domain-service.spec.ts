@@ -18,7 +18,7 @@ const NOTES = `## [0.9.0](https://github.com/acme/app/compare/v0.8.0...v0.9.0) (
 const service = new BreakingChangesDomainService();
 
 function between(
-  releases: { version: string; notes: string }[],
+  releases: { version: string; notes: string | null }[],
   isWhole = true,
 ) {
   return service.between({
@@ -81,8 +81,22 @@ describe("BreakingChangesDomainService", () => {
     ).toBe(true);
   });
 
-  it("keeps the notes short and without control characters", () => {
-    const { changes } = between([
+  it("says when a crossed release has no notes to read", () => {
+    expect(between([{ version: "0.9.0", notes: null }])).toEqual({
+      changes: [],
+      isComplete: false,
+    });
+    expect(between([{ version: "0.8.0", notes: null }]).isComplete).toBe(true);
+  });
+
+  it("says when notes too long to read whole were cut", () => {
+    const notes = `### Features\n${"* one\n".repeat(6_000)}\n${NOTES}`;
+
+    expect(between([{ version: "0.9.0", notes }]).isComplete).toBe(false);
+  });
+
+  it("keeps the notes short and without control characters, and says it cut them", () => {
+    const { changes, isComplete } = between([
       {
         version: "0.9.0",
         notes: `### BREAKING CHANGES\n\n${`* a\u202Eb\u0007 ${"x".repeat(900)}\n`.repeat(40)}`,
@@ -90,6 +104,7 @@ describe("BreakingChangesDomainService", () => {
     ]);
 
     expect(changes).toHaveLength(20);
+    expect(isComplete).toBe(false);
     expect(changes[0]?.text).toHaveLength(500);
     expect(changes[0]?.text.startsWith("a b x")).toBe(true);
   });
