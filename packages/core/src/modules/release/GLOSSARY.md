@@ -2,7 +2,7 @@
 
 Capability: tells whether a newer release of Verdikt is published.
 
-`ReleaseService` answers `FindNewerReleaseQuery` from the project's GitHub Releases, asked at most once a day and only by a stable or a beta build, and answers nothing when they cannot be read, nor before the downloads of the build's release channel for the host platform are up (ADR-0117, ADR-0150, ADR-0152, ADR-0179). It answers `CheckReleasesNowQuery` right away, when the user checks for updates, saying whether the releases could be read, and keeps that answer for the daily check.
+`ReleaseService` answers `FindNewerReleaseQuery` from the project's GitHub Releases, asked at most once a day and only by a stable or a beta build, and answers nothing when they cannot be read, nor before the downloads of the build's release channel for the host platform are up (ADR-0117, ADR-0150, ADR-0152, ADR-0179). It answers `CheckReleasesNowQuery` right away, when the user checks for updates, saying whether the releases could be read, and keeps that answer for the daily check. `stableAbove` tells the server update module which stable release is above the version a server runs (ADR-0332).
 
 ## Language
 
@@ -21,3 +21,7 @@ _Avoid_: semver
 **Newer release**:
 The highest release a build of its release channel can install, when its version is above the running app's: the latest stable release for a stable build, the highest beta or stable release for a beta build.
 _Avoid_: update, upgrade
+
+**Breaking changes**:
+What the releases above one version and up to another say they break, read from the "BREAKING CHANGES" section of each release's notes as plain text. They are incomplete when the notes of a release in between could not be read.
+_Avoid_: incompatibilities, migration notes

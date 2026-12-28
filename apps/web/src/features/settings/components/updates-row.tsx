@@ -1,7 +1,11 @@
+import { useState } from "react";
+
+import { AppUpdateDialog } from "~/components/app-update-dialog";
 import { Button } from "~/components/ui/button";
 import { SettingLine } from "~/features/settings/components/setting-line";
 import type { UpdateState } from "~/features/settings/hooks/use-update-state";
 import { GENERAL_SETTINGS } from "~/features/settings/lib/general-settings";
+import { hasBreakingNews } from "~/lib/breaking-news";
 import { type Message, messageOf } from "~/lib/messages";
 import { openOutside } from "~/lib/open-outside";
 
@@ -55,11 +59,33 @@ function UpdateAction({
   onMove,
 }: Pick<UpdatesRowProps, "update" | "onInstall" | "onMove">) {
   const { action } = updateMessage(update);
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
   if (update.status === "ready") {
     return (
-      <Button size="sm" onClick={onInstall}>
-        {action}
-      </Button>
+      <>
+        <Button
+          size="sm"
+          onClick={(event) => {
+            if (hasBreakingNews(update.breaking)) {
+              setOpener(event.currentTarget);
+            } else {
+              onInstall();
+            }
+          }}
+        >
+          {action}
+        </Button>
+        {opener !== null && (
+          <AppUpdateDialog
+            release={update}
+            focus={{ opener, moveOn: () => undefined }}
+            onClose={() => {
+              setOpener(null);
+            }}
+            onInstall={onInstall}
+          />
+        )}
+      </>
     );
   }
   if (update.status === "outside-applications") {

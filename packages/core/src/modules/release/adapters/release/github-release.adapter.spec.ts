@@ -6,6 +6,7 @@ const LATEST_URL =
   "https://api.github.com/repos/verdikt-sh/verdikt/releases/latest";
 const RELEASES_URL =
   "https://api.github.com/repos/verdikt-sh/verdikt/releases?per_page=30";
+const HISTORY_URL = "https://api.example.com/history";
 const PAGE_URL = "https://github.com/verdikt-sh/verdikt/releases/tag/v0.3.0";
 
 function answering(status: number, body: unknown): typeof fetch {
@@ -56,6 +57,7 @@ function listing(releases: unknown[]): {
   const adapter = new GithubReleaseAdapter({
     latestUrl: LATEST_URL,
     releasesUrl: RELEASES_URL,
+    historyUrl: HISTORY_URL,
     timeoutMs: 1000,
     platform: "darwin",
     fetch: (input, init) => {
@@ -71,6 +73,7 @@ describe("GithubReleaseAdapter", () => {
     const dmgsOnly = new GithubReleaseAdapter({
       latestUrl: LATEST_URL,
       releasesUrl: RELEASES_URL,
+      historyUrl: HISTORY_URL,
       timeoutMs: 1000,
       fetch: answering(200, published),
       platform: "linux",
@@ -78,6 +81,7 @@ describe("GithubReleaseAdapter", () => {
     const withDebs = new GithubReleaseAdapter({
       latestUrl: LATEST_URL,
       releasesUrl: RELEASES_URL,
+      historyUrl: HISTORY_URL,
       timeoutMs: 1000,
       fetch: answering(200, {
         ...published,
@@ -101,6 +105,7 @@ describe("GithubReleaseAdapter", () => {
     const adapter = new GithubReleaseAdapter({
       latestUrl: LATEST_URL,
       releasesUrl: RELEASES_URL,
+      historyUrl: HISTORY_URL,
       timeoutMs: 1000,
       platform: "darwin",
       fetch: answering(200, published),
@@ -117,6 +122,7 @@ describe("GithubReleaseAdapter", () => {
     const adapter = new GithubReleaseAdapter({
       latestUrl: LATEST_URL,
       releasesUrl: RELEASES_URL,
+      historyUrl: HISTORY_URL,
       timeoutMs: 1000,
       platform: "darwin",
       fetch: (input, init) => {
@@ -141,6 +147,7 @@ describe("GithubReleaseAdapter", () => {
       const adapter = new GithubReleaseAdapter({
         latestUrl: LATEST_URL,
         releasesUrl: RELEASES_URL,
+        historyUrl: HISTORY_URL,
         timeoutMs: 1000,
         platform: "darwin",
         fetch: answering(200, { ...published, assets: [{ name: uploaded }] }),
@@ -154,6 +161,7 @@ describe("GithubReleaseAdapter", () => {
     const adapter = new GithubReleaseAdapter({
       latestUrl: LATEST_URL,
       releasesUrl: RELEASES_URL,
+      historyUrl: HISTORY_URL,
       timeoutMs: 1000,
       platform: "darwin",
       fetch: answering(200, { ...published, assets: [] }),
@@ -166,6 +174,7 @@ describe("GithubReleaseAdapter", () => {
     const adapter = new GithubReleaseAdapter({
       latestUrl: LATEST_URL,
       releasesUrl: RELEASES_URL,
+      historyUrl: HISTORY_URL,
       timeoutMs: 1000,
       platform: "darwin",
       fetch: answering(404, { message: "Not Found" }),
@@ -178,6 +187,7 @@ describe("GithubReleaseAdapter", () => {
     const adapter = new GithubReleaseAdapter({
       latestUrl: LATEST_URL,
       releasesUrl: RELEASES_URL,
+      historyUrl: HISTORY_URL,
       timeoutMs: 1000,
       platform: "darwin",
       fetch: answering(403, { message: "API rate limit exceeded" }),
@@ -190,6 +200,7 @@ describe("GithubReleaseAdapter", () => {
     const adapter = new GithubReleaseAdapter({
       latestUrl: LATEST_URL,
       releasesUrl: RELEASES_URL,
+      historyUrl: HISTORY_URL,
       timeoutMs: 1000,
       platform: "darwin",
       fetch: answering(200, { tag_name: 3 }),
@@ -202,6 +213,7 @@ describe("GithubReleaseAdapter", () => {
     const adapter = new GithubReleaseAdapter({
       latestUrl: LATEST_URL,
       releasesUrl: RELEASES_URL,
+      historyUrl: HISTORY_URL,
       timeoutMs: 1000,
       platform: "darwin",
       fetch: answering(200, {
@@ -273,5 +285,35 @@ describe("GithubReleaseAdapter", () => {
 
       await expect(adapter.latest("beta")).resolves.toBeNull();
     });
+  });
+
+  it("reads the notes of the past releases, and which one a server can be given", async () => {
+    const { adapter, asked } = listing([
+      { ...published, body: "### BREAKING CHANGES" },
+      { ...published, tag_name: "v0.4.0" },
+      { ...published, prerelease: true },
+      { ...published, draft: true },
+    ]);
+
+    await expect(adapter.history()).resolves.toEqual({
+      isWhole: true,
+      releases: [
+        {
+          version: "v0.3.0",
+          url: PAGE_URL,
+          notes: "### BREAKING CHANGES",
+          isInstallable: true,
+        },
+        { version: "v0.4.0", url: PAGE_URL, notes: null, isInstallable: false },
+        { version: "v0.3.0", url: PAGE_URL, notes: null, isInstallable: false },
+      ],
+    });
+    expect(asked).toEqual([`${HISTORY_URL}?per_page=50`]);
+  });
+
+  it("says when older releases were left out", async () => {
+    const { adapter } = listing(Array.from({ length: 50 }, () => published));
+
+    await expect(adapter.history()).resolves.toMatchObject({ isWhole: false });
   });
 });

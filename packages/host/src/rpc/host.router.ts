@@ -132,6 +132,7 @@ import { preferenceRouter } from "@repo/host/rpc/preference.router";
 import { problemReportRouter } from "@repo/host/rpc/problem-report.router";
 import { repoRouter } from "@repo/host/rpc/repo.router";
 import { scriptRouter } from "@repo/host/rpc/script.router";
+import { serverUpdateRouter } from "@repo/host/rpc/server-update.router";
 import { sessionRouter } from "@repo/host/rpc/session.router";
 import { skillRouter } from "@repo/host/rpc/skill.router";
 import { syncRouter } from "@repo/host/rpc/sync.router";
@@ -457,6 +458,7 @@ export const hostRouter = os.router({
   },
   export: exportRouter,
   insights: insightsRouter,
+  serverUpdate: serverUpdateRouter,
   label: labelRouter,
   cost: costRouter,
   flow: flowRouter,

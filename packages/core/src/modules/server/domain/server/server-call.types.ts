@@ -64,3 +64,5 @@ export interface PortCall<Port, Value, Refusal extends string = never> {
 export function keyOf({ origin, token }: ServerSession): SessionKey {
   return { origin, token };
 }
+
+export type OrgCall<Fields> = Fields & { orgId: string };

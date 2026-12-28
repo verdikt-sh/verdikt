@@ -22,6 +22,8 @@ services:
     build:
       context: .
       dockerfile: apps/server/Dockerfile
+      args:
+        VERDIKT_APP_VERSION: "0.8.0" # x-release-please-version
     restart: unless-stopped
     depends_on:
       postgres:
@@ -42,10 +44,43 @@ services:
       VERDIKT_S3_REGION: ${VERDIKT_S3_REGION:-}
       VERDIKT_CONVERSATIONS_MAX_GB: ${VERDIKT_CONVERSATIONS_MAX_GB:-20}
       VERDIKT_DISK_ALERT: ${VERDIKT_DISK_ALERT:-on}
+      VERDIKT_UPDATES: ${VERDIKT_UPDATES:-}
+      VERDIKT_UPDATER_SECRET: ${VERDIKT_UPDATER_SECRET:-}
+    networks:
+      - default
+      - updates
     volumes:
       - blob-data:/var/lib/verdikt/blobs
     ports:
       - "${BIND_ADDRESS:+${BIND_ADDRESS}:}${PORT:-3000}:3000"
+
+  # Off unless COMPOSE_PROFILES holds "updates": it reaches the Docker socket,
+  # which is root on this machine. docs/self-hosting.md, "Update from the app".
+  updater:
+    profiles: [updates]
+    image: ${VERDIKT_SERVER_IMAGE:-verdikt-server:local}
+    command: ["node", "--enable-source-maps", "dist/updater.js"]
+    restart: unless-stopped
+    user: root
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      VERDIKT_COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME}
+      VERDIKT_UPDATER_SECRET: ${VERDIKT_UPDATER_SECRET:-}
+    networks:
+      - updates
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+networks:
+  updates:
+    internal: true
 
 volumes:
   postgres-data:

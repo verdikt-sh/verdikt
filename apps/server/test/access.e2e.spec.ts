@@ -179,6 +179,9 @@ describe("who may call what on the server", () => {
         confirmed: true,
         revision: 1,
       }),
+    "serverUpdate.read": () => anonymous.serverUpdate.read(),
+    "serverUpdate.start": () =>
+      anonymous.serverUpdate.start({ version: "9.0.0" }),
   };
 
   it("calls, below, every procedure of the contract that is not public", () => {

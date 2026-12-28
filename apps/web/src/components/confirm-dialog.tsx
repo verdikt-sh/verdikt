@@ -32,6 +32,7 @@ type ConfirmDialogProps = {
   confirmLabel: string;
   variant?: ConfirmVariant;
   ready?: boolean;
+  cancels?: boolean;
   focus: ConfirmFocus;
   other?: { label: string; onPick: () => void } | null;
   children?: ReactNode;
@@ -47,6 +48,7 @@ export function ConfirmDialog({
   confirmLabel,
   variant = "destructive",
   ready = true,
+  cancels = true,
   focus,
   other = null,
   children,
@@ -56,7 +58,7 @@ export function ConfirmDialog({
   onConfirm,
 }: ConfirmDialogProps) {
   const filled = children !== undefined && children !== false;
-  const cancel = useRef<HTMLButtonElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
   const confirmed = useRef(false);
   const goOnWith = (act: () => void): void => {
     confirmed.current = true;
@@ -80,7 +82,7 @@ export function ConfirmDialog({
       <DialogContent
         layout="flush"
         showCloseButton={false}
-        initialFocus={initialFocus ?? cancel}
+        initialFocus={initialFocus ?? first}
         returnFocusTo={focus.opener}
         className="sm:max-w-120"
         onCloseAutoFocus={(event) => {
@@ -96,11 +98,13 @@ export function ConfirmDialog({
         </DialogHeader>
         {filled && <DialogBody>{children}</DialogBody>}
         <DialogFooter className={filled ? undefined : "mt-0"}>
-          <DialogClose asChild>
-            <Button ref={cancel} variant="ghost" size="sm">
-              Cancel
-            </Button>
-          </DialogClose>
+          {cancels && (
+            <DialogClose asChild>
+              <Button ref={first} variant="ghost" size="sm">
+                Cancel
+              </Button>
+            </DialogClose>
+          )}
           {other === null ? null : (
             <Button
               variant="outline"
@@ -113,6 +117,7 @@ export function ConfirmDialog({
             </Button>
           )}
           <Button
+            ref={cancels ? undefined : first}
             variant={variant}
             size="sm"
             disabled={!ready}

@@ -21,6 +21,8 @@ const FOR_THE_OWNER_AND_ADMINS = [
   "members.list",
   "members.remove",
   "members.resetPassword",
+  "serverUpdate.read",
+  "serverUpdate.start",
   "storage.previewPolicy",
   "storage.read",
   "storage.setPolicy",

@@ -17,6 +17,7 @@ import {
   ToolEndingDomainService,
 } from "@repo/core/modules/tool/domain/services/tool-ending/tool-ending.domain-service";
 import { ToolGateDomainService } from "@repo/core/modules/tool/domain/services/tool-gate/tool-gate.domain-service";
+import { ToolTaskEnvironmentDomainService } from "@repo/core/modules/tool/domain/services/tool-task-environment/tool-task-environment.domain-service";
 import type {
   KeptGiven,
   ShownTool,
@@ -86,6 +87,7 @@ export class ToolOpeningService {
     private readonly values: ToolArgumentsDomainService,
     private readonly gate: ToolGateDomainService,
     private readonly endings: ToolEndingDomainService,
+    private readonly taskEnvironment: ToolTaskEnvironmentDomainService,
   ) {}
 
   public async open({ live, input }: OpeningCall): Promise<OpenedTool> {
@@ -116,7 +118,10 @@ export class ToolOpeningService {
         return { end: this.stopped(live) };
       }
       if (verdict.kind === "run") {
-        return { launch: { placed, args, env: { ...env, ...input.env } } };
+        const task = await this.taskEnvironmentOf(input);
+        return {
+          launch: { placed, args, env: { ...env, ...input.env, ...task } },
+        };
       }
       if (verdict.kind !== "ask") {
         return {
@@ -153,6 +158,25 @@ export class ToolOpeningService {
         allowed.push(question);
       }
     }
+  }
+
+  private async taskEnvironmentOf(
+    input: OpenToolInput,
+  ): Promise<Record<string, string>> {
+    const taskId = await this.taskOf(input);
+    return taskId === null
+      ? {}
+      : this.taskEnvironment.environmentOf(
+          taskId,
+          await this.tasks.labelsOf(taskId),
+        );
+  }
+
+  private taskOf(input: OpenToolInput): Promise<string | null> {
+    const { caller } = input;
+    return caller.kind === "person"
+      ? this.conversations.taskOf(input)
+      : Promise.resolve(caller.taskId);
   }
 
   private async refusalOf({

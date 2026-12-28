@@ -35,6 +35,7 @@ import type {
   Aimed,
   Granted,
 } from "@repo/core/modules/server/adapters/server-api/fake-server-api.types";
+import { FakeServerUpdates } from "@repo/core/modules/server/adapters/server-api/fake-server-updates.fixture";
 import { FakeSkillUseShelf } from "@repo/core/modules/server/adapters/server-api/fake-skill-use-shelf.fixture";
 import type {
   AcceptAccessLinkInput,
@@ -101,6 +102,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
     this.conversations,
     (key) => this.member(key),
   );
+  public readonly updates = new FakeServerUpdates((key) => this.actor(key));
   public readonly insights = new FakeInsightsShelf({
     actor: (key) => this.actor(key),
     member: (key) => this.member(key),
@@ -127,10 +129,9 @@ export class FakeServerApiAdapter implements ServerApiPort {
     if ("failure" in script) {
       return script === BUSY ? { ...BUSY, retryAfterMs: null } : script;
     }
-    const accounts = this.accounts.of(script);
     const isTheirs = (one: Account) =>
       one.email === input.email && one.password === input.password;
-    const account = accounts.find(isTheirs) ?? null;
+    const account = this.accounts.of(script).find(isTheirs) ?? null;
     return account === null
       ? refused(signInRefusalOf(input.email))
       : { ok: true, value: { token: sessionTokenOf(account.email, input) } };
@@ -491,9 +492,9 @@ export class FakeServerApiAdapter implements ServerApiPort {
 
   private async script(): Promise<FakeServerScript | Unanswered> {
     const script = await readFakeServerScript(this.scriptFile);
-    if (script === null || script.answers === "unreachable") {
-      return UNREACHABLE;
+    if (script?.answers === "ok") {
+      return script;
     }
-    return script.answers === "busy" ? BUSY : script;
+    return script?.answers === "busy" ? BUSY : UNREACHABLE;
   }
 }

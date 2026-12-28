@@ -220,8 +220,8 @@ export const SERVICES: readonly Reach[] = [
   {
     area: "releases and updates",
     paths: [
-      ...core("release"),
-      ...settings("updates-row"),
+      ...core("release", "server-update"),
+      ...settings("updates-row", "server-version"),
       ...main("app-updates", "electron-update", "fake-update", "update"),
     ],
     words: ["release", "update"],

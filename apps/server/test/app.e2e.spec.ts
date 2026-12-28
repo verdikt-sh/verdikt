@@ -95,6 +95,7 @@ describe("server", () => {
         "labels",
         "costs",
         "insights-mine",
+        "server-update",
         "conversations",
       ],
     });
@@ -184,6 +185,7 @@ describe("server", () => {
           "labels",
           "costs",
           "insights-mine",
+          "server-update",
           "conversations",
         ],
       });

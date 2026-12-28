@@ -10,6 +10,7 @@ import {
   type Admission,
   type Newcomer,
   type AccountRepositoryPort,
+  type AppVersionCount,
 } from "~/accounts/database/account.repository.port";
 import {
   ORGANIZATION_REPOSITORY,
@@ -36,6 +37,8 @@ import {
 import { type IssuedLink, LinkUrl } from "~/accounts/link-url";
 import { MembersService } from "~/accounts/members.service";
 import { AuthService } from "~/auth/auth.service";
+
+export type { AppVersionCount };
 
 export interface InspectedLink {
   kind: LinkKind;
@@ -107,6 +110,10 @@ export class AccountsService {
       throw new Error("the organization id is read before startup minted it");
     }
     return this.#organizationId;
+  }
+
+  public countAppVersions(): Promise<AppVersionCount[]> {
+    return this.accounts.countAppVersions(this.clock.now());
   }
 
   public ensureFirstAdminLink(): Promise<void> {

@@ -25,11 +25,13 @@ const HOUR_MS = 60 * 60 * 1000;
 const FIRST = {
   version: "0.2.0",
   url: "https://example.com/releases/v0.2.0",
+  breaking: { changes: [], isComplete: true },
 };
 
 const NEXT = {
   version: "0.3.0",
   url: "https://example.com/releases/v0.3.0",
+  breaking: { changes: [], isComplete: true },
 };
 
 beforeEach(() => {

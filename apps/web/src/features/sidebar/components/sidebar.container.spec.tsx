@@ -111,8 +111,8 @@ vi.mock("~/lib/host", async () => {
   });
 });
 
-vi.mock("~/features/sidebar/components/claude-code-missing-notice", () => ({
-  ClaudeCodeMissingNotice: () => <p>No coding agent found</p>,
+vi.mock("~/features/sidebar/components/no-agent-notice", () => ({
+  NoAgentNotice: () => <p>No coding agent found</p>,
 }));
 
 vi.mock("~/features/sidebar/components/task-tree", () => ({
@@ -1089,6 +1089,7 @@ it("tells of a newer release once the host has found one", async () => {
   host.newer.mockResolvedValue({
     version: "0.3.0",
     url: "https://github.com/verdikt-sh/verdikt/releases/tag/v0.3.0",
+    breaking: { changes: [], isComplete: true },
   });
   renderSidebar();
 

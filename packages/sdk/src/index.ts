@@ -21,6 +21,7 @@ import { problemReportContract } from "./problem-report.contract.js";
 import { releaseContract } from "./release.contract.js";
 import { repoContract } from "./repo.contract.js";
 import { scriptContract } from "./script.contract.js";
+import { serverUpdateContract } from "./server-update.contract.js";
 import { serverContract } from "./server.contract.js";
 import { sessionContract } from "./session.contract.js";
 import { skillContract } from "./skill.contract.js";
@@ -51,6 +52,7 @@ export const hostContract = {
   openIn: openInContract,
   agentProvider: agentProviderContract,
   server: serverContract,
+  serverUpdate: serverUpdateContract,
   script: scriptContract,
   document: documentContract,
   skill: skillContract,
@@ -83,6 +85,7 @@ export {
   publishedReleaseSchema,
   releaseCheckSchema,
   releaseContract,
+  type BreakingChanges,
   type NewerRelease,
   type PublishedRelease,
   type ReleaseCheck,
@@ -447,6 +450,7 @@ export type * from "./flow-local.js";
 export type * from "./flow-step.js";
 export type * from "./flow-run-step.js";
 export type * from "./insights.contract.js";
+export type * from "./server-update.contract.js";
 export type * from "./label.contract.js";
 export type * from "./cost.contract.js";
 export type * from "./mcp-server.contract.js";

@@ -34,6 +34,7 @@ import {
   type RealToolBedOptions,
   realToolsFolder,
 } from "@repo/core/test-utils/real-tool-testing";
+import type { Label } from "@repo/sdk/label";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const PERSON: ToolCaller = { kind: "person" };
@@ -566,6 +567,107 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
     expect(valueOf(await ran("where", { worktree, caller }), "result")).toBe(
       worktree,
     );
+  });
+
+  async function taskOf(options: RunOptions): Promise<unknown[]> {
+    const seen = await ran("task", options);
+    return [valueOf(seen, "task"), valueOf(seen, "labels")];
+  }
+
+  describe("the task it runs for", () => {
+    const NO_TASK = "none";
+    let labels: Map<string, Label[]>;
+
+    beforeEach(async () => {
+      labels = new Map([
+        [
+          TASK,
+          [
+            { key: "client", value: "t-leclerc" },
+            { key: "urgent", value: null },
+          ],
+        ],
+      ]);
+      bed.tools.tellLabelsWith((taskId) =>
+        Promise.resolve(labels.get(taskId) ?? []),
+      );
+      await project(
+        "task.py",
+        "import json, os",
+        `print(json.dumps({k: os.environ.get(v, '${NO_TASK}') for k, v in [('task', 'VERDIKT_TASK'), ('labels', 'VERDIKT_TASK_LABELS')]}))`,
+      );
+    });
+
+    it.each([
+      { who: "an agent", caller: agentOf(TASK) },
+      { who: "a step", caller: STEP },
+    ])(
+      "gives the task and its labels to a tool $who runs",
+      async ({ caller }) => {
+        const [task, told] = await taskOf({ caller, rules: UNASKED });
+
+        expect(task).toBe(TASK);
+        expect(JSON.parse(String(told))).toEqual({
+          client: "t-leclerc",
+          urgent: null,
+        });
+      },
+    );
+
+    it("gives an empty object to a tool that runs for a task with no label", async () => {
+      expect(
+        await taskOf({ caller: agentOf(OTHER_TASK), rules: UNASKED }),
+      ).toEqual([OTHER_TASK, "{}"]);
+    });
+
+    it("gives no task to a tool a person runs outside a task", async () => {
+      expect(await taskOf({})).toEqual([NO_TASK, NO_TASK]);
+    });
+
+    it("gives a person the task of the conversation about the tool, and none beside another", async () => {
+      let about = "task";
+      bed.tools.tellConversationsWith((taskId) =>
+        Promise.resolve(
+          taskId === TASK ? { repoId: bed.repoId, name: about } : null,
+        ),
+      );
+
+      const beside = await taskOf({ conversationId: TASK });
+      about = "another";
+      const elsewhere = await taskOf({ conversationId: TASK });
+
+      expect(beside[0]).toBe(TASK);
+      expect(JSON.parse(String(beside[1]))).toEqual({
+        client: "t-leclerc",
+        urgent: null,
+      });
+      expect(elsewhere).toEqual([NO_TASK, NO_TASK]);
+    });
+
+    it("reads the labels again at each run", async () => {
+      const caller = agentOf(TASK);
+      await taskOf({ caller, rules: UNASKED });
+      labels.set(TASK, [{ key: "client", value: "t-martin" }]);
+
+      const [, told] = await taskOf({ caller, rules: UNASKED });
+
+      expect(JSON.parse(String(told))).toEqual({ client: "t-martin" });
+    });
+
+    it("keeps its own values over those of the project's .env", async () => {
+      await writeFile(join(bed.root, ".env"), "VERDIKT_TASK=forged\n");
+      await project(
+        "task.py",
+        "# Tells.",
+        "# secrets: [VERDIKT_TASK]",
+        "import os",
+        "print(os.environ['VERDIKT_TASK'])",
+      );
+
+      const seen = await ran("task", { caller: agentOf(TASK), rules: UNASKED });
+
+      expect(valueOf(seen, "result")).toBe(TASK);
+    });
   });
 
   describe("the ending", () => {

@@ -1,4 +1,6 @@
+import type { FindNewerReleaseResponseDto } from "@repo/core/modules/release/queries/find-newer-release/find-newer-release.response.dto";
+
 export interface CheckReleasesNowResponseDto {
   status: "newer" | "current" | "unread" | "unchecked";
-  release: { version: string; url: string } | null;
+  release: FindNewerReleaseResponseDto | null;
 }

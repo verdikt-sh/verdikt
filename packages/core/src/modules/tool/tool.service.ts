@@ -74,6 +74,7 @@ import {
   ToolStartService,
 } from "@repo/core/modules/tool/services/tool-start/tool-start.service";
 import {
+  type TaskLabelsTeller,
   type TaskTeller,
   ToolTaskService,
 } from "@repo/core/modules/tool/services/tool-task/tool-task.service";
@@ -249,6 +250,10 @@ export class ToolService {
 
   public tellTasksWith(teller: TaskTeller): void {
     this.tasks.tellTasksWith(teller);
+  }
+
+  public tellLabelsWith(labelsOf: TaskLabelsTeller): void {
+    this.tasks.tellLabelsWith(labelsOf);
   }
 
   public tellConversationsWith(toolOf: ToolOfConversation): void {

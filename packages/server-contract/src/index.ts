@@ -10,6 +10,7 @@ import { insightsContract } from "./insights.contract.js";
 import { linksContract } from "./links.contract.js";
 import { loadContract } from "./load.contract.js";
 import { membersContract } from "./members.contract.js";
+import { serverUpdateContract } from "./server-update.contract.js";
 import { skillUsesContract } from "./skill-uses.contract.js";
 import { storageContract } from "./storage.contract.js";
 import { syncContract } from "./sync.contract.js";
@@ -32,6 +33,7 @@ export const serverContract = {
   costs: costsContract,
   insights: insightsContract,
   storage: storageContract,
+  serverUpdate: serverUpdateContract,
 };
 
 export type ServerContract = typeof serverContract;

@@ -52,6 +52,7 @@ import { MemberService } from "@repo/core/modules/server/services/member/member.
 import { ServerCallsService } from "@repo/core/modules/server/services/server-calls/server-calls.service";
 import { ServerConnectionsService } from "@repo/core/modules/server/services/server-connections/server-connections.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
+import { ServerUpdatesService } from "@repo/core/modules/server/services/server-updates/server-updates.service";
 import { SessionAdoptionService } from "@repo/core/modules/server/services/session-adoption/session-adoption.service";
 import { SessionSecretService } from "@repo/core/modules/server/services/session-secret/session-secret.service";
 
@@ -125,6 +126,7 @@ export class CoreServerModule {
         ServerFeaturesService,
         ServerConnectionsService,
         ServerCallsService,
+        ServerUpdatesService,
         ConversationCopiesService,
         SessionSecretService,
         SessionAdoptionService,

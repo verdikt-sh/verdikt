@@ -1,4 +1,5 @@
 import type { ReleaseChannel } from "@repo/core/modules/config/config.config";
+import type { ReleaseHistory } from "@repo/core/modules/release/domain/breaking-changes/breaking-changes.types";
 
 export const RELEASE_PORT = Symbol("RELEASE_PORT");
 
@@ -16,4 +17,5 @@ export interface PublishedRelease {
 
 export interface ReleasePort {
   latest(channel: CheckedChannel): Promise<PublishedRelease | null>;
+  history(): Promise<ReleaseHistory>;
 }

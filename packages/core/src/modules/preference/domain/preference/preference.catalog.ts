@@ -142,6 +142,17 @@ const loadSharingSchema = z
 
 export type LoadSharing = z.infer<typeof loadSharingSchema>;
 
+const serverUpdatesSchema = z.record(
+  z.uuid(),
+  z.strictObject({
+    from: z.string().min(1).max(64),
+    to: z.string().min(1).max(64),
+    startedAt: z.iso.datetime(),
+  }),
+);
+
+export type ServerUpdates = z.infer<typeof serverUpdatesSchema>;
+
 const shortcutChordSchema = z.strictObject({
   key: z.string().min(1).max(32),
   code: z.string().min(1).max(32),
@@ -187,6 +198,7 @@ export interface PreferenceValues {
   reportAttachesActions: boolean;
   loadSharing: LoadSharing;
   shortcuts: ShortcutChanges;
+  serverUpdates: ServerUpdates;
 }
 
 export type PreferenceName = keyof PreferenceValues;
@@ -259,6 +271,7 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   reportAttachesActions: new PreferenceDefinition(z.boolean(), true),
   loadSharing: new PreferenceDefinition(loadSharingSchema, null),
   shortcuts: new PreferenceDefinition(shortcutChangesSchema, {}),
+  serverUpdates: new PreferenceDefinition(serverUpdatesSchema, {}),
 };
 
 export const PREFERENCE_NAMES: readonly PreferenceName[] =
