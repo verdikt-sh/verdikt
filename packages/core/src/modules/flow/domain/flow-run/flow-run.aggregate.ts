@@ -104,7 +104,7 @@ import {
   type VariantPlaces,
   VariantStepDomainService,
 } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
-import { filledLabels } from "@repo/sdk/label";
+import type { Label } from "@repo/sdk/label";
 
 const RUN_KEY = /^r(\d+)$/u;
 
@@ -194,7 +194,7 @@ function playOf({ seq, attempt }: StepRunEntity): string {
 export class FlowRunAggregate extends Entity<FlowRunProps> {
   #pending = PendingEndsVO.none();
   #endedWell: ReadonlySet<string> = this.playsEndedWell();
-  #startsAgain = false;
+  #startLabels: readonly Label[] = [];
 
   public static keyAfter(last: string | null): string {
     const number = Number(RUN_KEY.exec(last ?? "")?.[1] ?? 0);
@@ -247,7 +247,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       createdAt: input.at,
       updatedAt: input.at,
     });
-    run.#startsAgain = true;
+    run.#startLabels = input.labels;
     run.entersStep({
       index: input.index,
       sessionId: input.sessionId,
@@ -1495,7 +1495,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     this.props.version += 1;
     this.#pending = PendingEndsVO.none();
     this.#endedWell = this.playsEndedWell();
-    this.#startsAgain = false;
+    this.#startLabels = [];
   }
 
   public isPast(sessionId: string): boolean {
@@ -1557,7 +1557,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
 
   public labelsFound(): FlowLabelsFoundEvent[] {
     const labels = [
-      ...(this.#startsAgain ? this.givenLabels() : []),
+      ...this.#startLabels.map((label) => ({ ...label, step: null })),
       ...this.snapshot.labels.flatMap(({ key, value }): RunLabel[] => {
         if (value.kind !== "output") {
           return [];
@@ -1589,17 +1589,6 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
         .filter((step) => step.parentSeq === null && step.isIn("success"))
         .map(playOf),
     );
-  }
-
-  private givenLabels(): RunLabel[] {
-    const { labels, inputs } = this.snapshot;
-    const values = Object.fromEntries(
-      inputs.map(({ name, value }) => [name, value]),
-    );
-    return filledLabels(labels, values).labels.map((label) => ({
-      ...label,
-      step: null,
-    }));
   }
 
   public advance({

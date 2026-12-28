@@ -1,15 +1,18 @@
 import type { AbAgainView, RunAgainView } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
+import { SAME_LABELS } from "~/__tests__/run-again";
 import {
   abSummaryOf,
   addedRows,
+  againInNewTaskOf,
   againNoteOf,
   budgetSummaryOf,
   budgetTextOf,
   cellOf,
   checkedVariantsOf,
   launchLabelOf,
+  keepsSteps,
   keptRowsOf,
   listedRowsOf,
   listValueOf,
@@ -40,6 +43,11 @@ const AB: AbAgainView = {
   variants: [CAREFUL, FAST],
 };
 
+const NEW_TASK: RunAgainView["newTask"] = {
+  ...SAME_LABELS.newTask,
+  inputs: { goal: "add billing", client: "acme" },
+};
+
 function view(over: Partial<RunAgainView>): RunAgainView {
   return {
     runId: "r1",
@@ -57,11 +65,16 @@ function view(over: Partial<RunAgainView>): RunAgainView {
     flowGone: false,
     unchanged: false,
     changed: true,
+    ...SAME_LABELS,
     inWorktree: true,
     code: null,
     ab: null,
     ...over,
   };
+}
+
+function againView(): RunAgainView {
+  return view({ ab: AB, newTask: NEW_TASK });
 }
 
 describe("run again with the modified flow", () => {
@@ -89,6 +102,46 @@ describe("run again with the modified flow", () => {
 });
 
 describe("run another A/B", () => {
+  it.each([
+    { from: "research", checked: true, keeps: false },
+    { from: "plan", checked: true, keeps: true },
+    { from: "research", checked: false, keeps: true },
+  ])(
+    "from $from with the variant that ran checked $checked, keeps results: $keeps",
+    ({ from, checked, keeps }) => {
+      const rows: RunAgainView["rows"] = [
+        { stepId: "research", kept: true, reason: "unchanged" },
+      ];
+      const variants = [
+        { value: CAREFUL.value, checked },
+        { value: FAST.value, checked: false },
+      ];
+
+      expect(
+        keepsSteps(view({ ab: AB, rows }), { from, goal: "", variants }),
+      ).toBe(keeps);
+    },
+  );
+
+  it("takes the checked variants and the goal typed to a new task", () => {
+    const { newTask } = againView();
+    const ab = {
+      from: "plan",
+      goal: "add invoices",
+      variants: checkedVariantsOf(variantRowsOf(AB)),
+    };
+
+    expect(againInNewTaskOf(againView(), null)).toBe(newTask);
+    expect(againInNewTaskOf(againView(), ab)).toEqual({
+      ...newTask,
+      inputs: {
+        goal: "add invoices",
+        client: "acme",
+        [AB.input]: JSON.stringify([FAST.value]),
+      },
+    });
+  });
+
   it("checks the variants that never ran, and lays the items out by their keys", () => {
     const rows = variantRowsOf(AB);
 

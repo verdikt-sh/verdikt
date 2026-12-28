@@ -454,8 +454,8 @@ export class FlowService implements OnApplicationBootstrap {
     return this.launches.expand(input);
   }
 
-  public expandAgain(input: ExpandInput): Promise<FlowLaunch | null> {
-    return this.launches.expandAgain(input);
+  public previewed(input: ExpandInput): Promise<FlowLaunch | null> {
+    return this.launches.previewed(input);
   }
 
   public readTaskLabelsWith(read: TaskLabelsReader): void {

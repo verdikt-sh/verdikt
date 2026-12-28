@@ -1,23 +1,23 @@
-import type { FilledInputs, FlowSummary, LaunchFrom } from "@repo/sdk";
-import type { StartChoice } from "@repo/sdk/start-choice";
+import type { FilledInputs, LaunchFrom } from "@repo/sdk";
+import type { StartPreferences } from "@repo/sdk/start-choice";
 
 import { useRepos } from "~/api/repo.queries";
 import { useCreateTask } from "~/api/task.mutations";
 import type { SessionArrival } from "~/features/new-task/lib/session-arrival";
 import { orpc } from "~/lib/host";
 import type { Space } from "~/lib/in-space";
-import { newTaskOf } from "~/lib/new-task";
+import { type NewTaskFlow, newTaskOf } from "~/lib/new-task";
 import { notifyFailure } from "~/lib/notify";
 
 type InsteadStart = {
-  flow: FlowSummary;
+  flow: NewTaskFlow;
   prompt: string;
   inputs: FilledInputs;
   from: LaunchFrom;
   repoId: string | null;
   taskId: string | null;
   space: Space;
-  choice: StartChoice;
+  choice: StartPreferences;
   restore: () => void;
   back: () => Promise<void>;
 };

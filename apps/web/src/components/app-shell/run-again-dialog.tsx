@@ -36,7 +36,7 @@ type RunAgainDialogProps = {
   runId: string;
   earlier: number;
   starting: boolean;
-  onStart: () => void;
+  onStart: (view: RunAgainView) => void;
   onClose: () => void;
 };
 
@@ -145,7 +145,7 @@ export function RunAgainDialog({
             aria-disabled={starting ? true : undefined}
             onClick={() => {
               if (offered && !starting) {
-                onStart();
+                onStart(view);
               }
             }}
           >

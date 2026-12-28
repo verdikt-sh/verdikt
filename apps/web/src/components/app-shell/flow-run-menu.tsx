@@ -151,9 +151,12 @@ export function FlowRunMenu({
           run={run}
           kind={again}
           starting={runAgain.starting}
-          onStart={(input) => {
-            runAgain.start(input, () => {
-              setAgain(null);
+          onStart={(input, view) => {
+            runAgain.start(input, {
+              view,
+              onStarted: () => {
+                setAgain(null);
+              },
             });
           }}
           onClose={() => {

@@ -58,7 +58,8 @@ type CalledFlow = Pick<
 >;
 
 const FLOW_NOT_FOUND = "FLOW.NOT_FOUND" satisfies ExceptionCode;
-const NEEDS_OWN_TASK = "FLOW_START.NEEDS_OWN_TASK" satisfies ExceptionCode;
+export const NEEDS_OWN_TASK =
+  "FLOW_START.NEEDS_OWN_TASK" satisfies ExceptionCode;
 const FLOW_CALL = /^\/(\S+)\s*([\s\S]*)$/u;
 const INPUT = /^([^\s=]+)=(.*)$/u;
 
@@ -174,10 +175,13 @@ function trustLine(
   ].join(" ");
 }
 
-function ownTaskLine({
+export function ownTaskLine({
   repo,
   input: { prompt, inputs, from },
-}: CheckedLaunch): string {
+}: {
+  repo: Pick<Repo, "name"> | null;
+  input: Pick<PrepareFlowInput, "prompt" | "inputs" | "from">;
+}): string {
   return [
     startWith("task new", {
       token: prompt.trim(),

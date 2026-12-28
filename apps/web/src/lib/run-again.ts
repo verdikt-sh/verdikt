@@ -1,4 +1,5 @@
 import type {
+  AbAgain,
   AbAgainView,
   Budget,
   CheckedVariant,
@@ -6,6 +7,7 @@ import type {
   RunAgainView,
 } from "@repo/sdk";
 
+import type { LabelChange } from "~/lib/flow-in-task";
 import { formatCompactCount, formatCount, formatCounted } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
 
@@ -43,6 +45,73 @@ export function launchRefusalOf(view: RunAgainView): string | null {
   return view.flowGone
     ? messageOf("FLOW.RUN_AGAIN_FLOW_GONE", { flow: view.flowName }).text
     : null;
+}
+
+export function againLabelsOf({ otherLabels }: RunAgainView): {
+  changes: LabelChange[];
+  ownTask: boolean;
+} {
+  const kept = otherLabels.filter(({ needsOwnTask }) => needsOwnTask);
+  const ownTask = kept.length > 0;
+  return {
+    changes: (ownTask ? kept : otherLabels).map(({ key, own, task }) => ({
+      from: { key, value: task },
+      to: { key, value: own },
+    })),
+    ownTask,
+  };
+}
+
+export function keepsSteps(
+  { rows, ab: shown }: RunAgainView,
+  ab: AbAgain | null,
+): boolean {
+  if (ab === null) return rows.some(({ kept }) => kept);
+  return (
+    rows[0]?.stepId !== ab.from ||
+    ab.variants.some(
+      ({ value, checked }) =>
+        !checked &&
+        shown?.variants.some(
+          (one) => one.ran && sameValue(one.value, value),
+        ) === true,
+    )
+  );
+}
+
+export function newTaskNoteOf(
+  { inWorktree }: RunAgainView,
+  keeps: boolean,
+): string | null {
+  const parts = [
+    keeps ? " starts from the first step" : null,
+    inWorktree ? " runs the flow without the changes made here" : null,
+  ].filter((part) => part !== null);
+  return parts.length === 0 ? null : `A new task${parts.join(" and")}.`;
+}
+
+export function againInNewTaskOf(
+  { newTask, ab: shown }: RunAgainView,
+  ab: AbAgain | null,
+): RunAgainView["newTask"] {
+  if (ab === null || shown === null) return newTask;
+  const [first] = Object.keys(newTask.inputs ?? {});
+  const goal = ab.goal.trim();
+  const typed =
+    first === undefined || goal === "" || goal === shown.goal.trim()
+      ? {}
+      : { [first]: goal };
+  const checked = ab.variants
+    .filter((variant) => variant.checked)
+    .map(({ value }) => value);
+  return {
+    ...newTask,
+    inputs: {
+      ...newTask.inputs,
+      ...typed,
+      [shown.input]: JSON.stringify(checked),
+    },
+  };
 }
 
 export function startsOf(view: RunAgainView, refusal: string | null): boolean {
