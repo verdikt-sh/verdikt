@@ -20,20 +20,22 @@ export function NotSentNotice({
   }
   if (notSent.offline || !notSent.trouble) {
     return (
-      <p role="status" className="px-4 pt-3 text-item-detail-muted">
+      <p role="status" className="mb-6 text-item-detail-muted">
         {said}
       </p>
     );
   }
   return (
-    <Banner
-      tone="warning"
-      role="status"
-      fit="wrap"
-      icon={<CloudOff aria-hidden="true" className="text-warning" />}
-      title={`${notSentTitle(notSent)}.`}
-      note={said}
-      actions={[{ label: "Retry", busy: retrying, onClick: onRetry }]}
-    />
+    <div className="mb-6">
+      <Banner
+        tone="warning"
+        role="status"
+        edge="around"
+        icon={<CloudOff aria-hidden="true" className="text-warning" />}
+        title={`${notSentTitle(notSent)}.`}
+        note={said}
+        actions={[{ label: "Retry", busy: retrying, onClick: onRetry }]}
+      />
+    </div>
   );
 }

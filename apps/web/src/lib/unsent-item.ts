@@ -120,10 +120,6 @@ export function unsentHeadingInTask(item: Named): string {
     : unsentHeading(item);
 }
 
-export function unsentLine(item: Named): string {
-  return unsentExcerpt(item) ?? unsentHeading(item);
-}
-
 export function repliesInside({
   kind,
   inside,
@@ -165,12 +161,8 @@ export function formatChangesNotSent(count: number): string {
   return `${formatCounted(count, CHANGE)} not sent`;
 }
 
-function formatNotReached(count: number): string {
+export function formatNotReached(count: number): string {
   return formatCounted(count, REACH);
-}
-
-export function formatWaitingHere(count: number): string {
-  return formatCounted(count, WAIT);
 }
 
 export function formatUnsentReturns(count: number): string {

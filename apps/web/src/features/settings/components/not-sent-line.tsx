@@ -31,7 +31,7 @@ export function NotSentLine({ title, said }: NotSentLineProps) {
           </div>
         </div>
         <Button asChild variant="outline" size="sm">
-          <Link to="/not-sent">See why</Link>
+          <Link to="/settings/organization/not-sent">See why</Link>
         </Button>
       </div>
     </Card>

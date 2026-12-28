@@ -4,7 +4,6 @@ import {
   Archive,
   CalendarClock,
   ChartColumn,
-  CloudOff,
   LayoutGrid,
   SquarePen,
   TriangleAlert,
@@ -21,14 +20,12 @@ import {
 import type { InsightsEntry } from "~/features/sidebar/hooks/use-insights-entry";
 import { MESSAGES } from "~/lib/messages";
 import { formatCount } from "~/lib/number-format";
-import { UNSENT_TEXTS } from "~/lib/unsent-messages";
 
 type SidebarNavProps = {
   newTaskDisabledReason: string | null;
   showBoard: boolean;
   insights: InsightsEntry;
   automationsToLookAt: number;
-  notSent: number | null;
   automationShown?: boolean;
   ofArchivedRun?: boolean;
 };
@@ -43,8 +40,7 @@ type NavRowProps = {
     | "/archived"
     | "/flows"
     | "/automations"
-    | "/insights"
-    | "/not-sent";
+    | "/insights";
   exact?: boolean;
   shortcut?: ShortcutId;
   warning?: string | null;
@@ -118,7 +114,6 @@ export function SidebarNav({
   showBoard,
   insights,
   automationsToLookAt,
-  notSent,
   automationShown = false,
   ofArchivedRun = false,
 }: SidebarNavProps) {
@@ -171,20 +166,6 @@ export function SidebarNav({
           insights.runningOut ? MESSAGES["STORAGE.RUNNING_OUT_MARK"].text : null
         }
       />
-      {notSent !== null && (
-        <NavRow
-          icon={
-            <CloudOff
-              aria-hidden="true"
-              className={notSent > 0 ? "text-warning!" : undefined}
-            />
-          }
-          label={UNSENT_TEXTS.mark}
-          disabledReason={null}
-          to="/not-sent"
-          count={notSent}
-        />
-      )}
     </nav>
   );
 }

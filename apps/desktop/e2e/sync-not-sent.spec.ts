@@ -59,7 +59,7 @@ function scripted() {
 }
 
 function notSentPage(page: Page): Locator {
-  return page.getByRole("main", { name: "Not sent" });
+  return page.getByRole("region", { name: "Settings" });
 }
 
 function commentNotSent(index: number): TestUnsentItem {
@@ -75,7 +75,7 @@ function commentNotSent(index: number): TestUnsentItem {
 }
 
 for (const theme of ["light", "dark"] as const) {
-  test(`what is not sent says so on the item, in the sidebar, on its page and in Settings, in the ${theme} theme`, async () => {
+  test(`what is not sent says so on the item, at the foot of the sidebar and on its page in Settings, in the ${theme} theme`, async () => {
     const { env, play } = scripted();
     await withApp(
       test.info().outputPath("user-data"),
@@ -136,9 +136,21 @@ for (const theme of ["light", "dark"] as const) {
         await expect(why).toBeHidden();
         await expect(chip).toBeFocused();
 
-        const menu = await openSpaceMenu(page, "Northwind");
+        const count = foot.getByRole("link", { name: "3 not sent" });
+        await count.focus();
+        await page.keyboard.press("Enter");
+        const all = notSentPage(page);
+        const changes = all.getByRole("region", { name: TITLE });
+        await expect(changes.getByRole("listitem")).toHaveCount(3);
+        await expect(
+          changes.getByRole("listitem", { name: "The task itself" }),
+        ).toContainText("It is too large to send.");
+        await expect(
+          all.getByRole("button", { name: "Retry all" }),
+        ).toBeVisible();
         await expectNoAccessibilityViolations(page, { electron: true });
-        await menu.getByRole("menuitem", { name: QUESTION }).click();
+        await changes.getByRole("link", { name: "Comment on plan.md" }).click();
+        await expect(page.getByRole("article")).toContainText(QUESTION);
         await expect(
           page
             .getByRole("status")
@@ -152,24 +164,6 @@ for (const theme of ["light", "dark"] as const) {
         await expectNoAccessibilityViolations(page, { electron: true });
         await page.keyboard.press("Escape");
 
-        const entry = sidebar(page)
-          .getByRole("navigation", { name: "Main" })
-          .getByRole("link", { name: "Not sent 3 to look at" });
-        await entry.focus();
-        await page.keyboard.press("Enter");
-        const all = notSentPage(page);
-        const changes = all.getByRole("region", { name: TITLE });
-        await expect(changes.getByRole("listitem")).toHaveCount(3);
-        await expect(
-          changes.getByRole("listitem", { name: "The task itself" }),
-        ).toContainText("It is too large to send.");
-        await expect(
-          page.getByRole("button", { name: "Retry all" }),
-        ).toBeVisible();
-        await expectNoAccessibilityViolations(page, { electron: true });
-        await changes.getByRole("link", { name: "Comment on plan.md" }).click();
-        await expect(page.getByRole("article")).toContainText(QUESTION);
-
         await openOrganization(app, page);
         const line = page.getByRole("group", { name: "Not sent" });
         await expect(line).toContainText(
@@ -181,8 +175,9 @@ for (const theme of ["light", "dark"] as const) {
 
         await play(page, {});
         await expect(all).toContainText("Everything is sent");
-        await expect(foot.getByText("Synced")).toBeAttached();
         await expectNoAccessibilityViolations(page, { electron: true });
+        await page.keyboard.press("Escape");
+        await expect(foot.getByText("Synced")).toBeAttached();
 
         await openOrganization(app, page);
         await expect(line).toBeHidden();
@@ -260,8 +255,10 @@ test("a reply not sent opens on itself, however tall its thread is", async () =>
       });
       await expect(sidebar(page).getByText("1 not sent")).toBeVisible();
 
-      const menu = await openSpaceMenu(page, "Northwind");
-      await menu.getByRole("menuitem", { name: "The last reply" }).click();
+      await sidebar(page).getByRole("link", { name: "1 not sent" }).click();
+      await notSentPage(page)
+        .getByRole("link", { name: "Comment on plan.md" })
+        .click();
 
       await expect(
         page.getByRole("article").getByRole("button", { name: "Not sent" }),
@@ -296,6 +293,18 @@ test("the foot of the sidebar opens the page, a long list shows fifty changes at
       await all.getByRole("button", { name: "Show more" }).click();
       await expect(rows).toHaveCount(MANY);
       await expect(all.getByRole("button", { name: "Show more" })).toBeHidden();
+      await expect
+        .poll(() =>
+          all.evaluate((settings) => {
+            settings.scrollTo(0, settings.scrollHeight);
+            const last = [...settings.querySelectorAll("li")].at(-1);
+            return (
+              settings.getBoundingClientRect().bottom -
+              (last?.getBoundingClientRect().bottom ?? 0)
+            );
+          }),
+        )
+        .toBeGreaterThan(48);
 
       await play(page, {
         waiting: 10,
@@ -306,13 +315,11 @@ test("the foot of the sidebar opens the page, a long list shows fifty changes at
       await expect(all).toContainText("10 more changes wait on this device.");
       await expect(rows).toHaveCount(2);
       await expect(rows.first()).toContainText("The server could not save it.");
+      await expectNoAccessibilityViolations(page, { electron: true });
+      await page.keyboard.press("Escape");
       await expect(
         sidebar(page).locator("footer").getByText("12 not sent"),
       ).toBeVisible();
-      await expect(
-        sidebar(page).getByRole("link", { name: "Not sent 12 to look at" }),
-      ).toBeVisible();
-      await expectNoAccessibilityViolations(page, { electron: true });
     },
     { env },
   );
@@ -352,7 +359,7 @@ test("a document over the limit of the organization is listed with its size unti
   );
 });
 
-test("Personal says on the switcher and in its menu that an organization could not send, and nothing in the sidebar", async () => {
+test("Personal says on the switcher and in its menu that an organization could not send", async () => {
   const { env, play } = scripted();
   await withApp(
     test.info().outputPath("user-data"),
@@ -360,19 +367,15 @@ test("Personal says on the switcher and in its menu that an organization could n
       const page = await connectedApp(app, "light");
       await page.keyboard.press("Escape");
       await play(page, { unsent: [commentNotSent(1)] });
-      await sidebar(page)
-        .getByRole("link", { name: "Not sent 1 to look at" })
-        .click();
+      const count = sidebar(page).getByRole("link", { name: "1 not sent" });
+      await expect(count).toBeVisible();
       const menu = await openSpaceMenu(page, "Northwind");
       await play(page, {
         unsentElsewhere: [{ orgId: NORTHWIND_ID, count: 1 }],
       });
       await menu.getByRole("menuitemradio", { name: "Personal" }).click();
 
-      await expect(notSentPage(page)).toBeHidden();
-      await expect(
-        sidebar(page).getByRole("link", { name: /^Not sent/u }),
-      ).toBeHidden();
+      await expect(count).toBeHidden();
       await expect(
         sidebar(page).getByRole("img", { name: "Not sent in another space" }),
       ).toBeVisible();

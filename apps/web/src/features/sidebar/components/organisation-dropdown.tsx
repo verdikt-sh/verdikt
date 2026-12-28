@@ -15,7 +15,6 @@ import {
 } from "~/components/ui/dropdown-menu";
 import { WarningDot } from "~/components/ui/warning-dot";
 import { UnreadDot } from "~/components/unread-dot";
-import { NotSentSection } from "~/features/sidebar/components/not-sent-section";
 import type { OrganisationMenuProps } from "~/features/sidebar/components/organisation-menu";
 import { formatNotSent } from "~/lib/unsent-item";
 
@@ -42,7 +41,6 @@ export function OrganisationDropdown({
   current,
   personalUnread,
   personalAccount,
-  notSent,
   onSwitch,
   trigger,
   startsOpen,
@@ -65,7 +63,6 @@ export function OrganisationDropdown({
         className="w-60"
         size="compact"
       >
-        {notSent.count + notSent.waiting > 0 && <NotSentSection {...notSent} />}
         <DropdownMenuRadioGroup
           aria-label="Space"
           value={current ?? PERSONAL}

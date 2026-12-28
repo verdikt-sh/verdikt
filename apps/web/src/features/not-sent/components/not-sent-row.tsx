@@ -1,10 +1,13 @@
 import type { UnsentItem } from "@repo/sdk";
 
-import { opensSomewhere, UnsentLink } from "~/components/app-shell/unsent-link";
 import { UnsentMainButton } from "~/components/retry-button";
 import { Button } from "~/components/ui/button";
 import { UnsentCopyButton } from "~/components/unsent-copy-button";
-import { UnsentKindIcon } from "~/components/unsent-kind-icon";
+import { UnsentKindIcon } from "~/features/not-sent/components/unsent-kind-icon";
+import {
+  opensSomewhere,
+  UnsentLink,
+} from "~/features/not-sent/components/unsent-link";
 import {
   nextTryWords,
   sinceWords,
@@ -35,7 +38,7 @@ export function NotSentRow({ item }: { item: UnsentItem }) {
   return (
     <li
       aria-label={excerpt === null ? heading : `${heading}: ${excerpt}`}
-      className="flex flex-wrap items-start justify-end gap-x-4 gap-y-3 border-b px-4 py-3"
+      className="flex flex-wrap items-start justify-end gap-x-4 gap-y-3 py-3"
     >
       <div className="flex min-w-0 flex-1 basis-64 gap-2.5">
         <span className="flex h-4.5 items-center">
@@ -44,16 +47,12 @@ export function NotSentRow({ item }: { item: UnsentItem }) {
         <div className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
             <span className="min-w-0 truncate text-item-title">
-              {opensSomewhere(item) ? (
-                <UnsentLink
-                  item={item}
-                  className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset"
-                >
-                  {heading}
-                </UnsentLink>
-              ) : (
-                heading
-              )}
+              <UnsentLink
+                item={item}
+                className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset"
+              >
+                {heading}
+              </UnsentLink>
             </span>
             <span className="text-item-detail-muted">{about}</span>
           </div>

@@ -51,9 +51,6 @@ export function useCurrentOrganisation(): CurrentOrganisation {
     showSpace,
     switchTo: async (space) => {
       showSpace(space);
-      if (space !== null && router.state.location.pathname === "/not-sent") {
-        return;
-      }
       if (router.state.location.pathname === "/insights") {
         await navigate({
           to: "/insights",

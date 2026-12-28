@@ -26,7 +26,7 @@ it("sums up what is not sent, and leads to its page", async () => {
       }),
       createRoute({
         getParentRoute: () => rootRoute,
-        path: "/not-sent",
+        path: "/settings/organization/not-sent",
         component: () => <p>What is not sent</p>,
       }),
     ]),
