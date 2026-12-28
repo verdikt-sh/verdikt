@@ -38,6 +38,7 @@ describe("PREFERENCE_CATALOG", () => {
       "reportAttachesActions",
       "loadSharing",
       "shortcuts",
+      "serverUpdates",
     ]);
     expect(PREFERENCE_CATALOG.localIdentity.defaultValue).toBeNull();
     expect(PREFERENCE_CATALOG.organisationIdentities.defaultValue).toEqual({});

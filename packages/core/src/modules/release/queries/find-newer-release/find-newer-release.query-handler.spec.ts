@@ -14,6 +14,8 @@ import { afterEach, describe, expect, it } from "vitest";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RELEASE_URL = "https://github.com/verdikt-sh/verdikt/releases/tag/v0.3.0";
 
+const NONE_BREAKING = { changes: [], isComplete: true };
+
 describe("FindNewerReleaseQueryHandler", () => {
   let module: TestingModule;
   let clock: CoreTestingModule["clock"];
@@ -47,7 +49,11 @@ describe("FindNewerReleaseQueryHandler", () => {
 
     await expect(
       queryBus.execute(new FindNewerReleaseQuery()),
-    ).resolves.toEqual({ version: "0.3.0", url: RELEASE_URL });
+    ).resolves.toEqual({
+      version: "0.3.0",
+      url: RELEASE_URL,
+      breaking: NONE_BREAKING,
+    });
   });
 
   it("tells of nothing when the running app is the latest release or newer", async () => {
@@ -72,7 +78,11 @@ describe("FindNewerReleaseQueryHandler", () => {
 
     await expect(
       queryBus.execute(new FindNewerReleaseQuery()),
-    ).resolves.toEqual({ version: "0.10.0", url: RELEASE_URL });
+    ).resolves.toEqual({
+      version: "0.10.0",
+      url: RELEASE_URL,
+      breaking: NONE_BREAKING,
+    });
   });
 
   it("tells of nothing when no release is published", async () => {
@@ -172,7 +182,11 @@ describe("FindNewerReleaseQueryHandler", () => {
 
       await expect(
         queryBus.execute(new FindNewerReleaseQuery()),
-      ).resolves.toEqual({ version: "0.3.0-beta.2", url: BETA_URL });
+      ).resolves.toEqual({
+        version: "0.3.0-beta.2",
+        url: BETA_URL,
+        breaking: NONE_BREAKING,
+      });
     });
 
     it("tells of the stable release its beta became", async () => {
@@ -184,7 +198,11 @@ describe("FindNewerReleaseQueryHandler", () => {
 
       await expect(
         queryBus.execute(new FindNewerReleaseQuery()),
-      ).resolves.toEqual({ version: "0.3.0", url: RELEASE_URL });
+      ).resolves.toEqual({
+        version: "0.3.0",
+        url: RELEASE_URL,
+        breaking: NONE_BREAKING,
+      });
     });
 
     it("tells of nothing when it runs the highest release or newer", async () => {
@@ -213,7 +231,11 @@ describe("FindNewerReleaseQueryHandler", () => {
 
       await expect(
         queryBus.execute(new FindNewerReleaseQuery()),
-      ).resolves.toEqual({ version: "0.3.0", url: RELEASE_URL });
+      ).resolves.toEqual({
+        version: "0.3.0",
+        url: RELEASE_URL,
+        breaking: NONE_BREAKING,
+      });
       expect(releases.askedFor).toEqual(["stable"]);
       await module.close();
     }

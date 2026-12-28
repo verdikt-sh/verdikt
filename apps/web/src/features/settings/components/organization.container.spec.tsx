@@ -91,7 +91,7 @@ const host = vi.hoisted(() => ({
 }));
 
 vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
+  const { fakeHost } = await import("~/__tests__/fake-host");
   const client = {
     preference: {
       get: () =>
@@ -121,11 +121,9 @@ vi.mock("~/lib/host", async () => {
       disconnect: host.never,
     },
     export: { run: host.never, reveal: host.never },
+    serverUpdate: { read: () => Promise.resolve(null) },
   };
-  return {
-    orpc: createTanstackQueryUtils(client as never),
-    hostPlatform: "darwin",
-  };
+  return fakeHost(client as never);
 });
 
 vi.mock("~/lib/notify", async () => {

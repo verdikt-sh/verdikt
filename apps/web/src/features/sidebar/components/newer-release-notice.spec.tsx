@@ -1,5 +1,5 @@
 import type { UpdateBlock } from "@repo/sdk/electron-bridge";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -43,6 +43,7 @@ vi.mock("~/lib/host", async () => {
 const RELEASE = {
   version: "0.3.0",
   url: "https://github.com/verdikt-sh/verdikt/releases/tag/v0.3.0",
+  breaking: { changes: [], isComplete: true },
 };
 
 function becomeReady(version: string): void {
@@ -106,6 +107,52 @@ it("offers to restart once the host has downloaded that version", async () => {
   );
 
   expect(screen.getByText("Verdikt 0.3.0 is ready")).toBeInTheDocument();
+  expect(host.installUpdate).toHaveBeenCalledOnce();
+});
+
+it("shows the breaking changes before it restarts, and can be left", async () => {
+  render(
+    <NewerReleaseNotice
+      release={{
+        ...RELEASE,
+        breaking: {
+          changes: [{ version: "0.3.0", text: "<b>flows</b> move" }],
+          isComplete: true,
+        },
+      }}
+    />,
+  );
+  becomeReady("0.3.0");
+
+  expect(screen.getByText("It has breaking changes.")).toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Restart to update" }),
+  );
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("<b>flows</b> move")).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+  expect(host.installUpdate).not.toHaveBeenCalled();
+});
+
+it("asks to read the notes first when a release in between could not be read", async () => {
+  render(
+    <NewerReleaseNotice
+      release={{ ...RELEASE, breaking: { changes: [], isComplete: false } }}
+    />,
+  );
+  becomeReady("0.3.0");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Restart to update" }),
+  );
+  const dialog = await screen.findByRole("dialog");
+  expect(
+    within(dialog).getByText(/^Not every release in between/u),
+  ).toBeInTheDocument();
+  await userEvent.click(
+    within(dialog).getByRole("button", { name: /^Restart to update/u }),
+  );
+
   expect(host.installUpdate).toHaveBeenCalledOnce();
 });
 

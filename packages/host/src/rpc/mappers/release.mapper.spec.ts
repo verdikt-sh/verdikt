@@ -9,6 +9,10 @@ it("hands the page a newer release the contract accepts", () => {
   const newer = toNewerRelease({
     version: "0.3.0",
     url: "https://github.com/verdikt-sh/verdikt/releases/tag/v0.3.0",
+    breaking: {
+      changes: [{ version: "0.3.0", text: "it breaks" }],
+      isComplete: true,
+    },
   });
 
   expect(newerReleaseSchema.parse(newer)).toEqual(newer);
@@ -24,6 +28,10 @@ it("hands the page the answer of a check the contract accepts", () => {
     release: {
       version: "0.3.0",
       url: "https://github.com/verdikt-sh/verdikt/releases/tag/v0.3.0",
+      breaking: {
+        changes: [{ version: "0.3.0", text: "it breaks" }],
+        isComplete: true,
+      },
     },
   });
 

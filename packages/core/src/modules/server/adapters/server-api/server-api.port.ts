@@ -55,6 +55,7 @@ import type {
   PullWindowInput,
   PullResult,
 } from "@repo/core/modules/server/domain/server/server-sync.types";
+import type { ServerUpdatesPort } from "@repo/core/modules/server/domain/server/server-update.types";
 import type { ServerRole } from "@repo/core/modules/server/domain/server/server.catalog";
 import type {
   ServerAnswer,
@@ -402,6 +403,7 @@ export interface ServerInsightsPort {
 }
 
 export interface ServerApiPort {
+  readonly updates: ServerUpdatesPort;
   readonly costs: ServerCosts;
   readonly insights: ServerInsightsPort;
   readonly load: ServerLoadPort;

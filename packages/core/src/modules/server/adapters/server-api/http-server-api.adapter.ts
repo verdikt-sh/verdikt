@@ -27,6 +27,7 @@ import { HttpServerInsightsClient } from "@repo/core/modules/server/adapters/ser
 import { HttpServerLoadClient } from "@repo/core/modules/server/adapters/server-api/http-server-load.client";
 import { HttpServerSkillUsesClient } from "@repo/core/modules/server/adapters/server-api/http-server-skill-uses.client";
 import { knownChangesOf } from "@repo/core/modules/server/adapters/server-api/http-server-sync.mapper";
+import { HttpServerUpdatesClient } from "@repo/core/modules/server/adapters/server-api/http-server-updates.client";
 import type {
   AcceptAccessLinkInput,
   AcceptAccessLinkRefusal,
@@ -75,6 +76,7 @@ import {
 import { serverIdentityOf } from "@repo/core/modules/server/adapters/server-api/server-identity.mapper";
 import { WsPokeClient } from "@repo/core/modules/server/adapters/server-api/ws-poke.client";
 import type { ServerCosts } from "@repo/core/modules/server/domain/server/server-costs.types";
+import type { ServerUpdatesPort } from "@repo/core/modules/server/domain/server/server-update.types";
 import type {
   ServerCompatibility,
   ServerIdentity,
@@ -102,6 +104,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
   private readonly frictions: HttpServerFrictionsClient;
   public readonly costs: ServerCosts;
   public readonly insights: ServerInsightsPort;
+  public readonly updates: ServerUpdatesPort;
   public readonly load: ServerLoadPort;
   public readonly skillUses: ServerSkillUsesPort;
   public readonly conversationCopies: ServerConversationCopiesPort;
@@ -120,6 +123,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
     );
     this.frictions = new HttpServerFrictionsClient(this.http);
     this.insights = new HttpServerInsightsClient(this.http, options.logger);
+    this.updates = new HttpServerUpdatesClient(this.http, options.logger);
     this.pokes = new WsPokeClient({
       handshakeTimeoutMs: timeoutMs,
       logger: options.logger,

@@ -32,6 +32,7 @@ import { problemReportCommands } from "./problem-report.commands.js";
 import { releaseCommands } from "./release.commands.js";
 import { repoCommands } from "./repo.commands.js";
 import { scriptCommands } from "./script.commands.js";
+import { serverUpdateCommands } from "./server-update.commands.js";
 import { serverCommands } from "./server.commands.js";
 import { sessionCommands } from "./session.commands.js";
 import { skillCommands } from "./skill.commands.js";
@@ -59,6 +60,7 @@ export const procedureCommands = {
   openIn: openInCommands,
   claudeCode: claudeCodeCommands,
   server: serverCommands,
+  serverUpdate: serverUpdateCommands,
   script: scriptCommands,
   document: documentCommands,
   skill: skillCommands,

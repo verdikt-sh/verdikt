@@ -15,8 +15,8 @@ export const ROLE_ACTIONS = {
 } as const satisfies Record<Role, readonly MemberAction[]>;
 
 const ROLE_RIGHTS = {
-  owner: ["insights:read", "storage:manage", "label:manage"],
-  admin: ["insights:read", "storage:manage", "label:manage"],
+  owner: ["insights:read", "storage:manage", "label:manage", "server:update"],
+  admin: ["insights:read", "storage:manage", "label:manage", "server:update"],
   member: [],
 } as const satisfies Record<Role, readonly Permission[]>;
 

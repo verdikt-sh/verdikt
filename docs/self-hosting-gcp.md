@@ -31,17 +31,18 @@ Mac (Verdikt) ──HTTPS + WebSocket──▶ https://verdikt.example.com
 PROJECT=<project id> DOMAIN=verdikt.example.com ORG_NAME="Example" scripts/gcp/deploy.sh
 ```
 
-| Variable               | Meaning                                                                                                                    |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `PROJECT`              | The id of the Google Cloud project. Required.                                                                              |
-| `DOMAIN`               | The host name members use, without `https://`. Required.                                                                   |
-| `ORG_NAME`             | The name of the organization, `VERDIKT_ORGANIZATION_NAME`. Required.                                                       |
-| `REGION`               | `europe-west1` by default.                                                                                                 |
-| `VERSION`              | The server's image tag, `0.8.0` by default. Always a release: the script refuses `latest`.                                 |
-| `DB_TIER`              | The Cloud SQL machine, `db-custom-1-3840` (one dedicated core, 3.75 GB) by default. Avoid `db-f1-micro`, which has no SLA. |
-| `TRUSTED_PROXIES`      | `2` by default: see [The members' addresses](#the-members-addresses).                                                      |
-| `INGRESS`              | `internal-and-cloud-load-balancing` by default: the service answers only through the load balancer.                        |
-| `CONVERSATIONS_MAX_GB` | `VERDIKT_CONVERSATIONS_MAX_GB`, `20` by default.                                                                           |
+| Variable               | Meaning                                                                                                                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `PROJECT`              | The id of the Google Cloud project. Required.                                                                                     |
+| `DOMAIN`               | The host name members use, without `https://`. Required.                                                                          |
+| `ORG_NAME`             | The name of the organization, `VERDIKT_ORGANIZATION_NAME`. Required.                                                              |
+| `REGION`               | `europe-west1` by default.                                                                                                        |
+| `VERSION`              | The server's image tag: the one the service runs, or `0.8.0` the first time. Always a release: the script refuses `latest`.       |
+| `SELF_UPDATE`          | `off` by default. `on` lets an owner or an admin update the server from the app: see [Update from the app](#update-from-the-app). |
+| `DB_TIER`              | The Cloud SQL machine, `db-custom-1-3840` (one dedicated core, 3.75 GB) by default. Avoid `db-f1-micro`, which has no SLA.        |
+| `TRUSTED_PROXIES`      | `2` by default: see [The members' addresses](#the-members-addresses).                                                             |
+| `INGRESS`              | `internal-and-cloud-load-balancing` by default: the service answers only through the load balancer.                               |
+| `CONVERSATIONS_MAX_GB` | `VERDIKT_CONVERSATIONS_MAX_GB`, `20` by default.                                                                                  |
 
 The first run takes about fifteen minutes, most of it for the Cloud SQL instance. It ends with the address of the load balancer:
 
@@ -107,7 +108,7 @@ Cloud Run does not pull from `ghcr.io` itself. The script creates an Artifact Re
 
 ### The service account
 
-The server runs as `verdikt-server@<project>.iam.gserviceaccount.com`, with no key. It holds `roles/cloudsql.client` on the project, `roles/storage.objectUser` on the bucket, and `roles/secretmanager.secretAccessor` on its two secrets, and nothing else.
+The server runs as `verdikt-server@<project>.iam.gserviceaccount.com`, with no key. It holds `roles/cloudsql.client` on the project, `roles/storage.objectUser` on the bucket, and `roles/secretmanager.secretAccessor` on its two secrets, and nothing else unless `SELF_UPDATE=on` ([Update from the app](#update-from-the-app)).
 
 ### The database
 
@@ -200,7 +201,33 @@ When the app tells your members that the server needs an update, or for each sta
 PROJECT=<project> DOMAIN=<domain> ORG_NAME="<name>" VERSION=<new version> scripts/gcp/deploy.sh
 ```
 
+The script says which version it deploys before it changes the service. Without `VERSION` it keeps the one the service runs, and stops when it cannot tell which.
+
 Cloud Run starts a new revision, sends it traffic once its `/ready` answers, and stops the old one. The new server migrates the database on its first start. Migrations only move forward and an older server refuses a database a newer one migrated, so take a backup first when the release migrates: `gcloud sql backups create --instance=verdikt-pg --project=<project>`.
+
+### Update from the app
+
+When a newer stable release is published, the app tells the owners and the admins of the organization, never the members. **Update server** shows the command above, or runs the update itself once you allowed it:
+
+```bash
+PROJECT=<project> DOMAIN=<domain> ORG_NAME="<name>" SELF_UPDATE=on scripts/gcp/deploy.sh
+```
+
+Give `SELF_UPDATE=on` each time you run the script: without it, the script takes the rights back, and fails when it could not.
+
+**The rights it gives**, to the server's own service account:
+
+- `verdiktServerUpdater`, a role of your project with `run.services.get` and `run.services.update` alone, on this one service;
+- `roles/iam.serviceAccountUser` on itself, which Cloud Run asks of whoever deploys a service that runs as it;
+- `roles/artifactregistry.reader` on the `ghcr` repository, to deploy the image it holds.
+
+**What that costs.** Google Cloud has no right to change the image alone. With `SELF_UPDATE=on`, whoever takes over the server can change its own service for good: another image, another command, other variables. That the server only installs the official image, at a higher version, is a rule of its code, which someone who took it over no longer follows. They reach no other service this way. Leave `SELF_UPDATE` off if that is more than you want to give, and update with the script.
+
+**What it installs.** The server asks GitHub whether the release is still published, and refuses one that was deleted or made a draft again, or that it could not check, so it needs to reach `github.com`. It then resolves the version to the digest of its image in the `ghcr` repository, deploys that digest, and writes both in its logs. The annotation `verdikt.sh/version` of the revision names the version: the script reads it to keep the version that runs.
+
+**What happens.** Cloud Run starts a new revision and keeps the old one serving until the new one is ready, so nobody is cut off. When the new revision does not get ready, the old one stays, and the app says so. If the new revision had already migrated the database, the old one refuses it at its next start: restore the backup. The logs of the service say who asked, and which digest was deployed.
+
+The server refuses when its traffic is held on one revision, as after [Roll back](#roll-back): `gcloud run services update-traffic verdikt-server --to-latest --region=europe-west1 --project=<project>` lets it go. The job `verdikt-admin-link` keeps the version of the last run of the script: run the script again before you use it.
 
 ## Roll back
 

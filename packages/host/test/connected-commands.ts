@@ -55,6 +55,11 @@ const OPEN_KEYCHAIN = {
   decrypt: (cipher: string) => Promise.resolve(cipher),
 };
 
+export interface ConnectedOptions {
+  playsSync?: boolean;
+  appChannel?: "dev" | "stable";
+}
+
 export interface ConnectedBed {
   readonly bed: CommandBed;
   serve(changes: object): Promise<void>;
@@ -64,7 +69,8 @@ export interface ConnectedBed {
 
 export async function bootBesideAServer({
   playsSync = false,
-}: { playsSync?: boolean } = {}): Promise<ConnectedBed> {
+  appChannel = "dev",
+}: ConnectedOptions = {}): Promise<ConnectedBed> {
   const directory = await mkdtemp(join(tmpdir(), "verdikt-command-server-"));
   const testServerFile = join(directory, "test-server.json");
   const testSyncFile = join(directory, "test-sync.json");
@@ -75,6 +81,7 @@ export async function bootBesideAServer({
     testServerFile,
     testSyncFile: playsSync ? testSyncFile : null,
     cipher: OPEN_KEYCHAIN,
+    appChannel,
   });
   return {
     bed,
@@ -88,7 +95,7 @@ export async function bootBesideAServer({
 }
 
 export async function bootConnected(
-  options: { playsSync?: boolean } = {},
+  options: ConnectedOptions = {},
 ): Promise<ConnectedBed> {
   const connected = await bootBesideAServer(options);
   await connected.bed.run([...CONNECT], { stdin: MEMBER_PASSWORD });

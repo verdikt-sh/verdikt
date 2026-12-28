@@ -158,6 +158,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "could not do what a command asked the app",
   "could not open the notification settings",
   "could not read the latest release",
+  "could not read the past releases",
   "database backed up",
   "database connections closed",
   "database file could not be made private",

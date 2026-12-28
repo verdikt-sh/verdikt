@@ -1,7 +1,7 @@
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
-  entry: ["src/main.ts", "src/cli.ts"],
+  entry: ["src/main.ts", "src/cli.ts", "src/updater.ts"],
   format: "esm",
   platform: "node",
   fixedExtension: false,

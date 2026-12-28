@@ -54,6 +54,7 @@ import {
   toPushed,
 } from "~/rpc/mappers/sync.mapper";
 import { rateLimitMiddleware } from "~/rpc/rate-limit.middleware";
+import { serverUpdateRouter } from "~/rpc/server-update.router";
 import type { ServerContext } from "~/rpc/server.context";
 import { skillUsesRouter } from "~/rpc/skill-uses.router";
 import { storageRouter } from "~/rpc/storage.router";
@@ -202,4 +203,5 @@ export const serverRouter = os.router({
   costs: costsRouter,
   insights: insightsRouter,
   storage: storageRouter,
+  serverUpdate: serverUpdateRouter,
 });

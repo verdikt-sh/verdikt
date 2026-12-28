@@ -31,6 +31,7 @@ import {
   OrganizationConfirmation,
 } from "~/features/settings/components/organization-confirmation";
 import { ServerLine } from "~/features/settings/components/server-line";
+import { ServerVersion } from "~/features/settings/components/server-version";
 import { SettingGroup } from "~/features/settings/components/setting-group";
 import { SettingLine } from "~/features/settings/components/setting-line";
 import { ConnectContainer } from "~/features/settings/connect.container";
@@ -295,6 +296,7 @@ export function OrganizationContainer({
             live={live}
             onRetry={check}
           />
+          <ServerVersion orgId={shown} />
           <AccountLine connection={connection} />
         </SettingGroup>
         {(devices.data !== undefined || !paused) && (

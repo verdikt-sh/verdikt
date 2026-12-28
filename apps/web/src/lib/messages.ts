@@ -50,6 +50,11 @@ import {
   type RunPlaceCode,
 } from "~/lib/run-place-messages";
 import { SECRET_MESSAGES, type SecretCode } from "~/lib/secret-messages";
+import {
+  SERVER_UPDATE_EXCEPTION_MESSAGES,
+  SERVER_UPDATE_MESSAGES,
+  type ServerUpdateCode,
+} from "~/lib/server-update-messages";
 import { SESSION_EXCEPTION_MESSAGES } from "~/lib/session-messages";
 import {
   STEP_TEST_MESSAGES,
@@ -122,6 +127,7 @@ export type MessageCode =
   | InsightsCode
   | DiagnosticsCode
   | SecretCode
+  | ServerUpdateCode
   | CommandQuestionCode
   | ToolCode;
 
@@ -134,6 +140,7 @@ const EXCEPTION_MESSAGES = {
   ...SESSION_EXCEPTION_MESSAGES,
   ...AGENT_ACCOUNT_EXCEPTION_MESSAGES,
   ...COMMAND_INSTALL_MESSAGES,
+  ...SERVER_UPDATE_EXCEPTION_MESSAGES,
   "GENERIC.ARGUMENT_INVALID": { text: "Verdikt could not use that value." },
   "GENERIC.ARGUMENT_NOT_PROVIDED": {
     text: "Verdikt was missing a value it needs.",
@@ -442,6 +449,7 @@ export const MESSAGES = {
   ...INSIGHTS_MESSAGES,
   ...DIAGNOSTICS_MESSAGES,
   ...SECRET_MESSAGES,
+  ...SERVER_UPDATE_MESSAGES,
   ...COMMAND_QUESTION_MESSAGES,
   ...TOOL_MESSAGES,
   ...OTHER_MEMBER_MESSAGES,

@@ -47,6 +47,8 @@ The compose file reads these variables from `.env`:
 | `VERDIKT_S3_REGION`            | `auto` when empty, the region of every R2 bucket.                                                                                                                                                                                                                            |
 | `VERDIKT_CONVERSATIONS_MAX_GB` | The first limit of members' conversations, in gigabytes: `20` by default, `0` to keep none. It only counts at the first start: after that, an owner or an admin sets it in the app. See [What the server keeps](#what-the-server-keeps).                                     |
 | `VERDIKT_DISK_ALERT`           | `on` by default: past 80% of the disk of the server, the app tells the owners, admins and members. `off` leaves the disk out, when something else on it or a monitoring of yours makes that alert useless. See [What the server keeps](#what-the-server-keeps).              |
+| `VERDIKT_UPDATES`              | `none` by default. `compose` lets an owner or an admin update the server from the app: see [Update from the app](#update-from-the-app).                                                                                                                                      |
+| `VERDIKT_UPDATER_SECRET`       | The secret the server and the updater share, 32 characters or more, with `VERDIKT_UPDATES=compose`.                                                                                                                                                                          |
 | `LOG_LEVEL`                    | `info` by default.                                                                                                                                                                                                                                                           |
 
 The database is created with the `C` collation, so that an upgrade of the system's locales never reorders an index. The server warns in its logs when its database sorts otherwise.
@@ -396,7 +398,52 @@ git pull
 docker compose up --detach --build --wait
 ```
 
+When `VERDIKT_SERVER_IMAGE` names the published image ([Update from the app](#update-from-the-app)), never use `--build`, which would replace it by one built from the source. Pull the new version instead:
+
+```bash
+git pull
+docker pull ghcr.io/verdikt-sh/verdikt-server:<version>
+docker tag ghcr.io/verdikt-sh/verdikt-server:<version> verdikt-server:installed
+docker compose up --detach --wait
+```
+
 The new server opens its port, then applies its migrations before it serves anything that reads the database. Migrations only move forward, and an older server refuses a database a newer one has migrated: if you may want to go back, take a backup before the update, for instance with `docker compose exec postgres pg_dump -U verdikt verdikt > verdikt.sql`. While the database cannot be reached, the server stays up and not ready, and tries again every few seconds, up to every thirty. If a migration fails, the server stops with exit code 1, the compose file restarts it, and the cause is in `docker compose logs server`.
+
+### Update from the app
+
+When a newer stable release is published, the app tells the owners and the admins of the organization, never the members, and never of a beta. **Update server** says from which version to which, what the releases in between break, and which command takes a backup first. By default it then shows the commands to run by hand. To let the button run the update itself:
+
+1. Run the published image rather than one built from the source, under a name of this machine's own, `verdikt-server:installed`:
+
+   ```bash
+   docker pull ghcr.io/verdikt-sh/verdikt-server:<version>
+   docker tag ghcr.io/verdikt-sh/verdikt-server:<version> verdikt-server:installed
+   ```
+
+   Take the version you run or a later one. An update moves that name to the version it installs, so a later `docker compose up` keeps it.
+
+2. Add to `.env`, with the output of `openssl rand -hex 32` as the secret:
+
+   ```bash
+   COMPOSE_PROFILES=updates
+   VERDIKT_SERVER_IMAGE=verdikt-server:installed
+   VERDIKT_UPDATES=compose
+   VERDIKT_UPDATER_SECRET=<the secret>
+   ```
+
+3. Start it, without `--build` from now on: `docker compose up --detach --wait`.
+
+**The rights it gives.** The compose file starts a second container, `updater`, which holds the Docker socket of the machine. The Docker socket is root on the machine: whoever takes over that container holds the machine. So the server never has it, and the updater:
+
+- is reached only by the server, on a private network of theirs with no way out, and only with the secret;
+- takes a version, never an image or an address, and refuses one that is not a plain release above the version that runs;
+- pulls only `ghcr.io/verdikt-sh/verdikt-server`, and replaces only the `server` container of this compose project.
+
+Leave it off if that is more than you want to give: the app then shows the commands.
+
+**What happens.** The server asks GitHub whether the release is still published, and refuses one that was deleted or made a draft again, or that it could not check, so it needs to reach `github.com`. The updater resolves the version to the digest of its image, then pulls that digest while the server keeps serving, stops the server, and starts the new version with the same settings, volumes and networks. Members meet a server that does not answer for a few seconds, then one that migrates. If the new version crashes, the updater puts the old one back. If the new version had already migrated the database, the old one refuses it: restore the backup ([Back up and restore](#back-up-and-restore)). `docker compose logs server updater` says who asked, which digest was installed, and how it ended.
+
+An update replaces the server, not the updater, which keeps the version it was started with. `docker compose up --detach --wait` brings it up to date, and so does it after you change `docker-compose.yml` with `git pull`.
 
 ## Which app works with which server
 
@@ -406,4 +453,4 @@ Members update their app when they choose, and you update the server when you ch
 - **A feature the server lacks says so where it is used.** An app newer than the server shows "the server must be updated" on that one feature, and everything else keeps working.
 - **A real break raises a floor.** Each side has a protocol number. The first thing the app does is ask the server its version, its protocol, the oldest app protocol it accepts and the features it has (`GET /api/v1/compatibility`, which never changes and answers even while the server migrates). When one side is below the other's floor, sharing pauses: a banner on every screen of the app names the version to install, either update Verdikt or update the server, until the versions match, and everything that does not need the server keeps working on the member's Mac.
 
-When the app tells your members that the server needs an update, follow [Update](#update).
+When the app tells your members that the server needs an update, follow [Update](#update). The banner also opens **Update server** for an owner or an admin: one click when the server updates itself, which it still does while sharing is paused, and the commands to run otherwise.

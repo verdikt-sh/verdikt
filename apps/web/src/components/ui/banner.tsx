@@ -19,7 +19,10 @@ type BannerAction = {
   busy?: boolean;
   outlined?: boolean;
 } & (
-  | { onClick: () => void; link?: never }
+  | {
+      onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
+      link?: never;
+    }
   | {
       link: (label: React.ReactNode) => React.ReactElement;
       onClick?: never;
@@ -222,4 +225,4 @@ function Banner({
   );
 }
 
-export { Banner, bannerVariants };
+export { Banner, type BannerAction, bannerVariants };

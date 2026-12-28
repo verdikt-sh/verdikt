@@ -39,6 +39,7 @@ import { CoreRepoModule } from "@repo/core/modules/repo/repo.module";
 import { CoreScriptModule } from "@repo/core/modules/script/script.module";
 import type { SecretCipher } from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
+import { CoreServerUpdateModule } from "@repo/core/modules/server-update/server-update.module";
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreShareableDocumentModule } from "@repo/core/modules/shareable-document/shareable-document.module";
@@ -152,6 +153,7 @@ export class HostModule {
         CoreLabelModule,
         CoreFrictionModule,
         CoreInsightsModule,
+        CoreServerUpdateModule,
         CoreTeamModule,
         CoreSessionModule,
         CoreCommandQuestionModule,

@@ -11,7 +11,6 @@ import { useAutomations } from "~/api/automation.queries";
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useUnreadCommentsByTask } from "~/api/comment.queries";
 import { useTaskRuns, useWorkflowPhasesOf } from "~/api/flow.queries";
-import { useNewerRelease } from "~/api/release.queries";
 import { useRenameSession } from "~/api/session-title.mutations";
 import { useRenameTask } from "~/api/task.mutations";
 import { useTaskList, useKnownConversationSession } from "~/api/task.queries";
@@ -19,11 +18,11 @@ import { useMissingWorktrees } from "~/api/worktree-presence.queries";
 import { useMoveTask } from "~/features/sidebar/api/task.mutations";
 import { ClaudeCodeMissingNotice } from "~/features/sidebar/components/claude-code-missing-notice";
 import { FlowConversations } from "~/features/sidebar/components/flow-conversations";
-import { NewerReleaseNotice } from "~/features/sidebar/components/newer-release-notice";
 import { SidebarMenus } from "~/features/sidebar/components/sidebar-menus";
 import { SidebarNav } from "~/features/sidebar/components/sidebar-nav";
 import { TaskTree } from "~/features/sidebar/components/task-tree";
 import { ToolConversations } from "~/features/sidebar/components/tool-conversations";
+import { UpdatesNotice } from "~/features/sidebar/components/updates-notice";
 import { useAutomationsToLookAt } from "~/features/sidebar/hooks/use-automations-to-look-at";
 import { useInsightsEntry } from "~/features/sidebar/hooks/use-insights-entry";
 import { useOpenAutomationId } from "~/features/sidebar/hooks/use-open-automation-id";
@@ -109,7 +108,6 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
   const menu = useRowMenu();
   const actions = useSidebarActions();
   const agentLaunchBlock = useAgentLaunchBlock();
-  const newerRelease = useNewerRelease();
   const navigate = useNavigate();
   const matchRoute = useMatchRoute();
   const onTaskView = matchRoute({ to: "/tasks/$taskId" }) !== false;
@@ -430,7 +428,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
         onRun={runRowAction}
       />
       <div className="mt-auto flex shrink-0 flex-col">
-        {newerRelease !== null && <NewerReleaseNotice release={newerRelease} />}
+        <UpdatesNotice />
         {agentLaunchBlock !== null && <ClaudeCodeMissingNotice />}
         <FlowConversations />
         <ToolConversations />
