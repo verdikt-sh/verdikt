@@ -47,7 +47,7 @@ function whole(value: string | undefined): string {
   return value === "" ? '""' : value.replaceAll(/\r\n|[\n\r]/gu, "\n  ");
 }
 
-function isHidden(name: string, secrets: SecretInputs): boolean {
+export function isHidden(name: string, secrets: SecretInputs): boolean {
   return secrets === null || secrets.has(name);
 }
 

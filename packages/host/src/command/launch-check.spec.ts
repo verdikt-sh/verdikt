@@ -34,6 +34,10 @@ const AUDIT = [
   "    next: { yes: end, no: end }",
   "",
 ].join("\n");
+const VAULT = AUDIT.replace(
+  "  note: { type: text }",
+  "  token: { type: text, secret: true }\n  note: { type: text }",
+);
 const TRUST = "verdikt flow trust --repo platform";
 
 describe("what a start asks about the setup script of a repo", () => {
@@ -221,6 +225,32 @@ describe("what a start asks about the setup script of a repo", () => {
     ).resolves.toMatchObject({ exit: 0 });
     await expect(taskCount()).resolves.toBe(2);
   });
+
+  it.each([
+    {
+      given: ["/vault", "--input", "token=s3cret", "--input", "note=soon"],
+      line: "/vault --input token=<value> --input note=soon",
+    },
+    { given: ["/vault s3cret"], line: "/vault --input token=<value>" },
+  ])(
+    "leaves the value of a secret input out of the command it names: $line",
+    async ({ given, line }) => {
+      fakeFlowDiskOf(bed.app).put(`${COMMAND_ROOT}/.verdikt/flows`, [
+        { name: "vault", text: VAULT },
+      ]);
+      await bed.createTask({ id: TASK, sessionId: SESSION, prompt: "Look" });
+      await bed.run(["label", "set", "client=acme", "--task", TASK]);
+
+      const refused = await bed.run(["session", "new", ...given], {
+        actor: { kind: "session", taskId: TASK, sessionId: SESSION },
+      });
+
+      expect(refused.err).toContain(
+        `Try: verdikt task new ${line} --repo platform`,
+      );
+      expect(refused.err).not.toContain("s3cret");
+    },
+  );
 
   it("asks nothing in a repo without a setup script", async () => {
     await bed.addRepo("/code/bare");

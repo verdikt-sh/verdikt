@@ -10,7 +10,7 @@ import {
 } from "~/hooks/use-new-task-request";
 
 export function StartInNewTask({
-  request: { taskId, token, start },
+  request: { taskId, flowId, token, start },
 }: {
   request: NewTaskRequest;
 }) {
@@ -30,9 +30,11 @@ export function StartInNewTask({
     });
   });
   const begin = useEffectEvent((): void => {
-    const { repoId, prompt, inputs, from, choices, onCheckout, secret } = start;
+    const { repoId, prompt, inputs, from, choices, onCheckout, secrets } =
+      start;
     startNewTask({
-      flow: { token, inputs: [{ secret }], onCheckout },
+      flow: { id: flowId, token, inputs: [], onCheckout },
+      secrets: secrets.length === 0 ? null : secrets,
       repoId,
       taskId,
       space: tasks.find(({ id }) => id === taskId)?.orgId ?? null,
@@ -41,6 +43,7 @@ export function StartInNewTask({
       from,
       choice: choices,
       restore: close,
+      onOpened: close,
       back: () =>
         navigate({ to: "/tasks/$taskId", params: { taskId }, replace: true }),
     });

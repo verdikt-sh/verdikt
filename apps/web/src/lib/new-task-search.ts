@@ -9,6 +9,7 @@ export type NewTaskSearch = {
   pick: string;
   from: LaunchFrom;
   repo: string;
+  like: string;
 };
 
 export const NO_FLOW = "none";
@@ -25,6 +26,7 @@ export const newTaskSearchMiddlewares = [
     pick: "",
     from: "base",
     repo: "",
+    like: "",
   }),
 ];
 
@@ -40,5 +42,6 @@ export function validateNewTaskSearch(
     pick: textOf(search.pick),
     from: search.from === "local" ? "local" : "base",
     repo: textOf(search.repo),
+    like: textOf(search.like),
   };
 }

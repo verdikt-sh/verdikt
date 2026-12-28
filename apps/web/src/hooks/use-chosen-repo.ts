@@ -4,6 +4,7 @@ import { useFlows } from "~/api/flow.queries";
 import { usePreferences } from "~/api/preference.queries";
 import { useRepos } from "~/api/repo.queries";
 import { chosenRepoOf, keptRepoOf, repoOfFlow } from "~/lib/chosen-repo";
+import type { StartLike } from "~/lib/flow-form";
 import { startAskOf } from "~/lib/start-ask";
 
 type ChosenRepo = {
@@ -15,14 +16,18 @@ type ChosenRepo = {
   flows: ReturnType<typeof useFlows>;
 };
 
+type Asked = { named?: string | null; like?: StartLike | null };
+
 export function useChosenRepo(
   flowId = "",
-  named: string | null = null,
+  { named = null, like = null }: Asked = {},
 ): ChosenRepo {
   const repos = useRepos();
   const preferences = usePreferences();
   const lastRepo = preferences.data?.lastRepo ?? null;
-  const known = repos.data?.repos ?? [];
+  const known = (repos.data?.repos ?? []).map((one) =>
+    like?.repoId === one.id ? { ...one, startBranch: like.branch } : one,
+  );
   const home = repoOfFlow(known, flowId);
   const repo =
     home ??

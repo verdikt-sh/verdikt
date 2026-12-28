@@ -23,7 +23,11 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
 import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
-import type { AgainStart } from "@repo/core/modules/flow/domain/services/run-again/run-again.types";
+import type {
+  AbTarget,
+  AgainStart,
+  ModifiedPlan,
+} from "@repo/core/modules/flow/domain/services/run-again/run-again.types";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { SkillPickVO } from "@repo/core/modules/flow/domain/skill-pick/skill-pick.vo";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
@@ -88,6 +92,17 @@ function givenAgain(
       ? (skillVersions.find(({ skill }) => skill === value) ?? null)
       : null;
   return version === null ? value : SkillPickVO.textOf(version);
+}
+
+function movedInputsOf({ flow, otherLabels }: FlowLaunch): string[] {
+  const moved = new Set(
+    otherLabels
+      .filter(({ needsOwnTask }) => !needsOwnTask)
+      .map(({ key }) => key),
+  );
+  return flow.labels.flatMap(({ key, value }) =>
+    value.kind === "input" && moved.has(key) ? [value.name] : [],
+  );
 }
 
 @Injectable()
@@ -212,6 +227,7 @@ export class FlowRunAgainService {
   ): AgainInNewTask {
     const { snapshot, source, ref } = run;
     const { inputs, argumentSecret } = snapshot;
+    const secrets = inputs.filter(({ secret }) => secret);
     const launched = source?.kind === "worktree" ? source.launched : source;
     const readFrom = launched?.kind === "working-tree" ? "local" : "base";
     return {
@@ -228,7 +244,7 @@ export class FlowRunAgainService {
       from: typeof from === "string" ? from : readFrom,
       choices,
       onCheckout: launch?.onCheckout === true,
-      secret: argumentSecret || inputs.some(({ secret }) => secret),
+      secrets: secrets.map(({ name }) => name),
     };
   }
 
@@ -257,11 +273,8 @@ export class FlowRunAgainService {
     run: FlowRunAggregate,
     { launch, broken, from, input }: AgainPreviewed,
   ): Promise<RunAgainView> {
-    const target =
-      launch === null
-        ? this.again.abOf(run)
-        : this.again.abWith(run, launch.flow);
-    const plan = launch === null ? null : this.again.modified(run, launch.flow);
+    const { target, plan } = this.plannedWith(run, launch);
+    const otherLabels = launch?.otherLabels ?? [];
     const refused =
       launch === null ? (broken?.refusal ?? null) : refusalOf(launch);
     const number = await this.nextNumberOf(run);
@@ -279,18 +292,36 @@ export class FlowRunAgainService {
       refused,
       rows: plan?.rows ?? [],
       flowGone: launch === null && broken === null,
-      unchanged: plan?.start === null,
+      unchanged: plan?.start === null && otherLabels.length === 0,
       changed: refused !== null || this.isChanged(run, launch),
       inWorktree: from === "worktree" && this.readsWorktree(launch),
       code: await this.code.viewOf(run, { plan, number }),
       ab: target === null ? null : { ...target, goal: run.snapshot.argument },
-      otherLabels: launch?.otherLabels ?? [],
+      otherLabels,
       newTask: this.inNewTask(run, { input, launch }),
     };
   }
 
+  private plannedWith(
+    run: FlowRunAggregate,
+    launch: FlowLaunch | null,
+  ): { target: AbTarget | null; plan: ModifiedPlan | null } {
+    if (launch === null) {
+      return { target: this.again.abOf(run), plan: null };
+    }
+    const moved = movedInputsOf(launch);
+    return {
+      target: this.again.abWith(run, { next: launch.flow, moved }),
+      plan: this.again.modified(run, { next: launch.flow, moved }),
+    };
+  }
+
   private isChanged(run: FlowRunAggregate, launch: FlowLaunch | null): boolean {
-    return launch === null || this.again.isChanged(run, launch.flow);
+    return (
+      launch === null ||
+      launch.otherLabels.length > 0 ||
+      this.again.isChanged(run, launch.flow)
+    );
   }
 
   public async started(
@@ -307,7 +338,7 @@ export class FlowRunAgainService {
       withoutTools,
       askToolsOf,
     });
-    const { snapshot, start } = this.planOf(run, { flow: launch.flow, ab });
+    const { snapshot, start } = this.planOf(run, { launch, ab });
     await this.skills.keepVersions(launch.skills);
     const at = run.startsAgainAt(this.clock.now());
     const next = await this.queue.startsIn(run.taskId, async () => {
@@ -372,10 +403,12 @@ export class FlowRunAgainService {
 
   private planOf(
     run: FlowRunAggregate,
-    { flow, ab }: { flow: FlowSnapshot; ab: AbAgain | null },
+    { launch, ab }: { launch: FlowLaunch; ab: AbAgain | null },
   ): { snapshot: FlowSnapshot; start: AgainStart } {
+    const { flow } = launch;
+    const moved = movedInputsOf(launch);
     if (ab === null) {
-      const { start } = this.again.modified(run, flow);
+      const { start } = this.again.modified(run, { next: flow, moved });
       if (start === null) {
         throw new ArgumentInvalidException(
           "nothing changed since the earlier run",
@@ -386,6 +419,7 @@ export class FlowRunAgainService {
     }
     return this.again.ab(run, {
       next: flow,
+      moved,
       from: ab.from,
       variants: ab.variants,
     });

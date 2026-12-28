@@ -56,6 +56,7 @@ const REASONS: Readonly<
 > = {
   unchanged: "unchanged",
   changed: "it changed",
+  input: "one of its inputs changed",
   new: "it is new",
   unfinished: "it had not finished",
   conversation: "it needs its conversation",
@@ -160,12 +161,23 @@ export class RunAgainRunner implements CommandRunner<"run again"> {
       if (code !== NEEDS_OWN_TASK) {
         throw error;
       }
+      const { newTask } = view;
       const { repos } = await host.repo.list();
-      const repo = repos.find(({ id }) => id === view.newTask.repoId) ?? null;
+      const repo = repos.find(({ id }) => id === newTask.repoId) ?? null;
       throw new CommandRefusal({
         code,
         message,
-        help: ownTaskLine({ repo, input: view.newTask }),
+        help: ownTaskLine({
+          repo,
+          input: {
+            ...newTask,
+            inputs: {
+              ...newTask.inputs,
+              ...Object.fromEntries(newTask.secrets.map((name) => [name, ""])),
+            },
+          },
+          secrets: new Set(newTask.secrets),
+        }),
       });
     }
   }

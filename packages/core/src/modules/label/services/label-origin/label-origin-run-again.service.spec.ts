@@ -35,6 +35,15 @@ steps:
   - skill: collect
 `;
 
+const VAULT = `inputs:
+  client: { type: text, required: true }
+  token: { type: text, required: true, secret: true }
+labels:
+  client: \${{ inputs.client }}
+steps:
+  - skill: collect
+`;
+
 const AUDIT = `inputs:
   client: { type: text, required: true }
 labels:
@@ -63,16 +72,27 @@ describe("the labels of a flow that runs again in a task whose labels changed", 
   function putFlows(skill: string): void {
     bed.flowDisk.put(
       `${FLOW_BED_ROOT}/.verdikt/flows`,
-      Object.entries({ report: REPORT, tier: TIER, audit: AUDIT }).map(
-        ([name, text]) => ({
-          name,
-          text: text.replace("skill: collect", `skill: ${skill}`),
-        }),
-      ),
+      Object.entries({
+        report: REPORT,
+        tier: TIER,
+        audit: AUDIT,
+        vault: VAULT,
+      }).map(([name, text]) => ({
+        name,
+        text: text.replace("skill: collect", `skill: ${skill}`),
+      })),
     );
   }
 
   async function ran(
+    prompt: string,
+    inputs: Readonly<Record<string, string>> | null = null,
+  ): Promise<void> {
+    await launched(prompt, inputs);
+    putFlows("send");
+  }
+
+  async function launched(
     prompt: string,
     inputs: Readonly<Record<string, string>> | null = null,
   ): Promise<void> {
@@ -85,7 +105,6 @@ describe("the labels of a flow that runs again in a task whose labels changed", 
       prompt,
       session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
     });
-    putFlows("send");
   }
 
   function change(set: readonly string[], remove: readonly string[] = []) {
@@ -215,5 +234,45 @@ describe("the labels of a flow that runs again in a task whose labels changed", 
     await expect(stopThenRunAgain(bed, TASK_ID)).rejects.toMatchObject(refusal);
 
     await expect(labels()).resolves.toEqual(before);
+  });
+
+  it("runs again for the client of the task a flow that did not change itself", async () => {
+    await launched("/report acme");
+    const unchanged = await viewed();
+    expect(unchanged).toMatchObject({ changed: false });
+
+    await change(["client=nova"]);
+    await expect(runAgainView(bed, unchanged.runId)).resolves.toMatchObject({
+      changed: true,
+      unchanged: false,
+      rows: [{ stepId: "collect", kept: false, reason: "input" }],
+    });
+
+    await stopThenRunAgain(bed, TASK_ID);
+
+    await expect(clientOfRun()).resolves.toBe("nova");
+  });
+
+  it("says a fixed label that differs, when nothing else changed", async () => {
+    await launched("/audit acme");
+    await change(["project=mine"]);
+
+    await expect(viewed()).resolves.toMatchObject({
+      changed: true,
+      unchanged: false,
+      otherLabels: [{ key: "project", needsOwnTask: true }],
+    });
+  });
+
+  it("names the secret inputs a new task has to ask again, without their values", async () => {
+    await launched("/vault", { client: "acme", token: "s3cret" });
+
+    const view = await viewed();
+
+    expect(view.newTask).toMatchObject({
+      inputs: { client: "acme" },
+      secrets: ["token"],
+    });
+    expect(JSON.stringify(view)).not.toContain("s3cret");
   });
 });
