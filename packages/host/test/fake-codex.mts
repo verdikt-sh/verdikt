@@ -139,6 +139,15 @@ function serveHooks(): void {
   });
 }
 
+function printAnswer(): void {
+  const printed = process.env.FAKE_CODEX_PRINTED ?? "";
+  if (printed === "") {
+    process.exitCode = 1;
+    return;
+  }
+  process.stdout.write(`${printed}\n`);
+}
+
 function runOnce(): void {
   record({ args, cwd: process.cwd() });
   const shell = process.env.FAKE_CODEX_SHELL ?? "";
@@ -191,6 +200,7 @@ function interact(): void {
   const rollout = rolloutOf(id);
   const hooks = trustedHooks();
   let working: NodeJS.Timeout | null = null;
+  let question: Record<string, unknown> | null = null;
 
   const tell = (event: string, fields: Record<string, unknown> = {}): void => {
     for (const hook of hooks.filter((given) => given.event === event)) {
@@ -213,10 +223,22 @@ function interact(): void {
       `${JSON.stringify({ type: "response_item", payload: { type: "message", role, content: [{ type, text }] } })}\n`,
     );
   };
+  const fail = (turnId: string): void => {
+    appendFileSync(
+      rollout,
+      `${JSON.stringify({ type: "event_msg", payload: { type: "task_complete", turn_id: turnId, last_agent_message: null, error: { message: "the model refused" } } })}\n`,
+    );
+    say("■ the model refused");
+  };
   const turn = (text: string): void => {
+    const turnId = randomUUID();
     say(`› ${text}`);
-    tell("UserPromptSubmit", { prompt: text });
+    tell("UserPromptSubmit", { prompt: text, turn_id: turnId });
     write("user", text);
+    if (text === "fail") {
+      fail(turnId);
+      return;
+    }
     say("• Working (esc to interrupt)");
     working = setTimeout(() => {
       working = null;
@@ -251,6 +273,31 @@ function interact(): void {
       say("Allow Codex to run rm -rf dist?");
       return;
     }
+    if (line === "question") {
+      question = {
+        tool_name: "request_user_input",
+        tool_use_id: randomUUID(),
+        tool_input: { questions: [{ question: "Which login?" }] },
+      };
+      tell("UserPromptSubmit", { prompt: line, turn_id: randomUUID() });
+      tell("PreToolUse", question);
+      say("Which login?");
+      return;
+    }
+    if (question !== null) {
+      tell("PostToolUse", { ...question, tool_response: line });
+      question = null;
+      say(`• answered: ${line}`);
+      tell("Stop", { last_assistant_message: line });
+      return;
+    }
+    if (line.startsWith("!")) {
+      const { stdout, stderr } = spawnSync("/bin/sh", ["-c", line.slice(1)], {
+        encoding: "utf8",
+      });
+      say(`${stdout}${stderr}`.replaceAll("\n", "\r\n"));
+      return;
+    }
     if (line === "exit") {
       leave(0);
       return;
@@ -272,6 +319,8 @@ if (args.includes("app-server")) {
     signedOut ? "Not logged in\n" : "Logged in using ChatGPT\n",
   );
   process.exitCode = signedOut ? 1 : 0;
+} else if (args[0] === "exec" && args.includes("--ephemeral")) {
+  printAnswer();
 } else if (args[0] === "exec") {
   runOnce();
 } else {
