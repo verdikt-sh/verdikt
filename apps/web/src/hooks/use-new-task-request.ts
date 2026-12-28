@@ -3,6 +3,7 @@ import { create } from "zustand";
 
 export type NewTaskRequest = {
   taskId: string;
+  flowId: string;
   token: string;
   start: RunAgainView["newTask"];
 };

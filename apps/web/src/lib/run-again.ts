@@ -124,6 +124,8 @@ export function againNoteOf(reason: AgainReason, earlier: number): string {
       return `unchanged, keeps its ${runNumberLabel(earlier)} result`;
     case "changed":
       return "changed in this flow";
+    case "input":
+      return "one of its inputs changed";
     case "new":
       return "new in this flow";
     case "unfinished":

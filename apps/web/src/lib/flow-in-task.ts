@@ -98,6 +98,18 @@ function chosenLabelsOf(
   ).labels;
 }
 
+export function givenByName(
+  { token, inputs }: Pick<FlowSummary, "token" | "inputs">,
+  sent: FlowInTask["inOwnTask"],
+): FormValues {
+  const [first] = inputs;
+  const argument = sent.prompt.trim().slice(token.length).trim();
+  if (sent.inputs !== null || first === undefined || argument === "") {
+    return sent.inputs ?? {};
+  }
+  return { [first.name]: argument };
+}
+
 export function flowInTaskOf(
   flow: LabelledFlow,
   {

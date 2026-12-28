@@ -14,6 +14,6 @@ export const SAME_LABELS: Pick<RunAgainView, "otherLabels" | "newTask"> = {
       fastMode: false,
     },
     onCheckout: false,
-    secret: false,
+    secrets: [],
   },
 };
