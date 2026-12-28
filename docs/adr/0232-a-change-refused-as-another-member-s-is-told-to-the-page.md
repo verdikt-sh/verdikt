@@ -6,7 +6,7 @@ status: accepted
 
 [ADR-0097](0097-the-sync-engine-runs-only-on-triggers-and-numbers-only-on-an-answer.md) has a refused mutation dropped from its outbox, never sent again, with a warning logged with the code. When the server refuses a write as another member's (`SYNC.NOT_OWNER`), that warning was all that happened: the user believed the change was shared while it stayed on this device, and a problem report showed nothing above a warning. This ADR nuances "Refused" in "Each answer has one handling, mutation by mutation" of ADR-0097 for that one code.
 
-The entry is kept as an unsent write rather than dropped, since [ADR-0322](0322-a-write-the-server-does-not-take-stays-on-the-device-and-holds-nothing-back.md).
+The entry is kept as an unsent write rather than dropped, since [ADR-0323](0323-a-write-the-server-does-not-take-stays-on-the-device-and-holds-nothing-back.md).
 
 **The entry is still dropped.** A refusal is acknowledged and the batch moves on, as [ADR-0094](0094-the-server-applies-each-mutation-once-per-client.md) rules; only what the app says about it changes.
 
