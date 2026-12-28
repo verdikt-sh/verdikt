@@ -7,6 +7,7 @@ import {
 } from "./rule-fixtures-front-kit.mts";
 import {
   qualityLimits,
+  namedAgent,
   strayComment,
   type Sample,
 } from "./rule-fixtures-kit.mts";
@@ -410,6 +411,7 @@ export function sharedStyle(
     },
     ...qualityLimits(lib),
     strayComment(lib),
+    namedAgent(lib),
   );
   return samples;
 }

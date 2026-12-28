@@ -77,6 +77,17 @@ export function hostSamples(pkg: HostPackage): Sample[] {
       silent: [],
     },
     {
+      guards: "the host reaches the module of one coding agent",
+      path: `${src}/transport/lint-fixture-agent-channel.ts`,
+      source: lines(
+        `import { CodexService } from "@repo/core/modules/codex/codex.service";`,
+        "",
+        "export const lintFixtureAgent = CodexService;",
+      ),
+      fires: ["verdikt-core/agent-stays-in-its-folder"],
+      silent: [],
+    },
+    {
       guards: "the host starts the runner a core module exposes",
       path: `${src}/transport/lint-fixture-runner-channel.ts`,
       source: lines(

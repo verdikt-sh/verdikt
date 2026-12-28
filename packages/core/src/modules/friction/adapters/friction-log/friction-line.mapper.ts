@@ -7,7 +7,10 @@ import type {
   FrictionLogEntry,
   FrictionLogPage,
 } from "@repo/core/modules/friction/adapters/friction-log/friction-log.port";
-import { AGENT_BEFORE_NAMES } from "@repo/core/modules/friction/domain/friction/friction-agent.catalog";
+import {
+  AGENT_BEFORE_NAMES,
+  claudeCodeVersionOf,
+} from "@repo/core/modules/friction/domain/friction/friction-agent.catalog";
 import type { Friction } from "@repo/core/modules/friction/domain/friction/friction.types";
 
 export const FRICTION_LINE_MAX_BYTES = 16 * 1024;
@@ -45,8 +48,10 @@ export class FrictionLineMapper {
       owner: friction.owner,
       repo: { name: friction.repo.name, remote: friction.repo.remote },
       model: friction.model,
-      claudeCodeVersion:
-        friction.agent === AGENT_BEFORE_NAMES ? friction.agentVersion : null,
+      claudeCodeVersion: claudeCodeVersionOf(
+        friction.agent,
+        friction.agentVersion,
+      ),
       agent: friction.agent,
       agentVersion: friction.agentVersion,
     };

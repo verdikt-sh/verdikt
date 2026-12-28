@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { AGENT_BEFORE_NAMES } from "@repo/core/modules/friction/domain/friction/friction-agent.catalog";
+import { claudeCodeVersionOf } from "@repo/core/modules/friction/domain/friction/friction-agent.catalog";
 import type { Friction } from "@repo/core/modules/friction/domain/friction/friction.types";
 import type { FrictionUpload } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { reportedFrictionSchema } from "@repo/server-contract/frictions.contract";
@@ -19,8 +19,7 @@ export class FrictionReportMapper {
         remote: this.presentOrNull(friction.repo.remote),
       },
       model: friction.model,
-      claudeCodeVersion:
-        friction.agent === AGENT_BEFORE_NAMES ? agentVersion : null,
+      claudeCodeVersion: claudeCodeVersionOf(friction.agent, agentVersion),
       agent: friction.agent,
       agentVersion,
     };

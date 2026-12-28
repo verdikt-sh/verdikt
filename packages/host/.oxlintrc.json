@@ -32,6 +32,7 @@
     }
   },
   "rules": {
+    "verdikt-core/agent-stays-in-its-folder": "error",
     "verdikt-core/imports-only-public-api": "error",
     "import/no-unassigned-import": [
       "error",
