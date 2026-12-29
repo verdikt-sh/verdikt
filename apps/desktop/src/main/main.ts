@@ -10,6 +10,7 @@ import {
   MessageChannelMain,
   Notification,
   powerMonitor,
+  powerSaveBlocker,
   safeStorage,
   session,
 } from "electron";
@@ -58,6 +59,7 @@ import {
   openSystemSettings,
 } from "./security.js";
 import { ShortcutBroker } from "./shortcut-broker.js";
+import { SleepBlocker } from "./sleep-blocker.js";
 import { ThemeSource } from "./theme-source.js";
 import { stopInTurn } from "./utility-child-supervisor.js";
 import { askBeforeClose } from "./window-close-guard.js";
@@ -383,6 +385,8 @@ function start(): void {
   });
   notifier.listen(supervisor);
   new PresenceReader({ monitor: powerMonitor, logger }).listen(supervisor);
+  const sleepBlocker = new SleepBlocker({ blocker: powerSaveBlocker, logger });
+  sleepBlocker.listen(supervisor);
 
   const receiveDeepLink = (raw: string): void => {
     const link = parseDeepLink(raw, channel.name);
@@ -450,6 +454,7 @@ function start(): void {
         ],
         logger,
       ).finally(() => {
+        sleepBlocker.release();
         shutdownComplete = true;
         updates.exit(() => app.quit());
       });

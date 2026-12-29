@@ -37,6 +37,7 @@ vi.mock("~/lib/host", async () => {
           defaultAgent: null,
           agentChoices: {},
           notificationSound: true,
+          keepAwake: false,
           reportWriter: "agent",
           reportPostsWithGh: true,
           reportAttachesActions: true,

@@ -8,6 +8,7 @@ import {
   HOST_FATAL,
   HOST_FATAL_REASON,
   HOST_FOLDER_PICKED,
+  HOST_KEEP_AWAKE,
   HOST_LOOK_PRESENCE,
   HOST_MIGRATING,
   HOST_CLEAR_NOTIFICATIONS,
@@ -119,6 +120,7 @@ export class HostSupervisor {
   private readonly notificationSettingsListeners = listeners();
   private readonly clearNotificationsListeners = listeners<NotificationScope>();
   private readonly lookPresenceListeners = listeners<string>();
+  private readonly keepAwakeListeners = listeners<boolean>();
   private readonly appRequestListeners = listeners<AppRequestMessage>();
   private readonly lostListeners = listeners();
   private readonly restartReadyListeners = listeners();
@@ -247,6 +249,10 @@ export class HostSupervisor {
     this.child.post({ type: HOST_PRESENCE_SEEN, requestId, presence }, []);
   }
 
+  public onKeepAwake(listener: (isAwake: boolean) => void): void {
+    this.keepAwakeListeners.add(listener);
+  }
+
   public onRestartReady(listener: () => void): void {
     this.restartReadyListeners.add(listener);
   }
@@ -346,6 +352,10 @@ export class HostSupervisor {
     }
     if (message.type === HOST_LOOK_PRESENCE) {
       this.lookPresenceListeners.fire(message.requestId);
+      return;
+    }
+    if (message.type === HOST_KEEP_AWAKE) {
+      this.keepAwakeListeners.fire(message.isAwake);
       return;
     }
     if (message.type === HOST_OPEN_NOTIFICATION_SETTINGS) {

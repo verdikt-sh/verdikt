@@ -1,4 +1,8 @@
 import { Inject, Injectable, type OnModuleDestroy } from "@nestjs/common";
+import {
+  type WatchFilledOptions,
+  WatchedSet,
+} from "@repo/core/libs/async/watched-set";
 import type { ClockTimer } from "@repo/core/modules/clock/adapters/clock/clock.port";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -30,7 +34,7 @@ interface HeldSince {
 @Injectable()
 export class HeldNotificationService implements OnModuleDestroy {
   private readonly logger: LoggerPort;
-  private readonly held = new Set<HeldSince>();
+  private readonly held = new WatchedSet<HeldSince>();
   private nextLook: ClockTimer | null = null;
 
   public constructor(
@@ -45,6 +49,10 @@ export class HeldNotificationService implements OnModuleDestroy {
     this.nextLook?.cancel();
     this.nextLook = null;
     this.emptied();
+  }
+
+  public watchHeld(options: WatchFilledOptions): AsyncGenerator<boolean> {
+    return this.held.watchFilled(options);
   }
 
   public async sendOnceAway(one: HeldNotification): Promise<void> {

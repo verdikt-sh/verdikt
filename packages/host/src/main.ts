@@ -43,6 +43,7 @@ import {
   HOST_FATAL,
   HOST_FATAL_REASON,
   HOST_FOLDER_PICKED,
+  HOST_KEEP_AWAKE,
   HOST_MIGRATING,
   HOST_NOTIFICATION_PERMISSION,
   HOST_NOTIFICATION_TESTED,
@@ -281,6 +282,9 @@ async function main({
           permission: () => notifications.permission(),
         },
         presence: () => presence.look(),
+        keepAwake: (isAwake) => {
+          channel.send({ type: HOST_KEEP_AWAKE, isAwake });
+        },
       }),
       { logger: ["error", "warn"], bufferLogs: true, abortOnError: false },
     ),

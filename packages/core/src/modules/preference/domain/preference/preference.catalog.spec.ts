@@ -64,6 +64,7 @@ describe("PREFERENCE_CATALOG", () => {
       "agentChoices",
       "deviceNotifications",
       "notificationSound",
+      "keepAwake",
       "reportWriter",
       "reportPostsWithGh",
       "reportAttachesActions",
@@ -83,6 +84,7 @@ describe("PREFERENCE_CATALOG", () => {
     expect(PREFERENCE_CATALOG.openIn.defaultValue).toEqual([]);
     expect(PREFERENCE_CATALOG.firstLaunch.defaultValue).toBe("pending");
     expect(PREFERENCE_CATALOG.notificationSound.defaultValue).toBe(true);
+    expect(PREFERENCE_CATALOG.keepAwake.defaultValue).toBe(false);
     expect(PREFERENCE_CATALOG.deviceNotifications.defaultValue).toEqual({});
     expect(PREFERENCE_CATALOG.reportWriter.defaultValue).toBe("agent");
     expect(PREFERENCE_CATALOG.reportPostsWithGh.defaultValue).toBe(true);

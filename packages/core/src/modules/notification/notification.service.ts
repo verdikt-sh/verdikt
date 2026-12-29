@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import type { WatchFilledOptions } from "@repo/core/libs/async/watched-set";
 import {
   NOTIFIER_PORT,
   type NotificationPermission,
@@ -103,6 +104,16 @@ export class NotificationService {
 
   public testTool(name: string): Promise<void> {
     return this.pages.test(name);
+  }
+
+  public watchAwaitingAnswer(
+    options: WatchFilledOptions,
+  ): AsyncGenerator<boolean> {
+    return this.sends.watchAwaitingAnswer(options);
+  }
+
+  public watchHeld(options: WatchFilledOptions): AsyncGenerator<boolean> {
+    return this.sends.watchHeld(options);
   }
 
   public test(): Promise<NotificationPermission> {

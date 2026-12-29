@@ -25,6 +25,7 @@ interface SettableValues {
   defaultAgent: string | null;
   agentChoices: AgentChoices;
   notificationSound: boolean;
+  keepAwake: boolean;
   reportWriter: ReportWriter;
   reportPostsWithGh: boolean;
   reportAttachesActions: boolean;

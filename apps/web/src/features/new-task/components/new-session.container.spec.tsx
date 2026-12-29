@@ -150,6 +150,7 @@ const PREFERENCES: Preferences = {
   defaultAgent: null,
   agentChoices: {},
   notificationSound: true,
+  keepAwake: false,
   reportWriter: "agent",
   reportPostsWithGh: true,
   reportAttachesActions: true,

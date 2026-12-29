@@ -83,6 +83,10 @@ export const NOTIFICATION_SETTINGS = {
   ...EVENT_SETTINGS,
   ...settingsOf("notifications", {
     notificationSound: { title: "Play a sound", words: "mute silent" },
+    keepAwake: {
+      title: `Keep ${THIS_DEVICE.device} awake while a task works`,
+      words: "sleep screen",
+    },
   }),
 };
 

@@ -257,6 +257,7 @@ describe("host router over a message port", () => {
       defaultAgent: null,
       agentChoices: {},
       notificationSound: true,
+      keepAwake: false,
       reportWriter: "agent",
       reportPostsWithGh: true,
       reportAttachesActions: true,

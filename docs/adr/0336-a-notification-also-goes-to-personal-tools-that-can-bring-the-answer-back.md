@@ -24,4 +24,6 @@ A notification only reached the computer that runs Verdikt. A person away from i
 
 **A tool that fails loses nothing.** When the tool fails, is gone or changed since it was trusted, the device tells what the tool did not, unless it already did.
 
+**The computer can be kept awake, when the user asks for it.** A computer that sleeps runs no agent, sends nothing and reads no answer. The preference is off at first, since it costs battery, and holds only while something works or waits.
+
 **Consequence.** What is held is gone when Verdikt quits. A tool that waits is stopped when Verdikt quits and is not started again. The question still waits in Verdikt, and an answer given in the service after that is not read. A test stops waiting after ten minutes. At most twenty tools wait at once; past that, a notification is sent without its choices.

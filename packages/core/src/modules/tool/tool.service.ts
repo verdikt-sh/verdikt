@@ -341,6 +341,10 @@ export class ToolService {
     return this.followed.watchCalls(options);
   }
 
+  public isAnyCallRunning(): boolean {
+    return this.followed.isAnyRunning();
+  }
+
   public calls(input: ToolCallsInput): Promise<ListToolCallsResponseDto> {
     return this.listed.calls(input);
   }

@@ -51,6 +51,7 @@ export const HOST_OPEN_NOTIFICATION_SETTINGS =
 export const HOST_CLEAR_NOTIFICATIONS = "verdikt:host:clear-notifications";
 export const HOST_LOOK_PRESENCE = "verdikt:host:look-presence";
 export const HOST_PRESENCE_SEEN = "verdikt:host:presence-seen";
+export const HOST_KEEP_AWAKE = "verdikt:host:keep-awake";
 export const HOST_APP_REQUEST = "verdikt:host:app-request";
 export const HOST_APP_ANSWERED = "verdikt:host:app-answered";
 
@@ -233,6 +234,11 @@ export type PresenceSeenMessage = {
   presence: HostPresence | null;
 };
 
+export type KeepAwakeMessage = {
+  type: typeof HOST_KEEP_AWAKE;
+  isAwake: boolean;
+};
+
 export type NotificationPermissionMessage = {
   type: typeof HOST_NOTIFICATION_PERMISSION;
   permission: NotificationPermission;
@@ -264,6 +270,7 @@ export type HostToParentMessage =
   | { type: typeof HOST_OPEN_NOTIFICATION_SETTINGS }
   | AppRequestMessage
   | LookPresenceMessage
+  | KeepAwakeMessage
   | ClearNotificationsMessage;
 
 export function messageType(value: unknown): unknown {
@@ -393,6 +400,9 @@ export function isHostToParentMessage(
       isRequestId(field(value, "requestId")) &&
       isAppRequest(field(value, "request"))
     );
+  }
+  if (type === HOST_KEEP_AWAKE) {
+    return typeof field(value, "isAwake") === "boolean";
   }
   if (type === HOST_CLEAR_NOTIFICATIONS) {
     return notificationScopeSchema.safeParse(field(value, "scope")).success;
