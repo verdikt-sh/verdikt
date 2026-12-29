@@ -98,6 +98,10 @@ function usePdf(engine: PdfEngine, file: Blob): Opened {
       .arrayBuffer()
       .then((buffer) => engine.open(new Uint8Array(buffer)))
       .then(async (pdf) => {
+        if (!live) {
+          await pdf.destroy();
+          return;
+        }
         open = pdf;
         const first = await pdf.page(1);
         if (live) setOpened({ state: "open", pdf, first });

@@ -122,6 +122,27 @@ it("destroys the document when the reader leaves", async () => {
   expect(file.destroy).toHaveBeenCalledTimes(1);
 });
 
+it("destroys a document that opens after the reader left", async () => {
+  const { file } = fakeEngine([fakePage()]);
+  const page = vi.spyOn(file, "page");
+  const opening = Promise.withResolvers<PdfFile>();
+  const engine: PdfEngine = { open: vi.fn(() => opening.promise) };
+
+  const { unmount } = render(
+    <PdfReader engine={engine} file={PDF} name="spec.pdf" />,
+  );
+  await waitFor(() => {
+    expect(engine.open).toHaveBeenCalled();
+  });
+  unmount();
+  opening.resolve(file);
+
+  await waitFor(() => {
+    expect(file.destroy).toHaveBeenCalledTimes(1);
+  });
+  expect(page).not.toHaveBeenCalled();
+});
+
 it("says the PDF could not be read when the engine refuses it", async () => {
   const engine: PdfEngine = {
     open: () => Promise.reject(new Error("Invalid PDF structure")),
