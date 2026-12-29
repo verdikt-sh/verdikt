@@ -1,6 +1,13 @@
 import { EventBus, ofType } from "@nestjs/cqrs";
+import { eventLoopTurn } from "@repo/core/libs/async/event-loop-turn";
+import {
+  FLOW_DB,
+  type FlowDb,
+} from "@repo/core/modules/flow/database/flow.tables";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
+import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { flowSnapshotJson } from "@repo/core/modules/flow/mappers/flow-snapshot.mapper";
 import { FlowRunReadService } from "@repo/core/modules/flow/services/flow-run-read/flow-run-read.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
@@ -58,6 +65,10 @@ steps:
     foreach: \${{ inputs.variants }}
 `;
 
+function idOf(index: number): string {
+  return `0190a3c2-7b1e-7c00-a000-${String(index).padStart(12, "0")}`;
+}
+
 describe("FlowRunReadService", () => {
   let bed: FlowBed;
   let reads: FlowRunReadService;
@@ -96,6 +107,119 @@ describe("FlowRunReadService", () => {
 
   afterEach(async () => {
     await bed.module.close();
+  });
+
+  describe("the flow names of many tasks", () => {
+    const TASKS = Array.from({ length: 120 }, (_, index) => idOf(index));
+    const EARLY = new Date("2026-12-03T10:00:00.000Z");
+    const LATE = new Date("2026-12-03T11:00:00.000Z");
+    const SNAPSHOT = flowSnapshotJson(new StepIdDomainService()).stringify({
+      name: "ship",
+      argument: "",
+      argumentSecret: false,
+      labels: [],
+      inputs: [],
+      steps: [],
+      launch: null,
+      skills: null,
+      brought: [],
+      skillVersions: [],
+      toolTrust: null,
+    });
+
+    async function haveRuns(
+      runs: readonly {
+        id: number;
+        flow: string;
+        taskId: string;
+        at: Date;
+        parent?: string;
+        snapshot?: string;
+      }[],
+    ): Promise<void> {
+      await bed.module
+        .get<symbol, FlowDb>(FLOW_DB)
+        .insertInto("flow_run")
+        .values(
+          runs.map(({ id, flow, taskId, at, parent = null, snapshot }) => ({
+            id: idOf(1000 + id),
+            task_id: taskId,
+            parent_run_id: parent,
+            parent_seq: parent === null ? null : 0,
+            flow_name: flow,
+            flow_level: "project" as const,
+            flow_repo_path: FLOW_BED_ROOT,
+            flow_snapshot: snapshot ?? SNAPSHOT,
+            status: "success" as const,
+            started_at: at,
+            updated_at: at,
+          })),
+        )
+        .execute();
+    }
+
+    it("names each task by its oldest run that can be read, sub-flows left out", async () => {
+      const [several = "", nested = "", broken = "", lost = "", none = ""] =
+        TASKS;
+      await haveRuns([
+        { id: 1, flow: "second", taskId: several, at: LATE },
+        { id: 2, flow: "first", taskId: several, at: EARLY },
+        {
+          id: 3,
+          flow: "inside",
+          taskId: nested,
+          at: EARLY,
+          parent: idOf(1002),
+        },
+        { id: 4, flow: "outside", taskId: nested, at: LATE },
+        {
+          id: 5,
+          flow: "unreadable",
+          taskId: broken,
+          at: EARLY,
+          snapshot: "{not json",
+        },
+        { id: 6, flow: "readable", taskId: broken, at: LATE },
+        {
+          id: 7,
+          flow: "alone",
+          taskId: lost,
+          at: EARLY,
+          snapshot: "{not json",
+        },
+      ]);
+
+      const names = await reads.flowNamesOf([
+        several,
+        nested,
+        broken,
+        lost,
+        none,
+      ]);
+
+      expect(Object.fromEntries(names)).toEqual({
+        [several]: "first",
+        [nested]: "outside",
+        [broken]: "readable",
+      });
+    });
+
+    it("lets the host answer other calls while it reads them", async () => {
+      await haveRuns(
+        TASKS.map((taskId, id) => ({ id, flow: "ship", taskId, at: EARLY })),
+      );
+      const seen = { done: false, answeredBefore: false };
+      setImmediate(() => {
+        seen.answeredBefore = !seen.done;
+      });
+
+      const names = await reads.flowNamesOf(TASKS);
+      seen.done = true;
+      await eventLoopTurn();
+
+      expect(names.size).toBe(TASKS.length);
+      expect(seen.answeredBefore).toBe(true);
+    });
   });
 
   async function scriptStarted(path: string) {

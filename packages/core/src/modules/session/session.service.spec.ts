@@ -44,6 +44,7 @@ import {
   FakeShellEnvironmentAdapter,
   SHELL_ENVIRONMENT_PORT,
 } from "@repo/core/test-utils/fake-adapters";
+import { queriesOn } from "@repo/core/test-utils/query-count";
 import {
   bootTaskCreation,
   FAKE_GIT,
@@ -249,6 +250,17 @@ describe("SessionService", () => {
       expect(
         (await sessions.forTasks([TASK])).get(TASK)?.map((one) => one.id),
       ).toEqual([SECOND]);
+    });
+
+    it("counts the sessions of many tasks in one query that reads none of them", async () => {
+      await sessions.create(newSession());
+
+      const queries = await queriesOn("session", () =>
+        sessions.countsFor([TASK, OTHER_TASK]),
+      );
+
+      expect(queries).toEqual([expect.stringContaining("count(*)")]);
+      await expect(sessions.countsFor([])).resolves.toEqual(new Map());
     });
 
     it("lists the archived sessions with their task and date, the latest first", async () => {
