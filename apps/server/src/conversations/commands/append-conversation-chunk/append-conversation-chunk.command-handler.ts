@@ -17,6 +17,7 @@ import {
   type LockedCopy,
   type NewChunk,
   type ConversationCopyRepositoryPort,
+  type VersionedHead,
 } from "~/conversations/database/conversation-copy.repository.port";
 import { chunkKeyOf } from "~/conversations/domain/conversation-copy/chunk-key";
 import {
@@ -32,6 +33,29 @@ function isOutOfSpace(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOSPC";
 }
 
+function isEmptied({ chunks, prunedChunks }: VersionedHead): boolean {
+  return prunedChunks > 0 && prunedChunks === chunks;
+}
+
+interface ArrivingChunk {
+  copyId: string;
+  chunk: NewChunk;
+  blob: BlobInput;
+}
+
+interface PutChunk extends ArrivingChunk {
+  versionBeforePut: string;
+  failure: { error: unknown } | null;
+}
+
+type Settled =
+  | "stored"
+  | "already"
+  | "conflict"
+  | "too-large"
+  | "copy-gone"
+  | { error: unknown };
+
 @CommandHandler(AppendConversationChunkCommand)
 @Injectable()
 export class AppendConversationChunkCommandHandler implements ICommandHandler<AppendConversationChunkCommand> {
@@ -45,7 +69,10 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
     @Inject(StorageService)
     private readonly storage: Pick<StorageService, "policyOf">,
     @Inject(ConversationPruningService)
-    private readonly pruning: Pick<ConversationPruningService, "makeRoom">,
+    private readonly pruning: Pick<
+      ConversationPruningService,
+      "makeRoom" | "deleteCopy"
+    >,
     @Inject(LoggingService)
     private readonly logger: Pick<LoggingService, "warn">,
   ) {}
@@ -74,15 +101,10 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
       at: this.clock.now(),
     };
     const policy = await this.storage.policyOf("conversations");
-    const isStored = await this.copies.withCopy(props.copyId, async (copy) => {
-      if ((await this.admit(copy, chunk)) === "already") {
-        return false;
-      }
-      if (!policy.keep) {
-        await copy.skipChunk(chunk);
-        return false;
-      }
-      await this.write({
+    const arriving: ArrivingChunk = {
+      copyId: props.copyId,
+      chunk,
+      blob: {
         key: chunkKeyOf({
           organizationId: chunk.organizationId,
           copyId: props.copyId,
@@ -90,10 +112,11 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
           hash: chunk.hash,
         }),
         bytes: props.gzipped,
-      });
-      await copy.addChunk(chunk);
-      return true;
-    });
+      },
+    };
+    const isStored = policy.keep
+      ? await this.store(arriving)
+      : await this.skip(arriving);
     if (isStored) {
       await this.makeRoom({
         copyId: props.copyId,
@@ -102,6 +125,109 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
       });
     }
     return { stored: true };
+  }
+
+  private skip({ copyId, chunk }: ArrivingChunk): Promise<boolean> {
+    return this.copies.withCopy(copyId, async (copy) => {
+      if ((await this.admit(copy, chunk)) !== "already") {
+        await copy.skipChunk(chunk);
+      }
+      return false;
+    });
+  }
+
+  private async store(arriving: ArrivingChunk): Promise<boolean> {
+    const { copyId, chunk } = arriving;
+    const admitted = await this.copies.withCopy(copyId, (copy) =>
+      this.admit(copy, chunk),
+    );
+    if (admitted === "already") {
+      return false;
+    }
+    const put: PutChunk = {
+      ...arriving,
+      versionBeforePut: admitted.version,
+      failure: await this.failureOf(() => this.write(arriving.blob)),
+    };
+    const settled = await this.copies.withCopy(copyId, (copy) =>
+      this.settle(copy, put),
+    );
+    if (settled === "copy-gone") {
+      await this.eraseGone(copyId);
+      throw new ConversationConflictException();
+    }
+    if (settled === "conflict") {
+      throw new ConversationConflictException();
+    }
+    if (settled === "too-large") {
+      throw new ConversationTooLargeException();
+    }
+    if (typeof settled === "object") {
+      throw settled.error;
+    }
+    return settled === "stored";
+  }
+
+  private async settle(copy: LockedCopy, put: PutChunk): Promise<Settled> {
+    const { chunk, blob, versionBeforePut, failure } = put;
+    const head = await copy.head();
+    if (head === null) {
+      if (!(await copy.open(chunk))) {
+        return this.settle(copy, put);
+      }
+      await copy.askDeletion(chunk.at);
+      return "copy-gone";
+    }
+    const held = await copy.held(chunk.seq);
+    const verdict = this.chunks.judge({ head, claim: chunk, held });
+    if (verdict !== "append") {
+      if (held?.hash !== chunk.hash) {
+        await copy.renewVersion();
+        await this.discard(blob.key);
+      }
+      return verdict === "create" ? "conflict" : verdict;
+    }
+    if (head.version !== versionBeforePut) {
+      await this.write(blob);
+    } else if (failure !== null) {
+      if (head.chunks === 0) {
+        await copy.close();
+      }
+      return failure;
+    } else if (isEmptied(head) && !(await this.blobs.has(blob.key))) {
+      await this.write(blob);
+    }
+    await copy.addChunk(chunk);
+    return "stored";
+  }
+
+  private async discard(key: string): Promise<void> {
+    const failure = await this.failureOf(() => this.blobs.delete(key));
+    if (failure !== null) {
+      this.logger.warn("the blob of a refused chunk could not be erased", {
+        err: failure.error,
+      });
+    }
+  }
+
+  private async eraseGone(copyId: string): Promise<void> {
+    const failure = await this.failureOf(() => this.pruning.deleteCopy(copyId));
+    if (failure !== null) {
+      this.logger.warn("a deleted conversation copy could not be erased", {
+        err: failure.error,
+      });
+    }
+  }
+
+  private async failureOf(
+    work: () => Promise<void>,
+  ): Promise<{ error: unknown } | null> {
+    try {
+      await work();
+      return null;
+    } catch (error) {
+      return { error };
+    }
   }
 
   private async write(blob: BlobInput): Promise<void> {
@@ -129,9 +255,10 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
   private async admit(
     copy: LockedCopy,
     chunk: NewChunk,
-  ): Promise<"append" | "already"> {
+  ): Promise<VersionedHead | "already"> {
+    const head = await copy.head();
     const verdict = this.chunks.judge({
-      head: await copy.head(),
+      head,
       claim: chunk,
       held: await copy.held(chunk.seq),
     });
@@ -141,9 +268,13 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
     if (verdict === "too-large") {
       throw new ConversationTooLargeException();
     }
-    if (verdict === "create") {
-      return (await copy.open(chunk)) ? "append" : this.admit(copy, chunk);
+    if (verdict === "already") {
+      return verdict;
     }
-    return verdict;
+    if (head === null) {
+      await copy.open(chunk);
+      return this.admit(copy, chunk);
+    }
+    return head;
   }
 }

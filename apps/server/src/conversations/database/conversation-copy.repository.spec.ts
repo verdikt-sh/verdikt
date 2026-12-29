@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { ConversationCopyRepository } from "./conversation-copy.repository";
 import type { NewChunk, NewCopy } from "./conversation-copy.repository.port";
+import { ConversationPruningRepository } from "./conversation-pruning.repository";
 import type { ConversationsTables } from "./conversations.tables";
 
 const ORGANIZATION = "0195f0c4-5b7a-7000-8000-000000000001";
@@ -92,6 +93,7 @@ describe("ConversationCopyRepository.withCopy", () => {
         prunedChunks: 0,
         rawBytes: 0,
         isBeingDeleted: false,
+        version: expect.stringMatching(/^\d+$/u),
       });
     });
   });
@@ -169,5 +171,73 @@ describe("ConversationCopyRepository.withCopy", () => {
     await db.deleteFrom("conversation_copy").where("id", "=", COPY).execute();
 
     expect(await chunks()).toEqual([]);
+  });
+});
+
+describe("ConversationCopyRepository, over a copy opened for a chunk still on its way", () => {
+  it("counts it nowhere and lists it to no one until it holds its first chunk", async () => {
+    const own = {
+      organizationId: ORGANIZATION,
+      owner: NAMES.owner,
+      sessionIds: [NAMES.sessionId],
+      before: null,
+      limit: 10,
+    };
+    const since = {
+      organizationId: ORGANIZATION,
+      since: new Date(0),
+      until: null,
+      memberId: null,
+    };
+    await repository.withCopy(COPY, (copy) => copy.open(NAMES));
+
+    await expect(repository.listOwn(own)).resolves.toEqual([]);
+    await expect(repository.figures(since)).resolves.toEqual([]);
+    await expect(repository.stored(ORGANIZATION)).resolves.toEqual({
+      bytes: 0,
+      count: 0,
+    });
+
+    await repository.withCopy(COPY, (copy) => copy.addChunk(nth(0)));
+
+    await expect(repository.listOwn(own)).resolves.toHaveLength(1);
+    await expect(repository.figures(since)).resolves.toHaveLength(1);
+    await expect(repository.stored(ORGANIZATION)).resolves.toEqual({
+      bytes: 300,
+      count: 1,
+    });
+  });
+});
+
+function version(): Promise<string | undefined> {
+  return repository.withCopy(
+    COPY,
+    async (copy) => (await copy.head())?.version,
+  );
+}
+
+describe("the version of a conversation copy", () => {
+  it("stays while the copy is only read, and changes with each write, a new copy under the same id included", async () => {
+    const erasing = new ConversationPruningRepository(db);
+    await repository.withCopy(COPY, (copy) => copy.open(NAMES));
+    const seen = [await version()];
+    await expect(version()).resolves.toBe(seen[0]);
+
+    for (const write of [
+      () => repository.withCopy(COPY, (copy) => copy.renewVersion()),
+      () => erasing.whileEmpty(COPY, () => Promise.resolve()),
+      () => repository.withCopy(COPY, (copy) => copy.addChunk(nth(0))),
+      () => erasing.emptyCopiesOfTask(NAMES, AT),
+      async () => {
+        await erasing.deleteCopy(COPY, () => Promise.resolve());
+        await repository.withCopy(COPY, (copy) => copy.open(NAMES));
+      },
+    ]) {
+      await write();
+      seen.push(await version());
+    }
+
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(seen).not.toContain(undefined);
   });
 });

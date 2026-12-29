@@ -57,12 +57,19 @@ export interface OwnChunk {
   seq: number;
 }
 
+export interface VersionedHead extends CopyHead {
+  version: string;
+}
+
 export interface LockedCopy {
-  head(): Promise<CopyHead | null>;
+  head(): Promise<VersionedHead | null>;
   held(seq: number): Promise<HeldChunk | null>;
   open(copy: NewCopy): Promise<boolean>;
   addChunk(chunk: NewChunk): Promise<void>;
   skipChunk(chunk: NewChunk): Promise<void>;
+  renewVersion(): Promise<void>;
+  askDeletion(at: Date): Promise<void>;
+  close(): Promise<void>;
 }
 
 export interface ConversationCopyRepositoryPort {
