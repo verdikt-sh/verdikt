@@ -156,7 +156,6 @@ export class ConversationPruningRepository implements ConversationPruningReposit
       .selectFrom("conversation_copy")
       .select("id")
       .where("org_id", "=", organizationId)
-      .where("pruned_chunks", ">", 0)
       .where("stored_bytes", "=", 0)
       .execute();
     return rows.map(({ id }) => id);

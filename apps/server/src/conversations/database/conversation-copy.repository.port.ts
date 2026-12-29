@@ -69,7 +69,6 @@ export interface LockedCopy {
   skipChunk(chunk: NewChunk): Promise<void>;
   renewVersion(): Promise<void>;
   askDeletion(at: Date): Promise<void>;
-  close(): Promise<void>;
 }
 
 export interface ConversationCopyRepositoryPort {

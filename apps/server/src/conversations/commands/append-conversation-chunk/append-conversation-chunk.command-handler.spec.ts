@@ -28,7 +28,10 @@ import { InMemoryBlobStoreAdapter } from "~/blob-store/adapters/blob-store/in-me
 import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { ConversationPruningService } from "~/conversations/conversation-pruning.service";
 import { ConversationCopyRepository } from "~/conversations/database/conversation-copy.repository";
-import type { LockedCopy } from "~/conversations/database/conversation-copy.repository.port";
+import type {
+  LockedCopy,
+  OwnCopy,
+} from "~/conversations/database/conversation-copy.repository.port";
 import { ConversationPruningRepository } from "~/conversations/database/conversation-pruning.repository";
 import type { ConversationsTables } from "~/conversations/database/conversations.tables";
 import {
@@ -219,6 +222,16 @@ function copies(): Promise<unknown[]> {
     .select(["id", "chunks", "raw_bytes"])
     .orderBy("id")
     .execute();
+}
+
+function listed(): Promise<OwnCopy[]> {
+  return new ConversationCopyRepository(db).listOwn({
+    organizationId: ORGANIZATION,
+    owner: "member-1",
+    sessionIds: ["session-1"],
+    before: null,
+    limit: 10,
+  });
 }
 
 const LINES = new TextEncoder().encode(
@@ -478,7 +491,7 @@ describe("AppendConversationChunkCommandHandler", () => {
     await expect(
       handlerOver(blobs, { maxBytes: 1 }).execute(nth(0)),
     ).rejects.toThrow(ConversationStoreFullException);
-    expect(await copies()).toEqual([]);
+    expect(await listed()).toEqual([]);
 
     blobs.limitTo({ total: 1_000, free: size });
     await expect(handlerOver(blobs).execute(nth(0))).resolves.toEqual({
@@ -495,7 +508,7 @@ describe("AppendConversationChunkCommandHandler", () => {
     await expect(handlerOver(blobs).execute(nth(0))).rejects.toThrow(
       ConversationStoreFullException,
     );
-    expect(await copies()).toEqual([]);
+    expect(await listed()).toEqual([]);
   });
 
   it("keeps the chunk it stored when the room could not be made", async () => {
@@ -532,12 +545,17 @@ describe("AppendConversationChunkCommandHandler", () => {
     ).toBe(blobs.keys().length);
   });
 
-  it("keeps no copy when its first chunk could not be stored", async () => {
+  it("lists no copy when its first chunk could not be stored, and takes that chunk sent again", async () => {
     await expect(
       handlerOver(new UnwritableBlobStore()).execute(command(LINES)),
     ).rejects.toThrow("the disk is gone");
 
-    expect(await copies()).toEqual([]);
+    expect(await listed()).toEqual([]);
+
+    const blobs = new InMemoryBlobStoreAdapter();
+    await handlerOver(blobs).execute(command(LINES));
+    expect(await listed()).toHaveLength(1);
+    expect(blobs.keys()).toHaveLength(1);
   });
 });
 
@@ -619,6 +637,14 @@ describe("AppendConversationChunkCommandHandler, while the blob store is slow", 
       memberId: "member-1",
       taskId: "task-1",
     });
+  }
+
+  async function loseTheAnswer(): Promise<void> {
+    blobs.meanwhile.push(() => Promise.reject(new Error("no answer")));
+    await expect(handlerOver(blobs).execute(nth(0))).rejects.toThrow(
+      "no answer",
+    );
+    expect(blobs.keys()).toHaveLength(1);
   }
 
   beforeEach(() => {
@@ -714,19 +740,66 @@ describe("AppendConversationChunkCommandHandler, while the blob store is slow", 
     await expectBlobsToMatchRows(blobs);
   });
 
-  it("asks the store for a blob under the lock only when the copy is emptied", async () => {
+  it("puts the first blob of a copy again when a server of the version before erased it", async () => {
+    blobs.meanwhile.push(() => sweepAsTheVersionBefore(blobs));
+
+    await expect(handlerOver(blobs).execute(nth(0))).resolves.toEqual({
+      stored: true,
+    });
+
+    expect(blobs.keys()).toEqual([expect.stringContaining(`${COPY}/0_`)]);
+    await expectBlobsToMatchRows(blobs);
+  });
+
+  it("stores a first chunk sent twice at once when one of the two puts fails", async () => {
+    const handler = handlerOver(blobs);
+    blobs.meanwhile.push(
+      () => expect(handler.execute(nth(0))).rejects.toThrow("no answer"),
+      () => Promise.reject(new Error("no answer")),
+    );
+
+    await expect(handler.execute(nth(0))).resolves.toEqual({ stored: true });
+
+    expect(blobs.keys()).toHaveLength(1);
+    await expectBlobsToMatchRows(blobs);
+  });
+
+  describe("when the first blob landed but its put answered an error", () => {
+    it("erases it with the copies of the task", async () => {
+      await loseTheAnswer();
+
+      await deleteTask();
+
+      expect(blobs.keys()).toEqual([]);
+      expect(await copies()).toEqual([]);
+    });
+
+    it("erases it at the next prune, and takes the chunk sent again", async () => {
+      await loseTheAnswer();
+
+      await pruningOver(blobs).prune(DELETE_ALL);
+      expect(blobs.keys()).toEqual([]);
+
+      await handlerOver(blobs).execute(nth(0));
+      expect(blobs.keys()).toHaveLength(1);
+      await expectBlobsToMatchRows(blobs);
+    });
+  });
+
+  it("asks the store for a blob under the lock only when the copy holds no chunk", async () => {
     const handler = handlerOver(blobs);
     const asked = vi.spyOn(blobs, "has");
     await handler.execute(nth(0));
+    expect(asked).toHaveBeenCalledTimes(1);
     await handler.execute(nth(1));
-    expect(asked).not.toHaveBeenCalled();
+    expect(asked).toHaveBeenCalledTimes(1);
 
     await pruningOver(blobs).prune(DELETE_ALL);
     const put = vi.spyOn(blobs, "put");
     await handler.execute(nth(2));
     await handler.execute(nth(3));
 
-    expect(asked).toHaveBeenCalledTimes(1);
+    expect(asked).toHaveBeenCalledTimes(2);
     expect(put).toHaveBeenCalledTimes(2);
   });
 

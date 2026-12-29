@@ -33,8 +33,8 @@ function isOutOfSpace(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOSPC";
 }
 
-function isEmptied({ chunks, prunedChunks }: VersionedHead): boolean {
-  return prunedChunks > 0 && prunedChunks === chunks;
+function holdsNoChunk({ chunks, prunedChunks }: VersionedHead): boolean {
+  return prunedChunks === chunks;
 }
 
 interface ArrivingChunk {
@@ -190,11 +190,8 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
     if (head.version !== versionBeforePut) {
       await this.write(blob);
     } else if (failure !== null) {
-      if (head.chunks === 0) {
-        await copy.close();
-      }
       return failure;
-    } else if (isEmptied(head) && !(await this.blobs.has(blob.key))) {
+    } else if (holdsNoChunk(head) && !(await this.blobs.has(blob.key))) {
       await this.write(blob);
     }
     await copy.addChunk(chunk);

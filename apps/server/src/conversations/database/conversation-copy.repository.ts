@@ -161,13 +161,6 @@ class TransactionCopy implements LockedCopy {
       .where("id", "=", this.copyId)
       .execute();
   }
-
-  public async close(): Promise<void> {
-    await this.trx
-      .deleteFrom("conversation_copy")
-      .where("id", "=", this.copyId)
-      .execute();
-  }
 }
 
 @Injectable()
