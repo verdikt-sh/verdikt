@@ -2,31 +2,40 @@ import { Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { FlowBudgetReachedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-budget-reached.event";
 import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
+import { FlowRunInterruptedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-interrupted.event";
 import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
+import { FlowStepHeldEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-held.event";
 import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import type { Notification } from "@repo/core/modules/notification/domain/notification/notification.types";
+import type { NotificationEventName } from "@repo/core/modules/notification/domain/notification-event/notification-event.catalog";
+import type {
+  Notification,
+  ToldNotification,
+} from "@repo/core/modules/notification/domain/notification/notification.types";
 import {
   NotificationTextDomainService,
   type StepFailedText,
 } from "@repo/core/modules/notification/domain/services/notification-text/notification-text.domain-service";
 import { NotificationDeliveryService } from "@repo/core/modules/notification/services/notification-delivery/notification-delivery.service";
 import { QuietTaskService } from "@repo/core/modules/notification/services/quiet-task/quiet-task.service";
-import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 
 type StepEvent =
   | FlowStepSuspendedEvent
   | FlowBudgetReachedEvent
   | FlowStepFailedEvent
+  | FlowStepHeldEvent
+  | FlowRunInterruptedEvent
   | FlowRunEndedEvent;
 
 @EventsHandler(
   FlowStepSuspendedEvent,
   FlowBudgetReachedEvent,
   FlowStepFailedEvent,
+  FlowStepHeldEvent,
+  FlowRunInterruptedEvent,
   FlowRunEndedEvent,
 )
 @Injectable()
@@ -34,7 +43,6 @@ export class StepNotificationService implements IEventHandler<StepEvent> {
   private readonly logger: LoggerPort;
 
   public constructor(
-    private readonly preferences: PreferenceService,
     private readonly tasks: TaskService,
     private readonly flows: FlowService,
     private readonly texts: NotificationTextDomainService,
@@ -51,14 +59,15 @@ export class StepNotificationService implements IEventHandler<StepEvent> {
 
   private async told(event: StepEvent): Promise<void> {
     const { props } = event;
-    if (event instanceof FlowStepFailedEvent) {
+    if (
+      event instanceof FlowStepFailedEvent ||
+      event instanceof FlowRunInterruptedEvent
+    ) {
       await this.delivery.clear({ kind: "failed-steps", runId: props.runId });
     }
     try {
-      if (
-        !(await this.preferences.get(preferenceOf(event))) ||
-        (await this.endsQuietly(event))
-      ) {
+      const name = await this.nameOf(event);
+      if (!(await this.delivery.isWanted(name))) {
         return;
       }
       const [task, trail, item, sound] = await Promise.all([
@@ -69,9 +78,16 @@ export class StepNotificationService implements IEventHandler<StepEvent> {
           : null,
         this.delivery.sound(),
       ]);
-      await this.delivery.deliver(
-        this.textOf(event, { task: task ?? "", trail, item, sound }),
-      );
+      await this.delivery.deliver({
+        event: name,
+        notification: this.textOf(event, {
+          task: task ?? "",
+          trail,
+          item,
+          sound,
+        }),
+        ...askedBy(event),
+      });
     } catch (error) {
       this.logger.error("a step notification could not be prepared", {
         runId: props.runId,
@@ -81,12 +97,28 @@ export class StepNotificationService implements IEventHandler<StepEvent> {
     }
   }
 
-  private async endsQuietly(event: StepEvent): Promise<boolean> {
-    return (
-      event instanceof FlowRunEndedEvent &&
-      event.props.status === "success" &&
-      (await this.quietTasks.isQuiet(event.props))
-    );
+  private async nameOf(event: StepEvent): Promise<NotificationEventName> {
+    if (event instanceof FlowStepSuspendedEvent) {
+      return "step-ask";
+    }
+    if (event instanceof FlowBudgetReachedEvent) {
+      return "budget-reached";
+    }
+    if (event instanceof FlowStepFailedEvent) {
+      return event.props.limit === null ? "flow-failed" : "flow-stuck";
+    }
+    if (event instanceof FlowStepHeldEvent) {
+      return "flow-stuck";
+    }
+    if (event instanceof FlowRunInterruptedEvent) {
+      return "flow-interrupted";
+    }
+    if (event.props.status === "failed") {
+      return "flow-failed";
+    }
+    return (await this.quietTasks.isQuiet(event.props))
+      ? "automation-finished"
+      : "flow-finished";
   }
 
   private textOf(
@@ -99,6 +131,12 @@ export class StepNotificationService implements IEventHandler<StepEvent> {
     if (event instanceof FlowStepFailedEvent) {
       return this.texts.stepFailed({ ...event.props, ...named });
     }
+    if (event instanceof FlowStepHeldEvent) {
+      return this.texts.stepHeld({ ...event.props, ...named });
+    }
+    if (event instanceof FlowRunInterruptedEvent) {
+      return this.texts.runInterrupted({ ...event.props, ...named });
+    }
     if (event instanceof FlowRunEndedEvent) {
       return this.texts.runEnded({ ...event.props, ...named });
     }
@@ -106,9 +144,13 @@ export class StepNotificationService implements IEventHandler<StepEvent> {
   }
 }
 
-function preferenceOf(event: StepEvent): "notifyNeedsYou" | "notifyFlows" {
-  return event instanceof FlowStepFailedEvent ||
-    event instanceof FlowRunEndedEvent
-    ? "notifyFlows"
-    : "notifyNeedsYou";
+function askedBy(event: StepEvent): Pick<ToldNotification, "detail" | "ask"> {
+  if (event instanceof FlowStepSuspendedEvent) {
+    const { runId, seq, choices, text } = event.props;
+    return { detail: text, ask: { kind: "step", runId, seq, choices } };
+  }
+  return {
+    detail: event instanceof FlowStepFailedEvent ? event.props.failure : null,
+    ask: null,
+  };
 }

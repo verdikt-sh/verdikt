@@ -7,3 +7,7 @@ const SHORTEST = 8;
 export function useShortestSecret(enabled: boolean): number {
   return useQuery({ ...secretsQuery(), enabled }).data?.shortest ?? SHORTEST;
 }
+
+export function useSecretOverview() {
+  return useQuery(secretsQuery());
+}

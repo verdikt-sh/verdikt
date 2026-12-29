@@ -62,11 +62,7 @@ describe("PREFERENCE_CATALOG", () => {
       "agent",
       "defaultAgent",
       "agentChoices",
-      "notifyReplyFinished",
-      "notifyNeedsYou",
-      "notifyFlows",
-      "notifyComments",
-      "notifyStorage",
+      "deviceNotifications",
       "notificationSound",
       "reportWriter",
       "reportPostsWithGh",
@@ -86,12 +82,8 @@ describe("PREFERENCE_CATALOG", () => {
     expect(PREFERENCE_CATALOG.agentChoices.defaultValue).toEqual({});
     expect(PREFERENCE_CATALOG.openIn.defaultValue).toEqual([]);
     expect(PREFERENCE_CATALOG.firstLaunch.defaultValue).toBe("pending");
-    expect(PREFERENCE_CATALOG.notifyReplyFinished.defaultValue).toBe(true);
-    expect(PREFERENCE_CATALOG.notifyNeedsYou.defaultValue).toBe(true);
-    expect(PREFERENCE_CATALOG.notifyFlows.defaultValue).toBe(true);
-    expect(PREFERENCE_CATALOG.notifyComments.defaultValue).toBe(true);
-    expect(PREFERENCE_CATALOG.notifyStorage.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.notificationSound.defaultValue).toBe(true);
+    expect(PREFERENCE_CATALOG.deviceNotifications.defaultValue).toEqual({});
     expect(PREFERENCE_CATALOG.reportWriter.defaultValue).toBe("agent");
     expect(PREFERENCE_CATALOG.reportPostsWithGh.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.reportAttachesActions.defaultValue).toBe(true);

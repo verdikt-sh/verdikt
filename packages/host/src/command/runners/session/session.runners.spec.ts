@@ -39,6 +39,7 @@ describe("the session commands", () => {
     return bed.app.get(SessionService).awaitPerson({
       taskId: OTHER_TASK,
       sessionId: OTHER_SESSION,
+      questionId: "question-1",
       request: "wants to run a command",
     });
   }
@@ -107,7 +108,7 @@ describe("the session commands", () => {
   it("starts the agent of a session that is on before it sends a message", async () => {
     const sessions = bed.app.get(SessionService);
     const started = vi.spyOn(sessions, "taskToStart");
-    vi.spyOn(sessions, "typeInto").mockResolvedValue("typed");
+    vi.spyOn(sessions.typing(), "typeInto").mockResolvedValue("typed");
     await expect(
       bed.run(["session", "send", "c002", "hello"]),
     ).resolves.toMatchObject({
@@ -119,7 +120,7 @@ describe("the session commands", () => {
 
   it("says that a session turned off while one waits is off, never that it replied", async () => {
     const typed = vi
-      .spyOn(bed.app.get(SessionService), "typeInto")
+      .spyOn(bed.app.get(SessionService).typing(), "typeInto")
       .mockResolvedValue("typed");
     const following = bed.run(["session", "send", "c002", "hello", "--wait"]);
     await vi.waitFor(() => {

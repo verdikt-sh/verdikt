@@ -8,17 +8,27 @@ export interface RunFinish {
 
 export interface PendingEndsProps {
   failed: number | null;
+  held: number | null;
   finished: RunFinish | null;
   takenBack: readonly number[];
 }
 
 export class PendingEndsVO extends ValueObject<PendingEndsProps> {
   public static none(): PendingEndsVO {
-    return new PendingEndsVO({ failed: null, finished: null, takenBack: [] });
+    return new PendingEndsVO({
+      failed: null,
+      held: null,
+      finished: null,
+      takenBack: [],
+    });
   }
 
   public get failed(): number | null {
     return this.props.failed;
+  }
+
+  public get held(): number | null {
+    return this.props.held;
   }
 
   public get finished(): RunFinish | null {
@@ -33,6 +43,10 @@ export class PendingEndsVO extends ValueObject<PendingEndsProps> {
     return status === "failed" && this.props.failed === null
       ? new PendingEndsVO({ ...this.props, failed: seq })
       : this;
+  }
+
+  public stepHeld(seq: number): PendingEndsVO {
+    return new PendingEndsVO({ ...this.props, held: seq });
   }
 
   public runFinished(finish: RunFinish): PendingEndsVO {

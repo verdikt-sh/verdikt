@@ -1,18 +1,14 @@
-import type { KeptSecret, SecretPlace } from "@repo/sdk";
+import type { KeptSecret } from "@repo/sdk";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useRef, useState } from "react";
 
-import {
-  useDeleteSecret,
-  useKeepSecretsInFile,
-  useSetSecret,
-} from "~/api/secret.mutations";
+import { useDeleteSecret, useKeepSecretsInFile } from "~/api/secret.mutations";
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { Button } from "~/components/ui/button";
-import { SecretDialog } from "~/features/settings/components/secret-dialog";
+import { SecretEditor } from "~/features/settings/components/secret-editor";
 import { SecretNotices } from "~/features/settings/components/secret-notices";
 import {
   KeptSecretRows,
@@ -21,6 +17,7 @@ import {
 import { SettingGroup } from "~/features/settings/components/setting-group";
 import { SettingLine } from "~/features/settings/components/setting-line";
 import { useFocusAfterRead } from "~/features/settings/hooks/use-focus-after-read";
+import { SECRET_KEEPING } from "~/features/settings/lib/secret-keeping";
 import { useNow } from "~/hooks/use-now";
 import { secretsQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
@@ -30,17 +27,6 @@ import { THIS_DEVICE } from "~/lib/secret-place";
 type Editing = { secret: KeptSecret | null; opener: HTMLElement | null };
 
 type Deleting = { secret: KeptSecret; opener: HTMLElement };
-
-const PLACES = {
-  keychain: {
-    note: `encrypted by ${THIS_DEVICE.keyring}`,
-    kept: `Kept on ${THIS_DEVICE.device}, encrypted by ${THIS_DEVICE.keyring}.`,
-  },
-  file: {
-    note: "in secrets.env, plain text, readable by you only",
-    kept: "Kept in secrets.env, in plain text, readable by you only. A secret input typed when a flow starts is kept in flow-run-inputs.json, next to it, as long as its run exists.",
-  },
-} as const satisfies Record<SecretPlace, { note: string; kept: string }>;
 
 function notifyRefusal(error: unknown): void {
   notifyFailure(error, "UNEXPECTED");
@@ -55,7 +41,6 @@ function notifyNotDeleted(error: unknown, name: string): void {
 
 export function SecretsContainer() {
   const secrets = useQuery(secretsQuery());
-  const save = useSetSecret();
   const remove = useDeleteSecret(notifyNotDeleted);
   const keepInFile = useKeepSecretsInFile(notifyRefusal);
   const now = useNow();
@@ -119,7 +104,7 @@ export function SecretsContainer() {
       {list !== undefined && place !== null && (
         <SettingGroup
           title={`On ${THIS_DEVICE.device}`}
-          note={PLACES[place].note}
+          note={SECRET_KEEPING[place].note}
           action={
             <Button
               ref={addButton}
@@ -159,21 +144,11 @@ export function SecretsContainer() {
         A value is never shown again. Verdikt masks it in what scripts print, in
         step outputs and in the conversations it sends, as best it can.
       </p>
-      {editing !== null && list !== undefined && place !== null && (
-        <SecretDialog
+      {editing !== null && list !== undefined && (
+        <SecretEditor
+          list={list}
           replacing={editing.secret}
-          flows={list.flows}
-          tools={list.tools}
-          keptWhere={PLACES[place].kept}
-          shortest={list.shortest}
           opener={editing.opener}
-          pending={save.isPending}
-          onSave={(input) =>
-            save.mutateAsync(input).catch((error: unknown) => {
-              notifyRefusal(error);
-              throw error;
-            })
-          }
           onClose={() => {
             setEditing(null);
           }}

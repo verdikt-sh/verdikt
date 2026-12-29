@@ -6,6 +6,8 @@ import { ServerCallFailedException } from "@repo/core/modules/server/domain/serv
 import { RetryUnsentCommand } from "@repo/core/modules/sync/commands/retry-unsent/retry-unsent.command";
 import { WakeSyncCommand } from "@repo/core/modules/sync/commands/wake-sync/wake-sync.command";
 import { OrganisationReachedEvent } from "@repo/core/modules/sync/domain/sync-organisation/organisation-reached.event";
+import { WritesRefusedEvent } from "@repo/core/modules/sync/domain/unsent-write/writes-refused.event";
+import { WritesSettledEvent } from "@repo/core/modules/sync/domain/unsent-write/writes-settled.event";
 import type { UnsentItemResponseDto } from "@repo/core/modules/sync/queries/list-unsent/list-unsent.response.dto";
 import { SyncEngineService } from "@repo/core/modules/sync/services/sync-engine/sync-engine.service";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
@@ -488,6 +490,43 @@ describe("SyncEngineService never stops at a write that does not go", () => {
     });
 
     expect(alone).toBe(0);
+  });
+
+  it("tells what the server refused once per run, not a write it will take later, and that nothing is left", async () => {
+    await tasks(3);
+    const told: (WritesRefusedEvent | WritesSettledEvent)[] = [];
+    bed.core.module.get(EventBus).subscribe((event) => {
+      if (
+        event instanceof WritesRefusedEvent ||
+        event instanceof WritesSettledEvent
+      ) {
+        told.push(event);
+      }
+    });
+    bed.pushThrough(failingOn(documentTaskId(3)));
+    await rename(3);
+    await bed.settle();
+    expect(told).toEqual([]);
+
+    bed.pushThrough(REFUSED_AS_INVALID);
+    await rename(1, 2);
+    await bed.settle();
+    const refused = told.at(-1);
+    expect(refused).toBeInstanceOf(WritesRefusedEvent);
+    const before = told.length;
+
+    await bed.core.commands.execute(
+      new RetryUnsentCommand({ orgId: bed.orgId, ids: null }),
+    );
+    await bed.settle();
+    expect(told).toHaveLength(before);
+
+    bed.pushThrough(null);
+    await bed.core.commands.execute(
+      new RetryUnsentCommand({ orgId: bed.orgId, ids: null }),
+    );
+    await bed.settle();
+    expect(told.at(-1)).toEqual(new WritesSettledEvent(bed.orgId));
   });
 
   it("says the server is in trouble after three writes in a row, tries one at a time, and sends all once one goes", async () => {

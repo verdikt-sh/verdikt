@@ -3,6 +3,7 @@ import { COMMAND_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/d
 import { FLOW_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/flow-log-messages.catalog";
 import { LOG_DETAILS } from "@repo/core/modules/problem-report/domain/diagnostics/log-details.catalog";
 import { LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/log-messages.catalog";
+import { NOTIFICATION_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/notification-log-messages.catalog";
 import { SCREENS } from "@repo/core/modules/problem-report/domain/diagnostics/screens.catalog";
 
 const UNKNOWN = "unknown";
@@ -78,7 +79,8 @@ export function messageOf(text: string): string {
   return LOG_MESSAGES.has(text) ||
     AGENT_LOG_MESSAGES.has(text) ||
     COMMAND_LOG_MESSAGES.has(text) ||
-    FLOW_LOG_MESSAGES.has(text)
+    FLOW_LOG_MESSAGES.has(text) ||
+    NOTIFICATION_LOG_MESSAGES.has(text)
     ? text
     : OTHER_MESSAGE;
 }

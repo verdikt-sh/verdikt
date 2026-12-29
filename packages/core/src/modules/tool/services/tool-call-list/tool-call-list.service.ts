@@ -3,9 +3,16 @@ import {
   TOOL_DB,
   type ToolDb,
 } from "@repo/core/modules/tool/database/tool.tables";
+import type {
+  KeptGiven,
+  ToolCallEnding,
+  ToolCallOutput,
+  ToolCallStatus,
+} from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 import type { ToolLevel } from "@repo/core/modules/tool/domain/tool/tool.types";
 import {
   TOOL_GIVEN_JSON,
+  TOOL_OUTPUTS_JSON,
   toolCallerOf,
 } from "@repo/core/modules/tool/mappers/tool-call.mapper";
 import type { ToolCallResponseDto } from "@repo/core/modules/tool/mappers/tool-call.response.dto";
@@ -21,6 +28,18 @@ import type { Selectable } from "kysely";
 export interface ToolCallsInput extends ToolRef {
   level: ToolLevel;
   limit: number;
+}
+
+export interface NotificationCall {
+  id: string;
+  event: string;
+  given: KeptGiven;
+  status: ToolCallStatus;
+  ending: ToolCallEnding | null;
+  failure: string | null;
+  outputs: ToolCallOutput[];
+  createdAt: Date;
+  endedAt: Date | null;
 }
 
 const LISTED = [
@@ -42,6 +61,20 @@ const LISTED = [
   "started_at",
   "ended_at",
 ] as const satisfies readonly (keyof ToolCallTable)[];
+
+const NOTIFIED = [
+  "id",
+  "caller_name",
+  "arguments",
+  "status",
+  "ending",
+  "failure",
+  "result",
+  "created_at",
+  "ended_at",
+] as const satisfies readonly (keyof ToolCallTable)[];
+
+type NotifiedRow = Pick<Selectable<ToolCallTable>, (typeof NOTIFIED)[number]>;
 
 type ListedRow = Pick<Selectable<ToolCallTable>, (typeof LISTED)[number]>;
 
@@ -67,6 +100,58 @@ export class ToolCallListService {
       .limit(limit)
       .execute();
     return { calls: rows.map((row) => this.listed(row)) };
+  }
+
+  public async notificationCalls(
+    name: string,
+    limit: number,
+  ): Promise<NotificationCall[]> {
+    const rows = await this.db
+      .selectFrom("tool_call")
+      .select(NOTIFIED)
+      .where(
+        "root",
+        "=",
+        await this.catalog.rootOf({ repoId: null, level: "personal" }),
+      )
+      .where("tool", "=", name)
+      .where("caller", "=", "notification")
+      .orderBy("created_at", "desc")
+      .orderBy("id", "desc")
+      .limit(limit)
+      .execute();
+    return rows.map((row) => this.notified(row));
+  }
+
+  public async lastNotificationCalls(): Promise<Map<string, NotificationCall>> {
+    const root = await this.catalog.rootOf({
+      repoId: null,
+      level: "personal",
+    });
+    const rows = await this.db
+      .selectFrom("tool_call")
+      .select([...NOTIFIED, "tool"])
+      .where("root", "=", root)
+      .where("caller", "=", "notification")
+      .where((where) =>
+        where(
+          where.refTuple("tool", "created_at"),
+          "in",
+          where
+            .selectFrom("tool_call as last")
+            .select(({ fn }) => [
+              "last.tool",
+              fn.max("last.created_at").as("created_at"),
+            ])
+            .where("last.root", "=", root)
+            .where("last.caller", "=", "notification")
+            .groupBy("last.tool")
+            .$asTuple("tool", "created_at"),
+        ),
+      )
+      .orderBy("id")
+      .execute();
+    return new Map(rows.map((row) => [row.tool, this.notified(row)]));
   }
 
   public async taskCalls(taskId: string): Promise<ListToolCallsResponseDto> {
@@ -112,6 +197,20 @@ export class ToolCallListService {
         const repoId = repoIds.get(row.root);
         return repoId === undefined ? [] : [{ repoId, call: this.listed(row) }];
       }),
+    };
+  }
+
+  private notified(row: NotifiedRow): NotificationCall {
+    return {
+      id: row.id,
+      event: row.caller_name ?? "",
+      given: TOOL_GIVEN_JSON.parse(row.arguments),
+      status: row.status,
+      ending: row.ending,
+      failure: row.failure,
+      outputs: row.result === null ? [] : TOOL_OUTPUTS_JSON.parse(row.result),
+      createdAt: row.created_at,
+      endedAt: row.ended_at,
     };
   }
 

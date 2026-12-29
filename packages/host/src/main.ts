@@ -47,6 +47,7 @@ import {
   HOST_NOTIFICATION_PERMISSION,
   HOST_NOTIFICATION_TESTED,
   HOST_PAGE_GONE,
+  HOST_PRESENCE_SEEN,
   HOST_READY,
   HOST_PTY_CHANNEL,
   HOST_SECRET_ANSWER,
@@ -75,6 +76,7 @@ import {
   createParentChannel,
   type ParentChannel,
 } from "@repo/host/transport/parent-channel";
+import { PresenceChannel } from "@repo/host/transport/presence-channel";
 import { SecretChannel } from "@repo/host/transport/secret-channel";
 import { createPinoLogger } from "@repo/logging/logger";
 
@@ -85,6 +87,7 @@ const THEME_PREFERENCES: ReadonlySet<PreferenceName> = new Set([
 ]);
 const SHUTDOWN_TIMEOUT_MS = 3000;
 const SECRET_TIMEOUT_MS = 60_000;
+const PRESENCE_TIMEOUT_MS = 2000;
 
 class HostCrash extends Error {
   public constructor(cause: unknown) {
@@ -177,6 +180,12 @@ async function main({
       channel.send(message);
     },
   });
+  const presence = new PresenceChannel({
+    send: (message) => {
+      channel.send(message);
+    },
+    timeoutMs: PRESENCE_TIMEOUT_MS,
+  });
   const desktop = new AppRequestChannel({
     send: (message) => {
       channel.send(message);
@@ -186,6 +195,7 @@ async function main({
     secrets.parentLost();
     folders.parentLost();
     notifications.parentLost();
+    presence.parentLost();
     desktop.parentLost();
     requestShutdown();
   });
@@ -206,6 +216,10 @@ async function main({
     }
     if (message.type === HOST_NOTIFICATION_TESTED) {
       notifications.tested(message.requestId, message.permission);
+      return;
+    }
+    if (message.type === HOST_PRESENCE_SEEN) {
+      presence.seen(message);
       return;
     }
     if (message.type === HOST_APP_ANSWERED) {
@@ -266,6 +280,7 @@ async function main({
           clear: (scope) => notifications.clear(scope),
           permission: () => notifications.permission(),
         },
+        presence: () => presence.look(),
       }),
       { logger: ["error", "warn"], bufferLogs: true, abortOnError: false },
     ),

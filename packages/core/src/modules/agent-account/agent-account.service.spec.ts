@@ -1,3 +1,6 @@
+import { EventBus } from "@nestjs/cqrs";
+import { AgentAccountSignOutSettledEvent } from "@repo/core/modules/agent-account/domain/agent-account-sign-out-settled.event";
+import { AgentAccountSignedOutEvent } from "@repo/core/modules/agent-account/domain/agent-account-signed-out.event";
 import type { SignInChange } from "@repo/core/modules/agent-account/domain/agent-account.types";
 import { AccountMembershipService } from "@repo/core/modules/agent-account/services/account-membership/account-membership.service";
 import {
@@ -10,6 +13,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const OWN = "own";
 const WORK = "work@example.com";
+
+function signOutsTold(events: EventBus): string[] {
+  const seen: string[] = [];
+  events.subscribe((event) => {
+    if (event instanceof AgentAccountSignedOutEvent) {
+      seen.push(`signed out ${event.props.email ?? ""}`);
+    } else if (event instanceof AgentAccountSignOutSettledEvent) {
+      seen.push("settled");
+    }
+  });
+  return seen;
+}
 
 describe("AgentAccountService", () => {
   let bed: AgentAccountBed;
@@ -261,6 +276,49 @@ describe("AgentAccountService", () => {
       await expect(
         bed.accounts.enterCode({ accountId: OWN, code: "code" }),
       ).rejects.toThrow("no sign-in is running");
+    });
+  });
+
+  describe("an account found signed out", () => {
+    it("is told once, not at each reading, and settled once signed in again", async () => {
+      const work = await bed.addAccount(WORK);
+      const seen = signOutsTold(bed.module.get(EventBus));
+      bed.provider.signedOutNow(work);
+      await overview();
+      await overview();
+      expect(seen).toEqual([`signed out ${WORK}`]);
+
+      bed.provider.signsInAs({ email: WORK });
+      await bed.accounts.signIn({ accountId: work });
+      await bed.accounts.enterCode({ accountId: work, code: "code" });
+      await signingIn(work);
+      await overview();
+
+      expect(seen).toEqual([`signed out ${WORK}`, "settled"]);
+    });
+
+    it("is not told when it was so at the first reading", async () => {
+      bed.provider.signedOutNow(OWN);
+      const seen = signOutsTold(bed.module.get(EventBus));
+
+      await overview();
+
+      expect(seen).toEqual([]);
+    });
+
+    it("is not told when the user removes it, and is settled when they remove it after", async () => {
+      const work = await bed.addAccount(WORK);
+      const other = await bed.addAccount("third@example.com");
+      const seen = signOutsTold(bed.module.get(EventBus));
+
+      await bed.accounts.remove({ accountId: work });
+      expect(seen).toEqual([]);
+
+      bed.provider.signedOutNow(other);
+      await overview();
+      await bed.accounts.remove({ accountId: other });
+
+      expect(seen).toEqual(["signed out third@example.com", "settled"]);
     });
   });
 

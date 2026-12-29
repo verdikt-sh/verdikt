@@ -10,7 +10,10 @@ import { AskAgentButton } from "~/components/ask-agent-button";
 import { Button } from "~/components/ui/button";
 import { Card, CardTitle } from "~/components/ui/card";
 import { Textarea } from "~/components/ui/textarea";
-import { ToolNameField } from "~/features/tools/components/new-tool-fields";
+import {
+  ToolNameField,
+  ToolUseField,
+} from "~/features/tools/components/new-tool-fields";
 import { ToldDialog } from "~/features/tools/components/told-dialog";
 import { useStartToolConversation } from "~/features/tools/hooks/use-start-tool-conversation";
 import { newToolNameProblem } from "~/features/tools/lib/new-tool-name";
@@ -21,9 +24,34 @@ import { useDefaultEditorName } from "~/hooks/use-open-path";
 import { notifyFailure } from "~/lib/notify";
 import { listedToolsOf, toolSearchIn } from "~/lib/tool-ref";
 
-export type NewToolDraft = { typed: string; request: string };
+export type NewToolDraft = {
+  typed: string;
+  request: string;
+  notifier: boolean;
+};
 
-export const EMPTY_TOOL_DRAFT: NewToolDraft = { typed: "", request: "" };
+const NAME_EXAMPLE = "clients/add";
+
+const NOTIFIER_NAME_EXAMPLE = "phone/notify";
+
+const NOTIFIER_REQUEST = [
+  "Send Verdikt’s notifications to …",
+  "Wait for my answer there, and ignore everyone else.",
+  "End each message with how to answer it, or say to open Verdikt.",
+].join("\n");
+
+function askedAsNotifier(request: string): string {
+  return `${request}\n\nMake it a notifier tool, one that receives Verdikt's notifications, as the guide says: its header holds \`notifier: true\`.`;
+}
+
+function requestFor(notifier: boolean, request: string): string {
+  if (notifier) return request.trim() === "" ? NOTIFIER_REQUEST : request;
+  return request === NOTIFIER_REQUEST ? "" : request;
+}
+
+export function newToolDraft(notifier: boolean): NewToolDraft {
+  return { typed: "", request: requestFor(notifier, ""), notifier };
+}
 
 function whereWritten(
   agentName: string,
@@ -100,7 +128,7 @@ function WriteItYourself({
 export function NewToolForm({
   level,
   repo,
-  draft: { typed, request },
+  draft: { typed, request, notifier: isAsked },
   onDraft,
   children,
 }: {
@@ -115,6 +143,7 @@ export function NewToolForm({
   const conversation = useStartToolConversation();
   const { writing } = conversation;
   const repoId = repo?.id ?? null;
+  const notifier = isAsked && level === "personal";
   const here =
     groups === null
       ? []
@@ -131,13 +160,13 @@ export function NewToolForm({
         repoId,
         name,
         purpose: "new",
-        request: request.trim(),
+        request: notifier ? askedAsNotifier(request.trim()) : request.trim(),
       });
     }
   };
   useConfirm(askAgent, true);
   useClose(() => {
-    if (typed === "" && request === "") {
+    if (typed === "" && requestFor(false, request) === "") {
       void navigate({ to: "/flows/tools" });
     }
   });
@@ -148,11 +177,23 @@ export function NewToolForm({
         {children}
         <ToolNameField
           name={typed}
+          example={notifier ? NOTIFIER_NAME_EXAMPLE : NAME_EXAMPLE}
           problem={problem}
           onName={(next) => {
             onDraft({ typed: next });
           }}
         />
+        {level === "personal" && (
+          <ToolUseField
+            notifier={isAsked}
+            onNotifier={(next) => {
+              onDraft({
+                notifier: next,
+                request: requestFor(next, request),
+              });
+            }}
+          />
+        )}
       </div>
       {!writing.none && (
         <Card edge="border" size="sm">

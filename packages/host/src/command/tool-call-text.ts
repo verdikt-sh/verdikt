@@ -19,6 +19,9 @@ export function callerSaid(caller: ToolCaller): string {
   if (caller.kind === "person") {
     return "you";
   }
+  if (caller.kind === "notification") {
+    return "Verdikt, for a notification";
+  }
   return caller.kind === "agent" ? caller.agent : `the flow ${caller.flow}`;
 }
 

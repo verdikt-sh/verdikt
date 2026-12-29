@@ -6,6 +6,7 @@ import {
   HOST_FATAL,
   HOST_FATAL_REASON,
   HOST_FOLDER_PICKED,
+  HOST_LOOK_PRESENCE,
   HOST_MIGRATING,
   HOST_NOTIFICATION_PERMISSION,
   HOST_NOTIFICATION_TESTED,
@@ -13,6 +14,7 @@ import {
   HOST_CLEAR_NOTIFICATIONS,
   HOST_OPEN_NOTIFICATION_SETTINGS,
   HOST_PAGE_GONE,
+  HOST_PRESENCE_SEEN,
   HOST_TEST_NOTIFICATION,
   HOST_WAKE,
   HOST_PICK_FOLDER,
@@ -567,6 +569,29 @@ describe("HostSupervisor", () => {
     );
     expect(forked[0]?.postMessage).toHaveBeenCalledWith(
       { type: HOST_NOTIFICATION_PERMISSION, permission: "blocked" },
+      [],
+    );
+    expect(forceKill).toHaveBeenCalledExactlyOnceWith(4242, "SIGKILL");
+  });
+
+  it("hands on the looks the host sends, which do not make it ready, and posts the presence back", async () => {
+    const forceKill = vi.spyOn(process, "kill");
+    const looks: string[] = [];
+    const supervisor = supervisorWith({});
+    supervisor.onLookPresence((requestId) => looks.push(requestId));
+    supervisor.start();
+
+    forked[0]?.emit("message", { type: HOST_LOOK_PRESENCE, requestId: "p1" });
+    supervisor.presenceSeen("p1", { isLocked: true, idleMs: 1000 });
+    await vi.advanceTimersByTimeAsync(DEFAULT_RESTART_POLICY.bootDeadlineMs);
+
+    expect(looks).toEqual(["p1"]);
+    expect(forked[0]?.postMessage).toHaveBeenCalledWith(
+      {
+        type: HOST_PRESENCE_SEEN,
+        requestId: "p1",
+        presence: { isLocked: true, idleMs: 1000 },
+      },
       [],
     );
     expect(forceKill).toHaveBeenCalledExactlyOnceWith(4242, "SIGKILL");

@@ -15,6 +15,10 @@ import { useEffect } from "react";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
+import {
+  rereadNotificationPlaces,
+  rereadSentNotifications,
+} from "~/lib/notification-queries";
 import { rereadEvenIfPreloading } from "~/lib/reread";
 import {
   type FollowedCall,
@@ -84,6 +88,7 @@ async function followCatalog(
     }
     void rereadEvenIfPreloading(queryClient, orpc.tool.groups.key());
     void rereadEvenIfPreloading(queryClient, orpc.tool.get.key());
+    rereadNotificationPlaces(queryClient);
   }
 }
 
@@ -99,6 +104,8 @@ async function followCalls(
     }
     void rereadEvenIfPreloading(queryClient, orpc.tool.calls.key());
     void rereadEvenIfPreloading(queryClient, orpc.tool.lastCalls.key());
+    rereadNotificationPlaces(queryClient);
+    rereadSentNotifications(queryClient);
   }
 }
 

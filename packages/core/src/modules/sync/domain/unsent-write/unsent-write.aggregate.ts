@@ -74,6 +74,11 @@ export class UnsentWriteAggregate extends Entity<UnsentWriteProps> {
     return unsent;
   }
 
+  public static isTriedAgain(reason: UnsentReason): boolean {
+    const { retry } = UNSENT_RULES[reason];
+    return retry === "soon" || retry === "slowly";
+  }
+
   public overtakenBy(at: Date, refused: SyncRow): UnsentWriteAggregate {
     const { orgId, name, rowId } = this.props;
     return new UnsentWriteAggregate({
@@ -139,8 +144,7 @@ export class UnsentWriteAggregate extends Entity<UnsentWriteProps> {
   }
 
   public get retriesAlone(): boolean {
-    const { retry } = UNSENT_RULES[this.props.reason];
-    return retry === "soon" || retry === "slowly";
+    return UnsentWriteAggregate.isTriedAgain(this.props.reason);
   }
 
   public get retryable(): boolean {

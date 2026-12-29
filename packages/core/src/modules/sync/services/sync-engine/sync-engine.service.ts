@@ -230,6 +230,18 @@ export class SyncEngineService
     } finally {
       await this.statuses.show();
       await this.refusals.runEnded(run.orgId);
+      await this.refusalsTold(run.orgId);
+    }
+  }
+
+  private async refusalsTold(orgId: string): Promise<void> {
+    try {
+      await this.unsent.refusalsTold(orgId);
+    } catch (error) {
+      this.logger.warn("the refused writes could not be told", {
+        orgId,
+        err: error,
+      });
     }
   }
 

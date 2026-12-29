@@ -5,10 +5,15 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import type { NotificationEventName } from "@repo/core/modules/notification/domain/notification-event/notification-event.catalog";
 import { NotificationTextDomainService } from "@repo/core/modules/notification/domain/services/notification-text/notification-text.domain-service";
 import { NotificationDeliveryService } from "@repo/core/modules/notification/services/notification-delivery/notification-delivery.service";
-import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import { QuestionAskService } from "@repo/core/modules/notification/services/question-ask/question-ask.service";
+import { SessionEndedEvent } from "@repo/core/modules/session/domain/session/session-ended.event";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
+import { SessionProgramFailedEvent } from "@repo/core/modules/session/domain/session/session-program-failed.event";
+import { SessionPromptSubmittedEvent } from "@repo/core/modules/session/domain/session/session-prompt-submitted.event";
+import { SessionReplyFailedEvent } from "@repo/core/modules/session/domain/session/session-reply-failed.event";
 import { SessionReplyFinishedEvent } from "@repo/core/modules/session/domain/session/session-reply-finished.event";
 import { SessionViewedEvent } from "@repo/core/modules/session/domain/session/session-viewed.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -18,23 +23,45 @@ const UNTITLED_SESSION = "Session";
 
 type SessionCall = SessionReplyFinishedEvent | SessionInputNeededEvent;
 
+type SessionWentOn = SessionPromptSubmittedEvent | SessionEndedEvent;
+
+type SessionFailure = SessionReplyFailedEvent | SessionProgramFailedEvent;
+
+type SessionNews =
+  | SessionCall
+  | SessionViewedEvent
+  | SessionWentOn
+  | SessionFailure;
+
+interface NamedCall {
+  taskId: string;
+  sessionId: string;
+  task: string;
+  session: string;
+  variant: string | null;
+  sound: boolean;
+}
+
 @EventsHandler(
   SessionReplyFinishedEvent,
   SessionInputNeededEvent,
   SessionViewedEvent,
+  SessionPromptSubmittedEvent,
+  SessionEndedEvent,
+  SessionReplyFailedEvent,
+  SessionProgramFailedEvent,
 )
 @Injectable()
-export class SessionNotificationService implements IEventHandler<
-  SessionCall | SessionViewedEvent
-> {
+export class SessionNotificationService implements IEventHandler<SessionNews> {
   private readonly logger: LoggerPort;
+  private readonly toldFailed = new Set<string>();
 
   public constructor(
-    private readonly preferences: PreferenceService,
     private readonly sessions: SessionService,
     private readonly tasks: TaskService,
     private readonly texts: NotificationTextDomainService,
     private readonly delivery: NotificationDeliveryService,
+    private readonly asks: QuestionAskService,
     private readonly clock: ClockService,
     private readonly flows: FlowService,
     logging: LoggingService,
@@ -42,7 +69,7 @@ export class SessionNotificationService implements IEventHandler<
     this.logger = logging.child({ context: "notification" });
   }
 
-  public async handle(event: SessionCall | SessionViewedEvent): Promise<void> {
+  public async handle(event: SessionNews): Promise<void> {
     if (event instanceof SessionViewedEvent) {
       await this.delivery.clear({
         kind: "session",
@@ -50,12 +77,26 @@ export class SessionNotificationService implements IEventHandler<
       });
       return;
     }
+    if (
+      event instanceof SessionPromptSubmittedEvent ||
+      event instanceof SessionEndedEvent
+    ) {
+      await this.wentOn(event);
+      return;
+    }
+    if (
+      event instanceof SessionReplyFailedEvent ||
+      event instanceof SessionProgramFailedEvent
+    ) {
+      await this.failed(event);
+      return;
+    }
     const questionId =
       event instanceof SessionInputNeededEvent ? event.toolQuestionId : null;
     try {
-      await (questionId === null
-        ? this.notify(event)
-        : this.delivery.inOrder(questionId, () => this.notify(event)));
+      await this.delivery.inOrder(questionId ?? event.sessionId, () =>
+        this.notify(event),
+      );
     } catch (error) {
       this.logger.error("a session notification could not be prepared", {
         sessionId: event.sessionId,
@@ -64,47 +105,145 @@ export class SessionNotificationService implements IEventHandler<
     }
   }
 
-  private async notify(event: SessionCall): Promise<void> {
-    const finished = event instanceof SessionReplyFinishedEvent;
-    const wanted = await this.preferences.get(
-      finished ? "notifyReplyFinished" : "notifyNeedsYou",
-    );
+  private async wentOn(event: SessionWentOn): Promise<void> {
+    const { sessionId } = event;
+    await this.delivery.inOrder(sessionId, async () => {
+      await this.delivery.sessionWentOn(sessionId);
+      if (event instanceof SessionPromptSubmittedEvent) {
+        await this.failureCleared(sessionId);
+      }
+    });
+  }
+
+  private async failureCleared(sessionId: string): Promise<void> {
+    if (this.toldFailed.delete(sessionId)) {
+      await this.delivery.clear({
+        kind: "notification",
+        id: this.texts.agentFailedId(sessionId),
+      });
+    }
+  }
+
+  private async failed(event: SessionFailure): Promise<void> {
+    const { sessionId } =
+      event instanceof SessionProgramFailedEvent ? event.props : event;
+    try {
+      await this.delivery.inOrder(sessionId, () => this.tellFailed(event));
+    } catch (error) {
+      this.logger.error("a failed agent could not be told", {
+        sessionId,
+        err: error,
+      });
+    }
+  }
+
+  private async tellFailed(event: SessionFailure): Promise<void> {
+    const crash =
+      event instanceof SessionProgramFailedEvent ? event.props : null;
+    const { taskId, sessionId } =
+      event instanceof SessionProgramFailedEvent ? event.props : event;
     if (
-      !wanted ||
-      (finished && (await this.flows.movedOnFrom(event.sessionId)))
+      !(await this.delivery.isWanted("agent-failed")) ||
+      (await this.flows.movedOnFrom(sessionId)) ||
+      (crash !== null && (await this.flows.tellsFailureOf(sessionId, crash.at)))
     ) {
       return;
     }
+    const notification = this.texts.agentFailed({
+      ...(await this.named({ taskId, sessionId })),
+      exit: crash?.exit ?? null,
+    });
+    await this.failureCleared(sessionId);
+    this.toldFailed.add(sessionId);
+    await this.delivery.deliver({
+      event: "agent-failed",
+      detail: null,
+      ask: null,
+      notification,
+    });
+  }
+
+  private notify(event: SessionCall): Promise<void> {
+    return event instanceof SessionReplyFinishedEvent
+      ? this.replyFinished(event)
+      : this.inputNeeded(event);
+  }
+
+  private async replyFinished(event: SessionReplyFinishedEvent): Promise<void> {
+    const { sessionId, lastMessage } = event;
+    await this.delivery.sessionWentOn(sessionId);
+    if (
+      !(await this.delivery.isWanted("reply-finished")) ||
+      (await this.flows.movedOnFrom(sessionId))
+    ) {
+      return;
+    }
+    await this.delivery.deliver({
+      event: "reply-finished",
+      detail: lastMessage,
+      ask: { kind: "reply", sessionId },
+      notification: this.texts.replyFinished({
+        ...(await this.named(event)),
+        id: `reply-finished:${sessionId}:${uuidV7(this.clock.now())}`,
+        lastMessage,
+      }),
+    });
+  }
+
+  private async inputNeeded(event: SessionInputNeededEvent): Promise<void> {
+    const { sessionId, toolQuestionId, commandQuestionId, ask, request } =
+      event;
+    const command =
+      commandQuestionId === null
+        ? null
+        : this.asks.ofCommand(commandQuestionId, request);
+    const questionId = toolQuestionId ?? commandQuestionId;
+    const name: NotificationEventName =
+      questionId === null ? "agent-ask" : "tool-ask";
+    if (
+      (commandQuestionId !== null && command === null) ||
+      !(await this.delivery.isWanted(name))
+    ) {
+      return;
+    }
+    const id = this.delivery.neededId(
+      sessionId,
+      questionId ?? uuidV7(this.clock.now()),
+    );
+    await this.delivery.deliver({
+      event: name,
+      ...(toolQuestionId === null
+        ? { ask: command?.ask ?? null, detail: command?.detail ?? request }
+        : this.asks.ofTool(toolQuestionId, request)),
+      notification: this.texts.inputNeeded({
+        ...(await this.named(event)),
+        id,
+        ask,
+        request,
+      }),
+    });
+    void command?.closed.then(() =>
+      this.delivery.clear({ kind: "notification", id }),
+    );
+  }
+
+  private async named({
+    taskId,
+    sessionId,
+  }: Pick<SessionCall, "taskId" | "sessionId">): Promise<NamedCall> {
     const [session, task, variant, sound] = await Promise.all([
-      this.sessions.titleOf(event.sessionId),
-      this.tasks.titleOf(event.taskId),
-      this.flows.itemLabelOf({ sessionId: event.sessionId }),
+      this.sessions.titleOf(sessionId),
+      this.tasks.titleOf(taskId),
+      this.flows.itemLabelOf({ sessionId }),
       this.delivery.sound(),
     ]);
-    const named = {
-      taskId: event.taskId,
-      sessionId: event.sessionId,
+    return {
+      taskId,
+      sessionId,
       task: task ?? "",
       session: session ?? UNTITLED_SESSION,
       variant,
       sound,
     };
-    await this.delivery.deliver(
-      event instanceof SessionReplyFinishedEvent
-        ? this.texts.replyFinished({
-            ...named,
-            id: `reply-finished:${event.sessionId}:${uuidV7(this.clock.now())}`,
-            lastMessage: event.lastMessage,
-          })
-        : this.texts.inputNeeded({
-            ...named,
-            id: this.delivery.neededId(
-              event.sessionId,
-              event.toolQuestionId ?? uuidV7(this.clock.now()),
-            ),
-            ask: event.ask,
-            request: event.request,
-          }),
-    );
   }
 }

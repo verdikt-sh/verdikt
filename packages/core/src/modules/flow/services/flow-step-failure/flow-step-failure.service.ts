@@ -89,12 +89,14 @@ export class FlowStepFailureService implements IEventHandler<SessionEndedEvent> 
       await this.waits.checksLast(sessionId);
       const reason = endingOf(exit);
       const ended = { early: false };
+      const cut: { run: FlowRunAggregate | null } = { run: null };
       await this.applied(runId, async (run, at) => {
         if (
           exit === null &&
           this.worksIn(run, { seq, sessionId }) &&
           (await this.turnOffs.interrupts(run, seq))
         ) {
+          cut.run = run;
           return true;
         }
         const exited = exit !== null && run.exited({ sessionId, exit, at });
@@ -103,6 +105,9 @@ export class FlowStepFailureService implements IEventHandler<SessionEndedEvent> 
           run.sessionEnded({ seq, reason, at });
         return exited || ended.early;
       });
+      if (cut.run !== null) {
+        await this.turnOffs.told(cut.run);
+      }
       if (ended.early) {
         this.logger.warn("the session of a flow step ended before the step", {
           runId,

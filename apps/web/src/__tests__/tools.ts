@@ -52,6 +52,7 @@ export function toolSummary(
     secrets: [],
     confirm: "none",
     timeoutMs: 600_000,
+    notifier: false,
     trust: "trusted",
     helpers: [],
     problem: null,

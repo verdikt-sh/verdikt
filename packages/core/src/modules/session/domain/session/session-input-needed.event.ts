@@ -7,5 +7,6 @@ export class SessionInputNeededEvent {
     public readonly ask: AgentAsk["ask"],
     public readonly request: string,
     public readonly toolQuestionId: string | null = null,
+    public readonly commandQuestionId: string | null = null,
   ) {}
 }

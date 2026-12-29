@@ -216,6 +216,19 @@ describe("FlowRunAggregate, its step outputs", () => {
     expect(run.stepAt(1)?.sessionId).toBe("session-1");
   });
 
+  it("tells the outputs a held step lacks, once", () => {
+    const run = launched(IMPLEMENT);
+    run.replyEnded({ seq: 0, marker: true, at: HANDED });
+
+    expect(run.endsToTell()).toMatchObject([
+      { props: { seq: 0, missing: ["pr_url"] } },
+    ]);
+
+    run.saved();
+
+    expect(run.endsToTell()).toEqual([]);
+  });
+
   it("finishes the run once the last value of a held last step is entered", () => {
     const run = launched(IMPLEMENT);
     run.replyEnded({ seq: 0, marker: true, at: HANDED });

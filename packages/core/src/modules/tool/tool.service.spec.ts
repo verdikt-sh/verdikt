@@ -192,6 +192,7 @@ describe("ToolService", () => {
           secrets: ["VIDEO_KEY"],
           confirm: "none",
           timeoutMs: 600_000,
+          notifier: false,
           trust: "new",
           helpers: ["videos/_api.py"],
           problem: null,

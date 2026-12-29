@@ -164,6 +164,9 @@ async function renderBanners(at = "/") {
       page("/automations/$automationId"),
       page("/automations/$automationId/runs/$occurrenceId"),
       page("/flows/$flowId/edit"),
+      page("/settings/agents"),
+      page("/settings/organization"),
+      page("/settings/organization/not-sent"),
       page("/flows/tools/edit/$"),
     ]),
     history: createMemoryHistory({ initialEntries: [at] }),
@@ -911,4 +914,58 @@ it("closes the banner of a pause once it has ended", async () => {
       screen.queryByRole("group", { name: "Client report" }),
     ).not.toBeInTheDocument();
   });
+});
+
+it.each([
+  ["a task", { kind: "task", taskId: TASK }, `/tasks/${TASK}`],
+  ["the agents", { kind: "agents" }, "/settings/agents"],
+  [
+    "what an organisation was not sent",
+    { kind: "unsent", orgId: CONTOSO },
+    "/settings/organization/not-sent",
+  ],
+  [
+    "an organisation",
+    { kind: "organisation", orgId: CONTOSO },
+    "/settings/organization",
+  ],
+] as const)(
+  "opens the page of %s, and shows nothing once on it",
+  async (_what, target, pathname) => {
+    const { router, queryClient } = await renderBanners();
+    connectedTo(queryClient, [NORTHWIND, CONTOSO]);
+    arrive(notification({ kind: "needs-you", title: "First", target }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+
+    await vi.waitFor(() => {
+      expect(router.state.location.pathname).toBe(pathname);
+    });
+    arrive(notification({ kind: "needs-you", title: "Second", target }));
+    expect(
+      screen.queryByRole("group", { name: "Second" }),
+    ).not.toBeInTheDocument();
+  },
+);
+
+it("keeps the banner of missed runs, though nothing holds the automation", async () => {
+  const { queryClient } = await renderBanners();
+  const target = {
+    kind: "automation",
+    automationId: automation().id,
+  } as const;
+  act(() => {
+    queryClient.setQueryData(automationListQuery(null).queryKey, {
+      automations: [automation({ pause: null })],
+    });
+  });
+  arrive(notification({ kind: "needs-you", title: "Paused", target }));
+  arrive(notification({ kind: "step-failed", title: "Missed", target }));
+
+  await vi.waitFor(() => {
+    expect(
+      screen.queryByRole("group", { name: "Paused" }),
+    ).not.toBeInTheDocument();
+  });
+  expect(banner("Missed")).toBeInTheDocument();
 });

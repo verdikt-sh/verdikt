@@ -50,6 +50,7 @@ import type {
   WorkStartInput,
 } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
+import { FlowStepHeldEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-held.event";
 import { MergeChoiceVO } from "@repo/core/modules/flow/domain/flow-run/merge-choice/merge-choice.vo";
 import { MergeLanesVO } from "@repo/core/modules/flow/domain/flow-run/merge-lanes/merge-lanes.vo";
 import { PendingEndsVO } from "@repo/core/modules/flow/domain/flow-run/pending-ends/pending-ends.vo";
@@ -1182,6 +1183,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     }
     if (this.path().missingOf(lane.seq).length > 0) {
       lane.holds(at);
+      this.#pending = this.#pending.stepHeld(lane.seq);
       this.lanesSettle(at);
       return;
     }
@@ -1520,8 +1522,12 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return step?.endedAt === null && !this.isOver() ? step : null;
   }
 
-  public endsToTell(): (FlowStepFailedEvent | FlowRunEndedEvent)[] {
-    const { failed, finished } = this.#pending;
+  public endsToTell(): (
+    | FlowStepFailedEvent
+    | FlowStepHeldEvent
+    | FlowRunEndedEvent
+  )[] {
+    const { failed, held, finished } = this.#pending;
     const said = {
       runId: this.id,
       taskId: this.taskId,
@@ -1535,6 +1541,20 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
         (status === "success" || status === "failed")
         ? [new FlowRunEndedEvent({ ...said, seq: last.seq, status, at })]
         : [];
+    }
+    const heldStep = held === null ? null : this.path().snapshotStep(held);
+    if (held !== null && heldStep !== null) {
+      const missing = this.heldFor(held);
+      return missing.length === 0
+        ? []
+        : [
+            new FlowStepHeldEvent({
+              ...said,
+              seq: held,
+              step: heldStep.id,
+              missing,
+            }),
+          ];
     }
     const step = failed === null ? null : this.path().snapshotStep(failed);
     if (failed === null || step === null || this.props.status !== "waiting") {
@@ -2766,6 +2786,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
 
   private holds(current: StepRunEntity, at: Date): void {
     current.holds(at);
+    this.#pending = this.#pending.stepHeld(current.seq);
     this.runs().parentOf(current)?.becomes("waiting", at);
     this.settles("waiting", at);
   }

@@ -5,7 +5,7 @@ import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logg
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { NotificationTextDomainService } from "@repo/core/modules/notification/domain/services/notification-text/notification-text.domain-service";
 import { NotificationDeliveryService } from "@repo/core/modules/notification/services/notification-delivery/notification-delivery.service";
-import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import { QuestionAskService } from "@repo/core/modules/notification/services/question-ask/question-ask.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { ToolQuestionClosedEvent } from "@repo/core/modules/tool/domain/tool-call/tool-question-closed.event";
 import { ToolQuestionOpenedEvent } from "@repo/core/modules/tool/domain/tool-call/tool-question-opened.event";
@@ -26,11 +26,11 @@ export class ToolQuestionNotificationService implements IEventHandler<QuestionEv
   private readonly logger: LoggerPort;
 
   public constructor(
-    private readonly preferences: PreferenceService,
     private readonly tasks: TaskService,
     private readonly flows: FlowService,
     private readonly texts: NotificationTextDomainService,
     private readonly delivery: NotificationDeliveryService,
+    private readonly asks: QuestionAskService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "notification" });
@@ -43,7 +43,7 @@ export class ToolQuestionNotificationService implements IEventHandler<QuestionEv
       if (caller.kind === "flow") {
         await this.delivery.inOrder(caller.runId, () =>
           isOpened
-            ? this.told(caller, event.props.request)
+            ? this.told(caller, event.props)
             : this.cleared(this.texts.suspendedId(stepOf(caller))),
         );
       } else if (!isOpened) {
@@ -65,9 +65,9 @@ export class ToolQuestionNotificationService implements IEventHandler<QuestionEv
 
   private async told(
     { taskId, runId, stepSeq: seq, flow }: ToolFlowCaller,
-    request: string,
+    { questionId, request }: { questionId: string; request: string },
   ): Promise<void> {
-    if (!(await this.preferences.get("notifyNeedsYou"))) {
+    if (!(await this.delivery.isWanted("tool-ask"))) {
       return;
     }
     const [task, trail, sound] = await Promise.all([
@@ -75,8 +75,10 @@ export class ToolQuestionNotificationService implements IEventHandler<QuestionEv
       this.flows.trailOf({ runId, seq }),
       this.delivery.sound(),
     ]);
-    await this.delivery.deliver(
-      this.texts.stepSuspended({
+    await this.delivery.deliver({
+      event: "tool-ask",
+      ...this.asks.ofTool(questionId, request),
+      notification: this.texts.stepSuspended({
         taskId,
         runId,
         seq,
@@ -87,6 +89,6 @@ export class ToolQuestionNotificationService implements IEventHandler<QuestionEv
         waitsFor: "approval",
         text: request,
       }),
-    );
+    });
   }
 }

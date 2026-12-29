@@ -18,6 +18,7 @@ import type { AnswerToolQuestionProps } from "@repo/core/modules/tool/commands/a
 import type { AnswerToolQuestionResponseDto } from "@repo/core/modules/tool/commands/answer-tool-question/answer-tool-question.response.dto";
 import type {
   ToolFlowCaller,
+  ToolGiven,
   ToolQuestion,
 } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 import { ToolQuestionClosedEvent } from "@repo/core/modules/tool/domain/tool-call/tool-question-closed.event";
@@ -38,6 +39,11 @@ export interface OpenFlowQuestion {
   caller: ToolFlowCaller;
   kind: ToolQuestion["kind"];
   request: string;
+}
+
+export interface AskedConfirm {
+  given: ToolGiven;
+  defaults: string[];
 }
 
 interface OpenQuestion {
@@ -128,6 +134,13 @@ export class ToolQuestionDeskService implements ToolAskPort {
 
   public isAskingFor(callId: string): boolean {
     return [...this.open.values()].some(({ shown }) => shown.callId === callId);
+  }
+
+  public confirmAsked(questionId: string): AskedConfirm | null {
+    const ask = this.open.get(questionId)?.shown.ask ?? null;
+    return ask?.kind === "confirm"
+      ? { given: ask.given, defaults: ask.defaults }
+      : null;
   }
 
   public tasksAskedByAFlow(): Set<string> {

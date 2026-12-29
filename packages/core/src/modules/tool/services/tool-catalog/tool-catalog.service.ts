@@ -484,6 +484,7 @@ export class ToolCatalogService
       secrets: header.secrets,
       confirm: header.confirm,
       timeoutMs: header.timeoutMs,
+      notifier: header.notifier,
       helpers: this.approvals.ownFilesIn(tool.helpers),
       problem:
         problem === null

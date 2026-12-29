@@ -73,6 +73,16 @@ describe("SessionTypingService", () => {
     ]);
   });
 
+  it("types the message another module sends to a session", async () => {
+    await start();
+    const claude = await bed.claudeAt(0);
+    claude.emit(TAKES_PASTES);
+
+    await sessions.typing().send({ sessionId: SESSION_ID, text: "Go on" });
+
+    expect(claude.written).toEqual(["\u001B[200~Go on\u001B[201~", "\r"]);
+  });
+
   it("waits for an agent that is still starting", async () => {
     await start();
     const claude = await bed.claudeAt(0);
@@ -98,6 +108,7 @@ describe("SessionTypingService", () => {
     const claude = await bed.claudeAt(0);
     claude.emit(TAKES_PASTES);
     await sessions.awaitPerson({
+      questionId: "question-1",
       taskId: TASK_ID,
       sessionId: SESSION_ID,
       request: "wants to delete a task",

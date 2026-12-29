@@ -4,6 +4,7 @@ export class StepQuestionAskedEvent {
       taskId: string;
       runId: string;
       seq: number;
+      questionId: string;
       request: string;
     },
   ) {}

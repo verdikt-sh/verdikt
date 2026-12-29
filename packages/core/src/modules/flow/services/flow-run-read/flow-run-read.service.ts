@@ -304,6 +304,17 @@ export class FlowRunReadService {
     return run?.movedOnFrom(sessionId) === true;
   }
 
+  public async tellsFailureOf(sessionId: string, at: Date): Promise<boolean> {
+    const run = await this.runs.bySessionId(sessionId);
+    const step = run?.runs().stepOf(sessionId) ?? null;
+    return (
+      run !== null &&
+      step !== null &&
+      (run.worksAt(step.seq) ||
+        (step.isIn("failed") && step.endedAt !== null && step.endedAt >= at))
+    );
+  }
+
   public async stepPlayedBy(sessionId: string): Promise<RunningStep | null> {
     const run = await this.runs.bySessionId(sessionId);
     const step = run?.playedBy(sessionId) ?? null;

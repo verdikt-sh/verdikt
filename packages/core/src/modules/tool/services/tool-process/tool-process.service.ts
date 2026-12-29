@@ -25,7 +25,7 @@ export interface RunToolProcessInput {
   command: ToolCommand;
   cwd: string;
   env: Record<string, string>;
-  timeoutMs: number;
+  timeoutMs: number | null;
   signal: AbortSignal;
   standing: () => Promise<ToolStanding>;
   onStarting: () => void;
@@ -116,7 +116,7 @@ export class ToolProcessService {
           ...this.searchedFolders(env),
         },
         afterExit: "reap",
-        timeoutMs,
+        ...(timeoutMs !== null && { timeoutMs }),
         input: "",
         signal,
         beforeSpawn: async () => {

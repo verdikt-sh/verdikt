@@ -232,6 +232,7 @@ export class FlowRunNoticeService {
         flow: run.snapshot.name,
         waitsFor: "answer",
         text: `Which version of ${names} should the merge keep?`,
+        choices: [],
       }),
     );
   }
@@ -378,6 +379,7 @@ export class FlowRunNoticeService {
         flow: run.snapshot.name,
         waitsFor: suspension.kind === "approval" ? "approval" : "answer",
         text: suspensionQuestionOf(suspension),
+        choices: this.choicesOf(suspension),
       }),
     );
     this.askOpened(run, { seq, suspension });
@@ -419,6 +421,15 @@ export class FlowRunNoticeService {
         },
       }),
     );
+  }
+
+  private choicesOf(suspension: SuspensionView): string[] {
+    const needsMore =
+      suspension.kind === "ask" &&
+      suspension.fields.some(({ required }) => required);
+    return needsMore
+      ? []
+      : this.askOf(suspension).variants.map(({ label }) => label);
   }
 
   private askOf(

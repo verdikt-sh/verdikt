@@ -6,6 +6,7 @@ import { AGENT_LOG_MESSAGES } from "../../packages/core/src/modules/problem-repo
 import { COMMAND_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/command-log-messages.catalog.ts";
 import { FLOW_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/flow-log-messages.catalog.ts";
 import { LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/log-messages.catalog.ts";
+import { NOTIFICATION_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/notification-log-messages.catalog.ts";
 import { loggedBy, loggedIn, sourcesUnder } from "./log-messages.mts";
 
 const ALL_MESSAGES: ReadonlySet<string> = new Set([
@@ -13,6 +14,7 @@ const ALL_MESSAGES: ReadonlySet<string> = new Set([
   ...AGENT_LOG_MESSAGES,
   ...COMMAND_LOG_MESSAGES,
   ...FLOW_LOG_MESSAGES,
+  ...NOTIFICATION_LOG_MESSAGES,
 ]);
 
 const ROOT = join(import.meta.dirname, "../..");

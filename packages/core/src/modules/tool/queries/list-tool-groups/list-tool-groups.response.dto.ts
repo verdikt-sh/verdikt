@@ -27,6 +27,7 @@ export interface ToolResponseDto {
   secrets: string[];
   confirm: ToolConfirm;
   timeoutMs: number;
+  notifier: boolean;
   trust: TrustState;
   helpers: string[];
   problem: ToolProblemResponseDto | null;

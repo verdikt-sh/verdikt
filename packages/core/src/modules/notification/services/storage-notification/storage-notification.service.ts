@@ -14,7 +14,6 @@ import {
   SAY_STORAGE_ALERT,
   type SayStorageAlert,
 } from "@repo/core/modules/notification/services/storage-notification/storage-alert-words.port";
-import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
 
 @EventsHandler(StorageStatusReadEvent)
@@ -26,7 +25,6 @@ export class StorageNotificationService implements IEventHandler<StorageStatusRe
   public constructor(
     @Inject(NOTIFIED_STORAGE_ALERT_REPOSITORY)
     private readonly notified: NotifiedStorageAlertRepositoryPort,
-    private readonly preferences: PreferenceService,
     private readonly server: ServerService,
     private readonly texts: NotificationTextDomainService,
     private readonly delivery: NotificationDeliveryService,
@@ -75,7 +73,7 @@ export class StorageNotificationService implements IEventHandler<StorageStatusRe
         }),
       ),
     );
-    if (fresh.length === 0 || !(await this.preferences.get("notifyStorage"))) {
+    if (fresh.length === 0 || !(await this.delivery.isWanted("storage-low"))) {
       return;
     }
     const [connection, sound] = await Promise.all([
@@ -83,8 +81,11 @@ export class StorageNotificationService implements IEventHandler<StorageStatusRe
       this.delivery.sound(),
     ]);
     for (const alert of fresh) {
-      await this.delivery.deliver(
-        this.texts.storage({
+      await this.delivery.deliver({
+        event: "storage-low",
+        detail: null,
+        ask: null,
+        notification: this.texts.storage({
           ...this.sayStorageAlert(alert),
           subject: alert.subject,
           since: alert.since,
@@ -92,7 +93,7 @@ export class StorageNotificationService implements IEventHandler<StorageStatusRe
           organisation: connection?.session.organisation ?? "",
           sound,
         }),
-      );
+      });
     }
   }
 }

@@ -7,6 +7,9 @@ export function callerName(caller: ToolCaller): string {
     case "person": {
       return "You";
     }
+    case "notification": {
+      return "Verdikt";
+    }
     case "agent": {
       return caller.agent === "" ? "An agent" : caller.agent;
     }
