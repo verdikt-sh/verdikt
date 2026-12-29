@@ -28,9 +28,15 @@ interface RowsWanted<Table extends SyncedTableName> {
 
 const SMALL = sql<number>`0`;
 
+const LABEL_FRAME_BYTES = 120;
+
 const LARGE_TEXT_BYTES: Record<SyncedTableName, RawBuilder<number>> = {
   task: sql`(
-    select coalesce(sum(octet_length(key) + octet_length(coalesce(value, ''))), 0)::integer
+    select coalesce(sum(
+      ${sql.lit(LABEL_FRAME_BYTES)} + octet_length(key)
+      + octet_length(coalesce(value, '')) + octet_length(origin_kind)
+      + octet_length(coalesce(origin_name, '')) + octet_length(set_by)
+    ), 0)::integer
     from member_task_label where task_id = task.id
   )`,
   comment_thread: sql`octet_length(anchor_json)`,

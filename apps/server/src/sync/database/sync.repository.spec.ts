@@ -338,6 +338,37 @@ describe("SyncRepository.changesAfter", () => {
     ]);
   });
 
+  it("counts all that each label of a task sends, not only its words", async () => {
+    for (let seq = 1; seq <= 10; seq += 1) {
+      const taskId = await place({ table: "task", seq });
+      await db
+        .insertInto("member_task_label")
+        .values(
+          Array.from({ length: 20 }, (_, index) => ({
+            task_id: taskId,
+            key: `k${index}`,
+            org_id: ORGANIZATION,
+            value: null,
+            origin_kind: "tool",
+            origin_name: "the name of a tool",
+            set_by: MEMBERS[0],
+            set_at: AT,
+          })),
+        )
+        .execute();
+    }
+    await reach(10);
+    const largestBytes = 10_000;
+
+    const pages = await drain({ largestBytes });
+
+    expect(changesOf(pages)).toHaveLength(10);
+    for (const { changes } of pages) {
+      const labels = changes.map(({ row }) => row.labels);
+      expect(JSON.stringify(labels).length).toBeLessThanOrEqual(largestBytes);
+    }
+  });
+
   it("gives a row larger than a page alone, rather than none", async () => {
     await place({ table: "comment", seq: 1 });
     await place({ table: "comment_thread", seq: 2, text: LARGE });
