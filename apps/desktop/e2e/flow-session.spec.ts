@@ -642,12 +642,9 @@ test("Next step on a task that is off turns it on, and the script of the next st
       page.getByRole("button", { name: "Turn on", exact: true }),
     ).toBeVisible();
 
-    await stepSessionRow(page, /research/u)
-      .getByRole("link")
-      .click();
-    await flowStrip(page)
-      .getByRole("button", { name: "Next step: check" })
-      .click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Next step: check" }).click();
+    await stepSessionRow(page, "check").getByRole("link").click();
 
     await expect(stepArea(page)).toContainText("the input reached the check");
     await openTaskView(page, taskId);
