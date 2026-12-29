@@ -1,13 +1,14 @@
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 
-import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
-import { InMemoryKeptDocumentsClient } from "@repo/core/modules/worktree/adapters/worktree-disk/in-memory-kept-documents.client";
-import { IGNORE_EVERYTHING } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.schema";
+import {
+  type InMemoryDisk,
+  InMemoryKeptDocumentsClient,
+} from "@repo/core/modules/worktree/adapters/worktree-disk/in-memory-kept-documents.client";
+import { InMemoryTaskFolderClient } from "@repo/core/modules/worktree/adapters/worktree-disk/in-memory-task-folder.client";
 import {
   type BringFileInput,
   type FolderPresence,
-  INITIAL_PROMPT_FILE,
   type KeepDocumentsInput,
   type KeptDocumentReadInput,
   type KeptDocuments,
@@ -18,7 +19,6 @@ import {
   type LaneFolderInput,
   type LaneFolderRemoval,
   type RemovalFactsInput,
-  TASK_FOLDER_LINKED,
   type TaskFileInput,
   type TaskFileDeletion,
   type TaskFolderHead,
@@ -36,7 +36,6 @@ import {
   type RemovalFacts,
   TASKS_FOLDER,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
-import { isTaskFolderName } from "@repo/server-contract/document-path";
 
 export const IN_MEMORY_HOME = "/fake/home";
 
@@ -69,9 +68,10 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
   public failWrites = false;
   private readsFail = false;
   private readonly keptDocumentsClient: InMemoryKeptDocumentsClient;
+  private readonly taskFolder: InMemoryTaskFolderClient;
 
   public constructor(kept = "/fake/app-data/archived-documents") {
-    this.keptDocumentsClient = new InMemoryKeptDocumentsClient(kept, {
+    const disk: InMemoryDisk = {
       files: this.files,
       madeFolders: this.madeFolders,
       links: this.links,
@@ -80,7 +80,9 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
       hasFolder: (path) => this.hasFolder(path),
       realOf: (path) => this.realOf(path),
       isLocked: (input) => this.isLocked(input),
-    });
+    };
+    this.keptDocumentsClient = new InMemoryKeptDocumentsClient(kept, disk);
+    this.taskFolder = new InMemoryTaskFolderClient(disk);
   }
 
   public worktreesFolder(): string {
@@ -166,21 +168,7 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
     if (this.failWrites) {
       return Promise.reject(new Error("the fake disk refuses to write"));
     }
-    const tasks = join(worktree, TASKS_FOLDER);
-    const file = join(tasks, slug, INITIAL_PROMPT_FILE);
-    if (
-      [file, join(tasks, slug), tasks, dirname(tasks)].some((path) =>
-        this.links.has(path),
-      )
-    ) {
-      return Promise.reject(new ArgumentInvalidException(TASK_FOLDER_LINKED));
-    }
-    const ignore = join(tasks, ".gitignore");
-    if (!this.files.has(ignore)) {
-      this.writeFile({ path: ignore, content: IGNORE_EVERYTHING });
-    }
-    this.writeFile({ path: file, content: prompt });
-    return Promise.resolve();
+    return this.taskFolder.write({ worktree, slug, prompt });
   }
 
   public bringFile({ worktree, path, content }: BringFileInput): Promise<void> {
@@ -196,9 +184,7 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
   }
 
   public async restoreTaskFile(input: TaskFileInput): Promise<boolean> {
-    const folder = join(input.worktree, TASKS_FOLDER, input.slug);
-    const file = join(folder, INITIAL_PROMPT_FILE);
-    if (this.files.has(file) || this.links.has(file)) {
+    if (this.taskFolder.hasTaskFile(input)) {
       return false;
     }
     await this.writeTaskFile(input);
@@ -214,18 +200,14 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
     if (this.readsFail) {
       return Promise.reject(new Error("the fake disk refuses to read"));
     }
-    const folder = join(worktree, TASKS_FOLDER, slug);
-    const files = [...this.files.entries()]
-      .filter(
-        ([path]) =>
-          this.isNamedIn(folder, path) &&
-          keep(path.slice(folder.length + 1)) &&
-          !this.madeFolders.has(path),
-      )
-      .map(([path, content]): TaskFolderHead => {
+    const files = this.taskFolder
+      .filesOf({ worktree, slug })
+      .filter(({ name }) => keep(name))
+      .map(({ name, path }): TaskFolderHead => {
+        const content = this.files.get(path) ?? "";
         const bytes = Buffer.from(content, "utf8").subarray(0, headBytes);
         return {
-          name: path.slice(folder.length + 1),
+          name,
           head: new StringDecoder("utf8").write(bytes),
           modifiedAt: this.modifiedAt.get(path) ?? new Date(0),
         };
@@ -243,11 +225,7 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
       return Promise.reject(new Error("the fake disk refuses to read"));
     }
     return Promise.resolve(
-      [...this.files.keys()]
-        .filter(
-          (path) => this.isNamedIn(folder, path) && !this.madeFolders.has(path),
-        )
-        .map((path) => path.slice(folder.length + 1)),
+      this.taskFolder.filesOf({ worktree, slug }).map(({ name }) => name),
     );
   }
 
@@ -256,7 +234,12 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
     slug,
     name,
   }: TaskFolderFileInput): Promise<Exclude<TaskFileDeletion, "refused">> {
-    const path = join(worktree, TASKS_FOLDER, slug, name);
+    const inside = join(TASKS_FOLDER, slug, name);
+    const folder = this.taskFolder.insideOf(worktree, dirname(inside));
+    if (folder === null) {
+      return Promise.resolve("missing");
+    }
+    const path = join(folder, basename(inside));
     if (
       !this.files.has(path) ||
       this.madeFolders.has(path) ||
@@ -481,13 +464,6 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
     return (
       this.rawBytes.get(file) ??
       new TextEncoder().encode(this.files.get(file) ?? "")
-    );
-  }
-
-  private isNamedIn(folder: string, path: string): boolean {
-    return (
-      path.startsWith(`${folder}/`) &&
-      isTaskFolderName(path.slice(folder.length + 1))
     );
   }
 }

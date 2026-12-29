@@ -156,14 +156,12 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
     keep,
     headBytes,
   }: TaskFolderInput): Promise<TaskFolderHead[]> {
-    const folder = await this.resolveFolder({
-      worktree,
-      path: join(TASKS_FOLDER, slug),
-    });
-    if (folder === null) {
+    const place = await this.names.placeOf({ worktree, slug });
+    if (place === null) {
       return [];
     }
-    const names = (await this.names.namesOf(folder)).filter(keep).toSorted();
+    const { folder } = place;
+    const names = (await this.names.namesOf(place)).filter(keep).toSorted();
     const files = await inBatches(names, {
       size: FILE_READS_AT_ONCE,
       map: (name) => this.readHead({ folder, name, headBytes }),
@@ -171,11 +169,9 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
     return files.filter((file) => file !== null);
   }
 
-  public taskFolderNames({
-    worktree,
-    slug,
-  }: TaskFolderNamesInput): Promise<string[]> {
-    return this.names.namesOf(join(worktree, TASKS_FOLDER, slug));
+  public async taskFolderNames(input: TaskFolderNamesInput): Promise<string[]> {
+    const place = await this.names.placeOf(input);
+    return place === null ? [] : this.names.namesOf(place);
   }
 
   public async deleteTaskFile({

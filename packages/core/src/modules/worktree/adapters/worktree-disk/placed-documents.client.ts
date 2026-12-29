@@ -100,7 +100,7 @@ export class PlacedDocumentsClient {
     { path, content }: PlacedEntry,
   ): Promise<"written" | "there" | PutBackFailure> {
     try {
-      const parent = await this.parentInside(root, dirname(path));
+      const parent = await this.folderInside(root, dirname(path));
       if (parent === null) {
         return "unwritable";
       }
@@ -180,7 +180,7 @@ export class PlacedDocumentsClient {
     }
   }
 
-  private async parentInside(
+  public async folderInside(
     root: string,
     folder: string,
   ): Promise<string | null> {

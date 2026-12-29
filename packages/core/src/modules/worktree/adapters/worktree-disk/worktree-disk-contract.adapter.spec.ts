@@ -20,7 +20,7 @@ import {
 } from "@repo/core/modules/worktree/adapters/worktree-disk/in-memory-worktree-disk.adapter";
 import { NodeWorktreeDiskAdapter } from "@repo/core/modules/worktree/adapters/worktree-disk/node-worktree-disk.adapter";
 import {
-  TASK_FOLDER_LINKED,
+  TASK_FOLDER_OUTSIDE,
   type WorktreeDiskPort,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -328,10 +328,10 @@ describe.each([
         const file = { worktree, slug: "fix", prompt: "Fix it" };
 
         await expect(disk.port.writeTaskFile(file)).rejects.toThrow(
-          TASK_FOLDER_LINKED,
+          TASK_FOLDER_OUTSIDE,
         );
         await expect(disk.port.restoreTaskFile(file)).rejects.toThrow(
-          TASK_FOLDER_LINKED,
+          TASK_FOLDER_OUTSIDE,
         );
 
         for (const path of [
@@ -353,26 +353,99 @@ describe.each([
       const file = { worktree, slug: "fix", prompt: "Fix it" };
 
       await expect(disk.port.writeTaskFile(file)).rejects.toThrow(
-        TASK_FOLDER_LINKED,
+        TASK_FOLDER_OUTSIDE,
       );
       await expect(disk.port.restoreTaskFile(file)).resolves.toBe(false);
 
       await expect(disk.read(mine)).resolves.toBe("mine");
     });
 
-    it("lists no file and deletes none", async () => {
+    it("never makes the file a linked task.md leads to", async () => {
+      const mine = join(outside, "mine.md");
+      await disk.link(join(folderOf(worktree), "task.md"), mine);
+
+      await expect(
+        disk.port.writeTaskFile({ worktree, slug: "fix", prompt: "Fix it" }),
+      ).rejects.toThrow(TASK_FOLDER_OUTSIDE);
+
+      await expect(disk.read(mine)).resolves.toBeNull();
+    });
+
+    it("lists no file, names none and deletes none", async () => {
       const draft = join(outside, "fix", "draft.md");
       await disk.write({ path: draft, content: "mine", at: AT });
       await disk.link(join(worktree, ".verdikt", "tasks"), outside);
 
       await expect(filesOf(worktree)).resolves.toEqual([]);
       await expect(
+        disk.port.taskFolderNames({ worktree, slug: "fix" }),
+      ).resolves.toEqual([]);
+      await expect(
         disk.port.deleteTaskFile({ worktree, slug: "fix", name: "draft.md" }),
       ).resolves.toBe("missing");
 
       await expect(disk.read(draft)).resolves.toBe("mine");
     });
+
+    it("neither reads, names nor deletes what a linked variants folder leads to", async () => {
+      const draft = join(outside, "one", "draft.md");
+      await disk.write({ path: draft, content: "mine", at: AT });
+      await disk.write({
+        path: join(folderOf(worktree), "plan.md"),
+        content: "Plan",
+        at: AT,
+      });
+      await disk.link(join(folderOf(worktree), "variants"), outside);
+
+      await expect(filesOf(worktree)).resolves.toMatchObject([
+        { name: "plan.md" },
+      ]);
+      await expect(
+        disk.port.taskFolderNames({ worktree, slug: "fix" }),
+      ).resolves.toEqual(["plan.md"]);
+      await expect(
+        disk.port.deleteTaskFile({
+          worktree,
+          slug: "fix",
+          name: "variants/one/draft.md",
+        }),
+      ).resolves.toBe("missing");
+
+      await expect(disk.read(draft)).resolves.toBe("mine");
+    });
   });
+
+  it.each([
+    [".verdikt", "tasks/fix"],
+    [".verdikt/tasks", "fix"],
+    [".verdikt/tasks/fix", ""],
+  ])(
+    "writes, lists and deletes through a link at %s that stays in the worktree",
+    async (link, below) => {
+      const worktree = join(disk.root, "fix");
+      const kept = join(worktree, "docs", "kept");
+      await disk.makeFolder(kept);
+      await disk.link(join(worktree, link), kept);
+      const file = { worktree, slug: "fix", prompt: "Fix it" };
+
+      await expect(disk.port.restoreTaskFile(file)).resolves.toBe(true);
+      await disk.port.writeTaskFile({ ...file, prompt: "Fix it now" });
+      await expect(disk.port.restoreTaskFile(file)).resolves.toBe(false);
+
+      await expect(disk.read(join(kept, below, "task.md"))).resolves.toBe(
+        "Fix it now",
+      );
+      await expect(filesOf(worktree)).resolves.toMatchObject([
+        { name: "task.md", head: "Fix it now" },
+      ]);
+      await expect(
+        disk.port.taskFolderNames({ worktree, slug: "fix" }),
+      ).resolves.toEqual(["task.md"]);
+      await expect(
+        disk.port.deleteTaskFile({ worktree, slug: "fix", name: "task.md" }),
+      ).resolves.toBe("deleted");
+    },
+  );
 
   it("writes, lists and deletes in a worktree whose own path goes through a symbolic link", async () => {
     await disk.makeFolder(join(disk.root, "real", "fix"));

@@ -409,6 +409,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the sync engine could not be woken",
   "the sync status could not be read",
   "the task file could not be written",
+  "the task file of a restored task was not written back",
   "the task of a refused comment could not be read",
   "the task of a session could not be read",
   "the task of a session turned on could not turn on",
