@@ -388,6 +388,68 @@ describe("the SQLite migrations, for several organisations (ADR-0183)", () => {
     ]);
   });
 
+  it.each([
+    {
+      name: "of the member signed out only, when another one of the organisation is signed in",
+      members: [
+        { owner: "marie", attached: 0, detached_at: AT },
+        { owner: "sam", attached: 1, detached_at: null },
+      ],
+    },
+    {
+      name: "of an organisation whose Leave is under way",
+      members: [
+        { owner: "marie", attached: 0, detached_at: AT, leaving_at: AT },
+      ],
+    },
+  ])("queues the changes $name (ADR-0336)", async ({ members }) => {
+    await new DatabaseMigrator(db, migrationsBefore("0102")).migrateToLatest();
+    for (const member of members) {
+      await db
+        .insertInto("sync_organisation")
+        .values({
+          ...organisation(NORTHWIND, true),
+          client_id: `client of ${member.owner}`,
+          ...member,
+        })
+        .execute();
+      for (const [id, updated_at] of [
+        ["changed", AT],
+        ["untouched", "2026-11-14T08:00:00.000Z"],
+      ]) {
+        await db
+          .insertInto("automation")
+          .values({
+            id: `${member.owner} ${String(id)}`,
+            org_id: NORTHWIND,
+            owner: member.owner,
+            name: "Client report",
+            flow_level: "project",
+            flow_name: "report",
+            repo_name: "platform",
+            inputs: "{}",
+            cron: "0 8 * * *",
+            enabled: 1,
+            checked_until: AT,
+            created_at: "2026-11-14T08:00:00.000Z",
+            updated_at,
+          })
+          .execute();
+      }
+    }
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db.selectFrom("automation_outbox").selectAll().execute(),
+    ).resolves.toEqual([
+      { org_id: NORTHWIND, automation_id: "marie changed", revision: 1 },
+    ]);
+    await expect(
+      db.selectFrom("automation_outbox_target").selectAll().execute(),
+    ).resolves.toEqual([{ org_id: NORTHWIND }]);
+  });
+
   it("knows which resend each cost exchange was last opened for (ADR-0324)", async () => {
     await new DatabaseMigrator(db, migrationsBefore("0103")).migrateToLatest();
     const resentAt = "2026-11-14T09:00:00.000Z";
