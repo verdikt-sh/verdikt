@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -59,6 +60,12 @@ function put(path: string, text: string): void {
   writeFileSync(path, text, { mode: 0o755 });
 }
 
+function answerFrom(home: string, choice: string): void {
+  const draft = join(home, "answer.draft");
+  put(draft, JSON.stringify({ choice }));
+  renameSync(draft, join(home, "answer.json"));
+}
+
 function receivedIn(home: string): string {
   const path = join(home, "phone.txt");
   return existsSync(path) ? readFileSync(path, "utf8") : "";
@@ -114,7 +121,7 @@ test("the notifications go to a tool of the user, whose answer approves the step
     await expect(page.getByRole("list", { name: "Last sent" })).toContainText(
       "Waiting for your answer",
     );
-    put(join(home, "answer.json"), '{ "choice": "approve" }');
+    answerFrom(home, "approve");
     await expect(page.getByRole("list", { name: "Last sent" })).toContainText(
       "It brought “approve” at",
     );
@@ -131,7 +138,7 @@ test("the notifications go to a tool of the user, whose answer approves the step
       page.getByRole("group", { name: "Approve the step" }),
     ).toBeVisible();
     await expect.poll(() => receivedIn(home)).toContain("approve\n");
-    put(join(home, "answer.json"), '{ "choice": "approve" }');
+    answerFrom(home, "approve");
 
     await expect(
       page.getByRole("group", { name: "Approve the step" }),

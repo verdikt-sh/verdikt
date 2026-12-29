@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { FakeNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/fake-notifier.adapter";
@@ -97,8 +97,11 @@ export async function bootNotifierTools(top: string): Promise<NotifierToolBed> {
       }
       await notifications.addTool({ name, fingerprint: found.fingerprint });
     },
-    brings: (answer) =>
-      writeFile(join(home, "answer.json"), JSON.stringify(answer)),
+    brings: async (answer) => {
+      const draft = join(home, "answer.draft");
+      await writeFile(draft, JSON.stringify(answer));
+      await rename(draft, join(home, "answer.json"));
+    },
     received,
     waitsFor: (count) =>
       vi.waitFor(async () => {
