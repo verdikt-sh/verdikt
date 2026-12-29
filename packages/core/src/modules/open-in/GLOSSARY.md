@@ -37,5 +37,5 @@ The app the operating system names for a file's type, the one that opens the fil
 _Avoid_: associated app, system app
 
 **Program file**:
-A file or a bundle that runs or installs something when the system opens it: an executable, a script a launcher runs, an installer, a disk image, or a shortcut that can lead to one.
-_Avoid_: executable, binary
+A file or a bundle that runs or installs something when the system opens it: an executable, a script a launcher runs, an installer, a disk image, or a shortcut that can lead to one. An ordinary folder never is, whatever its name ends with.
+_Avoid_: binary, runnable file

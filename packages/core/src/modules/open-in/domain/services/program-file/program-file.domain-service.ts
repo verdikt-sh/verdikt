@@ -3,29 +3,45 @@ import { basename, extname } from "node:path";
 import { Injectable } from "@nestjs/common";
 import type { InspectedPath } from "@repo/core/modules/open-in/domain/open-in/open-in.types";
 
-const MACOS_PROGRAMS = [
+const MACOS_BUNDLES = [
   "app",
-  "command",
-  "tool",
-  "terminal",
   "pkg",
   "mpkg",
-  "dmg",
-  "iso",
-  "img",
-  "cdr",
-  "sparseimage",
   "sparsebundle",
+  "backupbundle",
   "workflow",
   "action",
-  "shortcut",
-  "scpt",
+  "caction",
   "scptd",
+  "osax",
   "prefpane",
+  "sysprefex",
   "saver",
   "service",
   "kext",
+];
+
+const MACOS_PROGRAMS = [
+  "command",
+  "tool",
+  "terminal",
+  "dmg",
+  "udif",
+  "dmgpart",
+  "iso",
+  "img",
+  "cdr",
+  "toast",
+  "dvdr",
+  "asif",
+  "sparseimage",
+  "shortcut",
+  "wflow",
+  "scpt",
   "mobileconfig",
+  "configprofile",
+  "provisionprofile",
+  "ipa",
 ];
 
 const WINDOWS_PROGRAMS = [
@@ -77,6 +93,8 @@ const SHORTCUTS = [
   "webloc",
   "inetloc",
   "fileloc",
+  "atloc",
+  "nslloc",
   "ftploc",
   "afploc",
   "vncloc",
@@ -100,9 +118,13 @@ const SCRIPTS_A_LAUNCHER_RUNS = [
   "jar",
   "jnlp",
   "class",
+  "tcl",
 ];
 
+const BUNDLE_EXTENSIONS: ReadonlySet<string> = new Set(MACOS_BUNDLES);
+
 const PROGRAM_EXTENSIONS: ReadonlySet<string> = new Set([
+  ...MACOS_BUNDLES,
   ...MACOS_PROGRAMS,
   ...WINDOWS_PROGRAMS,
   ...LINUX_PROGRAMS,
@@ -125,10 +147,19 @@ const TRAILING_DOTS_AND_SPACES = /[. ]+$/u;
 
 @Injectable()
 export class ProgramFileDomainService {
-  public isProgram({ real, isExecutable, firstBytes }: InspectedPath): boolean {
+  public isProgram({
+    real,
+    kind,
+    isExecutable,
+    firstBytes,
+  }: InspectedPath): boolean {
+    const extension = this.extensionOf(real);
+    if (kind === "directory") {
+      return BUNDLE_EXTENSIONS.has(extension);
+    }
     return (
       isExecutable ||
-      PROGRAM_EXTENSIONS.has(this.extensionOf(real)) ||
+      PROGRAM_EXTENSIONS.has(extension) ||
       PROGRAM_FIRST_BYTES.some((bytes) => firstBytes.startsWith(bytes))
     );
   }

@@ -44,9 +44,37 @@ describe("ProgramFileDomainService", () => {
     expect(programs.isProgram(file(name))).toBe(false);
   });
 
-  it("lets an ordinary folder open", () => {
-    expect(
-      programs.isProgram(file("fix-the-login", { kind: "directory" })),
-    ).toBe(false);
+  it.each([
+    "disk.udif",
+    "disk.toast",
+    "disk.dvdr",
+    "disk.dmgpart",
+    "disk.asif",
+    "team.configprofile",
+    "team.provisionprofile",
+    "docs.atloc",
+    "docs.nslloc",
+    "steps.wflow",
+    "pane.sysprefex",
+    "steps.caction",
+    "words.osax",
+    "phone.ipa",
+    "window.tcl",
+  ])("knows %s by its extension", (name) => {
+    expect(programs.isProgram(file(name))).toBe(true);
   });
+
+  it.each(["fix-the-login", "cal.com", "bun.sh", "x.run", "node.js"])(
+    "lets the folder %s open",
+    (name) => {
+      expect(programs.isProgram(file(name, { kind: "directory" }))).toBe(false);
+    },
+  );
+
+  it.each(["Tool.app", "steps.workflow", "disk.backupbundle", "Tool.APP"])(
+    "knows the bundle %s, a folder the system opens as one thing",
+    (name) => {
+      expect(programs.isProgram(file(name, { kind: "directory" }))).toBe(true);
+    },
+  );
 });

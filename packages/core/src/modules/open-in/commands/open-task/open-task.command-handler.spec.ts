@@ -75,6 +75,15 @@ describe("OpenTaskCommandHandler", () => {
     expect(bed.launcher.plans).toEqual([]);
   });
 
+  it("opens in Finder a repo folder whose name ends like a program", async () => {
+    bed.folders.addFolder("/code/cal.com");
+    bed.folders.addLink(WORKTREE, "/code/cal.com");
+
+    await open("finder");
+
+    expect(bed.launcher.plans[0]?.args).toEqual(["/code/cal.com"]);
+  });
+
   it("runs a custom command in the worktree, and shows it with the path in place", async () => {
     await bed.module
       .get(CommandBus)
