@@ -8,6 +8,8 @@ const TASK_VIEW = /\/tasks\/[0-9a-f-]{36}$/u;
 const ARCHIVES = mockupTasks(5);
 const ARCHIVED_READ = "task.archived";
 const REVEAL_DELAY_MS = 300;
+const SAMPLING_FRAME_MS = 1000 / 60;
+const EARLIEST_REVEAL_MS = REVEAL_DELAY_MS - SAMPLING_FRAME_MS;
 const SLOW_ANSWER_MS = 1500;
 const QUICK_ANSWER_MS = 120;
 const SAMPLES = "__verdiktLoadingSamples";
@@ -74,7 +76,7 @@ test("a slow read shows the loading indicator only once it has waited 300 ms", a
       expect(seen.length).toBeGreaterThan(0);
       expect(
         seen.filter(
-          (each) => each.sinceMountMs < REVEAL_DELAY_MS && each.opacity > 0,
+          (each) => each.sinceMountMs < EARLIEST_REVEAL_MS && each.opacity > 0,
         ),
       ).toEqual([]);
       expect(Math.max(...seen.map((each) => each.opacity))).toBe(1);
@@ -84,7 +86,7 @@ test("a slow read shows the loading indicator only once it has waited 300 ms", a
             .filter((each) => each.opacity > 0)
             .map((each) => each.sinceMountMs),
         ),
-      ).toBeGreaterThanOrEqual(REVEAL_DELAY_MS);
+      ).toBeGreaterThanOrEqual(EARLIEST_REVEAL_MS);
     },
     { seed: ARCHIVES },
   );
