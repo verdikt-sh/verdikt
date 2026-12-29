@@ -6,7 +6,10 @@ import {
   mergeOf,
   takenEntries,
 } from "@repo/core/modules/git/adapters/git/git-commit.mapper";
-import type { GitInternalOptions } from "@repo/core/modules/git/adapters/git/git-executable.client";
+import type {
+  GitInternalOptions,
+  GitSnapshotStep,
+} from "@repo/core/modules/git/adapters/git/git-executable.client";
 import {
   GitIndexClient,
   nulList,
@@ -41,7 +44,6 @@ import type {
   GitSnapshotInput,
   GitTakePathsInput,
 } from "@repo/core/modules/git/adapters/git/git.port";
-import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type { RunOutput } from "@repo/core/modules/process/process.service";
 
 export interface GitCommitRuns {
@@ -50,7 +52,7 @@ export interface GitCommitRuns {
     options: GitInternalOptions,
   ): Promise<RunOutput>;
   filters(invocation: GitReadInvocation): Promise<string[]>;
-  logger: Pick<LoggerPort, "warn">;
+  isDone(repo: { root: string }, step: GitSnapshotStep): boolean;
 }
 
 const SNAPSHOT_AUTHOR = {
@@ -125,6 +127,7 @@ export class GitCommitClient {
           : await this.committed(input, {
               tree,
               parents: [input.parent, ...staged, ...lost],
+              isSnapshot: true,
             });
       return commit === null ? null : { commit, tree };
     });
@@ -136,7 +139,10 @@ export class GitCommitClient {
     message,
     ...repo
   }: GitCommitTreeInput): Promise<string | null> {
-    return this.committed({ ...repo, message }, { tree, parents: [parent] });
+    return this.committed(
+      { ...repo, message },
+      { tree, parents: [parent], isSnapshot: false },
+    );
   }
 
   public async setRef({
@@ -355,7 +361,7 @@ export class GitCommitClient {
       args: ["read-tree", ...(known ? ["--reset"] : []), input.parent],
       env,
     });
-    if (!this.isDone("read-tree", read)) {
+    if (!this.runs.isDone(input, { command: "read-tree", ran: read })) {
       return null;
     }
     const added = await this.filtered(input, { args: ["add", "-A"], env });
@@ -363,20 +369,9 @@ export class GitCommitClient {
       return null;
     }
     const tree = await this.write(input, { args: ["write-tree"], env });
-    return this.isDone("write-tree", tree) ? text(tree.output) : null;
-  }
-
-  private isDone(command: string, ran: RunOutput): boolean {
-    const isDone = succeeded(ran);
-    if (!isDone) {
-      this.runs.logger.warn("git could not snapshot a worktree", {
-        command,
-        code: ran.exit.code,
-        timedOut: ran.timedOut,
-        stderr: text(ran.stderr),
-      });
-    }
-    return isDone;
+    return this.runs.isDone(input, { command: "write-tree", ran: tree })
+      ? text(tree.output)
+      : null;
   }
 
   private async addedToo(
@@ -411,7 +406,7 @@ export class GitCommitClient {
     });
     const files = pathsIn(listed).filter((path) => !path.endsWith("/"));
     return (
-      succeeded(listed) &&
+      this.runs.isDone(repo, { command: "ls-files", ran: listed }) &&
       (files.length === 0 ||
         this.filtered(repo, {
           args: ["update-index", "--add", "-z", "--stdin"],
@@ -422,18 +417,16 @@ export class GitCommitClient {
   }
 
   private async filtered(
-    { git, root }: GitRepositoryInput,
+    repo: GitRepositoryInput,
     { args, ...options }: WriteCall,
   ): Promise<boolean> {
-    const invocation = { git, args, cwd: root };
-    return this.isDone(
-      args[0] ?? "git",
-      await this.runs.run(invocation, {
-        timeoutMs: WRITE_TIMEOUT_MS,
-        overrides: await this.runs.filters(invocation),
-        ...options,
-      }),
-    );
+    const invocation = { git: repo.git, args, cwd: repo.root };
+    const ran = await this.runs.run(invocation, {
+      timeoutMs: WRITE_TIMEOUT_MS,
+      overrides: await this.runs.filters(invocation),
+      ...options,
+    });
+    return this.runs.isDone(repo, { command: args[0] ?? "git", ran });
   }
 
   private async stagedCommit(
@@ -443,29 +436,35 @@ export class GitCommitClient {
     const written = await this.write(repo, { args: ["write-tree"], env });
     const start = await this.write(repo, ["rev-parse", `${parent}^{tree}`]);
     const tree = text(written.output);
-    if (!succeeded(written) || tree === text(start.output)) {
+    if (
+      !this.runs.isDone(repo, { command: "write-tree", ran: written }) ||
+      tree === text(start.output)
+    ) {
       return [];
     }
     const commit = await this.committed(
       { ...repo, message: `${message}: index` },
-      { tree, parents: [parent] },
+      { tree, parents: [parent], isSnapshot: true },
     );
     return commit === null ? [] : [commit];
   }
 
   private async committed(
     { message, ...repo }: GitRepositoryInput & { message: string },
-    { tree, parents }: { tree: string; parents: readonly string[] },
+    commit: { tree: string; parents: readonly string[]; isSnapshot: boolean },
   ): Promise<string | null> {
     const ran = await this.write(repo, [
       "commit-tree",
       "--no-gpg-sign",
-      tree,
-      ...parents.flatMap((parent) => ["-p", parent]),
+      commit.tree,
+      ...commit.parents.flatMap((parent) => ["-p", parent]),
       "-m",
       message,
     ]);
-    return succeeded(ran) ? text(ran.output) : null;
+    const isDone = commit.isSnapshot
+      ? this.runs.isDone(repo, { command: "commit-tree", ran })
+      : succeeded(ran);
+    return isDone ? text(ran.output) : null;
   }
 
   private async pruned(root: string, folder: string): Promise<void> {

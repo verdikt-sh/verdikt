@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -143,11 +143,17 @@ describe("CliGitAdapter's snapshot", () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await bed.close();
     await rm(top, { recursive: true, force: true });
   });
 
-  it("says in the log which path git could not add", async () => {
+  async function repository(): Promise<{
+    adapter: CliGitAdapter;
+    logger: FakeLoggerAdapter;
+    input: { git: string; root: string; parent: string; message: string };
+    git: (...args: string[]) => string;
+  }> {
     const logger = new FakeLoggerAdapter();
     const env = { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: top };
     const adapter = new CliGitAdapter({
@@ -159,10 +165,6 @@ describe("CliGitAdapter's snapshot", () => {
       logger,
       needsDeveloperTools: false,
     });
-    const repo = {
-      git: (await adapter.locate(env.PATH)) ?? "git",
-      root: top,
-    };
     const git = (...args: string[]): string =>
       String(spawnSync("git", args, { cwd: top, env }).stdout).trim();
     git("init", "--quiet");
@@ -173,26 +175,110 @@ describe("CliGitAdapter's snapshot", () => {
       "user.email=test@example.invalid",
     ];
     git(...who, "commit", "--quiet", "--allow-empty", "-m", "first");
-    const parent = git("rev-parse", "HEAD");
+    return {
+      adapter,
+      logger,
+      input: {
+        git: (await adapter.locate(env.PATH)) ?? "git",
+        root: top,
+        parent: git("rev-parse", "HEAD"),
+        message: "snapshot",
+      },
+      git,
+    };
+  }
+
+  function failed(command: string, stderr: string): unknown {
+    return expect.objectContaining({
+      level: "warn",
+      message: "git could not snapshot a worktree",
+      fields: expect.objectContaining({
+        root: top,
+        command,
+        code: 128,
+        timedOut: false,
+        stderr: expect.stringContaining(stderr),
+      }),
+    });
+  }
+
+  it("says in the log which path git could not add, once until another one is at fault", async () => {
+    const { adapter, logger, input, git } = await repository();
     mkdirSync(join(top, "scaffold"));
     git("init", "--quiet", "scaffold");
+    const scaffold = failed("add", "'scaffold/' does not have a commit");
 
-    await expect(
-      adapter.snapshot({ ...repo, parent, message: "snapshot" }),
-    ).resolves.toBeNull();
+    await expect(adapter.snapshot(input)).resolves.toBeNull();
+    await expect(adapter.snapshot(input)).resolves.toBeNull();
+
+    expect(logger.entries).toEqual([scaffold]);
+
+    mkdirSync(join(top, "another"));
+    git("init", "--quiet", "another");
+    await expect(adapter.snapshot(input)).resolves.toBeNull();
 
     expect(logger.entries).toEqual([
-      expect.objectContaining({
-        level: "warn",
-        message: "git could not snapshot a worktree",
-        fields: expect.objectContaining({
-          command: "add",
-          code: 128,
-          timedOut: false,
-          stderr: expect.stringContaining("'scaffold/' does not have a commit"),
-        }),
-      }),
+      scaffold,
+      failed("add", "'another/' does not have a commit"),
     ]);
+  });
+
+  it("says in the log why git could not write the commit", async () => {
+    const { adapter, logger, input } = await repository();
+    const run = bed.service.run.bind(bed.service);
+    vi.spyOn(bed.service, "run").mockImplementation((asked) =>
+      asked.args.includes("commit-tree")
+        ? Promise.resolve(output(128))
+        : run(asked),
+    );
+
+    await expect(adapter.snapshot(input)).resolves.toBeNull();
+
+    expect(logger.entries).toEqual([failed("commit-tree", "fatal: no")]);
+  });
+
+  it("says in the log that what was staged could not be kept", async () => {
+    const { adapter, logger, input, git } = await repository();
+    await writeFile(join(top, "staged.ts"), "staged\n");
+    git("add", "staged.ts");
+    const run = bed.service.run.bind(bed.service);
+    vi.spyOn(bed.service, "run").mockImplementation((asked) =>
+      asked.args.includes("snapshot: index")
+        ? Promise.resolve(output(128))
+        : run(asked),
+    );
+
+    await expect(
+      adapter.snapshot({ ...input, fromIndex: true, staged: true }),
+    ).resolves.not.toBeNull();
+
+    expect(logger.entries).toEqual([failed("commit-tree", "fatal: no")]);
+  });
+
+  it("says in the log that the files of a folder could not be listed", async () => {
+    const { adapter, logger, input } = await repository();
+    const run = bed.service.run.bind(bed.service);
+    vi.spyOn(bed.service, "run").mockImplementation((asked) =>
+      asked.args.includes("ls-files")
+        ? Promise.resolve(output(128))
+        : run(asked),
+    );
+
+    await expect(
+      adapter.snapshot({ ...input, folders: ["docs"] }),
+    ).resolves.toBeNull();
+
+    expect(logger.entries).toEqual([failed("ls-files", "fatal: no")]);
+  });
+
+  it("does not take a merge that could not be committed for a snapshot", async () => {
+    const { adapter, logger, input } = await repository();
+
+    await expect(
+      adapter.commitTree({ ...input, tree: "0".repeat(40) }),
+    ).resolves.toBeNull();
+
+    expect(logger.entries).toEqual([]);
   });
 });
 

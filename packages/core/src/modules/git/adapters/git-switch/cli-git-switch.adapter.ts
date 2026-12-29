@@ -85,7 +85,9 @@ export class CliGitSwitchAdapter implements GitSwitchPort {
         this.executable.internal(...call),
       filters: (...call: Parameters<GitExecutableClient["filterOverrides"]>) =>
         this.executable.filterOverrides(...call),
-      logger: options.logger,
+      isDone: (
+        ...call: Parameters<GitExecutableClient["isSnapshotStepDone"]>
+      ) => this.executable.isSnapshotStepDone(...call),
     };
     this.commits = new GitCommitClient(runs);
     this.bases = new GitBaseClient({ read: runs.run });

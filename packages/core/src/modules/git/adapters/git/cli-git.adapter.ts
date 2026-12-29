@@ -164,7 +164,7 @@ export class CliGitAdapter implements GitPort {
     this.commits = new GitCommitClient({
       run: (invocation, run) => this.executable.internal(invocation, run),
       filters: (invocation) => this.executable.filterOverrides(invocation),
-      logger: options.logger,
+      isDone: (repo, step) => this.executable.isSnapshotStepDone(repo, step),
     });
   }
 
