@@ -3,17 +3,16 @@ import {
   SYNC_REFUSAL_CODES,
   type SyncRefusalCode,
 } from "@repo/server-contract/errors";
-import {
-  SYNC_MUTATION_NAMES,
-  type SyncedTableName,
-} from "@repo/server-contract/sync.contract";
-import type { Expression, ExpressionBuilder, SqlBool } from "kysely";
+import { SYNC_MUTATION_NAMES } from "@repo/server-contract/sync.contract";
 
 import { notifyReached, takeSequence } from "~/libs/postgres/sync-sequence";
-import { taskLabelsOf } from "~/sync/database/label-write.repository";
+import {
+  changedRows,
+  changesIn,
+  withinBytes,
+} from "~/sync/database/pull-page.repository";
 import {
   SyncRowMapper,
-  type SyncedRow,
   type SyncedWrite,
   writtenRow,
 } from "~/sync/database/sync-row.mapper";
@@ -29,7 +28,6 @@ import type {
 import {
   SYNC_DB,
   type SyncDb,
-  type SyncTables,
   type SyncTransaction,
 } from "~/sync/database/sync.tables";
 import { writeSynced } from "~/sync/database/synced-write.repository";
@@ -39,32 +37,6 @@ import {
 } from "~/sync/domain/sync.exceptions";
 
 type Counted = Pick<ChangePage, "reached" | "directory" | "storage">;
-
-type Bounded = ChangeWindow & { reached: number };
-
-function changedIn(
-  eb: ExpressionBuilder<SyncTables, SyncedTableName>,
-  window: Bounded,
-): Expression<SqlBool> {
-  return eb.and([
-    eb("org_id", "=", window.organizationId),
-    eb("sync_seq", ">", String(window.after)),
-    eb("sync_seq", "<=", String(window.reached)),
-  ]);
-}
-
-function visibleIn(
-  eb: ExpressionBuilder<SyncTables, SyncedTableName>,
-  window: Bounded,
-): Expression<SqlBool> {
-  return eb.and([
-    changedIn(eb, window),
-    eb.or([
-      eb("owner", "=", window.memberId),
-      eb("visibility", "=", "organization"),
-    ]),
-  ]);
-}
 
 const NEW_CLIENT_LAST_MUTATION = "0";
 
@@ -126,14 +98,17 @@ export class SyncRepository implements SyncRepositoryPort {
           trx,
           window.organizationId,
         );
-        const rows = await this.visibleAfter(trx, { ...window, reached });
+        const found = await changesIn(trx, { ...window, reached });
+        const page = withinBytes(found, window.largestBytes);
+        const rows = await changedRows(trx, page);
         const changes = rows
           .map((row) => this.#rows.toChange(row))
-          .toSorted((a, b) => a.seq - b.seq)
-          .slice(0, window.limit);
+          .toSorted((a, b) => a.seq - b.seq);
         const last = changes.at(-1);
-        return changes.length === window.limit && last !== undefined
-          ? { changes, cursor: last.seq, reached, more: true, ...numbers }
+        const more =
+          page.length < found.length || found.length === window.limit;
+        return more && last !== undefined
+          ? { changes, cursor: last.seq, reached, more, ...numbers }
           : { changes, cursor: reached, reached, more: false, ...numbers };
       });
   }
@@ -190,79 +165,6 @@ export class SyncRepository implements SyncRepositoryPort {
       directory: Number(counter?.directory_seq ?? 0),
       storage: storage === null ? null : Number(storage),
     };
-  }
-
-  private async visibleAfter(
-    trx: SyncTransaction,
-    window: Bounded,
-  ): Promise<SyncedRow[]> {
-    const tasks = await trx
-      .selectFrom("task")
-      .selectAll()
-      .where((eb) => visibleIn(eb, window))
-      .orderBy("sync_seq")
-      .limit(window.limit)
-      .execute();
-    const threads = await trx
-      .selectFrom("comment_thread")
-      .selectAll()
-      .where((eb) => visibleIn(eb, window))
-      .orderBy("sync_seq")
-      .limit(window.limit)
-      .execute();
-    const comments = await trx
-      .selectFrom("comment")
-      .selectAll()
-      .where((eb) => visibleIn(eb, window))
-      .orderBy("sync_seq")
-      .limit(window.limit)
-      .execute();
-    const documents = await trx
-      .selectFrom("document")
-      .selectAll()
-      .where((eb) => visibleIn(eb, window))
-      .orderBy("sync_seq")
-      .limit(window.limit)
-      .execute();
-    const activities = await trx
-      .selectFrom("task_activity")
-      .selectAll()
-      .where((eb) => visibleIn(eb, window))
-      .orderBy("sync_seq")
-      .limit(window.limit)
-      .execute();
-    const automations = await trx
-      .selectFrom("automation_copy")
-      .selectAll()
-      .where((eb) => changedIn(eb, window))
-      .where("owner", "=", window.memberId)
-      .orderBy("sync_seq")
-      .limit(window.limit)
-      .execute();
-    const names = await trx
-      .selectFrom("label_name")
-      .selectAll()
-      .where((eb) => visibleIn(eb, window))
-      .orderBy("sync_seq")
-      .limit(window.limit)
-      .execute();
-    const labels = await taskLabelsOf(
-      trx,
-      tasks.map(({ id }) => id),
-    );
-    return [
-      ...tasks.map((row) => ({
-        table: "task" as const,
-        row,
-        labels: labels.get(row.id) ?? [],
-      })),
-      ...names.map((row) => ({ table: "label_name" as const, row })),
-      ...activities.map((row) => ({ table: "task_activity" as const, row })),
-      ...threads.map((row) => ({ table: "comment_thread" as const, row })),
-      ...comments.map((row) => ({ table: "comment" as const, row })),
-      ...documents.map((row) => ({ table: "document" as const, row })),
-      ...automations.map((row) => ({ table: "automation_copy" as const, row })),
-    ];
   }
 
   private async claim(

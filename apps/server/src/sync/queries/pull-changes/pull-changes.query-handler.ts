@@ -15,6 +15,8 @@ import {
 import { PullChangesQuery } from "~/sync/queries/pull-changes/pull-changes.query";
 import type { PullChangesResponseDto } from "~/sync/queries/pull-changes/pull-changes.response.dto";
 
+const PULL_LARGEST_BYTES = 4 * 1024 * 1024;
+
 @QueryHandler(PullChangesQuery)
 @Injectable()
 export class PullChangesQueryHandler implements IQueryHandler<PullChangesQuery> {
@@ -30,7 +32,11 @@ export class PullChangesQueryHandler implements IQueryHandler<PullChangesQuery> 
     props: { kinds, seen, ...window },
   }: PullChangesQuery): Promise<PullChangesResponseDto> {
     const organizationId = this.accounts.organizationId();
-    const page = await this.sync.changesAfter({ ...window, organizationId });
+    const page = await this.sync.changesAfter({
+      ...window,
+      organizationId,
+      largestBytes: PULL_LARGEST_BYTES,
+    });
     const history =
       seen === null
         ? null
