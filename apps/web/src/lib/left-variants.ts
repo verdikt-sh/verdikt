@@ -60,6 +60,22 @@ export function leftVariantAt(
   return null;
 }
 
+export function variantSessionsOf(
+  runs: readonly TaskRun[],
+  runId: string,
+): readonly string[] | null {
+  const played = playedRunsOf(runs).filter((run) => run.runId === runId);
+  return played.length === 0
+    ? null
+    : played.flatMap(({ steps }) =>
+        steps.flatMap(({ variants, target }) =>
+          variants !== null && target.kind === "session"
+            ? [target.sessionId]
+            : [],
+        ),
+      );
+}
+
 export function variantTargetOf(
   { runId, steps }: { runId: string; steps: readonly SubStep[] },
   {
