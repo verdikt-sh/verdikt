@@ -1688,6 +1688,34 @@ it("lists the phases of a running workflow step under its session, and opens a p
   });
 });
 
+it("keeps the run of a task on screen while the tasks change order, without reading the runs again", async () => {
+  host.list.mockResolvedValue({
+    tasks: [firstTaskWith(session(SESSION)), task(SECOND, "Second")],
+    flowConversations: [],
+    toolConversations: [],
+  });
+  host.taskRuns.mockResolvedValueOnce({ runs: [runAtItsWorkflow()] });
+  host.taskRuns.mockReturnValue(new Promise(() => undefined));
+  host.move.mockReturnValue(new Promise(() => undefined));
+  renderSidebar(undefined, `/tasks/${FIRST}/work`);
+  const rows = screen.getByRole.bind(screen, "status", { name: "Rows" });
+  await vi.waitFor(() => {
+    expect(rows()).toHaveTextContent(`run:${FIRST}/${RUN}`);
+  });
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Move the second task first" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(rows()).toHaveTextContent(
+      new RegExp(`task:${SECOND}.*task:${FIRST}`, "u"),
+    );
+  });
+  expect(rows()).toHaveTextContent(`run:${FIRST}/${RUN}`);
+  expect(host.taskRuns).toHaveBeenCalledOnce();
+});
+
 function FoldTheWorkflowSession() {
   const actions = useSidebarActions();
   return (

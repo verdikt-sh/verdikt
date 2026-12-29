@@ -6,6 +6,8 @@ import type {
   FlowRunStepRead,
   FlowSummary,
   TaskList,
+  TaskRun,
+  TaskRuns,
   WorkflowPhase,
   WorkflowPhases,
 } from "@repo/sdk";
@@ -23,6 +25,7 @@ import {
   useFlowRunFeed,
   useFlows,
   useLaunchScript,
+  useListedTaskRuns,
   usePreloadedFlows,
   useWorkflowPhases,
   useWorkflowPhasesOf,
@@ -55,6 +58,7 @@ const host = vi.hoisted(() => ({
   watchCatalog: vi.fn<() => Promise<AsyncGenerator<Record<string, never>>>>(),
   run: vi.fn<(input: { sessionId: string }) => Promise<FlowRun | null>>(),
   list: vi.fn<(input: { repoId: string }) => Promise<FlowList>>(),
+  taskRuns: vi.fn<(input: { taskIds: string[] }) => Promise<TaskRuns>>(),
   runStep:
     vi.fn<
       (input: { runId: string; seq: number }) => Promise<FlowRunStepRead>
@@ -76,6 +80,7 @@ vi.mock("~/lib/host", async () => {
       run: host.run,
       list: host.list,
       runStep: host.runStep,
+      taskRuns: host.taskRuns,
       workflowPhases: host.workflowPhases,
     },
   });
@@ -116,6 +121,25 @@ const RUN: FlowRun = {
   next: null,
   parent: null,
 };
+
+function runOfTask(taskId: string): TaskRun {
+  return {
+    agent: "claude",
+    taskId,
+    runId: `run-of-${taskId}`,
+    flowName: "ship",
+    number: 1,
+    keptFrom: null,
+    numbered: false,
+    status: "running",
+    stop: null,
+    paused: false,
+    stepIndex: 0,
+    stepCount: 1,
+    outputs: [],
+    steps: [],
+  };
+}
 
 beforeEach(() => {
   host.taskList.mockReset();
@@ -378,6 +402,65 @@ describe("useFlowRunFeed", () => {
     });
     expect(host.taskList).toHaveBeenCalledTimes(2);
     unmount();
+  });
+});
+
+function listedRuns(...taskIds: string[]) {
+  return renderHook(
+    ({ ids }) => useListedTaskRuns(ids).map(({ taskId }) => taskId),
+    {
+      wrapper: wrapperOf(newClient()),
+      initialProps: { ids: taskIds },
+    },
+  );
+}
+
+describe("useListedTaskRuns", () => {
+  beforeEach(() => {
+    host.taskRuns.mockReset();
+    host.taskRuns.mockImplementation(({ taskIds }) =>
+      Promise.resolve({ runs: taskIds.map(runOfTask) }),
+    );
+  });
+
+  it("asks nothing again when the same tasks come in another order", async () => {
+    const { result, rerender } = listedRuns("a", "b");
+    await waitFor(() => {
+      expect(result.current).toEqual(["a", "b"]);
+    });
+
+    rerender({ ids: ["b", "a"] });
+
+    expect(result.current).toEqual(["a", "b"]);
+    expect(host.taskRuns).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the runs of the tasks still listed until those of a new one are in, and drops those of a task that left", async () => {
+    const { result, rerender } = listedRuns("a", "b");
+    await waitFor(() => {
+      expect(result.current).toEqual(["a", "b"]);
+    });
+    const answer = Promise.withResolvers<TaskRuns>();
+    host.taskRuns.mockReturnValue(answer.promise);
+
+    rerender({ ids: ["new", "b"] });
+    expect(result.current).toEqual(["b"]);
+
+    answer.resolve({ runs: ["b", "new"].map(runOfTask) });
+    await waitFor(() => {
+      expect(result.current).toEqual(["b", "new"]);
+    });
+  });
+
+  it("shows no run once no task is listed", async () => {
+    const { result, rerender } = listedRuns("a");
+    await waitFor(() => {
+      expect(result.current).toEqual(["a"]);
+    });
+
+    rerender({ ids: [] });
+
+    expect(result.current).toEqual([]);
   });
 });
 

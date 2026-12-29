@@ -284,6 +284,20 @@ export function useTaskRuns(taskIds: readonly string[]): readonly TaskRun[] {
   return useTaskRunsRead(taskIds) ?? NO_RUNS;
 }
 
+export function useListedTaskRuns(
+  taskIds: readonly string[],
+): readonly TaskRun[] {
+  const { data, isPlaceholderData } = useQuery({
+    ...taskRunsQuery(taskIds.toSorted()),
+    enabled: taskIds.length > 0,
+    placeholderData: keepPreviousData,
+  });
+  const runs = data?.runs ?? NO_RUNS;
+  return isPlaceholderData
+    ? runs.filter(({ taskId }) => taskIds.includes(taskId))
+    : runs;
+}
+
 export function useSubFlowOf({
   taskId,
   runId,
