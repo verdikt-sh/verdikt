@@ -2,6 +2,9 @@ import type { RemovalFacts } from "@repo/core/modules/worktree/domain/worktree/w
 
 export const WORKTREE_DISK_PORT = Symbol("WORKTREE_DISK_PORT");
 
+export const TASK_FOLDER_LINKED =
+  "the task folder goes through a symbolic link";
+
 export interface TaskFileInput {
   worktree: string;
   slug: string;

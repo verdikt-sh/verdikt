@@ -1,6 +1,7 @@
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 
+import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { InMemoryKeptDocumentsClient } from "@repo/core/modules/worktree/adapters/worktree-disk/in-memory-kept-documents.client";
 import { IGNORE_EVERYTHING } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.schema";
 import {
@@ -17,6 +18,7 @@ import {
   type LaneFolderInput,
   type LaneFolderRemoval,
   type RemovalFactsInput,
+  TASK_FOLDER_LINKED,
   type TaskFileInput,
   type TaskFileDeletion,
   type TaskFolderHead,
@@ -165,14 +167,19 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
       return Promise.reject(new Error("the fake disk refuses to write"));
     }
     const tasks = join(worktree, TASKS_FOLDER);
+    const file = join(tasks, slug, INITIAL_PROMPT_FILE);
+    if (
+      [file, join(tasks, slug), tasks, dirname(tasks)].some((path) =>
+        this.links.has(path),
+      )
+    ) {
+      return Promise.reject(new ArgumentInvalidException(TASK_FOLDER_LINKED));
+    }
     const ignore = join(tasks, ".gitignore");
     if (!this.files.has(ignore)) {
       this.writeFile({ path: ignore, content: IGNORE_EVERYTHING });
     }
-    this.writeFile({
-      path: join(tasks, slug, INITIAL_PROMPT_FILE),
-      content: prompt,
-    });
+    this.writeFile({ path: file, content: prompt });
     return Promise.resolve();
   }
 
@@ -189,8 +196,9 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
   }
 
   public async restoreTaskFile(input: TaskFileInput): Promise<boolean> {
-    const path = join(input.worktree, TASKS_FOLDER, input.slug);
-    if (this.files.has(join(path, INITIAL_PROMPT_FILE))) {
+    const folder = join(input.worktree, TASKS_FOLDER, input.slug);
+    const file = join(folder, INITIAL_PROMPT_FILE);
+    if (this.files.has(file) || this.links.has(file)) {
       return false;
     }
     await this.writeTaskFile(input);

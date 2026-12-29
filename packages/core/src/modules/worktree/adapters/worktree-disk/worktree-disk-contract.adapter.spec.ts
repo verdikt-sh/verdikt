@@ -19,7 +19,10 @@ import {
   InMemoryWorktreeDiskAdapter,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/in-memory-worktree-disk.adapter";
 import { NodeWorktreeDiskAdapter } from "@repo/core/modules/worktree/adapters/worktree-disk/node-worktree-disk.adapter";
-import type { WorktreeDiskPort } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
+import {
+  TASK_FOLDER_LINKED,
+  type WorktreeDiskPort,
+} from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 interface Disk {
@@ -303,6 +306,89 @@ describe.each([
     await expect(
       disk.read(join(worktree, ".verdikt", "tasks", "fix", "task.md")),
     ).resolves.toBe("Edited");
+  });
+
+  describe("a task folder that a symbolic link takes out of the worktree", () => {
+    const AT = new Date("2026-11-10T08:00:00.000Z");
+
+    let worktree: string;
+    let outside: string;
+
+    beforeEach(async () => {
+      worktree = join(disk.root, "fix");
+      outside = join(disk.root, "outside");
+      await disk.makeFolder(worktree);
+      await disk.makeFolder(outside);
+    });
+
+    it.each([".verdikt", ".verdikt/tasks", ".verdikt/tasks/fix"])(
+      "gets no task file through a link at %s",
+      async (link) => {
+        await disk.link(join(worktree, link), outside);
+        const file = { worktree, slug: "fix", prompt: "Fix it" };
+
+        await expect(disk.port.writeTaskFile(file)).rejects.toThrow(
+          TASK_FOLDER_LINKED,
+        );
+        await expect(disk.port.restoreTaskFile(file)).rejects.toThrow(
+          TASK_FOLDER_LINKED,
+        );
+
+        for (const path of [
+          "task.md",
+          "fix/task.md",
+          "tasks/fix/task.md",
+          ".gitignore",
+          "tasks/.gitignore",
+        ]) {
+          await expect(disk.read(join(outside, path))).resolves.toBeNull();
+        }
+      },
+    );
+
+    it("never writes over the file a linked task.md leads to", async () => {
+      const mine = join(outside, "mine.md");
+      await disk.write({ path: mine, content: "mine", at: AT });
+      await disk.link(join(folderOf(worktree), "task.md"), mine);
+      const file = { worktree, slug: "fix", prompt: "Fix it" };
+
+      await expect(disk.port.writeTaskFile(file)).rejects.toThrow(
+        TASK_FOLDER_LINKED,
+      );
+      await expect(disk.port.restoreTaskFile(file)).resolves.toBe(false);
+
+      await expect(disk.read(mine)).resolves.toBe("mine");
+    });
+
+    it("lists no file and deletes none", async () => {
+      const draft = join(outside, "fix", "draft.md");
+      await disk.write({ path: draft, content: "mine", at: AT });
+      await disk.link(join(worktree, ".verdikt", "tasks"), outside);
+
+      await expect(filesOf(worktree)).resolves.toEqual([]);
+      await expect(
+        disk.port.deleteTaskFile({ worktree, slug: "fix", name: "draft.md" }),
+      ).resolves.toBe("missing");
+
+      await expect(disk.read(draft)).resolves.toBe("mine");
+    });
+  });
+
+  it("writes, lists and deletes in a worktree whose own path goes through a symbolic link", async () => {
+    await disk.makeFolder(join(disk.root, "real", "fix"));
+    await disk.link(join(disk.root, "home"), join(disk.root, "real"));
+    const worktree = join(disk.root, "home", "fix");
+    const file = { worktree, slug: "fix", prompt: "Fix it" };
+
+    await disk.port.writeTaskFile(file);
+
+    await expect(disk.port.restoreTaskFile(file)).resolves.toBe(false);
+    await expect(filesOf(worktree)).resolves.toMatchObject([
+      { name: "task.md", head: "Fix it" },
+    ]);
+    await expect(
+      disk.port.deleteTaskFile({ worktree, slug: "fix", name: "task.md" }),
+    ).resolves.toBe("deleted");
   });
 
   function filesOf(worktree: string, headBytes = 4096) {
