@@ -93,7 +93,7 @@ for (const [name, command] of [
   });
 }
 
-test("the specs of Linux's own code paths run in one part of the end-to-end core", () => {
+test("the specs of Linux's own code paths run in the last part of the end-to-end core", () => {
   const { strategy, steps = [] } = job("e2e");
   const [linux, ...others] = steps.filter((step) =>
     step.run?.includes("--grep @linux"),
@@ -101,7 +101,7 @@ test("the specs of Linux's own code paths run in one part of the end-to-end core
   const part = /matrix\.part == (\d+)/u.exec(linux?.if ?? "")?.[1];
 
   assert.deepEqual(others, []);
-  assert.ok(strategy?.matrix?.part?.includes(Number(part)));
+  assert.equal(Number(part), strategy?.matrix?.part?.at(-1));
 });
 
 test("one job per platform saves the pnpm store", () => {
