@@ -8,7 +8,7 @@ status: accepted
 
 **Whatever `PtyService` starts is hung up first, whoever owns it.** The process keeps on its record that it runs in a PTY, and `ProcessService` picks the steps of ADR-0051 for it: SIGHUP, up to 1,500 ms, SIGTERM, the grace period, SIGKILL. The same reaper finds and signals the tree. This replaces the sentences "Only a process owned by a `session` gets the hang-up" and "Every other owner keeps the steps it had" of ADR-0051 for what runs in a PTY. Scripts, git commands and every other process outside a PTY keep SIGTERM first.
 
-**When the app stops, a PTY that is not a session's gets SIGHUP and SIGTERM together.** The hang-up has no wait of its own, so the shutdown budget does not grow. A session, the start-up cleanup and the watchdog keep the steps ADR-0051 left them.
+**When the app stops, a PTY that is not a session's gets SIGHUP and SIGTERM together.** The hang-up has no wait of its own, so the shutdown budget does not grow. A PTY already closing by then, as when closing the window is what quits, keeps the steps it started with: it may get SIGTERM only 1,500 ms after SIGHUP, within the same budget, and the watchdog takes what is left. A session, the start-up cleanup and the watchdog keep the steps ADR-0051 left them.
 
 **A shell Verdikt stopped is told to the page as ended by a signal.** Hung up, a shell exits by itself with a code, as when the user leaves it with `exit`, and the page opens a new shell on the next visit only when the last one was not left by the user. So the PTY process, told of the stop before any signal, puts the hang-up in the exit frame. The exit the host reads stays the real one, and a session keeps its own.
 
