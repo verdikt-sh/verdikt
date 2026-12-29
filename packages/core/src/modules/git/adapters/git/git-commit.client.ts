@@ -11,7 +11,6 @@ import type {
   GitSnapshotStep,
 } from "@repo/core/modules/git/adapters/git/git-executable.client";
 import {
-  CHANGE_DATE_TRUSTED,
   GitIndexClient,
   nulList,
 } from "@repo/core/modules/git/adapters/git/git-index.client";
@@ -28,6 +27,7 @@ import {
   succeeded,
   text,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
+import { GitSnapshotTreeClient } from "@repo/core/modules/git/adapters/git/git-snapshot-tree.client";
 import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
 import type {
   GitBetweenInput,
@@ -83,9 +83,14 @@ export class GitCommitClient {
     this.write(repo, call),
   );
 
+  private readonly trees: GitSnapshotTreeClient;
+
   private readonly nested: GitNestedClient;
 
   public constructor(private readonly runs: GitCommitRuns) {
+    this.trees = new GitSnapshotTreeClient(runs, (repo, call) =>
+      this.write(repo, call),
+    );
     this.nested = new GitNestedClient({
       write: (repo, args) => this.write(repo, args),
       run: runs,
@@ -115,7 +120,7 @@ export class GitCommitClient {
         known && input.staged === true
           ? await this.stagedCommit(input, env)
           : [];
-      const tree = await this.treeOf(input, {
+      const tree = await this.trees.treeOf(input, {
         env,
         known,
         looksEverywhere,
@@ -361,94 +366,6 @@ export class GitCommitClient {
       `${revision}^{commit}`,
     ]);
     return succeeded(ran) ? text(ran.output) : null;
-  }
-
-  private async treeOf(
-    input: GitSnapshotInput,
-    {
-      env,
-      known,
-      looksEverywhere,
-    }: {
-      env: Record<string, string>;
-      known: boolean;
-      looksEverywhere: boolean;
-    },
-  ): Promise<string | null> {
-    const read = await this.write(input, {
-      args: ["read-tree", ...(known ? ["--reset"] : []), input.parent],
-      env,
-    });
-    if (!this.runs.isDone(input, { command: "read-tree", ran: read })) {
-      return null;
-    }
-    const added = await this.filtered(input, {
-      args: ["add", "-A", ...(looksEverywhere ? ["--sparse"] : [])],
-      overrides: looksEverywhere ? CHANGE_DATE_TRUSTED : [],
-      env,
-    });
-    if (!added || !(await this.addedToo(input, env))) {
-      return null;
-    }
-    const tree = await this.write(input, { args: ["write-tree"], env });
-    return this.runs.isDone(input, { command: "write-tree", ran: tree })
-      ? text(tree.output)
-      : null;
-  }
-
-  private async addedToo(
-    { whole, folders, ...input }: GitSnapshotInput,
-    env: Record<string, string>,
-  ): Promise<boolean> {
-    const ignored = whole?.ignored ?? [];
-    const added =
-      ignored.length === 0 ||
-      (await this.filtered(input, {
-        args: ["add", "--force", "--sparse", "--", ...ignored.map(literalPath)],
-        env,
-      }));
-    return (
-      added &&
-      (folders === undefined ||
-        folders.length === 0 ||
-        this.foldersAdded(input, { folders, env }))
-    );
-  }
-
-  private async foldersAdded(
-    repo: GitRepositoryInput,
-    {
-      folders,
-      env,
-    }: { folders: readonly string[]; env: Record<string, string> },
-  ): Promise<boolean> {
-    const listed = await this.write(repo, {
-      args: ["ls-files", "-z", "--others", "--", ...folders.map(literalPath)],
-      env,
-    });
-    const files = pathsIn(listed).filter((path) => !path.endsWith("/"));
-    return (
-      this.runs.isDone(repo, { command: "ls-files", ran: listed }) &&
-      (files.length === 0 ||
-        this.filtered(repo, {
-          args: ["update-index", "--add", "-z", "--stdin"],
-          input: nulList(files),
-          env,
-        }))
-    );
-  }
-
-  private async filtered(
-    repo: GitRepositoryInput,
-    { args, overrides = [], ...options }: WriteCall,
-  ): Promise<boolean> {
-    const invocation = { git: repo.git, args, cwd: repo.root };
-    const ran = await this.runs.run(invocation, {
-      timeoutMs: WRITE_TIMEOUT_MS,
-      ...options,
-      overrides: [...(await this.runs.filters(invocation)), ...overrides],
-    });
-    return this.runs.isDone(repo, { command: args[0] ?? "git", ran });
   }
 
   private async stagedCommit(
