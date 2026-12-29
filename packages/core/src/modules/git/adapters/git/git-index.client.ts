@@ -50,6 +50,10 @@ async function isThere(path: string): Promise<boolean> {
   }
 }
 
+export function indexApart(index: string): Record<string, string> {
+  return { ...FULL_INDEX, GIT_INDEX_FILE: index };
+}
+
 export function nulList(paths: readonly string[]): Uint8Array {
   return encoder.encode(paths.map((path) => `${path}\0`).join(""));
 }
@@ -96,14 +100,14 @@ export class GitIndexClient {
   public async looksAgain(
     repo: GitRepositoryInput,
     index: string,
-  ): Promise<boolean> {
-    const env = { GIT_INDEX_FILE: index };
+  ): Promise<string[] | null> {
+    const env = indexApart(index);
     const listed = await this.write(repo, {
       args: ["ls-files", "-v", "-z"],
       env,
     });
     if (!succeeded(listed)) {
-      return false;
+      return null;
     }
     const tagged = pathsIn(listed);
     const pathsOf = (tag: RegExp): string[] =>
@@ -130,9 +134,9 @@ export class GitIndexClient {
           }),
         )
       ) {
-        return false;
+        return null;
       }
     }
-    return true;
+    return skipped.filter((_, at) => there[at] !== true);
   }
 }

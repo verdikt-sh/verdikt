@@ -10,6 +10,7 @@ import {
 import {
   CHANGE_DATE_TRUSTED,
   type GitIndexClient,
+  indexApart,
 } from "@repo/core/modules/git/adapters/git/git-index.client";
 import type { GitLeftWorkClient } from "@repo/core/modules/git/adapters/git/git-left-work.client";
 import {
@@ -125,7 +126,10 @@ export class GitNestedClient {
     };
     return this.runs.indexes.apart(async (index) => {
       const known = await this.runs.indexes.copied(nested, index);
-      if (known && !(await this.runs.indexes.looksAgain(nested, index))) {
+      if (
+        known &&
+        (await this.runs.indexes.looksAgain(nested, index)) === null
+      ) {
         return null;
       }
       return this.runs.run.run(status, {
@@ -135,7 +139,7 @@ export class GitNestedClient {
           ...(await this.runs.run.filters(status)),
           ...CHANGE_DATE_TRUSTED,
         ],
-        ...(known ? { env: { GIT_INDEX_FILE: index } } : {}),
+        ...(known ? { env: indexApart(index) } : {}),
       });
     });
   }

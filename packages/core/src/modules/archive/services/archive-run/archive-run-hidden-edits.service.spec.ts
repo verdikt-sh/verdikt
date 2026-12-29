@@ -113,6 +113,22 @@ describe("ArchiveService keeps the edits git was told not to look at, on this de
     return path;
   }
 
+  async function laneWorktree(): Promise<string> {
+    await seedFlowRun(bed.module, { runId: RUN, taskId: TASK });
+    const [added] = await bed.module.get(WorktreeService).addLanes([
+      {
+        taskId: TASK,
+        state: [],
+        runId: RUN,
+        parentSeq: 0,
+        seq: 2,
+        name: "try-careful",
+        commit: "HEAD",
+      },
+    ]);
+    return added?.place.path ?? "";
+  }
+
   async function archivedThenRestored(path: string): Promise<void> {
     await bed.archive(1);
     await expect(bed.settled(1)).resolves.toEqual({ outcome: "done" });
@@ -221,19 +237,7 @@ describe("ArchiveService keeps the edits git was told not to look at, on this de
   it("brings back the edit a lane worktree holds outside a sparse checkout", async () => {
     git(root, "sparse-checkout", "set", "app");
     await readyWorktree();
-    await seedFlowRun(bed.module, { runId: RUN, taskId: TASK });
-    const [added] = await bed.module.get(WorktreeService).addLanes([
-      {
-        taskId: TASK,
-        state: [],
-        runId: RUN,
-        parentSeq: 0,
-        seq: 2,
-        name: "try-careful",
-        commit: "HEAD",
-      },
-    ]);
-    const lane = added?.place.path ?? "";
+    const lane = await laneWorktree();
     await write(lane, { "docs/b.txt": EDITED });
 
     await bed.archive(1);
@@ -265,6 +269,106 @@ describe("ArchiveService keeps the edits git was told not to look at, on this de
     await expect(readIn(path, "docs/b.txt")).resolves.toBe(EDITED);
     await expect(readIn(path, "docs/new.txt")).resolves.toBe(EDITED);
     await expect(readIn(path, "docs/c.txt")).resolves.toBeNull();
+  });
+
+  describe.each([
+    ["a sparse checkout", ["app"]],
+    ["a sparse index", ["--cone", "--sparse-index", "app"]],
+  ])("with %s", (_, sparse) => {
+    beforeEach(() => {
+      git(root, "sparse-checkout", "set", ...sparse);
+    });
+
+    it("brings back an edit and a new file that only the index holds", async () => {
+      const path = await readyWorktree();
+      await write(path, { "docs/b.txt": EDITED, "docs/new.txt": EDITED });
+      git(path, "add", "--sparse", "docs/b.txt", "docs/new.txt");
+      git(path, "sparse-checkout", "reapply");
+      await expect(readIn(path, "docs/b.txt")).resolves.toBeNull();
+      await expect(readIn(path, "docs/new.txt")).resolves.toBeNull();
+
+      await archivedThenRestored(path);
+
+      await expect(readIn(path, "docs/b.txt")).resolves.toBe(EDITED);
+      await expect(readIn(path, "docs/new.txt")).resolves.toBe(EDITED);
+      expect(git(path, "status", "--porcelain")).toBe(
+        " M docs/b.txt\n?? docs/new.txt\n",
+      );
+    });
+
+    it("brings back the edit of a file outside it that its branch changed meanwhile", async () => {
+      const path = await readyWorktree();
+      const branch = git(path, "branch", "--show-current").trim();
+      await write(path, { "docs/b.txt": EDITED });
+      await bed.archive(1);
+      await expect(bed.settled(1)).resolves.toEqual({ outcome: "done" });
+      git(root, "sparse-checkout", "disable");
+      git(root, "checkout", "--quiet", branch);
+      await write(root, { "docs/b.txt": SAME_SIZE });
+      git(root, "commit", "--quiet", "--all", "-m", "meanwhile");
+      git(root, "checkout", "--quiet", "main");
+      git(root, "sparse-checkout", "set", ...sparse);
+
+      await bed.restore(1);
+      await expect(bed.restoreSettled(1)).resolves.toMatchObject({
+        outcome: "done",
+        conflict: { paths: ["docs/b.txt"] },
+      });
+
+      await expect(readIn(path, "docs/b.txt")).resolves.toBe(EDITED);
+      await expect(readIn(path, "docs/c.txt")).resolves.toBeNull();
+    });
+
+    it("brings back a file git moved out of the sparse checkout", async () => {
+      const path = await readyWorktree();
+      await mkdir(join(path, "docs"), { recursive: true });
+      git(path, "mv", "--sparse", "app/a.txt", "docs/moved.txt");
+      await expect(readIn(path, "docs/moved.txt")).resolves.toBeNull();
+
+      await archivedThenRestored(path);
+
+      await expect(readIn(path, "app/a.txt")).resolves.toBeNull();
+      await expect(readIn(path, "docs/moved.txt")).resolves.toBe(COMMITTED);
+    });
+
+    it("brings back what a lane worktree edited and staged outside it", async () => {
+      await readyWorktree();
+      const lane = await laneWorktree();
+      await write(lane, { "docs/b.txt": EDITED });
+      git(lane, "add", "--sparse", "docs/b.txt");
+      git(lane, "sparse-checkout", "reapply");
+      await expect(readIn(lane, "docs/b.txt")).resolves.toBeNull();
+      await write(lane, { "docs/new.txt": EDITED });
+
+      await bed.archive(1);
+      await expect(bed.settled(1)).resolves.toEqual({ outcome: "done" });
+      await bed.restore(1);
+      await expect(bed.restoreSettled(1)).resolves.toMatchObject({
+        outcome: "done",
+      });
+
+      await expect(readIn(lane, "docs/b.txt")).resolves.toBe(EDITED);
+      await expect(readIn(lane, "docs/new.txt")).resolves.toBe(EDITED);
+      await expect(readIn(lane, "docs/c.txt")).resolves.toBeNull();
+    });
+  });
+
+  it("keeps the worktree when a file took the place of a folder with an edit only the index holds", async () => {
+    git(root, "sparse-checkout", "set", "app");
+    const path = await readyWorktree();
+    await write(path, { "docs/b.txt": EDITED });
+    git(path, "add", "--sparse", "docs/b.txt");
+    git(path, "sparse-checkout", "reapply");
+    await write(path, { docs: EDITED });
+
+    await bed.archive(1);
+
+    await expect(bed.settled(1)).resolves.toEqual({ outcome: "failed" });
+    await expect(bed.runs.getById(TASK)).resolves.toMatchObject({
+      failure: "uncommitted",
+    });
+    await expect(readIn(path, "docs")).resolves.toBe(EDITED);
+    expect(git(path, "show", ":docs/b.txt")).toBe(EDITED);
   });
 
   it("keeps the worktree when a nested repository holds an edit git was told not to look at", async () => {

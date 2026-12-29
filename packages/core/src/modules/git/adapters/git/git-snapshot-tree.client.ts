@@ -2,6 +2,7 @@ import type {
   GitCommitRuns,
   WriteCall,
 } from "@repo/core/modules/git/adapters/git/git-commit.client";
+import { stagedEntries } from "@repo/core/modules/git/adapters/git/git-commit.mapper";
 import {
   CHANGE_DATE_TRUSTED,
   nulList,
@@ -33,12 +34,18 @@ export class GitSnapshotTreeClient {
       env,
       known,
       looksEverywhere,
+      leftOut,
     }: {
       env: Record<string, string>;
       known: boolean;
       looksEverywhere: boolean;
+      leftOut: readonly string[];
     },
   ): Promise<string | null> {
+    const onlyStaged = await this.onlyStaged(input, { env, leftOut });
+    if (onlyStaged === null) {
+      return null;
+    }
     const read = await this.write(input, {
       args: ["read-tree", ...(known ? ["--reset"] : []), input.parent],
       env,
@@ -51,13 +58,61 @@ export class GitSnapshotTreeClient {
       overrides: looksEverywhere ? CHANGE_DATE_TRUSTED : [],
       env,
     });
-    if (!added || !(await this.addedToo(input, env))) {
+    if (
+      !added ||
+      !(await this.addedToo(input, env)) ||
+      !(await this.putBack(input, { entries: onlyStaged, env }))
+    ) {
       return null;
     }
     const tree = await this.write(input, { args: ["write-tree"], env });
     return this.runs.isDone(input, { command: "write-tree", ran: tree })
       ? text(tree.output)
       : null;
+  }
+
+  private async onlyStaged(
+    { parent, ...repo }: GitSnapshotInput,
+    {
+      env,
+      leftOut,
+    }: { env: Record<string, string>; leftOut: readonly string[] },
+  ): Promise<Uint8Array | null> {
+    if (leftOut.length === 0) {
+      return new Uint8Array();
+    }
+    const staged = await this.write(repo, {
+      args: [
+        "diff-index",
+        "--cached",
+        "--raw",
+        "--no-abbrev",
+        "--no-renames",
+        "-z",
+        parent,
+      ],
+      env,
+    });
+    return this.runs.isDone(repo, { command: "diff-index", ran: staged })
+      ? stagedEntries(staged.output, leftOut)
+      : null;
+  }
+
+  private async putBack(
+    repo: GitRepositoryInput,
+    { entries, env }: { entries: Uint8Array; env: Record<string, string> },
+  ): Promise<boolean> {
+    return (
+      entries.length === 0 ||
+      this.runs.isDone(repo, {
+        command: "update-index",
+        ran: await this.write(repo, {
+          args: ["update-index", "--add", "-z", "--index-info"],
+          input: entries,
+          env,
+        }),
+      })
+    );
   }
 
   private async addedToo(

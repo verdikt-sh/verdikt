@@ -13,6 +13,7 @@ import type {
 import {
   FULL_INDEX,
   GitIndexClient,
+  indexApart,
   nulList,
 } from "@repo/core/modules/git/adapters/git/git-index.client";
 import { GitLeftWorkClient } from "@repo/core/modules/git/adapters/git/git-left-work.client";
@@ -110,11 +111,14 @@ export class GitCommitClient {
     input: GitSnapshotInput,
   ): Promise<GitSnapshotTaken | null> {
     return this.indexes.apart(async (index) => {
-      const env = { GIT_INDEX_FILE: index };
+      const env = indexApart(index);
       const known =
         input.fromIndex === true && (await this.indexes.copied(input, index));
       const looksEverywhere = known && input.whole !== undefined;
-      if (looksEverywhere && !(await this.indexes.looksAgain(input, index))) {
+      const leftOut = looksEverywhere
+        ? await this.indexes.looksAgain(input, index)
+        : [];
+      if (leftOut === null) {
         return null;
       }
       const staged =
@@ -125,6 +129,7 @@ export class GitCommitClient {
         env,
         known,
         looksEverywhere,
+        leftOut,
       });
       if (
         tree === null ||
@@ -244,7 +249,7 @@ export class GitCommitClient {
       return null;
     }
     return this.indexes.apart(async (index) => {
-      const env = { GIT_INDEX_FILE: index };
+      const env = indexApart(index);
       const read = await this.write(repo, { args: ["read-tree", tree], env });
       const updated = await this.write(repo, {
         args: ["update-index", "--replace", "-z", "--index-info"],
