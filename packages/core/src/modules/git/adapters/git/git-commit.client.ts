@@ -60,6 +60,11 @@ const SNAPSHOT_AUTHOR = {
 
 const encoder = new TextEncoder();
 
+interface GitSnapshotTaken {
+  commit: string;
+  tree: string;
+}
+
 export type WriteCall = Omit<GitInternalOptions, "timeoutMs" | "maxBytes"> & {
   args: string[];
 };
@@ -84,7 +89,14 @@ export class GitCommitClient {
     });
   }
 
-  public snapshot(input: GitSnapshotInput): Promise<string | null> {
+  public async snapshot(input: GitSnapshotInput): Promise<string | null> {
+    const taken = await this.snapshotWithTree(input);
+    return taken?.commit ?? null;
+  }
+
+  public snapshotWithTree(
+    input: GitSnapshotInput,
+  ): Promise<GitSnapshotTaken | null> {
     return this.indexes.apart(async (index) => {
       const env = { GIT_INDEX_FILE: index };
       const known =
@@ -105,12 +117,14 @@ export class GitCommitClient {
         input.whole === undefined
           ? []
           : await this.leftWork.lostTips(input, input.parent);
-      return lost === null
-        ? null
-        : this.committed(input, {
-            tree,
-            parents: [input.parent, ...staged, ...lost],
-          });
+      const commit =
+        lost === null
+          ? null
+          : await this.committed(input, {
+              tree,
+              parents: [input.parent, ...staged, ...lost],
+            });
+      return commit === null ? null : { commit, tree };
     });
   }
 

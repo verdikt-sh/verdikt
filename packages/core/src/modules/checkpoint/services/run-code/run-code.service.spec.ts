@@ -498,4 +498,62 @@ describe("the code of the runs of a task, on this device's git and disk", () => 
 
     expect(compared).toHaveBeenCalledTimes(2);
   });
+
+  it("compares nothing again while no file of the worktree moved, even once one is staged", async () => {
+    await firstRunThenSecond();
+    const counts = await checkpoints.countsOf(RUNS);
+    git(root, "add", "loose.ts");
+    const compared = vi.spyOn(bed.module.get(GitService), "changesBetween");
+
+    await expect(checkpoints.countsOf(RUNS)).resolves.toEqual(counts);
+
+    expect(compared).not.toHaveBeenCalled();
+  });
+
+  it("counts again what is not committed once the same files are committed", async () => {
+    await firstRunThenSecond();
+    await expect(checkpoints.countsOf(RUNS)).resolves.toMatchObject([
+      {},
+      { files: 3, uncommitted: 1 },
+    ]);
+
+    git(root, "add", "loose.ts");
+    git(root, "commit", "--quiet", "-m", "loose");
+
+    await expect(checkpoints.countsOf(RUNS)).resolves.toMatchObject([
+      {},
+      { files: 3, uncommitted: 0 },
+    ]);
+  });
+
+  it("reads the worktree twice at most for many counts asked at once, the last one with what was written since", async () => {
+    await firstRunThenSecond();
+    const taken = vi.spyOn(bed.module.get(GitService), "checkpoint");
+    const first = checkpoints.countsOf(RUNS);
+    await vi.waitFor(() => {
+      expect(taken).toHaveBeenCalledTimes(1);
+    });
+    await write({ "typed.ts": "typed since\n" });
+
+    const later = await Promise.all(
+      Array.from({ length: 8 }, () => checkpoints.countsOf(RUNS)),
+    );
+    await first;
+
+    expect(taken).toHaveBeenCalledTimes(2);
+    for (const counts of later) {
+      expect(counts).toMatchObject([{}, { runKey: "r2", files: 4 }]);
+    }
+  });
+
+  it("counts again after a count that failed", async () => {
+    await firstRunThenSecond();
+    vi.spyOn(bed.module.get(GitService), "refsUnder").mockRejectedValueOnce(
+      new Error("git is gone"),
+    );
+
+    await expect(checkpoints.countsOf(RUNS)).rejects.toThrow("git is gone");
+
+    await expect(checkpoints.countsOf(RUNS)).resolves.toHaveLength(2);
+  });
 });

@@ -136,7 +136,7 @@ export class CliGitSwitchAdapter implements GitSwitchPort {
     if (head === null) {
       return null;
     }
-    const commit = await this.commits.snapshot({
+    const taken = await this.commits.snapshotWithTree({
       ...repo,
       parent: head,
       message,
@@ -144,7 +144,7 @@ export class CliGitSwitchAdapter implements GitSwitchPort {
       fromIndex: true,
       staged: true,
     });
-    return commit === null ? null : { commit, head, branch };
+    return taken === null ? null : { ...taken, head, branch };
   }
 
   public ignoredIn(input: GitIgnoredInput): Promise<string[]> {
