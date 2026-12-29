@@ -152,28 +152,40 @@ describe.each([
     await expect(opened("kept", ONE)).resolves.toBe(kept);
     await expect(opened("over", TWO)).rejects.toThrow(TWO);
   });
-
-  it("keeps a version saved again while the unused ones are forgotten", async () => {
-    for (let round = 0; round < 40; round += 1) {
-      const digest = String(round).padStart(64, "a");
-      const save = () => world.store.save({ digest, files: filesOf("one") });
-      await save();
-      const savedAt = Date.now();
-      await vi.waitFor(() => {
-        expect(Date.now()).toBeGreaterThan(savedAt + 1);
-      });
-
-      await Promise.all([
-        world.store.keepVersions({ digests: NONE, savedBefore: new Date() }),
-        save(),
-      ]);
-
-      await expect(opened(`run-${digest}`, digest)).resolves.toContain(digest);
-    }
-  });
 });
 
 describe("NodeSkillStoreAdapter on a real disk", () => {
+  it("keeps a version saved again as it is being forgotten", async () => {
+    const { store, read, close } = await onDisk();
+    const { rm: realRm } =
+      await vi.importActual<typeof import("node:fs/promises")>(
+        "node:fs/promises",
+      );
+    const version = { digest: ONE, files: filesOf("one") };
+    try {
+      await store.save(version);
+      const savedAgain: Promise<void>[] = [];
+      vi.mocked(rm).mockImplementationOnce((path, options) => {
+        savedAgain.push(store.save(version));
+        return realRm(path, options);
+      });
+
+      await store.keepVersions({ digests: NONE, savedBefore: FAR });
+      expect(savedAgain).toHaveLength(1);
+      await Promise.all(savedAgain);
+
+      const plugin = await store.openPlugin({
+        id: "run",
+        name: "verdikt-flow",
+        skills: [{ folder: "judge", digest: ONE }],
+      });
+      await expect(read(plugin, "skills/judge/SKILL.md")).resolves.toBe("one");
+    } finally {
+      vi.mocked(rm).mockReset();
+      await close();
+    }
+  });
+
   it("forgets the other versions when a launch puts its own in place meanwhile", async () => {
     const top = await mkdtemp(join(tmpdir(), "verdikt-skill-store-"));
     const versions = join(top, "versions");
