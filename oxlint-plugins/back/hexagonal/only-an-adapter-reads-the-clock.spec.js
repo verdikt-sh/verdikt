@@ -31,6 +31,11 @@ suite(rule, {
       source: "export const now = () => new Date();",
     },
     {
+      title: "a domain, which its own rule holds with another advice",
+      file: "/repo/packages/core/src/modules/task/domain/task/task.aggregate.ts",
+      source: "export const at = new Date();",
+    },
+    {
       title: "a command of the host, which stores no instant",
       file: "/repo/packages/host/src/command/command-text.ts",
       source: "export const now = new Date();",
@@ -49,10 +54,21 @@ suite(rule, {
       ],
     },
     {
-      title: "a repository of the server",
+      title: "a repository, told to receive the instant",
       file: "/repo/apps/server/src/sync/database/sync.repository.ts",
       source: "export const at = new Date();",
-      problems: 1,
+      problems: [{ says: /take it as an argument/ }],
+    },
+    {
+      title: "a clock handed over, reached through globalThis or added up",
+      file: service,
+      source:
+        "export const read = (now = Date.now) => now();\nexport const b = globalThis.Date.now();\nexport const c = performance.timeOrigin + performance.now();",
+      problems: [
+        { says: /^Date\.now\(\) reads/, line: 1 },
+        { says: /^Date\.now\(\) reads/, line: 2 },
+        { says: /^performance\.timeOrigin reads/, line: 3 },
+      ],
     },
     {
       title: "a class of the server's updater",

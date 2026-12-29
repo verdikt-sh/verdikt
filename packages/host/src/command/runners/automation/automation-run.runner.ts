@@ -104,13 +104,13 @@ export class AutomationRunRunner implements CommandRunner<"automation run"> {
         if (started === undefined) {
           return null;
         }
-        const until = Date.now() + STARTED_WITHIN_MS;
+        const until = performance.now() + STARTED_WITHIN_MS;
         const run = await followed(at, {
           first: started,
           isOver: ({ status }) =>
             waits
               ? EXITS[status] !== undefined
-              : status !== "starting" || Date.now() > until,
+              : status !== "starting" || performance.now() > until,
         });
         const told = toldOf(name, run);
         return waits

@@ -7,6 +7,13 @@ const PROJECT = {
   file: ".verdikt/mcp.yaml",
 } as const;
 
+const ALIAS_BOMB = [
+  "a: &a [x, x, x, x, x, x, x, x, x]",
+  "b: &b [*a, *a, *a, *a, *a, *a, *a, *a, *a]",
+  "c: &c [*b, *b, *b, *b, *b, *b, *b, *b, *b]",
+  "d: [*c, *c, *c, *c, *c, *c, *c, *c, *c]",
+].join("\n");
+
 describe("declarationsOf", () => {
   it("reads a remote server by its URL and a local one by its command, args and secrets", () => {
     const read = declarationsOf(
@@ -54,6 +61,7 @@ describe("declarationsOf", () => {
 
   it.each([
     ["servers: [", "The YAML is not valid."],
+    [ALIAS_BOMB, "The YAML is not valid."],
     [
       "servers:\n  linear:\n    url: https://a.example\n    command: npx\n",
       "servers.linear: a server has a url: or a command:, not both",

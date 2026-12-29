@@ -4,12 +4,13 @@ export const libraryExceptions = [
   {
     library: /^kysely$/,
     files:
-      /^packages\/core\/src\/modules\/[^/]+\/(?:services|mappers|queries)\//,
+      /^packages\/core\/src\/modules\/[^/]+\/(?:services|mappers|queries)\/(?!.*\.port\.ts$)/,
     adr: "0017",
   },
   {
     library: /^kysely$/,
-    files: /^packages\/core\/src\/(?:modules\/database|libs\/ddd)\//,
+    files:
+      /^packages\/core\/src\/(?:modules\/database\/(?:database\.(?:service|module)|adapters\/database-dialect\/database-dialect\.port)|libs\/ddd\/mapper\.interface)\.ts$/,
     adr: "0017",
   },
   {
@@ -30,7 +31,7 @@ export const libraryExceptions = [
   {
     library: /^@orpc\/client$/,
     files: /^packages\/core\/src\/libs\/process\/message-port\.ts$/,
-    adr: "0009",
+    adr: "0336",
   },
   {
     library: /^yaml$/,
@@ -46,7 +47,7 @@ export const libraryExceptions = [
     library: /^@orpc\//,
     files:
       /^packages\/host\/src\/command\/(?:command-failure|command-plan|host-procedures)\.ts$/,
-    adr: "0311",
+    adr: "0336",
   },
   {
     library: /^@orpc\//,
@@ -56,7 +57,7 @@ export const libraryExceptions = [
   {
     library: /^@orpc\/server$/,
     files: /^apps\/server\/src\/auth\/sign-in(?:-origin|\.middleware)\.ts$/,
-    adr: "0038",
+    adr: "0336",
   },
   {
     library: /^express$/,

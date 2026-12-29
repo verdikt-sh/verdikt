@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import { suite } from "../../kit/cases.js";
 import { outsideLibrariesStayInAdapters as rule } from "./outside-libraries-stay-in-adapters.js";
 import { libraryExceptions } from "./outside-library-exceptions.js";
+import { locateShippedFile, outsidePackage } from "./ports-and-libraries.js";
 
 const core = (path) => `/repo/packages/core/src/${path}`;
 const host = (path) => `/repo/packages/host/src/${path}`;
@@ -110,6 +111,12 @@ suite(rule, {
       problems: [refused("croner")],
     },
     {
+      title: "a port beside the services that query",
+      file: core("modules/team/services/board/board.port.ts"),
+      source: 'import type { Selectable } from "kysely";',
+      problems: [refused("kysely")],
+    },
+    {
       title: "a lib",
       file: core("libs/async/wake.ts"),
       source: 'import { Subject } from "rxjs";',
@@ -137,14 +144,10 @@ void describe("the exceptions", () => {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   }).split("\n");
-  const imported = /(?:from|import)\s*\(?\s*"(?<source>[^".~][^"]*)"/gu;
+  const imported = /(?:from|import)\s*\(?\s*"([^"]+)"/gu;
   const librariesOf = (file) =>
-    [...readFileSync(join(root, file), "utf8").matchAll(imported)].map(
-      ({ groups }) =>
-        groups.source
-          .split("/")
-          .slice(0, groups.source.startsWith("@") ? 2 : 1)
-          .join("/"),
+    [...readFileSync(join(root, file), "utf8").matchAll(imported)].flatMap(
+      ([, source = ""]) => outsidePackage(source) ?? [],
     );
   for (const { library, files, adr } of libraryExceptions) {
     void it(`${library} in ${files} is still needed`, () => {
@@ -152,6 +155,7 @@ void describe("the exceptions", () => {
         tracked.some(
           (file) =>
             files.test(file) &&
+            locateShippedFile(join(root, file)) !== null &&
             librariesOf(file).some((name) => library.test(name)),
         ),
       );

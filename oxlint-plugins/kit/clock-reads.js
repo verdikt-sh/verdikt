@@ -1,26 +1,34 @@
 export function clockReadVisitors(onRead) {
   return {
     NewExpression(node) {
-      if (isDate(node.callee) && node.arguments.length === 0)
+      if (isGlobal(node.callee, "Date") && node.arguments.length === 0)
         onRead(node, "new Date()");
     },
     CallExpression(node) {
-      if (isDate(node.callee)) onRead(node, "Date()");
-      else if (isDateNow(node.callee)) onRead(node, "Date.now()");
+      if (isGlobal(node.callee, "Date")) onRead(node, "Date()");
+    },
+    MemberExpression(node) {
+      const name = propertyOf(node);
+      if (name === "now" && isGlobal(node.object, "Date"))
+        onRead(node, "Date.now()");
+      if (name === "timeOrigin" && isGlobal(node.object, "performance"))
+        onRead(node, "performance.timeOrigin");
     },
   };
 }
 
-function isDate(node) {
-  return node.type === "Identifier" && node.name === "Date";
-}
-
-function isDateNow(node) {
+function isGlobal(node, name) {
+  if (node.type === "Identifier") return node.name === name;
   return (
     node.type === "MemberExpression" &&
-    !node.computed &&
-    isDate(node.object) &&
-    node.property.type === "Identifier" &&
-    node.property.name === "now"
+    node.object.type === "Identifier" &&
+    node.object.name === "globalThis" &&
+    propertyOf(node) === name
   );
+}
+
+function propertyOf(node) {
+  return !node.computed && node.property.type === "Identifier"
+    ? node.property.name
+    : null;
 }
