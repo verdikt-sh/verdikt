@@ -308,6 +308,30 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect((await sessions.getById(saved.id))?.pendingPrompt).toBeNull();
     });
 
+    it("writes the agent a step runs over the saved session", async () => {
+      const saved = session(1);
+      await sessions.save(saved);
+
+      saved.prepareStep(
+        {
+          seq: 1,
+          title: null,
+          prompt: "Review the change",
+          agent: "codex",
+          model: "default",
+          effort: "low",
+          instruction: null,
+          conversation: { kind: "new" },
+          environment: {},
+        },
+        LATER,
+      );
+      await sessions.save(saved);
+
+      expect(session(1).agent).toBe("claude");
+      expect((await sessions.getById(saved.id))?.agent).toBe("codex");
+    });
+
     it("puts a session working or waiting for input back to idle when it turns them all off, and keeps unread and failed", async () => {
       const statuses = ["working", "needs-input", "unread", "failed"] as const;
       const saved = statuses.map((status, index) => {
