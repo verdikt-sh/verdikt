@@ -388,6 +388,68 @@ describe("the SQLite migrations, for several organisations (ADR-0183)", () => {
     ]);
   });
 
+  it("knows which resend each cost exchange was last opened for (ADR-0324)", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0103")).migrateToLatest();
+    const resentAt = "2026-11-14T09:00:00.000Z";
+    const resent = JSON.stringify({
+      v: 2,
+      value: {
+        since: null,
+        tasks: { sent: 0, total: 0 },
+        documents: { sent: 0, total: 0 },
+        resends: {
+          inARow: 1,
+          startedAt: resentAt,
+          owedAt: null,
+          endedAt: null,
+        },
+      },
+    });
+    const exchanges = [
+      {
+        org_id: "missed",
+        upload_json: resent,
+        opened_at: "2026-11-14T08:00:00.000Z",
+      },
+      { org_id: "never resent", upload_json: uploadSince(null), opened_at: AT },
+      { org_id: "opened since", upload_json: resent, opened_at: AT },
+      { org_id: "unreadable", upload_json: "{oops", opened_at: AT },
+    ];
+    for (const { opened_at, ...sync } of exchanges) {
+      const mine = {
+        ...organisation(sync.org_id, true),
+        owner: "me",
+        ...sync,
+      };
+      await db.insertInto("sync_organisation").values(mine).execute();
+      await db
+        .insertInto("cost_exchange")
+        .values({
+          org_id: sync.org_id,
+          member_id: "me",
+          who: "me",
+          cursor: 0,
+          opened_at,
+        })
+        .execute();
+    }
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db
+        .selectFrom("cost_exchange")
+        .select(["org_id", "resent_at"])
+        .orderBy("org_id")
+        .execute(),
+    ).resolves.toEqual([
+      { org_id: "missed", resent_at: null },
+      { org_id: "never resent", resent_at: null },
+      { org_id: "opened since", resent_at: resentAt },
+      { org_id: "unreadable", resent_at: null },
+    ]);
+  });
+
   it("queues the labels and the label names of every organisation joined, signed out ones included, and leaves those of Personal here (ADR-0319)", async () => {
     await new DatabaseMigrator(db, migrationsBefore("0095")).migrateToLatest();
     await db

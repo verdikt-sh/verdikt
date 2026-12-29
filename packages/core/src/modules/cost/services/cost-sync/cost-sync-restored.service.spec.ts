@@ -133,6 +133,19 @@ describe("the costs of a server restored from a backup, when the app quits early
     expect(sent).toHaveLength(1);
   });
 
+  it("sends them once when the clock went back before the restore was noticed", async () => {
+    await costsLostByARestore();
+    bed.tick(-86_400_000);
+    await noticedWithNoVersionHeard();
+    await bed.restart();
+    await sends(1);
+
+    await bed.restart();
+    await synced();
+
+    expect(sent).toHaveLength(1);
+  });
+
   it("sends nothing again at a launch with no restore", async () => {
     await costsLostByARestore();
     await noticedWithNoVersionHeard();

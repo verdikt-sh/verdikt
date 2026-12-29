@@ -7,6 +7,7 @@ export interface CostExchangeTable {
   cursor: number;
   received_since: Date | null;
   opened_at: Date;
+  resent_at: Date | null;
   pulled_at: Date | null;
 }
 
@@ -17,6 +18,7 @@ export const COST_EXCHANGE_COLUMNS = {
   cursor: { kind: "number", nullable: false, optional: false },
   received_since: { kind: "timestamp", nullable: true, optional: true },
   opened_at: { kind: "timestamp", nullable: false, optional: false },
+  resent_at: { kind: "timestamp", nullable: true, optional: true },
   pulled_at: { kind: "timestamp", nullable: true, optional: true },
 } as const satisfies TableColumns<CostExchangeTable>;
 

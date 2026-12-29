@@ -7,6 +7,7 @@ function opened(): CostExchangeAggregate {
   return CostExchangeAggregate.open({
     orgId: "northwind",
     memberId: "marie",
+    resentAt: null,
     at: AT,
   });
 }

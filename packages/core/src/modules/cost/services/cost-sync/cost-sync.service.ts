@@ -91,7 +91,9 @@ export class CostSyncService
       return;
     }
     if (event instanceof ResendStartedEvent) {
-      await this.startOver(this.laneOf(event.orgId));
+      const lane = this.laneOf(event.orgId);
+      lane.resentAt = event.resentAt;
+      await this.startOver(lane);
       return;
     }
     if (event instanceof OrganisationReachedEvent) {
@@ -99,7 +101,7 @@ export class CostSyncService
       lane.announced = event.cursor;
       lane.resentAt = event.resentAt;
       const exchange = await this.exchanges.getById(event.orgId);
-      if (exchange?.isBefore(event.resentAt) === true) {
+      if (exchange?.misses(event.resentAt) === true) {
         await this.startOver(lane);
         return;
       }
@@ -320,8 +322,12 @@ export class CostSyncService
     if (known?.memberId === memberId) {
       return known;
     }
-    const at = this.clock.now();
-    const opened = CostExchangeAggregate.open({ orgId, memberId, at });
+    const opened = CostExchangeAggregate.open({
+      orgId,
+      memberId,
+      resentAt: this.lanes.get(orgId)?.resentAt ?? null,
+      at: this.clock.now(),
+    });
     await this.exchanges.open(opened);
     return opened;
   }
@@ -330,9 +336,12 @@ export class CostSyncService
     { orgId, memberId }: CostExchangeAggregate,
     resentAt: Date | null,
   ): Promise<CostExchangeAggregate> {
-    const now = this.clock.now();
-    const at = resentAt !== null && resentAt > now ? resentAt : now;
-    const opened = CostExchangeAggregate.open({ orgId, memberId, at });
+    const opened = CostExchangeAggregate.open({
+      orgId,
+      memberId,
+      resentAt,
+      at: this.clock.now(),
+    });
     await this.exchanges.openAgain(opened);
     return opened;
   }

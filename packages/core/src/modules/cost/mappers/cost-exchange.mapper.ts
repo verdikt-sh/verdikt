@@ -87,6 +87,7 @@ export class CostExchangeMapper implements PersistenceMapper<
         who: row.who === "everyone" ? "everyone" : "me",
         cursor: row.cursor,
         receivedSince: row.received_since,
+        resentAt: row.resent_at,
         pulledAt: row.pulled_at,
       },
       createdAt: row.opened_at,
@@ -104,6 +105,7 @@ export class CostExchangeMapper implements PersistenceMapper<
       cursor: exchange.cursor,
       received_since: exchange.receivedSince,
       opened_at: exchange.createdAt,
+      resent_at: exchange.resentAt,
       pulled_at: exchange.pulledAt,
     };
   }
