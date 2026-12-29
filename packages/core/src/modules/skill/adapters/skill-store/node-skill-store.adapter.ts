@@ -12,6 +12,7 @@ import {
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { isNotThere } from "@repo/core/libs/fs/fs-errors";
 import type {
   SkillPluginInput,
@@ -26,21 +27,26 @@ const EXECUTABLE_MODE = 0o700;
 const TEMPORARY = ".tmp-";
 const MANIFEST = join(".claude-plugin", "plugin.json");
 
+interface SkillVersionInput {
+  digest: string;
+  files: readonly SkillFolderFile[];
+}
+
 export interface NodeSkillStoreOptions {
   versions: string;
   plugins: string;
 }
 
 export class NodeSkillStoreAdapter implements SkillStorePort {
+  private readonly ofDigest = new KeyedQueue();
+
   public constructor(private readonly folders: NodeSkillStoreOptions) {}
 
-  public async save({
-    digest,
-    files,
-  }: {
-    digest: string;
-    files: readonly SkillFolderFile[];
-  }): Promise<void> {
+  public save(version: SkillVersionInput): Promise<void> {
+    return this.ofDigest.run(version.digest, () => this.saved(version));
+  }
+
+  private async saved({ digest, files }: SkillVersionInput): Promise<void> {
     const folder = join(this.folders.versions, digest);
     if (await this.isThere(folder)) {
       const now = new Date();
@@ -107,8 +113,12 @@ export class NodeSkillStoreAdapter implements SkillStorePort {
   }: SkillStoreUse): Promise<void> {
     for (const digest of await this.entriesOf(this.folders.versions)) {
       const folder = join(this.folders.versions, digest);
-      if (!digests.has(digest) && (await stat(folder)).mtime < savedBefore) {
-        await rm(folder, { recursive: true, force: true });
+      if (!digests.has(digest)) {
+        await this.ofDigest.run(digest, async () => {
+          if ((await stat(folder)).mtime < savedBefore) {
+            await rm(folder, { recursive: true, force: true });
+          }
+        });
       }
     }
   }

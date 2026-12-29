@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { InMemorySkillStoreAdapter } from "@repo/core/modules/skill/adapters/skill-store/in-memory-skill-store.adapter";
 import { NodeSkillStoreAdapter } from "@repo/core/modules/skill/adapters/skill-store/node-skill-store.adapter";
 import type { SkillStorePort } from "@repo/core/modules/skill/adapters/skill-store/skill-store.port";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ONE = "1".repeat(64);
 const TWO = "2".repeat(64);
@@ -139,6 +139,25 @@ describe.each([
 
     await expect(opened("kept", ONE)).resolves.toBe(kept);
     await expect(opened("over", TWO)).rejects.toThrow(TWO);
+  });
+
+  it("keeps a version saved again while the unused ones are forgotten", async () => {
+    for (let round = 0; round < 40; round += 1) {
+      const digest = String(round).padStart(64, "a");
+      const save = () => world.store.save({ digest, files: filesOf("one") });
+      await save();
+      const savedAt = Date.now();
+      await vi.waitFor(() => {
+        expect(Date.now()).toBeGreaterThan(savedAt + 1);
+      });
+
+      await Promise.all([
+        world.store.keepVersions({ digests: NONE, savedBefore: new Date() }),
+        save(),
+      ]);
+
+      await expect(opened(`run-${digest}`, digest)).resolves.toContain(digest);
+    }
   });
 });
 
