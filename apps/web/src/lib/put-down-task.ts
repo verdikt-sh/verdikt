@@ -8,7 +8,7 @@ import {
   taskListQuery,
 } from "~/lib/host-queries";
 import { loadQuery } from "~/lib/load-query";
-import { takesNewSessions } from "~/lib/picked-up-task";
+import { isPickedUp, takesNewSessions } from "~/lib/picked-up-task";
 
 type TaskRoute = {
   context: { queryClient: QueryClient };
@@ -34,6 +34,13 @@ function startsNow(queryClient: QueryClient, taskId: string): boolean {
   );
 }
 
+function isOwnTask(queryClient: QueryClient, taskId: string): boolean {
+  const task = queryClient
+    .getQueryData(taskListQuery().queryKey)
+    ?.tasks.find(({ id }) => id === taskId);
+  return task !== undefined && !isPickedUp(task);
+}
+
 async function listedOf(
   queryClient: QueryClient,
   taskId: string,
@@ -41,10 +48,14 @@ async function listedOf(
   if (startsNow(queryClient, taskId)) {
     return { kind: "starting" };
   }
-  const list = await loadQuery(queryClient, {
+  const reading = loadQuery(queryClient, {
     ...taskListQuery(),
     staleTime: Infinity,
   }).catch(() => null);
+  if (isOwnTask(queryClient, taskId)) {
+    return { kind: "listed", takesNewSessions: true };
+  }
+  const list = await reading;
   if (list === null) {
     return { kind: "unknown" };
   }

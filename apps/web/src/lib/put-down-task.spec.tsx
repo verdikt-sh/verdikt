@@ -11,6 +11,7 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { orpc } from "~/lib/host";
+import { taskListQuery } from "~/lib/host-queries";
 import {
   leavePutDownTask,
   leaveTaskWithoutNewSession,
@@ -65,6 +66,21 @@ const PICKED_UP: Task = {
   },
   state: "on",
 };
+
+const OWN: Task = { ...PICKED_UP, pickedUp: null };
+
+function listOf(...tasks: Task[]): TaskList {
+  return { tasks, flowConversations: [], toolConversations: [] };
+}
+
+function clientBehind(...tasks: Task[]): QueryClient {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  queryClient.setQueryData(taskListQuery().queryKey, listOf(...tasks));
+  void queryClient.invalidateQueries({ queryKey: taskListQuery().queryKey });
+  return queryClient;
+}
 
 async function open(
   path: string,
@@ -151,7 +167,11 @@ it("stays on the session when the task list cannot be read", async () => {
   );
 });
 
-async function openNewSession(): Promise<string> {
+async function openNewSession(
+  queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  }),
+): Promise<string> {
   const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({});
   const router = createRouter({
     routeTree: root.addChildren([
@@ -175,11 +195,7 @@ async function openNewSession(): Promise<string> {
     history: createMemoryHistory({
       initialEntries: [`/tasks/${TASK}/new-session`],
     }),
-    context: {
-      queryClient: new QueryClient({
-        defaultOptions: { queries: { retry: false } },
-      }),
-    },
+    context: { queryClient },
   });
   const view = render(<RouterProvider router={router} />);
   await screen.findByText(/New session|The task|The member task/u);
@@ -257,4 +273,63 @@ it("stays on the session being started on a member task the list does not hold y
   await expect(
     open(`/tasks/${TASK}/sessions/${SESSION}`, queryClient),
   ).resolves.toBe(`/tasks/${TASK}/sessions/${SESSION}`);
+});
+
+it("opens a session, and a new one, of a task of one's own while the list is read again", async () => {
+  host.list.mockReturnValue(new Promise(() => undefined));
+
+  await expect(
+    open(`/tasks/${TASK}/sessions/${SESSION}`, clientBehind(OWN)),
+  ).resolves.toBe(`/tasks/${TASK}/sessions/${SESSION}`);
+  await expect(openNewSession(clientBehind(OWN))).resolves.toBe(
+    `/tasks/${TASK}/new-session`,
+  );
+});
+
+it("reads again a list left behind that nothing on screen reads", async () => {
+  const queryClient = clientBehind(OWN);
+  host.list.mockResolvedValue(listOf({ ...OWN, title: "Renamed" }));
+
+  await open(`/tasks/${TASK}/sessions/${SESSION}`, queryClient);
+
+  await vi.waitFor(() => {
+    expect(
+      queryClient.getQueryData(taskListQuery().queryKey)?.tasks[0]?.title,
+    ).toBe("Renamed");
+  });
+});
+
+it("opens the member task in place of a session of a task put down since the list was read", async () => {
+  host.list.mockResolvedValue(listOf());
+
+  await expect(
+    open(`/tasks/${TASK}/sessions/${SESSION}`, clientBehind(PICKED_UP)),
+  ).resolves.toBe(`/board/tasks/${TASK}`);
+});
+
+it("finds a task that entered the list since it was read, without asking for the member task", async () => {
+  host.list.mockResolvedValue(listOf(OWN));
+
+  await expect(
+    open(`/tasks/${TASK}/sessions/${SESSION}`, clientBehind()),
+  ).resolves.toBe(`/tasks/${TASK}/sessions/${SESSION}`);
+  expect(host.memberTask).not.toHaveBeenCalled();
+});
+
+it("decides on the new session page of a picked-up task from the list as it is now", async () => {
+  const ended: Task = {
+    ...PICKED_UP,
+    state: "off",
+    pickedUp: { memberName: "Léa Moreau", memberTaskState: "archived" },
+  };
+
+  host.list.mockResolvedValue(listOf(ended));
+  await expect(openNewSession(clientBehind(PICKED_UP))).resolves.toBe(
+    `/tasks/${TASK}`,
+  );
+
+  host.list.mockResolvedValue(listOf(PICKED_UP));
+  await expect(openNewSession(clientBehind(ended))).resolves.toBe(
+    `/tasks/${TASK}/new-session`,
+  );
 });
