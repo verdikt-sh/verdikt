@@ -1,44 +1,19 @@
 import assert from "node:assert/strict";
-import { join, relative } from "node:path";
 import { describe, it } from "node:test";
 
-import { AGENT_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/agent-log-messages.catalog.ts";
-import { COMMAND_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/command-log-messages.catalog.ts";
-import { FLOW_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/flow-log-messages.catalog.ts";
-import { GIT_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/git-log-messages.catalog.ts";
-import { LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/log-messages.catalog.ts";
-import { NOTIFICATION_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/notification-log-messages.catalog.ts";
-import { loggedBy, loggedIn, sourcesUnder } from "./log-messages.mts";
+import { HAND_WRITTEN_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/log-messages.catalog.ts";
+import { GENERATED_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/log-messages.gen.ts";
+import {
+  GENERATE,
+  GENERATED,
+  generatedFrom,
+  generatedOnDisk,
+  loggingFiles,
+  NEST_LOGGER,
+} from "./generate-log-messages.mts";
+import { loggedBy } from "./log-messages.mts";
 
-const ALL_MESSAGES: ReadonlySet<string> = new Set([
-  ...LOG_MESSAGES,
-  ...AGENT_LOG_MESSAGES,
-  ...COMMAND_LOG_MESSAGES,
-  ...GIT_LOG_MESSAGES,
-  ...FLOW_LOG_MESSAGES,
-  ...NOTIFICATION_LOG_MESSAGES,
-]);
-
-const ROOT = join(import.meta.dirname, "../..");
-
-const SOURCES = [
-  "apps/desktop/src",
-  "packages/core/src",
-  "packages/db/src",
-  "packages/host/src",
-  "packages/logging/src",
-  "packages/sdk/src",
-];
-
-const LEFT_OUT_OF_DIAGNOSTICS: ReadonlySet<string> = new Set([
-  "activity",
-  "renderer source",
-  "test load query failed",
-  "the fake team could not change its card",
-]);
-
-const NEST_LOGGER =
-  "packages/core/src/modules/logging/services/nest-logger/nest-logger.service.ts";
+const ALL_MESSAGES = [...GENERATED_LOG_MESSAGES, ...HAND_WRITTEN_LOG_MESSAGES];
 
 const PASSES_A_MESSAGE_ON = [
   "packages/core/src/modules/logging/adapters/logger/pino-logger.adapter.ts",
@@ -59,12 +34,7 @@ const MESSAGE_IN_A_VARIABLE = [
   "packages/core/src/modules/worktree/services/worktree-recreation/worktree-recreation.service.ts",
 ];
 
-const logged = SOURCES.flatMap((folder) => sourcesUnder(join(ROOT, folder)))
-  .map((file) => ({
-    file: relative(ROOT, file).replaceAll("\\", "/"),
-    messages: loggedIn(file),
-  }))
-  .filter(({ file }) => file !== NEST_LOGGER);
+const logged = loggingFiles();
 
 const CATALOG =
   "packages/core/src/modules/problem-report/domain/diagnostics/log-messages.catalog.ts";
@@ -76,19 +46,10 @@ function assertNone(found: readonly string[], toDo: string): void {
 }
 
 describe("the log messages a problem report may show", () => {
-  it("name every message the code logs", () => {
-    const missing = logged.flatMap(({ file, messages }) =>
-      [...messages.literals]
-        .filter(
-          (message) =>
-            !ALL_MESSAGES.has(message) && !LEFT_OUT_OF_DIAGNOSTICS.has(message),
-        )
-        .map((message) => `${file}: ${message}`),
-    );
-
-    assertNone(
-      missing,
-      `Add each message below to LOG_MESSAGES in ${CATALOG} so the diagnostics of a problem report show it, or to LEFT_OUT_OF_DIAGNOSTICS in ${GUARD} so they read "another message":`,
+  it(`are generated from the code: run ${GENERATE} after changing one`, () => {
+    assert.ok(
+      generatedOnDisk() === generatedFrom(logged),
+      `${GENERATED} is not what the code logs. Run \`${GENERATE}\` and commit the file.`,
     );
   });
 
@@ -97,33 +58,42 @@ describe("the log messages a problem report may show", () => {
       messages.templates
         .filter(
           ({ pattern }) =>
-            ![...ALL_MESSAGES].some((message) => pattern.test(message)),
+            !ALL_MESSAGES.some((message) => pattern.test(message)),
         )
         .map(({ text }) => `${file}: ${text}`),
     );
 
     assertNone(
       missing,
-      `Add every text each template below can log to LOG_MESSAGES in ${CATALOG}, so the diagnostics of a problem report show it:`,
+      `Add every text each template below can log to HAND_WRITTEN_LOG_MESSAGES in ${CATALOG}, so the diagnostics of a problem report show it:`,
     );
   });
 
-  it("name no message the code no longer logs", () => {
+  it("name by hand only a message the generator cannot read", () => {
+    const written = HAND_WRITTEN_LOG_MESSAGES.filter((message) =>
+      logged.some(({ messages }) => messages.literals.has(message)),
+    );
+
+    assertNone(
+      written,
+      `Remove each message below from HAND_WRITTEN_LOG_MESSAGES in ${CATALOG}: a log call writes it whole, so \`${GENERATE}\` finds it:`,
+    );
+  });
+
+  it("name by hand no message the code no longer logs", () => {
     const inVariables = logged.filter(({ file }) =>
       MESSAGE_IN_A_VARIABLE.includes(file),
     );
-    const stale = [...ALL_MESSAGES].filter(
+    const stale = HAND_WRITTEN_LOG_MESSAGES.filter(
       (message) =>
-        !logged.some(
-          ({ messages }) =>
-            messages.literals.has(message) ||
-            messages.templates.some(({ pattern }) => pattern.test(message)),
+        !logged.some(({ messages }) =>
+          messages.templates.some(({ pattern }) => pattern.test(message)),
         ) && !inVariables.some(({ messages }) => messages.strings.has(message)),
     );
 
     assertNone(
       stale,
-      `Remove each message below from LOG_MESSAGES in ${CATALOG}, or write it there as the code now logs it:`,
+      `Remove each message below from HAND_WRITTEN_LOG_MESSAGES in ${CATALOG}, or write it there as the code now logs it:`,
     );
   });
 
@@ -138,7 +108,7 @@ describe("the log messages a problem report may show", () => {
 
     assertNone(
       unread.filter((file) => !known.includes(file)),
-      `Write the message of each log call in the call, as a text or a template. A file below that cannot goes in ${GUARD}: in MESSAGE_IN_A_VARIABLE when its messages are texts of the same file, then add them to LOG_MESSAGES in ${CATALOG}, or in PASSES_A_MESSAGE_ON when it logs what another file gives it:`,
+      `Write the message of each log call in the call, as a text or a template. A file below that cannot goes in ${GUARD}: in MESSAGE_IN_A_VARIABLE when its messages are texts of the same file, then add them to HAND_WRITTEN_LOG_MESSAGES in ${CATALOG}, or in PASSES_A_MESSAGE_ON when it logs what another file gives it:`,
     );
     assertNone(
       known.filter((file) => !unread.includes(file)),
