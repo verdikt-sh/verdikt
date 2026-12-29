@@ -79,9 +79,9 @@ export function useUnsentDocuments(taskId: string): readonly UnsentItem[] {
   return reads ? (list.data ?? NO_ITEMS) : NO_ITEMS;
 }
 
-export function useTaskHasUnsent(taskId: string): boolean {
+export function useTaskIdsWithUnsent(): ReadonlySet<string> {
   const { list, reads } = useUnsentList((items) =>
-    items.some((item) => item.taskId === taskId),
+    items.flatMap(({ taskId }) => (taskId === null ? [] : [taskId])),
   );
-  return reads && list.data === true;
+  return new Set(reads ? list.data : []);
 }

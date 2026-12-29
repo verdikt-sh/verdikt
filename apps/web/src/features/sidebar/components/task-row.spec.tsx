@@ -84,10 +84,12 @@ function renderRow(
     pickedUp = null,
     stepsWaiting = 0,
     past = [],
+    notSent = false,
   }: Pick<Partial<Task>, "state" | "sessions" | "pickedUp"> & {
     renaming?: Renaming;
     stepsWaiting?: number;
     past?: readonly string[];
+    notSent?: boolean;
   } = {},
 ): void {
   const [, row] = toTreeRows(
@@ -115,6 +117,7 @@ function renderRow(
         <div role="tree">
           <TaskRow
             row={row}
+            notSent={notSent}
             selected={false}
             dragging={false}
             drop={null}
@@ -140,6 +143,18 @@ function renderRow(
     </QueryClientProvider>,
   );
 }
+
+it("says in its name that something of the task is not sent, with a mark", async () => {
+  renderRow(
+    { kind: "worktree", status: "ready", path: "/w", failure: null },
+    { notSent: true },
+  );
+
+  const row = await screen.findByRole("treeitem", {
+    name: "Fix the login, Something here is not sent",
+  });
+  expect(row.innerHTML).toContain("lucide-cloud-off");
+});
 
 it("marks a task whose worktree failed like one that needs you, and says why in its name", async () => {
   renderRow({
