@@ -1,7 +1,11 @@
 import type { WorktreePresence } from "@repo/sdk";
 import { TASK_RUNS_AT_MOST } from "@repo/sdk/task-title";
-import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { beforeEach, expect, it, vi } from "vitest";
+import {
+  focusManager,
+  QueryClient,
+  QueryObserver,
+} from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   invalidateServerState,
@@ -12,6 +16,7 @@ import {
   taskRunsQuery,
   worktreePresenceQuery,
 } from "~/lib/host-queries";
+import { Route as OpenInSettings } from "~/routes/settings/open-in";
 
 const CONNECTED = {
   connection: {
@@ -154,6 +159,77 @@ it("lets the host finish the Open in list when the screen that asked for it is l
   expect(host.openInList).toHaveBeenCalledOnce();
   expect(host.openInList.mock.calls[0]?.[0]?.aborted ?? false).toBe(false);
   unsubscribe();
+});
+
+describe("the Open in list", () => {
+  const DETECTED = { items: [], detected: true };
+  let queryClient: QueryClient;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    host.openInList.mockResolvedValue(DETECTED);
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    queryClient.mount();
+  });
+
+  afterEach(() => {
+    queryClient.unmount();
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+  });
+
+  async function openTask(): Promise<() => void> {
+    const shown = new QueryObserver(queryClient, openInQuery());
+    const leave = shown.subscribe(() => undefined);
+    await vi.advanceTimersByTimeAsync(10);
+    return leave;
+  }
+
+  it("is not read again by each task opened in the next five minutes, then is", async () => {
+    for (let opened = 0; opened < 5; opened += 1) {
+      (await openTask())();
+    }
+    expect(host.openInList).toHaveBeenCalledOnce();
+
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    (await openTask())();
+    expect(host.openInList).toHaveBeenCalledOnce();
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    (await openTask())();
+    expect(host.openInList).toHaveBeenCalledTimes(2);
+  });
+
+  it("is read again as soon as the user comes back to the window, as after installing an app", async () => {
+    const leave = await openTask();
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await vi.advanceTimersByTimeAsync(10);
+
+    expect(host.openInList).toHaveBeenCalledTimes(2);
+    leave();
+  });
+
+  it("is read again each time Settings, Open in opens", async () => {
+    (await openTask())();
+    const loader = OpenInSettings.options.loader;
+    if (typeof loader !== "function") throw new Error("no loader");
+
+    await loader({ context: { queryClient } } as never);
+
+    expect(host.openInList).toHaveBeenCalledTimes(2);
+  });
+
+  it("is read again by the next task when the apps could not be detected", async () => {
+    host.openInList.mockResolvedValueOnce({ items: [], detected: false });
+    (await openTask())();
+
+    (await openTask())();
+
+    expect(host.openInList).toHaveBeenCalledTimes(2);
+  });
 });
 
 it("names the tasks whose worktree the cache last read as missing, and drops one read again as present", () => {
