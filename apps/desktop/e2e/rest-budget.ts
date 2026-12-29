@@ -1,6 +1,12 @@
+import { writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { type ElectronApplication, expect, type Page } from "@playwright/test";
+import {
+  type ElectronApplication,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
 
 import { firstWindowSeenBy } from "./first-document.js";
 
@@ -11,7 +17,9 @@ const CALLBACK_RUNS = "__callbackRuns";
 const WORKTREE_CHECK_MS = 2000;
 const MOST_WORKTREE_CHECKS = Math.floor(REST_MS / WORKTREE_CHECK_MS) + 1;
 
-type Runs = { count: number; worktreeChecks: number };
+type Run = { name: string; delay: unknown; at: number; setBy: string };
+
+type Runs = { count: number; worktreeChecks: number; ran: Run[] };
 
 type Rest = {
   callbacks: number;
@@ -21,15 +29,19 @@ type Rest = {
 
 export function countCallbacks(): void {
   const worktreeCheckMs = 2000;
-  const runs = { count: 0, worktreeChecks: 0 };
+  const runs: Runs = { count: 0, worktreeChecks: 0, ran: [] };
   Reflect.set(window, "__callbackRuns", runs);
   const counted = (
     handler: unknown,
     kind: "count" | "worktreeChecks",
+    from: Omit<Run, "at">,
   ): unknown =>
     typeof handler === "function"
       ? (...args: unknown[]): unknown => {
           runs[kind] += 1;
+          if (kind === "count") {
+            runs.ran.push({ ...from, at: Math.round(performance.now()) });
+          }
           return Reflect.apply(handler, window, args);
         }
       : handler;
@@ -45,7 +57,11 @@ export function countCallbacks(): void {
           ? "worktreeChecks"
           : "count";
       return Reflect.apply(original, window, [
-        counted(handler, kind),
+        counted(handler, kind, {
+          name,
+          delay: timing[0],
+          setBy: new Error("set").stack ?? "",
+        }),
         ...timing,
       ]);
     });
@@ -66,6 +82,7 @@ async function restartCount(page: Page): Promise<void> {
     Object.assign(Reflect.get(window, name) as object, {
       count: 0,
       worktreeChecks: 0,
+      ran: [],
     });
   }, CALLBACK_RUNS);
 }
@@ -89,7 +106,12 @@ export async function rest(page: Page): Promise<Rest> {
   await quiet(page);
   await restartCount(page);
   await sleep(REST_MS);
-  const { count, worktreeChecks } = await callbackRuns(page);
+  const { count, worktreeChecks, ran } = await callbackRuns(page);
+  if (count > 0) {
+    const path = test.info().outputPath("callbacks-at-rest.json");
+    writeFileSync(path, JSON.stringify(ran, null, 2));
+    await test.info().attach("callbacks-at-rest.json", { path });
+  }
   expect(worktreeChecks).toBeLessThanOrEqual(MOST_WORKTREE_CHECKS);
   return page.evaluate((runs) => {
     const animations = document.getAnimations();

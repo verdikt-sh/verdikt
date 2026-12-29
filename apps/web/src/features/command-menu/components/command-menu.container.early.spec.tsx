@@ -1,4 +1,7 @@
-import { SHORTCUT_MESSAGE } from "@repo/sdk/electron-bridge";
+import {
+  SHORTCUT_MESSAGE,
+  TYPING_READY_MESSAGE,
+} from "@repo/sdk/electron-bridge";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -53,12 +56,17 @@ it("opens on a ⌘K pressed while the menu was still loading, once it has loaded
     flowConversations: [],
     toolConversations: [],
   });
+  const post = vi.spyOn(window, "postMessage");
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
   await act(() => router.load());
+  expect(post).not.toHaveBeenCalledWith(
+    { type: TYPING_READY_MESSAGE },
+    expect.anything(),
+  );
 
   act(() => {
     window.dispatchEvent(

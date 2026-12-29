@@ -20,6 +20,7 @@ import {
   removeScratch,
 } from "./new-task-screen.js";
 import { homeOf, type ScriptRepo } from "./script-tasks.js";
+import { commandMenu } from "./server-screen.js";
 import { startHookedSession, typeHook } from "./session-status-screen.js";
 import { openedExternally, stubOpenExternal } from "./terminal-links.js";
 
@@ -78,8 +79,9 @@ async function fromCommandMenu(
     const contents = BrowserWindow.getAllWindows()[0]?.webContents;
     for (const event of sent) contents?.sendInputEvent(event);
   }, shortcut("command-menu"));
-  await page.getByRole("combobox").fill("report a problem");
-  await page.getByRole("option", { name: row }).click();
+  const menu = commandMenu(page);
+  await menu.getByRole("combobox").fill("report a problem");
+  await menu.getByRole("option", { name: row }).click();
 }
 
 async function leaveBox(page: Page): Promise<void> {

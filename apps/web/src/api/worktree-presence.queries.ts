@@ -12,6 +12,8 @@ import { isMissing, type MissingPresence } from "~/lib/missing-worktree";
 
 const TASK_ID_SEPARATOR = " ";
 
+const OUTLIVES_A_REREAD_MS = 2 * PRESENCE_REREAD_MS;
+
 export function useWorktreePresence(taskId: string, enabled: boolean) {
   return useQuery({ ...worktreePresenceQuery(taskId), enabled });
 }
@@ -22,7 +24,7 @@ export function useMissingWorktree(
   const presence = useQuery({
     ...worktreePresenceQuery(task?.id ?? ""),
     enabled: task?.worktree.status === "ready",
-    staleTime: PRESENCE_REREAD_MS,
+    staleTime: OUTLIVES_A_REREAD_MS,
   }).data;
   return isMissing(presence) ? presence : null;
 }

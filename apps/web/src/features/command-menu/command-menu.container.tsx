@@ -61,11 +61,7 @@ export function CommandMenuContainer() {
     }
   });
 
-  useEffect(() => {
-    if (!open) {
-      typingReady();
-    }
-  }, [open]);
+  useEffect(() => (open ? typingReady : undefined), [open]);
 
   useEffect(() => {
     const preparing = { live: true, stop: () => {} };

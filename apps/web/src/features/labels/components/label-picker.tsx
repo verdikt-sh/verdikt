@@ -43,7 +43,7 @@ const EXAMPLE = "Type a name and a value, like client=acme, or a single word.";
 function putCaretAfterPrefill({
   currentTarget: field,
 }: React.FocusEvent<HTMLInputElement>): void {
-  requestAnimationFrame(() => {
+  queueMicrotask(() => {
     if (field.selectionStart === 0) {
       field.setSelectionRange(field.value.length, field.value.length);
     }
