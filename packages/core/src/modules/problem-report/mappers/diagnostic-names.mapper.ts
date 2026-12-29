@@ -1,6 +1,7 @@
 import { AGENT_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/agent-log-messages.catalog";
 import { COMMAND_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/command-log-messages.catalog";
 import { FLOW_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/flow-log-messages.catalog";
+import { GIT_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/git-log-messages.catalog";
 import { LOG_DETAILS } from "@repo/core/modules/problem-report/domain/diagnostics/log-details.catalog";
 import { LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/log-messages.catalog";
 import { NOTIFICATION_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/notification-log-messages.catalog";
@@ -79,6 +80,7 @@ export function messageOf(text: string): string {
   return LOG_MESSAGES.has(text) ||
     AGENT_LOG_MESSAGES.has(text) ||
     COMMAND_LOG_MESSAGES.has(text) ||
+    GIT_LOG_MESSAGES.has(text) ||
     FLOW_LOG_MESSAGES.has(text) ||
     NOTIFICATION_LOG_MESSAGES.has(text)
     ? text

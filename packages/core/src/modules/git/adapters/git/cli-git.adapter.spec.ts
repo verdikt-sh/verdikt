@@ -133,6 +133,69 @@ describe("CliGitAdapter's internal mode", () => {
   });
 });
 
+describe("CliGitAdapter's snapshot", () => {
+  let top: string;
+  let bed: Awaited<ReturnType<typeof bootRealProcessService>>;
+
+  beforeEach(async () => {
+    top = await realpath(await mkdtemp(join(tmpdir(), "verdikt-snapshot-")));
+    bed = await bootRealProcessService();
+  });
+
+  afterEach(async () => {
+    await bed.close();
+    await rm(top, { recursive: true, force: true });
+  });
+
+  it("says in the log which path git could not add", async () => {
+    const logger = new FakeLoggerAdapter();
+    const env = { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: top };
+    const adapter = new CliGitAdapter({
+      processes: bed.service,
+      shell: {
+        whenUsable: () => Promise.resolve(),
+        agentEnvironment: (extra) => ({ ...env, ...extra }),
+      },
+      logger,
+      needsDeveloperTools: false,
+    });
+    const repo = {
+      git: (await adapter.locate(env.PATH)) ?? "git",
+      root: top,
+    };
+    const git = (...args: string[]): string =>
+      String(spawnSync("git", args, { cwd: top, env }).stdout).trim();
+    git("init", "--quiet");
+    const who = [
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.invalid",
+    ];
+    git(...who, "commit", "--quiet", "--allow-empty", "-m", "first");
+    const parent = git("rev-parse", "HEAD");
+    mkdirSync(join(top, "scaffold"));
+    git("init", "--quiet", "scaffold");
+
+    await expect(
+      adapter.snapshot({ ...repo, parent, message: "snapshot" }),
+    ).resolves.toBeNull();
+
+    expect(logger.entries).toEqual([
+      expect.objectContaining({
+        level: "warn",
+        message: "git could not snapshot a worktree",
+        fields: expect.objectContaining({
+          command: "add",
+          code: 128,
+          timedOut: false,
+          stderr: expect.stringContaining("'scaffold/' does not have a commit"),
+        }),
+      }),
+    ]);
+  });
+});
+
 describe("CliGitAdapter's restore", () => {
   it("restores the working tree only, from the commit given, past an option-looking path", async () => {
     const processes = new RecordingProcesses();

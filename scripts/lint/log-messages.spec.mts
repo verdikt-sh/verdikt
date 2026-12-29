@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import { AGENT_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/agent-log-messages.catalog.ts";
 import { COMMAND_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/command-log-messages.catalog.ts";
 import { FLOW_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/flow-log-messages.catalog.ts";
+import { GIT_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/git-log-messages.catalog.ts";
 import { LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/log-messages.catalog.ts";
 import { NOTIFICATION_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/notification-log-messages.catalog.ts";
 import { loggedBy, loggedIn, sourcesUnder } from "./log-messages.mts";
@@ -13,6 +14,7 @@ const ALL_MESSAGES: ReadonlySet<string> = new Set([
   ...LOG_MESSAGES,
   ...AGENT_LOG_MESSAGES,
   ...COMMAND_LOG_MESSAGES,
+  ...GIT_LOG_MESSAGES,
   ...FLOW_LOG_MESSAGES,
   ...NOTIFICATION_LOG_MESSAGES,
 ]);

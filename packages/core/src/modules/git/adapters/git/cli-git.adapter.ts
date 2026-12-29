@@ -164,6 +164,7 @@ export class CliGitAdapter implements GitPort {
     this.commits = new GitCommitClient({
       run: (invocation, run) => this.executable.internal(invocation, run),
       filters: (invocation) => this.executable.filterOverrides(invocation),
+      logger: options.logger,
     });
   }
 
@@ -345,9 +346,7 @@ export class CliGitAdapter implements GitPort {
     return ran.timedOut ? "timed-out" : removalOf(text(ran.stderr));
   }
 
-  public async uncommitted(
-    input: GitUncommittedInput,
-  ): Promise<GitUncommitted> {
+  public uncommitted(input: GitUncommittedInput): Promise<GitUncommitted> {
     return this.changes.list(input);
   }
 

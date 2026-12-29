@@ -41,6 +41,7 @@ import type {
   GitSnapshotInput,
   GitTakePathsInput,
 } from "@repo/core/modules/git/adapters/git/git.port";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type { RunOutput } from "@repo/core/modules/process/process.service";
 
 export interface GitCommitRuns {
@@ -49,6 +50,7 @@ export interface GitCommitRuns {
     options: GitInternalOptions,
   ): Promise<RunOutput>;
   filters(invocation: GitReadInvocation): Promise<string[]>;
+  logger: Pick<LoggerPort, "warn">;
 }
 
 const SNAPSHOT_AUTHOR = {
@@ -353,7 +355,7 @@ export class GitCommitClient {
       args: ["read-tree", ...(known ? ["--reset"] : []), input.parent],
       env,
     });
-    if (!succeeded(read)) {
+    if (!this.isDone("read-tree", read)) {
       return null;
     }
     const added = await this.filtered(input, { args: ["add", "-A"], env });
@@ -361,7 +363,20 @@ export class GitCommitClient {
       return null;
     }
     const tree = await this.write(input, { args: ["write-tree"], env });
-    return succeeded(tree) ? text(tree.output) : null;
+    return this.isDone("write-tree", tree) ? text(tree.output) : null;
+  }
+
+  private isDone(command: string, ran: RunOutput): boolean {
+    const isDone = succeeded(ran);
+    if (!isDone) {
+      this.runs.logger.warn("git could not snapshot a worktree", {
+        command,
+        code: ran.exit.code,
+        timedOut: ran.timedOut,
+        stderr: text(ran.stderr),
+      });
+    }
+    return isDone;
   }
 
   private async addedToo(
@@ -411,7 +426,8 @@ export class GitCommitClient {
     { args, ...options }: WriteCall,
   ): Promise<boolean> {
     const invocation = { git, args, cwd: root };
-    return succeeded(
+    return this.isDone(
+      args[0] ?? "git",
       await this.runs.run(invocation, {
         timeoutMs: WRITE_TIMEOUT_MS,
         overrides: await this.runs.filters(invocation),
