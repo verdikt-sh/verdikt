@@ -32,7 +32,7 @@ import {
 import { LINUX_TAG, withApp } from "./launch-app.js";
 import { mockupTaskId, mockupTasks } from "./mockup-tasks.js";
 import { flowOption, heading, prompt } from "./new-task-screen.js";
-import type { ScriptRepo } from "./script-tasks.js";
+import { type ScriptRepo, taskShell } from "./script-tasks.js";
 import { sessionRow } from "./session-screen.js";
 import {
   glyphOf,
@@ -136,7 +136,9 @@ test("⌘B still works while the terminal has focus, and the terminal never sees
     async (app) => {
       const page = await openApp(app);
       await openTaskShell(app, page);
-      await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+      await expect(
+        taskShell(page).locator(".xterm-helper-textarea"),
+      ).toBeFocused();
       await countPageKeys(page);
 
       await sendKeys(app, shortcut("toggle-sidebar"));
@@ -145,7 +147,9 @@ test("⌘B still works while the terminal has focus, and the terminal never sees
 
       await expectTerminalText(page, "echo:plain");
       await expect(terminalScreen(page)).not.toContainText("echo:bplain");
-      await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+      await expect(
+        taskShell(page).locator(".xterm-helper-textarea"),
+      ).toBeFocused();
       const keys = await pageKeys(page);
       expect(keys).not.toContainEqual(expect.stringContaining("KeyB"));
     },
@@ -159,7 +163,9 @@ test("⌘N opens New task while the terminal has focus, and the terminal never s
     async (app) => {
       const page = await openApp(app);
       await openTaskShell(app, page);
-      await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+      await expect(
+        taskShell(page).locator(".xterm-helper-textarea"),
+      ).toBeFocused();
       await countPageKeys(page);
 
       await sendKeys(app, shortcut("new-task"));
@@ -264,7 +270,7 @@ test("with the terminal focused, ⌘O, ⌘, and ⌘[ act as anywhere else, and t
       const page = await openApp(app);
       const { taskId } = await openTaskShell(app, page);
       const work = new RegExp(`/tasks/${taskId}/work$`, "u");
-      const terminal = page.locator(".xterm-helper-textarea");
+      const terminal = taskShell(page).locator(".xterm-helper-textarea");
       await expect(terminal).toBeFocused();
       await countPageKeys(page);
 
@@ -618,7 +624,7 @@ test("⌘↵ with the terminal focused reaches the shell as Enter and confirms n
       const page = await openApp(app);
       const { taskId } = await openTaskShell(app, page);
       const work = new RegExp(`/tasks/${taskId}/work$`, "u");
-      const terminal = page.locator(".xterm-helper-textarea");
+      const terminal = taskShell(page).locator(".xterm-helper-textarea");
       await expect(terminal).toBeFocused();
       await countPageKeys(page);
 
@@ -646,7 +652,7 @@ test("with the terminal focused, ⌘W and ⇧⌘↵ do nothing and send the shel
       const page = await openApp(app);
       const { taskId } = await openTaskShell(app, page);
       const work = new RegExp(`/tasks/${taskId}/work$`, "u");
-      const terminal = page.locator(".xterm-helper-textarea");
+      const terminal = taskShell(page).locator(".xterm-helper-textarea");
       await expect(terminal).toBeFocused();
       await countPageKeys(page);
 
@@ -696,13 +702,15 @@ test(
       async (app) => {
         const page = await openApp(app);
         await openTaskShell(app, page);
-        await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+        await expect(
+          taskShell(page).locator(".xterm-helper-textarea"),
+        ).toBeFocused();
         await app.evaluate(({ clipboard }) => clipboard.writeText("pasted"));
 
         await sendKeys(app, [...shortcut("paste-in-terminal"), ...ENTER]);
         await expectTerminalText(page, "echo:pasted");
 
-        const screen = page.locator(".xterm-screen");
+        const screen = taskShell(page).locator(".xterm-screen");
         const box = await screen.boundingBox();
         const rows = await terminalScreen(page).locator("> div").all();
         const texts = await Promise.all(rows.map((row) => row.textContent()));

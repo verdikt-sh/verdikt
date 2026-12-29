@@ -13,6 +13,7 @@ export async function expectTerminalText(
 }
 
 export async function focusTerminal(page: Page): Promise<void> {
-  await page.locator(".xterm", { has: terminalScreen(page) }).click();
-  await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+  const terminal = page.locator(".xterm", { has: terminalScreen(page) });
+  await terminal.click();
+  await expect(terminal.locator(".xterm-helper-textarea")).toBeFocused();
 }

@@ -11,6 +11,7 @@ import {
   taskPanel,
   writeTaskDocument,
 } from "./reader-screen.js";
+import { taskShell } from "./script-tasks.js";
 
 const WINDOW = { width: 1440, height: 900 };
 const WAITS = "__verdiktFindWaits";
@@ -41,7 +42,7 @@ function research(lines: number): string {
 }
 
 async function terminalTookTheFocus(page: Page): Promise<void> {
-  await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+  await expect(taskShell(page).locator(".xterm-helper-textarea")).toBeFocused();
 }
 
 test(

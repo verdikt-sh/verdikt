@@ -16,6 +16,7 @@ import {
   taskPanel,
   writeTaskDocument,
 } from "./reader-screen.js";
+import { taskShell } from "./script-tasks.js";
 import { focusTerminal } from "./terminal-screen.js";
 
 const NAMES = ["plan.md", "notes.md", "todo.md"];
@@ -81,7 +82,9 @@ test("the keyboard opens a file, goes from tab to tab, reopens the closed ones a
       await expectShown(page, "todo.md");
       await sendKeys(app, [...shortcut("next-tab"), ...shortcut("next-tab")]);
       await expectShown(page, "notes.md");
-      await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+      await expect(
+        taskShell(page).locator(".xterm-helper-textarea"),
+      ).toBeFocused();
       expect(await pageKeys(page)).not.toContainEqual(
         expect.stringMatching(/ctrl\+(Tab|Digit)/u),
       );

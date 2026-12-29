@@ -21,6 +21,7 @@ import { withApp } from "./launch-app.js";
 import { mockupTasks } from "./mockup-tasks.js";
 import { heading } from "./new-task-screen.js";
 import { writeTaskDocument } from "./reader-screen.js";
+import { taskShell } from "./script-tasks.js";
 
 const COMMAND_K: KeyEvent[] = shortcut("command-menu");
 
@@ -115,7 +116,9 @@ test("⌘K from the terminal finds a task by a name with one typo, and Enter ope
       await expect(heading(page)).toBeVisible();
       const { taskId, sessionId } = await createTask(app, page, RATE_LIMITING);
       await openTaskShell(app, page);
-      await expect(terminalField(page)).toBeFocused();
+      await expect(
+        taskShell(page).locator(".xterm-helper-textarea"),
+      ).toBeFocused();
 
       await sendKeys(app, COMMAND_K);
       await expect(commandMenu(page)).toBeVisible();
