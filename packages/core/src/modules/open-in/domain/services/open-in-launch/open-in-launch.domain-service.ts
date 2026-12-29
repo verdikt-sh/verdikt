@@ -1,10 +1,7 @@
 import { dirname } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
-import {
-  DEFAULT_APP,
-  OPEN_IN_CATALOG,
-} from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
+import { OPEN_IN_CATALOG } from "@repo/core/modules/open-in/domain/open-in/open-in.catalog";
 import {
   OpenInAppMissingException,
   OpenInCommandFailedException,
@@ -277,6 +274,10 @@ export class OpenInLaunchDomainService {
     @Inject(OPEN_IN_CATALOG) private readonly catalog: OpenInCatalog,
   ) {}
 
+  public letsTheSystemChoose(target: LaunchTarget): boolean {
+    return target.kind === "finder";
+  }
+
   public plan({
     target,
     path,
@@ -309,7 +310,7 @@ export class OpenInLaunchDomainService {
       itemId: target.id,
       program: "open",
       args:
-        target.kind === "finder" || target.bundleId === null
+        this.letsTheSystemChoose(target) || target.bundleId === null
           ? [path]
           : ["-b", target.bundleId, path],
       cwd: "/",
@@ -339,16 +340,6 @@ export class OpenInLaunchDomainService {
       ],
       cwd: worktree,
       env: { [PATH_VARIABLE]: path },
-    };
-  }
-
-  public defaultAppPlan(path: string): LaunchPlan {
-    return {
-      itemId: DEFAULT_APP.id,
-      program: "open",
-      args: [path],
-      cwd: "/",
-      env: {},
     };
   }
 

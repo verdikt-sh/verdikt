@@ -3,6 +3,11 @@ import { FakeFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/
 import { FLOW_DISK_PORT } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { FakeGitHistoryAdapter } from "@repo/core/modules/git/adapters/git-history/fake-git-history.adapter";
 import { GIT_HISTORY_PORT } from "@repo/core/modules/git/adapters/git-history/git-history.port";
+import { DETECTED_APPS_PORT } from "@repo/core/modules/open-in/adapters/detected-apps/detected-apps.port";
+import {
+  FAKE_DETECTED_APPS,
+  FakeDetectedAppsAdapter,
+} from "@repo/core/modules/open-in/adapters/detected-apps/fake-detected-apps.adapter";
 import {
   IN_MEMORY_TOOLS_HOME,
   InMemoryToolDiskAdapter,
@@ -46,6 +51,10 @@ export async function bootTools(): Promise<ToolBed> {
   const bed = await bootTaskCreation({
     imports: [CoreToolModule],
     overrides: [
+      {
+        provide: DETECTED_APPS_PORT,
+        useValue: new FakeDetectedAppsAdapter([...FAKE_DETECTED_APPS, "zed"]),
+      },
       { provide: TOOL_DISK_PORT, useValue: toolDisk },
       { provide: GIT_HISTORY_PORT, useValue: history },
       { provide: FLOW_DISK_PORT, useValue: flowDisk },

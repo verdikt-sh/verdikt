@@ -16,6 +16,7 @@ import {
 import type { OpenInCatalog } from "@repo/core/modules/open-in/domain/open-in/open-in.types";
 import { OpenInLaunchDomainService } from "@repo/core/modules/open-in/domain/services/open-in-launch/open-in-launch.domain-service";
 import { OpenInListDomainService } from "@repo/core/modules/open-in/domain/services/open-in-list/open-in-list.domain-service";
+import { OpenInLauncherService } from "@repo/core/modules/open-in/services/open-in-launcher/open-in-launcher.service";
 import { OpenInReaderService } from "@repo/core/modules/open-in/services/open-in-reader/open-in-reader.service";
 
 export interface OpenInEditorInput {
@@ -34,6 +35,7 @@ export class OpenInService {
     private readonly launch: OpenInLaunchDomainService,
     private readonly list: OpenInListDomainService,
     private readonly reader: OpenInReaderService,
+    private readonly launches: OpenInLauncherService,
     @Inject(LAUNCHER_PORT) private readonly launcher: LauncherPort,
     @Inject(OPEN_IN_DISK_PORT) private readonly disk: OpenInDiskPort,
     @Inject(OPEN_IN_CATALOG) private readonly catalog: OpenInCatalog,
@@ -49,10 +51,11 @@ export class OpenInService {
   }
 
   public async openInDefaultApp(path: string): Promise<OpenedFile> {
-    const outcome = await this.launcher.launch(
-      this.launch.defaultAppPlan(path),
-    );
-    this.launch.settle(DEFAULT_APP, outcome);
+    await this.launches.open({
+      target: DEFAULT_APP,
+      path,
+      worktree: dirname(path),
+    });
     return { name: DEFAULT_APP.name, shown: this.disk.shown(path) };
   }
 
@@ -61,10 +64,7 @@ export class OpenInService {
     cwd = dirname(path),
   }: OpenInEditorInput): Promise<OpenedFile> {
     const target = this.list.defaultEditor((await this.reader.read()).items);
-    const outcome = await this.launcher.launch(
-      this.launch.plan({ target, path, worktree: cwd }),
-    );
-    this.launch.settle(target, outcome);
+    await this.launches.open({ target, path, worktree: cwd });
     return {
       name: target.name,
       shown: this.launch.shown(target, this.disk.shown(path)),

@@ -285,6 +285,10 @@ const EXCEPTION_MESSAGES = {
     text: "{name} stopped with an error",
     detail: "Check its command in Settings › Open in.",
   },
+  "OPEN_IN.PROGRAM_REFUSED": {
+    text: "Verdikt doesn't open programs or installers",
+    action: "{reveal}",
+  },
   "DOCUMENT.NOT_DELETABLE": { text: "{file} can't be deleted" },
   "DOCUMENT.TASK_FOLDER_READ_ONLY": {
     text: "Couldn't delete {file}",

@@ -16,3 +16,7 @@ export class OpenInAppMissingException extends ExceptionBase {
 export class OpenInCommandFailedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.OPEN_IN_COMMAND_FAILED;
 }
+
+export class OpenInProgramRefusedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.OPEN_IN_PROGRAM_REFUSED;
+}

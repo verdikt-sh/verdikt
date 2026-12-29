@@ -7,6 +7,7 @@ import {
   ToolNotCreatedException,
 } from "@repo/core/modules/tool/domain/tool/tool.exceptions";
 import { GetToolQuery } from "@repo/core/modules/tool/queries/get-tool/get-tool.query";
+import { saveOpenInList } from "@repo/core/test-utils/open-in-testing";
 import {
   bootTools,
   PERSONAL_TOOLS,
@@ -34,6 +35,8 @@ describe("CreateToolFileCommand", () => {
     await create(bed.repoId, "clients/search");
 
     expect(bed.launcher.plans[0]?.args).toEqual([
+      "-b",
+      "dev.zed.Zed",
       `${PROJECT_TOOLS}/clients/search.py`,
     ]);
     await expect(
@@ -47,6 +50,17 @@ describe("CreateToolFileCommand", () => {
     ).resolves.not.toBeNull();
   });
 
+  it("writes it, and does not run it, when no editor can open it", async () => {
+    await saveOpenInList(bed.module, [
+      { id: "zed", kind: "editor", name: "Zed", hidden: true },
+    ]);
+
+    await expect(create(bed.repoId, "clients/search")).rejects.toThrow(
+      ToolFileNotOpenedException,
+    );
+    expect(bed.launcher.plans).toEqual([]);
+  });
+
   it("writes it in the language its folder uses the most", async () => {
     bed.toolDisk.put(`${PERSONAL_TOOLS}/notes/today.ts`, "// Today.\n");
     bed.toolDisk.put(`${PERSONAL_TOOLS}/clients/a.py`, "# A.\n");
@@ -55,6 +69,8 @@ describe("CreateToolFileCommand", () => {
     await create(null, "notes/week");
 
     expect(bed.launcher.plans[0]?.args).toEqual([
+      "-b",
+      "dev.zed.Zed",
       `${PERSONAL_TOOLS}/notes/week.ts`,
     ]);
   });

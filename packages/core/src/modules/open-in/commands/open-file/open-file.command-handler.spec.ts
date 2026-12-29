@@ -11,6 +11,7 @@ import {
 import {
   OpenInAppMissingException,
   OpenInFolderMissingException,
+  OpenInProgramRefusedException,
   OpenInWorktreeNotReadyException,
 } from "@repo/core/modules/open-in/domain/open-in/open-in.exceptions";
 import type { OpenInCatalog } from "@repo/core/modules/open-in/domain/open-in/open-in.types";
@@ -207,6 +208,120 @@ describe("OpenFileCommandHandler", () => {
 
     await expect(open(path)).resolves.toEqual(NOT_FOUND);
     expect(bed.launcher.plans).toEqual([]);
+  });
+
+  describe("a program file", () => {
+    it.each([
+      ["a macOS script", "run.command"],
+      ["a macOS terminal profile", "setup.terminal"],
+      ["a macOS installer", "tool.pkg"],
+      ["a macOS disk image", "tool.dmg"],
+      ["a macOS shortcut to anything", "docs.webloc"],
+      ["a Windows program", "tool.exe"],
+      ["a Windows installer", "tool.msi"],
+      ["a Windows script", "run.ps1"],
+      ["a Windows batch file", "run.bat"],
+      ["a Windows command file", "run.cmd"],
+      ["a Windows screen saver", "photo.scr"],
+      ["a Windows shortcut", "notes.lnk"],
+      ["a Linux launcher", "notes.desktop"],
+      ["a Debian package", "tool.deb"],
+      ["an RPM package", "tool.rpm"],
+      ["an AppImage", "tool.AppImage"],
+      ["a Java archive", "tool.jar"],
+      ["a script a terminal runs", "run.sh"],
+      ["an upper case name", "TOOL.PKG"],
+      ["a name with trailing dots", "tool.pkg.."],
+      ["a name with trailing spaces", "tool.exe . "],
+      ["a name with two extensions", "report.pdf.exe"],
+    ])("refuses %s in the default app, %s", async (_kind, name) => {
+      await boot(["finder", "zed"]);
+      bed.folders.addFile(`${WORKTREE}/${name}`);
+
+      await expect(open(name, { using: "default-app" })).rejects.toThrow(
+        OpenInProgramRefusedException,
+      );
+      expect(bed.launcher.plans).toEqual([]);
+    });
+
+    it("refuses a file with an executable bit, whatever its name", async () => {
+      await boot(["finder", "zed"]);
+      bed.folders.addFile(`${WORKTREE}/figures`, { isExecutable: true });
+
+      await expect(open("figures", { using: "default-app" })).rejects.toThrow(
+        OpenInProgramRefusedException,
+      );
+      expect(bed.launcher.plans).toEqual([]);
+    });
+
+    it("refuses a file whose content is a program, whatever its name", async () => {
+      await boot(["finder", "zed"]);
+      bed.folders.addFile(`${WORKTREE}/figures.dat`, {
+        firstBytes: "\u007FELF",
+      });
+
+      await expect(
+        open("figures.dat", { using: "default-app" }),
+      ).rejects.toThrow(OpenInProgramRefusedException);
+      expect(bed.launcher.plans).toEqual([]);
+    });
+
+    it("refuses a link that leads to a program", async () => {
+      await boot(["finder", "zed"]);
+      bed.folders.addFile(`${WORKTREE}/tool.pkg`);
+      bed.folders.addLink(`${WORKTREE}/notes.txt`, `${WORKTREE}/tool.pkg`);
+
+      await expect(open("notes.txt", { using: "default-app" })).rejects.toThrow(
+        OpenInProgramRefusedException,
+      );
+      expect(bed.launcher.plans).toEqual([]);
+    });
+
+    it("refuses it when the default editor falls back on the file manager", async () => {
+      await boot(["finder", "terminal"]);
+      bed.folders.addFile(`${WORKTREE}/run.command`);
+
+      await expect(open("run.command")).rejects.toThrow(
+        OpenInProgramRefusedException,
+      );
+      expect(bed.launcher.plans).toEqual([]);
+    });
+
+    it.each(["build.sh", "build.py"])(
+      "still opens the executable source file %s in a chosen editor",
+      async (name) => {
+        await boot(["finder", "zed"]);
+        bed.folders.addFile(`${WORKTREE}/${name}`, { isExecutable: true });
+
+        await expect(open(name, { using: "editor" })).resolves.toMatchObject({
+          outcome: "opened",
+          name: "Zed",
+        });
+      },
+    );
+
+    it("still shows it in the file manager", async () => {
+      await boot(["finder", "zed"]);
+      bed.folders.addFile(`${WORKTREE}/tool.pkg`, { isExecutable: true });
+
+      await expect(
+        open("tool.pkg", { using: "file-manager" }),
+      ).resolves.toMatchObject({ outcome: "opened", name: "Finder" });
+      expect(bed.launcher.plans[0]?.args).toEqual([
+        "-R",
+        `${WORKTREE}/tool.pkg`,
+      ]);
+    });
+
+    it("opens nothing for an app, which is a folder", async () => {
+      await boot(["finder", "zed"]);
+      bed.folders.addFolder(`${WORKTREE}/Tool.app`);
+
+      await expect(open("Tool.app", { using: "default-app" })).resolves.toEqual(
+        NOT_FOUND,
+      );
+      expect(bed.launcher.plans).toEqual([]);
+    });
   });
 
   it("says the worktree is not ready for a task without one", async () => {

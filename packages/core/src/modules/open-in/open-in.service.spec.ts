@@ -1,4 +1,7 @@
-import { OpenInAppMissingException } from "@repo/core/modules/open-in/domain/open-in/open-in.exceptions";
+import {
+  OpenInAppMissingException,
+  OpenInProgramRefusedException,
+} from "@repo/core/modules/open-in/domain/open-in/open-in.exceptions";
 import { OpenInService } from "@repo/core/modules/open-in/open-in.service";
 import {
   bootOpenIn,
@@ -33,6 +36,30 @@ describe("OpenInService", () => {
         env: {},
       },
     ]);
+  });
+
+  it.each(["Tool.app", "Tool.APP", "Install.workflow", "Disk.sparsebundle"])(
+    "refuses the bundle %s in the default app",
+    async (name) => {
+      bed.folders.addFolder(`/fake/home/${name}`);
+
+      await expect(
+        bed.module.get(OpenInService).openInDefaultApp(`/fake/home/${name}`),
+      ).rejects.toThrow(OpenInProgramRefusedException);
+      expect(bed.launcher.plans).toEqual([]);
+    },
+  );
+
+  it("judges a file that is gone by its name, and lets the system say it is gone", async () => {
+    const openIn = bed.module.get(OpenInService);
+
+    await expect(
+      openIn.openInDefaultApp("/fake/home/gone.pkg"),
+    ).rejects.toThrow(OpenInProgramRefusedException);
+    expect(bed.launcher.plans).toEqual([]);
+
+    await openIn.openInDefaultApp("/fake/home/gone.zip");
+    expect(bed.launcher.plans[0]?.args).toEqual(["/fake/home/gone.zip"]);
   });
 
   it("says Finder could not be opened when open fails", async () => {
