@@ -85,7 +85,10 @@ describe("PtyRunnerService on real terminals", () => {
 
   it("ignores a resize that comes after a hidden terminal's program ended, and serves the others", async () => {
     const { page } = open("ended", "read line; exit 0");
-    const other = open("other", "read line; stty size");
+    const other = open(
+      "other",
+      "until [ \"$(stty size)\" = '30 100' ]; do sleep 0.05; done; echo resized",
+    );
     const output: unknown[] = [];
     other.page.on("message", (frame) => {
       output.push(frame);
@@ -101,13 +104,11 @@ describe("PtyRunnerService on real terminals", () => {
         size: { cols: 100, rows: 30 },
       });
     }
-    await new Promise((resolve) => {
-      setTimeout(resolve, 50);
-    });
-    postMessagePortMessage(other.page, "\r");
 
     await exited("other");
-    expect(output.join("")).toContain("30 100");
+    await vi.waitFor(() => {
+      expect(output.join("")).toContain("resized");
+    });
     expect(logger.entries).toEqual([]);
   });
 
