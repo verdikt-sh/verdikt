@@ -248,6 +248,25 @@ describe("ArchiveService keeps the edits git was told not to look at, on this de
     await expect(readIn(lane, "docs/c.txt")).resolves.toBeNull();
   });
 
+  it("brings back what was edited and added in a folder a sparse index holds as one entry", async () => {
+    git(root, "sparse-checkout", "set", "--cone", "--sparse-index", "app");
+    const path = await readyWorktree();
+    await write(path, {
+      "app/a.txt": EDITED,
+      "docs/b.txt": EDITED,
+      "docs/new.txt": EDITED,
+    });
+
+    await archivedThenRestored(path);
+
+    expect(git(path, "status", "--porcelain")).toBe(
+      " M app/a.txt\n M docs/b.txt\n?? docs/new.txt\n",
+    );
+    await expect(readIn(path, "docs/b.txt")).resolves.toBe(EDITED);
+    await expect(readIn(path, "docs/new.txt")).resolves.toBe(EDITED);
+    await expect(readIn(path, "docs/c.txt")).resolves.toBeNull();
+  });
+
   it("keeps the worktree when a nested repository holds an edit git was told not to look at", async () => {
     const path = await readyWorktree();
     const nested = join(path, "lib");

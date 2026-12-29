@@ -19,6 +19,12 @@ export const CHANGE_DATE_TRUSTED = [
   "core.checkStat=default",
 ];
 
+export const FULL_INDEX = {
+  GIT_CONFIG_COUNT: "1",
+  GIT_CONFIG_KEY_0: "index.sparse",
+  GIT_CONFIG_VALUE_0: "false",
+};
+
 const ASSUME_UNCHANGED_TAG = /^[a-z]/u;
 const SKIP_WORKTREE_TAG = /^s/iu;
 const TAG_LENGTH = 2;

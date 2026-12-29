@@ -11,6 +11,7 @@ import type {
   GitSnapshotStep,
 } from "@repo/core/modules/git/adapters/git/git-executable.client";
 import {
+  FULL_INDEX,
   GitIndexClient,
   nulList,
 } from "@repo/core/modules/git/adapters/git/git-index.client";
@@ -289,6 +290,7 @@ export class GitCommitClient {
     const ran = await this.runs.run(invocation, {
       timeoutMs: WRITE_TIMEOUT_MS,
       overrides: await this.runs.filters(invocation),
+      env: FULL_INDEX,
       input: nulList(written.map(literalPath)),
     });
     return succeeded(ran);
