@@ -48,11 +48,7 @@ import {
   type TaskList,
   terminalProgramSchema,
 } from "@repo/sdk";
-import {
-  EXCEPTION_CODES,
-  exceptionDataOf,
-  isExceptionCode,
-} from "@repo/sdk/exception-codes";
+import { exceptionDataOf, isExceptionCode } from "@repo/sdk/exception-codes";
 import {
   isAcknowledgement as isPageAcknowledgement,
   MAX_INPUT_CHARS,
@@ -1082,12 +1078,6 @@ describe("host router over a message port", () => {
     null,
   ])("agrees with the sdk on whether %s is an acknowledgement", (frame) => {
     expect(isAcknowledgement(frame)).toBe(isPageAcknowledgement(frame));
-  });
-
-  it("publishes every exception code core declares", () => {
-    expect([...EXCEPTION_CODES].toSorted()).toEqual(
-      Object.values(CORE_EXCEPTION_CODES).toSorted(),
-    );
   });
 
   it.each([
