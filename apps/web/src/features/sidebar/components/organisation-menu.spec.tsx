@@ -5,10 +5,9 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-import { settleWithoutAct } from "~/__tests__/settle-without-act";
 import {
   OrganisationMenu,
   type OrganisationMenuProps,
@@ -93,8 +92,9 @@ async function showTriggerBeforeItsMenu() {
     trigger,
     menuArrives: async () => {
       arrival.resolve(null);
-      await import("~/features/sidebar/components/organisation-dropdown");
-      await settleWithoutAct();
+      await waitFor(() => {
+        expect(trigger).not.toBeInTheDocument();
+      });
     },
   };
 }
