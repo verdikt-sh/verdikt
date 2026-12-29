@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0336 — An automation changed while signed out waits in its outbox
+# 0338 — An automation changed while signed out waits in its outbox
 
 An automation changed while its member was signed out could be lost at the next sign-in. Its outbox was closed, as those of the tasks, comments and documents are, and the change was to be found again from its date in the last phase of the first upload. The pull runs well before that phase, and only a row that waits in the outbox is safe from it ([ADR-0293](0293-an-automation-has-a-private-copy-on-its-organisation-s-server-and-runs-on-one-computer.md)): it wrote the server's older copy over the change, on this device and then for good. This changes how the automations use the contract of [ADR-0118](0118-every-upload-phase-sends-through-one-outbox-contract.md), "One contract, `SyncOutbox`, in `libs/sync`"; ADR-0293 stays as it is.
 

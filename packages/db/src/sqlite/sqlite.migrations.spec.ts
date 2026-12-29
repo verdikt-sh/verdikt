@@ -315,7 +315,7 @@ describe("the SQLite migrations, for several organisations (ADR-0183)", () => {
     });
   });
 
-  it("leaves out an automation it knows was only received, and queues every other (ADR-0336)", async () => {
+  it("leaves out an automation it knows was only received, and queues every other (ADR-0338)", async () => {
     await new DatabaseMigrator(db, migrationsBefore("0102")).migrateToLatest();
     const received = "2026-11-14T10:00:01.000Z";
     const mine = organisation(NORTHWIND, true);
@@ -402,7 +402,7 @@ describe("the SQLite migrations, for several organisations (ADR-0183)", () => {
         { owner: "marie", attached: 0, detached_at: AT, leaving_at: AT },
       ],
     },
-  ])("queues the changes $name (ADR-0336)", async ({ members }) => {
+  ])("queues the changes $name (ADR-0338)", async ({ members }) => {
     await new DatabaseMigrator(db, migrationsBefore("0102")).migrateToLatest();
     for (const member of members) {
       await db
