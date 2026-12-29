@@ -9,7 +9,6 @@ import type {
   DocumentRefusal,
   DocumentSaveArgs,
   DocumentUploadScope,
-  NotShared,
   TooLargeDocument,
 } from "@repo/core/modules/shareable-document/domain/document/document.types";
 import { DocumentFactsService } from "@repo/core/modules/shareable-document/services/document-facts/document-facts.service";
@@ -18,7 +17,6 @@ import {
   type TaskDocumentsReturn,
 } from "@repo/core/modules/shareable-document/services/document-owner/document-owner.service";
 import { DocumentScanService } from "@repo/core/modules/shareable-document/services/document-scan/document-scan.service";
-import { DocumentSharingService } from "@repo/core/modules/shareable-document/services/document-sharing/document-sharing.service";
 import {
   type DocumentPlace,
   type DocumentSourceFile,
@@ -59,7 +57,6 @@ export class ShareableDocumentService {
     private readonly scans: DocumentScanService,
     private readonly shareable: ShareableContentService,
     private readonly facts: DocumentFactsService,
-    private readonly sharing: DocumentSharingService,
     private readonly owners: DocumentOwnerService,
     private readonly large: DocumentTooLargeService,
   ) {}
@@ -147,10 +144,6 @@ export class ShareableDocumentService {
 
   public follow(orgId: string, settings: DocumentSettings): Promise<void> {
     return this.scans.follow(orgId, settings);
-  }
-
-  public sharingFor(taskId: string): Promise<NotShared[]> {
-    return this.sharing.heldBack(taskId);
   }
 
   public tooLarge(writer: DocumentWriter): Promise<TooLargeDocument[]> {

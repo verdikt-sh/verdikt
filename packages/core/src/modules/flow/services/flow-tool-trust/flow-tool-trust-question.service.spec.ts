@@ -5,7 +5,6 @@ import {
 import type { ToolTrust } from "@repo/core/modules/flow/domain/flow/tool-trust.types";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
-import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
@@ -16,6 +15,7 @@ import {
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
+import { leftOutToolsOf } from "@repo/core/test-utils/tool-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const COMMIT = "abc1234def5678abc1234def5678abc1234def56";
@@ -156,8 +156,7 @@ describe("the question about the tools of a flow that trusts them", () => {
     onBranch({ [`${TOOLS}/upload.py`]: "print(1)\n" });
     await trust();
     await start(["upload"]);
-    const tools = bed.module.get(ToolService);
-    await expect(tools.leftOutOf(TASK_ID)).resolves.toEqual(["upload"]);
+    await expect(leftOutToolsOf(bed, TASK_ID)).resolves.toEqual(["upload"]);
     const place = await vi.waitFor(async () => {
       const ready = await bed.module.get(WorktreeService).placeOf(TASK_ID);
       if (ready === null) throw new Error("the worktree is not ready");
@@ -173,7 +172,7 @@ describe("the question about the tools of a flow that trusts them", () => {
       prompt: "/videos",
     });
 
-    await expect(tools.leftOutOf(TASK_ID)).resolves.toEqual([]);
+    await expect(leftOutToolsOf(bed, TASK_ID)).resolves.toEqual([]);
   });
 
   it("does not wait long for who changed the file", async () => {

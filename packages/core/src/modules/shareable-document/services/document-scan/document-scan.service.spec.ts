@@ -11,6 +11,7 @@ import {
 import { DocumentSavedEvent } from "@repo/core/modules/shareable-document/domain/document/document-saved.event";
 import { DocumentFilesService } from "@repo/core/modules/shareable-document/services/document-files/document-files.service";
 import { DocumentScanService } from "@repo/core/modules/shareable-document/services/document-scan/document-scan.service";
+import { DocumentSharingService } from "@repo/core/modules/shareable-document/services/document-sharing/document-sharing.service";
 import { DocumentSourceService } from "@repo/core/modules/shareable-document/services/document-source/document-source.service";
 import type { DocumentSaveArgs } from "@repo/core/modules/shareable-document/shareable-document.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -451,7 +452,9 @@ describe("DocumentScanService", () => {
     await bed.shareable.scan(TASK_ID);
 
     expect(Object.keys(await live())).toEqual(["task.md"]);
-    await expect(bed.shareable.sharingFor(TASK_ID)).resolves.toEqual([
+    await expect(
+      bed.module.get(DocumentSharingService).heldBack(TASK_ID),
+    ).resolves.toEqual([
       { name: "big.md", kind: "markdown", notShared: "size", maxBytes: 1024 },
       { name: "spec.pdf", kind: "pdf", notShared: "kind", maxBytes: 1024 },
     ]);
@@ -461,7 +464,9 @@ describe("DocumentScanService", () => {
     await connect();
     writeBytes({ name: "spec.pdf", bytes: PDF });
 
-    await expect(bed.shareable.sharingFor(TASK_ID)).resolves.toEqual([]);
+    await expect(
+      bed.module.get(DocumentSharingService).heldBack(TASK_ID),
+    ).resolves.toEqual([]);
   });
 
   it("forgets what it held back once the settings change, and shares it at a new scan", async () => {
@@ -476,7 +481,9 @@ describe("DocumentScanService", () => {
       "spec.pdf",
       "task.md",
     ]);
-    await expect(bed.shareable.sharingFor(TASK_ID)).resolves.toEqual([]);
+    await expect(
+      bed.module.get(DocumentSharingService).heldBack(TASK_ID),
+    ).resolves.toEqual([]);
   });
 
   it("asks once whose the tasks with a held back file are, and forgets only those of the organisation", async () => {
@@ -547,7 +554,9 @@ describe("DocumentScanService", () => {
     await bed.shareable.follow(ORG_ID, { ...WITHOUT_PDF, maxBytes: 4096 });
 
     expect(Object.keys(await live()).toSorted()).toEqual(["big.md", "task.md"]);
-    await expect(bed.shareable.sharingFor(TASK_ID)).resolves.toEqual([]);
+    await expect(
+      bed.module.get(DocumentSharingService).heldBack(TASK_ID),
+    ).resolves.toEqual([]);
   });
 
   it("does not scan again when the settings it follows do not change", async () => {

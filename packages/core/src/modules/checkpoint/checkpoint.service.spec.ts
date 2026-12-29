@@ -30,6 +30,7 @@ import {
   bootCheckpoints,
   type CheckpointBed,
   GIT_ENV,
+  runBranchesOf,
 } from "@repo/core/test-utils/checkpoint-testing";
 import type { TaskCreationBed } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -202,7 +203,7 @@ describe("CheckpointService, on this device's git and disk", () => {
         })),
       }),
     );
-    await expect(checkpoints.branchesOf([TASK_ID])).resolves.toEqual(
+    await expect(runBranchesOf(bed, TASK_ID)).resolves.toEqual(
       expect.arrayContaining([
         { taskId: TASK_ID, runKey: "r1", branch },
         { taskId: TASK_ID, runKey: "r2", branch: `${branch}-run-2` },
