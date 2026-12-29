@@ -43,6 +43,7 @@ interface Lane {
   announced: number;
   received: { cursor: number; who: CostsWho } | null;
   startsOver: boolean;
+  resentAt: Date | null;
 }
 
 type CostSyncTrigger =
@@ -90,15 +91,18 @@ export class CostSyncService
       return;
     }
     if (event instanceof ResendStartedEvent) {
-      const lane = this.laneOf(event.orgId);
-      lane.startsOver = true;
-      await lane.receiving.run();
-      await this.send(lane);
+      await this.startOver(this.laneOf(event.orgId));
       return;
     }
     if (event instanceof OrganisationReachedEvent) {
       const lane = this.laneOf(event.orgId);
       lane.announced = event.cursor;
+      lane.resentAt = event.resentAt;
+      const exchange = await this.exchanges.getById(event.orgId);
+      if (exchange?.isBefore(event.resentAt) === true) {
+        await this.startOver(lane);
+        return;
+      }
       await this.send(lane);
       await lane.receiving.run();
       return;
@@ -115,6 +119,12 @@ export class CostSyncService
     await Promise.all(
       lanes.flatMap(([, lane]) => [lane.sending.run(), lane.receiving.run()]),
     );
+  }
+
+  private async startOver(lane: Lane): Promise<void> {
+    lane.startsOver = true;
+    await lane.receiving.run();
+    await this.send(lane);
   }
 
   private async send(lane: Lane): Promise<void> {
@@ -160,6 +170,7 @@ export class CostSyncService
       announced: 0,
       received: null,
       startsOver: false,
+      resentAt: null,
     };
     this.lanes.set(orgId, lane);
     return lane;
@@ -236,7 +247,9 @@ export class CostSyncService
     if (known === null) {
       return;
     }
-    const exchange = lane.startsOver ? await this.startedOver(known) : known;
+    const exchange = lane.startsOver
+      ? await this.startedOver(known, lane.resentAt)
+      : known;
     if (lane.startsOver) {
       lane.startsOver = false;
       lane.received = null;
@@ -313,11 +326,12 @@ export class CostSyncService
     return opened;
   }
 
-  private async startedOver({
-    orgId,
-    memberId,
-  }: CostExchangeAggregate): Promise<CostExchangeAggregate> {
-    const at = this.clock.now();
+  private async startedOver(
+    { orgId, memberId }: CostExchangeAggregate,
+    resentAt: Date | null,
+  ): Promise<CostExchangeAggregate> {
+    const now = this.clock.now();
+    const at = resentAt !== null && resentAt > now ? resentAt : now;
     const opened = CostExchangeAggregate.open({ orgId, memberId, at });
     await this.exchanges.openAgain(opened);
     return opened;

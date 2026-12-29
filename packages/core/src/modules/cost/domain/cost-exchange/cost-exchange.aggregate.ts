@@ -62,6 +62,10 @@ export class CostExchangeAggregate extends Entity<CostExchangeProps> {
     return this.props.pulledAt;
   }
 
+  public isBefore(resentAt: Date | null): boolean {
+    return resentAt !== null && this.createdAt < resentAt;
+  }
+
   public cursorFor(who: CostsWho): number {
     return who === this.who ? this.cursor : 0;
   }

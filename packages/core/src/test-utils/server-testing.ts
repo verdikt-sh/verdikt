@@ -34,6 +34,13 @@ export function serverApiOf(app: INestApplicationContext): ServerApiPort {
   return app.get<symbol, ServerApiPort>(SERVER_API_PORT);
 }
 
+export function costsOnServerOf(
+  app: INestApplicationContext,
+): RecordingServer["costs"] {
+  return app.get<symbol, RecordingServer>(SERVER_API_PORT, { strict: false })
+    .costs;
+}
+
 export function withoutComputerName(): {
   provide: InjectionToken;
   useValue: unknown;
