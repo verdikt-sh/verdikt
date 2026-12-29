@@ -21,7 +21,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const SHELLS = ["/bin/zsh", "/bin/bash"].filter((shell) => existsSync(shell));
 const HISTORY =
   "HISTFILE=$HOME/history HISTSIZE=100 SAVEHIST=100 HISTFILESIZE=100\n";
-const WAIT = { timeout: 10_000, interval: 20 };
 const DETACHES_A_CHILD = [
   'const { spawn } = require("node:child_process");',
   'const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 300000)"], { detached: true, stdio: "ignore" });',
@@ -101,7 +100,7 @@ describe.each(SHELLS)("PtyService stopping a real %s", (shell) => {
       const pid = Number(await readFile(join(home, file), "utf8"));
       expect(pid).toBeGreaterThan(0);
       return pid;
-    }, WAIT);
+    });
   }
 
   it("ends by itself on the hang-up, and saves its history", async () => {
