@@ -1,12 +1,12 @@
 import type { OrganisationServerUpdate, ServerConnection } from "@repo/sdk";
 
-import type { DismissedServerUpdates } from "~/features/sidebar/lib/dismissed-server-updates";
+import type { DismissedNotices } from "~/lib/dismissed-notices";
 
 type ShownServerUpdateInput = {
   updates: readonly OrganisationServerUpdate[];
   connections: readonly ServerConnection[];
   current: string | null;
-  dismissed: DismissedServerUpdates;
+  dismissed: DismissedNotices;
 };
 
 export function shownServerUpdate({
