@@ -1,4 +1,14 @@
-import { access, constants, mkdtemp, readFile, rm } from "node:fs/promises";
+import {
+  access,
+  constants,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -6,6 +16,8 @@ import { InMemorySkillStoreAdapter } from "@repo/core/modules/skill/adapters/ski
 import { NodeSkillStoreAdapter } from "@repo/core/modules/skill/adapters/skill-store/node-skill-store.adapter";
 import type { SkillStorePort } from "@repo/core/modules/skill/adapters/skill-store/skill-store.port";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("node:fs/promises", { spy: true });
 
 const ONE = "1".repeat(64);
 const TWO = "2".repeat(64);
@@ -162,6 +174,37 @@ describe.each([
 });
 
 describe("NodeSkillStoreAdapter on a real disk", () => {
+  it("forgets the other versions when a launch puts its own in place meanwhile", async () => {
+    const top = await mkdtemp(join(tmpdir(), "verdikt-skill-store-"));
+    const versions = join(top, "versions");
+    const written = join(versions, ".tmp-launch");
+    const store = new NodeSkillStoreAdapter({
+      versions,
+      plugins: join(top, "plugins"),
+    });
+    const { stat: realStat } =
+      await vi.importActual<typeof import("node:fs/promises")>(
+        "node:fs/promises",
+      );
+    try {
+      await store.save({ digest: ONE, files: filesOf("one") });
+      await mkdir(written);
+      vi.mocked(stat).mockImplementation(async (path) => {
+        if (path === written) {
+          await rename(written, join(versions, TWO));
+        }
+        return realStat(path);
+      });
+
+      await store.keepVersions({ digests: NONE, savedBefore: FAR });
+
+      expect(await readdir(versions)).toEqual([TWO]);
+    } finally {
+      vi.mocked(stat).mockReset();
+      await rm(top, { recursive: true, force: true });
+    }
+  });
+
   it("writes a plugin Claude Code reads, whose scripts can run", async () => {
     const { store, close } = await onDisk();
     try {

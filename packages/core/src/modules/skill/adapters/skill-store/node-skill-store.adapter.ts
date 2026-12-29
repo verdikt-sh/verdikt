@@ -115,7 +115,8 @@ export class NodeSkillStoreAdapter implements SkillStorePort {
       const folder = join(this.folders.versions, digest);
       if (!digests.has(digest)) {
         await this.ofDigest.run(digest, async () => {
-          if ((await stat(folder)).mtime < savedBefore) {
+          const savedAt = await this.savedAt(folder);
+          if (savedAt !== null && savedAt < savedBefore) {
             await rm(folder, { recursive: true, force: true });
           }
         });
@@ -137,6 +138,17 @@ export class NodeSkillStoreAdapter implements SkillStorePort {
       if (!(await this.isThere(folder))) {
         throw error;
       }
+    }
+  }
+
+  private async savedAt(folder: string): Promise<Date | null> {
+    try {
+      return (await stat(folder)).mtime;
+    } catch (error) {
+      if (isNotThere(error)) {
+        return null;
+      }
+      throw error;
     }
   }
 
