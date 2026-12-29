@@ -116,7 +116,7 @@ export class GitCommitClient {
         input.fromIndex === true && (await this.indexes.copied(input, index));
       const looksEverywhere = known && input.whole !== undefined;
       const leftOut = looksEverywhere
-        ? await this.indexes.looksAgain(input, index)
+        ? await this.indexes.looksAgain(input, { index })
         : [];
       if (leftOut === null) {
         return null;

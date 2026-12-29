@@ -34,6 +34,7 @@ export interface GitIndexCallInput {
   args: string[];
   input?: Uint8Array;
   env?: Record<string, string>;
+  overrides?: string[];
 }
 
 const encoder = new TextEncoder();
@@ -99,7 +100,7 @@ export class GitIndexClient {
 
   public async looksAgain(
     repo: GitRepositoryInput,
-    index: string,
+    { index, overrides = [] }: { index: string; overrides?: string[] },
   ): Promise<string[] | null> {
     const env = indexApart(index);
     const listed = await this.write(repo, {
@@ -131,6 +132,7 @@ export class GitIndexClient {
             args: ["update-index", flag, "-z", "--stdin"],
             input: nulList(paths),
             env,
+            overrides,
           }),
         )
       ) {

@@ -126,19 +126,20 @@ export class GitNestedClient {
     };
     return this.runs.indexes.apart(async (index) => {
       const known = await this.runs.indexes.copied(nested, index);
+      const filters = await this.runs.run.filters(status);
       if (
         known &&
-        (await this.runs.indexes.looksAgain(nested, index)) === null
+        (await this.runs.indexes.looksAgain(nested, {
+          index,
+          overrides: filters,
+        })) === null
       ) {
         return null;
       }
       return this.runs.run.run(status, {
         timeoutMs: WRITE_TIMEOUT_MS,
         maxBytes: LIST_MAX_BYTES,
-        overrides: [
-          ...(await this.runs.run.filters(status)),
-          ...CHANGE_DATE_TRUSTED,
-        ],
+        overrides: [...filters, ...CHANGE_DATE_TRUSTED],
         ...(known ? { env: indexApart(index) } : {}),
       });
     });

@@ -371,6 +371,33 @@ describe("ArchiveService keeps the edits git was told not to look at, on this de
     expect(git(path, "show", ":docs/b.txt")).toBe(EDITED);
   });
 
+  it("runs no filter of a nested repository when it looks again at its files", async () => {
+    const path = await readyWorktree();
+    const nested = join(path, "lib");
+    const ran = join(top, "filter-ran");
+    git(top, "init", "--quiet", "--bare", "lib.git");
+    git(path, "init", "--quiet", "--initial-branch=main", nested);
+    await write(nested, {
+      ".gitattributes": "*.bin filter=mark\n",
+      "a.bin": COMMITTED,
+      "b.txt": COMMITTED,
+    });
+    git(nested, "add", "--all");
+    git(nested, "commit", "--quiet", "-m", "lib");
+    git(nested, "remote", "add", "origin", join(top, "lib.git"));
+    git(nested, "push", "--quiet", "origin", "main");
+    await utimes(join(nested, "a.bin"), LONG_AGO, LONG_AGO);
+    git(nested, "update-index", "--refresh");
+    git(nested, "update-index", "--skip-worktree", "b.txt");
+    git(nested, "config", "filter.mark.clean", `echo ran >> '${ran}'; cat`);
+    await utimes(join(nested, ".git/index"), LONG_AGO, LONG_AGO);
+
+    await bed.archive(1);
+
+    await expect(bed.settled(1)).resolves.toEqual({ outcome: "done" });
+    await expect(readIn(top, "filter-ran")).resolves.toBeNull();
+  });
+
   it("keeps the worktree when a nested repository holds an edit git was told not to look at", async () => {
     const path = await readyWorktree();
     const nested = join(path, "lib");
