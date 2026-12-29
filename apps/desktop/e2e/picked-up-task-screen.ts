@@ -21,6 +21,8 @@ import { openOrganization } from "./server-screen.js";
 import { showTaskView } from "./session-status-screen.js";
 import { leaveSettings, rowsOf, syncStatus } from "./sync-screen.js";
 
+const TEMPORARY_COPY_SUFFIX = ".writing";
+
 export async function connectAs(
   app: ElectronApplication,
   page: Page,
@@ -58,6 +60,7 @@ export async function sharedOf(
 export function filesUnder(folder: string): string[] {
   if (!existsSync(folder)) return [];
   return readdirSync(folder, { recursive: true, encoding: "utf8" })
+    .filter((path) => !path.endsWith(TEMPORARY_COPY_SUFFIX))
     .filter((path) => statSync(join(folder, path)).isFile())
     .toSorted(byName);
 }
