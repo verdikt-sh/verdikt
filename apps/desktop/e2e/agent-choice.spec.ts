@@ -321,7 +321,11 @@ test("Codex titles its own session, waits for the answer to a question, reaches 
       await expectTerminalText(page, "Which login?");
       await expect(headerGlyph(page)).toHaveAccessibleName("Needs input");
       await saysInTerminal(page, "the web one");
-      await expect(headerGlyph(page)).not.toHaveAccessibleName("Needs input");
+      await expect(
+        page
+          .getByRole("banner")
+          .getByRole("img", { name: "Needs input", exact: true }),
+      ).toHaveCount(0);
 
       await saysInTerminal(page, "!verdikt task list");
       await expectTerminalText(page, "Login crash on Safari");

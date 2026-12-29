@@ -319,7 +319,8 @@ export function frameAgent(restore: RestorePoint | null = null): void {
   addEventListener(
     "scroll",
     () => {
-      if (hidden || pending !== null) return;
+      const laidOut = document.documentElement.getClientRects().length > 0;
+      if (hidden || pending !== null || !laidOut) return;
       const area = document.scrollingElement ?? document.documentElement;
       place = { x: area.scrollLeft, y: area.scrollTop };
       if (queued) return;

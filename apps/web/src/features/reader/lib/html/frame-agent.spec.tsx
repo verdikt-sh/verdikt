@@ -148,6 +148,7 @@ describe("frameAgent scroll", () => {
   let frames: (() => void)[] = [];
   let resized: (() => void)[] = [];
   let scrollTo = vi.fn();
+  let drawn = true;
 
   function measure(height: number): void {
     for (const [name, value] of [
@@ -164,6 +165,11 @@ describe("frameAgent scroll", () => {
     frames = [];
     resized = [];
     scrollTo = vi.fn();
+    drawn = true;
+    Object.defineProperty(page, "getClientRects", {
+      configurable: true,
+      value: () => (drawn ? [new DOMRect()] : []),
+    });
     page.scrollTop = 0;
     page.scrollLeft = 0;
     measure(800);
@@ -194,6 +200,7 @@ describe("frameAgent scroll", () => {
       "scrollWidth",
       "clientWidth",
       "scrollTo",
+      "getClientRects",
     ]) {
       Reflect.deleteProperty(page, name);
     }
@@ -269,6 +276,27 @@ describe("frameAgent scroll", () => {
     fromParent({ type: "shown", shown: false });
     fromParent({ type: "shown", shown: true });
     scrolledTo(0);
+    drawFrames();
+
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({
+      left: 0,
+      top: 1500,
+      behavior: "instant",
+    });
+    expect(scrolledMessages()).toEqual([{ type: "scrolled", x: 0, y: 1500 }]);
+  });
+
+  it("keeps its position when the page loses it before it hears that its tab is hidden", () => {
+    measure(3000);
+    agentFrom(null);
+    scrolledTo(1500);
+    drawFrames();
+
+    drawn = false;
+    scrolledTo(0);
+    fromParent({ type: "shown", shown: false });
+    drawn = true;
+    fromParent({ type: "shown", shown: true });
     drawFrames();
 
     expect(scrollTo).toHaveBeenCalledExactlyOnceWith({
