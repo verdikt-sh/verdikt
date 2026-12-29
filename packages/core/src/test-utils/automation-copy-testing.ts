@@ -26,7 +26,9 @@ const DRAFT: AutomationDraft = {
   cron: "0 8 * * *",
 };
 
-function automationsOf({ bed }: AutomationWrite): AutomationRepositoryPort {
+function automationsOf({
+  bed,
+}: Pick<AutomationWrite, "bed">): AutomationRepositoryPort {
   return bed.module.get<symbol, AutomationRepositoryPort>(
     AUTOMATION_REPOSITORY,
     { strict: false },
@@ -59,6 +61,15 @@ export async function writeSyncedAutomation(
     }),
   );
   return id;
+}
+
+export async function nameOfSyncedAutomation(
+  context: Pick<AutomationWrite, "bed" | "index">,
+): Promise<string | null> {
+  const automation = await automationsOf(context).getById(
+    documentTaskId(context.index),
+  );
+  return automation?.name ?? null;
 }
 
 export function renameSyncedAutomation(
