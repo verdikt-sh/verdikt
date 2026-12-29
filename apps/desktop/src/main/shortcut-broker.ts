@@ -180,17 +180,12 @@ export class ShortcutBroker {
 
   private onRecording(event: IpcMainEvent, recording: boolean): void {
     const keyboard = this.keyboards.get(event.sender) ?? null;
-    if (keyboard !== null && this.trusts(event, "shortcut recording")) {
+    if (
+      keyboard !== null &&
+      isTrustedSender({ event, request: "shortcut recording" }, this.options)
+    ) {
       keyboard.recording = recording;
     }
-  }
-
-  private trusts(event: IpcMainEvent, request: string): boolean {
-    return isTrustedSender(event, {
-      request,
-      logger: this.options.logger,
-      isTrustedOrigin: (origin) => this.options.isTrustedOrigin(origin),
-    });
   }
 
   private hold(keyboard: Keyboard): void {
@@ -224,7 +219,7 @@ export class ShortcutBroker {
     if (keyboard?.holding == null) {
       return;
     }
-    if (this.trusts(event, "typing ready")) {
+    if (isTrustedSender({ event, request: "typing ready" }, this.options)) {
       this.release(keyboard);
     }
   }

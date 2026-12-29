@@ -109,11 +109,10 @@ export class QuitBroker {
     if (question === null || event.sender !== question.contents) {
       return;
     }
-    const trusted = isTrustedSender(event, {
-      request: "quit answer",
-      logger: this.options.logger,
-      isTrustedOrigin: (origin) => this.options.isTrustedOrigin(origin),
-    });
+    const trusted = isTrustedSender(
+      { event, request: "quit answer" },
+      this.options,
+    );
     if (!trusted || !isQuitAnswer(answer)) {
       return;
     }

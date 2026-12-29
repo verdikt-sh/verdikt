@@ -1,8 +1,7 @@
-import { constants } from "node:fs";
-import { access, stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 
 import { LruMap } from "@repo/core/libs/cache/lru-map";
+import { isRunnableFile } from "@repo/core/libs/fs/is-runnable-file";
 import {
   succeeded,
   text,
@@ -62,18 +61,6 @@ const INTERNAL_ENV = {
   GIT_OPTIONAL_LOCKS: "0",
   LC_ALL: "C",
 };
-
-async function isRunnableFile(path: string): Promise<boolean> {
-  try {
-    const [found] = await Promise.all([
-      stat(path),
-      access(path, constants.X_OK),
-    ]);
-    return found.isFile();
-  } catch {
-    return false;
-  }
-}
 
 export class GitExecutableClient {
   private readonly told = new LruMap<true>(FAILURES_TOLD_MAX_LENGTH);

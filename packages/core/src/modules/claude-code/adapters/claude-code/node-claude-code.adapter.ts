@@ -1,7 +1,7 @@
-import { constants } from "node:fs";
-import { access, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 
+import { isRunnableFile } from "@repo/core/libs/fs/is-runnable-file";
 import type {
   ClaudeCodePort,
   ListedModelsOptions,
@@ -67,18 +67,6 @@ interface ProbeReading {
   take: (piece: OutputPiece) => void;
   settled: Promise<ProbeOutcome>;
   atExit: (exit: Awaited<Dialogue["exited"]>) => ProbeOutcome;
-}
-
-async function isRunnableFile(path: string): Promise<boolean> {
-  try {
-    const [found] = await Promise.all([
-      stat(path),
-      access(path, constants.X_OK),
-    ]);
-    return found.isFile();
-  } catch {
-    return false;
-  }
 }
 
 export class NodeClaudeCodeAdapter implements ClaudeCodePort {
