@@ -1,6 +1,9 @@
+import { EventEmitter } from "node:events";
 import { MessageChannel, type MessagePort } from "node:worker_threads";
 
 import { postMessagePortMessage } from "@orpc/client/message-port";
+import { eventLoopTurn } from "@repo/core/libs/async/event-loop-turn";
+import { FLOW_LIMITS } from "@repo/core/libs/process/flow-control";
 import type { SpawnedPty } from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
 import {
   type FakePtyScreen,
@@ -177,6 +180,14 @@ function spawnRequest(requestId: string, terminalId = "terminal-1") {
   };
 }
 
+function emittingPort() {
+  return Object.assign(new EventEmitter(), {
+    postMessage: () => {},
+    start: () => {},
+    close: () => {},
+  });
+}
+
 function failToServe(): never {
   throw new Error("the terminal broke");
 }
@@ -296,6 +307,54 @@ describe("PtyRunnerService serving the host's channel", () => {
       ),
     );
     expect(JSON.stringify(logger.entries)).not.toContain(SECRET);
+  });
+
+  it("lets an error through when a page's frame carries a program's output, whose loss would not show", async () => {
+    const page = emittingPort();
+    new PtyRunnerService(ptys, new FakePtyScreenAdapter(), logger).run({
+      ...spawnRequest("request-1").spawn,
+      terminalId: "terminal-1",
+      terminalPort: page,
+      onPortClosed: () => {},
+      onStatusReport: undefined,
+      onLastScreen: undefined,
+    });
+    const [pty] = ptys.spawned;
+    for (const length of [
+      FLOW_LIMITS.inFlightPerTerminal,
+      FLOW_LIMITS.pauseAbove + 1,
+    ]) {
+      pty?.emit("x".repeat(length));
+      await eventLoopTurn();
+    }
+    expect(pty?.paused).toBe(true);
+    Object.assign(pty ?? {}, { resume: failToServe });
+
+    expect(() => {
+      page.emit("message", { data: FLOW_LIMITS.inFlightPerTerminal });
+    }).toThrow("the terminal broke");
+    expect(logger.entries).toEqual([]);
+  });
+
+  it("lets an error through when a request of the host fails past the program's terminal", () => {
+    const link = emittingPort();
+    const screens = new FakePtyScreenAdapter();
+    void new PtyRunnerService(ptys, screens, logger).serve(link);
+    link.emit("message", {
+      data: { ...spawnRequest("request-1"), withPort: false },
+    });
+    Object.assign(screens.opened[0] ?? {}, { write: failToServe });
+
+    expect(() => {
+      link.emit("message", {
+        data: {
+          type: "resize",
+          terminalId: "terminal-1",
+          size: { cols: 100, rows: 30 },
+        },
+      });
+    }).toThrow("the terminal broke");
+    expect(logger.entries).toEqual([]);
   });
 
   it("refuses a spawn that carries no terminal port", async () => {

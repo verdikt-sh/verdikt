@@ -6,6 +6,7 @@ import type {
 } from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
 import type { PtyScreen } from "@repo/core/modules/pty/adapters/pty-screen/pty-screen.port";
 import type { Pty } from "@repo/core/modules/pty/adapters/pty/pty.port";
+import type { GuardedPty } from "@repo/core/modules/pty/services/pty-runner/pty-guarded.service";
 import type { PtyLastScreen } from "@repo/core/modules/pty/services/pty-runner/pty-last-screen.service";
 import type { PtySnapshot } from "@repo/core/modules/pty/services/pty-runner/pty-snapshot.service";
 
@@ -16,6 +17,7 @@ export interface PageOutput {
   refused: number;
   port: TerminalPort | null;
   pty: Pty;
+  guarded: GuardedPty;
   screen: PtyScreen;
   exit: PtyExitFrame | null;
   portOpen: boolean;

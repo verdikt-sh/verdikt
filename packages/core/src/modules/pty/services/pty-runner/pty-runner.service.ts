@@ -37,7 +37,7 @@ import {
 } from "@repo/core/modules/pty/pty.config";
 import {
   describeError,
-  guarded,
+  GuardedPty,
 } from "@repo/core/modules/pty/services/pty-runner/pty-guarded.service";
 import { PtyLastScreen } from "@repo/core/modules/pty/services/pty-runner/pty-last-screen.service";
 import type {
@@ -101,6 +101,7 @@ export class PtyRunnerService {
       refused: 0,
       port: terminalPort,
       pty,
+      guarded: new GuardedPty(pty, { terminalId, logger: this.logger }),
       screen,
       exit: null,
       portOpen: terminalPort !== null,
@@ -169,10 +170,7 @@ export class PtyRunnerService {
         this.logger.warn("pty process message refused", { kind: typeof data });
         return;
       }
-      void guarded(request, {
-        logger: this.logger,
-        serve: () => this.answer({ running, reply }, { request, ports }),
-      });
+      this.answer({ running, reply }, { request, ports });
     });
     const beat = setInterval(() => {
       reply({ type: "beat" });
@@ -186,10 +184,10 @@ export class PtyRunnerService {
     return closed.promise;
   }
 
-  private async answer(
+  private answer(
     { running, reply }: ServedChannel,
     { request, ports }: { request: HostToPtyProcess; ports: unknown[] },
-  ): Promise<void> {
+  ): void {
     const served = running.get(request.terminalId) ?? null;
     const spawned = served?.spawned ?? null;
     if (request.type === "spawn") {
@@ -197,14 +195,17 @@ export class PtyRunnerService {
     } else if (request.type === "attach") {
       this.attachFor(served, { attachId: request.attachId, ports });
     } else if (request.type === "type") {
-      reply(await typingAnswered(request, { spawned, logger: this.logger }));
+      void typingAnswered(request, { spawned, logger: this.logger }).then(
+        reply,
+      );
     } else if (request.type === "resize") {
       spawned?.resize(request.size);
     } else if (request.type === "dispose") {
       spawned?.dispose();
     } else if (spawned !== null) {
-      await spawned.beforeStop();
-      reply({ type: "frozen", terminalId: request.terminalId });
+      void spawned.beforeStop().then(() => {
+        reply({ type: "frozen", terminalId: request.terminalId });
+      });
     }
   }
 
@@ -213,11 +214,7 @@ export class PtyRunnerService {
     output.portOpen = true;
     onPortMessage(port, (frame) => {
       if (output.port === port) {
-        const asked = { terminalId: output.terminalId, type: "page frame" };
-        const serve = (): void => {
-          this.receiveFrame(output, frame);
-        };
-        void guarded(asked, { logger: this.logger, serve });
+        this.receiveFrame(output, frame);
       }
     });
     onMessagePortClose(port, () => {
@@ -231,7 +228,7 @@ export class PtyRunnerService {
   private receiveFrame(output: PageOutput, frame: unknown): void {
     if (isAcceptedInput(frame)) {
       if (!output.frozen) {
-        output.pty.write(frame);
+        output.guarded.write(frame);
       }
       return;
     }
@@ -366,7 +363,9 @@ export class PtyRunnerService {
   }
 
   private resize(output: PageOutput, size: PtySize): void {
-    output.pty.resize(size);
+    if (!output.guarded.resize(size)) {
+      return;
+    }
     const held = output.snapshot.drop();
     this.resend(output, held);
     output.screen.write("", () => {
