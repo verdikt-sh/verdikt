@@ -62,7 +62,7 @@ window.addEventListener("message", (event: MessageEvent) => {
   } else if (type === QUIT_ANSWER_MESSAGE) {
     ipcRenderer.send(QUIT_ANSWER_MESSAGE, Reflect.get(data, "answer"));
   } else if (type === TYPING_READY_MESSAGE) {
-    ipcRenderer.send(TYPING_READY_MESSAGE);
+    ipcRenderer.send(TYPING_READY_MESSAGE, Reflect.get(data, "hold"));
   } else if (type === SHORTCUT_RECORDING_MESSAGE) {
     ipcRenderer.send(
       SHORTCUT_RECORDING_MESSAGE,

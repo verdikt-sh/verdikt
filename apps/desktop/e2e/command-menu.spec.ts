@@ -181,6 +181,27 @@ test("⌘K and a query sent at once put the whole query in the field, in order",
   );
 });
 
+test("Esc, ⌘K again and a query sent at once put the whole query in the field of the menu opened again", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await expect(
+        page.getByRole("heading", { level: 1, name: RATE_LIMITING }),
+      ).toBeVisible();
+      const field = commandMenu(page).getByRole("combobox");
+      await sendKeys(app, COMMAND_K);
+      await expect(field).toBeFocused();
+
+      await sendKeys(app, [...ESCAPE, ...COMMAND_K, ...typed("postgres 17")]);
+
+      await expect(field).toHaveValue("postgres 17");
+      await expect(field).toBeFocused();
+    },
+    { seed: mockupTasks(60) },
+  );
+});
+
 test("⌘K on a session runs the actions of its task: Open in, Copy branch name, Rename, New session and Turn off", async () => {
   const fake = installFakeOpen(test.info().outputPath("fake-open"));
   await withApp(

@@ -9,7 +9,13 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
@@ -96,39 +102,71 @@ it("has the focus in its field as soon as the first ⌘K is handled, once the pa
   expect(screen.getByRole("combobox")).toHaveFocus();
 });
 
-it("tells the desktop app to replay the keys it held only once its field has the focus", async () => {
-  await renderOnceIdle();
-  const fieldFocusedWhenReady: boolean[] = [];
-  const post = vi
-    .spyOn(window, "postMessage")
-    .mockImplementation((message: unknown) => {
-      if (
-        typeof message === "object" &&
-        message !== null &&
-        "type" in message &&
-        message.type === TYPING_READY_MESSAGE
-      ) {
-        fieldFocusedWhenReady.push(fieldHasFocus());
-      }
-    });
-  onTestFinished(() => {
-    post.mockRestore();
-  });
-
+function pressCommandMenu(hold: number): void {
   window.dispatchEvent(
     new MessageEvent("message", {
       source: window,
       data: {
         type: SHORTCUT_MESSAGE,
-        shortcut: { id: "command-menu", index: 0 },
+        shortcut: { id: "command-menu", index: 0, hold },
       },
     }),
   );
+}
+
+function readies(): { hold: unknown; fieldFocused: boolean }[] {
+  const told: { hold: unknown; fieldFocused: boolean }[] = [];
+  const post = vi
+    .spyOn(window, "postMessage")
+    .mockImplementation((message: unknown) => {
+      if (Reflect.get(Object(message), "type") === TYPING_READY_MESSAGE) {
+        told.push({
+          hold: Reflect.get(Object(message), "hold"),
+          fieldFocused: fieldHasFocus(),
+        });
+      }
+    });
+  onTestFinished(() => {
+    post.mockRestore();
+  });
+  return told;
+}
+
+it("tells the desktop app to replay the keys it held only once its field has the focus, and says nothing as the page mounts", async () => {
+  const told = readies();
+  await renderOnceIdle();
+  expect(told).toEqual([]);
+
+  pressCommandMenu(1);
   await act(async () => {
     await Promise.resolve();
   });
 
-  expect(fieldFocusedWhenReady).toEqual([true]);
+  expect(told).toEqual([{ hold: 1, fieldFocused: true }]);
+});
+
+it("names the hold of the menu that closes, then the new one once the field opened again at once has the focus", async () => {
+  await renderOnceIdle();
+  const told = readies();
+  pressCommandMenu(1);
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  pressCommandMenu(2);
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  expect(told).toEqual([
+    { hold: 1, fieldFocused: true },
+    { hold: 1, fieldFocused: true },
+    { hold: 2, fieldFocused: true },
+  ]);
 });
 
 it("lays out the key glyphs the app's font lacks in a real key once the page was idle, and leaves none of them in the page", async () => {
