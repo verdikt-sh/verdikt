@@ -72,7 +72,12 @@ type UserInput = "idle" | "armed" | "scrolling";
 
 type ItemKey = (index: number) => string | number;
 
-const itemKeys = new WeakMap<readonly unknown[], WeakMap<object, ItemKey>>();
+type RowKeys = {
+  itemKey: ItemKey;
+  indexOfKey: (key: string) => number;
+};
+
+const keysOfRows = new WeakMap<readonly unknown[], WeakMap<object, RowKeys>>();
 
 function offsetIn(list: HTMLElement, parent: HTMLElement): number {
   return (
@@ -118,27 +123,27 @@ function placeRows(
   }
 }
 
-function itemKeyOf<Row>(
+function rowKeysOf<Row>(
   rows: readonly Row[],
   rowKey: (row: Row) => string,
-): ItemKey {
-  const byRowKey = itemKeys.get(rows) ?? new WeakMap<object, ItemKey>();
-  itemKeys.set(rows, byRowKey);
+): RowKeys {
+  const byRowKey = keysOfRows.get(rows) ?? new WeakMap<object, RowKeys>();
+  keysOfRows.set(rows, byRowKey);
   const known = byRowKey.get(rowKey);
   if (known !== undefined) return known;
-  const itemKey: ItemKey = (index) => {
-    const row = rows[index];
-    return row === undefined ? index : rowKey(row);
+  let indexes: ReadonlyMap<string, number> | null = null;
+  const rowKeys: RowKeys = {
+    itemKey: (index) => {
+      const row = rows[index];
+      return row === undefined ? index : rowKey(row);
+    },
+    indexOfKey: (key) => {
+      indexes ??= new Map(rows.map((row, index) => [rowKey(row), index]));
+      return indexes.get(key) ?? -1;
+    },
   };
-  byRowKey.set(rowKey, itemKey);
-  return itemKey;
-}
-
-function indexOf<Row>(
-  list: { rows: readonly Row[]; rowKey: (row: Row) => string },
-  key: string,
-): number {
-  return list.rows.findIndex((row) => list.rowKey(row) === key);
+  byRowKey.set(rowKey, rowKeys);
+  return rowKeys;
 }
 
 function startOfKeyIn<Row>(
@@ -149,9 +154,9 @@ function startOfKeyIn<Row>(
     paddingStart: number;
   },
 ): (key: string) => number {
+  const { indexOfKey } = rowKeysOf(list.rows, list.rowKey);
   return (key) =>
-    virtualizer.measurementsCache[indexOf(list, key)]?.start ??
-    list.paddingStart;
+    virtualizer.measurementsCache[indexOfKey(key)]?.start ?? list.paddingStart;
 }
 
 function heightWithFraction(
@@ -239,7 +244,7 @@ export function VirtualList<Row>({
     if (keepVisible === shown.current) return;
     shown.current = keepVisible;
     if (keepVisible === null) return;
-    const index = indexOf({ rows, rowKey }, keepVisible);
+    const index = rows.findIndex((row) => rowKey(row) === keepVisible);
     if (index !== -1) virtualizer.scrollToIndex(index, { align: "auto" });
   }, [keepVisible, rows, rowKey, virtualizer]);
 
@@ -299,7 +304,7 @@ export function MeasuredVirtualList<Row>({
       const row = rows[index];
       return row === undefined ? 0 : estimateHeight(row);
     },
-    getItemKey: itemKeyOf(rows, rowKey),
+    getItemKey: rowKeysOf(rows, rowKey).itemKey,
     overscan,
     paddingStart,
     paddingEnd,
@@ -336,7 +341,7 @@ export function MeasuredVirtualList<Row>({
     handle,
     () => ({
       scrollToKey: (key, { align }) => {
-        const index = indexOf({ rows, rowKey }, key);
+        const index = rowKeysOf(rows, rowKey).indexOfKey(key);
         if (index === -1) return;
         input.current = "idle";
         virtualizer.scrollToIndex(index, { align });
