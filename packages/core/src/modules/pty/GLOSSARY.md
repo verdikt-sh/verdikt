@@ -27,7 +27,7 @@ A PTY that hands over its last screen, whose program Verdikt is about to stop, w
 _Avoid_: paused pty, stopped pty
 
 **Typing**:
-What the host asks a PTY to be sent in place of the user: a message, written as one bracketed paste then Enter and only while the program takes such pastes, or keys of a closed list (ADR-0313).
+What the host asks a PTY to be sent in place of the user: a message, written as one bracketed paste then Enter and only while the program takes such pastes, or keys of a closed list (ADR-0313). It is refused while a paste of the page is still on its way to the program, for two seconds at most, so it never lands inside that paste.
 _Avoid_: input injection, keystrokes, paste request
 
 **Status report**:

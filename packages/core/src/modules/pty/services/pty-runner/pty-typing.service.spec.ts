@@ -1,10 +1,11 @@
 import type { PtyTypingOutcome } from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
 import {
+  PAGE_PASTE_MAX_MS,
   PASTE_UNFINISHED_MAX_CHARS,
   PtyTypist,
 } from "@repo/core/modules/pty/services/pty-runner/pty-typing.service";
 import { Terminal } from "@xterm/headless";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const ON = "\u001B[?2004h";
 const OFF = "\u001B[?2004l";
@@ -168,6 +169,34 @@ describe("PtyTypist", () => {
     await send(typist, "note 😀");
 
     expect(written).toEqual([`${OPEN}note 😀${CLOSE}`, "\r"]);
+  });
+
+  it("sees the end of the page's paste wherever its marker is cut", async () => {
+    for (let cut = 1; cut < CLOSE.length; cut += 1) {
+      const typist = followed(ON);
+      typist.followPage(`${OPEN}pasted`);
+      typist.followPage(CLOSE.slice(0, cut));
+      await expect(send(typist, "hello")).resolves.toBe("not-ready");
+
+      typist.followPage(CLOSE.slice(cut));
+      await expect(send(typist, "hello")).resolves.toBe("typed");
+    }
+  });
+
+  it("types again after a paste of the page that never ends", async () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(0);
+    try {
+      const typist = followed(ON);
+      typist.followPage(`${OPEN}pasted`);
+      now.mockReturnValue(PAGE_PASTE_MAX_MS - 1);
+      typist.followPage("more");
+      await expect(send(typist, "hello")).resolves.toBe("not-ready");
+
+      now.mockReturnValue(PAGE_PASTE_MAX_MS);
+      await expect(send(typist, "hello")).resolves.toBe("typed");
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it("presses keys one by one, whether or not the program asked for bracketed paste", async () => {

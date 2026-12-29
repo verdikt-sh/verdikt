@@ -92,7 +92,6 @@ export class PtyRunnerService {
       onStatusReport === undefined
         ? null
         : new PtyStatusFollower(pty, onStatusReport);
-    const typist = new PtyTypist(pty);
     const screen = this.screens.open(spawn.size);
     const output: PageOutput = {
       terminalId,
@@ -102,6 +101,7 @@ export class PtyRunnerService {
       port: terminalPort,
       pty,
       guarded: new GuardedPty(pty, { terminalId, logger: this.logger }),
+      typist: new PtyTypist(pty),
       screen,
       exit: null,
       portOpen: terminalPort !== null,
@@ -122,7 +122,7 @@ export class PtyRunnerService {
     const takesInput = (): boolean =>
       output.exit === null && !output.disposed && !output.frozen;
     pty.onData((text) => {
-      typist.follow(text);
+      output.typist.follow(text);
       followStatus?.follow(text);
       this.receive(output, text);
     });
@@ -154,7 +154,7 @@ export class PtyRunnerService {
         this.settle(output);
       },
       type: async (typing) =>
-        takesInput() ? typist.type(typing, takesInput) : "gone",
+        takesInput() ? output.typist.type(typing, takesInput) : "gone",
     };
   }
 
@@ -228,6 +228,7 @@ export class PtyRunnerService {
   private receiveFrame(output: PageOutput, frame: unknown): void {
     if (isAcceptedInput(frame)) {
       if (!output.frozen) {
+        output.typist.followPage(frame);
         output.guarded.write(frame);
       }
       return;
