@@ -23,7 +23,7 @@ services:
       context: .
       dockerfile: apps/server/Dockerfile
       args:
-        VERDIKT_APP_VERSION: "0.8.0" # x-release-please-version
+        VERDIKT_APP_VERSION: "0.9.0" # x-release-please-version
     restart: unless-stopped
     depends_on:
       postgres:
