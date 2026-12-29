@@ -19,6 +19,7 @@ type JobConfig = {
   needs?: string[];
   "runs-on"?: string;
   strategy?: StrategyConfig;
+  env?: Record<string, string>;
   steps?: StepConfig[];
 };
 
@@ -102,6 +103,16 @@ test("the specs of Linux's own code paths run in the last part of the end-to-end
 
   assert.deepEqual(others, []);
   assert.equal(Number(part), strategy?.matrix?.part?.at(-1));
+});
+
+test("the unit tests take every core of the runner, on Linux and on macOS", () => {
+  const linux = job("unit");
+  const macos = job(MACOS_JOB).steps?.find((step) =>
+    step.run?.includes("turbo run test "),
+  );
+
+  assert.equal(linux.env?.VERDIKT_TEST_MAX_WORKERS, "100%");
+  assert.equal(macos?.env?.VERDIKT_TEST_MAX_WORKERS, "100%");
 });
 
 test("one job per platform saves the pnpm store", () => {
