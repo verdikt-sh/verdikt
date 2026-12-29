@@ -44,7 +44,7 @@ export class FakePty implements Pty {
   }
 
   public resize(size: PtySize): void {
-    if (!this.disposed) {
+    if (!this.finished && !this.disposed) {
       this.size = size;
     }
   }

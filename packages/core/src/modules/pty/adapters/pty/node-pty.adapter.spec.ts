@@ -106,6 +106,45 @@ describe("NodePtyAdapter", () => {
   });
 });
 
+describe("NodePtyAdapter once its program ended", () => {
+  it("passes nothing on to the terminal, whose descriptor may already be another's", () => {
+    const recorded = recordedPty();
+    const pty = adapterOver(recorded).adapter.spawn(INPUT);
+
+    recorded.exit({ exitCode: 0 });
+    pty.write("after\r");
+    pty.resize({ cols: 100, rows: 30 });
+    pty.pause();
+    pty.resume();
+
+    expect(recorded.calls).toEqual([]);
+  });
+
+  it("ignores a resize when the descriptor closed before the exit is known", () => {
+    const recorded = recordedPty();
+    recorded.pty.resize = () => {
+      throw new Error("ioctl(2) failed, EBADF");
+    };
+    const pty = adapterOver(recorded).adapter.spawn(INPUT);
+
+    expect(() => {
+      pty.resize({ cols: 100, rows: 30 });
+    }).not.toThrow();
+  });
+
+  it("lets any other failure of a resize through", () => {
+    const recorded = recordedPty();
+    recorded.pty.resize = () => {
+      throw new Error("ioctl(2) failed, ENOTTY");
+    };
+    const pty = adapterOver(recorded).adapter.spawn(INPUT);
+
+    expect(() => {
+      pty.resize({ cols: 100, rows: 30 });
+    }).toThrow("ENOTTY");
+  });
+});
+
 describe("NodePtyAdapter while paused", () => {
   let programEnded: boolean;
   let probed: number[];

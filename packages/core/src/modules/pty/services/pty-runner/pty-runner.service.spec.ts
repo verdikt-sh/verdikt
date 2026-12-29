@@ -159,11 +159,11 @@ describe("PtyRunnerService", () => {
   });
 });
 
-function spawnRequest(requestId: string) {
+function spawnRequest(requestId: string, terminalId = "terminal-1") {
   return {
     type: "spawn",
     requestId,
-    terminalId: "terminal-1",
+    terminalId,
     withPort: true,
     spawn: {
       command: "claude",
@@ -175,6 +175,10 @@ function spawnRequest(requestId: string) {
       lastScreen: false,
     },
   };
+}
+
+function failToServe(): never {
+  throw new Error("the terminal broke");
 }
 
 describe("PtyRunnerService serving the host's channel", () => {
@@ -209,10 +213,12 @@ describe("PtyRunnerService serving the host's channel", () => {
     }
   });
 
-  function sendSpawn(requestId: string): void {
+  function sendSpawn(requestId: string, terminalId?: string): void {
     const page = new MessageChannel();
     pages.push(page.port1);
-    postMessagePortMessage(host, spawnRequest(requestId), [page.port2]);
+    postMessagePortMessage(host, spawnRequest(requestId, terminalId), [
+      page.port2,
+    ]);
   }
 
   it("is done serving once the host's channel closes", async () => {
@@ -244,6 +250,52 @@ describe("PtyRunnerService serving the host's channel", () => {
     await vi.waitFor(() => {
       expect(newer?.size).toEqual({ cols: 100, rows: 30 });
     });
+  });
+
+  it("logs a request or a page's frame that fails on one terminal, and goes on serving the others", async () => {
+    sendSpawn("request-1");
+    sendSpawn("request-2", "terminal-2");
+    await vi.waitFor(() => {
+      expect(ptys.spawned).toHaveLength(2);
+    });
+    const [broken, other] = ptys.spawned;
+    Object.assign(broken ?? {}, {
+      resize: failToServe,
+      write: failToServe,
+    });
+
+    const [brokenPage] = pages;
+    if (brokenPage === undefined) {
+      throw new Error("no page was opened");
+    }
+    postMessagePortMessage(brokenPage, SECRET);
+    for (const terminalId of ["terminal-1", "terminal-2"]) {
+      postMessagePortMessage(host, {
+        type: "resize",
+        terminalId,
+        size: { cols: 100, rows: 30 },
+      });
+    }
+
+    await vi.waitFor(() => {
+      expect(other?.size).toEqual({ cols: 100, rows: 30 });
+      expect(logger.entries).toHaveLength(2);
+    });
+    expect(logger.entries).toEqual(
+      expect.arrayContaining(
+        ["page frame", "resize"].map((request) =>
+          expect.objectContaining({
+            message: "serving a terminal failed",
+            fields: {
+              terminalId: "terminal-1",
+              request,
+              error: "the terminal broke",
+            },
+          }),
+        ),
+      ),
+    );
+    expect(JSON.stringify(logger.entries)).not.toContain(SECRET);
   });
 
   it("refuses a spawn that carries no terminal port", async () => {

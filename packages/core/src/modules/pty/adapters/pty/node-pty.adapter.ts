@@ -58,12 +58,16 @@ function nodePtyOf(loaded: unknown): NodePtyModule {
   return loaded;
 }
 
+function isDescriptorClosed(error: unknown): boolean {
+  return error instanceof Error && error.message.includes("EBADF");
+}
+
 class NodePty implements Pty {
   public readonly pid: number;
   public readonly exited: Promise<ProcessExit>;
   private readonly subscriptions: IDisposable[] = [];
   private endWatch: ReturnType<typeof setInterval> | null = null;
-  private disposed = false;
+  private over = false;
 
   public constructor(
     private readonly pty: IPty,
@@ -73,31 +77,39 @@ class NodePty implements Pty {
     this.exited = new Promise((resolve) => {
       pty.onExit(({ exitCode, signal }) => {
         this.stopEndWatch();
+        this.over = true;
         resolve(exitOf(exitCode, signal));
       });
     });
   }
 
   public write(text: string): void {
-    if (!this.disposed) {
+    if (!this.over) {
       this.pty.write(text);
     }
   }
 
   public resize(size: PtySize): void {
-    if (!this.disposed) {
+    if (this.over) {
+      return;
+    }
+    try {
       this.pty.resize(size.cols, size.rows);
+    } catch (error) {
+      if (!isDescriptorClosed(error)) {
+        throw error;
+      }
     }
   }
 
   public onData(listener: (text: string) => void): void {
-    if (!this.disposed) {
+    if (!this.over) {
       this.subscriptions.push(this.pty.onData(listener));
     }
   }
 
   public pause(): void {
-    if (this.disposed || this.endWatch !== null) {
+    if (this.over || this.endWatch !== null) {
       return;
     }
     this.pty.pause();
@@ -111,14 +123,14 @@ class NodePty implements Pty {
 
   public resume(): void {
     this.stopEndWatch();
-    if (!this.disposed) {
+    if (!this.over) {
       this.pty.resume();
     }
   }
 
   public dispose(): void {
     this.stopEndWatch();
-    this.disposed = true;
+    this.over = true;
     for (const subscription of this.subscriptions.splice(0)) {
       subscription.dispose();
     }

@@ -14,6 +14,7 @@ import {
 } from "@repo/core/libs/process/message-port";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import {
+  type HostToPtyProcess,
   hostToPtyProcessSchema,
   PTY_PROCESS_BEAT_MS,
   type PtyProcessToHost,
@@ -34,6 +35,10 @@ import {
   isAcknowledgement,
   isVisibility,
 } from "@repo/core/modules/pty/pty.config";
+import {
+  describeError,
+  guarded,
+} from "@repo/core/modules/pty/services/pty-runner/pty-guarded.service";
 import { PtyLastScreen } from "@repo/core/modules/pty/services/pty-runner/pty-last-screen.service";
 import type {
   PageOutput,
@@ -50,10 +55,6 @@ import {
   typingAnswered,
 } from "@repo/core/modules/pty/services/pty-runner/pty-typing.service";
 
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function post({ port }: PageOutput, frame: unknown): void {
   if (port !== null) {
     postMessagePortMessage(port, frame);
@@ -62,16 +63,13 @@ function post({ port }: PageOutput, frame: unknown): void {
 
 export class PtyRunnerService {
   private readonly flows = new FlowControl<PageOutput>();
-  private readonly beatMs: number;
 
   public constructor(
     private readonly ptys: PtyPort,
     private readonly screens: PtyScreenPort,
     private readonly logger: Pick<LoggerPort, "warn">,
-    { beatMs = PTY_PROCESS_BEAT_MS }: { beatMs?: number } = {},
-  ) {
-    this.beatMs = beatMs;
-  }
+    private readonly options: { beatMs?: number } = {},
+  ) {}
 
   public run(input: PtyRuntimeSpawnInput): SpawnedPty {
     return this.start(input, () => {});
@@ -166,43 +164,19 @@ export class PtyRunnerService {
     };
     const closed = Promise.withResolvers<void>();
     onPortMessage(channel, (data, ports) => {
-      const parsed = hostToPtyProcessSchema.safeParse(data);
-      if (!parsed.success) {
+      const { success, data: request } = hostToPtyProcessSchema.safeParse(data);
+      if (!success) {
         this.logger.warn("pty process message refused", { kind: typeof data });
         return;
       }
-      const request = parsed.data;
-      if (request.type === "spawn") {
-        this.spawnFor({ running, reply }, { request, ports });
-        return;
-      }
-      if (request.type === "attach") {
-        this.attachFor(running.get(request.terminalId) ?? null, {
-          attachId: request.attachId,
-          ports,
-        });
-        return;
-      }
-      const spawned = running.get(request.terminalId)?.spawned ?? null;
-      if (request.type === "type") {
-        void typingAnswered(request, { spawned, logger: this.logger }).then(
-          reply,
-        );
-        return;
-      }
-      if (request.type === "resize") {
-        spawned?.resize(request.size);
-      } else if (request.type === "freeze") {
-        void spawned?.beforeStop().then(() => {
-          reply({ type: "frozen", terminalId: request.terminalId });
-        });
-      } else {
-        spawned?.dispose();
-      }
+      void guarded(request, {
+        logger: this.logger,
+        serve: () => this.answer({ running, reply }, { request, ports }),
+      });
     });
     const beat = setInterval(() => {
       reply({ type: "beat" });
-    }, this.beatMs);
+    }, this.options.beatMs ?? PTY_PROCESS_BEAT_MS);
     beat.unref();
     onMessagePortClose(channel, () => {
       clearInterval(beat);
@@ -212,12 +186,38 @@ export class PtyRunnerService {
     return closed.promise;
   }
 
+  private async answer(
+    { running, reply }: ServedChannel,
+    { request, ports }: { request: HostToPtyProcess; ports: unknown[] },
+  ): Promise<void> {
+    const served = running.get(request.terminalId) ?? null;
+    const spawned = served?.spawned ?? null;
+    if (request.type === "spawn") {
+      this.spawnFor({ running, reply }, { request, ports });
+    } else if (request.type === "attach") {
+      this.attachFor(served, { attachId: request.attachId, ports });
+    } else if (request.type === "type") {
+      reply(await typingAnswered(request, { spawned, logger: this.logger }));
+    } else if (request.type === "resize") {
+      spawned?.resize(request.size);
+    } else if (request.type === "dispose") {
+      spawned?.dispose();
+    } else if (spawned !== null) {
+      await spawned.beforeStop();
+      reply({ type: "frozen", terminalId: request.terminalId });
+    }
+  }
+
   private connect(output: PageOutput, port: TerminalPort): void {
     output.port = port;
     output.portOpen = true;
     onPortMessage(port, (frame) => {
       if (output.port === port) {
-        this.receiveFrame(output, frame);
+        const asked = { terminalId: output.terminalId, type: "page frame" };
+        const serve = (): void => {
+          this.receiveFrame(output, frame);
+        };
+        void guarded(asked, { logger: this.logger, serve });
       }
     });
     onMessagePortClose(port, () => {
@@ -493,8 +493,8 @@ export class PtyRunnerService {
     }
     if (served === null) {
       terminalPort.close();
-      return;
+    } else {
+      served.attach(terminalPort, attachId);
     }
-    served.attach(terminalPort, attachId);
   }
 }
