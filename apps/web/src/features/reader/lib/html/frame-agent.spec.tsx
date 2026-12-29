@@ -164,6 +164,8 @@ describe("frameAgent scroll", () => {
     frames = [];
     resized = [];
     scrollTo = vi.fn();
+    page.scrollTop = 0;
+    page.scrollLeft = 0;
     measure(800);
     Object.defineProperty(page, "scrollTo", {
       configurable: true,
@@ -247,6 +249,72 @@ describe("frameAgent scroll", () => {
     resized[0]?.();
 
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  function scrolledTo(top: number): void {
+    page.scrollTop = top;
+    window.dispatchEvent(new Event("scroll"));
+  }
+
+  function drawFrames(): void {
+    for (const run of frames.splice(0)) run();
+  }
+
+  it("goes back to where it was when its tab, which lost the position, is shown again", () => {
+    measure(3000);
+    agentFrom(null);
+    scrolledTo(1500);
+    drawFrames();
+
+    fromParent({ type: "shown", shown: false });
+    fromParent({ type: "shown", shown: true });
+    scrolledTo(0);
+    drawFrames();
+
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({
+      left: 0,
+      top: 1500,
+      behavior: "instant",
+    });
+    expect(scrolledMessages()).toEqual([{ type: "scrolled", x: 0, y: 1500 }]);
+  });
+
+  it("leaves a page that kept its position where it is", () => {
+    measure(3000);
+    agentFrom(null);
+    scrolledTo(1500);
+    drawFrames();
+
+    fromParent({ type: "shown", shown: false });
+    fromParent({ type: "shown", shown: true });
+    drawFrames();
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    scrolledTo(1600);
+    drawFrames();
+    expect(scrolledMessages().at(-1)).toEqual({
+      type: "scrolled",
+      x: 0,
+      y: 1600,
+    });
+  });
+
+  it("waits to be shown when its tab is hidden again before it is drawn", () => {
+    measure(3000);
+    agentFrom(null);
+    scrolledTo(1500);
+    drawFrames();
+
+    fromParent({ type: "shown", shown: false });
+    fromParent({ type: "shown", shown: true });
+    fromParent({ type: "shown", shown: false });
+    scrolledTo(0);
+    drawFrames();
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    fromParent({ type: "shown", shown: true });
+    drawFrames();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
   });
 
   it("gives up after a few seconds and goes as far as the page allows", () => {

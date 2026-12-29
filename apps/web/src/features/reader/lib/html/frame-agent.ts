@@ -1,6 +1,7 @@
 export type ToFrame =
   | { type: "find"; query: string; move: 0 | 1 | -1 }
   | { type: "zoomed"; zoomed: boolean }
+  | { type: "shown"; shown: boolean }
   | { type: "scroll"; x: number; y: number };
 
 export type FromFrame =
@@ -147,6 +148,23 @@ export function frameAgent(restore: RestorePoint | null = null): void {
   };
 
   let zoomed = false;
+  let place: RestorePoint | null = null;
+  let hidden = false;
+  let returning = false;
+
+  const followed = (data: { type: unknown }): boolean => {
+    if (data.type === "zoomed" && "zoomed" in data) {
+      zoomed = data.zoomed === true;
+      return true;
+    }
+    if (data.type === "shown" && "shown" in data) {
+      returning = data.shown === true;
+      if (returning) requestAnimationFrame(comeBack);
+      else hidden = true;
+      return true;
+    }
+    return false;
+  };
 
   addEventListener("message", (event: MessageEvent) => {
     const data: unknown = event.data;
@@ -158,10 +176,7 @@ export function frameAgent(restore: RestorePoint | null = null): void {
     ) {
       return;
     }
-    if (data.type === "zoomed" && "zoomed" in data) {
-      zoomed = data.zoomed === true;
-      return;
-    }
+    if (followed(data)) return;
     if (data.type === "scroll" && "x" in data && "y" in data) {
       const { x, y } = data;
       if (typeof x !== "number" || typeof y !== "number") return;
@@ -290,15 +305,28 @@ export function frameAgent(restore: RestorePoint | null = null): void {
     }, 3000);
   };
 
+  const comeBack = () => {
+    if (!returning) return;
+    returning = false;
+    hidden = false;
+    if (place === null || pending !== null) return;
+    const area = document.scrollingElement ?? document.documentElement;
+    if (area.scrollLeft === place.x && area.scrollTop === place.y) return;
+    pending = place;
+    restoreWhenLaidOut();
+  };
+
   addEventListener(
     "scroll",
     () => {
-      if (queued || pending !== null) return;
+      if (hidden || pending !== null) return;
+      const area = document.scrollingElement ?? document.documentElement;
+      place = { x: area.scrollLeft, y: area.scrollTop };
+      if (queued) return;
       queued = true;
       requestAnimationFrame(() => {
         queued = false;
-        const area = document.scrollingElement ?? document.documentElement;
-        tell({ type: "scrolled", x: area.scrollLeft, y: area.scrollTop });
+        if (place !== null) tell({ type: "scrolled", ...place });
       });
     },
     { passive: true },

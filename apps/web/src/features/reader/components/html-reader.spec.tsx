@@ -691,6 +691,28 @@ it("tells the frame when the page is zoomed, and hands it what panning leaves", 
   );
 });
 
+function Tab({ shown }: { shown: boolean }) {
+  return (
+    <Activity mode={shown ? "visible" : "hidden"}>
+      {reader("task:left.html", shown)}
+    </Activity>
+  );
+}
+
+it("tells a loaded frame when its tab is hidden, and when it is shown again", () => {
+  const { rerender } = render(<Tab shown />);
+  const post = vi.spyOn(frameWindow(), "postMessage");
+  act(() => {
+    say(frameWindow(), { type: "loaded" });
+  });
+
+  rerender(<Tab shown={false} />);
+  expect(post).toHaveBeenLastCalledWith({ type: "shown", shown: false }, "*");
+
+  rerender(<Tab shown />);
+  expect(post).toHaveBeenCalledWith({ type: "shown", shown: true }, "*");
+});
+
 it("ignores a zoom it cannot trust, and one from another window", () => {
   render(reader("task:untrusted.html"));
   sized(400, 300);

@@ -204,6 +204,25 @@ test("the menu of the run in the task view offers what the run allows while it w
   });
 });
 
+type Box = NonNullable<Awaited<ReturnType<Locator["boundingBox"]>>>;
+
+type RunRow = { row: Box; age: Box };
+
+async function hoverRun(
+  page: Page,
+  pointOf: (run: RunRow) => number,
+): Promise<void> {
+  const row = await runToggle(page).locator("..").boundingBox();
+  const age = await flowRun(page)
+    .getByText(/^Last activity/u)
+    .boundingBox();
+  if (row === null || age === null) throw new Error("The run is not on screen");
+  await page.mouse.move(pointOf({ row, age }), row.y + row.height / 2);
+  await expect
+    .poll(() => runToggle(page).evaluate((node) => node.matches(":hover")))
+    .toBe(true);
+}
+
 test("a run that is done takes the hover and the click over its whole row, and restarts from a step, then stops, from its menu", async () => {
   const { root, gate } = repoWithReleaseNotes();
   writeFileSync(gate, "");
@@ -218,25 +237,22 @@ test("a run that is done takes the hover and the click over its whole row, and r
 
     await openTaskView(shown, taskId);
     await expect(flowRun(shown)).toContainText("Done");
-    const row = await runToggle(shown).locator("..").boundingBox();
-    if (row === null) throw new Error("The run is not on screen");
-    const middle = row.y + row.height / 2;
-    const right = row.x + row.width - 3;
-    const age = await flowRun(shown)
-      .getByText(/^Last activity/u)
-      .boundingBox();
-    if (age === null) throw new Error("The run says no age");
-    for (const x of [right, age.x + age.width / 2, row.x + row.width / 2]) {
-      await shown.mouse.move(x, middle);
-      await expect
-        .poll(() => runToggle(shown).evaluate((node) => node.matches(":hover")))
-        .toBe(true);
-      await shown.mouse.click(x, middle);
+    const points: ((run: RunRow) => number)[] = [
+      ({ row }) => row.x + row.width - 3,
+      ({ age }) => age.x + age.width / 2,
+      ({ row }) => row.x + row.width / 2,
+    ];
+    for (const pointOf of points) {
+      await hoverRun(shown, pointOf);
+      await shown.mouse.down();
+      await shown.mouse.up();
       await expect(runToggle(shown)).toHaveAttribute("aria-expanded", "true");
-      await shown.mouse.click(x, middle);
+      await hoverRun(shown, pointOf);
+      await shown.mouse.down();
+      await shown.mouse.up();
       await expect(runToggle(shown)).toHaveAttribute("aria-expanded", "false");
     }
-    await shown.mouse.move(right, middle);
+    await hoverRun(shown, ({ row }) => row.x + row.width - 3);
     await shotBothThemes(shown, "row-hovered");
 
     await expectMenu(shown, ["Restart from step…", AGAIN]);
