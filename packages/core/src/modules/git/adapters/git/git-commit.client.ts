@@ -11,6 +11,7 @@ import type {
   GitSnapshotStep,
 } from "@repo/core/modules/git/adapters/git/git-executable.client";
 import {
+  CHANGE_DATE_TRUSTED,
   GitIndexClient,
   nulList,
 } from "@repo/core/modules/git/adapters/git/git-index.client";
@@ -78,11 +79,11 @@ export class GitCommitClient {
     this.write(repo, call),
   );
 
-  private readonly nested: GitNestedClient;
-
   private readonly indexes = new GitIndexClient((repo, call) =>
     this.write(repo, call),
   );
+
+  private readonly nested: GitNestedClient;
 
   public constructor(private readonly runs: GitCommitRuns) {
     this.nested = new GitNestedClient({
@@ -90,6 +91,7 @@ export class GitCommitClient {
       run: runs,
       commitOf: (input) => this.commitOf(input),
       leftWork: this.leftWork,
+      indexes: this.indexes,
     });
   }
 
@@ -105,11 +107,19 @@ export class GitCommitClient {
       const env = { GIT_INDEX_FILE: index };
       const known =
         input.fromIndex === true && (await this.indexes.copied(input, index));
+      const looksEverywhere = known && input.whole !== undefined;
+      if (looksEverywhere && !(await this.indexes.looksAgain(input, index))) {
+        return null;
+      }
       const staged =
         known && input.staged === true
           ? await this.stagedCommit(input, env)
           : [];
-      const tree = await this.treeOf(input, { env, known });
+      const tree = await this.treeOf(input, {
+        env,
+        known,
+        looksEverywhere,
+      });
       if (
         tree === null ||
         (input.whole !== undefined &&
@@ -355,7 +365,15 @@ export class GitCommitClient {
 
   private async treeOf(
     input: GitSnapshotInput,
-    { env, known }: { env: Record<string, string>; known: boolean },
+    {
+      env,
+      known,
+      looksEverywhere,
+    }: {
+      env: Record<string, string>;
+      known: boolean;
+      looksEverywhere: boolean;
+    },
   ): Promise<string | null> {
     const read = await this.write(input, {
       args: ["read-tree", ...(known ? ["--reset"] : []), input.parent],
@@ -364,7 +382,11 @@ export class GitCommitClient {
     if (!this.runs.isDone(input, { command: "read-tree", ran: read })) {
       return null;
     }
-    const added = await this.filtered(input, { args: ["add", "-A"], env });
+    const added = await this.filtered(input, {
+      args: ["add", "-A", ...(looksEverywhere ? ["--sparse"] : [])],
+      overrides: looksEverywhere ? CHANGE_DATE_TRUSTED : [],
+      env,
+    });
     if (!added || !(await this.addedToo(input, env))) {
       return null;
     }
@@ -382,7 +404,7 @@ export class GitCommitClient {
     const added =
       ignored.length === 0 ||
       (await this.filtered(input, {
-        args: ["add", "--force", "--", ...ignored.map(literalPath)],
+        args: ["add", "--force", "--sparse", "--", ...ignored.map(literalPath)],
         env,
       }));
     return (
@@ -418,13 +440,13 @@ export class GitCommitClient {
 
   private async filtered(
     repo: GitRepositoryInput,
-    { args, ...options }: WriteCall,
+    { args, overrides = [], ...options }: WriteCall,
   ): Promise<boolean> {
     const invocation = { git: repo.git, args, cwd: repo.root };
     const ran = await this.runs.run(invocation, {
       timeoutMs: WRITE_TIMEOUT_MS,
-      overrides: await this.runs.filters(invocation),
       ...options,
+      overrides: [...(await this.runs.filters(invocation)), ...overrides],
     });
     return this.runs.isDone(repo, { command: args[0] ?? "git", ran });
   }

@@ -376,6 +376,7 @@ export class LaneRemovalService {
       parent: before ?? head,
       message: `Verdikt lane left: ${lane.name}`,
       whole: { ignored: await this.ignoredKept(lane) },
+      fromIndex: true,
     });
     return (
       commit !== null &&

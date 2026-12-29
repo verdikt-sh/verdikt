@@ -1,16 +1,48 @@
-import { copyFile, mkdtemp, rm, stat, utimes } from "node:fs/promises";
+import { copyFile, lstat, mkdtemp, rm, stat, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { isMissing } from "@repo/core/libs/fs/fs-errors";
+import { inBatches } from "@repo/core/libs/async/in-batches";
+import { isMissing, isNotThere } from "@repo/core/libs/fs/fs-errors";
 import {
+  pathsIn,
   succeeded,
   text,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
 import type { GitRepositoryInput } from "@repo/core/modules/git/adapters/git/git.port";
 import type { RunOutput } from "@repo/core/modules/process/process.service";
 
+export const CHANGE_DATE_TRUSTED = [
+  "-c",
+  "core.trustctime=true",
+  "-c",
+  "core.checkStat=default",
+];
+
+const ASSUME_UNCHANGED_TAG = /^[a-z]/u;
+const SKIP_WORKTREE_TAG = /^s/iu;
+const TAG_LENGTH = 2;
+const LOOKED_AT_ONCE = 256;
+
+export interface GitIndexCallInput {
+  args: string[];
+  input?: Uint8Array;
+  env?: Record<string, string>;
+}
+
 const encoder = new TextEncoder();
+
+async function isThere(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return true;
+  } catch (error) {
+    if (isNotThere(error)) {
+      return false;
+    }
+    throw error;
+  }
+}
 
 export function nulList(paths: readonly string[]): Uint8Array {
   return encoder.encode(paths.map((path) => `${path}\0`).join(""));
@@ -20,7 +52,7 @@ export class GitIndexClient {
   public constructor(
     private readonly write: (
       repo: GitRepositoryInput,
-      args: string[],
+      call: string[] | GitIndexCallInput,
     ) => Promise<RunOutput>,
   ) {}
 
@@ -53,5 +85,48 @@ export class GitIndexClient {
       }
       throw error;
     }
+  }
+
+  public async looksAgain(
+    repo: GitRepositoryInput,
+    index: string,
+  ): Promise<boolean> {
+    const env = { GIT_INDEX_FILE: index };
+    const listed = await this.write(repo, {
+      args: ["ls-files", "-v", "-z"],
+      env,
+    });
+    if (!succeeded(listed)) {
+      return false;
+    }
+    const tagged = pathsIn(listed);
+    const pathsOf = (tag: RegExp): string[] =>
+      tagged
+        .filter((line) => tag.test(line))
+        .map((line) => line.slice(TAG_LENGTH));
+    const skipped = pathsOf(SKIP_WORKTREE_TAG);
+    const there = await inBatches(skipped, {
+      size: LOOKED_AT_ONCE,
+      map: (path) => isThere(join(repo.root, path)),
+    });
+    const cleared: [string, string[]][] = [
+      ["--no-assume-unchanged", pathsOf(ASSUME_UNCHANGED_TAG)],
+      ["--no-skip-worktree", skipped.filter((_, at) => there[at] === true)],
+    ];
+    for (const [flag, paths] of cleared) {
+      if (
+        paths.length > 0 &&
+        !succeeded(
+          await this.write(repo, {
+            args: ["update-index", flag, "-z", "--stdin"],
+            input: nulList(paths),
+            env,
+          }),
+        )
+      ) {
+        return false;
+      }
+    }
+    return true;
   }
 }

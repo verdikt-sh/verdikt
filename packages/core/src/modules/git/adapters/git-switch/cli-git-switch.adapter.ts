@@ -67,8 +67,8 @@ export class CliGitSwitchAdapter implements GitSwitchPort {
   private readonly commits: GitCommitClient;
   private readonly bases: GitBaseClient;
   private readonly obstacles: GitObstacleClient;
-  private readonly indexes = new GitIndexClient((repo, args) =>
-    this.write(repo, { args }),
+  private readonly indexes = new GitIndexClient((repo, call) =>
+    this.write(repo, Array.isArray(call) ? { args: call } : call),
   );
   private readonly running = new GitRunningClient({
     tool: (command, args) => this.executable.tool(command, args),
