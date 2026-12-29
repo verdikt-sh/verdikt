@@ -290,7 +290,7 @@ test("a task archives from its “…” menu and from ⌘K, says nothing is los
     await sendKeys(app, shortcut("command-menu"));
     const menu = page.getByRole("dialog", { name: "Command menu" });
     await expect(menu).toBeVisible();
-    await page.getByRole("combobox").fill("Archive");
+    await menu.getByRole("combobox").fill("Archive");
     await menu.getByRole("option").filter({ hasText: "Archive…" }).click();
     const last = archiveDialog(page, "Clean the cache");
     await expect(last).toBeVisible();

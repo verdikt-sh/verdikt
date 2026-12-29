@@ -269,6 +269,28 @@ it("asks another value of the same key", async () => {
   ).toHaveValue("client=");
 });
 
+it("puts the caret after the key before the next frame, so that a fast key does not replace it", async () => {
+  host.tasks = labelled([written("client", "acme")]);
+  open();
+  const menu = await openMenuOf(/client/u);
+  vi.stubGlobal("requestAnimationFrame", () => 0);
+
+  fireEvent.click(
+    within(menu).getByRole("menuitem", { name: "Another value…" }),
+  );
+  const field = await screen.findByRole<HTMLInputElement>("combobox", {
+    name: "Labels of the task",
+  });
+
+  await waitFor(() => {
+    expect(field).toHaveFocus();
+  });
+  expect([field.selectionStart, field.selectionEnd]).toEqual([
+    "client=".length,
+    "client=".length,
+  ]);
+});
+
 it("removes a label and moves the focus to the one that takes its place", async () => {
   host.tasks = labelled([written("internal"), written("urgent")]);
   open();
