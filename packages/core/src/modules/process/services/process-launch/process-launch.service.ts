@@ -186,7 +186,7 @@ export class ProcessLaunchService {
       beforeStop: ProcessRecord["beforeStop"];
     },
   ): Promise<MarkedProcess<T>> {
-    const spawnedAt = Math.floor(Date.now() / 1000);
+    const spawnedAt = this.port.nowSeconds();
     const spawned = await spawn(
       this.shellEnvironment.agentEnvironment({
         ...env,

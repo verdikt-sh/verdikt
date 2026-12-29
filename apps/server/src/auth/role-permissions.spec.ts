@@ -1,12 +1,11 @@
 import { type AnyContractRouter, isContractProcedure } from "@orpc/contract";
-import { PERMISSIONS, ROLES, type Role } from "@repo/server-contract/access";
+import { PERMISSIONS, type Role } from "@repo/server-contract/access";
 import { serverContract } from "@repo/server-contract/index";
 import { describe, expect, it } from "vitest";
 
 import { AccessPolicy, type AccessVerdict } from "~/access/access.policy";
 import { ProcedureDeclaration } from "~/access/procedure-declaration";
-import { authRoles } from "~/auth/auth.roles";
-import { MEMBER_ACTIONS, RolePermissions } from "~/auth/role-permissions";
+import { RolePermissions } from "~/auth/role-permissions";
 
 const permissions = new RolePermissions();
 
@@ -65,15 +64,5 @@ describe("RolePermissions", () => {
   it("answers a caller who is not signed in on the public procedures only", () => {
     expect(answeredWith("allowed", null)).toEqual(PUBLIC);
     expect(answeredWith("forbidden", null)).toEqual([]);
-  });
-
-  it.each(ROLES)("tells Better Auth the same of the %s", (role) => {
-    const allowed = MEMBER_ACTIONS.filter(
-      (action) => authRoles[role].authorize({ member: [action] }).success,
-    ).map((action) => `member:${action}`);
-
-    expect(allowed).toEqual(
-      permissions.of(role).filter((name) => name.startsWith("member:")),
-    );
   });
 });

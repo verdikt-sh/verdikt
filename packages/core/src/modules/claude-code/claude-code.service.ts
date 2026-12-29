@@ -101,7 +101,7 @@ export class ClaudeCodeService {
   }
 
   public async find(): Promise<ClaudeCodeInstallation | null> {
-    const startedAt = Date.now();
+    const startedAt = performance.now();
     const caller = new AbortController();
     const deadline = Promise.withResolvers<typeof TIMED_OUT>();
     const timer = setTimeout(() => {
@@ -125,7 +125,10 @@ export class ClaudeCodeService {
       const printed = await Promise.race([
         this.port.printedVersion(path, {
           signal: caller.signal,
-          timeoutMs: Math.max(0, FIND_TIMEOUT_MS - (Date.now() - startedAt)),
+          timeoutMs: Math.max(
+            0,
+            FIND_TIMEOUT_MS - (performance.now() - startedAt),
+          ),
         }),
         deadline.promise,
       ]);

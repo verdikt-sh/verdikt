@@ -161,7 +161,7 @@ class PokeChannel {
     if (retrying.timer !== null) {
       clearTimeout(retrying.timer);
     }
-    retrying.dueAt = Date.now() + delay;
+    retrying.dueAt = performance.now() + delay;
     retrying.timer = setTimeout(() => {
       retrying.timer = null;
       this.retry(retrying);
@@ -174,7 +174,7 @@ class PokeChannel {
     if (retrying?.timer == null) {
       return;
     }
-    const due = Math.max(0, retrying.dueAt - Date.now());
+    const due = Math.max(0, retrying.dueAt - performance.now());
     this.schedule(retrying, atLeast(due, retryAfterMs));
   }
 

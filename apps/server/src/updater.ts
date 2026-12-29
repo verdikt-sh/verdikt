@@ -35,6 +35,7 @@ async function main(): Promise<void> {
     docker: new DockerEngine(DOCKER_SOCKET),
     project: VERDIKT_COMPOSE_PROJECT,
     logger,
+    now: () => new Date(),
   });
   try {
     await updater.recover();

@@ -2,13 +2,11 @@ import { type DynamicModule, Global, Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
-import {
-  DelegatedNotifierAdapter,
-  type NotifierDelegates,
-} from "@repo/core/modules/notification/adapters/notifier/delegated-notifier.adapter";
+import { DelegatedNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/delegated-notifier.adapter";
 import { FakeNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/fake-notifier.adapter";
 import {
   NOTIFIER_PORT,
+  type NotifierDelegates,
   type NotifierPort,
 } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
 import { OpenNotificationSettingsCommandHandler } from "@repo/core/modules/notification/commands/open-notification-settings/open-notification-settings.command-handler";

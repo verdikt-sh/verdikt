@@ -8,6 +8,8 @@ import {
   openFakeDocker,
 } from "~/updater/test-utils/fake-docker";
 
+const STARTED_AT = new Date("2026-03-01T08:00:00Z");
+
 const info = vi.fn();
 
 let docker: FakeDocker;
@@ -23,6 +25,7 @@ function updaterOf(
     docker: new DockerEngine(docker.socketPath()),
     project: docker.project(),
     logger: { info, warn: vi.fn(), error: vi.fn() },
+    now: () => STARTED_AT,
     pollMs: 1,
     ...limits,
   });
@@ -46,6 +49,7 @@ describe("ServerUpdater", () => {
       version: "0.9.0",
       digest: digestOf("0.9.0"),
       state: "done",
+      startedAt: STARTED_AT.toISOString(),
       failure: null,
     });
     expect(info).toHaveBeenCalledWith("the server was updated", {

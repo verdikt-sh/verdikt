@@ -7,7 +7,7 @@ import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { AuthOptions } from "~/auth/auth.options";
+import { AuthOptions } from "~/auth/adapters/authentication/auth.options";
 
 describe("the tables the migrations create", () => {
   let container: StartedPostgreSqlContainer;

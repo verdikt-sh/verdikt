@@ -56,7 +56,7 @@
         "patterns": [
           {
             "group": ["better-auth", "better-auth/**"],
-            "message": "Only `src/auth/` imports Better Auth, so the library stays behind `AuthService` and one folder decides which of its routes and options the server exposes. Ask `AuthService` for what you need."
+            "message": "Only `src/auth/adapters/` and `src/auth/database/` import Better Auth, so the library stays behind `AuthenticationPort` and one folder decides which of its routes and options the server exposes. Inside `src/auth/`, ask the port for what you need; elsewhere, ask `AuthService`."
           }
         ]
       }
@@ -84,7 +84,7 @@
             "patterns": [
               {
                 "group": ["better-auth", "better-auth/**"],
-                "message": "Only `src/auth/` imports Better Auth, so the library stays behind `AuthService` and one folder decides which of its routes and options the server exposes. Ask `AuthService` for what you need."
+                "message": "Only `src/auth/adapters/` and `src/auth/database/` import Better Auth, so the library stays behind `AuthenticationPort` and one folder decides which of its routes and options the server exposes. Inside `src/auth/`, ask the port for what you need; elsewhere, ask `AuthService`."
               }
             ]
           }
@@ -92,7 +92,7 @@
       }
     },
     {
-      "files": ["src/auth/**"],
+      "files": ["src/auth/adapters/**", "src/auth/database/**"],
       "rules": {
         "no-restricted-imports": [
           "error",

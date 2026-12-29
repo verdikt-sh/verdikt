@@ -67,6 +67,7 @@ describeServerUpdate({
       docker: new DockerEngine(docker.socketPath()),
       project: docker.project(),
       logger,
+      now: () => new Date(),
       pollMs: 1,
     });
     const door = new UpdaterDoor({ updater, secret: SECRET, logger }).server();

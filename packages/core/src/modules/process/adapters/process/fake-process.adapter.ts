@@ -297,6 +297,10 @@ export class FakeProcessAdapter implements ProcessPort {
     return this.bootTime;
   }
 
+  public nowSeconds(): number {
+    return Math.floor(Date.now() / 1000);
+  }
+
   public addRow(input: {
     pid: number;
     ppid?: number;

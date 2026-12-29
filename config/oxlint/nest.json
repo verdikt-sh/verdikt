@@ -17,7 +17,9 @@
 
     "verdikt-hexagonal/adapter-implements-its-port": "error",
     "verdikt-hexagonal/client-wraps-an-outside-dependency": "error",
+    "verdikt-hexagonal/only-an-adapter-reads-the-clock": "error",
     "verdikt-hexagonal/only-wiring-imports-concrete-adapters": "error",
+    "verdikt-hexagonal/outside-libraries-stay-in-adapters": "error",
     "verdikt-hexagonal/port-declares-an-injection-token": "error",
     "verdikt-hexagonal/real-adapter-has-a-fake": "error",
 

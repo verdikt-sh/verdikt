@@ -20,8 +20,8 @@ export type {
   Notification,
   NotificationPermission,
   NotificationTarget,
+  NotifierDelegates,
 } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
-export type { NotifierDelegates } from "@repo/core/modules/notification/adapters/notifier/delegated-notifier.adapter";
 
 @Injectable()
 export class NotificationService {

@@ -1,3 +1,4 @@
+import { clockReadVisitors } from "../../kit/clock-reads.js";
 import { hasFolder } from "../../kit/paths.js";
 
 export const domainNeverReadsTheClock = {
@@ -12,20 +13,9 @@ export const domainNeverReadsTheClock = {
   },
   create(context) {
     if (!readsNoClock(context.filename)) return {};
-    return {
-      NewExpression(node) {
-        if (isDate(node.callee) && node.arguments.length === 0) {
-          context.report({ node, message: explainClockRead("new Date()") });
-        }
-      },
-      CallExpression(node) {
-        if (isDate(node.callee)) {
-          context.report({ node, message: explainClockRead("Date()") });
-        } else if (isDateNow(node.callee)) {
-          context.report({ node, message: explainClockRead("Date.now()") });
-        }
-      },
-    };
+    return clockReadVisitors((node, read) => {
+      context.report({ node, message: explainClockRead(read) });
+    });
   },
 };
 
@@ -33,20 +23,6 @@ function readsNoClock(filename) {
   return (
     typeof filename === "string" &&
     (hasFolder(filename, "domain") || hasFolder(filename, "libs/ddd"))
-  );
-}
-
-function isDate(node) {
-  return node.type === "Identifier" && node.name === "Date";
-}
-
-function isDateNow(node) {
-  return (
-    node.type === "MemberExpression" &&
-    !node.computed &&
-    isDate(node.object) &&
-    node.property.type === "Identifier" &&
-    node.property.name === "now"
   );
 }
 

@@ -1,12 +1,10 @@
 import { randomUUID } from "node:crypto";
 
 import {
-  onMessagePortClose,
-  postMessagePortMessage,
-} from "@orpc/client/message-port";
-import {
   type MessagePortEnd,
+  onMessagePortClose,
   onPortMessage,
+  postMessagePortMessage,
 } from "@repo/core/libs/process/message-port";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type { ProcessExit } from "@repo/core/modules/process/adapters/process/process.port";

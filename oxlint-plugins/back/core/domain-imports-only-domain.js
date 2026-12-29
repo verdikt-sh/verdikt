@@ -21,12 +21,12 @@ export const domainImportsOnlyDomain = {
     type: "problem",
     docs: {
       description:
-        "Let a file under a core module's `domain/` import only its module's domain, `@repo/core/libs/`, the events and exceptions of the modules, outside libraries, and `@repo/sdk/variant-path`, `@repo/sdk/label` and `@repo/sdk/step-model`, the variant folder layout, the label grammar and the model of a step core, host and UI share, so dependencies point inward.",
+        "Let a file under a core module's `domain/` import only its module's domain, `@repo/core/libs/`, the events and exceptions of the modules, the outside libraries the hexagonal rule lets it, and `@repo/sdk/variant-path`, `@repo/sdk/label` and `@repo/sdk/step-model`, the variant folder layout, the label grammar and the model of a step core, host and UI share, so dependencies point inward.",
     },
     schema: [],
     messages: {
       outward:
-        "`{{source}}` is {{what}}, and a file under `domain/` imports only its own module's `domain/`, `@repo/core/libs/`, the `*.event.ts` and `*.exceptions.ts` of a module, and outside libraries: dependencies point inward, so the domain never moves when a port, an adapter, the server contract or a service does. Pass the value in as a parameter from the service, move the type into the domain and have the port or the mapper import it from there, or do the conversion in the service or the mapper.",
+        "`{{source}}` is {{what}}, and a file under `domain/` imports only its own module's `domain/`, `@repo/core/libs/` and the `*.event.ts` and `*.exceptions.ts` of a module: dependencies point inward, so the domain never moves when a port, an adapter, the server contract or a service does. Pass the value in as a parameter from the service, move the type into the domain and have the port or the mapper import it from there, or do the conversion in the service or the mapper.",
     },
   },
   create(context) {

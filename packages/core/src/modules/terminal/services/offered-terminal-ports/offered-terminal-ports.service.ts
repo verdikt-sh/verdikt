@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { onMessagePortClose } from "@orpc/client/message-port";
+import { onMessagePortClose } from "@repo/core/libs/process/message-port";
 import type { TerminalPort } from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
 
 interface OfferedTerminalPort {

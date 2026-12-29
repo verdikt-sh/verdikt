@@ -38,6 +38,7 @@ export interface ServerUpdaterOptions {
   docker: DockerEngine;
   project: string;
   logger: Pick<Logger, "info" | "warn" | "error">;
+  now: () => Date;
   pollMs?: number;
   newServerLimitMs?: number;
   oldServerLimitMs?: number;
@@ -126,7 +127,7 @@ export class ServerUpdater {
       version,
       digest: null,
       state: "updating",
-      startedAt: new Date().toISOString(),
+      startedAt: this.options.now().toISOString(),
       failure: null,
     };
   }

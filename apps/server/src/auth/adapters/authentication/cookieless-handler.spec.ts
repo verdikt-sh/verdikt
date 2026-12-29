@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CookielessHandler } from "~/auth/cookieless-handler";
+import { CookielessHandler } from "./cookieless-handler";
 
 describe("CookielessHandler", () => {
   it("hides the request's cookies from the handler it wraps, and keeps its other headers and its body", async () => {

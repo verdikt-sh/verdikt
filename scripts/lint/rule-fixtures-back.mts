@@ -169,6 +169,20 @@ function hexagon(home: string, modules: string): Sample[] {
       silent: [],
     },
     {
+      guards: "a service knows an outside library and reads the clock itself",
+      path: `${home}/lint-fixture/lint-fixture-library.service.ts`,
+      source: lines(
+        `import { stringify } from "yaml";`,
+        "",
+        "export const lintFixtureStamp = (): string => stringify(new Date());",
+      ),
+      fires: [
+        "verdikt-hexagonal/outside-libraries-stay-in-adapters",
+        "verdikt-hexagonal/only-an-adapter-reads-the-clock",
+      ],
+      silent: [],
+    },
+    {
       guards: "a service imports a test helper",
       path: `${home}/lint-fixture/lint-fixture-test-helper.service.ts`,
       source: lines(
