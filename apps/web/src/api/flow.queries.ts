@@ -50,6 +50,7 @@ import {
   workflowPhasesQuery,
 } from "~/lib/host-queries";
 import { rereadEvenIfPreloading } from "~/lib/reread";
+import { type Rounds, roundsOf } from "~/lib/rounds";
 import {
   AT_DEFAULT,
   type FlowReadOptions,
@@ -377,34 +378,40 @@ export function useFlowRunAt(target: StepTarget): FlowRunAt {
     : flowRunAt(byStep.data?.run ?? null, byStep);
 }
 
+function rereadsOfRun(queryClient: QueryClient, signal: AbortSignal): Rounds {
+  const rereads = [
+    orpc.flow.run.key(),
+    orpc.flow.runStep.key(),
+    orpc.flow.taskRuns.key(),
+    orpc.flow.stepsOfRun.key(),
+    orpc.script.runs.key(),
+    orpc.script.step.key(),
+    orpc.variant.key(),
+    orpc.checkpoint.runCodes.key(),
+    orpc.checkpoint.runCodeCounts.key(),
+  ].map((queryKey) =>
+    roundsOf(() => queryClient.invalidateQueries({ queryKey }), signal),
+  );
+  return roundsOf(async () => {
+    await queryClient.invalidateQueries({ queryKey: taskListQuery().queryKey });
+    for (const reread of rereads) {
+      reread.ask();
+    }
+  }, signal);
+}
+
 async function follow(
   queryClient: QueryClient,
   signal: AbortSignal,
 ): Promise<void> {
   const runs = await orpc.flow.watchRuns.call(undefined, { signal });
-  for (;;) {
-    const change = await runs.next();
-    if (change.done === true) {
-      return;
+  const rounds = rereadsOfRun(queryClient, signal);
+  try {
+    while ((await runs.next()).done !== true) {
+      rounds.ask();
     }
-    await queryClient.invalidateQueries({
-      queryKey: taskListQuery().queryKey,
-    });
-    void queryClient.invalidateQueries({ queryKey: orpc.flow.run.key() });
-    void queryClient.invalidateQueries({ queryKey: orpc.flow.runStep.key() });
-    void queryClient.invalidateQueries({ queryKey: orpc.flow.taskRuns.key() });
-    void queryClient.invalidateQueries({
-      queryKey: orpc.flow.stepsOfRun.key(),
-    });
-    void queryClient.invalidateQueries({ queryKey: orpc.script.runs.key() });
-    void queryClient.invalidateQueries({ queryKey: orpc.script.step.key() });
-    void queryClient.invalidateQueries({ queryKey: orpc.variant.key() });
-    void queryClient.invalidateQueries({
-      queryKey: orpc.checkpoint.runCodes.key(),
-    });
-    void queryClient.invalidateQueries({
-      queryKey: orpc.checkpoint.runCodeCounts.key(),
-    });
+  } finally {
+    await rounds.settled();
   }
 }
 

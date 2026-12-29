@@ -5,6 +5,7 @@ import type {
   FlowRun,
   FlowRunStepRead,
   FlowSummary,
+  TaskList,
   WorkflowPhase,
   WorkflowPhases,
 } from "@repo/sdk";
@@ -26,17 +27,26 @@ import {
   useWorkflowPhases,
   useWorkflowPhasesOf,
 } from "~/api/flow.queries";
+import { useTaskList } from "~/api/task.queries";
 import {
   flowListQuery,
   flowQuery,
   flowRunQuery,
   stepScriptRunQuery,
+  taskListQuery,
 } from "~/lib/host-queries";
 
 const SESSION_ID = "0190a4c0-0000-7000-9000-000000000001";
 const REPO_ID = "0190a4c0-0000-7000-8000-0000000000aa";
 
+const EMPTY_LIST: TaskList = {
+  tasks: [],
+  flowConversations: [],
+  toolConversations: [],
+};
+
 const host = vi.hoisted(() => ({
+  taskList: vi.fn<() => Promise<TaskList>>(),
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail>>(),
   deletion: vi.fn<(input: { id: string }) => Promise<FlowDeletionRead>>(),
   watchRuns:
@@ -56,6 +66,7 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost({
+    task: { list: () => host.taskList() },
     flow: {
       get: host.get,
       deletion: host.deletion,
@@ -107,6 +118,7 @@ const RUN: FlowRun = {
 };
 
 beforeEach(() => {
+  host.taskList.mockReset();
   host.run.mockReset();
   host.list.mockReset();
   host.runStep.mockReset();
@@ -243,6 +255,130 @@ it("reads again the run a session shows and the script of a step when another ru
   });
   unmount();
   over.resolve();
+});
+
+const SESSIONS = Array.from({ length: 30 }, (_, at) => `session-${at}`);
+
+async function* toldOf(over: Promise<void>, ...sessionIds: string[]) {
+  for (const sessionId of sessionIds) {
+    yield await Promise.resolve({ sessionId });
+  }
+  await over;
+}
+
+function followRuns(queryClient: QueryClient) {
+  return renderHook(
+    () => {
+      useTaskList();
+      useFlowRunFeed();
+      return useFlowRun(SESSION_ID);
+    },
+    { wrapper: wrapperOf(queryClient) },
+  );
+}
+
+function clientReadBefore(): QueryClient {
+  const queryClient = newClient();
+  queryClient.setQueryData(taskListQuery().queryKey, EMPTY_LIST);
+  queryClient.setQueryData(flowRunQuery(SESSION_ID).queryKey, RUN);
+  host.taskList.mockResolvedValue(EMPTY_LIST);
+  host.run.mockResolvedValue(RUN);
+  return queryClient;
+}
+
+describe("useFlowRunFeed", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("reads the list and the run twice at most for one change told once per session of the run", async () => {
+    const queryClient = clientReadBefore();
+    const over = Promise.withResolvers<void>();
+    host.watchRuns.mockResolvedValue(toldOf(over.promise, ...SESSIONS));
+    const first = Promise.withResolvers<TaskList>();
+    host.taskList.mockReturnValueOnce(first.promise);
+
+    const { unmount } = followRuns(queryClient);
+    await waitFor(() => {
+      expect(host.taskList).toHaveBeenCalledTimes(1);
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    first.resolve(EMPTY_LIST);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+    expect(host.taskList).toHaveBeenCalledTimes(2);
+    expect(host.run).toHaveBeenCalledTimes(2);
+    unmount();
+    over.resolve();
+  });
+
+  it("lands the read of a slow run while changes keep coming, then reads it once more", async () => {
+    const queryClient = clientReadBefore();
+    const slow = Promise.withResolvers<FlowRun | null>();
+    host.run.mockReturnValueOnce(slow.promise);
+    const moves = [0, 1, 2].map(() => Promise.withResolvers<void>());
+    host.watchRuns.mockResolvedValue(
+      (async function* moving() {
+        for (const move of moves) {
+          await move.promise;
+          yield { sessionId: SESSION_ID };
+        }
+        await new Promise(() => undefined);
+      })(),
+    );
+    const { result, unmount } = followRuns(queryClient);
+    for (const move of moves) {
+      const listed = host.taskList.mock.calls.length;
+      move.resolve();
+      await waitFor(() => {
+        expect(host.taskList.mock.calls.length).toBeGreaterThan(listed);
+      });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+    }
+    expect(host.run).toHaveBeenCalledTimes(1);
+    const last = Promise.withResolvers<FlowRun | null>();
+    host.run.mockReturnValueOnce(last.promise);
+
+    slow.resolve({ ...RUN, stepIndex: 7 });
+
+    await waitFor(() => {
+      expect(result.current?.stepIndex).toBe(7);
+    });
+    last.resolve({ ...RUN, status: "success" });
+    await waitFor(() => {
+      expect(result.current?.status).toBe("success");
+    });
+    expect(host.run).toHaveBeenCalledTimes(2);
+    unmount();
+  });
+
+  it("reads the list for the last change before it opens a broken stream again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const queryClient = clientReadBefore();
+    const reading = Promise.withResolvers<TaskList>();
+    host.taskList.mockReturnValueOnce(reading.promise);
+    host.watchRuns.mockReset();
+    host.watchRuns.mockResolvedValueOnce(
+      (async function* breaking() {
+        yield* toldOf(Promise.resolve(), "a", "b");
+        throw new Error("the stream broke");
+      })(),
+    );
+    host.watchRuns.mockResolvedValue(toldOf(new Promise(() => undefined)));
+
+    const { unmount } = followRuns(queryClient);
+    await waitFor(() => {
+      expect(host.taskList).toHaveBeenCalledTimes(1);
+    });
+    expect(host.watchRuns).toHaveBeenCalledTimes(1);
+    reading.resolve(EMPTY_LIST);
+
+    await waitFor(() => {
+      expect(host.watchRuns).toHaveBeenCalledTimes(2);
+    });
+    expect(host.taskList).toHaveBeenCalledTimes(2);
+    unmount();
+  });
 });
 
 it("keeps the flow list read going when the composer closes before the host answers", async () => {
