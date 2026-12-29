@@ -133,6 +133,19 @@ describe("PtyRunnerService", () => {
     });
   });
 
+  it("tells the page a shell Verdikt stopped ended by a signal, though the shell exits with a code", async () => {
+    await spawned.beforeStop();
+    pty().exit({ code: 1, signal: null, error: null });
+
+    await vi.waitFor(() => {
+      expect(received).toEqual([{ exit: { code: null, signal: "SIGHUP" } }]);
+    });
+    await expect(spawned.exited).resolves.toMatchObject({
+      code: 1,
+      signal: null,
+    });
+  });
+
   it("lets a failed spawn through", () => {
     const failing = new FakePtyAdapter();
     failing.spawnFailure = "no pty";

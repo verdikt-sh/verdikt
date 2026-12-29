@@ -30,6 +30,7 @@ export interface PageOutput {
   snapshot: PtySnapshot;
   last: PtyLastScreen | null;
   frozen: boolean;
+  wasStopped: boolean;
 }
 
 export interface ServedPty {

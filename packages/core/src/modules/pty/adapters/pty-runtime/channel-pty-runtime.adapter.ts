@@ -199,10 +199,7 @@ export class ChannelPtyRuntimeAdapter
       return {
         pid,
         exited: exited.promise,
-        beforeStop: () =>
-          onLastScreen === undefined
-            ? Promise.resolve()
-            : this.freeze(link, terminalId),
+        beforeStop: () => this.freeze(link, terminalId),
         resize: (size) => {
           this.send(link, { type: "resize", terminalId, size });
         },

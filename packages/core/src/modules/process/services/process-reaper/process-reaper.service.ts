@@ -7,6 +7,7 @@ import {
   type ProcessSignal,
   type ProcessTree,
 } from "@repo/core/libs/process/process-tree";
+import type { ProcessOwner } from "@repo/core/modules/process/adapters/process-registry/process-registry.port";
 import { withGroupMembers } from "@repo/core/modules/process/adapters/process/process-table.mapper";
 import {
   PROCESS_PORT,
@@ -49,6 +50,18 @@ export class ProcessReaperService {
       killWaitMs: this.timings.killWaitMs,
       pollMs: this.timings.pollMs,
     };
+  }
+
+  public optionsFor(
+    { owner, runsInPty }: { owner: ProcessOwner; runsInPty: boolean },
+    { graceMs, stopping }: { graceMs: number; stopping: boolean },
+  ): ReapOptions {
+    const isSession = owner.kind === "session";
+    if (stopping) {
+      return this.optionsOf(graceMs, runsInPty && !isSession ? 0 : null);
+    }
+    const hangsUp = runsInPty || isSession;
+    return this.optionsOf(graceMs, hangsUp ? this.timings.hangupMs : null);
   }
 
   public async reap(
