@@ -142,6 +142,7 @@ export function HtmlReader({
   const next = nextDrawing(drawing, { fingerprint, shown, live });
   if (next !== drawing) setDrawing(next);
   const frame = useRef<HTMLIFrameElement>(null);
+  const loadedPage = useRef<Window | null>(null);
   const sent = useRef(0);
   const loaded = useRef(0);
   const asked = useRef(NOT_ASKED);
@@ -193,6 +194,12 @@ export function HtmlReader({
     );
   });
 
+  const tellShown = useEffectEvent((now: boolean) => {
+    if (!isLoaded()) return;
+    const message: ToFrame = { type: "shown", shown: now };
+    loadedPage.current?.postMessage(message, "*");
+  });
+
   const documentToSend = useEffectEvent(() =>
     withFrameAgent(html, htmlScroll.recall({ key: tabKey, fingerprint })),
   );
@@ -201,6 +208,7 @@ export function HtmlReader({
     switch (message.type) {
       case "loaded": {
         loaded.current = drawing.count;
+        loadedPage.current = frame.current?.contentWindow ?? null;
         asked.current = NOT_ASKED;
         tellZoomed(zoomed);
         if (active) tell(query, 0);
@@ -277,8 +285,10 @@ export function HtmlReader({
       if (message !== null) arrived(message);
     };
     window.addEventListener("message", onMessage);
+    tellShown(true);
     return () => {
       window.removeEventListener("message", onMessage);
+      tellShown(false);
       dropUnloaded();
     };
   }, [shown]);

@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   cpSync,
@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { gunzipSync } from "node:zlib";
 
 import { expect, type Page, test } from "@playwright/test";
@@ -89,12 +90,17 @@ async function startPostgres(): Promise<Postgres> {
     return {
       uri: external,
       stop: async () => {},
-      run: () =>
-        Promise.reject(
-          new Error(
-            `a server is backed up with the tools of the Postgres container: unset ${EXTERNAL_POSTGRES}`,
-          ),
-        ),
+      run: async ([program = "", ...args]) => {
+        const { hostname, port, password } = new URL(external);
+        await promisify(execFile)(program, args, {
+          env: {
+            ...process.env,
+            PGHOST: hostname,
+            PGPORT: port,
+            PGPASSWORD: decodeURIComponent(password),
+          },
+        });
+      },
     };
   }
   const container = await startContainer();

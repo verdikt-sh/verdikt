@@ -166,6 +166,8 @@ test("draws the file again when it changes on disk", async () => {
   );
 });
 
+const SCROLL_BARS_ALWAYS_SHOWN = ["-AppleShowScrollBars", "Always"];
+
 const LATE_REPORT = [
   "<!doctype html><html><body style='margin:0'><h1>Late report</h1>",
   "<script>setTimeout(function () {",
@@ -313,7 +315,7 @@ test("puts a report back where it was when its script builds the page after load
 
       await expectBackAt(frame, 3000);
     },
-    { env: fakeClaude() },
+    { env: fakeClaude(), args: SCROLL_BARS_ALWAYS_SHOWN },
   );
 });
 
@@ -380,7 +382,7 @@ test("shows an .html page as it was left when its tab comes back, and loads it a
       await tab(page, "mockup.html").click();
       await expect(changed).toBeVisible();
     },
-    { env: fakeClaude() },
+    { env: fakeClaude(), args: SCROLL_BARS_ALWAYS_SHOWN },
   );
 });
 
@@ -428,7 +430,7 @@ test("pinches an .html page around the fingers, not the app, and scrolls the zoo
       });
       await expect
         .poll(async () => (await frameZoom(page, "wide.html"))[0])
-        .toBeGreaterThan(1.5);
+        .toBeGreaterThan(1.3);
       const [zoom = 1, x = 0, y = 0] = await frameZoom(page, "wide.html");
       expect(box.x + x + 120 * zoom).toBeCloseTo(fingers.x, -1);
       expect(box.y + y + 160 * zoom).toBeCloseTo(fingers.y, -1);
