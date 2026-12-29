@@ -37,6 +37,8 @@ A spec that needs nothing but Node is a unit test, and runs in `pnpm test`. A sp
 
 The specs that fork a host run it on plain Node, where the app runs it in Electron. They start it with `HOST_EXEC_ARGV` (`packages/host/test/process-probe.ts`), whose `--single-threaded` keeps V8 off background threads: without it, `process.exit()` now and then never returns, as Node waits for a V8 thread that waits for the main thread ([nodejs/node#54918](https://github.com/nodejs/node/issues/54918)). Electron does not have that deadlock.
 
+A unit test of the core gets a SQLite database of its own from `createCoreTestingModule`. Given `sqliteMigrations`, it opens a copy of one the real migrations made once in that spec file's process (`packages/core/src/test-utils/migrated-database.ts`), so its log says that nothing was applied. A spec that passes any other list of migrations, or another dialect, replays them on its own database.
+
 ## Oracles
 
 An oracle (`*.oracle.spec.ts`) holds laws that must stay true and plays thousands of histories against them; it runs at night, not in `pnpm test` nor in the tests and the typecheck of the CI (ADR-0264). It has its own Vitest project, `oracle`, and `pnpm --filter @repo/core typecheck:oracles` checks its types. It is written with `oracleSuite` and `exhaustiveSuite`, or with `serviceSuite` for port failures and overlapping operations, all in `packages/core/src/test-utils/`. The oracle of the restore run (`restore-run.aggregate.oracle.spec.ts`) is a short example of the first two, and `sync-leave.service.oracle.spec.ts` of the last.
