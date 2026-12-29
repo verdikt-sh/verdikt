@@ -74,7 +74,7 @@ export function TerminalView({
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={setContainer}
-          className={cn("min-h-0 flex-1", TERMINAL_TEXT_CLASSES)}
+          className={cn("min-h-0 flex-1 overflow-clip", TERMINAL_TEXT_CLASSES)}
         />
         <LinkCard link={hoveredLink} action={actionOf(hoveredLink, paths)} />
         <TerminalFind

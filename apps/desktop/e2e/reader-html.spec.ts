@@ -248,7 +248,7 @@ test("puts a report back where it was after another tab, Source and the full pag
       ).toBeVisible();
       await expectBackAt(frame, 2000);
     },
-    { env: fakeClaude() },
+    { env: fakeClaude(), args: SCROLL_BARS_ALWAYS_SHOWN },
   );
 });
 

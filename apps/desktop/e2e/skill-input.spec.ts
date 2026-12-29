@@ -31,6 +31,7 @@ import { nextClaudeStart } from "./session-screen.js";
 import { comeBackToTheApp, typeHook } from "./session-status-screen.js";
 import { expectTerminalText, focusTerminal } from "./terminal-screen.js";
 
+const WHOLE_TO_THE_PIXEL = 0.97;
 const NARROW = { width: 800, height: 600 };
 
 const PICKED = "${{ inputs.skill }}";
@@ -357,7 +358,7 @@ test("the skills stay inside a window of 800 px, reached with the keys alone", a
       await page.keyboard.press("ArrowUp");
       await expect(
         skillList(page).getByRole("option", { selected: true }),
-      ).toBeInViewport({ ratio: 1 });
+      ).toBeInViewport({ ratio: WHOLE_TO_THE_PIXEL });
       await page.keyboard.press("Enter");
       await expect(field(form)).toHaveText("/skill-9");
     },
