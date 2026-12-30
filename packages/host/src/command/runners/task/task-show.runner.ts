@@ -1,5 +1,9 @@
 import { archivedSessionTable } from "@repo/host/command/archived-reading";
-import { type PutAway, putAway } from "@repo/host/command/archived-tasks";
+import {
+  everyArchived,
+  type PutAway,
+  putAway,
+} from "@repo/host/command/archived-tasks";
 import {
   type CommandOutput,
   type CommandPlan,
@@ -267,7 +271,7 @@ export class TaskShowRunner implements CommandRunner<"task show"> {
   ): Promise<CommandOutput> {
     const { host } = at;
     const [archived, view] = await Promise.all([
-      host.task.archived(),
+      everyArchived(host),
       host.archive.task({ taskId: id }),
     ]);
     const found =

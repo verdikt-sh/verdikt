@@ -117,7 +117,7 @@ describe("the archives over the host router", () => {
     await start({});
     await createTask(TASK, "Fix the login");
 
-    await expect(client.task.archived()).resolves.toEqual({
+    await expect(client.task.archived({ orgId: null })).resolves.toEqual({
       tasks: [],
       flowConversations: [],
       toolConversations: [],
@@ -132,7 +132,7 @@ describe("the archives over the host router", () => {
 
     await archiveTask(app, { taskId: OTHER_TASK, at: ARCHIVED_AT });
 
-    await expect(client.task.archived()).resolves.toEqual({
+    await expect(client.task.archived({ orgId: null })).resolves.toEqual({
       tasks: [
         {
           id: OTHER_TASK,

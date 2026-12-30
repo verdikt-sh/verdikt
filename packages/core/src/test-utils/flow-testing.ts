@@ -280,7 +280,7 @@ export async function deleteFlow(
 }
 
 export function archivedOf(bed: FlowBed): Promise<ListArchivedResponseDto> {
-  return bed.queries.execute(new ListArchivedQuery());
+  return bed.queries.execute(new ListArchivedQuery({ orgId: null }));
 }
 
 export function runAgainView(
@@ -487,5 +487,6 @@ export function trustStepTest(
 export async function archivedTasks(
   bed: Pick<TaskCreationBed, "queries">,
 ): Promise<ArchivedTask[]> {
-  return (await bed.queries.execute(new ListArchivedQuery())).tasks;
+  return (await bed.queries.execute(new ListArchivedQuery({ orgId: null })))
+    .tasks;
 }

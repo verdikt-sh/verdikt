@@ -1,5 +1,6 @@
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { ArchivedOccurrenceService } from "@repo/core/modules/automation/services/archived-occurrence/archived-occurrence.service";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import {
   type AutomationBed,
   bootAutomations,
@@ -14,6 +15,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const MINUTE = 60_000;
 const OWN_TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
+const NORTHWIND = {
+  orgId: "0190a3c2-7b1e-7c00-8000-0000000000aa",
+  owner: "0190a3c2-7b1e-7c00-8000-0000000000bb",
+};
 
 describe("ArchivedOccurrenceService", () => {
   let bed: AutomationBed;
@@ -44,15 +49,25 @@ describe("ArchivedOccurrenceService", () => {
     return runs;
   }
 
-  async function listed(search: string) {
-    return (await archived.automations(search)).automations;
+  async function listed(search: string, orgId: string | null = null) {
+    return (await archived.automations({ search, orgId })).automations;
   }
 
   async function pageOf(
     automationId: string,
-    { search = "", skip = 0 } = {},
+    {
+      search = "",
+      skip = 0,
+      orgId = null,
+    }: { search?: string; skip?: number; orgId?: string | null } = {},
   ): Promise<string[]> {
-    const runs = await archived.runs({ automationId, search, skip, limit: 2 });
+    const runs = await archived.runs({
+      automationId,
+      orgId,
+      search,
+      skip,
+      limit: 2,
+    });
     return runs.map(({ occurrence }) => occurrence.id);
   }
 
@@ -107,6 +122,18 @@ describe("ArchivedOccurrenceService", () => {
 
     expect(await listed("")).toEqual([]);
     expect(await pageOf(id)).toEqual([]);
+  });
+
+  it("leaves out the automations of another space, even on the same repository", async () => {
+    await bed.module.get(PreferenceService).attachOrganisation(NORTHWIND);
+    const { id } = await createAutomation(bed);
+    await archivedRuns(id, 1);
+
+    expect(await listed("", NORTHWIND.orgId)).toEqual([]);
+    expect(await pageOf(id, { orgId: NORTHWIND.orgId })).toEqual([]);
+    expect(await listed("")).toEqual([
+      expect.objectContaining({ automationId: id, runs: 1 }),
+    ]);
   });
 
   it("keeps the archived runs out of the archived tasks", async () => {

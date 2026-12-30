@@ -8,6 +8,7 @@ import { ArchivedNote } from "~/components/app-shell/archived-page-state";
 import { NotFound } from "~/components/app-shell/not-found";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { Conversation } from "~/features/archived/components/conversation";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { archivedQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
 
@@ -41,7 +42,11 @@ export function ArchivedSessionContainer() {
   const { archivedSessionId } = useParams({
     from: "/_app/archived/sessions/$archivedSessionId",
   });
-  const archived = useQuery(archivedQuery());
+  const space = useShownSpace();
+  const archived = useQuery({
+    ...archivedQuery(space.current),
+    enabled: !space.isPending,
+  });
   if (archived.data === undefined) {
     return archived.isError ? (
       <ArchivedNote text={MESSAGES["ARCHIVED.NOT_LOADED"].text} />

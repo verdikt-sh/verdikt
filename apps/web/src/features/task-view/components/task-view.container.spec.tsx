@@ -47,6 +47,7 @@ import {
 } from "vitest";
 
 import { ARCHIVED_TASK } from "~/__tests__/archived-pages";
+import { NORTHWIND_ID } from "~/__tests__/server-state";
 import {
   HeaderSlot,
   HeaderSlotProvider,
@@ -732,6 +733,7 @@ it("opens a task that was archived where it is now", async () => {
   host.archivedTask.mockResolvedValue({
     ...ARCHIVED_TASK,
     id: "0190a4c0-0000-7000-8000-0000000000ff",
+    orgId: NORTHWIND_ID,
   });
   openView(
     { tasks: [task(READY)], flowConversations: [], toolConversations: [] },

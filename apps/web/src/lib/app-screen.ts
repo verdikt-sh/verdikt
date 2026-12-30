@@ -4,7 +4,8 @@ export type AppScreen = { to: string; search: object };
 
 const HOME: AppScreen = { to: "/", search: {} };
 
-const SCREENS_OF_A_SPACE = /^\/(?:tasks|board|insights|automations)(?:\/|$)/u;
+const SCREENS_OF_A_SPACE =
+  /^\/(?:tasks|board|insights|automations|archived)(?:\/|$)/u;
 
 let last: { screen: AppScreen; space: Space } = { screen: HOME, space: null };
 

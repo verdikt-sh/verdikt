@@ -1,4 +1,8 @@
-import { archivedRunsOf } from "@repo/host/command/archived-runs";
+import {
+  type ArchivedAutomationInSpace,
+  archivedRunsOf,
+  everyArchivedAutomation,
+} from "@repo/host/command/archived-runs";
 import {
   type CommandPlan,
   type CommandRunner,
@@ -9,7 +13,7 @@ import {
 import { quoted, table } from "@repo/host/command/command-text";
 import { objectNamed, shortIdOf } from "@repo/host/command/object-names";
 import { runTable } from "@repo/host/command/runners/automation/automation-runs.runner";
-import type { ArchivedAutomation } from "@repo/sdk";
+import { audienceIn, audienceNames } from "@repo/host/command/task-audience";
 
 export class AutomationArchivedRunner implements CommandRunner<"automation archived"> {
   public async plan({
@@ -18,11 +22,12 @@ export class AutomationArchivedRunner implements CommandRunner<"automation archi
     at,
   }: RunnerInput<"automation archived">): Promise<CommandPlan> {
     const search = options.search ?? "";
-    const { automations } = await at.host.automation.archived({
-      search: words.automation === null ? search : "",
-    });
+    const [automations, audiences] = await Promise.all([
+      everyArchivedAutomation(at.host, words.automation === null ? search : ""),
+      audienceNames(at.host),
+    ]);
     return words.automation === null
-      ? this.listed(automations, search)
+      ? this.listed(automations, { search, audiences })
       : this.ofOne(at, {
           search,
           automation: objectNamed(words.automation, {
@@ -38,8 +43,11 @@ export class AutomationArchivedRunner implements CommandRunner<"automation archi
   }
 
   private listed(
-    automations: readonly ArchivedAutomation[],
-    search: string,
+    automations: readonly ArchivedAutomationInSpace[],
+    {
+      search,
+      audiences,
+    }: { search: string; audiences: ReadonlyMap<string, string> },
   ): CommandPlan {
     const found = automations.filter(
       ({ runsFound }) => search === "" || runsFound > 0,
@@ -64,6 +72,16 @@ export class AutomationArchivedRunner implements CommandRunner<"automation archi
           },
           { head: "last run", cell: ({ lastRunAt }) => lastRunAt },
           { head: "deleted", cell: ({ removed }) => removed },
+          ...(audiences.size === 0
+            ? []
+            : [
+                {
+                  head: "organization",
+                  cell: ({ orgId }: ArchivedAutomationInSpace) =>
+                    audienceIn(audiences, orgId),
+                  spare: true,
+                },
+              ]),
           { head: "flow", cell: ({ flowName }) => flowName, spare: true },
           { head: "repo", cell: ({ repoName }) => repoName, spare: true },
         ],
@@ -74,11 +92,11 @@ export class AutomationArchivedRunner implements CommandRunner<"automation archi
   private async ofOne(
     { host }: RunnerPlace,
     {
-      automation: { automationId, name },
+      automation: { automationId, orgId, name },
       search,
-    }: { automation: ArchivedAutomation; search: string },
+    }: { automation: ArchivedAutomationInSpace; search: string },
   ): Promise<CommandPlan> {
-    const runs = await archivedRunsOf(host, { automationId, search });
+    const runs = await archivedRunsOf(host, { automationId, orgId, search });
     return show(
       { runs },
       runTable(

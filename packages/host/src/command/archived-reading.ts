@@ -1,3 +1,4 @@
+import { everyArchived } from "@repo/host/command/archived-tasks";
 import type { ReadingHost, RunnerPlace } from "@repo/host/command/command-plan";
 import { CommandRefusal, mistyped } from "@repo/host/command/command-refusal";
 import { quoted, table } from "@repo/host/command/command-text";
@@ -113,7 +114,7 @@ export async function taskOfSession(
   if (taskId !== null) {
     return taskId;
   }
-  const { sessions } = await host.task.archived();
+  const { sessions } = await everyArchived(host);
   const found =
     sessions.find((session) => session.id === id)?.taskId ??
     (await liveTasks(host)).find((task) =>

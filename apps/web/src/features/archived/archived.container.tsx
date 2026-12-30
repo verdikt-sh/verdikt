@@ -25,6 +25,7 @@ import {
   archivedRows,
   prepareWhenIdle,
 } from "~/features/archived/lib/archived-rows";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { sessionRestoreTarget, useRestore } from "~/hooks/use-restore";
 import { useRestoreArchivedConversation } from "~/hooks/use-restore-archived-conversation";
 import {
@@ -40,6 +41,7 @@ import {
 } from "~/lib/archived-place";
 import type { ArchivedFilter as Filter } from "~/lib/archived-search";
 import { archivedQuery } from "~/lib/host-queries";
+import type { Space } from "~/lib/in-space";
 import { MESSAGES } from "~/lib/messages";
 import { formatCount } from "~/lib/number-format";
 
@@ -52,6 +54,7 @@ function ArchivedBody({
   query,
   show,
   onShow,
+  space,
 }: {
   archived: Archived;
   labels: LabelsByTask;
@@ -61,6 +64,7 @@ function ArchivedBody({
   query: string;
   show: Filter;
   onShow: (show: Filter) => void;
+  space: Space;
 }) {
   const here = useConversationsHere();
   const restore = useRestore();
@@ -97,7 +101,9 @@ function ArchivedBody({
     labels,
   });
   const searched = automations.search === query.trim();
-  const [openAt] = useState(() => keptArchivedOffset({ aq: query, show }));
+  const [openAt] = useState(() =>
+    keptArchivedOffset(space, { aq: query, show }),
+  );
   return (
     <>
       {archivedCount(archived, automations) > 0 && (
@@ -113,7 +119,10 @@ function ArchivedBody({
           openAt={openAt}
           onFold={onFold}
           onScrolled={(offset) => {
-            rememberArchivedPlace({ search: { aq: query, show }, offset });
+            rememberArchivedPlace(space, {
+              search: { aq: query, show },
+              offset,
+            });
           }}
         />
       )}
@@ -121,23 +130,26 @@ function ArchivedBody({
   );
 }
 
-export function ArchivedContainer() {
+function ArchivedPage({ space }: { space: Space }) {
   const { aq: query, show } = useSearch({ from: "/_app/archived/" });
   const deferredQuery = useDeferredValue(query);
   const navigate = useNavigate();
-  const archived = useQuery(archivedQuery());
+  const archived = useQuery(archivedQuery(space));
   const { automations, failed } = useArchivedAutomations(deferredQuery.trim());
   const data = automations === null ? null : (archived.data ?? null);
-  const [folds, setFolds] = useState(keptArchivedFolds);
+  const [folds, setFolds] = useState(() => keptArchivedFolds(space));
 
   useEffect(() => {
-    rememberArchivedFolds(folds);
-  }, [folds]);
+    rememberArchivedFolds(space, folds);
+  }, [space, folds]);
 
   useEffect(() => {
     const search = { aq: query, show };
-    rememberArchivedPlace({ search, offset: keptArchivedOffset(search) });
-  }, [query, show]);
+    rememberArchivedPlace(space, {
+      search,
+      offset: keptArchivedOffset(space, search),
+    });
+  }, [space, query, show]);
 
   const labels = useLabelsByTask();
 
@@ -179,6 +191,7 @@ export function ArchivedContainer() {
           query={deferredQuery}
           show={show}
           automations={automations}
+          space={space}
           folds={folds}
           onFold={(automationId, folded) => {
             setFolds((known) =>
@@ -214,4 +227,12 @@ export function ArchivedContainer() {
       )}
     </main>
   );
+}
+
+export function ArchivedContainer() {
+  const space = useShownSpace();
+  if (space.isPending) {
+    return <LoadingIndicator />;
+  }
+  return <ArchivedPage key={space.current ?? ""} space={space.current} />;
 }

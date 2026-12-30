@@ -39,9 +39,9 @@ const host = vi.hoisted(() => ({
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
-  const { CONNECTED_TO_NORTHWIND } = await import("~/__tests__/server-state");
+  const { serverShowingTheTask } = await import("~/__tests__/archived-pages");
   return fakeHost({
-    server: { get: () => Promise.resolve(CONNECTED_TO_NORTHWIND) },
+    server: { get: () => serverShowingTheTask(host.task(undefined)) },
     automation: { runsOfTasks: () => Promise.resolve({ runs: [] }) },
     archive: {
       serverConversations: (input) => host.serverConversations(input),

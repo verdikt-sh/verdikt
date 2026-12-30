@@ -12,6 +12,6 @@ export class ListArchivedAutomationsQueryHandler implements IQueryHandler<ListAr
   public execute({
     props,
   }: ListArchivedAutomationsQuery): Promise<ListArchivedAutomationsResponseDto> {
-    return this.archived.automations(props.search);
+    return this.archived.automations(props);
   }
 }

@@ -11,14 +11,21 @@ import {
 import type { ListArchivedAutomationsResponseDto } from "@repo/core/modules/automation/queries/list-archived-automations/list-archived-automations.response.dto";
 import type { ArchivedRunResponseDto } from "@repo/core/modules/automation/queries/list-archived-runs/list-archived-runs.response.dto";
 import { OccurrenceViewService } from "@repo/core/modules/automation/services/occurrence-view/occurrence-view.service";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import {
   type ArchivedRunSource,
   TaskService,
 } from "@repo/core/modules/task/task.service";
 import { isRunFound } from "@repo/sdk/automation-title";
 
+export interface ArchivedAutomationsInput {
+  search: string;
+  orgId: string | null;
+}
+
 export interface ArchivedRunsInput {
   automationId: string;
+  orgId: string | null;
   search: string;
   skip: number;
   limit: number;
@@ -27,6 +34,7 @@ export interface ArchivedRunsInput {
 interface StartedRun {
   id: string;
   automationId: string;
+  orgId: string;
   taskId: string;
   namedAt: Date;
 }
@@ -41,6 +49,7 @@ export class ArchivedOccurrenceService
     private readonly occurrences: OccurrenceRepositoryPort,
     private readonly views: OccurrenceViewService,
     private readonly tasks: TaskService,
+    private readonly preferences: PreferenceService,
   ) {}
 
   public onModuleInit(): void {
@@ -66,19 +75,31 @@ export class ArchivedOccurrenceService
     return new Set(rows.map(({ task_id: taskId }) => taskId));
   }
 
-  public async automations(
-    search: string,
-  ): Promise<ListArchivedAutomationsResponseDto> {
-    const [automations, started, archived] = await Promise.all([
+  public async automations({
+    search,
+    orgId,
+  }: ArchivedAutomationsInput): Promise<ListArchivedAutomationsResponseDto> {
+    const [every, started, archived, attached] = await Promise.all([
       this.db
         .selectFrom("automation")
-        .select(["id", "name", "flow_name", "repo_name", "deleted_at"])
+        .select([
+          "id",
+          "org_id",
+          "name",
+          "flow_name",
+          "repo_name",
+          "deleted_at",
+        ])
         .orderBy("created_at")
         .orderBy("id")
         .execute(),
       this.startedRuns(null),
       this.tasks.archivedDocumentCounts(),
+      this.preferences.attachedOrganisations(),
     ]);
+    const automations = every.filter(
+      (automation) => this.tasks.spaceOf(automation.org_id, attached) === orgId,
+    );
     const runsOf = Map.groupBy(
       started.filter(({ taskId }) => archived.has(taskId)),
       ({ automationId }) => automationId,
@@ -107,17 +128,22 @@ export class ArchivedOccurrenceService
 
   public async runs({
     automationId,
+    orgId,
     search,
     skip,
     limit,
   }: ArchivedRunsInput): Promise<ArchivedRunResponseDto[]> {
-    const [started, archived] = await Promise.all([
+    const [started, archived, attached] = await Promise.all([
       this.startedRuns(automationId),
       this.tasks.archivedDocumentCounts(),
+      this.preferences.attachedOrganisations(),
     ]);
     const page = started
       .filter(
-        (run) => archived.has(run.taskId) && isRunFound(run.namedAt, search),
+        (run) =>
+          this.tasks.spaceOf(run.orgId, attached) === orgId &&
+          archived.has(run.taskId) &&
+          isRunFound(run.namedAt, search),
       )
       .slice(skip, skip + limit);
     const found = await this.occurrences.findOfTasks(
@@ -139,17 +165,33 @@ export class ArchivedOccurrenceService
   ): Promise<StartedRun[]> {
     const rows = await this.db
       .selectFrom("automation_occurrence")
-      .select(["id", "automation_id", "task_id", "named_at"])
-      .where("state", "=", "started")
-      .$if(automationId !== null, (query) =>
-        query.where("automation_id", "=", automationId ?? ""),
+      .innerJoin(
+        "automation",
+        "automation.id",
+        "automation_occurrence.automation_id",
       )
-      .orderBy("named_at", "desc")
-      .orderBy("id")
+      .select([
+        "automation_occurrence.id",
+        "automation_occurrence.automation_id",
+        "automation_occurrence.task_id",
+        "automation_occurrence.named_at",
+        "automation.org_id",
+      ])
+      .where("automation_occurrence.state", "=", "started")
+      .$if(automationId !== null, (query) =>
+        query.where(
+          "automation_occurrence.automation_id",
+          "=",
+          automationId ?? "",
+        ),
+      )
+      .orderBy("automation_occurrence.named_at", "desc")
+      .orderBy("automation_occurrence.id")
       .execute();
     return rows.map((row) => ({
       id: row.id,
       automationId: row.automation_id,
+      orgId: row.org_id,
       taskId: row.task_id,
       namedAt: row.named_at,
     }));

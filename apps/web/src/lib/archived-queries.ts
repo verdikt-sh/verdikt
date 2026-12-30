@@ -14,7 +14,7 @@ import {
 } from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
-import { archivedQuery } from "~/lib/host-queries";
+import type { Space } from "~/lib/in-space";
 
 export const ARCHIVED_RUNS_PER_PAGE = 50;
 
@@ -80,9 +80,9 @@ export function downloadConversationQuery(input: DownloadConversationInput) {
   });
 }
 
-export function archivedAutomationsQuery(search: string) {
+export function archivedAutomationsQuery(orgId: Space, search: string) {
   return orpc.automation.archived.queryOptions({
-    input: { search },
+    input: { search, orgId },
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     placeholderData: keepPreviousData,
@@ -102,7 +102,9 @@ function stillWanted(signal: AbortSignal): Promise<void> {
 export function archivedRunsQuery({
   page,
   ...input
-}: Pick<ArchivedRunsInput, "automationId" | "search"> & { page: number }) {
+}: Pick<ArchivedRunsInput, "automationId" | "orgId" | "search"> & {
+  page: number;
+}) {
   const paged = {
     ...input,
     skip: page * ARCHIVED_RUNS_PER_PAGE,
@@ -183,7 +185,7 @@ export async function invalidateArchived(
 ): Promise<void> {
   queryClient.removeQueries({ queryKey: orpc.archive.key(), type: "inactive" });
   await Promise.all([
-    queryClient.invalidateQueries({ queryKey: archivedQuery().queryKey }),
+    queryClient.invalidateQueries({ queryKey: orpc.task.archived.key() }),
     queryClient.invalidateQueries({ queryKey: orpc.automation.archived.key() }),
     queryClient.invalidateQueries({
       queryKey: orpc.automation.archivedRuns.key(),

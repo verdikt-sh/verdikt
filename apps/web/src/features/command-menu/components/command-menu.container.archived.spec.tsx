@@ -28,7 +28,8 @@ import { validateArchivedSearch } from "~/lib/archived-search";
 import { openInQuery, taskListQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
-  archived: vi.fn<() => Promise<unknown>>(),
+  shown: "0193f5a0-7c1e-7a00-8000-000000000001",
+  archived: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async (importOriginal) => {
@@ -41,7 +42,9 @@ vi.mock("~/lib/host", async (importOriginal) => {
         used: () => new Promise(() => undefined),
       },
       comment: { listUnread: () => new Promise(() => undefined) },
-      server: { get: () => new Promise(() => undefined) },
+      server: {
+        get: () => Promise.resolve({ connections: [], shown: host.shown }),
+      },
       preference: {
         get: () => new Promise(() => undefined),
         set: () => new Promise(() => undefined),
@@ -55,7 +58,7 @@ vi.mock("~/lib/host", async (importOriginal) => {
         restoreSettled: () => new Promise(() => undefined),
         restoreWorktree: () => new Promise(() => undefined),
         list: () => new Promise(() => undefined),
-        archived: () => host.archived(),
+        archived: (input: unknown) => host.archived(input),
         turn: () => new Promise(() => undefined),
         pin: () => new Promise(() => undefined),
         unpin: () => new Promise(() => undefined),
@@ -256,6 +259,7 @@ it("asks the host for the archives only once something is typed, and only once",
   await screen.findByRole("group", { name: "Archived" });
 
   expect(host.archived).toHaveBeenCalledOnce();
+  expect(host.archived).toHaveBeenCalledWith({ orgId: host.shown });
 });
 
 it("does not ask the host for the archives when only spaces are typed", async () => {

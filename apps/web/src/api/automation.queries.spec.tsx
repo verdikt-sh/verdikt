@@ -84,7 +84,7 @@ it("takes the tasks that archived themselves out of the list, and reads the arch
     flowConversations: [],
     toolConversations: [],
   });
-  const archived = archivedAutomationsQuery("").queryKey;
+  const archived = archivedAutomationsQuery(null, "").queryKey;
   queries.client.setQueryData(archived, {
     search: "",
     automations: [archivedAutomation()],

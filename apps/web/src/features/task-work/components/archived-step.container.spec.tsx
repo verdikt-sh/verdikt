@@ -28,6 +28,7 @@ vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost({
     archive: { task: () => Promise.resolve(ARCHIVED_TASK) },
+    server: { get: () => Promise.resolve({ connections: [], shown: null }) },
     flow: { stepsOfRun: () => host.stepsOfRun() },
     tool: {
       taskCalls: () => Promise.resolve({ calls: host.calls() }),

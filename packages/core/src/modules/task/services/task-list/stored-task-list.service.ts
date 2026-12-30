@@ -145,13 +145,21 @@ export class StoredTaskListService implements TaskListPort {
     this.#runsApart = source;
   }
 
-  public async archived(): Promise<ListArchivedResponseDto> {
-    const [everyArchived, live, sessions, conversations] = await Promise.all([
-      this.tasks.findArchived(),
-      this.tasks.findAll(),
-      this.sessions.archived(),
-      this.flows.conversations(),
-    ]);
+  public async archived(
+    orgId: string | null,
+  ): Promise<ListArchivedResponseDto> {
+    const [allArchived, allLive, sessions, conversations, attached] =
+      await Promise.all([
+        this.tasks.findArchived(),
+        this.tasks.findAll(),
+        this.sessions.archived(),
+        this.flows.conversations(),
+        this.preferences.attachedOrganisations(),
+      ]);
+    const inSpace = (task: TaskAggregate): boolean =>
+      TaskAggregate.spaceOf(task.orgId, attached) === orgId;
+    const everyArchived = allArchived.filter(inSpace);
+    const live = allLive.filter(inSpace);
     const apart = await this.#runsApart?.runsAmong(
       everyArchived.map(({ id }) => id),
     );

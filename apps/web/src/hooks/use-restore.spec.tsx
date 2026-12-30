@@ -215,7 +215,7 @@ function sessionIdsOf(taskId: string): string[] {
 function archivedSessionIds(): string[] {
   return (
     queryClient
-      .getQueryData<ArchivedList>(archivedQuery().queryKey)
+      .getQueryData<ArchivedList>(archivedQuery(null).queryKey)
       ?.sessions.map(({ id }) => id) ?? []
   );
 }
@@ -231,7 +231,7 @@ function idsShown(): string[] {
 function archivedIds(): string[] {
   return (
     queryClient
-      .getQueryData<ArchivedList>(archivedQuery().queryKey)
+      .getQueryData<ArchivedList>(archivedQuery(null).queryKey)
       ?.tasks.map(({ id }) => id) ?? []
   );
 }
@@ -250,7 +250,7 @@ beforeEach(() => {
     flowConversations: [],
     toolConversations: [],
   });
-  queryClient.setQueryData(archivedQuery().queryKey, ARCHIVED);
+  queryClient.setQueryData(archivedQuery(null).queryKey, ARCHIVED);
 });
 
 it("takes the row out of Archived at the click, then puts the task first in the list and opens its session at the answer", async () => {
@@ -437,7 +437,7 @@ it("drops a read of Archived started before the click, so it cannot bring the ro
   const held = Promise.withResolvers<RestoredTask>();
   host.restore.mockReturnValue(held.promise);
   await mount("/archived");
-  observe(() => useQuery(archivedQuery()));
+  observe(() => useQuery(archivedQuery(null)));
   void invalidateArchived(queryClient);
   await vi.waitFor(() => {
     expect(host.archived).toHaveBeenCalledTimes(1);
@@ -567,7 +567,7 @@ it("says a refused restore was not saved, and reads Archived and the task list a
     expect(host.notifySaveRefused).toHaveBeenCalled();
   });
   expect(
-    queryClient.getQueryState(archivedQuery().queryKey)?.isInvalidated,
+    queryClient.getQueryState(archivedQuery(null).queryKey)?.isInvalidated,
   ).toBe(true);
   expect(
     queryClient.getQueryState(taskListQuery().queryKey)?.isInvalidated,
@@ -597,7 +597,7 @@ describe("restoring a session", () => {
   };
 
   beforeEach(() => {
-    queryClient.setQueryData(archivedQuery().queryKey, {
+    queryClient.setQueryData(archivedQuery(null).queryKey, {
       tasks: [],
       sessions: [
         {
@@ -650,7 +650,7 @@ describe("restoring a session", () => {
     host.archived.mockReturnValueOnce(older.promise);
     host.restoreSession.mockReturnValue(new Promise(() => undefined));
     await mount("/archived");
-    observe(() => useQuery(archivedQuery()));
+    observe(() => useQuery(archivedQuery(null)));
     void invalidateArchived(queryClient);
     await vi.waitFor(() => {
       expect(host.archived).toHaveBeenCalledTimes(1);
@@ -770,7 +770,7 @@ describe("restoring a session", () => {
     });
     expect(router.state.location.pathname).toBe("/archived");
     expect(
-      queryClient.getQueryState(archivedQuery().queryKey)?.isInvalidated,
+      queryClient.getQueryState(archivedQuery(null).queryKey)?.isInvalidated,
     ).toBe(true);
     expect(
       queryClient.getQueryState(taskListQuery().queryKey)?.isInvalidated,

@@ -139,7 +139,7 @@ describe("restoring a session over the host router", () => {
         ],
       },
     ]);
-    await expect(client.task.archived()).resolves.toEqual({
+    await expect(client.task.archived({ orgId: null })).resolves.toEqual({
       tasks: [],
       flowConversations: [],
       toolConversations: [],
@@ -155,7 +155,7 @@ describe("restoring a session over the host router", () => {
     ).rejects.toMatchObject({
       code: CORE_EXCEPTION_CODES.SESSION_TASK_ARCHIVED,
     });
-    const archived = await client.task.archived();
+    const archived = await client.task.archived({ orgId: null });
     expect(archived.tasks.map(({ id }) => id)).toEqual([TASK]);
     await expect(client.task.list()).resolves.toEqual({
       tasks: [],

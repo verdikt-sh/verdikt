@@ -136,7 +136,7 @@ describe("archiving a task over the host router", () => {
     ).resolves.toEqual({ outcome: "done" });
     const { tasks } = await client.task.list();
     expect(tasks.map((task) => task.id)).toEqual([TASK]);
-    const archived = await client.task.archived();
+    const archived = await client.task.archived({ orgId: null });
     expect(
       archived.tasks.map(({ id, documentCount }) => ({ id, documentCount })),
     ).toEqual([{ id: OTHER_TASK, documentCount: 1 }]);
@@ -158,7 +158,7 @@ describe("archiving a task over the host router", () => {
     await expect(
       client.task.archive({ taskId: UNKNOWN_TASK }),
     ).rejects.toMatchObject({ code: CORE_EXCEPTION_CODES.ARGUMENT_INVALID });
-    await expect(client.task.archived()).resolves.toEqual({
+    await expect(client.task.archived({ orgId: null })).resolves.toEqual({
       tasks: [],
       flowConversations: [],
       toolConversations: [],

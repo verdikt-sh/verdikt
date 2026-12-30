@@ -1,6 +1,7 @@
 import type {
   LabelledTasks,
   RunsOfTasks,
+  Server,
   StepScriptRuns,
   StepsOfRunRead,
   TaskCostRead,
@@ -20,10 +21,11 @@ import {
   ARCHIVED_TASK,
   ARCHIVED_TASK_ID,
   openArchivedPage,
+  serverShowingTheTask,
   WRITE_SESSION_ID,
 } from "~/__tests__/archived-pages";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
-import { NORTHWIND_ID } from "~/__tests__/server-state";
+import { CONNECTED_TO_NORTHWIND, NORTHWIND_ID } from "~/__tests__/server-state";
 import { ArchivedTaskContainer } from "~/features/task-view/archived-task.container";
 import { MESSAGES } from "~/lib/messages";
 
@@ -41,11 +43,11 @@ const host = vi.hoisted(() => ({
   restore: vi.fn<(input: unknown) => Promise<never>>(),
   cost: vi.fn<() => Promise<TaskCostRead>>(),
   labels: vi.fn<(input: unknown) => Promise<LabelledTasks>>(),
+  server: vi.fn<() => Promise<Server>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
-  const { CONNECTED_TO_NORTHWIND } = await import("~/__tests__/server-state");
   return fakeHost({
     automation: { runsOfTasks: (input) => host.runsOfTasks(input) },
     cost: { ofTask: () => host.cost() },
@@ -56,7 +58,7 @@ vi.mock("~/lib/host", async () => {
       downloadConversation: (input) => host.downloadConversation(input),
       documents: (input) => host.documents(input),
     },
-    server: { get: () => Promise.resolve(CONNECTED_TO_NORTHWIND) },
+    server: { get: () => host.server() },
     task: { restore: (input) => host.restore(input) },
     flow: {
       taskRuns: (input) => host.taskRuns(input),
@@ -230,6 +232,9 @@ beforeEach(() => {
     now: new Date("2026-11-15T12:00:00.000Z"),
   });
   host.task.mockReset().mockResolvedValue(ARCHIVED_TASK);
+  host.server
+    .mockReset()
+    .mockImplementation(() => serverShowingTheTask(host.task(undefined)));
   host.serverConversations
     .mockReset()
     .mockReturnValue(new Promise(() => undefined));
@@ -501,6 +506,15 @@ it("names the organisation to connect to when its server holds the documents and
   expect(
     screen.queryByRole("link", { name: /report\.md/ }),
   ).not.toBeInTheDocument();
+});
+
+it("says there is nothing here when the task belongs to another space than the one shown", async () => {
+  host.server.mockResolvedValue(CONNECTED_TO_NORTHWIND);
+
+  openTask();
+
+  expect(await screen.findByText("Page not found")).toBeVisible();
+  expect(screen.queryByText(ARCHIVED_TASK.title)).not.toBeInTheDocument();
 });
 
 it("goes to the live task when it was restored since", async () => {

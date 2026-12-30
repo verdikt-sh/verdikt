@@ -1,4 +1,6 @@
+import { fakeFlowDiskOf } from "@repo/core/test-utils/flow-testing";
 import type { Actor } from "@repo/host/command/actor";
+import { COMMAND_ROOT } from "@repo/host/test/command-testing";
 import {
   bootBesideAServer,
   bootConnected,
@@ -6,11 +8,14 @@ import {
   type ConnectedBed,
   MEMBER_PASSWORD,
 } from "@repo/host/test/connected-commands";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const TASK = "0190a3c2-7b1e-7c00-8000-00000000f001";
 const SESSION = "0190a3c2-7b1e-7c00-9000-00000000f001";
 const AGENT: Actor = { kind: "session", taskId: TASK, sessionId: SESSION };
+const MINE = "0190a3c2-7b1e-7c00-8000-00000000f002";
+const MINE_SESSION = "0190a3c2-7b1e-7c00-9000-00000000f002";
+const REVIEW = ["steps:", "  - id: review", "    ask: Ship it?", ""].join("\n");
 
 describe("the commands of an organization, its members and its devices", () => {
   let connected: ConnectedBed;
@@ -150,6 +155,69 @@ describe("the commands of an organization, its members and its devices", () => {
     await expect(bed.run(["task", "show", "f001"])).resolves.toMatchObject({
       out: expect.stringMatching(/^organization +personal$/mu),
     });
+  });
+
+  it("marks each archived task with its organization", async () => {
+    connected = await bootConnected();
+    const { bed } = connected;
+    await bed.createTask({
+      id: TASK,
+      sessionId: SESSION,
+      prompt: "Fix the login",
+    });
+    await bed.createTask({
+      id: MINE,
+      sessionId: MINE_SESSION,
+      prompt: "Write the docs",
+    });
+    await bed.run(["task", "move-to-organization", "f001", "--yes"]);
+    await bed.run(["task", "archive", "f001"]);
+    await bed.run(["task", "archive", "f002"]);
+
+    const { out } = await bed.run(["task", "list", "--archived"]);
+
+    expect(out).toMatch(/^ID +KIND +TITLE +ORGANIZATION +IN /mu);
+    expect(out).toMatch(/^f001 +task +Fix the login +Northwind /mu);
+    expect(out).toMatch(/^f002 +task +Write the docs +personal /mu);
+  });
+
+  it("marks each automation of archived runs with its organization", async () => {
+    connected = await bootConnected();
+    const { bed } = connected;
+    fakeFlowDiskOf(bed.app).put(`${COMMAND_ROOT}/.verdikt/flows`, [
+      { name: "review", text: REVIEW },
+    ]);
+    const archivedRunOf = async (name: string, organization: string) => {
+      await bed.run([
+        "automation",
+        "create",
+        name,
+        "review",
+        "0 8 * * 1-5",
+        "--organization",
+        organization,
+      ]);
+      await bed.run(["automation", "run", name]);
+      const taskId = await vi.waitFor(async () => {
+        const { out } = await bed.run(["automation", "runs", name, "--json"]);
+        const {
+          occurrences,
+        }: { occurrences: { task: { id: string } | null }[] } = JSON.parse(out);
+        const id = occurrences[0]?.task?.id;
+        if (id === undefined) {
+          throw new Error("the run has no task yet");
+        }
+        return id;
+      });
+      await bed.run(["task", "archive", taskId]);
+    };
+    await archivedRunOf("Client report", "northwind");
+    await archivedRunOf("Own report", "personal");
+
+    const { out } = await bed.run(["automation", "archived"]);
+
+    expect(out).toMatch(/^\w+ +Client report +1 +\S+ +no +Northwind /mu);
+    expect(out).toMatch(/^\w+ +Own report +1 +\S+ +no +personal /mu);
   });
 
   it("says what a server does with the conversations", async () => {
