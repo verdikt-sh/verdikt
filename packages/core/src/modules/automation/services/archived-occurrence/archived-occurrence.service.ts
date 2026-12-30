@@ -1,5 +1,6 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { readList } from "@repo/core/libs/async/read-list";
+import { isRead, type SpaceRead } from "@repo/core/libs/space/space-read";
 import {
   AUTOMATION_DB,
   type AutomationDb,
@@ -20,7 +21,7 @@ import { isRunFound } from "@repo/sdk/automation-title";
 
 export interface ArchivedAutomationsInput {
   search: string;
-  orgId: string | null;
+  space: SpaceRead;
 }
 
 export interface ArchivedRunsInput {
@@ -77,7 +78,7 @@ export class ArchivedOccurrenceService
 
   public async automations({
     search,
-    orgId,
+    space,
   }: ArchivedAutomationsInput): Promise<ListArchivedAutomationsResponseDto> {
     const [every, started, archived, attached] = await Promise.all([
       this.db
@@ -97,9 +98,10 @@ export class ArchivedOccurrenceService
       this.tasks.archivedDocumentCounts(),
       this.preferences.attachedOrganisations(),
     ]);
-    const automations = every.filter(
-      (automation) => this.tasks.spaceOf(automation.org_id, attached) === orgId,
-    );
+    const automations = every.flatMap((automation) => {
+      const orgId = this.tasks.spaceOf(automation.org_id, attached);
+      return isRead(space, orgId) ? [{ ...automation, orgId }] : [];
+    });
     const runsOf = Map.groupBy(
       started.filter(({ taskId }) => archived.has(taskId)),
       ({ automationId }) => automationId,
@@ -120,6 +122,7 @@ export class ArchivedOccurrenceService
               runsFound: runs.filter((run) => isRunFound(run.namedAt, search))
                 .length,
               lastRunAt: last.namedAt,
+              orgId: automation.orgId,
             },
           ];
     });

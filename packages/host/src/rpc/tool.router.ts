@@ -3,7 +3,13 @@ import type { HostContext } from "@repo/host/rpc/host.router";
 import {
   toAnswerToolQuestionCommand,
   toCreateToolFileCommand,
+  toGetToolCallSpaceQuery,
   toGetToolGuideQuery,
+  toLastToolCallsInEverySpace,
+  toListLastToolCallsInEverySpaceQuery,
+  toListToolCallsInEverySpaceQuery,
+  toToolCallSpace,
+  toToolCallsInEverySpace,
   toGetToolQuery,
   toLastToolCalls,
   toListLastToolCallsQuery,
@@ -77,8 +83,27 @@ export const toolRouter = {
   calls: os.tool.calls.handler(async ({ context, input }) =>
     toToolCalls(await context.queryBus.execute(toListToolCallsQuery(input))),
   ),
-  lastCalls: os.tool.lastCalls.handler(async ({ context }) =>
-    toLastToolCalls(await context.queryBus.execute(toListLastToolCallsQuery())),
+  lastCalls: os.tool.lastCalls.handler(async ({ context, input }) =>
+    toLastToolCalls(
+      await context.queryBus.execute(toListLastToolCallsQuery(input)),
+    ),
+  ),
+  callsInEverySpace: os.tool.callsInEverySpace.handler(
+    async ({ context, input }) =>
+      toToolCallsInEverySpace(
+        await context.queryBus.execute(toListToolCallsInEverySpaceQuery(input)),
+      ),
+  ),
+  lastCallsInEverySpace: os.tool.lastCallsInEverySpace.handler(
+    async ({ context }) =>
+      toLastToolCallsInEverySpace(
+        await context.queryBus.execute(toListLastToolCallsInEverySpaceQuery()),
+      ),
+  ),
+  spaceOfCall: os.tool.spaceOfCall.handler(async ({ context, input }) =>
+    toToolCallSpace(
+      await context.queryBus.execute(toGetToolCallSpaceQuery(input)),
+    ),
   ),
   watchCalls: os.tool.watchCalls.handler(({ context, signal }) =>
     context.tools.watchCalls({ signal }),

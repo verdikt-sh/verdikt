@@ -14,6 +14,14 @@ export interface FlowTasks {
 
 export type ComingBack = (taskId: string) => Promise<boolean>;
 
+export type FlowTaskSpaces = (
+  taskIds: readonly string[],
+  space: string | null,
+) => Promise<ReadonlySet<string>>;
+
+const ALL_PERSONAL: FlowTaskSpaces = (taskIds, space) =>
+  Promise.resolve(new Set(space === null ? taskIds : []));
+
 const ALWAYS_ON: FlowTasks = {
   turnOn: () => Promise.resolve(),
   isOn: () => Promise.resolve(true),
@@ -24,6 +32,7 @@ const ALWAYS_ON: FlowTasks = {
 export class FlowTaskTurnService {
   private tasks: FlowTasks = ALWAYS_ON;
   private comingBack: ComingBack = () => Promise.resolve(false);
+  private spaces: FlowTaskSpaces = ALL_PERSONAL;
 
   public constructor(
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
@@ -35,6 +44,17 @@ export class FlowTaskTurnService {
 
   public waitsForTasksWith(comingBack: ComingBack): void {
     this.comingBack = comingBack;
+  }
+
+  public placeTasksWith(spaces: FlowTaskSpaces): void {
+    this.spaces = spaces;
+  }
+
+  public inSpace(
+    taskIds: readonly string[],
+    space: string | null,
+  ): Promise<ReadonlySet<string>> {
+    return this.spaces(taskIds, space);
   }
 
   public async isAway(taskId: string): Promise<boolean> {

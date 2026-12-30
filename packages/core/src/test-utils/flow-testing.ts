@@ -1,4 +1,5 @@
 import type { INestApplicationContext } from "@nestjs/common";
+import { oneSpace } from "@repo/core/libs/space/space-read";
 import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
 import {
   FakeFlowDiskAdapter,
@@ -32,7 +33,7 @@ import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/p
 import { PrepareStepTestQuery } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.query";
 import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.response.dto";
 import type {
-  StepTestTarget,
+  StepTestPlace,
   StepTestTrustInput,
 } from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
@@ -280,7 +281,7 @@ export async function deleteFlow(
 }
 
 export function archivedOf(bed: FlowBed): Promise<ListArchivedResponseDto> {
-  return bed.queries.execute(new ListArchivedQuery({ orgId: null }));
+  return bed.queries.execute(new ListArchivedQuery({ space: oneSpace(null) }));
 }
 
 export function runAgainView(
@@ -472,7 +473,7 @@ export async function conversationBegun(
 
 export function prepareStepTest(
   bed: FlowBed,
-  target: StepTestTarget,
+  target: StepTestPlace,
 ): Promise<PrepareStepTestResponseDto | null> {
   return bed.queries.execute(new PrepareStepTestQuery(target));
 }
@@ -487,6 +488,7 @@ export function trustStepTest(
 export async function archivedTasks(
   bed: Pick<TaskCreationBed, "queries">,
 ): Promise<ArchivedTask[]> {
-  return (await bed.queries.execute(new ListArchivedQuery({ orgId: null })))
-    .tasks;
+  return (
+    await bed.queries.execute(new ListArchivedQuery({ space: oneSpace(null) }))
+  ).tasks;
 }

@@ -243,6 +243,7 @@ describe("the tool routes", () => {
     for await (const { call } of await client.tool.watchCall({
       callId,
       after: 0,
+      orgId: null,
     })) {
       seen.push(call);
     }
@@ -265,11 +266,14 @@ describe("the tool routes", () => {
         name: "videos/search",
         level: "project",
         limit: 10,
+        orgId: null,
       }),
     ).resolves.toMatchObject({ calls: [listed] });
-    await expect(client.tool.lastCalls()).resolves.toMatchObject({
-      calls: [{ repoId, call: listed }],
-    });
+    await expect(client.tool.lastCalls({ orgId: null })).resolves.toMatchObject(
+      {
+        calls: [{ repoId, call: listed }],
+      },
+    );
     await expect(client.tool.stop({ callId })).resolves.toBeNull();
     await expect(
       client.tool.stop({ callId: "0190a3c2-7b1e-7c00-8000-0000000000aa" }),

@@ -1994,3 +1994,70 @@ describe("the SQLite migrations, for the flow conversations", () => {
     ]);
   });
 });
+
+function toolCallRow(id: string, taskId: string | null) {
+  return {
+    id,
+    root: "/code/platform",
+    tool: "deploy",
+    fingerprint: "f",
+    caller: taskId === null ? "person" : "agent",
+    task_id: taskId,
+    arguments: "[]",
+    status: "passed",
+    log: "",
+    created_at: AT,
+  };
+}
+
+describe("the SQLite migrations, for the tool calls kept before they had an organisation", () => {
+  let db: Kysely<any>;
+
+  beforeEach(async () => {
+    db = new Kysely({
+      dialect: new SqliteDialect({ database: new Database(":memory:") }),
+    });
+    await new DatabaseMigrator(
+      db,
+      migrationsBefore("0100-add-tool-call-org"),
+    ).migrateToLatest();
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  it("gives each call of a task the organisation of that task, and leaves a call made by a person, or of a task no longer kept, in none", async () => {
+    await db
+      .insertInto("task")
+      .values([
+        taskRow("task-north"),
+        { ...taskRow("task-contoso"), org_id: CONTOSO },
+      ])
+      .execute();
+    await db
+      .insertInto("tool_call")
+      .values([
+        toolCallRow("call-north", "task-north"),
+        toolCallRow("call-contoso", "task-contoso"),
+        toolCallRow("call-person", null),
+        toolCallRow("call-gone", "task-gone"),
+      ])
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db
+        .selectFrom("tool_call")
+        .select(["id", "org_id"])
+        .orderBy("id")
+        .execute(),
+    ).resolves.toEqual([
+      { id: "call-contoso", org_id: CONTOSO },
+      { id: "call-gone", org_id: null },
+      { id: "call-north", org_id: NORTHWIND },
+      { id: "call-person", org_id: null },
+    ]);
+  });
+});

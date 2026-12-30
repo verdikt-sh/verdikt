@@ -1,6 +1,7 @@
 import type { EventBus } from "@nestjs/cqrs";
 import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { isRead, type SpaceRead } from "@repo/core/libs/space/space-read";
 import type { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { PreferenceService } from "@repo/core/modules/preference/preference.service";
@@ -145,9 +146,7 @@ export class StoredTaskListService implements TaskListPort {
     this.#runsApart = source;
   }
 
-  public async archived(
-    orgId: string | null,
-  ): Promise<ListArchivedResponseDto> {
+  public async archived(read: SpaceRead): Promise<ListArchivedResponseDto> {
     const [allArchived, allLive, sessions, conversations, attached] =
       await Promise.all([
         this.tasks.findArchived(),
@@ -156,8 +155,10 @@ export class StoredTaskListService implements TaskListPort {
         this.flows.conversations(),
         this.preferences.attachedOrganisations(),
       ]);
+    const spaceOf = (task: TaskAggregate): string | null =>
+      TaskAggregate.spaceOf(task.orgId, attached);
     const inSpace = (task: TaskAggregate): boolean =>
-      TaskAggregate.spaceOf(task.orgId, attached) === orgId;
+      isRead(read, spaceOf(task));
     const everyArchived = allArchived.filter(inSpace);
     const live = allLive.filter(inSpace);
     const apart = await this.#runsApart?.runsAmong(
@@ -189,10 +190,14 @@ export class StoredTaskListService implements TaskListPort {
                 documentCount: task.archivedDocuments,
                 onCheckout: worktrees.get(task.id)?.kind === "checkout",
                 archivedAt: task.archivedAt,
+                orgId: spaceOf(task),
               },
             ],
       ),
-      ...this.conversationList.archived(conversations, archived),
+      ...this.conversationList.archived(conversations, {
+        archived,
+        spaceOf,
+      }),
       sessions: sessions.flatMap((session): ArchivedSession[] => {
         const task = liveById.get(session.taskId);
         return task === undefined
@@ -205,6 +210,7 @@ export class StoredTaskListService implements TaskListPort {
                 taskTitle: task.title,
                 repoName: task.repoName,
                 archivedAt: session.archivedAt,
+                orgId: spaceOf(task),
               },
             ];
       }),

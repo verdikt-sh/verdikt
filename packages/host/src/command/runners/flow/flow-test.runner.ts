@@ -60,7 +60,8 @@ export class FlowTestRunner implements CommandRunner<"flow test"> {
     const flow = await new FlowNames(at).find(words.flow);
     const target = { flowId: flow.id, stepId: words.step };
     const help = `verdikt flow show ${shellWord(flow.said)}`;
-    const prepared = await at.host.flow.prepareStepTest(target);
+    const { shown: orgId } = await at.host.server.get();
+    const prepared = await at.host.flow.prepareStepTest({ ...target, orgId });
     if (prepared === null) {
       throw mistyped(
         `${quoted(words.step)} is not a script step of ${quoted(flow.title)}.`,
@@ -103,6 +104,7 @@ export class FlowTestRunner implements CommandRunner<"flow test"> {
         planned("script.testStep", {
           input: {
             ...target,
+            orgId,
             inputs: Object.keys(inputs).length === 0 ? null : inputs,
           },
           about,

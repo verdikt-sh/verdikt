@@ -51,7 +51,12 @@ export const taskCommands = {
     effect: "read",
     example: "verdikt task list --needs-you",
   },
-  archived: { partOf: "task list", effect: "read" },
+  archived: {
+    none: "window",
+    because:
+      "Fills the Archived page of the space shown; `task list --archived` reads every space at once",
+  },
+  archivedInEverySpace: { partOf: "task list", effect: "read" },
   move: {
     command: "task move <task>",
     help: "Move a task before another one in the sidebar, or to the end",

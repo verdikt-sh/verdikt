@@ -1,5 +1,6 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import {
   SessionMemberTaskGoneException,
   SessionTaskArchivedException,
@@ -19,6 +20,7 @@ export class TaskFlowTurnService implements OnModuleInit {
     private readonly tasks: TaskService,
     private readonly pickUps: TaskPickUpService,
     private readonly flows: FlowService,
+    private readonly preferences: PreferenceService,
   ) {}
 
   public onModuleInit(): void {
@@ -27,6 +29,25 @@ export class TaskFlowTurnService implements OnModuleInit {
       isOn: (taskId) => this.isOn(taskId),
       isArchived: (taskId) => this.list.isArchived(taskId),
     });
+    this.flows.placeTasksWith((taskIds, space) => this.inSpace(taskIds, space));
+  }
+
+  private async inSpace(
+    taskIds: readonly string[],
+    space: string | null,
+  ): Promise<ReadonlySet<string>> {
+    const [orgIds, attached] = await Promise.all([
+      this.tasks.orgIdsOf(taskIds),
+      this.preferences.attachedOrganisations(),
+    ]);
+    return new Set(
+      [...orgIds]
+        .filter(
+          ([, orgId]) =>
+            orgId !== null && this.tasks.spaceOf(orgId, attached) === space,
+        )
+        .map(([taskId]) => taskId),
+    );
   }
 
   private async turnOn(taskId: string): Promise<void> {

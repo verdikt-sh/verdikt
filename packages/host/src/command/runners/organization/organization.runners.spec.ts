@@ -1,4 +1,8 @@
 import { fakeFlowDiskOf } from "@repo/core/test-utils/flow-testing";
+import {
+  fakeToolDiskOf,
+  PERSONAL_TOOLS,
+} from "@repo/core/test-utils/tool-testing";
 import type { Actor } from "@repo/host/command/actor";
 import { COMMAND_ROOT } from "@repo/host/test/command-testing";
 import {
@@ -15,6 +19,7 @@ const SESSION = "0190a3c2-7b1e-7c00-9000-00000000f001";
 const AGENT: Actor = { kind: "session", taskId: TASK, sessionId: SESSION };
 const MINE = "0190a3c2-7b1e-7c00-8000-00000000f002";
 const MINE_SESSION = "0190a3c2-7b1e-7c00-9000-00000000f002";
+const NOTES = "# Take notes.\n";
 const REVIEW = ["steps:", "  - id: review", "    ask: Ship it?", ""].join("\n");
 
 describe("the commands of an organization, its members and its devices", () => {
@@ -218,6 +223,48 @@ describe("the commands of an organization, its members and its devices", () => {
 
     expect(out).toMatch(/^\w+ +Client report +1 +\S+ +no +Northwind /mu);
     expect(out).toMatch(/^\w+ +Own report +1 +\S+ +no +personal /mu);
+  });
+
+  it("marks each tool call with its organization, reading every one at once", async () => {
+    connected = await bootConnected();
+    const { bed } = connected;
+    fakeToolDiskOf(bed.app).put(`${PERSONAL_TOOLS}/notes.py`, NOTES);
+    await bed.run(["preference", "set", "current-organization", "none"]);
+    await bed.run(["tool", "run", "--trust", "notes"]);
+    await bed.run(["preference", "set", "current-organization", "northwind"]);
+    await bed.run(["tool", "run", "--trust", "notes"]);
+    const lastCalls = vi.spyOn(bed.services.tools, "lastCalls");
+
+    const { out } = await bed.run(["tool", "calls"]);
+
+    expect(out).toMatch(/^ID +TOOL +STATE +BY +ORGANIZATION +AT$/mu);
+    expect(out).toMatch(/^\w+ +notes +.+ +you +Northwind /mu);
+    expect(out).toMatch(/^\w+ +notes +.+ +you +personal /mu);
+    expect(lastCalls).toHaveBeenCalledOnce();
+  });
+
+  it("waits for a call of an organization other than the one shown", async () => {
+    connected = await bootConnected();
+    const { bed } = connected;
+    fakeToolDiskOf(bed.app).put(`${PERSONAL_TOOLS}/notes.py`, NOTES);
+    await bed.run(["preference", "set", "current-organization", "northwind"]);
+    await bed.run(["tool", "run", "--trust", "notes"]);
+    const { out } = await bed.run(["tool", "calls", "--json"]);
+    const {
+      calls: [call],
+    }: { calls: { id: string }[] } = JSON.parse(out);
+    await bed.run(["preference", "set", "current-organization", "none"]);
+
+    await expect(
+      bed.run(["tool", "wait", call?.id ?? ""]),
+    ).resolves.toMatchObject({
+      out: expect.stringContaining("notes: failed, not-started."),
+    });
+    await expect(
+      bed.run(["tool", "wait", "0190a3c2-7b1e-7c00-8000-00000000dead"]),
+    ).resolves.toMatchObject({
+      err: expect.stringContaining("This call is no longer kept."),
+    });
   });
 
   it("says what a server does with the conversations", async () => {

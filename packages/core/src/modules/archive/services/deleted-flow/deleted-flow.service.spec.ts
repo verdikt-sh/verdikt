@@ -98,6 +98,7 @@ describe("the conversations of a flow, once archived", () => {
           flowName: "release",
           request: "Tag the release",
           place,
+          orgId: null,
           archivedAt: expect.any(Date),
         },
       ]);

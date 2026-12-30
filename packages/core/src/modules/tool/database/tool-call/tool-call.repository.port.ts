@@ -13,4 +13,5 @@ export interface ToolCallRepositoryPort extends RepositoryPort<ToolCallAggregate
   findUnfinished(): Promise<ToolCallAggregate[]>;
   findOfStep(step: ToolCallStep): Promise<ToolCallAggregate[]>;
   open(call: ToolCallAggregate, kept: number): Promise<void>;
+  moveTask(taskId: string, orgId: string | null): Promise<void>;
 }

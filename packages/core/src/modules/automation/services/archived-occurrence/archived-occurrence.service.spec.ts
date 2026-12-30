@@ -1,3 +1,4 @@
+import { EVERY_SPACE, oneSpace } from "@repo/core/libs/space/space-read";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { ArchivedOccurrenceService } from "@repo/core/modules/automation/services/archived-occurrence/archived-occurrence.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
@@ -49,8 +50,8 @@ describe("ArchivedOccurrenceService", () => {
     return runs;
   }
 
-  async function listed(search: string, orgId: string | null = null) {
-    return (await archived.automations({ search, orgId })).automations;
+  async function listed(search: string, space = oneSpace(null)) {
+    return (await archived.automations({ search, space })).automations;
   }
 
   async function pageOf(
@@ -90,6 +91,7 @@ describe("ArchivedOccurrenceService", () => {
         runs: 2,
         runsFound: 2,
         lastRunAt: last?.namedAt,
+        orgId: null,
       },
       expect.objectContaining({ name: "Digest", removed: true, runs: 1 }),
     ]);
@@ -129,11 +131,34 @@ describe("ArchivedOccurrenceService", () => {
     const { id } = await createAutomation(bed);
     await archivedRuns(id, 1);
 
-    expect(await listed("", NORTHWIND.orgId)).toEqual([]);
+    expect(await listed("", oneSpace(NORTHWIND.orgId))).toEqual([]);
     expect(await pageOf(id, { orgId: NORTHWIND.orgId })).toEqual([]);
     expect(await listed("")).toEqual([
       expect.objectContaining({ automationId: id, runs: 1 }),
     ]);
+  });
+
+  it("reads the archived automations of every space at once, each marked with its space", async () => {
+    await bed.module.get(PreferenceService).attachOrganisation(NORTHWIND);
+    const personal = await createAutomation(bed);
+    const shared = await createAutomation(bed, {
+      name: "Shared report",
+      orgId: NORTHWIND.orgId,
+    });
+    await archivedRuns(personal.id, 1);
+    await archivedRuns(shared.id, 1);
+
+    const every = await listed("", EVERY_SPACE);
+    expect(every).toHaveLength(2);
+    expect(every).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ automationId: personal.id, orgId: null }),
+        expect.objectContaining({
+          automationId: shared.id,
+          orgId: NORTHWIND.orgId,
+        }),
+      ]),
+    );
   });
 
   it("keeps the archived runs out of the archived tasks", async () => {

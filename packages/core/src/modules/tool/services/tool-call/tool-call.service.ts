@@ -56,6 +56,7 @@ import {
 } from "@repo/core/modules/tool/services/tool-opening/tool-opening.service";
 import { ToolProcessService } from "@repo/core/modules/tool/services/tool-process/tool-process.service";
 import { ToolStandingService } from "@repo/core/modules/tool/services/tool-standing/tool-standing.service";
+import { ToolTaskService } from "@repo/core/modules/tool/services/tool-task/tool-task.service";
 import { ToolTrustService } from "@repo/core/modules/tool/services/tool-trust/tool-trust.service";
 
 export interface RunToolInput extends OpenToolInput {
@@ -139,6 +140,7 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
     private readonly endings: ToolEndingDomainService,
     private readonly results: ToolResultDomainService,
     private readonly clock: ClockService,
+    private readonly tasks: ToolTaskService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "tool" });
@@ -210,6 +212,7 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
       root: placed.root,
       tool: input.name,
       fingerprint: placed.tool.fingerprint,
+      orgId: await this.tasks.orgOfCaller(input.caller),
       caller: input.caller,
       runsIn: placed.runsIn,
       given: this.openings.kept(input),

@@ -3,7 +3,10 @@ import { EventBus } from "@nestjs/cqrs";
 import { readList } from "@repo/core/libs/async/read-list";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
-import type { FlowRunRepositoryPort } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import type {
+  FlowRunRepositoryPort,
+  FlowRunTasksKept,
+} from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import {
   FLOW_DB,
   type FlowDb,
@@ -78,18 +81,33 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
     return this.withSteps(runs);
   }
 
-  public async latestOf(ref: FlowRef): Promise<FlowRunAggregate | null> {
-    const runs = await this.db
-      .selectFrom("flow_run")
-      .selectAll()
-      .where("flow_name", "=", ref.name)
-      .where("flow_level", "=", ref.level)
-      .where("flow_repo_path", "is", ref.repoPath)
-      .orderBy("started_at", "desc")
-      .orderBy("id", "desc")
-      .limit(LATEST_SCAN)
-      .execute();
-    return (await this.withSteps(runs)).at(0) ?? null;
+  public async latestOf(
+    ref: FlowRef,
+    keptOf: FlowRunTasksKept,
+  ): Promise<FlowRunAggregate | null> {
+    for (let offset = 0; ; offset += LATEST_SCAN) {
+      const runs = await this.db
+        .selectFrom("flow_run")
+        .selectAll()
+        .where("flow_name", "=", ref.name)
+        .where("flow_level", "=", ref.level)
+        .where("flow_repo_path", "is", ref.repoPath)
+        .orderBy("started_at", "desc")
+        .orderBy("id", "desc")
+        .limit(LATEST_SCAN)
+        .offset(offset)
+        .execute();
+      const kept = await keptOf([...new Set(runs.map((run) => run.task_id))]);
+      const [latest] = await this.withSteps(
+        runs.filter((run) => kept.has(run.task_id)),
+      );
+      if (latest !== undefined) {
+        return latest;
+      }
+      if (runs.length < LATEST_SCAN) {
+        return null;
+      }
+    }
   }
 
   public async childrenOf(

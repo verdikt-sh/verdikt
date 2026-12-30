@@ -1,3 +1,4 @@
+import { oneSpace } from "@repo/core/libs/space/space-read";
 import { CoreArchiveModule } from "@repo/core/modules/archive/archive.module";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { ArchiveTaskCommand } from "@repo/core/modules/archive/commands/archive-task/archive-task.command";
@@ -199,7 +200,11 @@ function archiveStepsOf(bed: TaskCreationBed): ArchiveSteps {
       return tasks.map((task) => task.id);
     },
     archivedTasks: async () =>
-      (await bed.queries.execute(new ListArchivedQuery({ orgId: null }))).tasks,
+      (
+        await bed.queries.execute(
+          new ListArchivedQuery({ space: oneSpace(null) }),
+        )
+      ).tasks,
     restoreRuns: bed.module.get<symbol, RestoreRunRepositoryPort>(
       RESTORE_RUN_REPOSITORY,
     ),

@@ -439,6 +439,7 @@ it("runs a script step from its panel, then shows its live log and what it sent"
     expect(host.testStep).toHaveBeenCalledWith({
       flowId: SHIP_ID,
       stepId: "notify",
+      orgId: null,
       inputs: { channel: "#eng-ship", text: "PR #482 is ready" },
     });
   });
@@ -513,6 +514,7 @@ it("runs again with the fields as changed", async () => {
   expect(host.testStep).toHaveBeenCalledWith({
     flowId: SHIP_ID,
     stepId: "notify",
+    orgId: null,
     inputs: { channel: "#eng-test", text: "PR #482 is ready" },
   });
 });

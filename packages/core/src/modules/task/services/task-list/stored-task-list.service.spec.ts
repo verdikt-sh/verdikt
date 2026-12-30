@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { ofType } from "@nestjs/cqrs";
+import { oneSpace } from "@repo/core/libs/space/space-read";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import { MoveTaskCommand } from "@repo/core/modules/task/commands/move-task/move-task.command";
@@ -177,7 +178,7 @@ describe("StoredTaskListService", () => {
     await tasks.archive(MADE, { documents: null });
 
     await expect(
-      bed.queries.execute(new ListArchivedQuery({ orgId: null })),
+      bed.queries.execute(new ListArchivedQuery({ space: oneSpace(null) })),
     ).resolves.toMatchObject({ tasks: [{ id: MADE, sessionCount: 0 }] });
   });
 

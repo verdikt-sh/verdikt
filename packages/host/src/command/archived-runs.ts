@@ -1,30 +1,17 @@
 import { RUNS_A_PAGE } from "@repo/host/command/automation-names";
 import type { ReadingHost } from "@repo/host/command/command-plan";
 import type { NamedObject } from "@repo/host/command/object-names";
-import { audienceNames } from "@repo/host/command/task-audience";
 import type {
-  ArchivedAutomation,
+  ArchivedAutomationInSpace,
   ArchivedRun,
   ArchivedRunsInput,
 } from "@repo/sdk";
 
-export interface ArchivedAutomationInSpace extends ArchivedAutomation {
-  readonly orgId: string | null;
-}
-
 export async function everyArchivedAutomation(
-  host: Pick<ReadingHost, "automation" | "server">,
+  host: Pick<ReadingHost, "automation">,
   search: string,
 ): Promise<ArchivedAutomationInSpace[]> {
-  const spaces = [null, ...(await audienceNames(host)).keys()];
-  const lists = await Promise.all(
-    spaces.map(async (orgId) =>
-      (await host.automation.archived({ orgId, search })).automations.map(
-        (automation) => ({ ...automation, orgId }),
-      ),
-    ),
-  );
-  return lists.flat();
+  return (await host.automation.archivedInEverySpace({ search })).automations;
 }
 
 export async function archivedRunsOf(
@@ -46,7 +33,7 @@ export async function archivedRunsOf(
 }
 
 export async function archivedRunTasks(
-  host: Pick<ReadingHost, "automation" | "server">,
+  host: Pick<ReadingHost, "automation">,
 ): Promise<NamedObject[]> {
   const automations = await everyArchivedAutomation(host, "");
   const runs = await Promise.all(

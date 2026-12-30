@@ -7,6 +7,7 @@ export interface ArchivedTask {
   documentCount: number | null;
   onCheckout: boolean;
   archivedAt: Date;
+  orgId: string | null;
 }
 
 export interface ArchivedSession {
@@ -16,6 +17,7 @@ export interface ArchivedSession {
   taskTitle: string;
   repoName: string;
   archivedAt: Date;
+  orgId: string | null;
 }
 
 export interface ArchivedFlowConversation {
@@ -25,6 +27,7 @@ export interface ArchivedFlowConversation {
   request: string;
   place: string;
   archivedAt: Date;
+  orgId: string | null;
 }
 
 export interface ArchivedToolConversation {
@@ -34,6 +37,7 @@ export interface ArchivedToolConversation {
   request: string;
   place: string;
   archivedAt: Date;
+  orgId: string | null;
 }
 
 export interface ListArchivedResponseDto {

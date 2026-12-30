@@ -1,3 +1,4 @@
+import { oneSpace } from "@repo/core/libs/space/space-read";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { RetryWorktreeCommand } from "@repo/core/modules/task/commands/retry-worktree/retry-worktree.command";
 import {
@@ -155,7 +156,7 @@ describe("WriteToolCommand", () => {
     await bed.module.get(TaskService).archive(TASK_ID, { documents: null });
 
     await expect(
-      bed.queries.execute(new ListArchivedQuery({ orgId: null })),
+      bed.queries.execute(new ListArchivedQuery({ space: oneSpace(null) })),
     ).resolves.toMatchObject({
       tasks: [],
       flowConversations: [],

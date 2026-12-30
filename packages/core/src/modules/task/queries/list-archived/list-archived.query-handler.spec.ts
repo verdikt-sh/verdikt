@@ -1,3 +1,4 @@
+import { EVERY_SPACE, oneSpace } from "@repo/core/libs/space/space-read";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
@@ -116,7 +117,7 @@ describe("ListArchivedQueryHandler", () => {
       const newerAt = await archiveTaskNow(NEWER);
 
       const { tasks, sessions } = await bed.queries.execute(
-        new ListArchivedQuery({ orgId: null }),
+        new ListArchivedQuery({ space: oneSpace(null) }),
       );
 
       expect(tasks).toEqual([
@@ -129,6 +130,7 @@ describe("ListArchivedQueryHandler", () => {
           documentCount: null,
           onCheckout: false,
           archivedAt: newerAt,
+          orgId: null,
         },
         {
           id: OLDER,
@@ -139,6 +141,7 @@ describe("ListArchivedQueryHandler", () => {
           documentCount: null,
           onCheckout: false,
           archivedAt: olderAt,
+          orgId: null,
         },
       ]);
       expect(sessions).toEqual([
@@ -149,6 +152,7 @@ describe("ListArchivedQueryHandler", () => {
           taskTitle: "Fix the login",
           repoName: "platform",
           archivedAt: liveSessionAt,
+          orgId: null,
         },
       ]);
     });
@@ -158,7 +162,7 @@ describe("ListArchivedQueryHandler", () => {
       await createTask({ id: LIVE, prompt: "Fix the login" });
 
       await expect(
-        bed.queries.execute(new ListArchivedQuery({ orgId: null })),
+        bed.queries.execute(new ListArchivedQuery({ space: oneSpace(null) })),
       ).resolves.toEqual({
         tasks: [],
         flowConversations: [],
@@ -169,7 +173,7 @@ describe("ListArchivedQueryHandler", () => {
   });
 
   describe("when two organisations share one repository", () => {
-    it("lists only the archives of the space asked for", async () => {
+    it("lists only the archives of the space asked for, or of every space each marked with its own", async () => {
       bed = await bootTaskCreation();
       await bed.module.get(PreferenceService).attachOrganisation(NORTHWIND);
       await createTask({ id: LIVE, prompt: "Fix the login" });
@@ -200,10 +204,10 @@ describe("ListArchivedQueryHandler", () => {
       await archiveSessionNow(SECOND_OF_ORG_LIVE);
 
       const personal = await bed.queries.execute(
-        new ListArchivedQuery({ orgId: null }),
+        new ListArchivedQuery({ space: oneSpace(null) }),
       );
       const northwind = await bed.queries.execute(
-        new ListArchivedQuery({ orgId: NORTHWIND.orgId }),
+        new ListArchivedQuery({ space: oneSpace(NORTHWIND.orgId) }),
       );
 
       expect(personal.tasks.map(({ id }) => id)).toEqual([OLDER]);
@@ -212,6 +216,23 @@ describe("ListArchivedQueryHandler", () => {
       expect(northwind.sessions.map(({ id }) => id)).toEqual([
         SECOND_OF_ORG_LIVE,
       ]);
+      const every = await bed.queries.execute(
+        new ListArchivedQuery({ space: EVERY_SPACE }),
+      );
+      expect(every.tasks.map(({ id, orgId }) => [id, orgId])).toEqual(
+        expect.arrayContaining([
+          [OLDER, null],
+          [ORG_TASK, NORTHWIND.orgId],
+        ]),
+      );
+      expect(every.tasks).toHaveLength(2);
+      expect(every.sessions.map(({ id, orgId }) => [id, orgId])).toEqual(
+        expect.arrayContaining([
+          [SECOND_OF_LIVE, null],
+          [SECOND_OF_ORG_LIVE, NORTHWIND.orgId],
+        ]),
+      );
+      expect(every.sessions).toHaveLength(2);
     });
   });
 });

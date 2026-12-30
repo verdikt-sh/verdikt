@@ -163,6 +163,7 @@ export {
   worktreeStatusSchema,
   type ArchiveOutcome,
   type ArchiveTaskInput,
+  type ArchivedInEverySpace,
   type ArchivedList,
   type ArchivedListInput,
   type ArchivedSession,
@@ -458,6 +459,7 @@ export type * from "./mcp-server.contract.js";
 export type * from "./script.contract.js";
 export type * from "./skill.contract.js";
 export type * from "./tool.contract.js";
+export type * from "./tool-call.js";
 
 export {
   activityFlowSchema,

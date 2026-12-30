@@ -152,6 +152,19 @@ export const archivedListInputSchema = z.object({
   orgId: z.uuid().nullable(),
 });
 
+export const archivedInEverySpaceSchema = z.strictObject({
+  tasks: z.array(archivedTaskSchema.extend({ orgId: z.uuid().nullable() })),
+  flowConversations: z.array(
+    archivedFlowConversationSchema.extend({ orgId: z.uuid().nullable() }),
+  ),
+  toolConversations: z.array(
+    archivedToolConversationSchema.extend({ orgId: z.uuid().nullable() }),
+  ),
+  sessions: z.array(
+    archivedSessionSchema.extend({ orgId: z.uuid().nullable() }),
+  ),
+});
+
 export const moveTaskInputSchema = z.object({
   taskId: z.uuid(),
   beforeTaskId: z.uuid().nullable(),
@@ -374,6 +387,7 @@ export const retryWorktreeInputSchema = z.object({
 export const taskContract = {
   list: oc.output(taskListSchema),
   archived: oc.input(archivedListInputSchema).output(archivedListSchema),
+  archivedInEverySpace: oc.output(archivedInEverySpaceSchema),
   move: oc.input(moveTaskInputSchema).output(taskDoneSchema),
   create: oc.input(createTaskInputSchema).output(createdTaskSchema),
   changeFlow: oc
@@ -419,6 +433,7 @@ export type ArchivedTask = z.infer<typeof archivedTaskSchema>;
 export type ArchivedSession = z.infer<typeof archivedSessionSchema>;
 export type ArchivedList = z.infer<typeof archivedListSchema>;
 export type ArchivedListInput = z.infer<typeof archivedListInputSchema>;
+export type ArchivedInEverySpace = z.infer<typeof archivedInEverySpaceSchema>;
 export type WorktreeStatus = z.infer<typeof worktreeStatusSchema>;
 export type WorktreeFailure = z.infer<typeof worktreeFailureSchema>;
 export type Worktree = z.infer<typeof worktreeSchema>;

@@ -3,20 +3,29 @@ import type {
   ArchivedFlowConversation as CoreArchivedFlowConversation,
   ArchivedSession as CoreArchivedSession,
   ArchivedTask as CoreArchivedTask,
+  ArchivedToolConversation as CoreArchivedToolConversation,
   ListArchivedResponseDto,
 } from "@repo/core/modules/task/queries/list-archived/list-archived.response.dto";
 import type {
+  ArchivedInEverySpace,
   ArchivedList,
   ArchivedListInput,
   ArchivedSession,
   ArchivedTask,
 } from "@repo/sdk";
-import type { ArchivedFlowConversation } from "@repo/sdk/task";
+import type {
+  ArchivedFlowConversation,
+  ArchivedToolConversation,
+} from "@repo/sdk/task";
 
 export function toListArchivedQuery({
   orgId,
 }: ArchivedListInput): ListArchivedQuery {
-  return new ListArchivedQuery({ orgId });
+  return new ListArchivedQuery({ space: { kind: "one", orgId: orgId } });
+}
+
+export function toListArchivedInEverySpaceQuery(): ListArchivedQuery {
+  return new ListArchivedQuery({ space: { kind: "every" } });
 }
 
 function toArchivedTask(task: CoreArchivedTask): ArchivedTask {
@@ -56,20 +65,51 @@ function toArchivedFlowConversation(
   };
 }
 
+function toArchivedToolConversation(
+  conversation: CoreArchivedToolConversation,
+): ArchivedToolConversation {
+  return {
+    id: conversation.id,
+    repoId: conversation.repoId,
+    toolName: conversation.toolName,
+    request: conversation.request,
+    place: conversation.place,
+    archivedAt: conversation.archivedAt.toISOString(),
+  };
+}
+
 export function toArchived(list: ListArchivedResponseDto): ArchivedList {
   return {
     tasks: list.tasks.map((task) => toArchivedTask(task)),
     flowConversations: list.flowConversations.map((conversation) =>
       toArchivedFlowConversation(conversation),
     ),
-    toolConversations: list.toolConversations.map((conversation) => ({
-      id: conversation.id,
-      repoId: conversation.repoId,
-      toolName: conversation.toolName,
-      request: conversation.request,
-      place: conversation.place,
-      archivedAt: conversation.archivedAt.toISOString(),
-    })),
+    toolConversations: list.toolConversations.map((conversation) =>
+      toArchivedToolConversation(conversation),
+    ),
     sessions: list.sessions.map((session) => toArchivedSession(session)),
+  };
+}
+
+export function toArchivedInEverySpace(
+  list: ListArchivedResponseDto,
+): ArchivedInEverySpace {
+  return {
+    tasks: list.tasks.map((task) => ({
+      ...toArchivedTask(task),
+      orgId: task.orgId,
+    })),
+    flowConversations: list.flowConversations.map((conversation) => ({
+      ...toArchivedFlowConversation(conversation),
+      orgId: conversation.orgId,
+    })),
+    toolConversations: list.toolConversations.map((conversation) => ({
+      ...toArchivedToolConversation(conversation),
+      orgId: conversation.orgId,
+    })),
+    sessions: list.sessions.map((session) => ({
+      ...toArchivedSession(session),
+      orgId: session.orgId,
+    })),
   };
 }

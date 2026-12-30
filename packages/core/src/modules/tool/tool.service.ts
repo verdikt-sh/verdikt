@@ -18,15 +18,20 @@ import type { ToolCallChangeResponseDto } from "@repo/core/modules/tool/mappers/
 import type { ToolQuestionsResponseDto } from "@repo/core/modules/tool/mappers/tool-question.response.dto";
 import type { GetToolResponseDto } from "@repo/core/modules/tool/queries/get-tool/get-tool.response.dto";
 import type { ListLastToolCallsResponseDto } from "@repo/core/modules/tool/queries/list-last-tool-calls/list-last-tool-calls.response.dto";
-import type { ListToolCallsResponseDto } from "@repo/core/modules/tool/queries/list-tool-calls/list-tool-calls.response.dto";
+import type {
+  ListToolCallsInSpacesResponseDto,
+  ListToolCallsResponseDto,
+} from "@repo/core/modules/tool/queries/list-tool-calls/list-tool-calls.response.dto";
 import type { ListToolFilesResponseDto } from "@repo/core/modules/tool/queries/list-tool-files/list-tool-files.response.dto";
 import type { ListToolGroupsResponseDto } from "@repo/core/modules/tool/queries/list-tool-groups/list-tool-groups.response.dto";
 import {
   ToolCallListService,
+  type LastToolCallsInput,
   type ToolCallsInput,
 } from "@repo/core/modules/tool/services/tool-call-list/tool-call-list.service";
 import {
   ToolCallWatchService,
+  type WatchSpaceToolCallInput,
   type WatchToolCallInput,
 } from "@repo/core/modules/tool/services/tool-call-watch/tool-call-watch.service";
 import {
@@ -74,6 +79,7 @@ import {
   ToolStartService,
 } from "@repo/core/modules/tool/services/tool-start/tool-start.service";
 import {
+  type SpaceTeller,
   type TaskLabelsTeller,
   type TaskTeller,
   ToolTaskService,
@@ -252,6 +258,10 @@ export class ToolService {
     this.tasks.tellTasksWith(teller);
   }
 
+  public tellSpacesWith(teller: SpaceTeller): void {
+    this.tasks.tellSpacesWith(teller);
+  }
+
   public tellLabelsWith(labelsOf: TaskLabelsTeller): void {
     this.tasks.tellLabelsWith(labelsOf);
   }
@@ -304,6 +314,17 @@ export class ToolService {
   }
 
   public watchCall(
+    input: WatchSpaceToolCallInput,
+    options: WatchToolsOptions,
+  ): AsyncGenerator<ToolCallChangeResponseDto> {
+    return this.followed.watchCallIn(input, options);
+  }
+
+  public spaceOfCall(callId: string): Promise<string | null> {
+    return this.followed.spaceOfCall(callId);
+  }
+
+  public followCall(
     input: WatchToolCallInput,
     options: WatchToolsOptions,
   ): AsyncGenerator<ToolCallChangeResponseDto> {
@@ -316,12 +337,16 @@ export class ToolService {
     return this.followed.watchCalls(options);
   }
 
-  public calls(input: ToolCallsInput): Promise<ListToolCallsResponseDto> {
+  public calls(
+    input: ToolCallsInput,
+  ): Promise<ListToolCallsInSpacesResponseDto> {
     return this.listed.calls(input);
   }
 
-  public lastCalls(): Promise<ListLastToolCallsResponseDto> {
-    return this.listed.lastCalls();
+  public lastCalls(
+    input: LastToolCallsInput,
+  ): Promise<ListLastToolCallsResponseDto> {
+    return this.listed.lastCalls(input);
   }
 
   public trustedNameOf(script: string): string | null {

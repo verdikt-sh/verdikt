@@ -9,6 +9,8 @@ import type { RunToolResponseDto } from "@repo/core/modules/tool/commands/run-to
 import { ShowToolFileCommand } from "@repo/core/modules/tool/commands/show-tool-file/show-tool-file.command";
 import type { ShowToolFileResponseDto } from "@repo/core/modules/tool/commands/show-tool-file/show-tool-file.response.dto";
 import { StopToolCallCommand } from "@repo/core/modules/tool/commands/stop-tool-call/stop-tool-call.command";
+import { GetToolCallSpaceQuery } from "@repo/core/modules/tool/queries/get-tool-call-space/get-tool-call-space.query";
+import type { GetToolCallSpaceResponseDto } from "@repo/core/modules/tool/queries/get-tool-call-space/get-tool-call-space.response.dto";
 import { GetToolGuideQuery } from "@repo/core/modules/tool/queries/get-tool-guide/get-tool-guide.query";
 import type { GetToolGuideResponseDto } from "@repo/core/modules/tool/queries/get-tool-guide/get-tool-guide.response.dto";
 import { GetToolQuery } from "@repo/core/modules/tool/queries/get-tool/get-tool.query";
@@ -20,7 +22,10 @@ import { ListLastToolCallsQuery } from "@repo/core/modules/tool/queries/list-las
 import type { ListLastToolCallsResponseDto } from "@repo/core/modules/tool/queries/list-last-tool-calls/list-last-tool-calls.response.dto";
 import { ListTaskToolCallsQuery } from "@repo/core/modules/tool/queries/list-task-tool-calls/list-task-tool-calls.query";
 import { ListToolCallsQuery } from "@repo/core/modules/tool/queries/list-tool-calls/list-tool-calls.query";
-import type { ListToolCallsResponseDto } from "@repo/core/modules/tool/queries/list-tool-calls/list-tool-calls.response.dto";
+import type {
+  ListToolCallsInSpacesResponseDto,
+  ListToolCallsResponseDto,
+} from "@repo/core/modules/tool/queries/list-tool-calls/list-tool-calls.response.dto";
 import { ListToolFilesQuery } from "@repo/core/modules/tool/queries/list-tool-files/list-tool-files.query";
 import type { ListToolFilesResponseDto } from "@repo/core/modules/tool/queries/list-tool-files/list-tool-files.response.dto";
 import { ListToolGroupsQuery } from "@repo/core/modules/tool/queries/list-tool-groups/list-tool-groups.query";
@@ -39,6 +44,7 @@ import type {
   GetToolInput,
   ToolGuide,
   LastToolCalls,
+  LastToolCallsInput,
   ListToolFilesInput,
   RunToolInput,
   ShowToolFileInput,
@@ -64,6 +70,10 @@ import type {
   ToolQuestionAnswered,
   ToolSummary,
   ToolUses,
+  LastToolCallsInEverySpace,
+  ToolCallSpace,
+  ToolCallsInEverySpace,
+  ToolCallsInEverySpaceInput,
 } from "@repo/sdk";
 
 export function toToolDiff(diff: ToolDiffDto): ToolDiff {
@@ -283,11 +293,16 @@ export function toListToolCallsQuery(
     name: input.name,
     level: input.level,
     limit: input.limit,
+    space: { kind: "one", orgId: input.orgId },
   });
 }
 
-export function toListLastToolCallsQuery(): ListLastToolCallsQuery {
-  return new ListLastToolCallsQuery();
+export function toListLastToolCallsQuery(
+  input: LastToolCallsInput,
+): ListLastToolCallsQuery {
+  return new ListLastToolCallsQuery({
+    space: { kind: "one", orgId: input.orgId },
+  });
 }
 
 export function toListToolFilesQuery(
@@ -318,7 +333,9 @@ export function toToolRunAnswer(answer: RunToolResponseDto): ToolRunAnswer {
   };
 }
 
-function toToolCall(call: ListToolCallsResponseDto["calls"][number]): ToolCall {
+export function toToolCall(
+  call: ListToolCallsResponseDto["calls"][number],
+): ToolCall {
   return {
     id: call.id,
     name: call.name,
@@ -374,4 +391,55 @@ export function toToolQuestionAnswered(
     notSaved:
       answered.outcome === "not-saved" ? toSecretSet(answered.notSaved) : null,
   };
+}
+
+export function toListToolCallsInEverySpaceQuery(
+  input: ToolCallsInEverySpaceInput,
+): ListToolCallsQuery {
+  return new ListToolCallsQuery({
+    repoId: input.repoId,
+    name: input.name,
+    level: input.level,
+    limit: input.limit,
+    space: { kind: "every" },
+  });
+}
+
+export function toListLastToolCallsInEverySpaceQuery(): ListLastToolCallsQuery {
+  return new ListLastToolCallsQuery({ space: { kind: "every" } });
+}
+
+export function toGetToolCallSpaceQuery(
+  input: ToolCallInput,
+): GetToolCallSpaceQuery {
+  return new GetToolCallSpaceQuery({ callId: input.callId });
+}
+
+export function toToolCallsInEverySpace(
+  list: ListToolCallsInSpacesResponseDto,
+): ToolCallsInEverySpace {
+  return {
+    calls: list.calls.map((call) => ({
+      ...toToolCall(call),
+      orgId: call.orgId,
+    })),
+  };
+}
+
+export function toLastToolCallsInEverySpace(
+  list: ListLastToolCallsResponseDto,
+): LastToolCallsInEverySpace {
+  return {
+    calls: list.calls.map(({ repoId, orgId, call }) => ({
+      repoId,
+      orgId,
+      call: toToolCall(call),
+    })),
+  };
+}
+
+export function toToolCallSpace(
+  space: GetToolCallSpaceResponseDto,
+): ToolCallSpace {
+  return { orgId: space.orgId };
 }

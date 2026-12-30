@@ -14,7 +14,10 @@ import { GetFlowAsksQuery } from "@repo/core/modules/automation/queries/get-flow
 import { GetOccurrenceQuery } from "@repo/core/modules/automation/queries/get-occurrence/get-occurrence.query";
 import type { OccurrenceDetailResponseDto } from "@repo/core/modules/automation/queries/get-occurrence/get-occurrence.response.dto";
 import { ListArchivedAutomationsQuery } from "@repo/core/modules/automation/queries/list-archived-automations/list-archived-automations.query";
-import type { ListArchivedAutomationsResponseDto } from "@repo/core/modules/automation/queries/list-archived-automations/list-archived-automations.response.dto";
+import type {
+  ArchivedAutomationResponseDto,
+  ListArchivedAutomationsResponseDto,
+} from "@repo/core/modules/automation/queries/list-archived-automations/list-archived-automations.response.dto";
 import { ListArchivedRunsQuery } from "@repo/core/modules/automation/queries/list-archived-runs/list-archived-runs.query";
 import type { ArchivedRunResponseDto } from "@repo/core/modules/automation/queries/list-archived-runs/list-archived-runs.response.dto";
 import { ListAutomationsQuery } from "@repo/core/modules/automation/queries/list-automations/list-automations.query";
@@ -34,7 +37,10 @@ import {
 } from "@repo/host/rpc/mappers/start-check.mapper";
 import type {
   ApproveOccurrenceInput,
+  ArchivedAutomation,
   ArchivedAutomations,
+  ArchivedAutomationsInEverySpace,
+  ArchivedAutomationsInEverySpaceInput,
   ArchivedAutomationsInput,
   ArchivedRunPage,
   ArchivedRunsInput,
@@ -174,7 +180,16 @@ export function toListArchivedAutomationsQuery(
 ): ListArchivedAutomationsQuery {
   return new ListArchivedAutomationsQuery({
     search: input.search,
-    orgId: input.orgId,
+    space: { kind: "one", orgId: input.orgId },
+  });
+}
+
+export function toListArchivedAutomationsInEverySpaceQuery(
+  input: ArchivedAutomationsInEverySpaceInput,
+): ListArchivedAutomationsQuery {
+  return new ListArchivedAutomationsQuery({
+    search: input.search,
+    space: { kind: "every" },
   });
 }
 
@@ -282,20 +297,38 @@ export function toOccurrencePage(
   };
 }
 
+function toArchivedAutomation(
+  automation: ArchivedAutomationResponseDto,
+): ArchivedAutomation {
+  return {
+    automationId: automation.automationId,
+    name: automation.name,
+    flowName: automation.flowName,
+    repoName: automation.repoName,
+    removed: automation.removed,
+    runs: automation.runs,
+    runsFound: automation.runsFound,
+    lastRunAt: automation.lastRunAt.toISOString(),
+  };
+}
+
 export function toArchivedAutomations(
   archived: ListArchivedAutomationsResponseDto,
 ): ArchivedAutomations {
   return {
     search: archived.search,
+    automations: archived.automations.map(toArchivedAutomation),
+  };
+}
+
+export function toArchivedAutomationsInEverySpace(
+  archived: ListArchivedAutomationsResponseDto,
+): ArchivedAutomationsInEverySpace {
+  return {
+    search: archived.search,
     automations: archived.automations.map((automation) => ({
-      automationId: automation.automationId,
-      name: automation.name,
-      flowName: automation.flowName,
-      repoName: automation.repoName,
-      removed: automation.removed,
-      runs: automation.runs,
-      runsFound: automation.runsFound,
-      lastRunAt: automation.lastRunAt.toISOString(),
+      ...toArchivedAutomation(automation),
+      orgId: automation.orgId,
     })),
   };
 }

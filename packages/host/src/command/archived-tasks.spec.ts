@@ -1,6 +1,6 @@
 import { everyArchived } from "@repo/host/command/archived-tasks";
 import type { ReadingHost } from "@repo/host/command/command-plan";
-import type { ArchivedList, ArchivedTask, Server } from "@repo/sdk";
+import type { ArchivedTask } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
 const NORTHWIND_ID = "0190a3c2-7b1e-7c00-8000-0000000000a1";
@@ -29,58 +29,30 @@ const NORTHWIND = archived({
   archivedAt: "2026-12-02T10:00:00.000Z",
 });
 
-const ARCHIVED_IN: ReadonlyMap<string | null, ArchivedList> = new Map([
-  [
-    null,
-    {
-      tasks: [MINE],
-      sessions: [],
-      flowConversations: [],
-      toolConversations: [],
-    },
-  ],
-  [
-    NORTHWIND_ID,
-    {
-      tasks: [NORTHWIND],
-      sessions: [],
-      flowConversations: [],
-      toolConversations: [],
-    },
-  ],
-]);
-
-const CONNECTED: Pick<Server, "connections"> = {
-  connections: [
-    {
-      orgId: NORTHWIND_ID,
-      organisation: { name: "Northwind" },
-      server: {
-        origin: "https://verdikt.northwind.dev",
-        host: "verdikt.northwind.dev",
-      },
-      account: { email: "ada@northwind.dev", role: "member", name: null },
-      link: "reachable",
-      incompatibility: null,
-      copiesConversations: true,
-      deletesConversations: true,
-      membersReadInsights: true,
-    },
-  ],
-};
+const reads: string[] = [];
 
 const HOST = {
   task: {
-    archived: ({ orgId }: { orgId: string | null }) =>
-      Promise.resolve(ARCHIVED_IN.get(orgId)),
+    archivedInEverySpace: () => {
+      reads.push("archivedInEverySpace");
+      return Promise.resolve({
+        tasks: [
+          { ...MINE, orgId: null },
+          { ...NORTHWIND, orgId: NORTHWIND_ID },
+        ],
+        sessions: [],
+        flowConversations: [],
+        toolConversations: [],
+      });
+    },
   },
-  server: { get: () => Promise.resolve({ ...CONNECTED, shown: null }) },
-} as unknown as Pick<ReadingHost, "task" | "server">;
+} as unknown as Pick<ReadingHost, "task">;
 
 describe("the archives the command line reads", () => {
-  it("are those of every space it is connected to, each marked with its own, the latest first", async () => {
+  it("are those of every space, read at once, each marked with its own, the latest first", async () => {
     const { tasks } = await everyArchived(HOST);
 
+    expect(reads).toEqual(["archivedInEverySpace"]);
     expect(tasks.map(({ title, orgId }) => [title, orgId])).toEqual([
       ["Ship the invoices", NORTHWIND_ID],
       ["Fix the login", null],

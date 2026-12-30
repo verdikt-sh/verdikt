@@ -38,6 +38,7 @@ export type { StepTestTarget };
 
 export interface StepTestInput extends StepTestTarget {
   inputs: Record<string, string> | null;
+  orgId: string | null;
 }
 
 export type StepTestStatus = "running" | "passed" | "failed";
@@ -155,9 +156,10 @@ export class StepTestService implements OnModuleDestroy {
 
   public async start({
     inputs,
+    orgId,
     ...target
   }: StepTestInput): Promise<StepTestView> {
-    const planned = await this.flows.stepTestOf(target);
+    const planned = await this.flows.stepTestOf({ ...target, orgId });
     if (planned === null) {
       throw new ArgumentInvalidException(
         "This step is not a script step of this flow.",

@@ -1,9 +1,15 @@
-import type { LastToolCalls, ToolGroups } from "@repo/sdk";
+import type {
+  LastToolCalls,
+  LastToolCallsInput,
+  Server,
+  ToolGroups,
+} from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { CONNECTED_TO_NORTHWIND, NORTHWIND_ID } from "~/__tests__/server-state";
 import {
   toolCall,
   toolGroups,
@@ -21,7 +27,8 @@ import { toolKeyOf } from "~/lib/tool-ref";
 const host = vi.hoisted(() => ({
   groups: vi.fn<() => Promise<ToolGroups>>(),
   watchCatalog: vi.fn<() => Promise<AsyncGenerator<Record<string, never>>>>(),
-  lastCalls: vi.fn<() => Promise<LastToolCalls>>(),
+  lastCalls: vi.fn<(input: LastToolCallsInput) => Promise<LastToolCalls>>(),
+  server: vi.fn<() => Promise<Server>>(),
   watchCalls: vi.fn<() => Promise<AsyncGenerator<Record<string, never>>>>(),
   remove: vi.fn<(input: unknown) => Promise<null>>(),
 }));
@@ -32,10 +39,11 @@ vi.mock("~/lib/host", async () => {
     tool: {
       groups: () => host.groups(),
       watchCatalog: () => host.watchCatalog() as never,
-      lastCalls: () => host.lastCalls(),
+      lastCalls: (input) => host.lastCalls(input),
       watchCalls: () => host.watchCalls() as never,
       remove: (input) => host.remove(input),
     },
+    server: { get: () => host.server() },
   });
 });
 
@@ -53,6 +61,7 @@ beforeEach(() => {
   for (const mock of Object.values(host)) mock.mockReset();
   host.watchCatalog.mockReturnValue(new Promise(() => undefined));
   host.watchCalls.mockReturnValue(new Promise(() => undefined));
+  host.server.mockReturnValue(new Promise(() => undefined));
 });
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -193,4 +202,31 @@ it("keeps a name two files share, since the other file is still a tool", async (
     expect(host.remove).toHaveBeenCalledWith(DELETION);
   });
   expect(namesOf(result.current.groups)).toEqual(["notes"]);
+});
+
+it("shows the last runs of the organisation shown, not those of another on the same repo", async () => {
+  const repoId = toolRepoId("platform");
+  const theirs = "2026-12-01T10:00:00.000Z";
+  const ours = "2026-11-30T10:00:00.000Z";
+  host.server.mockResolvedValue(CONNECTED_TO_NORTHWIND);
+  host.lastCalls.mockImplementation(({ orgId }) =>
+    Promise.resolve({
+      calls: [
+        {
+          repoId,
+          call: toolCall({
+            name: "notes",
+            startedAt: orgId === NORTHWIND_ID ? ours : theirs,
+          }),
+        },
+      ],
+    }),
+  );
+
+  const { result } = renderHook(() => useLastToolRuns(), { wrapper });
+
+  await waitFor(() => {
+    expect(result.current.get(toolKeyOf({ repoId, name: "notes" }))).toBe(ours);
+  });
+  expect(host.lastCalls).toHaveBeenCalledWith({ orgId: NORTHWIND_ID });
 });

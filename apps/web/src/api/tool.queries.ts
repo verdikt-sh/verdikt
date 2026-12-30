@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-query";
 import { useEffect } from "react";
 
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
@@ -116,21 +117,27 @@ export function useToolFiles(repoId: string): {
 }
 
 export function useToolCalls(listed: ListedTool): readonly ToolCall[] | null {
-  return useQuery(toolCallsQuery(listed)).data?.calls ?? null;
+  const { current } = useShownSpace();
+  return useQuery(toolCallsQuery(listed, current)).data?.calls ?? null;
 }
 
 export function useLastToolRuns(): ReadonlyMap<string, string> {
-  return useQuery({ ...lastToolCallsQuery(), select: lastRunsOf }).data ?? NONE;
+  const { current } = useShownSpace();
+  return (
+    useQuery({ ...lastToolCallsQuery(current), select: lastRunsOf }).data ??
+    NONE
+  );
 }
 
 export function useToolCall(callId: string | null): {
   followed: FollowedCall | null;
   failed: boolean;
 } {
+  const { current } = useShownSpace();
   const query = useQuery(
     callId === null
       ? { queryKey: orpc.tool.watchCall.key(), queryFn: skipToken }
-      : toolCallQuery(callId),
+      : toolCallQuery(callId, current),
   );
   return { followed: query.data ?? null, failed: query.isError };
 }

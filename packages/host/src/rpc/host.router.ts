@@ -94,6 +94,7 @@ import {
 } from "@repo/host/rpc/mappers/system.mapper";
 import {
   toArchived,
+  toArchivedInEverySpace,
   toArchiveOutcome,
   toArchiveTaskCommand,
   toAwaitArchiveQuery,
@@ -101,6 +102,7 @@ import {
   toFlowConversationTask,
   toNewFlowCommand,
   toCreateTaskCommand,
+  toListArchivedInEverySpaceQuery,
   toListArchivedQuery,
   toListTasksQuery,
   toListUncommittedQuery,
@@ -221,6 +223,12 @@ export const hostRouter = os.router({
     ),
     archived: os.task.archived.handler(async ({ context, input }) =>
       toArchived(await context.queryBus.execute(toListArchivedQuery(input))),
+    ),
+    archivedInEverySpace: os.task.archivedInEverySpace.handler(
+      async ({ context }) =>
+        toArchivedInEverySpace(
+          await context.queryBus.execute(toListArchivedInEverySpaceQuery()),
+        ),
     ),
     move: os.task.move.handler(async ({ context, input }) =>
       toTaskDone(await context.commandBus.execute(toMoveTaskCommand(input))),

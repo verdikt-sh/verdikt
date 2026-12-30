@@ -449,9 +449,12 @@ export function stepTestQuery(target: StepTestTarget) {
   });
 }
 
-export function stepTestPreparedQuery(target: StepTestTarget) {
+export function stepTestPreparedQuery(
+  target: StepTestTarget,
+  orgId: string | null,
+) {
   return orpc.flow.prepareStepTest.queryOptions({
-    input: { flowId: target.flowId, stepId: target.stepId },
+    input: { flowId: target.flowId, stepId: target.stepId, orgId },
   });
 }
 

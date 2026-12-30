@@ -1,3 +1,4 @@
+import type { SpaceRead } from "@repo/core/libs/space/space-read";
 import type { MemberTaskState } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
 import type {
   TaskAggregate,
@@ -33,7 +34,7 @@ export interface ArchivedRunSource {
 
 export interface TaskListPort {
   list(): Promise<ListTasksResponseDto>;
-  archived(orgId: string | null): Promise<ListArchivedResponseDto>;
+  archived(read: SpaceRead): Promise<ListArchivedResponseDto>;
   listRunsApartWith(source: ArchivedRunSource): void;
   move(move: TaskMove): Promise<void>;
   rename(rename: TaskRename): Promise<void>;

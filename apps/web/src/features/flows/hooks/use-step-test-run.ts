@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTrustStepTest } from "~/api/flow.mutations";
 import { useTestStep } from "~/api/step-test.mutations";
 import { useStepTest, useStepTestPrepared } from "~/api/step-test.queries";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { notifyFailure } from "~/lib/notify";
 import { startsWithQuestion } from "~/lib/start-check";
 
@@ -37,6 +38,7 @@ export function useStepTestRun(target: StepTestTarget): StepTestRun {
   const { test } = useStepTest(target);
   const read = useStepTestPrepared(target);
   const testStep = useTestStep();
+  const { current: orgId } = useShownSpace();
   const trustStep = useTrustStepTest();
   const [asked, setAsked] = useState<Asked | null>(null);
   const [working, setWorking] = useState(false);
@@ -55,7 +57,7 @@ export function useStepTestRun(target: StepTestTarget): StepTestRun {
   };
 
   const go = async (inputs: Record<string, string>): Promise<void> => {
-    await testStep.mutateAsync({ ...target, inputs });
+    await testStep.mutateAsync({ ...target, orgId, inputs });
   };
 
   return {

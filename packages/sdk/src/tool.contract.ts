@@ -12,6 +12,14 @@ import {
   scriptDiffSchema,
   scriptLogLineSchema,
 } from "./script.contract.js";
+import {
+  toolAskerSchema,
+  toolCallEndingSchema,
+  toolCallerSchema,
+  toolCallStatusSchema,
+  toolGivenSchema,
+  toolKeptGivenSchema,
+} from "./tool-call.js";
 
 export const toolLevelSchema = z.enum(["project", "personal"]);
 
@@ -179,58 +187,6 @@ export const toolUsesSchema = z.strictObject({
   uses: z.array(toolUseSchema),
 });
 
-export const toolCallStatusSchema = z.enum([
-  "waiting",
-  "running",
-  "passed",
-  "failed",
-  "refused",
-]);
-
-export const toolCallEndingSchema = z.enum([
-  "code",
-  "signal",
-  "timeout",
-  "stopped",
-  "interrupted",
-  "not-started",
-  "refused",
-]);
-
-export const toolAgentCallerSchema = z.strictObject({
-  kind: z.literal("agent"),
-  taskId: z.string(),
-  sessionId: z.string(),
-  agent: z.string(),
-});
-
-export const toolFlowCallerSchema = z.strictObject({
-  kind: z.literal("flow"),
-  taskId: z.string(),
-  runId: z.string(),
-  stepSeq: z.number().int().nonnegative(),
-  attempt: z.number().int().nonnegative(),
-  flow: z.string(),
-});
-
-export const toolCallerSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("person") }),
-  toolAgentCallerSchema,
-  toolFlowCallerSchema,
-]);
-
-export const toolGivenSchema = z.strictObject({
-  values: z.record(z.string(), z.array(z.string())),
-  arguments: z.array(z.string()),
-});
-
-export const toolKeptGivenSchema = toolGivenSchema.extend({
-  masked: z.strictObject({
-    values: z.array(z.string()),
-    arguments: z.boolean(),
-  }),
-});
-
 export const toolCallSchema = z.strictObject({
   id: z.uuid(),
   name: z.string(),
@@ -287,6 +243,7 @@ export const toolCallInputSchema = z.strictObject({ callId: z.uuid() });
 
 export const watchToolCallInputSchema = toolCallInputSchema.extend({
   after: z.number().int().min(0),
+  orgId: z.uuid().nullable(),
 });
 
 export const toolCallChangeSchema = z.strictObject({
@@ -299,6 +256,11 @@ export const toolCallChangeSchema = z.strictObject({
 export const toolCallsInputSchema = getToolInputSchema.extend({
   level: toolLevelSchema,
   limit: z.number().int().min(1).max(100),
+  orgId: z.uuid().nullable(),
+});
+
+export const lastToolCallsInputSchema = z.object({
+  orgId: z.uuid().nullable(),
 });
 
 export const toolCallsSchema = z.strictObject({
@@ -314,14 +276,33 @@ export const lastToolCallsSchema = z.strictObject({
   calls: z.array(lastToolCallSchema),
 });
 
+export const toolCallsInEverySpaceInputSchema = toolCallsInputSchema.omit({
+  orgId: true,
+});
+
+export const toolCallInSpaceSchema = toolCallSchema.extend({
+  orgId: z.uuid().nullable(),
+});
+
+export const toolCallsInEverySpaceSchema = z.strictObject({
+  calls: z.array(toolCallInSpaceSchema),
+});
+
+export const lastToolCallInSpaceSchema = lastToolCallSchema.extend({
+  orgId: z.uuid().nullable(),
+});
+
+export const lastToolCallsInEverySpaceSchema = z.strictObject({
+  calls: z.array(lastToolCallInSpaceSchema),
+});
+
+export const toolCallSpaceSchema = z.strictObject({
+  orgId: z.uuid().nullable(),
+});
+
 export const toolCallsChangeSchema = z.strictObject({});
 
 export const taskToolCallsInputSchema = z.strictObject({ taskId: z.uuid() });
-
-export const toolAskerSchema = z.discriminatedUnion("kind", [
-  toolAgentCallerSchema,
-  toolFlowCallerSchema,
-]);
 
 export const toolTrustAskSchema = z.strictObject({
   kind: z.literal("trust"),
@@ -420,7 +401,12 @@ export const toolContract = {
     .output(eventIterator(toolCallChangeSchema)),
   stop: oc.input(toolCallInputSchema).output(toolDoneSchema),
   calls: oc.input(toolCallsInputSchema).output(toolCallsSchema),
-  lastCalls: oc.output(lastToolCallsSchema),
+  lastCalls: oc.input(lastToolCallsInputSchema).output(lastToolCallsSchema),
+  callsInEverySpace: oc
+    .input(toolCallsInEverySpaceInputSchema)
+    .output(toolCallsInEverySpaceSchema),
+  lastCallsInEverySpace: oc.output(lastToolCallsInEverySpaceSchema),
+  spaceOfCall: oc.input(toolCallInputSchema).output(toolCallSpaceSchema),
   watchCalls: oc.output(eventIterator(toolCallsChangeSchema)),
   taskCalls: oc.input(taskToolCallsInputSchema).output(toolCallsSchema),
   watchTaskCalls: oc
@@ -456,11 +442,6 @@ export type ToolUses = z.infer<typeof toolUsesSchema>;
 export type CreateToolFileInput = z.infer<typeof createToolFileInputSchema>;
 export type ToolGuide = z.infer<typeof toolGuideSchema>;
 export type ToolDone = z.infer<typeof toolDoneSchema>;
-export type ToolCallStatus = z.infer<typeof toolCallStatusSchema>;
-export type ToolCallEnding = z.infer<typeof toolCallEndingSchema>;
-export type ToolCaller = z.infer<typeof toolCallerSchema>;
-export type ToolGiven = z.infer<typeof toolGivenSchema>;
-export type ToolKeptGiven = z.infer<typeof toolKeptGivenSchema>;
 export type ToolCall = z.infer<typeof toolCallSchema>;
 export type ToolCallOutput = z.infer<typeof toolCallOutputSchema>;
 export type ToolCallDetail = z.infer<typeof toolCallDetailSchema>;
@@ -474,14 +455,24 @@ export type ToolCallInput = z.infer<typeof toolCallInputSchema>;
 export type WatchToolCallInput = z.infer<typeof watchToolCallInputSchema>;
 export type ToolCallChange = z.infer<typeof toolCallChangeSchema>;
 export type ToolCallsInput = z.infer<typeof toolCallsInputSchema>;
+export type LastToolCallsInput = z.infer<typeof lastToolCallsInputSchema>;
 export type ToolCalls = z.infer<typeof toolCallsSchema>;
 export type LastToolCall = z.infer<typeof lastToolCallSchema>;
 export type LastToolCalls = z.infer<typeof lastToolCallsSchema>;
+export type ToolCallsInEverySpaceInput = z.infer<
+  typeof toolCallsInEverySpaceInputSchema
+>;
+export type ToolCallInSpace = z.infer<typeof toolCallInSpaceSchema>;
+export type ToolCallsInEverySpace = z.infer<typeof toolCallsInEverySpaceSchema>;
+export type LastToolCallInSpace = z.infer<typeof lastToolCallInSpaceSchema>;
+export type LastToolCallsInEverySpace = z.infer<
+  typeof lastToolCallsInEverySpaceSchema
+>;
+export type ToolCallSpace = z.infer<typeof toolCallSpaceSchema>;
 export type ToolCallsChange = z.infer<typeof toolCallsChangeSchema>;
 export type StartTool = z.infer<typeof startToolSchema>;
 export type StartTools = z.infer<typeof startToolsSchema>;
 export type TaskToolCallsInput = z.infer<typeof taskToolCallsInputSchema>;
-export type ToolAsker = z.infer<typeof toolAskerSchema>;
 export type ToolTrustAsk = z.infer<typeof toolTrustAskSchema>;
 export type ToolConfirmAsk = z.infer<typeof toolConfirmAskSchema>;
 export type ToolSecretAsk = z.infer<typeof toolSecretAskSchema>;

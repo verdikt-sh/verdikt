@@ -88,6 +88,7 @@ import {
   flowSuggestedSchema,
   stepTestFromSchema,
   stepTestInputValueSchema,
+  stepTestPlaceSchema,
   stepTestTargetSchema,
   suggestInputSchema,
   taskOutputSchema,
@@ -390,7 +391,7 @@ export const flowContract = {
   prepareStep: oc.input(flowRunInputSchema).output(startCheckSchema),
   trustStep: oc.input(trustStepInputSchema).output(flowTrustedSchema),
   prepareStepTest: oc
-    .input(stepTestTargetSchema)
+    .input(stepTestPlaceSchema)
     .output(stepTestPreparedReadSchema),
   trustStepTest: oc.input(trustStepTestInputSchema).output(flowTrustedSchema),
   stopRun: oc.input(runInputSchema).output(stepHandledSchema),

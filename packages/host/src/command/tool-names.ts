@@ -8,7 +8,14 @@ import {
   objectNamedOrNull,
 } from "@repo/host/command/object-names";
 import { RepoHere } from "@repo/host/command/repo-here";
-import type { ToolCall, ToolDetail, ToolSummary } from "@repo/sdk";
+import type {
+  LastToolCallInSpace,
+  ToolCall,
+  ToolCallInSpace,
+  ToolCallsInEverySpaceInput,
+  ToolDetail,
+  ToolSummary,
+} from "@repo/sdk";
 
 export interface ToolPlaceOptions {
   readonly repo: string | null;
@@ -27,6 +34,23 @@ export interface NamedCall extends NamedObject {
 const LIST = "verdikt tool list";
 const UUID = /^[0-9a-f-]{36}$/u;
 const CALLS_AT_MOST = 100;
+
+export async function lastCallsOfEverySpace(
+  at: Pick<RunnerPlace, "host">,
+): Promise<LastToolCallInSpace[]> {
+  const { calls } = await at.host.tool.lastCallsInEverySpace();
+  return calls.toSorted((one, other) =>
+    other.call.createdAt.localeCompare(one.call.createdAt),
+  );
+}
+
+export async function callsOfEverySpace(
+  at: Pick<RunnerPlace, "host">,
+  input: ToolCallsInEverySpaceInput,
+): Promise<ToolCallInSpace[]> {
+  const { calls } = await at.host.tool.callsInEverySpace(input);
+  return calls;
+}
 
 function named(
   tools: readonly ToolSummary[],
@@ -139,8 +163,8 @@ export class ToolNames {
       return { id: word, title: word };
     }
     const { host, own } = this.at;
-    const [{ calls: last }, ofTask] = await Promise.all([
-      host.tool.lastCalls(),
+    const [last, ofTask] = await Promise.all([
+      lastCallsOfEverySpace(this.at),
       own.taskId === null
         ? { calls: [] }
         : host.tool.taskCalls({ taskId: own.taskId }),
@@ -152,13 +176,15 @@ export class ToolNames {
     }
     const older = await Promise.all(
       last.map(({ repoId, call: { name, level } }) =>
-        host.tool.calls({ repoId, name, level, limit: CALLS_AT_MOST }),
+        callsOfEverySpace(this.at, {
+          repoId,
+          name,
+          level,
+          limit: CALLS_AT_MOST,
+        }),
       ),
     );
-    return objectNamed(
-      word,
-      among([...known, ...older.flatMap(({ calls }) => calls)]),
-    );
+    return objectNamed(word, among([...known, ...older.flat()]));
   }
 }
 
