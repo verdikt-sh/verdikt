@@ -246,6 +246,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "ripgrep listed the files with errors",
   "ripgrep stopped before listing the files",
   "rpc call failed",
+  "serving a terminal failed",
   "session events arrived after the log closed and were lost",
   "session events were dropped while the log was busy",
   "shell environment read",

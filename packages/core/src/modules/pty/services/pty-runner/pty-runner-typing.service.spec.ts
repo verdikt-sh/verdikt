@@ -65,6 +65,39 @@ describe("PtyRunnerService typing into a pty", () => {
     expect(ptys.spawned[0]?.written).toEqual([]);
   });
 
+  it("types nothing between two frames of a paste of the page, and types once it ended", async () => {
+    const ptys = new FakePtyAdapter();
+    const spawned = running(ptys);
+    const [pty] = ptys.spawned;
+    const [page] = ports;
+    if (pty === undefined || page === undefined) {
+      throw new Error("no pty was spawned with a page");
+    }
+    pty.emit(ON);
+    const frames = ["\u001B[200~first half\n", "second half\n\u001B[201~"];
+    const [opening = "", closing = ""] = frames;
+
+    postMessagePortMessage(page, opening);
+    await vi.waitFor(() => {
+      expect(pty.written).toEqual([opening]);
+    });
+    await expect(
+      spawned.type({ kind: "message", text: "hello" }),
+    ).resolves.toBe("not-ready");
+    await expect(spawned.type({ kind: "keys", keys: ["Enter"] })).resolves.toBe(
+      "not-ready",
+    );
+    postMessagePortMessage(page, closing);
+    await vi.waitFor(() => {
+      expect(pty.written).toEqual(frames);
+    });
+
+    await expect(
+      spawned.type({ kind: "message", text: "hello\nworld" }),
+    ).resolves.toBe("typed");
+    expect(pty.written).toEqual([...frames, FRAME, "\r"]);
+  });
+
   it("answers gone once the program exited", async () => {
     const ptys = new FakePtyAdapter();
     const spawned = running(ptys);

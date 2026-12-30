@@ -18,6 +18,7 @@ import {
   isResumeHint,
   isToPage,
   attachTerminal,
+  MAX_INPUT_CHARS,
   openTerminal,
   TERMINAL_PORT_FRAME,
 } from "./terminal-channel.js";
@@ -296,6 +297,64 @@ describe("openTerminal", () => {
       expect(output).toEqual(["hello\r"]);
     });
     expect(host.events).toEqual(["frame", "open"]);
+  });
+
+  it("sends an input over the limit in several frames, in order and before what is typed next", async () => {
+    const host = newHost();
+    const terminal = await open(host);
+    const frames: string[] = [];
+    terminal.onOutput((text) => {
+      frames.push(text);
+    });
+    const pasted = `${"a".repeat(MAX_INPUT_CHARS)}${"b".repeat(MAX_INPUT_CHARS)}c`;
+
+    terminal.input(pasted);
+    terminal.input("\r");
+
+    await vi.waitFor(() => {
+      expect(frames.at(-1)).toBe("\r");
+    });
+    expect(frames.slice(0, -1).join("") === pasted).toBe(true);
+    expect(frames.map((frame) => frame.length)).toEqual([
+      MAX_INPUT_CHARS,
+      MAX_INPUT_CHARS,
+      1,
+      1,
+    ]);
+  });
+
+  it("sends an input of exactly the limit in one frame", async () => {
+    const host = newHost();
+    const terminal = await open(host);
+    const frames: string[] = [];
+    terminal.onOutput((text) => {
+      frames.push(text);
+    });
+
+    terminal.input("a".repeat(MAX_INPUT_CHARS));
+    terminal.input("\r");
+
+    await vi.waitFor(() => {
+      expect(frames.map((frame) => frame.length)).toEqual([MAX_INPUT_CHARS, 1]);
+    });
+  });
+
+  it("never cuts an input between the two halves of a character", async () => {
+    const host = newHost();
+    const terminal = await open(host);
+    const frames: string[] = [];
+    terminal.onOutput((text) => {
+      frames.push(text);
+    });
+    const pasted = `a${"😀".repeat(MAX_INPUT_CHARS)}`;
+
+    terminal.input(pasted);
+
+    await vi.waitFor(() => {
+      expect(frames.join("") === pasted).toBe(true);
+    });
+    expect(frames.every((frame) => frame.isWellFormed())).toBe(true);
+    expect(frames.every((frame) => frame.length <= MAX_INPUT_CHARS)).toBe(true);
   });
 
   it("keeps output that arrives before anyone listens", async () => {

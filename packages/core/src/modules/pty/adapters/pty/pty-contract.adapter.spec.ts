@@ -167,6 +167,18 @@ describe.each([
     expect(() => failing().spawn(input("/bin/cat"))).toThrow(SPAWN_FAILURE);
   });
 
+  it("ignores what is asked of it once its program ended", async () => {
+    const pty = spawn(input("/bin/sh", ["-c", "exit 0"]));
+    await pty.exited;
+
+    expect(() => {
+      pty.resize({ cols: 80, rows: 30 });
+      pty.write("after\r");
+      pty.pause();
+      pty.resume();
+    }).not.toThrow();
+  });
+
   it("sends no signal and reports nothing more once disposed", async () => {
     const pty = spawn(input("/bin/cat"));
     const output = collect(pty);

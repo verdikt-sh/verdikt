@@ -15,6 +15,7 @@ import type { Pty } from "@repo/core/modules/pty/adapters/pty/pty.port";
 
 export const PASTE_UNFINISHED_MAX_CHARS = 256;
 export const BETWEEN_KEYS_MS = 60;
+export const PAGE_PASTE_MAX_MS = 2000;
 
 const BRACKETED_PASTE_MODE = 2004;
 const ESCAPE = "\u001B";
@@ -166,8 +167,20 @@ function introducerFrom(text: string, from: number): number {
 export class PtyTypist {
   private bracketed = false;
   private unfinished = "";
+  private pageTail = "";
+  private pagePastesSince: number | null = null;
 
   public constructor(private readonly pty: Pick<Pty, "write">) {}
+
+  public followPage(frame: string): void {
+    const text = `${this.pageTail}${frame}`;
+    const opened = text.lastIndexOf(FRAME_OPEN);
+    const closed = text.lastIndexOf(FRAME_CLOSE);
+    if (opened !== closed) {
+      this.pagePastesSince = opened > closed ? performance.now() : null;
+    }
+    this.pageTail = text.slice(1 - FRAME_CLOSE.length);
+  }
 
   public follow(chunk: string): void {
     const text = `${this.unfinished}${chunk}`;
@@ -190,9 +203,19 @@ export class PtyTypist {
     typing: PtyTyping,
     isRunning: () => boolean,
   ): Promise<PtyTypingOutcome> {
+    if (this.isPagePasting()) {
+      return "not-ready";
+    }
     return typing.kind === "message"
       ? this.send(typing.text)
       : this.press(typing.keys, isRunning);
+  }
+
+  private isPagePasting(): boolean {
+    return (
+      this.pagePastesSince !== null &&
+      performance.now() - this.pagePastesSince < PAGE_PASTE_MAX_MS
+    );
   }
 
   private send(text: string): PtyTypingOutcome {

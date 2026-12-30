@@ -14,6 +14,7 @@ import {
 } from "@repo/core/libs/process/message-port";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import {
+  type HostToPtyProcess,
   hostToPtyProcessSchema,
   PTY_PROCESS_BEAT_MS,
   type PtyProcessToHost,
@@ -34,6 +35,10 @@ import {
   isAcknowledgement,
   isVisibility,
 } from "@repo/core/modules/pty/pty.config";
+import {
+  describeError,
+  GuardedPty,
+} from "@repo/core/modules/pty/services/pty-runner/pty-guarded.service";
 import { PtyLastScreen } from "@repo/core/modules/pty/services/pty-runner/pty-last-screen.service";
 import type {
   PageOutput,
@@ -50,10 +55,6 @@ import {
   typingAnswered,
 } from "@repo/core/modules/pty/services/pty-runner/pty-typing.service";
 
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function post({ port }: PageOutput, frame: unknown): void {
   if (port !== null) {
     postMessagePortMessage(port, frame);
@@ -62,16 +63,13 @@ function post({ port }: PageOutput, frame: unknown): void {
 
 export class PtyRunnerService {
   private readonly flows = new FlowControl<PageOutput>();
-  private readonly beatMs: number;
 
   public constructor(
     private readonly ptys: PtyPort,
     private readonly screens: PtyScreenPort,
     private readonly logger: Pick<LoggerPort, "warn">,
-    { beatMs = PTY_PROCESS_BEAT_MS }: { beatMs?: number } = {},
-  ) {
-    this.beatMs = beatMs;
-  }
+    private readonly options: { beatMs?: number } = {},
+  ) {}
 
   public run(input: PtyRuntimeSpawnInput): SpawnedPty {
     return this.start(input, () => {});
@@ -94,7 +92,6 @@ export class PtyRunnerService {
       onStatusReport === undefined
         ? null
         : new PtyStatusFollower(pty, onStatusReport);
-    const typist = new PtyTypist(pty);
     const screen = this.screens.open(spawn.size);
     const output: PageOutput = {
       terminalId,
@@ -103,6 +100,8 @@ export class PtyRunnerService {
       refused: 0,
       port: terminalPort,
       pty,
+      guarded: new GuardedPty(pty, { terminalId, logger: this.logger }),
+      typist: new PtyTypist(pty),
       screen,
       exit: null,
       portOpen: terminalPort !== null,
@@ -123,7 +122,7 @@ export class PtyRunnerService {
     const takesInput = (): boolean =>
       output.exit === null && !output.disposed && !output.frozen;
     pty.onData((text) => {
-      typist.follow(text);
+      output.typist.follow(text);
       followStatus?.follow(text);
       this.receive(output, text);
     });
@@ -155,7 +154,7 @@ export class PtyRunnerService {
         this.settle(output);
       },
       type: async (typing) =>
-        takesInput() ? typist.type(typing, takesInput) : "gone",
+        takesInput() ? output.typist.type(typing, takesInput) : "gone",
     };
   }
 
@@ -166,43 +165,16 @@ export class PtyRunnerService {
     };
     const closed = Promise.withResolvers<void>();
     onPortMessage(channel, (data, ports) => {
-      const parsed = hostToPtyProcessSchema.safeParse(data);
-      if (!parsed.success) {
+      const { success, data: request } = hostToPtyProcessSchema.safeParse(data);
+      if (!success) {
         this.logger.warn("pty process message refused", { kind: typeof data });
         return;
       }
-      const request = parsed.data;
-      if (request.type === "spawn") {
-        this.spawnFor({ running, reply }, { request, ports });
-        return;
-      }
-      if (request.type === "attach") {
-        this.attachFor(running.get(request.terminalId) ?? null, {
-          attachId: request.attachId,
-          ports,
-        });
-        return;
-      }
-      const spawned = running.get(request.terminalId)?.spawned ?? null;
-      if (request.type === "type") {
-        void typingAnswered(request, { spawned, logger: this.logger }).then(
-          reply,
-        );
-        return;
-      }
-      if (request.type === "resize") {
-        spawned?.resize(request.size);
-      } else if (request.type === "freeze") {
-        void spawned?.beforeStop().then(() => {
-          reply({ type: "frozen", terminalId: request.terminalId });
-        });
-      } else {
-        spawned?.dispose();
-      }
+      this.answer({ running, reply }, { request, ports });
     });
     const beat = setInterval(() => {
       reply({ type: "beat" });
-    }, this.beatMs);
+    }, this.options.beatMs ?? PTY_PROCESS_BEAT_MS);
     beat.unref();
     onMessagePortClose(channel, () => {
       clearInterval(beat);
@@ -210,6 +182,31 @@ export class PtyRunnerService {
     });
     channel.start();
     return closed.promise;
+  }
+
+  private answer(
+    { running, reply }: ServedChannel,
+    { request, ports }: { request: HostToPtyProcess; ports: unknown[] },
+  ): void {
+    const served = running.get(request.terminalId) ?? null;
+    const spawned = served?.spawned ?? null;
+    if (request.type === "spawn") {
+      this.spawnFor({ running, reply }, { request, ports });
+    } else if (request.type === "attach") {
+      this.attachFor(served, { attachId: request.attachId, ports });
+    } else if (request.type === "type") {
+      void typingAnswered(request, { spawned, logger: this.logger }).then(
+        reply,
+      );
+    } else if (request.type === "resize") {
+      spawned?.resize(request.size);
+    } else if (request.type === "dispose") {
+      spawned?.dispose();
+    } else if (spawned !== null) {
+      void spawned.beforeStop().then(() => {
+        reply({ type: "frozen", terminalId: request.terminalId });
+      });
+    }
   }
 
   private connect(output: PageOutput, port: TerminalPort): void {
@@ -231,7 +228,8 @@ export class PtyRunnerService {
   private receiveFrame(output: PageOutput, frame: unknown): void {
     if (isAcceptedInput(frame)) {
       if (!output.frozen) {
-        output.pty.write(frame);
+        output.typist.followPage(frame);
+        output.guarded.write(frame);
       }
       return;
     }
@@ -366,7 +364,9 @@ export class PtyRunnerService {
   }
 
   private resize(output: PageOutput, size: PtySize): void {
-    output.pty.resize(size);
+    if (!output.guarded.resize(size)) {
+      return;
+    }
     const held = output.snapshot.drop();
     this.resend(output, held);
     output.screen.write("", () => {
@@ -493,8 +493,8 @@ export class PtyRunnerService {
     }
     if (served === null) {
       terminalPort.close();
-      return;
+    } else {
+      served.attach(terminalPort, attachId);
     }
-    served.attach(terminalPort, attachId);
   }
 }

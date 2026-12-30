@@ -129,6 +129,23 @@ class Listeners<T> {
 
 type HeldFrame = { output: string } | { snapshot: string };
 
+const HIGH_SURROGATE_AT_THE_END = /[\uD800-\uDBFF]$/;
+
+function inputFrames(text: string): string[] {
+  const frames: string[] = [];
+  let rest = text;
+  while (rest.length > MAX_INPUT_CHARS) {
+    const full = rest.slice(0, MAX_INPUT_CHARS);
+    const frame = HIGH_SURROGATE_AT_THE_END.test(full)
+      ? full.slice(0, -1)
+      : full;
+    frames.push(frame);
+    rest = rest.slice(frame.length);
+  }
+  frames.push(rest);
+  return frames;
+}
+
 class TerminalChannel implements TerminalHandle {
   private readonly output = new Listeners<string>();
   private readonly snapshots = new Listeners<string>();
@@ -163,7 +180,9 @@ class TerminalChannel implements TerminalHandle {
   }
 
   public input(text: string): void {
-    postMessagePortMessage(this.port, text);
+    for (const frame of inputFrames(text)) {
+      postMessagePortMessage(this.port, frame);
+    }
   }
 
   public acknowledge(readChars: number): void {
