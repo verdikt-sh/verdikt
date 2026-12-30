@@ -9,4 +9,5 @@ export default defineConfig({
   dts: false,
   sourcemap: true,
   clean: true,
+  deps: { alwaysBundle: ["@repo/sdk/exception-code-list"] },
 });

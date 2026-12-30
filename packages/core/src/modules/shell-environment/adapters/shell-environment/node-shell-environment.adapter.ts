@@ -1,11 +1,11 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { accessSync, constants, statSync } from "node:fs";
-import { access, stat } from "node:fs/promises";
 import { homedir, userInfo } from "node:os";
 import { basename } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { isRunnableFile } from "@repo/core/libs/fs/is-runnable-file";
 import { sendSignal } from "@repo/core/libs/process/process-signal";
 import {
   cleanLaunchEnvironment,
@@ -59,16 +59,8 @@ export class NodeShellEnvironmentAdapter implements ShellEnvironmentPort {
     };
   }
 
-  public async runnable(path: string): Promise<boolean> {
-    try {
-      const [found] = await Promise.all([
-        stat(path),
-        access(path, constants.X_OK),
-      ]);
-      return found.isFile();
-    } catch {
-      return false;
-    }
+  public runnable(path: string): Promise<boolean> {
+    return isRunnableFile(path);
   }
 
   public read(input: ShellReadInput): Promise<ShellReadResult> {

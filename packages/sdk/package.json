@@ -24,6 +24,7 @@
     "./doc-url": "./src/doc-url.ts",
     "./electron-bridge": "./src/electron-bridge.ts",
     "./electron-client": "./src/electron-client.ts",
+    "./exception-code-list": "./src/exception-code-list.ts",
     "./exception-codes": "./src/exception-codes.ts",
     "./label": "./src/label.ts",
     "./notification": "./src/notification.contract.ts",

@@ -140,7 +140,7 @@ export class UpdateBroker {
     });
     ipcMain.on(APP_MOVE_REQUEST, (event) => {
       if (
-        this.trusted(event, "app move request") &&
+        isTrustedSender({ event, request: "app move request" }, this.options) &&
         this.blocked === "outside-applications"
       ) {
         this.options.moveToApplications();
@@ -199,16 +199,11 @@ export class UpdateBroker {
     this.options.downloader.install();
   }
 
-  private trusted(event: IpcMainEvent, request: string): boolean {
-    return isTrustedSender(event, {
-      request,
-      logger: this.options.logger,
-      isTrustedOrigin: (origin) => this.options.isTrustedOrigin(origin),
-    });
-  }
-
   private onRequest(event: IpcMainEvent, version: unknown): void {
-    if (!this.trusted(event, "update request") || !isReleaseVersion(version)) {
+    if (
+      !isTrustedSender({ event, request: "update request" }, this.options) ||
+      !isReleaseVersion(version)
+    ) {
       return;
     }
     if (this.blocked !== null) {
@@ -234,7 +229,12 @@ export class UpdateBroker {
   }
 
   private onInstallRequest(event: IpcMainEvent): void {
-    if (!this.trusted(event, "update install request")) {
+    if (
+      !isTrustedSender(
+        { event, request: "update install request" },
+        this.options,
+      )
+    ) {
       return;
     }
     if (this.downloaded === null || this.downloading !== null) {

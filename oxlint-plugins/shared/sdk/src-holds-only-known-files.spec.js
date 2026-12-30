@@ -14,6 +14,7 @@ suite(rule, {
       "index.ts",
       "electron-bridge.ts",
       "electron-client.ts",
+      "exception-code-list.ts",
       "exception-codes.ts",
       "terminal-channel.ts",
       "terminal-channel.spec.ts",

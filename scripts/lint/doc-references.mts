@@ -9,6 +9,7 @@ import {
   parseJsonObject,
   stringField,
 } from "../lib/json.mts";
+import { checkMembers } from "./doc-members.mts";
 
 const NAME = "doc-references";
 export const DOCS = [
@@ -237,6 +238,33 @@ async function loadWorld(): Promise<{ world: World; pluginFolders: string[] }> {
   };
 }
 
+function filesOf(
+  patterns: readonly string[],
+): { file: string; text: string }[] {
+  return git([
+    "ls-files",
+    "-z",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+    "--",
+    ...patterns,
+  ])
+    .split("\0")
+    .filter((path) => path !== "" && existsSync(path))
+    .map((file) => ({ file, text: readFileSync(file, "utf8") }));
+}
+
+function membersNamedInGlossaries(): ReturnType<typeof checkMembers> {
+  const code = filesOf(["apps/**/*.ts", "apps/**/*.tsx", "packages/**/*.ts"]);
+  return checkMembers(
+    filesOf(["GLOSSARY-MAP.md", "*GLOSSARY.md"]),
+    code
+      .filter(({ file }) => !/\.(?:spec|gen)\.tsx?$/.test(file))
+      .map(({ text }) => text),
+  );
+}
+
 async function main(): Promise<void> {
   const files = DOCS.flatMap((pattern) => globSync(pattern)).toSorted();
   const docs = files.map((file) => ({
@@ -244,13 +272,19 @@ async function main(): Promise<void> {
     text: readFileSync(file, "utf8"),
   }));
   const { world, pluginFolders } = await loadWorld();
-  const problems = referenceProblems(docs, world, pluginFolders);
-  console.log(`${NAME}: ${files.length} doc(s) checked`);
+  const members = membersNamedInGlossaries();
+  const problems = [
+    ...referenceProblems(docs, world, pluginFolders),
+    ...members.problems,
+  ];
+  console.log(
+    `${NAME}: ${files.length} doc(s) and ${members.checked} \`Class.member\` name(s) of the glossaries checked`,
+  );
   for (const { file, line, reason } of problems)
     console.error(`${file}:${line}: ${reason}`);
   if (problems.length > 0) {
     console.error(
-      `\n${NAME}: ${problems.length} problem(s). These docs name scripts, files, agents and lint rules that must exist, and no skill: update the doc to say what the code does now, or drop the mention. To add a rule, follow "Adding a rule" in ${LINT_DOC}.`,
+      `\n${NAME}: ${problems.length} problem(s). These docs name scripts, files, agents, lint rules and members of classes that must exist, and no skill: update the doc to say what the code does now, or drop the mention. To add a rule, follow "Adding a rule" in ${LINT_DOC}.`,
     );
     process.exitCode = 1;
   }

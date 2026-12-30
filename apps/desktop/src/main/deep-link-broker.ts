@@ -53,11 +53,10 @@ export class DeepLinkBroker {
   }
 
   private onRequest(event: IpcMainEvent): void {
-    const trusted = isTrustedSender(event, {
-      request: "app link request",
-      logger: this.options.logger,
-      isTrustedOrigin: (origin) => this.options.isTrustedOrigin(origin),
-    });
+    const trusted = isTrustedSender(
+      { event, request: "app link request" },
+      this.options,
+    );
     if (!trusted) {
       return;
     }

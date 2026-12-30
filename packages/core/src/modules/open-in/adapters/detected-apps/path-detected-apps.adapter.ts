@@ -1,7 +1,6 @@
-import { constants } from "node:fs";
-import { access, stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 
+import { isRunnableFile } from "@repo/core/libs/fs/is-runnable-file";
 import type { DetectedAppsPort } from "@repo/core/modules/open-in/adapters/detected-apps/detected-apps.port";
 import type { OpenInApp } from "@repo/core/modules/open-in/domain/open-in/open-in.types";
 import type { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
@@ -39,17 +38,5 @@ export class PathDetectedAppsAdapter implements DetectedAppsPort {
       folders.map((folder) => isRunnableFile(join(folder, program))),
     );
     return found.includes(true);
-  }
-}
-
-async function isRunnableFile(path: string): Promise<boolean> {
-  try {
-    const [found] = await Promise.all([
-      stat(path),
-      access(path, constants.X_OK),
-    ]);
-    return found.isFile();
-  } catch {
-    return false;
   }
 }

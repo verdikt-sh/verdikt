@@ -81,16 +81,10 @@ export class HostPortBroker {
     }
   }
 
-  private trusted(event: IpcMainEvent, request: string): boolean {
-    return isTrustedSender(event, {
-      request,
-      logger: this.options.logger,
-      isTrustedOrigin: (origin) => this.options.isTrustedOrigin(origin),
-    });
-  }
-
   private onRestart(event: IpcMainEvent): void {
-    if (this.trusted(event, "host restart request")) {
+    if (
+      isTrustedSender({ event, request: "host restart request" }, this.options)
+    ) {
       if (!this.options.supervisor.isLost()) {
         this.connect(event.sender, "own");
         return;
@@ -101,7 +95,9 @@ export class HostPortBroker {
   }
 
   private onRequest(event: IpcMainEvent, kind: PortKind): void {
-    if (!this.trusted(event, CHANNELS[kind].request)) {
+    if (
+      !isTrustedSender({ event, request: CHANNELS[kind].request }, this.options)
+    ) {
       return;
     }
     this.hold(event.sender, kind);

@@ -53,11 +53,10 @@ export class ProblemReportBroker {
   }
 
   private onRequest(event: IpcMainEvent): void {
-    const trusted = isTrustedSender(event, {
-      request: "problem report request",
-      logger: this.options.logger,
-      isTrustedOrigin: (origin) => this.options.isTrustedOrigin(origin),
-    });
+    const trusted = isTrustedSender(
+      { event, request: "problem report request" },
+      this.options,
+    );
     if (!trusted) {
       return;
     }

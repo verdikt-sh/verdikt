@@ -12,6 +12,7 @@ const sdkHelpers = new Set([
   "@repo/sdk/automation-title",
   "@repo/sdk/electron-bridge",
   "@repo/sdk/electron-client",
+  "@repo/sdk/exception-code-list",
   "@repo/sdk/exception-codes",
   "@repo/sdk/start-choice",
   "@repo/sdk/task-title",
