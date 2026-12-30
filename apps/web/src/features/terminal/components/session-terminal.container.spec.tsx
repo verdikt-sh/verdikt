@@ -998,7 +998,7 @@ it("tries again a session refused as still running once its status changes, and 
   expect(host.open).toHaveBeenCalledTimes(3);
 });
 
-it("shows the last screen the host kept of a Codex step that already ran, says it runs once, and offers nothing that would start it again", async () => {
+it("shows the last screen the host kept of an agent that cannot go on with its conversation, says so, and offers nothing that would start it again", async () => {
   host.open.mockRejectedValueOnce(
     new ORPCError("SESSION.RUNS_ONCE", { message: "SESSION.RUNS_ONCE" }),
   );
@@ -1007,7 +1007,7 @@ it("shows the last screen the host kept of a Codex step that already ran, says i
 
   expect(
     await screen.findByText(
-      "This step runs once. Retry the step to run it again.",
+      "This agent cannot go on with a conversation it started. Start a new session, or retry the step.",
     ),
   ).toBeInTheDocument();
   await vi.waitFor(() => {

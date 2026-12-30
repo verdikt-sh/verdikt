@@ -56,7 +56,7 @@ export class CodexSandboxDomainService {
     }
     return permissionMode === "ask"
       ? [...ASKS, ...this.writingIn(READ_ONLY_PROFILE, requestsFolder)]
-      : [...flags, "--add-dir", requestsFolder];
+      : [...flags, ...this.alsoWriting(own, requestsFolder)];
   }
 
   private lockedArgumentsOf({
@@ -92,10 +92,18 @@ export class CodexSandboxDomainService {
     }
     return sandboxMode === READ_ONLY
       ? this.writingIn(READ_ONLY_PROFILE, folder)
-      : [
-          "-c",
-          `sandbox_workspace_write.writable_roots=${JSON.stringify([...writableRoots, folder])}`,
-        ];
+      : this.alsoWriting({ writableRoots }, folder);
+  }
+
+  private alsoWriting(
+    own: Pick<CodexOwnSandbox, "writableRoots"> | null,
+    folder: string,
+  ): string[] {
+    const roots = [...(own?.writableRoots ?? []), folder];
+    return [
+      "-c",
+      `sandbox_workspace_write.writable_roots=${JSON.stringify(roots)}`,
+    ];
   }
 
   private writingIn(base: string, folder: string): string[] {

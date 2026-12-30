@@ -49,8 +49,6 @@ export type FlowStepCode =
   | "FLOW_STEP.MERGE_FAILED"
   | "FLOW_STEP.MERGE_MARKERS"
   | "FLOW_STEP.MERGE_AGENT_FAILED"
-  | "FLOW_STEP.MERGE_MARKERS_ONE_RUN"
-  | "FLOW_STEP.MERGE_AGENT_FAILED_ONE_RUN"
   | "FLOW_STEP.MERGE_DOCUMENTS"
   | "FLOW_STEP.MERGE_CHOICE"
   | "FLOW_STEP.MERGE_CHOICES"
@@ -195,12 +193,6 @@ export const FLOW_STEP_MESSAGES = {
   },
   "FLOW_STEP.MERGE_AGENT_FAILED": {
     text: "The agent stopped on an error before the conflict was resolved. Resolve it in its session, or leave the part out.",
-  },
-  "FLOW_STEP.MERGE_MARKERS_ONE_RUN": {
-    text: "The agent left conflict markers in the task's files. Resolve them in the files, then go on from its session, or leave the part out.",
-  },
-  "FLOW_STEP.MERGE_AGENT_FAILED_ONE_RUN": {
-    text: "The agent stopped on an error before the conflict was resolved. Resolve it in the files, then go on from its session, or leave the part out.",
   },
   "FLOW_STEP.MERGE_DOCUMENTS": {
     text: "The parts were merged into the task's files, but some of their documents could not be brought back. Every lane keeps its worktree.",

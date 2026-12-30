@@ -14,7 +14,6 @@ import { lineAnswer } from "@repo/core/libs/process/line-answer";
 import {
   PRINT_ARGS,
   PRINT_ENV,
-  TRUST_EVERY_FOLDER,
 } from "@repo/core/modules/grok/adapters/grok/grok-print.constants";
 import {
   answerIdIn,
@@ -37,10 +36,7 @@ import type {
   GrokServersFolder,
   GrokSkill,
 } from "@repo/core/modules/grok/adapters/grok/grok.port";
-import {
-  aboutFilesOf,
-  insideProjectOf,
-} from "@repo/core/modules/grok/domain/grok-agent/grok-conversation.catalog";
+import { aboutFilesOf } from "@repo/core/modules/grok/domain/grok-agent/grok-conversation.catalog";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type {
   Dialogue,
@@ -241,21 +237,6 @@ export class NodeGrokAdapter implements GrokPort {
       : { folder, addedFolders, sandbox: sandbox?.trim() ?? null };
   }
 
-  public async skipsInstructions(
-    executable: string,
-    { folder, env }: GrokFolderAsked,
-  ): Promise<boolean> {
-    const found = await this.folderAsSeen(executable, { folder, env });
-    if (found === null || found.trusted) {
-      return false;
-    }
-    const trusted = await this.folderAsSeen(executable, {
-      folder,
-      env: { ...env, ...TRUST_EVERY_FOLDER },
-    });
-    return trusted?.hasInstructions ?? false;
-  }
-
   public async printed(
     executable: string,
     {
@@ -339,21 +320,6 @@ export class NodeGrokAdapter implements GrokPort {
       }
     }
     return pluginFolder;
-  }
-
-  public async conversationLines(
-    projects: string,
-    conversationId: string,
-  ): Promise<readonly string[] | null> {
-    for (const project of await this.foldersIn(projects)) {
-      const text = await readIfThere(
-        join(projects, project, ...insideProjectOf(conversationId)),
-      );
-      if (text !== null) {
-        return text.split("\n").filter((line) => line !== "");
-      }
-    }
-    return null;
   }
 
   private async dropOldServers(root: string): Promise<void> {

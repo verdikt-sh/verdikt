@@ -41,7 +41,6 @@ const HELD_AGENT: MergeAgent = {
   review: false,
   paths: ["docs/api.md"],
   hunks: 1,
-  runsOnce: false,
 };
 
 const HELD: RunMerge = {
@@ -98,19 +97,6 @@ it("offers to resolve the conflict in the agent's session, a link that opens it"
       `/tasks/${TASK_ID}/sessions/${RESOLVE_ID}`,
     );
   });
-});
-
-it("sends to the files when the agent runs only once, since nobody can talk to it", async () => {
-  renderBanner({
-    ...HELD,
-    agent: { ...HELD_AGENT, runsOnce: true },
-  });
-
-  expect(
-    await screen.findByText(/Resolve them in the files, then go on/u),
-  ).toBeVisible();
-  expect(screen.getByRole("link", { name: "Open its session" })).toBeVisible();
-  expect(screen.queryByText("Resolve in a session")).not.toBeInTheDocument();
 });
 
 it("leaves the conflicting part out of the merge", async () => {

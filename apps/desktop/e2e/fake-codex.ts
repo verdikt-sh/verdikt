@@ -1,3 +1,5 @@
+import { realpathSync } from "node:fs";
+
 import { fakeCodexProgram } from "@repo/host/test/process-probe";
 
 import { installFakeProgram, runsOf } from "./fake-program.js";
@@ -13,14 +15,20 @@ export type CodexRun = {
 
 export function fakeCodex(
   answer: unknown = {},
-  { shell = null }: { shell?: string | null } = {},
+  {
+    shell = "",
+    trusts = null,
+  }: { shell?: string; trusts?: string | null } = {},
 ): string {
   return installFakeProgram(
     {
       command: COMMAND,
       program: fakeCodexProgram,
       version: "codex-cli 0.179.0",
-      env: shell === null ? {} : { FAKE_CODEX_SHELL: shell },
+      env: {
+        FAKE_CODEX_SHELL: shell,
+        FAKE_CODEX_TRUSTS: trusts === null ? "" : realpathSync(trusts),
+      },
     },
     answer,
   );

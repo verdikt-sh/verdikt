@@ -14,11 +14,8 @@ import {
 
 const PLUGIN_NAME = "verdikt";
 
-const PROJECT_SCOPE = "project";
-
 export interface GrokFolder {
   trusted: boolean;
-  hasInstructions: boolean;
 }
 
 function parsed(text: string): unknown {
@@ -46,14 +43,7 @@ export function foldersOf(about: string): string[] | null {
 
 export function folderIn(output: string): GrokFolder | null {
   const read = inspectAnswerSchema.safeParse(parsed(output));
-  return read.success
-    ? {
-        trusted: read.data.projectTrusted,
-        hasInstructions: read.data.projectInstructions.some(
-          ({ scope }) => scope === PROJECT_SCOPE,
-        ),
-      }
-    : null;
+  return read.success ? { trusted: read.data.projectTrusted } : null;
 }
 
 export function listedModelsIn(line: string): GrokListedModel[] | null {

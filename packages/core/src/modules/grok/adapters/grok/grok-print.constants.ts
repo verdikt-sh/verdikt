@@ -33,7 +33,3 @@ export const PRINT_ENV: Readonly<Record<string, string>> = {
     ),
   ),
 };
-
-export const TRUST_EVERY_FOLDER: Readonly<Record<string, string>> = {
-  GROK_FOLDER_TRUST: "0",
-};

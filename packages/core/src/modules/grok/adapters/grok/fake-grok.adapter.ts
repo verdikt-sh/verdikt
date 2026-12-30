@@ -91,13 +91,6 @@ export class FakeGrokAdapter implements GrokPort {
     return Promise.resolve(this.places.get(conversationId) ?? null);
   }
 
-  public skipsInstructions(
-    _executable: string,
-    { folder }: GrokFolderAsked,
-  ): Promise<boolean> {
-    return Promise.resolve(this.untrusted.has(folder));
-  }
-
   public printed(
     _executable: string,
     request: GrokPrintRequest,
@@ -128,12 +121,5 @@ export class FakeGrokAdapter implements GrokPort {
     }
     this.keptHooks = hooks;
     return Promise.resolve("/fake/grok-plugin");
-  }
-
-  public conversationLines(
-    _projectsFolder: string,
-    conversationId: string,
-  ): Promise<readonly string[] | null> {
-    return Promise.resolve(this.conversations.get(conversationId) ?? null);
   }
 }

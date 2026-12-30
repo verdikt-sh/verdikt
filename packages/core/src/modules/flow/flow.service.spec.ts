@@ -58,6 +58,7 @@ import { keepPlugin } from "@repo/core/test-utils/skill-testing";
 import {
   FAKE_CLAUDE,
   firstSessionOf,
+  WITH_COMMAND,
 } from "@repo/core/test-utils/task-creation-testing";
 import { inMemoryDiskOf } from "@repo/core/test-utils/variant-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -1610,6 +1611,8 @@ describe("FlowService", () => {
   });
 
   it("starts the agent a merge step's resolve: names with its default model, and names it on the run", async () => {
+    await bed.module.close();
+    await bootWith({ env: WITH_COMMAND });
     fakeShellOf(bed.module).runnables.add(FAKE_CODEX);
     const { resolving, flows } = await conflictingParts(
       "/parts-by-codex add a button",
@@ -1626,7 +1629,6 @@ describe("FlowService", () => {
       playing?.steps.find((step) => step.merge !== null)?.merge,
     ).toMatchObject({
       resolve: { agent: "codex" },
-      agent: { runsOnce: true },
     });
   });
 

@@ -105,3 +105,6 @@ export const COMMANDING_AGENT_INSTRUCTION: string = [
   "verdikt label set <key>=<value>",
   ...AFTER_LABEL,
 ].join("\n");
+
+export const WITHOUT_COMMAND_NAME =
+  'This session has no `verdikt` command: run "$VERDIKT_COMMAND" where a text says `verdikt`.';

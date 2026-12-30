@@ -135,6 +135,9 @@ export function settingsIn(line: string): CodexSettings | null {
       isOwnAddress(config.chatgpt_base_url),
     credentialStore: config.cli_auth_credentials_store,
     shellEnvironment: shellEnvironmentOf(config.shell_environment_policy),
+    foldersKnown: Object.entries(config.projects)
+      .filter(([, { trust_level: level }]) => level !== null)
+      .map(([folder]) => folder),
   };
 }
 

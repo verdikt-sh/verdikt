@@ -40,8 +40,6 @@ export const CLAUDE_AGENT = {
   modelPrefixes: ["claude-", "fable", "haiku", "mythos", "opus", "sonnet"],
   modelNameOf: claudeModelNameOf,
   step: {
-    runs: "session",
     capabilities: ["mcp", "resume", "workflow", "usage"],
-    runsCommandUnder: null,
   },
 } as const satisfies AgentDescription;

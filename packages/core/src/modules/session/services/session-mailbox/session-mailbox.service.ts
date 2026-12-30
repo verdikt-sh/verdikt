@@ -70,7 +70,6 @@ export class SessionMailboxService implements OnApplicationBootstrap {
         requestsFolder,
         commandFolder: path.folder,
         env: {
-          ...path.env,
           [COMMAND_REQUESTS_VARIABLE]: requestsFolder,
           [COMMAND_ANSWERS_VARIABLE]: answersFolder,
         },

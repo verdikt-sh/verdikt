@@ -30,6 +30,7 @@ export interface CodexSettings extends CodexOwnSpeed, CodexOwnSandbox {
   ownServer: boolean;
   credentialStore: string | null;
   shellEnvironment: CodexShellEnvironment;
+  foldersKnown: readonly string[];
 }
 
 export interface CodexPrintRequest {

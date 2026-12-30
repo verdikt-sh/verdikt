@@ -329,8 +329,8 @@ test("the agent a merge step names resolves its conflict, and the flow goes on",
   const platform = repoWithFiles();
   const claude = fakeClaude();
   const codex = fakeCodex(
-    { reply: "I kept both.\n<verdikt-step-done/>" },
-    { shell: "echo both > guide.md" },
+    { reply: "I kept both.\n<verdikt-step-done/>", outputs: {} },
+    { shell: "echo both > guide.md", trusts: platform.root },
   );
   await withApp(
     test.info().outputPath("user-data"),
@@ -341,7 +341,7 @@ test("the agent a merge step names resolves its conflict, and the flow goes on",
       await startFlow(page);
 
       await expect.poll(() => codexRuns().length).toBe(1);
-      expect(codexRuns()[0]?.args[0]).toBe("exec");
+      expect(codexRuns()[0]?.args).not.toContain("exec");
       await comeBackToTheApp(page);
       await expect(
         page.getByRole("treeitem", { name: /^check/u }),

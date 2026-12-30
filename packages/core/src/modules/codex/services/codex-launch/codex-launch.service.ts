@@ -3,7 +3,10 @@ import type {
   AgentEffort,
   AgentStart,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
-import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/agent-provider/agent-provider.service";
+import {
+  AGENT_DEFAULT_MODEL,
+  promptWithStepInstructionOf,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   hookArgumentsOf,
   tierArgumentsOf,
@@ -59,7 +62,7 @@ export class CodexLaunchService {
     }));
   }
 
-  public hookSettingsOf(trusted: TrustedHooks | null): string[] {
+  private hookSettingsOf(trusted: TrustedHooks | null): string[] {
     return trusted === null
       ? []
       : [...hookArgumentsOf(trusted.hooks), ...trustArgumentsOf(trusted.trust)];
@@ -102,8 +105,10 @@ export class CodexLaunchService {
       ...this.hookSettingsOf(trusted),
       ...mcpArgumentsOf(start.mcpConfig),
     ];
-    const prompt = start.prompt === null ? [] : [start.prompt];
     const { conversation } = start;
+    const isTold = conversation.kind === "new" && instruction !== null;
+    const given = isTold ? start.prompt : promptWithStepInstructionOf(start);
+    const prompt = given === null ? [] : [given];
     if (conversation.kind === "new") {
       return [...options, ...(prompt.length === 0 ? [] : ["--", ...prompt])];
     }

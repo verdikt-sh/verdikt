@@ -39,7 +39,7 @@ Something an agent can do for Verdikt that another one may lack, such as holding
 _Avoid_: feature flag, support level
 
 **Step capability**:
-What an agent can do in a step of a flow: take MCP servers, go on from a conversation, run a workflow, or have its usage counted.
+What an agent can do in a step of a flow: take MCP servers, go on from a conversation, run a workflow, or have its usage counted. An agent may also have one sentence that says why it cannot play a step in a folder, which fails the step before it starts (ADR-0329).
 _Avoid_: feature, support, permission
 
 **Token source**:
@@ -65,10 +65,6 @@ _Avoid_: hook payload, raw event
 **Agent event**:
 One thing that happened in a session, named by a word from a closed list no agent owns, such as a prompt submitted, a tool started or a reply ended.
 _Avoid_: hook event, hook name
-
-**Unattended run**:
-One start of an agent with nobody at its terminal, which ends by itself and leaves a closing message. The agent may have one sentence to tell about the folder it runs in, which the terminal shows above what it prints, or one that says why it cannot play the step there, which fails the step before it starts (ADR-0329).
-_Avoid_: headless run, batch run
 
 **Print**:
 One answer asked of an agent outside any session, for a report, or for a short title when the agent answers fast and cheaply enough to write them. An agent never titles the session of another.

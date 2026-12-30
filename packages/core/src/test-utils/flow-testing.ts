@@ -117,6 +117,7 @@ export interface FlowBed extends TaskCreationBed {
 }
 
 export interface FlowBedOptions {
+  env?: Record<string, string>;
   dialect?: DatabaseDialectPort;
   imports?: NonNullable<TaskCreationBedOptions["imports"]>;
   overrides?: NonNullable<TaskCreationBedOptions["overrides"]>;
@@ -334,7 +335,6 @@ export async function askFlowCheckFrom(
     agentId: "claude",
     agentVersion: null,
     agent: null,
-    attended: true,
     goesOn: false,
     folder: () => Promise.resolve(null),
   });

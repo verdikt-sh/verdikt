@@ -37,7 +37,6 @@ import {
   argumentAfter,
   claudeStarts,
   nextClaudeStart,
-  resumeButton,
   sessionTerminal,
 } from "./session-screen.js";
 import { comeBackToTheApp, typeHook } from "./session-status-screen.js";
@@ -1232,13 +1231,16 @@ function repoWithReviewedFlow(): ScriptRepo {
   return platform;
 }
 
-test("a Codex step runs codex exec once with the review skill, its answer's outputs feed the next Claude step, and the task names the step's agent", async () => {
+test("a Codex step plays the review skill in a session of its own, the outputs it records feed the next Claude step, and the task names the step's agent", async () => {
   const platform = repoWithReviewedFlow();
   scratch.push(platform);
-  const codexBin = fakeCodex({
-    reply: "The change reads well.\n<verdikt-step-done/>",
-    outputs: { verdict: "approve" },
-  });
+  const codexBin = fakeCodex(
+    {
+      reply: "The change reads well.\n<verdikt-step-done/>",
+      outputs: { verdict: "approve" },
+    },
+    { trusts: platform.root },
+  );
   const claude = fakeClaude();
   const env = { ...claude, PATH: `${codexBin}:${claude.PATH ?? ""}` };
   await withApp(
@@ -1260,12 +1262,8 @@ test("a Codex step runs codex exec once with the review skill, its answer's outp
       await endStepWithMarker(page, "The code is written.");
       await expect.poll(() => codexRuns().length).toBe(1);
       const [review] = codexRuns();
-      expect(review?.args[0]).toBe("exec");
-      expect(review?.args).toContain("--output-schema");
-      expect(review?.args).toContain("-o");
-      expect(review?.args.at(-1)).toContain(
-        join("skills", "review", "SKILL.md"),
-      );
+      expect(review?.args).not.toContain("exec");
+      expect(review?.args.at(-1)).toContain("SKILL.md");
 
       const third = await nextClaudeStart(1);
       expect(third.args.at(-1)).toContain("approve");
@@ -1274,13 +1272,10 @@ test("a Codex step runs codex exec once with the review skill, its answer's outp
       const reviewRow = stepSessionRow(page, /\/review.* · Codex(, off)?$/u);
       await expect(reviewRow).toBeVisible();
       await reviewRow.click();
-      await expect(
-        page.getByText("This step runs once. Retry the step to run it again."),
-      ).toBeVisible();
-      await expect(
-        page.getByText("The terminal could not open."),
-      ).not.toBeAttached();
-      expect(codexRuns()).toHaveLength(1);
+      await expect.poll(() => codexRuns().length).toBe(2);
+      expect(codexRuns()[1]?.args[0]).toBe("resume");
+      expect(codexRuns()[1]?.args.at(-1)).toBe(review?.conversation);
+      await expectTerminalText(page, "fake codex");
 
       await openTaskView(page, taskId);
       const line = flowRunLine(page);
@@ -1313,7 +1308,7 @@ steps:
     args: \${{ steps.review.outputs.verdict }}
 `;
 
-test("a Grok step runs grok once in the task's new worktree, and the outputs of its last message feed the next Claude step", async () => {
+test("a Grok step plays in a session of its own in the task's new worktree, and the outputs it records feed the next Claude step", async () => {
   const platform = repoWithReviewedFlow();
   scratch.push(platform);
   const flows = join(platform.root, ".verdikt", "flows");
@@ -1338,10 +1333,8 @@ test("a Grok step runs grok once in the task's new worktree, and the outputs of 
       expect(grokRuns()).toHaveLength(1);
       const [review] = grokRuns();
       expect(review?.cwd).not.toBe(platform.root);
-      expect(review?.args).toContain("workspace");
-      expect(review?.args.at(-1)).toContain(
-        join("skills", "review", "SKILL.md"),
-      );
+      expect(review?.args).toContain("Bash(verdikt *)");
+      expect(review?.args.at(-1)).toContain("SKILL.md");
     },
     { env },
   );
@@ -1362,17 +1355,18 @@ steps:
   - skill: ship
     agent: grok
     session: fork
+    then: goes-on
 `;
 
-test("a Codex step goes on in the conversation of the step before, in a sandbox again, and a Grok step that forks says how to trust the folder", async () => {
+test("Codex and Grok steps go on in the conversation of the step before, or fork it, and are told what a step is again", async () => {
   const platform = repoWithReviewedFlow();
   scratch.push(platform);
   const flows = join(platform.root, ".verdikt", "flows");
   writeFileSync(join(flows, "goes-on.yaml"), GOES_ON);
   commitAll(platform.root, "add a flow that goes on");
   const done = { reply: "Done.\n<verdikt-step-done/>", outputs: {} };
-  const codexBin = fakeCodex(done);
-  const grokBin = fakeGrok(done, { FAKE_GROK_UNTRUSTED: "1" });
+  const codexBin = fakeCodex(done, { trusts: platform.root });
+  const grokBin = fakeGrok(done);
   const claude = fakeClaude();
   const env = {
     ...claude,
@@ -1384,29 +1378,20 @@ test("a Codex step goes on in the conversation of the step before, in a sandbox 
       const page = await app.firstWindow();
       await openNewTask(app, page);
       await addGitRepository(app, page, platform.root);
-      const { taskId } = await submitSession(page, `/goes-on ${ARGUMENT}`);
+      await submitSession(page, `/goes-on ${ARGUMENT}`);
 
-      await expect(
-        page.getByRole("alert").filter({ hasText: "Step 4 failed" }),
-      ).toBeVisible();
-      await openTaskView(page, taskId);
-      const line = flowRunLine(page);
-      await line.getByRole("button", { name: /\/goes-on/u }).click();
-      await expect(
-        line.getByRole("list", { name: "Steps", exact: true }),
-      ).toContainText("Run grok --trust once in the main folder");
+      await expect.poll(() => grokRuns().length, { timeout: 60_000 }).toBe(2);
       const [first, second] = codexRuns();
       expect(codexRuns()).toHaveLength(2);
-      expect(second?.args.slice(-4, -1)).toEqual([
-        "resume",
-        "--",
-        first?.conversation,
-      ]);
-      expect(argumentAfter(second?.args ?? [], "--sandbox")).toBe(
-        "workspace-write",
+      expect(second?.args[0]).toBe("resume");
+      expect(second?.args.at(-2)).toBe(first?.conversation);
+      expect(second?.args.at(-1)).toContain(MARKER);
+      const [read, forked] = grokRuns();
+      expect(argumentAfter(forked?.args ?? [], "--resume")).toBe(
+        read?.conversation,
       );
-      expect(grokRuns()).toHaveLength(1);
-      await expectNoAccessibilityViolations(page, { electron: true });
+      expect(forked?.args).toContain("--fork-session");
+      expect(forked?.args.at(-1)).toContain(MARKER);
     },
     { env },
   );
@@ -1418,18 +1403,54 @@ steps:
     agent: grok
 `;
 
-test("a Grok step in a folder Grok does not trust says that the project's instructions are not read, and its cost is counted", async () => {
+test("a Grok step in a folder Grok does not trust does not start, and says how to trust it", async () => {
   const platform = repoWithSkills();
   scratch.push(platform);
   const flows = join(platform.root, ".verdikt", "flows");
   mkdirSync(flows, { recursive: true });
   writeFileSync(join(flows, "grok-alone.yaml"), GROK_ALONE);
   commitAll(platform.root, "add the skills and the flow");
-  const seen = test.info().outputPath("seen");
   const grokBin = fakeGrok(
     { reply: "Reviewed.", outputs: {} },
-    { FAKE_GROK_UNTRUSTED: "1", FAKE_GROK_UNTIL: seen },
+    { FAKE_GROK_UNTRUSTED: "1" },
   );
+  const claude = fakeClaude();
+  const env = { ...claude, PATH: `${grokBin}:${claude.PATH ?? ""}` };
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      const { taskId } = await submitSession(page, `/grok-alone ${ARGUMENT}`);
+
+      await expect(
+        page.getByRole("alert").filter({ hasText: "Step 1 failed" }),
+      ).toBeVisible();
+      await openTaskView(page, taskId);
+      const line = flowRunLine(page);
+      await line.getByRole("button", { name: /\/grok-alone/u }).click();
+      await expect(
+        line.getByRole("list", { name: "Steps", exact: true }),
+      ).toContainText("Run grok --trust once in the main folder");
+      expect(grokRuns()).toHaveLength(0);
+      await expectNoAccessibilityViolations(page, { electron: true });
+    },
+    { env },
+  );
+});
+
+test("a Grok step that ends without the marker waits for the person, and its cost is counted", async () => {
+  const platform = repoWithSkills();
+  scratch.push(platform);
+  const flows = join(platform.root, ".verdikt", "flows");
+  mkdirSync(flows, { recursive: true });
+  writeFileSync(join(flows, "grok-alone.yaml"), GROK_ALONE);
+  commitAll(platform.root, "add the skills and the flow");
+  const grokBin = fakeGrok({
+    reply: "Which branch should I review?",
+    outputs: {},
+  });
   const claude = fakeClaude();
   const env = { ...claude, PATH: `${grokBin}:${claude.PATH ?? ""}` };
   await withApp(
@@ -1440,14 +1461,16 @@ test("a Grok step in a folder Grok does not trust says that the project's instru
       await addGitRepository(app, page, platform.root);
       await submitSession(page, `/grok-alone ${ARGUMENT}`);
 
-      await expectTerminalText(page, "Grok does not trust this folder");
+      await expectTerminalText(page, "Which branch should I review?");
+      await focusTerminal(page);
+      await page.keyboard.type("the current one");
+      await page.keyboard.press("Enter");
+      await expectTerminalText(page, "fake grok did: the current one");
       expect(grokRuns()).toHaveLength(1);
-      writeFileSync(seen, "");
-      await expect(resumeButton(page)).toBeVisible();
 
       await insightsRow(page).click();
       await expect(
-        page.getByRole("main", { name: "Insights" }).getByText("$0.26").first(),
+        page.getByRole("main", { name: "Insights" }).getByText("$0.52").first(),
       ).toBeVisible();
     },
     { env },
@@ -1460,14 +1483,17 @@ steps:
     agent: codex
 `;
 
-test("a flow whose first step is a Codex step runs codex exec in the task's new worktree", async () => {
+test("a flow whose first step is a Codex step plays in the task's new worktree", async () => {
   const platform = repoWithSkills();
   scratch.push(platform);
   const flows = join(platform.root, ".verdikt", "flows");
   mkdirSync(flows, { recursive: true });
   writeFileSync(join(flows, "codex-first.yaml"), CODEX_FIRST);
   commitAll(platform.root, "add the skills and the flow");
-  const codexBin = fakeCodex({ reply: "Reviewed.", outputs: {} });
+  const codexBin = fakeCodex(
+    { reply: "Reviewed.", outputs: {} },
+    { trusts: platform.root },
+  );
   const claude = fakeClaude();
   const env = { ...claude, PATH: `${codexBin}:${claude.PATH ?? ""}` };
   await withApp(
@@ -1481,9 +1507,7 @@ test("a flow whose first step is a Codex step runs codex exec in the task's new 
       await expect.poll(() => codexRuns().length).toBe(1);
       const [review] = codexRuns();
       expect(review?.cwd).not.toBe(platform.root);
-      expect(review?.args.at(-1)).toContain(
-        join("skills", "review", "SKILL.md"),
-      );
+      expect(review?.args.at(-1)).toContain("SKILL.md");
     },
     { env },
   );

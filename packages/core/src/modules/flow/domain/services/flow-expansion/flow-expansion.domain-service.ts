@@ -208,7 +208,7 @@ export class FlowExpansionDomainService {
       agent: this.agents.agentOf(step.agent),
       model: step.model,
       effort: step.effort,
-      instruction: this.instructionOf(step, snapshot),
+      instruction: this.instructionOf(step),
       conversation: this.conversationOf(step, sessionBefore),
       environment: {},
     };
@@ -428,16 +428,13 @@ export class FlowExpansionDomainService {
     return { kind: step.session, sessionId: sessionBefore };
   }
 
-  private instructionOf(
-    step: SnapshotSkillStep,
-    { launch }: FlowSnapshot,
-  ): string | null {
+  private instructionOf(step: SnapshotSkillStep): string | null {
     const outputs = (step.outputs ?? []).map(
       ({ key, type, required }) =>
         `${key} (${type}${required ? ", required" : ""})`,
     );
     const lines = [
-      this.toolSteps.namedLine(this.agents.reachedTools(step, launch)),
+      this.toolSteps.namedLine(step.tools),
       step.transition === "goes-on" ? STEP_DONE_INSTRUCTION : null,
       outputs.length === 0 ? null : this.outputsLine(outputs.join(" and ")),
     ];

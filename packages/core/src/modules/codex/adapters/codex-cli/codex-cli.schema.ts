@@ -87,6 +87,7 @@ export const configAnswerSchema = z.object({
         .nullable()
         .catch(null),
       shell_environment_policy: shellEnvironmentSchema,
+      projects: z.record(z.string(), z.object({ trust_level: text })).catch({}),
     }),
   }),
 });

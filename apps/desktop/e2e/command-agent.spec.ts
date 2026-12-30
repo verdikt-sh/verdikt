@@ -182,6 +182,7 @@ test("a Codex step, which reaches no port, finds the command and comments in the
   const codexBin = fakeCodex(
     { reply: "Reviewed.", outputs: {} },
     {
+      trusts: platform.root,
       shell: [
         `exec >'${said}' 2>&1`,
         "verdikt help",
@@ -205,7 +206,7 @@ test("a Codex step, which reaches no port, finds the command and comments in the
       await expect.poll(() => codexRuns().length).toBe(1);
       const [run] = codexRuns();
       expect(run?.args.join(" ")).toContain("`verdikt help` shows what");
-      expect(run?.args).toContain("--add-dir");
+      expect(run?.args.join(" ")).toContain("writable_roots");
       await expect
         .poll(() => (existsSync(said) ? readFileSync(said, "utf8") : ""), {
           timeout: 60_000,

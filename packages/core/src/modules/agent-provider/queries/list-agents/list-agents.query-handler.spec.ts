@@ -39,7 +39,6 @@ it("lists each agent with its names, what installs it and what it can do", async
       command: "codex",
       capabilities: [
         "sessions",
-        "unattended",
         "models",
         "status",
         "resume",
@@ -58,7 +57,6 @@ it("lists each agent with its names, what installs it and what it can do", async
       command: "grok",
       capabilities: [
         "sessions",
-        "unattended",
         "models",
         "status",
         "resume",

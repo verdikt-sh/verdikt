@@ -5,7 +5,10 @@ import type {
   AgentStart,
   ReadyAgent,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
-import { AgentCannotLockException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
+import {
+  AgentCannotLockException,
+  AgentCannotPlayStepException,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
 import type { TaskLock } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
@@ -27,32 +30,29 @@ import {
   SessionMailboxService,
 } from "@repo/core/modules/session/services/session-mailbox/session-mailbox.service";
 import {
+  type SessionCommandPath,
   type SessionPlugins,
   SessionPluginsService,
 } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 import { SessionSkillsService } from "@repo/core/modules/session/services/session-skills/session-skills.service";
-
-export interface UnattendedCommand {
-  env: Record<string, string>;
-  hooks: AgentStart["hooks"];
-}
 
 export interface SessionLaunchInput {
   agent: AgentSessions;
   ready: ReadyAgent;
   accountEnv: Readonly<Record<string, string>>;
   lock: TaskLock;
+  label: string;
+  skillFile: string | null;
   folder: () => Promise<string | null>;
 }
 
 interface OpenedStart {
   hooks: SessionHooks | null;
   plugins: SessionPlugins;
+  path: SessionCommandPath | null;
   tools: SessionLaunchTools | null;
   mailbox: SessionMailbox | null;
 }
-
-const NO_FOLDER = (): Promise<null> => Promise.resolve(null);
 
 function firstFailureOf(settled: PromiseSettledResult<unknown>[]): unknown {
   for (const result of settled) {
@@ -100,35 +100,6 @@ export class SessionLaunchService {
     private readonly skills: SessionSkillsService,
   ) {}
 
-  public async commandOf(
-    session: SessionAggregate,
-    {
-      agentVersion,
-      agent,
-    }: { agentVersion: string | null; agent: AgentSessions | null },
-  ): Promise<UnattendedCommand> {
-    const [hooks, command] = await Promise.all([
-      this.hooks.open(session.id, {
-        taskId: session.taskId,
-        stepIndex: session.stepIndex,
-        playsStepPrompt: false,
-        model: session.model,
-        effort: session.effort,
-        agentId: session.agent,
-        agentVersion,
-        agent,
-        attended: false,
-        goesOn: session.resumedConversationId !== null,
-        folder: NO_FOLDER,
-      }),
-      this.plugins.commandEnv(),
-    ]);
-    return {
-      env: { ...command, ...hooks?.env },
-      hooks: agentHooksOf(hooks, command),
-    };
-  }
-
   public forget(sessionId: string): void {
     this.hooks.close(sessionId);
     this.environments.forget(sessionId);
@@ -136,28 +107,30 @@ export class SessionLaunchService {
 
   public async launchOf(
     session: SessionAggregate,
-    { agent, ready, accountEnv, lock, folder }: SessionLaunchInput,
+    {
+      agent,
+      ready,
+      accountEnv,
+      lock,
+      label,
+      skillFile,
+      folder,
+    }: SessionLaunchInput,
   ): Promise<AgentSessionLaunch> {
     const sessionId = session.id;
-    const lockedFolder = this.sessionStart.lockedFolderOf(session.taskId, lock);
-    if (lockedFolder !== null && !agent.locksFolder) {
-      throw new AgentCannotLockException(
-        "this agent cannot be kept out of a locked task folder",
-        { metadata: { agent: session.agent } },
-      );
-    }
-    if (session.started && !agent.resumes) {
-      throw new SessionRunsOnceException(
-        "this agent cannot go on with a conversation it started",
-        { metadata: { sessionId } },
-      );
-    }
+    const lockedFolder = this.lockedFolderOf(session, { agent, lock });
+    const conversationNamedBy = agent.conversation?.namedBy ?? "verdikt";
+    this.requireConversation(session, {
+      resumes: agent.resumes,
+      namedBy: conversationNamedBy,
+      label,
+    });
     const opened = await this.openedFor(session, {
       agent,
       ready,
       folder,
     });
-    const { hooks, plugins, tools, mailbox } = opened;
+    const { hooks, plugins, path, tools, mailbox } = opened;
     try {
       const start = this.sessionStart.agentStartOf(session, {
         accountEnv,
@@ -169,14 +142,15 @@ export class SessionLaunchService {
             ? null
             : {
                 folder: mailbox.commandFolder,
-                env: { ...plugins.env, ...mailbox.env },
+                env: { ...plugins.env, ...path?.env, ...mailbox.env },
               },
         pluginFolders: plugins.folders,
         mcpConfig: tools?.config ?? null,
         workflowScript: tools?.workflowScript ?? null,
         skills: tools?.skills ?? null,
+        skillFile,
         hasCommand: hasCommand(opened, agent),
-        conversationNamedBy: agent.conversation?.namedBy ?? "verdikt",
+        conversationNamedBy,
       });
       const launch = await ready.launch({
         ...start,
@@ -185,11 +159,17 @@ export class SessionLaunchService {
           folder,
         }),
       });
+      if (start.playsStep && !launch.tellsStatus) {
+        throw new AgentCannotPlayStepException(
+          `Verdikt could not set up the hooks that tell when ${label} is done, so this step did not start: retry it.`,
+        );
+      }
       return {
         ...launch,
         env: this.environments.give(sessionId, {
           ...accountEnv,
           ...plugins.env,
+          ...path?.env,
           ...hooks?.env,
           ...mailbox?.env,
           ...tools?.env,
@@ -212,6 +192,56 @@ export class SessionLaunchService {
     }
   }
 
+  private lockedFolderOf(
+    session: SessionAggregate,
+    { agent, lock }: Pick<SessionLaunchInput, "agent" | "lock">,
+  ): string | null {
+    const folder = this.sessionStart.lockedFolderOf(session.taskId, lock);
+    if (folder !== null && !this.locks(session, agent)) {
+      throw new AgentCannotLockException(
+        "this agent cannot be kept out of a locked task folder",
+        { metadata: { agent: session.agent } },
+      );
+    }
+    return folder;
+  }
+
+  private requireConversation(
+    session: SessionAggregate,
+    {
+      resumes,
+      namedBy,
+      label,
+    }: { resumes: boolean; namedBy: "verdikt" | "agent"; label: string },
+  ): void {
+    if (session.started && !resumes) {
+      throw new SessionRunsOnceException(
+        "this agent cannot go on with a conversation it started",
+        { metadata: { sessionId: session.id } },
+      );
+    }
+    if (session.awaitsFirstStart() && this.isLost(session, namedBy)) {
+      throw new AgentCannotPlayStepException(
+        `${label} did not tell Verdikt which conversation this step had, so it cannot go on from it: retry the step.`,
+      );
+    }
+  }
+
+  private locks(
+    { stepIndex }: SessionAggregate,
+    { locksFolder, steps }: AgentSessions,
+  ): boolean {
+    return stepIndex === null ? locksFolder : steps.locksFolder;
+  }
+
+  private isLost(
+    session: SessionAggregate,
+    namedBy: "verdikt" | "agent",
+  ): boolean {
+    const { kind, id } = this.sessionStart.conversationOf(session, namedBy);
+    return kind === "resume" && id === null;
+  }
+
   private async openedFor(
     session: SessionAggregate,
     {
@@ -221,7 +251,7 @@ export class SessionLaunchService {
     }: Pick<SessionLaunchInput, "agent" | "folder" | "ready">,
   ): Promise<OpenedStart> {
     const { id: sessionId } = session;
-    const [hooksOpened, pluginsRead, toolsOpened, mailboxOpened] =
+    const [hooksOpened, pluginsRead, pathRead, toolsOpened, mailboxOpened] =
       await Promise.allSettled([
         this.hooks.open(sessionId, {
           taskId: session.taskId,
@@ -232,17 +262,18 @@ export class SessionLaunchService {
           agentId: session.agent,
           agentVersion: ready.version,
           agent,
-          attended: true,
           goesOn: session.resumedConversationId !== null,
           folder,
         }),
         this.plugins.plugins(),
+        this.plugins.commandPath(),
         this.environments.toolsOf(sessionId),
         this.mailboxOf(session, agent),
       ]);
     if (
       hooksOpened.status === "rejected" ||
       pluginsRead.status === "rejected" ||
+      pathRead.status === "rejected" ||
       toolsOpened.status === "rejected" ||
       mailboxOpened.status === "rejected"
     ) {
@@ -250,6 +281,7 @@ export class SessionLaunchService {
       throw firstFailureOf([
         hooksOpened,
         pluginsRead,
+        pathRead,
         toolsOpened,
         mailboxOpened,
       ]);
@@ -257,6 +289,7 @@ export class SessionLaunchService {
     return {
       hooks: hooksOpened.value,
       plugins: pluginsRead.value,
+      path: pathRead.value,
       tools: toolsOpened.value,
       mailbox: mailboxOpened.value,
     };

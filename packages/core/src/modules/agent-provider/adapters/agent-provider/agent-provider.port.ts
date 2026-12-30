@@ -8,12 +8,9 @@ import type {
   AgentDescription,
   AgentEffort,
   AgentEvent,
-  AgentPermissionMode,
   AgentStart,
   AgentStartConversation,
   AgentStop,
-  AgentUnattendedRun,
-  ClosingMessageReading,
   ConversationMessage,
   HookFacts,
   MessageUsage,
@@ -39,9 +36,6 @@ export type {
   AgentStart,
   AgentStartConversation,
   AgentStop,
-  AgentUnattendedRun,
-  ClosingMessage,
-  ClosingMessageReading,
   ConversationMessage,
   HookFacts,
   MessageUsage,
@@ -173,6 +167,19 @@ export interface AgentSkills {
   readonly source: AgentSkillSource;
 }
 
+export interface SessionPlace {
+  folder: string;
+  accountEnv: Readonly<Record<string, string>>;
+}
+
+export interface AgentSteps {
+  readonly locksFolder: boolean;
+  refusalIn(
+    place: SessionPlace,
+    conversation: AgentStartConversation,
+  ): Promise<string | null>;
+}
+
 export interface AgentSessions {
   prepare(choice: AgentChoice): Promise<ReadyAgent>;
   readonly status: AgentStatus | null;
@@ -181,30 +188,7 @@ export interface AgentSessions {
   readonly locksFolder: boolean;
   readonly commandDoor: AgentCommandDoor | null;
   readonly skills: AgentSkills | null;
-}
-
-export interface EndedRun {
-  runId: string;
-  conversationId: string;
-  conversationsFolder: string | null;
-}
-
-export interface UnattendedPlace {
-  folder: string;
-  accountEnv: Readonly<Record<string, string>>;
-}
-
-export interface AgentUnattendedRuns {
-  start(run: AgentUnattendedRun): Promise<AgentLaunch>;
-  closingMessage(run: EndedRun): Promise<ClosingMessageReading>;
-  discard(runId: string): Promise<void>;
-  confinesOf(mode: AgentPermissionMode): AgentPermissionMode | null;
-  noticeIn(place: UnattendedPlace): Promise<string | null>;
-  refusalIn(
-    place: UnattendedPlace,
-    conversation: AgentStartConversation,
-  ): Promise<string | null>;
-  readonly runsCommand: boolean;
+  readonly steps: AgentSteps;
 }
 
 export interface UnlocatedSession {
@@ -238,7 +222,6 @@ export interface AgentProviderPort {
   find(): Promise<AgentInstallation | null>;
   readonly models: AgentModels | null;
   readonly sessions: AgentSessions | null;
-  readonly unattended: AgentUnattendedRuns | null;
   readonly signIn: AgentSignIn | null;
   readonly print: AgentPrint | null;
   readonly cost: AgentCost | null;

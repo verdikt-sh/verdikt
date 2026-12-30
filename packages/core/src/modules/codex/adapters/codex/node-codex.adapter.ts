@@ -1,22 +1,16 @@
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile, realpath, stat } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 
-import { isMissing } from "@repo/core/libs/fs/fs-errors";
-import type {
-  CodexFiles,
-  CodexPort,
-} from "@repo/core/modules/codex/adapters/codex/codex.port";
+import type { CodexPort } from "@repo/core/modules/codex/adapters/codex/codex.port";
 import type { ProcessService } from "@repo/core/modules/process/process.service";
 
-export interface NodeCodexOptions {
-  folder: string;
-}
+const REPOSITORY = ".git";
 
+const SHARED_REPOSITORY_FILE = "commondir";
+
+const LINKED_REPOSITORY = /^gitdir: (?<folder>.+)$/mu;
 export class NodeCodexAdapter implements CodexPort {
-  public constructor(
-    private readonly processes: ProcessService,
-    private readonly options: NodeCodexOptions,
-  ) {}
+  public constructor(private readonly processes: ProcessService) {}
 
   public async stamp(executable: string): Promise<string | null> {
     try {
@@ -45,43 +39,34 @@ export class NodeCodexAdapter implements CodexPort {
     }
   }
 
-  public async writeSchema(
-    sessionId: string,
-    schema: string,
-  ): Promise<CodexFiles> {
-    const files = this.filesOf(sessionId);
-    await mkdir(this.options.folder, { recursive: true });
-    await writeFile(files.schemaFile, schema, { mode: 0o600 });
-    return files;
+  public async foldersTrustedAs(folder: string): Promise<readonly string[]> {
+    const real = await realpath(folder);
+    const root = await this.rootAbove(real);
+    return root === null
+      ? [real]
+      : [...new Set([real, root, await this.mainRootOf(root)])];
   }
 
-  public async closingMessage(sessionId: string): Promise<string | null> {
-    try {
-      return await readFile(this.filesOf(sessionId).messageFile, "utf8");
-    } catch (error) {
-      if (isMissing(error)) {
-        return null;
-      }
-      throw error;
+  private async rootAbove(folder: string): Promise<string | null> {
+    if ((await this.stamp(join(folder, REPOSITORY))) !== null) {
+      return folder;
     }
+    const parent = dirname(folder);
+    return parent === folder ? null : this.rootAbove(parent);
   }
 
-  public async discard(sessionId: string): Promise<void> {
-    const { schemaFile, messageFile } = this.filesOf(sessionId);
-    await Promise.all([
-      rm(schemaFile, { force: true }),
-      rm(messageFile, { force: true }),
-    ]);
-  }
-
-  public async discardLeftovers(): Promise<void> {
-    await rm(this.options.folder, { recursive: true, force: true });
-  }
-
-  private filesOf(sessionId: string): CodexFiles {
-    return {
-      schemaFile: join(this.options.folder, `${sessionId}.schema.json`),
-      messageFile: join(this.options.folder, `${sessionId}.message.json`),
-    };
+  private async mainRootOf(root: string): Promise<string> {
+    const repository = join(root, REPOSITORY);
+    if ((await stat(repository)).isDirectory()) {
+      return root;
+    }
+    const linked = LINKED_REPOSITORY.exec(await readFile(repository, "utf8"));
+    const kept = resolve(root, linked?.groups?.folder?.trim() ?? REPOSITORY);
+    const sharedFile = join(kept, SHARED_REPOSITORY_FILE);
+    if ((await this.stamp(sharedFile)) === null) {
+      return root;
+    }
+    const shared = (await readFile(sharedFile, "utf8")).trim();
+    return dirname(resolve(kept, shared));
   }
 }

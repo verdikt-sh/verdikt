@@ -56,15 +56,7 @@ export const CODEX: Agent = {
   icon: "M12 2.8l8 4.6",
   command: "codex",
   installCommand: "npm install -g @openai/codex",
-  capabilities: [
-    "sessions",
-    "unattended",
-    "models",
-    "status",
-    "resume",
-    "skills",
-    "sign-in",
-  ],
+  capabilities: ["sessions", "models", "status", "resume", "skills", "sign-in"],
   permissionModes: [
     { mode: "own", label: "Default", description: "Your Codex settings" },
     {

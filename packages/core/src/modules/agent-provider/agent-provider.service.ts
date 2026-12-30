@@ -5,6 +5,7 @@ import {
   type AgentEvent,
   type AgentPrint,
   type AgentProviderPort,
+  type AgentSessions,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import type { AgentCapability } from "@repo/core/modules/agent-provider/domain/agent/agent-capability.types";
 import {
@@ -29,12 +30,14 @@ export {
   TOKEN_SOURCE_LINES_AT_ONCE,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 
+export { promptWithStepInstructionOf } from "@repo/core/modules/agent-provider/domain/agent/agent-start.catalog";
+
 export type {
   AgentCost,
   AgentEvent,
   AgentConversation,
   CarriedConversation,
-  UnattendedPlace,
+  SessionPlace,
   AgentInstallation,
   AgentLaunch,
   AgentModel,
@@ -47,7 +50,6 @@ export type {
   AgentSkills,
   AgentStart,
   AgentStatus,
-  AgentUnattendedRuns,
   HookFacts,
   ReadyAgent,
   UnhookedReport,
@@ -65,7 +67,6 @@ export type AgentPrinter = Pick<AgentProviderPort, "description"> & {
 
 const CAPABILITIES: readonly AgentCapability[] = [
   "sessions",
-  "unattended",
   "models",
   "status",
   "resume",
@@ -110,18 +111,22 @@ export class AgentProviderService {
     return agent;
   }
 
-  public requireSessions(id: string): void {
-    if (this.get(id).sessions === null) {
-      throw new AgentWithoutSessionsException(
-        "this agent only plays the steps of a flow",
-        { metadata: { agent: id } },
-      );
+  public sessionsOf(id: string): AgentSessions {
+    const { sessions } = this.get(id);
+    if (sessions === null) {
+      throw new AgentWithoutSessionsException("this agent holds no session", {
+        metadata: { agent: id },
+      });
     }
+    return sessions;
+  }
+
+  public requireSessions(id: string): void {
+    this.sessionsOf(id);
   }
 
   public requireCommand(id: string): void {
-    this.requireSessions(id);
-    if ((this.get(id).sessions?.commandDoor ?? null) === null) {
+    if (this.sessionsOf(id).commandDoor === null) {
       throw new AgentWithoutCommandException(
         "a session of this agent cannot run the command",
         { metadata: { agent: id } },
@@ -150,14 +155,12 @@ export class AgentProviderService {
     description,
     models,
     sessions,
-    unattended,
     signIn,
     print,
     cost,
   }: AgentProviderPort): AgentCapability[] {
     const has: Readonly<Record<AgentCapability, boolean>> = {
       sessions: sessions !== null,
-      unattended: unattended !== null,
       models: models !== null,
       status: sessions !== null && sessions.status !== null,
       resume: sessions?.resumes ?? false,
@@ -170,16 +173,6 @@ export class AgentProviderService {
       cost: cost !== null,
     };
     return CAPABILITIES.filter((capability) => has[capability]);
-  }
-
-  public runsUnattended(
-    { description, sessions }: AgentProviderPort,
-    stepIndex: number | null,
-  ): boolean {
-    return (
-      sessions === null ||
-      (stepIndex !== null && description.step.runs === "unattended")
-    );
   }
 
   public costOf(id: string): AgentCost | null {

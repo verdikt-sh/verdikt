@@ -95,6 +95,11 @@ import { vi } from "vitest";
 
 export { FAKE_GIT, FAKE_HEAD };
 
+export const WITH_COMMAND = {
+  VERDIKT_AGENT_COMMAND_EXECUTABLE: "/Applications/Verdikt",
+  VERDIKT_COMMAND_CLIENT: "/Applications/cli/verdikt.cjs",
+};
+
 export const FAKE_CLAUDE: FakeClaudeCodeFile = {
   path: "/fake/bin/claude",
   executable: true,

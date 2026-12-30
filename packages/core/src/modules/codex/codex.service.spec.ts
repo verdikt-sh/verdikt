@@ -2,7 +2,6 @@ import type {
   AgentChoice,
   AgentHooks,
   AgentStart,
-  AgentUnattendedRun,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import type { CodexSettings } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import {
@@ -41,6 +40,8 @@ const START: AgentStart = {
   permissionMode: "own",
   instruction: 'Say "hi".',
   isStep: false,
+  playsStep: false,
+  stepInstruction: null,
   hasCommand: false,
   accountEnv: {},
   lockedFolder: null,
@@ -63,6 +64,7 @@ const OWN: CodexSettings = {
   ownServer: false,
   credentialStore: null,
   shellEnvironment: { narrows: false, path: null, includeOnly: [] },
+  foldersKnown: [],
 };
 
 const SERVERS = JSON.stringify({
@@ -77,23 +79,6 @@ const SERVERS = JSON.stringify({
 
 const MCP_OPTION =
   'mcp_servers.verdikt_notes={url="http://127.0.0.1:47000/mcp/notes",bearer_token_env_var="VERDIKT_MCP_TOKEN",default_tools_approval_mode="approve"}';
-
-const RUN: AgentUnattendedRun = {
-  runId: "s1",
-  conversation: { kind: "new", id: "minted-by-verdikt" },
-  accountEnv: {},
-  prompt: "/review the login",
-  skillFile: "/work/repo/.claude/skills/review/SKILL.md",
-  instruction: "Say hi.",
-  outputs: [],
-  model: "default",
-  effort: "high",
-  permissionMode: "ask",
-  lockedFolder: null,
-  requestsFolder: null,
-  hooks: null,
-  mcpConfig: SERVERS,
-};
 
 const EVENTS = [
   "SessionStart",
@@ -277,25 +262,69 @@ describe("CodexService", () => {
     expect(args).toContain(MCP_OPTION);
   });
 
-  it("gives a step its hooks and its MCP servers, whose tools need no approval", async () => {
-    const runs = bed.service.agent().unattended;
+  const STEP = { isStep: true, playsStep: true, stepInstruction: "Return it." };
 
-    const launch = await runs?.start({ ...RUN, hooks: HOOKS });
+  it.each([
+    { conversation: { kind: "resume", id: CONVERSATION } as const },
+    {
+      conversation: { kind: "fork", from: CONVERSATION, id: "minted" } as const,
+    },
+  ])(
+    "says in the prompt what a step asks when it goes on from a conversation, which keeps its first instruction: $conversation.kind",
+    async ({ conversation }) => {
+      const { args } = await launched({ ...STEP, conversation });
 
-    expect(launch?.args).toContain(MCP_OPTION);
-    expect(launch?.args.join(" ")).toContain("hooks.Stop=");
-    expect(launch?.args.join(" ")).toContain("hooks.state=");
-    expect(launch?.args.join(" ")).not.toContain("53124");
+      expect(args[0]).toBe(conversation.kind);
+      expect(args.slice(-3)).toEqual([
+        "--",
+        CONVERSATION,
+        "Return it.\n\nFix the login",
+      ]);
+    },
+  );
+
+  it("says it in the prompt too when it could not read the user's own instructions, which it leaves alone", async () => {
+    bed.cli.settings = null;
+    const untold = await launched(STEP);
+    bed.cli.settings = OWN;
+    const told = await launched(STEP);
+
+    expect(told.args.at(-1)).toBe("Fix the login");
+    expect(untold.args.at(-1)).toBe("Return it.\n\nFix the login");
   });
 
-  it("starts a step without hooks when Codex does not say how it trusts them", async () => {
-    bed.cli.trust = Promise.resolve("refused");
+  describe("before a step", () => {
+    const place = { folder: "/work/repo", accountEnv: {} };
+    const conversation = { kind: "new", id: CONVERSATION } as const;
 
-    const launch = await bed.service
-      .agent()
-      .unattended?.start({ ...RUN, hooks: HOOKS });
+    function refusal() {
+      return bed.service.agent().sessions?.steps.refusalIn(place, conversation);
+    }
 
-    expect(launch?.args.join(" ")).not.toContain("hooks.");
+    it("refuses a folder Codex would first ask to trust, saying how to answer it once for the repository", async () => {
+      bed.files.trusts(["/work/repo/lane", "/work/repo"]);
+
+      await expect(refusal()).resolves.toContain('cd "/work/repo" && codex');
+    });
+
+    it.each(["/work/repo/lane", "/work/repo"])(
+      "lets it start once the user answered for %s",
+      async (known) => {
+        bed.files.trusts(["/work/repo/lane", "/work/repo"]);
+        bed.cli.settings = { ...OWN, foldersKnown: [known] };
+
+        await expect(refusal()).resolves.toBeNull();
+      },
+    );
+
+    it("lets it start when Codex does not tell its settings, or is missing, which its start says", async () => {
+      bed.files.trusts(["/work/repo"]);
+      bed.cli.settings = null;
+      await expect(refusal()).resolves.toBeNull();
+
+      bed.shell.runnables.clear();
+      await expect(refusal()).resolves.toBeNull();
+    });
   });
 
   it("starts without hooks when Codex does not say how it trusts them", async () => {

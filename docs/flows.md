@@ -163,17 +163,18 @@ A variant names its own agent with an `agent` field on its item, beside `skill`,
 
 The task view shows the agent of each session step, and the sidebar shows its icon at the right of the step.
 
-A Codex step runs `codex exec` once, in the step's terminal, with nobody to answer it: it reads the `SKILL.md` of its skill, as it was when the flow started, does the step, and ends with its reply and a value for each output the step declares. Once it exits, the outputs are recorded as if the step had posted them, and the reply ends the step as in a session: the step goes on when it carries the done marker, and waits otherwise. A Codex step that fails, or whose skill has no `SKILL.md`, waits; retry it to run it again, since it does not start twice.
+A step plays in a session of its own whatever its agent: you read what the agent does in its terminal, answer what it asks, and can talk to it again once the step is over. Codex and Grok get the instruction of the step and the outputs it declares like Claude, record each output with `verdikt output`, and end the step with the done marker. A step whose agent asks something waits for you, so give a step that must run alone `permissions: auto`, or `full-access`, which never asks.
 
-A Codex step may use every tool of the servers its `mcp:` names without asking, the ones that write included, since nobody is there to approve them. With `session: reuse` or `fork`, it gets its own sandbox again, whatever the earlier step had, and works in its own folder.
+A Codex or Grok step reads the `SKILL.md` of its skill as it was when the flow started, and does not start when the skill has none. With Codex, it uses the tools of the servers its `mcp:` names without asking, the ones that write included.
 
-A Grok step runs `grok --single` once, in the same way. Its limits are the sandbox of Grok: it writes in the folder of its step and the temporary folders alone, nothing in a locked task folder, and anywhere with `permissions: full-access`. In a folder you never told Grok to trust, Grok skips the project's own instructions, such as `AGENTS.md`: the step's terminal says so on its first line, and running `grok --trust` once in the main folder of the repository has them read. That also lets Grok load the hooks and the MCP servers of the project there, so do it only for a repository you trust.
+In a locked task folder, Codex writes elsewhere in the worktree, and Grok writes nothing at all.
 
-Three limits are Grok's own, and Verdikt checks them before the step starts. The step then fails with what to do:
+Some steps cannot start as they are. The step then fails with what to do, and you retry it once it is done:
 
-- **MCP servers**: Grok reads them only in a folder you trust. Verdikt writes the ones of a step in `~/.grok/workspaces/verdikt`, and never trusts it for you: the first time, run `cd ~/.grok/workspaces/verdikt && grok --trust` in a terminal, close Grok, then retry the step. A conversation takes servers only when it had some from its start: with `session: reuse` or `fork`, give the step the conversation starts in an `mcp:` too.
-- **The folder and the sandbox of a conversation** never change. A step that plays in another folder, such as an item with a worktree of its own, or in another sandbox, needs `session: new`.
-- **`session: fork`** works only in a repository you trusted with `grok --trust`, since Grok does not say otherwise which conversation the copy is.
+- **The folder**: Codex and Grok ask whether you trust a folder before they start, and a step waits for no such question. Answer it once in the main folder of the repository, with `codex` or `grok --trust` in a terminal: the worktrees of the repository follow. Do it only for a repository you trust, since the agent then loads the instructions, the hooks and the MCP servers of the project.
+- **The MCP servers of Grok**: it reads them only in a folder you trust. Verdikt writes the ones of a step in `~/.grok/workspaces/verdikt`, and never trusts it for you: the first time, run `cd ~/.grok/workspaces/verdikt && grok --trust` in a terminal, close Grok, then retry the step. A conversation takes servers only when it had some from its start: with `session: reuse` or `fork`, give the step the conversation starts in an `mcp:` too.
+- **The folder and the sandbox of a Grok conversation** never change. A step that plays in another folder, such as an item with a worktree of its own, or in another sandbox, needs `session: new`.
+- **The hooks**: Verdikt learns that a step is done from hooks it gives the agent. When it could not set them up, the step does not start, since it would never end.
 
 ## The conversation of a step
 
@@ -236,7 +237,7 @@ A server has a `url:` or a `command:`, not both. A `url:` is `https://`, or `htt
 
 The declarations are frozen with the run: editing an `mcp.yaml` does not change a run under way. A local server runs in the task's worktree while the step's session needs it, and stops with the step. The agent reaches every server through Verdikt, so it never gets a server's secrets or your sign-in.
 
-A step that names a server no file declares keeps the flow listed with its problem, `Step 1 gives the agent the MCP server jira, which neither .verdikt/mcp.yaml nor ~/.verdikt/mcp.yaml declares. Add it to .verdikt/mcp.yaml.`, and it cannot start. Only a `skill:` step takes `mcp:`, and only Claude can use MCP servers for now. A personal flow may find its servers in one repo and not in another: the Flows page then says `Not ready in <repo>`, its page says why, and New task refuses it in that repo only.
+A step that names a server no file declares keeps the flow listed with its problem, `Step 1 gives the agent the MCP server jira, which neither .verdikt/mcp.yaml nor ~/.verdikt/mcp.yaml declares. Add it to .verdikt/mcp.yaml.`, and it cannot start. Only a `skill:` step takes `mcp:`. A personal flow may find its servers in one repo and not in another: the Flows page then says `Not ready in <repo>`, its page says why, and New task refuses it in that repo only.
 
 ## Inputs
 
@@ -521,7 +522,7 @@ steps:
     tools: [clients, stats] # every tool of clients/, and the tool stats
 ```
 
-The agent of the step is told these names. They are advice: it can still use the other tools of the project. A Codex step is told them only with full access, `permissions: full-access`, since its sandbox lets it run no tool otherwise: check it when a flow gives `tools:` to a Codex step. A Grok step runs them in its sandbox.
+The agent of the step is told these names. They are advice: it can still use the other tools of the project.
 
 A name that is neither a tool nor a folder of tools keeps the flow listed with its problem, and the question at Start covers the tools named here that are new or changed.
 
@@ -566,7 +567,7 @@ In an agent's session, the command ends after 90 seconds with 3 or 5 and gives t
 
 In a `run:` script, the command waits for the end of the tool, the answer of the user included, until the `timeout:` of the step stops the script: 10 minutes when unset. When the script ends or its step is stopped, its calls end too: a question still open closes, and a tool that still runs is stopped, even one started in the background. A Retry asks and runs again.
 
-A Codex step runs this command only with full access. Otherwise the sandbox of Codex keeps every `"$VERDIKT_COMMAND"` from reaching Verdikt: the command fails at once and says so, with code 4 for `tool`. A `notify:` script and the test of a step cannot run tools.
+In a Codex step, write `verdikt tool`, which works in every permission mode. Without full access, the sandbox of Codex keeps `"$VERDIKT_COMMAND"` from reaching Verdikt: the command fails at once and says so, with code 4 for `tool`. A `notify:` script and the test of a step cannot run tools.
 
 ## One step for each item
 
@@ -651,7 +652,7 @@ When a lane changed the same lines as the task or a lane merged before it, git w
     always: true # review every merge, clean or not
 ```
 
-`agent:` takes the same names as [on a skill step](#the-agent-of-a-step). Its command is asked for before the flow starts, like that of any step. Codex and Grok run once, with nobody at their terminal: when one leaves markers or stops on an error, **Open its session** replaces **Resolve in a session**, and you finish the work in the files, then press `Next step` there.
+`agent:` takes the same names as [on a skill step](#the-agent-of-a-step). Its command is asked for before the flow starts, like that of any step.
 
 Git writes no marker for some conflicts: one lane deletes a file another changes, both change an image, or both rename the same file. No agent decides those, you do. The step waits and says what each side did, such as `docs deleted logo.svg, design changed it`, and you click the version to keep, or **Delete the file**. When the lane also conflicts in a text, the agent resolves the text first; when it does not, no session opens. Once each file has its version, the merge goes on by itself, and the merge step says what was kept. If you change such a file yourself while the step waits, your first click replaces nothing: the step says the file changed and offers to keep it as it is. When git has no two versions to offer, you keep the files as they are, after you put them right by hand if needed, or leave the lane out.
 

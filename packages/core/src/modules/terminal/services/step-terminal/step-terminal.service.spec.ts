@@ -29,10 +29,7 @@ import {
   modelNotListed,
   type StepTerminalBed,
 } from "@repo/core/test-utils/step-terminal-testing";
-import {
-  FAKE_CLAUDE,
-  firstSessionOf,
-} from "@repo/core/test-utils/task-creation-testing";
+import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import {
   framesOf,
   pause,
@@ -123,29 +120,6 @@ describe("StepTerminalService", () => {
       session: firstSessionOf(TASK_ID),
     });
   }
-
-  it("writes what the agent says of the folder above what the step prints, then runs its command", async () => {
-    const start = sessions.start.bind(sessions);
-    vi.spyOn(sessions, "start").mockImplementation((asked, spawn) =>
-      start(asked, (given) =>
-        spawn({
-          ...given,
-          noticeIn: () => Promise.resolve("This folder's not read."),
-        }),
-      ),
-    );
-    await createTask();
-
-    const { command, args } = (await bed.claudeAt(0)).input;
-
-    expect(command).toBe("/bin/sh");
-    expect(args.slice(0, 4)).toEqual([
-      "-c",
-      `printf '%s\\n\\n' "$0"; exec "$@"`,
-      "This folder's not read.",
-      FAKE_CLAUDE.path,
-    ]);
-  });
 
   it("fails the step before its program starts, with the reason its agent gives for that folder", async () => {
     const start = sessions.start.bind(sessions);

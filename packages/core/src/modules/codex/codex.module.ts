@@ -21,7 +21,6 @@ import { CodexService } from "@repo/core/modules/codex/codex.service";
 import { CodexSandboxDomainService } from "@repo/core/modules/codex/domain/services/codex-sandbox/codex-sandbox.domain-service";
 import { CodexShellEnvironmentDomainService } from "@repo/core/modules/codex/domain/services/codex-shell-environment/codex-shell-environment.domain-service";
 import { CodexSpeedDomainService } from "@repo/core/modules/codex/domain/services/codex-speed/codex-speed.domain-service";
-import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
 import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
 import { CodexInstallationService } from "@repo/core/modules/codex/services/codex-installation/codex-installation.service";
@@ -33,7 +32,6 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
-const FILES_FOLDER = "codex-sessions";
 const HOME_FOLDER = "codex-home";
 const PRINT_FOLDER = "codex-print";
 
@@ -47,9 +45,7 @@ const PRINT_FOLDER = "codex-print";
       ): CodexPort =>
         config.getAdapterMode() === "fake"
           ? new FakeCodexAdapter()
-          : new NodeCodexAdapter(processes, {
-              folder: join(dirname(config.getSqlitePath()), FILES_FOLDER),
-            }),
+          : new NodeCodexAdapter(processes),
       inject: [CoreConfigService, ProcessService],
     },
     {
@@ -84,7 +80,6 @@ const PRINT_FOLDER = "codex-print";
           : new CodexTokenSourceAdapter(),
       inject: [CoreConfigService],
     },
-    CodexStartDomainService,
     CodexSpeedDomainService,
     CodexSandboxDomainService,
     CodexShellEnvironmentDomainService,

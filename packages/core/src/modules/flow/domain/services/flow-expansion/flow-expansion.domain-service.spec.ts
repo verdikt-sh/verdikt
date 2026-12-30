@@ -1298,39 +1298,39 @@ describe("FlowExpansionDomainService", () => {
     });
 
     expect(start.instruction).toBe(
-      'For this step, use the tools stats/.\n\nThis step of a Verdikt flow returns values to the steps after it: record each one with `"$VERDIKT_COMMAND" output <name>=<value>`. It returns pr_url (url, required) and notes (text). The step does not end while a required one is missing.',
+      'For this step, use the tools stats/.\n\nThis step of a Verdikt flow returns values to the steps after it: record each one once with `verdikt output <name>=<value>`, even if its skill says to use `"$VERDIKT_COMMAND" output`. It returns pr_url (url, required) and notes (text). The step does not end while a required one is missing.',
     );
   });
 
-  it.each([
-    { agent: null, permissions: "ask", isTold: true },
-    { agent: "codex", permissions: "full-access", isTold: true },
-    { agent: "codex", permissions: "auto", isTold: false },
-  ] as const)(
-    "tells a step of agent $agent under $permissions its tools only when its sandbox lets it run them",
-    ({ agent, permissions, isTold }) => {
-      const steps = SHIP.steps.map((step) =>
-        step.kind === "skill"
-          ? { ...step, agent, tools: ["stats"], transition: "waits" as const }
-          : step,
-      );
-      const launch = expansion.expanded({
-        prompt: "/ship",
-        flows: [flow("ship", { definition: { ...SHIP, permissions, steps } })],
-        choices: TOOLBAR,
-        scripts: NO_SCRIPTS,
-        subFlows: new Map(),
-        servers: NO_SERVERS,
-        tools: [offeredTool("stats")],
-        filled: null,
-        skills: ["research", "implement"],
-      });
+  it("tells a step of any agent its tools, whatever the permissions of the flow", () => {
+    const steps = SHIP.steps.map((step) =>
+      step.kind === "skill"
+        ? {
+            ...step,
+            agent: "codex",
+            tools: ["stats"],
+            transition: "waits" as const,
+          }
+        : step,
+    );
+    const launch = expansion.expanded({
+      prompt: "/ship",
+      flows: [
+        flow("ship", { definition: { ...SHIP, permissions: "auto", steps } }),
+      ],
+      choices: TOOLBAR,
+      scripts: NO_SCRIPTS,
+      subFlows: new Map(),
+      servers: NO_SERVERS,
+      tools: [offeredTool("stats")],
+      filled: null,
+      skills: ["research", "implement"],
+    });
 
-      expect(startOf(launch).instruction).toBe(
-        isTold ? "For this step, use the tools stats." : null,
-      );
-    },
-  );
+    expect(startOf(launch).instruction).toBe(
+      "For this step, use the tools stats.",
+    );
+  });
 
   it("maps the flow's default permissions to the session's own mode, and keeps the others", () => {
     const own = expansion.expanded({

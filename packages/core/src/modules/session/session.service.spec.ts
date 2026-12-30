@@ -376,7 +376,6 @@ describe("SessionService", () => {
           ),
         },
         tellsStatus: true,
-        noticeIn: expect.any(Function),
         requireIn: expect.any(Function),
       });
       expect(start.args[1]).not.toBe(FIRST);

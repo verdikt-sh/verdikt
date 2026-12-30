@@ -38,8 +38,6 @@ export const CODEX_AGENT = {
   modelPrefixes: ["gpt-", "codex-"],
   modelNameOf: codexModelNameOf,
   step: {
-    runs: "unattended",
     capabilities: ["mcp", "resume", "usage"],
-    runsCommandUnder: "full-access",
   },
 } as const satisfies AgentDescription;

@@ -61,11 +61,18 @@ describe("CodexSandboxDomainService", () => {
         "workspace-write",
         "-a",
         "on-request",
-        "--add-dir",
-        REQUESTS,
+        "-c",
+        `sandbox_workspace_write.writable_roots=["/opt/shared","${REQUESTS}"]`,
       ],
     },
-    { mode: "auto", flags: ["--approve-for-me", "--add-dir", REQUESTS] },
+    {
+      mode: "auto",
+      flags: [
+        "--approve-for-me",
+        "-c",
+        `sandbox_workspace_write.writable_roots=["/opt/shared","${REQUESTS}"]`,
+      ],
+    },
     { mode: "full-access", flags: ["-s", "danger-full-access", "-a", "never"] },
   ] as const)(
     "lets the agent write its requests, and nothing more, in the mode $mode",
@@ -79,6 +86,22 @@ describe("CodexSandboxDomainService", () => {
       ).toEqual(flags);
     },
   );
+
+  it("never gives a folder with --add-dir, which Codex refuses for a conversation it resumes", () => {
+    for (const permissionMode of ["accept-edits", "auto"] as const) {
+      const flags = sandboxes.argumentsOf({
+        ...NOTHING,
+        permissionMode,
+        requestsFolder: REQUESTS,
+        own: null,
+      });
+
+      expect(flags).not.toContain("--add-dir");
+      expect(flags).toContain(
+        `sandbox_workspace_write.writable_roots=["${REQUESTS}"]`,
+      );
+    }
+  });
 
   it.each([
     {

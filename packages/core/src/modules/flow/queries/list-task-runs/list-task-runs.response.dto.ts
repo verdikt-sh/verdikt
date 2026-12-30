@@ -89,7 +89,6 @@ export interface MergeAgentResponseDto {
   review: boolean;
   paths: string[];
   hunks: number;
-  runsOnce: boolean;
 }
 
 export interface SubFlowRunResponseDto {

@@ -22,6 +22,8 @@ import {
 import {
   readsClaudeFrom,
   startCostSession,
+  hearsSession,
+  sessionEventsWritten,
 } from "@repo/core/test-utils/cost-testing";
 import { bootFlows, type FlowBed } from "@repo/core/test-utils/flow-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -64,19 +66,32 @@ describe("ConversationFileService", () => {
     await rm(home, { recursive: true, force: true });
   });
 
-  async function codexSession(id: string): Promise<void> {
+  async function codexSession(id: string): Promise<string> {
+    const conversationId = `${id.slice(0, -1)}9`.replace(
+      "-9000-",
+      `-800${id.slice(-1)}-`,
+    );
     await startCostSession(bed.module, {
       id,
       taskId: TASK,
-      conversationId: `${id.slice(0, -1)}9`.replace(
-        "-9000-",
-        `-800${id.slice(-1)}-`,
-      ),
+      conversationId,
       conversationFile: null,
       startedAt: START,
       agent: "codex",
       stepIndex: 0,
     });
+    return conversationId;
+  }
+
+  async function repliedUnfound(id: string): Promise<void> {
+    const conversationId = await codexSession(id);
+    hearsSession(bed.module, {
+      id,
+      conversationId,
+      event: "Stop",
+      at: START,
+    });
+    await sessionEventsWritten(bed.module, 1);
   }
 
   async function wrote(id: string, ...lines: string[]): Promise<string> {
@@ -141,7 +156,7 @@ describe("ConversationFileService", () => {
   });
 
   it("says a session whose file it cannot find is not counted, until it finds it", async () => {
-    await codexSession(FIRST);
+    await repliedUnfound(FIRST);
     await catchUp.run();
     expect(await gaps()).toEqual([
       { session_id: FIRST, reason: "agent-reports-nothing" },
@@ -154,7 +169,7 @@ describe("ConversationFileService", () => {
   });
 
   it("says a session whose files cannot be searched is not counted", async () => {
-    await codexSession(FIRST);
+    await repliedUnfound(FIRST);
     vi.spyOn(codex, "conversationFilesOf").mockRejectedValue(
       new Error("not allowed"),
     );

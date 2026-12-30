@@ -55,7 +55,6 @@ const CLAUDE: AgentProviderPort = {
   find: () => Promise.resolve(null),
   models: null,
   sessions: null,
-  unattended: null,
   signIn: null,
   print: null,
   cost: null,

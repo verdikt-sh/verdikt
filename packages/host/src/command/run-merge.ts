@@ -68,7 +68,7 @@ export function mergeNeed(open: OpenMerge): RunNeed | null {
       ...(sessionId === null
         ? []
         : [
-            `${merge.agent?.runsOnce === true ? "Resolve it in the files, then go on from its session" : "Resolve it in its session"}: verdikt session screen ${shortIdOf(sessionId)}`,
+            `Resolve it in its session: verdikt session screen ${shortIdOf(sessionId)}`,
           ]),
       `Or leave "${conflict.lane}" out.`,
     ].join(" "),

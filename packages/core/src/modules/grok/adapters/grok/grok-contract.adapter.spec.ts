@@ -19,7 +19,6 @@ import type {
 import { NodeGrokAdapter } from "@repo/core/modules/grok/adapters/grok/node-grok.adapter";
 import { shellOver } from "@repo/core/test-utils/codex-testing";
 import { FakeShellEnvironmentAdapter } from "@repo/core/test-utils/fake-adapters";
-import { grokProjectsIn } from "@repo/core/test-utils/grok-usage-testing";
 import { bootRealProcessService } from "@repo/core/test-utils/process-testing";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -37,7 +36,6 @@ interface Opened {
 
 const VERSION = "grok 2.0.25 (d45bc0d81417) [unified]";
 const CONVERSATION = "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b";
-const LINES = ['{"role":"user"}', '{"role":"assistant"}'];
 
 const HOOKS: readonly GrokHook[] = ["SessionStart", "Stop"].map((event) => ({
   event,
@@ -283,40 +281,6 @@ describe.each([
     await expect(grok.isSignedIn(executable)).resolves.toBeNull();
     await expect(grok.listedSkills(executable, tmpdir())).resolves.toBeNull();
   });
-
-  it("reads the lines of a conversation, and nothing for one it does not know", async () => {
-    const { grok, home, wrote } = await open();
-    await expect(
-      grok.conversationLines(grokProjectsIn(home), CONVERSATION),
-    ).resolves.toBeNull();
-
-    await wrote(CONVERSATION, LINES);
-
-    await expect(
-      grok.conversationLines(grokProjectsIn(home), CONVERSATION),
-    ).resolves.toEqual(LINES);
-    await expect(
-      grok.conversationLines(grokProjectsIn(home), "other"),
-    ).resolves.toBeNull();
-  });
-
-  it.each([
-    { folder: "repo", skips: true },
-    { folder: "trusted", skips: false },
-    { folder: "bare", skips: false },
-  ])(
-    "says whether Grok leaves out the instructions of the project in the folder $folder: $skips",
-    async ({ folder, skips }) => {
-      const { grok, executable, untrusted } = await open();
-
-      await expect(
-        grok.skipsInstructions(executable, {
-          folder: await untrusted(folder),
-          env: {},
-        }),
-      ).resolves.toBe(skips);
-    },
-  );
 
   it("says whether Grok trusts a folder", async () => {
     const { grok, executable, untrusted } = await open();

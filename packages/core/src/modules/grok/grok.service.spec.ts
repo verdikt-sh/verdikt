@@ -3,9 +3,7 @@ import type {
   AgentHooks,
   AgentPrintRequest,
   AgentStart,
-  AgentUnattendedRun,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
-import { AgentCannotPlayStepException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import {
   GrokMissingException,
   GrokModelNotListedException,
@@ -28,6 +26,8 @@ const START: AgentStart = {
   permissionMode: "own",
   instruction: "Say hi.",
   isStep: false,
+  playsStep: false,
+  stepInstruction: null,
   hasCommand: false,
   accountEnv: {},
   lockedFolder: null,
@@ -54,22 +54,17 @@ const SERVERS = JSON.stringify({
   },
 });
 
-const RUN: AgentUnattendedRun = {
-  runId: CONVERSATION,
-  conversation: { kind: "new", id: CONVERSATION },
-  accountEnv: {},
-  hooks: null,
-  mcpConfig: null,
-  prompt: "/review the login",
-  skillFile: "/work/repo/.claude/skills/review/SKILL.md",
-  instruction: "Say hi.",
-  outputs: ["plan"],
-  model: "default",
-  effort: "high",
-  permissionMode: "ask",
-  lockedFolder: null,
-  requestsFolder: null,
+const STEP: Partial<AgentStart> = {
+  isStep: true,
+  playsStep: true,
+  stepInstruction: "Return it.",
+  hasCommand: true,
+  hooks: HOOKS,
 };
+
+const COMMAND_RULE = ["--allow", "Bash(verdikt *)"];
+
+const PLUGIN = ["--plugin-dir", "/fake/grok-plugin"];
 
 const PRINT: AgentPrintRequest = {
   size: "medium",
@@ -86,15 +81,14 @@ const PRINT: AgentPrintRequest = {
 
 const PROMPT = ["--rules", "Say hi.", "--", "Fix the login"];
 
-function assistantLine(text: string): string {
-  return JSON.stringify({
-    role: "assistant",
-    message: { content: [{ type: "text", text }] },
-  });
-}
-
 describe("GrokService", () => {
   let bed: GrokBed;
+
+  function refusal(folder: string, conversation: AgentStart["conversation"]) {
+    return bed.service
+      .agent()
+      .sessions?.steps.refusalIn({ folder, accountEnv: {} }, conversation);
+  }
 
   beforeEach(() => {
     bed = grokBed();
@@ -119,20 +113,8 @@ describe("GrokService", () => {
     return ready.launch({ ...START, model: choice.model, ...start });
   }
 
-  async function unattended(run: Partial<AgentUnattendedRun> = {}) {
-    const runs = bed.service.agent().unattended;
-    if (runs === null) {
-      throw new TypeError("Grok runs no step");
-    }
-    return {
-      launch: await runs.start({ ...RUN, ...run }),
-      closing: () =>
-        runs.closingMessage({
-          runId: "another",
-          conversationId: CONVERSATION,
-          conversationsFolder: null,
-        }),
-    };
+  function played(start: Partial<AgentStart> = {}) {
+    return launched({ ...STEP, ...start });
   }
 
   it("starts the conversation Verdikt names with the settings of the user, the instruction, and the prompt last after --", async () => {
@@ -302,7 +284,6 @@ describe("GrokService", () => {
 
     bed.shell.runnables.clear();
     await expect(launched()).rejects.toThrow(GrokMissingException);
-    await expect(unattended()).rejects.toThrow(GrokMissingException);
   });
 
   it.each([
@@ -315,74 +296,34 @@ describe("GrokService", () => {
     await expect(bed.service.agent().signIn?.state()).resolves.toBe(state);
   });
 
-  it.each([
-    { mode: "ask", lockedFolder: null, sandbox: ["--sandbox", "workspace"] },
-    { mode: "full-access", lockedFolder: null, sandbox: [] },
-    {
-      mode: "full-access",
+  it("lets a step run the command of Verdikt without asking, and nothing else", async () => {
+    const step = await played({ permissionMode: "ask" });
+    const held = await launched({ hasCommand: true, permissionMode: "ask" });
+
+    expect(step.args).toEqual([
+      "--session-id",
+      CONVERSATION,
+      "--permission-mode",
+      "default",
+      ...COMMAND_RULE,
+      ...PLUGIN,
+      ...PROMPT,
+    ]);
+    expect(held.args).not.toContain("Bash(verdikt *)");
+  });
+
+  it("keeps a step out of a locked task folder with the sandbox that writes nowhere", async () => {
+    const { args } = await played({
+      permissionMode: "full-access",
       lockedFolder: "/work/repo",
-      sandbox: ["--sandbox", "read-only"],
-    },
-  ] as const)(
-    "runs a step of the mode $mode, locked to $lockedFolder, with $sandbox and no one to ask",
-    async ({ mode, lockedFolder, sandbox }) => {
-      const { launch } = await unattended({
-        permissionMode: mode,
-        lockedFolder,
-      });
+    });
 
-      expect(launch.args.slice(0, -4)).toEqual([
-        "--session-id",
-        CONVERSATION,
-        "--permission-mode",
-        "bypassPermissions",
-        ...sandbox,
-      ]);
-      expect(launch.args.at(-3)).toMatch(
-        /^Say hi\.[\s\S]*"outputs":\{"plan":"<text, or null>"\}/u,
-      );
-      expect(launch.env).toEqual({
-        GROK_CONFIG: '{"models":{"default_reasoning_effort":"high"}}',
-      });
-      expect(launch.args.at(-2)).toBe("--single");
-      expect(launch.args.at(-1)).toMatch(/^Follow the skill \/review: /u);
-    },
-  );
-
-  it.each([
-    ['{"reply":"Done.","outputs":{"plan":"ship"}}'],
-    ['Here it is:\n```json\n{"reply":"Done.","outputs":{"plan":"ship"}}\n```'],
-  ])(
-    "reads the closing message of a step from its last reply: %s",
-    async (text) => {
-      const { closing } = await unattended();
-      bed.grok.wrote(CONVERSATION, [
-        assistantLine("I start."),
-        assistantLine(text),
-      ]);
-
-      await expect(closing()).resolves.toEqual({
-        message: { reply: "Done.", outputs: { plan: "ship" } },
-        problem: null,
-      });
-    },
-  );
-
-  it("says before a step that Grok leaves out the instructions of the project, only in a folder it does not trust", async () => {
-    const runs = bed.service.agent().unattended;
-    bed.grok.untrusted.add("/work/repo");
-
-    await expect(
-      runs?.noticeIn({ folder: "/work/repo", accountEnv: {} }),
-    ).resolves.toContain("AGENTS.md");
-    await expect(
-      runs?.noticeIn({ folder: "/work/trusted", accountEnv: {} }),
-    ).resolves.toBeNull();
-
-    bed.shell.runnables.clear();
-    await expect(
-      runs?.noticeIn({ folder: "/work/repo", accountEnv: {} }),
-    ).resolves.toBeNull();
+    expect(args[args.indexOf("--sandbox") + 1]).toBe("read-only");
+    expect((await played()).args).not.toContain("--sandbox");
+    expect(bed.service.agent().sessions).toMatchObject({
+      locksFolder: false,
+      steps: { locksFolder: true },
+    });
   });
 
   it("prints an answer with its instructions in the prompt, deletes the conversation it left, and writes no title", async () => {
@@ -429,7 +370,7 @@ describe("GrokService", () => {
       bed.grok.heldIn(EARLIER, {
         folder: "/work/repo",
         addedFolders: [`${SERVERS_ROOT}/first`],
-        sandbox: "workspace",
+        sandbox: "off",
       });
     });
 
@@ -438,84 +379,102 @@ describe("GrokService", () => {
       {
         conversation: fork,
         flags: ["--resume", EARLIER, "--fork-session"],
-        plugin: ["--plugin-dir", "/fake/grok-plugin"],
+        plugin: PLUGIN,
       },
     ])(
-      "goes on with $flags in the same sandbox, its instruction in the prompt",
+      "goes on with $flags, with what the step asks in the prompt, since the conversation keeps its first instruction",
       async ({ conversation, flags, plugin }) => {
-        const { launch } = await unattended({ conversation, hooks: HOOKS });
+        const { args } = await played({ conversation });
 
-        expect(launch.args.slice(0, -2)).toEqual([
+        expect(args).toEqual([
           ...flags,
-          "--permission-mode",
-          "bypassPermissions",
-          "--sandbox",
-          "workspace",
+          ...COMMAND_RULE,
           ...plugin,
+          "--rules",
+          "Say hi.",
+          "--",
+          "Return it.\n\nFix the login",
         ]);
-        expect(launch.args.at(-1)).toMatch(
-          /^Say hi\.[\s\S]*\/review the login$/u,
-        );
       },
     );
 
     it.each([
-      { lockedFolder: "/t1", permissionMode: "ask" },
-      { lockedFolder: null, permissionMode: "full-access" },
-    ] as const)(
-      "refuses a conversation that started in another sandbox: $permissionMode, $lockedFolder",
-      async (run) => {
+      { first: "off", lockedFolder: "/t1", needed: "read-only" },
+      { first: "read-only", lockedFolder: null, needed: "off" },
+    ])(
+      "refuses a conversation that started in the sandbox $first when the step needs $needed, and lets a person go on with it",
+      async ({ first, lockedFolder, needed }) => {
+        bed.grok.heldIn(EARLIER, {
+          folder: "/work/repo",
+          addedFolders: [],
+          sandbox: first,
+        });
+
         await expect(
-          unattended({ ...run, conversation: resume }),
-        ).rejects.toThrow("Grok keeps a conversation in the sandbox");
+          played({ lockedFolder, conversation: resume }),
+        ).rejects.toThrow(`${first}, and this step needs ${needed}`);
+        await expect(
+          launched({ lockedFolder, conversation: resume }),
+        ).resolves.toBeDefined();
       },
     );
 
-    it("refuses another folder than the first one of the conversation", async () => {
-      const runs = bed.service.agent().unattended;
+    it("goes on from a conversation of an earlier version, whose sandbox still wrote", async () => {
+      bed.grok.heldIn(EARLIER, {
+        folder: "/work/repo",
+        addedFolders: [],
+        sandbox: "workspace",
+      });
 
-      await expect(
-        runs?.refusalIn({ folder: "/work/repo", accountEnv: {} }, resume),
-      ).resolves.toBeNull();
-      await expect(
-        runs?.refusalIn({ folder: "/work/lane", accountEnv: {} }, resume),
-      ).resolves.toContain("the folder it started in, /work/repo");
+      await expect(played({ conversation: resume })).resolves.toBeDefined();
     });
 
-    it("refuses a fork it could not follow: in a folder Grok does not trust, or without its hooks", async () => {
-      const runs = bed.service.agent().unattended;
-      bed.grok.untrusted.add("/work/repo");
+    it("refuses another folder than the first one of the conversation", async () => {
+      await expect(refusal("/work/repo", resume)).resolves.toBeNull();
+      await expect(refusal("/work/lane", resume)).resolves.toContain(
+        "the folder it started in, /work/repo",
+      );
+    });
 
-      await expect(
-        runs?.refusalIn({ folder: "/work/repo", accountEnv: {} }, fork),
-      ).resolves.toContain("grok --trust");
-      await expect(
-        runs?.refusalIn({ folder: "/work/repo", accountEnv: {} }, resume),
-      ).resolves.toBeNull();
-      await expect(unattended({ conversation: fork })).rejects.toThrow(
-        AgentCannotPlayStepException,
+    it("refuses a folder Grok would first ask to trust, whatever the conversation", async () => {
+      bed.grok.untrusted.add("/work/repo");
+      const fresh = { kind: "new", id: CONVERSATION } as const;
+
+      for (const conversation of [fresh, resume, fork]) {
+        await expect(refusal("/work/repo", conversation)).resolves.toContain(
+          "grok --trust",
+        );
+      }
+    });
+
+    it("refuses only a fork, whose new name only a hook tells, when Grok does not say whether it trusts the folder", async () => {
+      vi.spyOn(bed.grok, "isTrusted").mockResolvedValue(null);
+
+      await expect(refusal("/work/repo", resume)).resolves.toBeNull();
+      await expect(refusal("/work/repo", fork)).resolves.toContain(
+        "grok --trust",
       );
     });
 
     it("gives the servers of a new conversation in a folder of its own, the token in the environment alone", async () => {
-      const { launch } = await unattended({ mcpConfig: SERVERS });
+      const { args } = await played({ mcpConfig: SERVERS });
       const folder = `${SERVERS_ROOT}/${CONVERSATION}`;
 
-      expect(launch.args[launch.args.indexOf("--add-dir") + 1]).toBe(folder);
+      expect(args[args.indexOf("--add-dir") + 1]).toBe(folder);
       expect(bed.grok.keptServers).toEqual(new Map([[folder, SERVERS]]));
     });
 
     it("rewrites the servers of an earlier conversation where it reads them, and empties them for a step without any", async () => {
       const first = `${SERVERS_ROOT}/first`;
 
-      const { launch } = await unattended({
+      const { args } = await played({
         conversation: resume,
         mcpConfig: SERVERS,
       });
-      expect(launch.args).not.toContain("--add-dir");
+      expect(args).not.toContain("--add-dir");
       expect(bed.grok.keptServers.get(first)).toBe(SERVERS);
 
-      await unattended({ conversation: resume });
+      await played({ conversation: resume });
       expect(bed.grok.keptServers.get(first)).toBe('{"mcpServers":{}}');
     });
 
@@ -523,11 +482,11 @@ describe("GrokService", () => {
       bed.grok.heldIn(EARLIER, {
         folder: "/work/repo",
         addedFolders: [],
-        sandbox: "workspace",
+        sandbox: "off",
       });
 
       await expect(
-        unattended({ conversation: resume, mcpConfig: SERVERS }),
+        played({ conversation: resume, mcpConfig: SERVERS }),
       ).rejects.toThrow("only to a conversation that had some from its start");
     });
 
@@ -535,21 +494,10 @@ describe("GrokService", () => {
       bed.grok.untrusted.add(SERVERS_ROOT);
       const said = `cd "${SERVERS_ROOT}" && grok --trust`;
 
-      await expect(unattended({ mcpConfig: SERVERS })).rejects.toThrow(said);
+      await expect(played({ mcpConfig: SERVERS })).rejects.toThrow(said);
       await expect(launched({ mcpConfig: SERVERS })).rejects.toThrow(said);
-      await expect(unattended()).resolves.toBeDefined();
+      await expect(played()).resolves.toBeDefined();
     });
-  });
-
-  it("says when a step left no closing message, or one that cannot be read", async () => {
-    const { closing } = await unattended();
-    await expect(closing()).resolves.toEqual({
-      message: null,
-      problem: "Grok wrote no closing message",
-    });
-
-    vi.spyOn(bed.grok, "conversationLines").mockRejectedValue(new Error("no"));
-    await expect(closing()).resolves.toMatchObject({ message: null });
   });
 
   function skillsIn(folder = "/work/repo") {

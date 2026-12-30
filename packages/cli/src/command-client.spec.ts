@@ -262,31 +262,39 @@ describe("CommandClient", () => {
     expect(heard).toEqual(["/command", "Bearer hook"]);
   });
 
-  it("leaves the command in the mailbox of a session that has one, which its network may not reach", async () => {
-    const requests = join(home, "requests");
-    const answers = join(home, "answers");
-    await mkdir(requests);
-    await mkdir(answers);
-    const env = {
-      ...(await sessionAnswers(200, '{"kind":"exit","code":3}\n')),
-      VERDIKT_COMMAND_REQUESTS: requests,
-      VERDIKT_COMMAND_ANSWERS: answers,
-    };
+  it.each([
+    ["task", "list"],
+    ["output", "a=b"],
+    ["flow", "answer", "ship"],
+  ])(
+    "leaves the command %s %s in the mailbox of a session that has one, which its network may not reach",
+    async (...argv) => {
+      const requests = join(home, "requests");
+      const answers = join(home, "answers");
+      await mkdir(requests);
+      await mkdir(answers);
+      const env = {
+        ...(await sessionAnswers(200, '{"kind":"exit","code":3}\n')),
+        VERDIKT_COMMAND: "/plugin/verdikt",
+        VERDIKT_COMMAND_REQUESTS: requests,
+        VERDIKT_COMMAND_ANSWERS: answers,
+      };
 
-    const ran = run(["task", "list"], { env });
-    const asked = await vi.waitFor(async () => {
-      const [name = ""] = await readdir(requests);
-      expect(name).toMatch(/\.json$/u);
-      return name;
-    });
-    await writeFile(
-      join(answers, asked.replace(".json", ".ndjson")),
-      '{"kind":"exit","code":0}\n',
-    );
+      const ran = run(argv, { env });
+      const asked = await vi.waitFor(async () => {
+        const [name = ""] = await readdir(requests);
+        expect(name).toMatch(/\.json$/u);
+        return name;
+      });
+      await writeFile(
+        join(answers, asked.replace(".json", ".ndjson")),
+        '{"kind":"exit","code":0}\n',
+      );
 
-    await expect(ran).resolves.toMatchObject({ exit: 0 });
-    expect(heard).toEqual([]);
-  });
+      await expect(ran).resolves.toMatchObject({ exit: 0, gestures: [] });
+      expect(heard).toEqual([]);
+    },
+  );
 
   it("says why a session is refused", async () => {
     const env = await sessionAnswers(403, "");

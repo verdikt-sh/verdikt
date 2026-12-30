@@ -1,6 +1,5 @@
 export type AgentCapability =
   | "sessions"
-  | "unattended"
   | "models"
   | "status"
   | "resume"

@@ -83,16 +83,4 @@ describe("GrokConversationService", () => {
     expect(conversation.saidIn(text)).toBeNull();
     expect(conversation.turnIn(text)).toBeNull();
   });
-
-  it("gives the last reply that holds a text", () => {
-    expect(
-      conversation.lastReplyIn([
-        line("assistant", ["One"]),
-        line("assistant", ["Two"]),
-        line("assistant", []),
-        line("user", ["Three"]),
-      ]),
-    ).toBe("Two");
-    expect(conversation.lastReplyIn([])).toBeNull();
-  });
 });

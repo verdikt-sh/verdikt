@@ -61,7 +61,6 @@ const AGENT = {
   review: false,
   paths: ["a.md"],
   hunks: 1,
-  runsOnce: false,
 };
 
 function heldOn(
