@@ -1403,42 +1403,52 @@ steps:
     agent: grok
 `;
 
-test("a Grok step in a folder Grok does not trust does not start, and says how to trust it", async () => {
-  const platform = repoWithSkills();
-  scratch.push(platform);
-  const flows = join(platform.root, ".verdikt", "flows");
-  mkdirSync(flows, { recursive: true });
-  writeFileSync(join(flows, "grok-alone.yaml"), GROK_ALONE);
-  commitAll(platform.root, "add the skills and the flow");
-  const grokBin = fakeGrok(
-    { reply: "Reviewed.", outputs: {} },
-    { FAKE_GROK_UNTRUSTED: "1" },
-  );
-  const claude = fakeClaude();
-  const env = { ...claude, PATH: `${grokBin}:${claude.PATH ?? ""}` };
-  await withApp(
-    test.info().outputPath("user-data"),
-    async (app) => {
-      const page = await app.firstWindow();
-      await openNewTask(app, page);
-      await addGitRepository(app, page, platform.root);
-      const { taskId } = await submitSession(page, `/grok-alone ${ARGUMENT}`);
+for (const { why, given, said } of [
+  {
+    why: "in a folder Grok does not trust",
+    given: { FAKE_GROK_UNTRUSTED: "1" },
+    said: "Run grok --trust once in the main folder",
+  },
+  {
+    why: "with Grok signed out",
+    given: { FAKE_GROK_SIGNED_OUT: "1" },
+    said: "Run grok login in a terminal",
+  },
+]) {
+  test(`a Grok step ${why} does not start, and says what to do`, async () => {
+    const platform = repoWithSkills();
+    scratch.push(platform);
+    const flows = join(platform.root, ".verdikt", "flows");
+    mkdirSync(flows, { recursive: true });
+    writeFileSync(join(flows, "grok-alone.yaml"), GROK_ALONE);
+    commitAll(platform.root, "add the skills and the flow");
+    const grokBin = fakeGrok({ reply: "Reviewed.", outputs: {} }, given);
+    const claude = fakeClaude();
+    const env = { ...claude, PATH: `${grokBin}:${claude.PATH ?? ""}` };
+    await withApp(
+      test.info().outputPath("user-data"),
+      async (app) => {
+        const page = await app.firstWindow();
+        await openNewTask(app, page);
+        await addGitRepository(app, page, platform.root);
+        const { taskId } = await submitSession(page, `/grok-alone ${ARGUMENT}`);
 
-      await expect(
-        page.getByRole("alert").filter({ hasText: "Step 1 failed" }),
-      ).toBeVisible();
-      await openTaskView(page, taskId);
-      const line = flowRunLine(page);
-      await line.getByRole("button", { name: /\/grok-alone/u }).click();
-      await expect(
-        line.getByRole("list", { name: "Steps", exact: true }),
-      ).toContainText("Run grok --trust once in the main folder");
-      expect(grokRuns()).toHaveLength(0);
-      await expectNoAccessibilityViolations(page, { electron: true });
-    },
-    { env },
-  );
-});
+        await expect(
+          page.getByRole("alert").filter({ hasText: "Step 1 failed" }),
+        ).toBeVisible();
+        await openTaskView(page, taskId);
+        const line = flowRunLine(page);
+        await line.getByRole("button", { name: /\/grok-alone/u }).click();
+        await expect(
+          line.getByRole("list", { name: "Steps", exact: true }),
+        ).toContainText(said);
+        expect(grokRuns()).toHaveLength(0);
+        await expectNoAccessibilityViolations(page, { electron: true });
+      },
+      { env },
+    );
+  });
+}
 
 test("a Grok step that ends without the marker waits for the person, and its cost is counted", async () => {
   const platform = repoWithSkills();
