@@ -10,6 +10,7 @@ import type {
   AgentProviderPort,
   AgentSessionLaunch,
   AgentStart,
+  AgentStartConversation,
   AgentTokenSource,
   ReadyAgent,
   SessionPlace,
@@ -48,6 +49,9 @@ const STEP_ANSWER_WAIT_MS = 20_000;
 
 const SETTINGS_UNREAD =
   "Codex did not tell Verdikt its settings in time, so this step did not start: retry the step.";
+
+const BEGAN_ANOTHER_WAY =
+  "This conversation began in an earlier version of Verdikt, which played the steps of Codex another way, so this step cannot go on from it. Retry the step, or start the flow again when the step goes on from the one before it.";
 
 interface PreparedLaunch {
   start: AgentStart;
@@ -113,7 +117,8 @@ export class CodexService implements OnApplicationBootstrap {
         },
         steps: {
           locksFolder: true,
-          refusalIn: (place) => this.refusalIn(place),
+          refusalIn: (place, conversation) =>
+            this.refusalIn(place, conversation),
         },
       },
       signIn: {
@@ -227,7 +232,30 @@ export class CodexService implements OnApplicationBootstrap {
     };
   }
 
-  private async refusalIn({ folder }: SessionPlace): Promise<string | null> {
+  private async refusalIn(
+    place: SessionPlace,
+    conversation: AgentStartConversation,
+  ): Promise<string | null> {
+    return (await this.beganAnotherWay(place, conversation))
+      ? BEGAN_ANOTHER_WAY
+      : this.refusalOf(place);
+  }
+
+  private async beganAnotherWay(
+    { accountEnv }: SessionPlace,
+    conversation: AgentStartConversation,
+  ): Promise<boolean> {
+    const from =
+      conversation.kind === "fork" ? conversation.from : conversation.id;
+    return conversation.kind !== "new" && from !== null
+      ? this.port.ranWithNobodyThere(
+          from,
+          this.conversation.foldersOf(accountEnv),
+        )
+      : false;
+  }
+
+  private async refusalOf({ folder }: SessionPlace): Promise<string | null> {
     const path = await this.installation.locate();
     if (path === null) {
       return null;

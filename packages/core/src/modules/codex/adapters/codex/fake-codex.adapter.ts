@@ -9,6 +9,7 @@ export class FakeCodexAdapter implements CodexPort {
   private answersOnceTold: Promise<void> = Promise.resolve();
   private trustedAs: CodexTrustPlaces | null = null;
   public hasLeftovers = false;
+  public ranOnce: readonly string[] = [];
 
   public answersVersion(printed: string | null): void {
     this.printed = printed;
@@ -38,6 +39,10 @@ export class FakeCodexAdapter implements CodexPort {
         mainFolder: folder,
       },
     );
+  }
+
+  public ranWithNobodyThere(conversationId: string): Promise<boolean> {
+    return Promise.resolve(this.ranOnce.includes(conversationId));
   }
 
   public discardLeftovers(): Promise<void> {

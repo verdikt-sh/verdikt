@@ -2,6 +2,7 @@ import type {
   AgentChoice,
   AgentHooks,
   AgentStart,
+  AgentStartConversation,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import type { CodexSettings } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import {
@@ -327,9 +328,43 @@ describe("CodexService", () => {
     const place = { folder: "/work/repo", accountEnv: {} };
     const conversation = { kind: "new", id: CONVERSATION } as const;
 
-    function refusal() {
-      return bed.service.agent().sessions?.steps.refusalIn(place, conversation);
+    function refusal(from: AgentStartConversation = conversation) {
+      return bed.service.agent().sessions?.steps.refusalIn(place, from);
     }
+
+    it.each([
+      { kind: "resume", id: CONVERSATION },
+      { kind: "fork", from: CONVERSATION, id: "minted-by-verdikt" },
+    ] as const)(
+      "refuses to $kind a conversation of an earlier version, which was told to end another way and never records an output",
+      async (from) => {
+        bed.cli.settings = { ...OWN, foldersKnown: ["/work/repo"] };
+        await expect(refusal(from)).resolves.toBeNull();
+
+        bed.files.ranOnce = [CONVERSATION];
+
+        await expect(refusal(from)).resolves.toMatch(
+          /earlier version of Verdikt.*[Rr]etry the step/u,
+        );
+      },
+    );
+
+    it("looks for that conversation in the home of the account too", async () => {
+      bed.cli.settings = { ...OWN, foldersKnown: ["/work/repo"] };
+      const asked = vi.spyOn(bed.files, "ranWithNobodyThere");
+
+      await bed.service
+        .agent()
+        .sessions?.steps.refusalIn(
+          { ...place, accountEnv: { CODEX_HOME: "/accounts/work" } },
+          { kind: "resume", id: CONVERSATION },
+        );
+
+      expect(asked).toHaveBeenCalledWith(CONVERSATION, [
+        "/accounts/work/sessions",
+        bed.conversation.folder(),
+      ]);
+    });
 
     it("refuses a folder Codex would first ask to trust, saying how to answer it once for the repository", async () => {
       bed.files.trusts({

@@ -30,6 +30,7 @@ export const codexMetaSchema = z.object({
     agent_role: z.string().nullish(),
     agent_nickname: z.string().nullish(),
     cli_version: z.string().nullish(),
+    originator: z.string().nullish().catch(null),
     timestamp: z.iso.datetime().nullish().catch(null),
   }),
 });

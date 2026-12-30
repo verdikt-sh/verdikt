@@ -23,5 +23,9 @@ export interface CodexPort {
     options: { timeoutMs: number },
   ): Promise<string | null>;
   foldersTrustedAs(folder: string): Promise<CodexTrustPlaces>;
+  ranWithNobodyThere(
+    conversationId: string,
+    sessionsFolders: readonly string[],
+  ): Promise<boolean>;
   discardLeftovers(): Promise<void>;
 }

@@ -18,6 +18,8 @@ import { NodeCodexAdapter } from "@repo/core/modules/codex/adapters/codex/node-c
 import { bootRealProcessService } from "@repo/core/test-utils/process-testing";
 import { afterEach, describe, expect, it } from "vitest";
 
+const CONVERSATION = "019b6d2f-7c00-7000-8000-000000000001";
+
 interface Repository {
   root: string;
   inside: string;
@@ -31,6 +33,7 @@ interface Machine {
   repository: () => Promise<Repository>;
   asks: (places: CodexTrustPlaces) => void;
   leftovers: () => Promise<{ isLeft: () => Promise<boolean> }>;
+  conversation: (originator: string) => Promise<string>;
   close: () => Promise<void>;
 }
 
@@ -77,6 +80,15 @@ async function realMachine(): Promise<Machine> {
           ),
       };
     },
+    conversation: async (originator) => {
+      const day = join(root, "sessions/2025/12/29");
+      await mkdir(day, { recursive: true });
+      await writeFile(
+        join(day, `rollout-2025-12-29T23-30-00-${CONVERSATION}.jsonl`),
+        `${JSON.stringify({ type: "session_meta", payload: { id: CONVERSATION, originator } })}\n{"type":"event_msg"}\n`,
+      );
+      return join(root, "sessions");
+    },
     close: async () => {
       await bed.close();
       await rm(root, { recursive: true, force: true });
@@ -107,6 +119,10 @@ function fakeMachine(): Promise<Machine> {
       return Promise.resolve({
         isLeft: () => Promise.resolve(port.hasLeftovers),
       });
+    },
+    conversation: (originator) => {
+      port.ranOnce = originator === "codex_exec" ? [CONVERSATION] : [];
+      return Promise.resolve("/home/ada/.codex/sessions");
     },
     close: () => Promise.resolve(),
   });
@@ -155,6 +171,32 @@ describe.each(MACHINES)("CodexPort contract ($name)", ({ open }) => {
       await expect(machine.port.foldersTrustedAs(folder)).resolves.toEqual(
         places,
       );
+    }
+  });
+
+  it.each([
+    ["codex_exec", true],
+    ["codex-tui", false],
+  ])(
+    "says whether a conversation began in a run with nobody there, from its originator %s",
+    async (originator, ranOnce) => {
+      const machine = await opened();
+      const sessions = await machine.conversation(originator);
+
+      await expect(
+        machine.port.ranWithNobodyThere(CONVERSATION, ["/nowhere", sessions]),
+      ).resolves.toBe(ranOnce);
+    },
+  );
+
+  it("takes a conversation it does not find, or cannot date, as one held in a session", async () => {
+    const machine = await opened();
+    const sessions = await machine.conversation("codex-tui");
+
+    for (const id of ["019b6d2f-7c00-7000-8000-000000000002", "undated"]) {
+      await expect(
+        machine.port.ranWithNobodyThere(id, [sessions]),
+      ).resolves.toBe(false);
     }
   });
 

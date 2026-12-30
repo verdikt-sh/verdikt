@@ -23,6 +23,7 @@ import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/sh
 import {
   FAKE_CODEX,
   fakeCodexCliOf,
+  fakeCodexOf,
   fakeMailboxOf,
   fakeShellOf,
 } from "@repo/core/test-utils/codex-testing";
@@ -562,10 +563,11 @@ describe("SessionAgentService", () => {
     });
 
     it("continues a step the version before this one had started, with the command it can run and without its closing message", async () => {
+      fakeShellOf(bed.module).runnables.add("/fake/bin/grok");
       const written =
         'Return values: record each one with `"$VERDIKT_COMMAND" output <name>=<value>`.';
       await sessions.create(NEW_SESSION, {
-        ...stepOf("codex"),
+        ...stepOf("grok"),
         instruction: written,
       });
       await sessions.start({ sessionId: SESSION }, (start) => {
@@ -585,6 +587,20 @@ describe("SessionAgentService", () => {
         'run `verdikt` where a text says "$VERDIKT_COMMAND"',
       );
       expect(prompt).toMatch(/Go on\.$/u);
+    });
+
+    it("refuses to continue a step of Codex the version before this one had started, and says to retry it", async () => {
+      await firstEnded();
+      await sessions.continueStep(SESSION, "Go on.");
+      const files = fakeCodexOf(bed.module);
+      const start = await sessions.startOf(SESSION);
+
+      files.ranOnce = [TOLD];
+
+      await expect(start.requireIn("/code/platform")).rejects.toMatchObject({
+        code: "AGENT.CANNOT_PLAY_STEP",
+        reason: expect.stringMatching(/earlier version.*Retry the step/u),
+      });
     });
 
     it("refuses to continue a step whose conversation Codex never told, instead of asking the user to pick one", async () => {
