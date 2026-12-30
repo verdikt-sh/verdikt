@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { type RawBuilder, type SqlBool, sql } from "kysely";
 
+import { textArray } from "~/libs/postgres/text-array";
 import type {
   SharedTask,
   SharedTasks,
@@ -31,7 +32,7 @@ export class SharedContentRepository implements SharedContentRepositoryPort {
       .selectFrom("task")
       .select(["id", "title", "repo_name"])
       .where(shared(organizationId))
-      .where("id", "in", ids)
+      .where((eb) => eb("id", "=", eb.fn.any(textArray(ids))))
       .execute();
     return rows.map((row) => ({
       id: row.id,

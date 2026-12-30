@@ -10,7 +10,7 @@ import {
 import { postgresMigrations } from "@repo/db/postgres/postgres.migrations";
 import { ColumnConversionPlugin } from "@repo/db/table-columns/table-columns";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
-import { Kysely, PostgresDialect } from "kysely";
+import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
@@ -319,6 +319,31 @@ describe("GetLoadInsightsQueryHandler", () => {
       "task-4",
       "task-1",
     ]);
+  });
+
+  it("reads the load of more tasks than one query takes parameters", async () => {
+    const count = 66_000;
+    await addTask({ id: "task-1" });
+    await addHours({ taskId: "task-1", cpuMedian: 20 });
+    await sql`
+      insert into task
+      select (jsonb_populate_record(
+        task, jsonb_build_object('id', 'more-' || n)
+      )).* from task, generate_series(1, ${count}::integer) n`.execute(db);
+    await sql`
+      insert into member_load_hour
+      select (jsonb_populate_record(
+        load,
+        jsonb_build_object(
+          'task_id', 'more-' || n, 'subject_key', 'more-' || n, 'cpu_median', 10
+        )
+      )).* from member_load_hour as load, generate_series(1, ${count}::integer) n
+    `.execute(db);
+
+    const { tasks, byCommit } = await read();
+
+    expect(tasks[0]).toMatchObject({ taskId: "task-1", cpuMedian: 20 });
+    expect(byCommit).toMatchObject([{ commit: "abc123", hours: count + 1 }]);
   });
 
   it("shows only the tasks and the repos of the organization, and nothing their hours carry", async () => {

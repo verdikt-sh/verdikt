@@ -111,6 +111,26 @@ describe("SharedContentRepository", () => {
     ]);
   });
 
+  it("finds the tasks among more ids than one query takes parameters", async () => {
+    await addTask({ ...SHARED, id: "first", title: "Fix the login" });
+    await addTask({
+      ...SHARED,
+      id: 'a "last" \\ {one},',
+      title: "Fix the cart",
+    });
+    const unknown = Array.from({ length: 70_000 }, (_, index) => `no-${index}`);
+
+    const found = await repository.tasks({
+      organizationId: ORGANIZATION,
+      ids: ["first", ...unknown, 'a "last" \\ {one},'],
+    });
+
+    expect(found.map((task) => task.title).toSorted()).toEqual([
+      "Fix the cart",
+      "Fix the login",
+    ]);
+  });
+
   it("finds no task when asked for none", async () => {
     await expect(
       repository.tasks({ organizationId: ORGANIZATION, ids: [] }),

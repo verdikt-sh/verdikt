@@ -3,6 +3,7 @@ import { type RawBuilder, sql } from "kysely";
 
 import { leaving } from "~/libs/postgres/leaving-rows";
 import { notifyReached, takeSequence } from "~/libs/postgres/sync-sequence";
+import { textArray } from "~/libs/postgres/text-array";
 import type { StoredSize } from "~/storage/storage.service";
 import { lockContentToErase } from "~/sync/database/content-lock.repository";
 import type {
@@ -54,10 +55,6 @@ const EMPTIED: Record<PrunedTable, RawBuilder<unknown>> = {
   comment_thread: sql`, anchor_json = ${PRUNED_ANCHOR}`,
   comment: sql`, body = '', written_with = null`,
 };
-
-function textArray(ids: readonly string[]): RawBuilder<unknown> {
-  return sql`array[${sql.join(ids)}]::text[]`;
-}
 
 function leavingDocuments(prune: OrganizationPrune): Rows {
   const live = sql`org_id = ${prune.organizationId} and deleted_at is null`;

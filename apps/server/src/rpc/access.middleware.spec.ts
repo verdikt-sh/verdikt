@@ -102,6 +102,22 @@ describe("accessMiddleware", () => {
     expect(seen).toHaveBeenCalledOnce();
   });
 
+  it("decides again for a second procedure of one request, on the session it read once", async () => {
+    const member = noteOf("member");
+    const owners = noteOf({ permission: "member:list" });
+    const resolveViewer = vi.fn(() => Promise.resolve(viewerOf("member")));
+    const request = { context: contextOf(resolveViewer) };
+
+    await call(member.procedure, { note: "mine" }, request);
+    await expect(
+      call(owners.procedure, { note: "all" }, request),
+    ).rejects.toMatchObject({ code: "AUTH.FORBIDDEN", status: 403 });
+
+    expect(member.seen).toHaveBeenCalledOnce();
+    expect(owners.seen).not.toHaveBeenCalled();
+    expect(resolveViewer).toHaveBeenCalledOnce();
+  });
+
   it("neither lets in nor signs out a caller whose session cannot be read", async () => {
     const { procedure, seen } = noteOf("member");
 
