@@ -168,6 +168,15 @@ describe("AutomationCopyService", () => {
       .map(({ state, reason }) => ({ state, reason }));
   }
 
+  it("names the organisation of an automation it reads, so a page of it is not shown in another space", async () => {
+    const { id } = await createAutomation(bed, { orgId: MEMBER.orgId });
+
+    expect(await found(id)).toMatchObject({ orgId: MEMBER.orgId });
+    expect(await bed.automations.list(MEMBER.orgId)).toMatchObject([
+      { id, orgId: MEMBER.orgId },
+    ]);
+  });
+
   describe("what an installation sends", () => {
     it("sends an automation of the organisation under the installation that runs it, a secret answer by its name alone", async () => {
       const args = await myRow();

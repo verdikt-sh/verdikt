@@ -3,19 +3,27 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { useOtherSpaceHolding } from "~/api/other-space.queries";
 import { ArchivedHeader } from "~/components/app-shell/archived-header";
 import { ArchivedNote } from "~/components/app-shell/archived-page-state";
 import { NotFound } from "~/components/app-shell/not-found";
+import { OtherSpacePage } from "~/components/app-shell/other-space-page";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { Conversation } from "~/features/archived/components/conversation";
 import { useShownSpace } from "~/hooks/use-current-organisation";
 import { archivedQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
 
-function SessionPage({ listed }: { listed: ArchivedSession | null }) {
+function SessionPage({
+  listed,
+  looking,
+}: {
+  listed: ArchivedSession | null;
+  looking: boolean;
+}) {
   const [opened] = useState(listed);
   const session = listed ?? opened;
-  if (session === null) return <NotFound />;
+  if (session === null) return looking ? <LoadingIndicator /> : <NotFound />;
   return (
     <main
       aria-label="Archived session"
@@ -47,6 +55,14 @@ export function ArchivedSessionContainer() {
     ...archivedQuery(space.current),
     enabled: !space.isPending,
   });
+  const listed =
+    archived.data?.sessions.find(({ id }) => id === archivedSessionId) ?? null;
+  const elsewhere = useOtherSpaceHolding({
+    wanted: archived.data !== undefined && listed === null,
+    query: archivedQuery,
+    holds: ({ sessions }) =>
+      sessions.some(({ id }) => id === archivedSessionId),
+  });
   if (archived.data === undefined) {
     return archived.isError ? (
       <ArchivedNote text={MESSAGES["ARCHIVED.NOT_LOADED"].text} />
@@ -54,13 +70,14 @@ export function ArchivedSessionContainer() {
       <LoadingIndicator />
     );
   }
+  if (elsewhere.space !== undefined) {
+    return <OtherSpacePage what="archived session" space={elsewhere.space} />;
+  }
   return (
     <SessionPage
       key={archivedSessionId}
-      listed={
-        archived.data.sessions.find(({ id }) => id === archivedSessionId) ??
-        null
-      }
+      listed={listed}
+      looking={elsewhere.isPending}
     />
   );
 }

@@ -10,7 +10,7 @@ import { orpc } from "~/lib/host";
 
 type Writes = ReturnType<typeof useBoardWrites>;
 
-type Cursor = { after: number };
+type Cursor = { orgId: string; after: number };
 
 const WHOLE_BOARD_UNFINISHED = 0;
 
@@ -19,7 +19,7 @@ async function follow(
   signal: AbortSignal,
 ): Promise<void> {
   const changes = await orpc.team.watchBoard.call(
-    { after: cursor.after },
+    { after: cursor.after, space: { orgId: cursor.orgId } },
     { signal },
   );
   let members: readonly BoardMember[] | null = null;
@@ -48,15 +48,14 @@ export function useFollowBoard(following: boolean): void {
   const queryClient = useQueryClient();
   const writes = useBoardWrites();
   const connection = useHostConnectionStatus();
-  const organisation =
-    useCurrentConnection().connection?.organisation.name ?? null;
+  const orgId = useCurrentConnection().connection?.orgId ?? null;
   useEffect(() => {
-    if (!following || connection !== "connected" || organisation === null) {
+    if (!following || connection !== "connected" || orgId === null) {
       return;
     }
-    writes.reset(organisation);
+    writes.reset(orgId);
     const stop = new AbortController();
-    const cursor: Cursor = { after: 0 };
+    const cursor: Cursor = { orgId, after: 0 };
     void followAgainOnce(queryClient, {
       name: "Board",
       signal: stop.signal,
@@ -66,5 +65,5 @@ export function useFollowBoard(following: boolean): void {
     return () => {
       stop.abort();
     };
-  }, [following, connection, organisation, queryClient, writes]);
+  }, [following, connection, orgId, queryClient, writes]);
 }

@@ -88,17 +88,24 @@ export const memberTaskViewSchema = z
   })
   .nullable();
 
+export const boardSpaceSchema = z
+  .union([z.literal("shown"), z.object({ orgId: z.uuid().nullable() })])
+  .default("shown");
+
 export const watchBoardInputSchema = z.object({
   after: z.number().int().nonnegative(),
+  space: boardSpaceSchema,
 });
 
 export const memberTaskInputSchema = z.object({
   taskId: z.string().min(1),
+  space: boardSpaceSchema,
 });
 
 export const watchMemberTaskInputSchema = z.object({
   taskId: z.string().min(1),
   after: z.number().int().nonnegative(),
+  space: boardSpaceSchema,
 });
 
 export const readMemberDocumentInputSchema = z.object({

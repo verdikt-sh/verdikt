@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useUpdateAutomation } from "~/api/automation.mutations";
 import { useAutomation } from "~/api/automation.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
+import { useOtherSpacePage } from "~/components/app-shell/other-space-page";
 import { AutomationsBreadcrumb } from "~/components/automations-breadcrumb";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -133,6 +134,7 @@ export function EditAutomationContainer() {
   });
   const search = useSearch({ from: "/_app/automations/$automationId_/edit" });
   const { detail, loading, failed, reread } = useAutomation(automationId);
+  const otherSpace = useOtherSpacePage("automation", detail?.automation);
   const navigate = useNavigate();
   const leave = (): void => {
     void navigate({
@@ -157,12 +159,14 @@ export function EditAutomationContainer() {
         <AutomationsBreadcrumb here="Edit" />
       </HeaderPortal>
       {detail !== null ? (
-        <EditForm
-          key={automationId}
-          detail={detail}
-          onLeave={leave}
-          onReopen={reopen}
-        />
+        (otherSpace ?? (
+          <EditForm
+            key={automationId}
+            detail={detail}
+            onLeave={leave}
+            onReopen={reopen}
+          />
+        ))
       ) : loading ? (
         <LoadingIndicator />
       ) : failed ? (

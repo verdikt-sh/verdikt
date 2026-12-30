@@ -20,7 +20,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AGENTS } from "~/__tests__/agents";
 import { HeaderSlotProvider } from "~/components/app-shell/header-slot";
 import { TaskWorkContainer } from "~/features/task-work/task-work.container";
-import { taskListQuery } from "~/lib/host-queries";
+import { serverQuery, taskListQuery } from "~/lib/host-queries";
+
+const PERSONAL_ONLY = { connections: [], shown: null };
 
 type TaskInput = { taskId: string };
 
@@ -47,6 +49,9 @@ vi.mock("~/lib/notify", async () => {
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    server: {
+      get: () => Promise.resolve({ connections: [], shown: null }),
+    },
     team: {
       pickUp: () => new Promise(() => undefined),
       documentPath: () => Promise.resolve({ path: null }),
@@ -187,6 +192,7 @@ function openWork(list: TaskList) {
     defaultOptions: { queries: { retry: false } },
   });
   queryClient.setQueryData(taskListQuery().queryKey, list);
+  queryClient.setQueryData(serverQuery().queryKey, PERSONAL_ONLY);
   const rootRoute = createRootRoute({
     component: () => (
       <HeaderSlotProvider>

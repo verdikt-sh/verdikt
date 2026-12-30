@@ -28,6 +28,7 @@ interface Surroundings {
   runs: Runs | null;
   roots: ReadonlyMap<string, string>;
   kept: KeptInputs | null;
+  attached: ReadonlySet<string>;
 }
 
 interface Runs {
@@ -73,6 +74,7 @@ export class AutomationViewService {
           runs: runs.get(automation.id) ?? null,
           roots,
           kept: await this.keptOf(automation),
+          attached,
         }),
       ),
     );
@@ -84,13 +86,19 @@ export class AutomationViewService {
       return null;
     }
     const { inputs } = automation;
-    const [runs, roots, kept] = await Promise.all([
+    const [runs, roots, kept, attached] = await Promise.all([
       this.runsOf(new Set([id])),
       this.rootsOfRepos(),
       this.keptOf(automation),
+      this.preferences.attachedOrganisations(),
     ]);
     return {
-      ...this.viewOf(automation, { runs: runs.get(id) ?? null, roots, kept }),
+      ...this.viewOf(automation, {
+        runs: runs.get(id) ?? null,
+        roots,
+        kept,
+        attached,
+      }),
       launchText: automation.launchText,
       inputs: inputs.values,
       agent: automation.agent,
@@ -167,7 +175,7 @@ export class AutomationViewService {
 
   private viewOf(
     automation: AutomationAggregate,
-    { runs, roots, kept }: Surroundings,
+    { runs, roots, kept, attached }: Surroundings,
   ): AutomationResponseDto {
     const { flow, repo, cron, pause, runsHere } = automation;
     const enabled = runsHere && automation.enabled;
@@ -178,6 +186,7 @@ export class AutomationViewService {
         : [];
     return {
       id: automation.id,
+      orgId: this.tasks.spaceOf(automation.orgId, attached),
       name: automation.name,
       flow: {
         id:

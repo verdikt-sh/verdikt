@@ -37,7 +37,9 @@ describe("GetMemberTaskQueryHandler, on SQLite", () => {
   function memberTask(
     taskId: string,
   ): Promise<GetMemberTaskResponseDto | null> {
-    return bed.queries.execute(new GetMemberTaskQuery({ taskId }));
+    return bed.queries.execute(
+      new GetMemberTaskQuery({ taskId, space: "shown" }),
+    );
   }
 
   it("answers the task of a member with its member and its documents, each with its open threads", async () => {

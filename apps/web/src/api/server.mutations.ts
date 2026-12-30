@@ -52,6 +52,7 @@ function showOrganisation(
     .finally(() => {
       void queryClient.invalidateQueries({ queryKey });
       void invalidateServerState(queryClient);
+      void queryClient.resetQueries({ queryKey: orpc.team.key() });
     });
 }
 

@@ -4,6 +4,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { CONNECTED_TO_NORTHWIND, NORTHWIND_ID } from "~/__tests__/server-state";
 import type * as Feed from "~/features/board/api/board.queries";
 import type * as BoardStore from "~/features/board/stores/board";
 
@@ -17,7 +18,7 @@ const host = vi.hoisted(() => ({
   watchBoard:
     vi.fn<
       (
-        input: { after: number },
+        input: { after: number; space: { orgId: string | null } },
         options: { signal?: AbortSignal },
       ) => Promise<unknown>
     >(),
@@ -25,14 +26,13 @@ const host = vi.hoisted(() => ({
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
-  const { serverWith, SHOWING_NORTHWIND } =
-    await import("~/__tests__/server-state");
+  const state = await import("~/__tests__/server-state");
   const client = {
-    preference: { get: () => Promise.resolve(SHOWING_NORTHWIND) },
+    preference: { get: () => Promise.resolve(state.SHOWING_NORTHWIND) },
     server: {
       get: () =>
         Promise.resolve(
-          serverWith(
+          state.serverWith(
             host.organisation === null
               ? null
               : { organisation: { name: host.organisation } },
@@ -42,7 +42,7 @@ vi.mock("~/lib/host", async () => {
     team: {
       board: () => Promise.resolve({ members: [], cards: [], next: 0 }),
       watchBoard: (
-        input: { after: number },
+        input: { after: number; space: { orgId: string | null } },
         options: { signal?: AbortSignal },
       ) => host.watchBoard(input, options),
     },
@@ -167,9 +167,44 @@ it("lays a whole board sent in several batches down at once, on its last batch",
   expect(result.current.members).toEqual([ME, LEA]);
   expect(seen.filter((ids) => ids.length > 0)).not.toContainEqual(["a"]);
   expect(host.watchBoard).toHaveBeenCalledWith(
-    { after: 0 },
+    { after: 0, space: { orgId: NORTHWIND_ID } },
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
+});
+
+it("starts over, empty, on the board of the organisation it switches to, even one of the same name", async () => {
+  const OTHER_ID = "0193f5a0-7c1e-7a00-8000-0000000000ff";
+  host.watchBoard.mockImplementation(({ space: { orgId } }, { signal }) =>
+    Promise.resolve(
+      orgId === NORTHWIND_ID
+        ? hanging(signal, { members: [LEA], cards: [A], removed: [], next: 3 })
+        : hanging(signal),
+    ),
+  );
+  const { result } = follow();
+  await vi.waitFor(() => {
+    expect(result.current.lea).toEqual(["a"]);
+  });
+
+  const { serverQuery } = await import("~/lib/host-queries");
+  act(() => {
+    queryClient.setQueryData(serverQuery().queryKey, {
+      connections: CONNECTED_TO_NORTHWIND.connections.flatMap((northwind) => [
+        northwind,
+        { ...northwind, orgId: OTHER_ID },
+      ]),
+      shown: OTHER_ID,
+    });
+  });
+
+  await vi.waitFor(() => {
+    expect(host.watchBoard).toHaveBeenLastCalledWith(
+      { after: 0, space: { orgId: OTHER_ID } },
+      expect.anything(),
+    );
+  });
+  expect(result.current.members).toEqual([]);
+  expect(result.current.a).toBeUndefined();
 });
 
 it("applies a delta after the whole board", async () => {
@@ -226,7 +261,7 @@ it("follows again from the last cursor it knew once the stream breaks", async ()
     expect(result.current.a?.title).toBe("Renamed");
   });
   expect(host.watchBoard).toHaveBeenLastCalledWith(
-    { after: 9 },
+    { after: 9, space: { orgId: NORTHWIND_ID } },
     expect.anything(),
   );
   expect(result.current.lea).toEqual(["b", "a"]);

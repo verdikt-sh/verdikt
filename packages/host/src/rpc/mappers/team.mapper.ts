@@ -86,8 +86,9 @@ export function toBoard({ members, cards, next }: GetBoardResponseDto): Board {
 
 export function toGetMemberTaskQuery({
   taskId,
+  space,
 }: MemberTaskInput): GetMemberTaskQuery {
-  return new GetMemberTaskQuery({ taskId });
+  return new GetMemberTaskQuery({ taskId, space });
 }
 
 export function toReadMemberDocumentQuery({

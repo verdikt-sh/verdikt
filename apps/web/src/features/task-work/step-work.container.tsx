@@ -13,6 +13,7 @@ import { useAgentNames } from "~/api/agent.queries";
 import { useFlowRunStep, useSubFlowOf, useTaskRuns } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { NotFound } from "~/components/app-shell/not-found";
+import { TaskInSpace } from "~/components/app-shell/other-space-page";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { StatusGlyph } from "~/components/status-glyph";
 import { WorkHere } from "~/components/work-title";
@@ -61,6 +62,18 @@ function itemPlayedAt(
 }
 
 export function StepWorkContainer() {
+  const taskId = useParams({
+    from: "/_app/tasks/$taskId/runs/$runId/steps/$seq",
+    select: (params) => params.taskId,
+  });
+  return (
+    <TaskInSpace taskId={taskId}>
+      <StepWork />
+    </TaskInSpace>
+  );
+}
+
+function StepWork() {
   const params = useParams({
     from: "/_app/tasks/$taskId/runs/$runId/steps/$seq",
   });

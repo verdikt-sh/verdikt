@@ -1,3 +1,4 @@
+import type { ArchivedList } from "@repo/sdk";
 import type {
   ArchivedTaskRead,
   ConversationDownload,
@@ -35,7 +36,24 @@ const host = vi.hoisted(() => ({
     vi.fn<(input: unknown) => Promise<ConversationDownload["ended"]>>(),
   task: vi.fn<(input: unknown) => Promise<ArchivedTaskRead>>(),
   restoreSession: vi.fn<(input: unknown) => Promise<never>>(),
+  archived: vi.fn<(input: { orgId: string | null }) => Promise<ArchivedList>>(),
 }));
+
+const ARCHIVED_SESSIONS: ArchivedList = {
+  tasks: [],
+  flowConversations: [],
+  toolConversations: [],
+  sessions: [
+    {
+      id: WRITE_SESSION_ID,
+      title: "Try a shorter intro",
+      taskId: ARCHIVED_TASK_ID,
+      taskTitle: "Speed up the video import",
+      repoName: "website",
+      archivedAt: "2026-11-12T12:00:00.000Z",
+    },
+  ],
+};
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
@@ -51,24 +69,7 @@ vi.mock("~/lib/host", async () => {
       task: (input) => host.task(input),
       conversation: (input) => host.conversation(input),
     },
-    task: {
-      archived: () =>
-        Promise.resolve({
-          tasks: [],
-          flowConversations: [],
-          toolConversations: [],
-          sessions: [
-            {
-              id: WRITE_SESSION_ID,
-              title: "Try a shorter intro",
-              taskId: ARCHIVED_TASK_ID,
-              taskTitle: "Speed up the video import",
-              repoName: "website",
-              archivedAt: "2026-11-12T12:00:00.000Z",
-            },
-          ],
-        }),
-    },
+    task: { archived: (input) => host.archived(input) },
     flow: { taskRuns: () => Promise.resolve({ runs: [] }) },
     session: { restore: (input) => host.restoreSession(input) },
     agentProvider: {
@@ -103,6 +104,7 @@ function serverSays(state: ServerConversationState): void {
 }
 
 beforeEach(() => {
+  host.archived.mockReset().mockResolvedValue(ARCHIVED_SESSIONS);
   host.serverConversations
     .mockReset()
     .mockResolvedValue({ orgId: null, conversations: [] });
@@ -196,6 +198,31 @@ it("opens an archived session of a task that is still there", async () => {
   expect(
     screen.getByRole("navigation", { name: "Breadcrumb" }),
   ).toHaveTextContent("Archived/Try a shorter intro");
+});
+
+it("says which space holds an archived session of another space than the one shown", async () => {
+  host.task.mockResolvedValue({ ...ARCHIVED_TASK, orgId: NORTHWIND_ID });
+  host.archived.mockImplementation(({ orgId }) =>
+    Promise.resolve(
+      orgId === null
+        ? ARCHIVED_SESSIONS
+        : { ...ARCHIVED_SESSIONS, sessions: [] },
+    ),
+  );
+
+  openArchivedPage({
+    at: "/archived/sessions/$archivedSessionId",
+    path: `/archived/sessions/${WRITE_SESSION_ID}`,
+    screen: <ArchivedSessionContainer />,
+  });
+
+  expect(
+    await screen.findByText("This archived session is in Personal"),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Switch to Personal" }),
+  ).toBeVisible();
+  expect(screen.queryByText("Try a shorter intro")).not.toBeInTheDocument();
 });
 
 it("opens an archived flow conversation", async () => {

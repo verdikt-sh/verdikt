@@ -72,7 +72,7 @@ describe("MemberTaskService, loading documents while something else happens", ()
     let gone = false;
     const watching = (async () => {
       for await (const task of bed.team.watchTask(
-        { taskId: theirTaskId(1), after: 0 },
+        { taskId: theirTaskId(1), after: 0, space: "shown" },
         { signal: controller.signal },
       )) {
         gone = task === null;

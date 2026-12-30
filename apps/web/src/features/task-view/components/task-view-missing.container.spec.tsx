@@ -15,7 +15,7 @@ import { AGENTS } from "~/__tests__/agents";
 import { HeaderSlotProvider } from "~/components/app-shell/header-slot";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { TaskViewContainer } from "~/features/task-view/task-view.container";
-import { taskListQuery } from "~/lib/host-queries";
+import { serverQuery, taskListQuery } from "~/lib/host-queries";
 import {
   taskViewSearchMiddlewares,
   validateTaskViewSearch,
@@ -84,7 +84,7 @@ vi.mock("~/lib/host", async () => {
       next: never,
       rerunStep: never,
     },
-    server: { get: never },
+    server: { get: () => Promise.resolve({ connections: [], shown: null }) },
     sync: { status: never, listUnsent: never },
     preference: { get: never, set: never },
     document: {
@@ -203,6 +203,10 @@ afterEach(() => {
 function openView(task: Task) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
+  });
+  queryClient.setQueryData(serverQuery().queryKey, {
+    connections: [],
+    shown: null,
   });
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [task],

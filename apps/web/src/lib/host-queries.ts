@@ -88,8 +88,15 @@ export function syncStatusQuery() {
   });
 }
 
-export function memberTaskQuery(taskId: string) {
-  return orpc.team.task.queryOptions({ input: { taskId } });
+export function memberTaskQuery(taskId: string, space: Space) {
+  const queryKey: readonly unknown[] = [
+    ...orpc.team.task.queryKey({ input: { taskId } }),
+    { space },
+  ];
+  return queryOptions({
+    queryKey,
+    queryFn: () => orpc.team.task.call({ taskId, space: { orgId: space } }),
+  });
 }
 
 export function memberDocumentPathQuery(input: MemberDocumentPathInput) {
@@ -102,6 +109,14 @@ export function pickUpRepoQuery(taskId: string) {
 
 export function serverQuery() {
   return orpc.server.get.queryOptions();
+}
+
+export async function loadShownSpace(queryClient: QueryClient): Promise<Space> {
+  const server = await loadQuery(queryClient, {
+    ...serverQuery(),
+    staleTime: Infinity,
+  }).catch(() => null);
+  return server?.shown ?? null;
 }
 
 export function accessLinkQuery() {

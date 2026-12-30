@@ -25,6 +25,7 @@ import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { useDraftActions } from "~/features/new-task/stores/draft";
 import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
 import { useClose } from "~/hooks/use-close";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useNewTaskLabelActions } from "~/hooks/use-new-task-labels";
 import type { FlowView } from "~/lib/flow-view-storage";
 import {
@@ -270,6 +271,7 @@ function PromptScreen({
   chosenEffort: ChosenEffort;
 }) {
   const draft = useDraftActions();
+  const space = useShownSpace().current;
   const labels = useNewTaskLabelActions();
   const back = { pick: NO_FLOW, repo };
   const { launch, starting, dialog } = useLaunch();
@@ -287,14 +289,14 @@ function PromptScreen({
         chosenEffort={chosenEffort}
         starting={starting}
         onLaunch={(start, agents) => {
-          draft.clear();
+          draft.clear(space);
           labels.clear(NO_FLOW);
           launch({
             start,
             agents,
             onSent: ignored,
             onRefused: () => {
-              draft.restore(start.prompt);
+              draft.restore(space, start.prompt);
               labels.restore(NO_FLOW, start.labels);
             },
             back: { flow: NO_FLOW, repo },

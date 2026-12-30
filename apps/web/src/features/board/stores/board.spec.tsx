@@ -2,9 +2,12 @@ import type { BoardMember, Card } from "@repo/sdk";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { NORTHWIND_ID } from "~/__tests__/server-state";
 import type * as BoardStore from "~/features/board/stores/board";
 
 let store: typeof BoardStore;
+
+const ACME_ID = "0193f5a0-7c1e-7a00-8000-0000000000ac";
 
 const ME: BoardMember = { id: "me", name: "Alex Martin", you: true };
 const LEA: BoardMember = { id: "lea", name: "Léa Moreau", you: false };
@@ -240,17 +243,17 @@ it("changes nothing for a delta with nothing new", () => {
 it("starts empty again, scroll included, only when the organisation changes", () => {
   const { result } = board();
   act(() => {
-    result.current.writes.reset("Northwind");
+    result.current.writes.reset(NORTHWIND_ID);
     result.current.writes.replace({ members: [LEA], cards: [A] });
     store.keepBoardScroll({ left: 300, top: 40 });
-    result.current.writes.reset("Northwind");
+    result.current.writes.reset(NORTHWIND_ID);
   });
 
   expect(result.current.lea).toEqual(["a"]);
   expect(store.readBoardScroll()).toEqual({ left: 300, top: 40 });
 
   act(() => {
-    result.current.writes.reset("Acme");
+    result.current.writes.reset(ACME_ID);
   });
 
   expect(result.current.members).toEqual([]);

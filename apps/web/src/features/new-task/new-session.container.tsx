@@ -38,10 +38,11 @@ function NewSessionForm() {
     select: (params) => params.taskId,
   });
   const taskList = useTaskList();
+  const shown = useShownSpace();
   const task =
     taskList.data?.tasks.find((candidate) => candidate.id === taskId) ?? null;
   const memberTask = useQuery({
-    ...memberTaskQuery(taskId),
+    ...memberTaskQuery(taskId, shown.current),
     enabled: taskList.data !== undefined && task === null,
   });
 

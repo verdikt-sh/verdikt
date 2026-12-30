@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { preferencesShowing } from "~/__tests__/server-state";
+import { NORTHWIND_ID, preferencesShowing } from "~/__tests__/server-state";
 import { useDocLinkTarget, useResolveDocLink } from "~/api/doc-link.queries";
 import type { DocLink } from "~/lib/doc-link";
 import { orpc } from "~/lib/host";
@@ -165,7 +165,10 @@ it("finds a member's document in the mirror, without reading it", async () => {
     owner: { name: "Alan" },
     taskTitle: "Speed up the board",
   });
-  expect(host.task).toHaveBeenCalledExactlyOnceWith({ taskId: ALANS });
+  expect(host.task).toHaveBeenCalledExactlyOnceWith({
+    taskId: ALANS,
+    space: { orgId: NORTHWIND_ID },
+  });
   expect(host.checkPaths).not.toHaveBeenCalled();
   expect(host.readDocument).not.toHaveBeenCalled();
 });
@@ -187,7 +190,10 @@ it.each([
   await expect(
     resolver()({ server: SERVER, taskId, path: PLAN }),
   ).resolves.toEqual({ kind: "not-found" });
-  expect(host.task).toHaveBeenCalledExactlyOnceWith({ taskId });
+  expect(host.task).toHaveBeenCalledExactlyOnceWith({
+    taskId,
+    space: { orgId: NORTHWIND_ID },
+  });
   expect(host.checkPaths).not.toHaveBeenCalled();
 });
 

@@ -21,8 +21,11 @@ export const BOARD_BATCH = 500;
 
 const VERSIONS_PER_LAUNCH_MS = 1000;
 
+export type BoardSpace = "shown" | { orgId: string | null };
+
 export interface WatchBoardInput {
   after: number;
+  space: BoardSpace;
 }
 
 export interface WatchBoardOptions {
@@ -88,8 +91,11 @@ export class BoardService {
     return { members, cards, next };
   }
 
-  public async task(taskId: string): Promise<MemberTaskDetail | null> {
-    const viewer = await this.viewer();
+  public async task(
+    taskId: string,
+    space: BoardSpace = "shown",
+  ): Promise<MemberTaskDetail | null> {
+    const viewer = await this.viewerOf(space);
     return viewer === null ? null : this.source.task({ viewer, taskId });
   }
 
@@ -121,14 +127,14 @@ export class BoardService {
   }
 
   public async *watch(
-    { after }: WatchBoardInput,
+    { after, space }: WatchBoardInput,
     { signal }: WatchBoardOptions = {},
   ): AsyncGenerator<BoardChange> {
     const left = leftOf(signal);
     let cursor = after;
     for (;;) {
       const woken = this.#wake.promise;
-      const viewer = await this.viewer();
+      const viewer = await this.viewerOf(space);
       const target = this.#version;
       const changes =
         cursor < this.#wholeSince || cursor > target
@@ -204,12 +210,20 @@ export class BoardService {
     return orgId === null ? null : this.server.membership(orgId);
   }
 
+  private viewerOf(space: BoardSpace): Promise<BoardViewer | null> {
+    return space === "shown" ? this.viewer() : this.viewerIn(space.orgId);
+  }
+
+  private async viewerIn(orgId: string | null): Promise<BoardViewer | null> {
+    const membership =
+      orgId === null ? null : await this.server.membership(orgId);
+    return membership === null
+      ? null
+      : { orgId: membership.organisationId, memberId: membership.memberId };
+  }
+
   private async viewer(): Promise<BoardViewer | null> {
-    const membership = await this.membership();
-    const viewer =
-      membership === null
-        ? null
-        : { orgId: membership.organisationId, memberId: membership.memberId };
+    const viewer = await this.viewerIn(await this.server.shownOrganisation());
     const key = keyOf(viewer);
     const known = this.#viewer;
     this.#viewer = { key };

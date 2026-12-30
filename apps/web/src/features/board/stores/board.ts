@@ -10,11 +10,11 @@ type Scroll = { left: number; top: number };
 type BoardWrites = {
   replace: (whole: Whole) => void;
   apply: (delta: Delta) => void;
-  reset: (organisation: string) => void;
+  reset: (orgId: string) => void;
 };
 
 type BoardState = {
-  organisation: string | null;
+  orgId: string | null;
   members: readonly BoardMember[];
   cards: ReadonlyMap<string, Card>;
   columns: ReadonlyMap<string, readonly string[]>;
@@ -33,10 +33,10 @@ const EMPTY = {
   cards: new Map(),
   columns: new Map(),
   scroll: TOP_LEFT,
-} satisfies Omit<BoardState, "organisation" | "writes">;
+} satisfies Omit<BoardState, "orgId" | "writes">;
 
 const useBoardStore = create<BoardState>()((set) => ({
-  organisation: null,
+  orgId: null,
   ...EMPTY,
   writes: {
     replace: ({ members, cards }) => {
@@ -56,12 +56,8 @@ const useBoardStore = create<BoardState>()((set) => ({
     apply: (delta) => {
       set((state) => applied(state, delta));
     },
-    reset: (organisation) => {
-      set((state) =>
-        state.organisation === organisation
-          ? state
-          : { organisation, ...EMPTY },
-      );
+    reset: (orgId) => {
+      set((state) => (state.orgId === orgId ? state : { orgId, ...EMPTY }));
     },
   },
 }));

@@ -324,7 +324,9 @@ describe("MemberDocumentService, through the read member document query", () => 
     await reading.goOffline();
 
     await expect(
-      bed.queries.execute(new GetMemberTaskQuery({ taskId: theirTaskId(1) })),
+      bed.queries.execute(
+        new GetMemberTaskQuery({ taskId: theirTaskId(1), space: "shown" }),
+      ),
     ).resolves.toMatchObject({
       documents: [{ path: "plan.md", title: "Ship the sync" }],
     });
@@ -513,7 +515,7 @@ describe("MemberDocumentService, through the read member document query", () => 
     const reads = vi.spyOn(bed.server, "readDocument");
 
     const task = await bed.queries.execute(
-      new GetMemberTaskQuery({ taskId: theirTaskId(1) }),
+      new GetMemberTaskQuery({ taskId: theirTaskId(1), space: "shown" }),
     );
 
     expect(task?.documents).toEqual(

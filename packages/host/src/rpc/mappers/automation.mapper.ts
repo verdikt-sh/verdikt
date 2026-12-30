@@ -314,6 +314,7 @@ export function toArchivedRunPage(
 export function toAutomation(automation: AutomationResponseDto): Automation {
   return {
     id: automation.id,
+    orgId: automation.orgId,
     name: automation.name,
     flow: {
       id: automation.flow.id,

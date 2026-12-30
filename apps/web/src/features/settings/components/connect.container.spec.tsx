@@ -37,6 +37,7 @@ vi.mock("~/lib/host", async () => {
     },
     sync: { disconnect: (input: unknown) => host.disconnect(input) },
     task: { list: () => Promise.resolve([]) },
+    team: {},
     preference: {
       get: () => Promise.resolve({ currentOrganisation: null }),
       set: (input: unknown) => host.setPreference(input),
