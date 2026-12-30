@@ -84,6 +84,7 @@ import { SessionAgentService } from "@repo/core/modules/session/services/session
 import { SessionCommandChannelService } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
 import { SessionConversationBringBackService } from "@repo/core/modules/session/services/session-conversation-bring-back/session-conversation-bring-back.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
+import { SessionCountService } from "@repo/core/modules/session/services/session-count/session-count.service";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import {
   DEFAULT_SESSION_EVENT_LOG_LIMITS,
@@ -258,6 +259,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionStatusService,
     SessionConversationBringBackService,
     SessionConversationService,
+    SessionCountService,
     ConversationHistoryService,
     ConversationHoldService,
     ConversationHomeService,

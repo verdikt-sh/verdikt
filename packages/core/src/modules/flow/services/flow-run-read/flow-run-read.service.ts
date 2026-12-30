@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { eventLoopTurn } from "@repo/core/libs/async/event-loop-turn";
 import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
@@ -38,6 +39,8 @@ import type {
   VariantFolderView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 import { FlowToolAskService } from "@repo/core/modules/flow/services/flow-tool-ask/flow-tool-ask.service";
+
+const TASKS_AT_ONCE = 50;
 
 const OVER: ReadonlySet<RunStatus> = new Set(OVER_RUN_STATUSES);
 
@@ -93,12 +96,21 @@ export class FlowRunReadService {
   public async flowNamesOf(
     taskIds: readonly string[],
   ): Promise<ReadonlyMap<string, string>> {
-    const runs = await this.runs.ofTasks(taskIds);
-    return new Map(
-      runs
-        .toSorted((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
-        .map(({ taskId, ref }) => [taskId, ref.name]),
-    );
+    const names = new Map<string, string>();
+    for (let start = 0; start < taskIds.length; start += TASKS_AT_ONCE) {
+      if (start > 0) {
+        await eventLoopTurn();
+      }
+      const runs = await this.runs.ofTasks(
+        taskIds.slice(start, start + TASKS_AT_ONCE),
+      );
+      for (const { taskId, ref } of runs.toSorted(
+        (a, b) => b.startedAt.getTime() - a.startedAt.getTime(),
+      )) {
+        names.set(taskId, ref.name);
+      }
+    }
+    return names;
   }
 
   public async taskRuns(taskIds: readonly string[]): Promise<TaskRunView[]> {
