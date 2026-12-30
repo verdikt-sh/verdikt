@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0344 — A step plays in a session with every agent
+# 0345 — A step plays in a session with every agent
 
 Codex and Grok held sessions for a person, but played each step of a flow in one run with nobody at its terminal: `codex exec` or `grok --single`, whose closing message held the reply and the outputs. A step could ask nothing, nobody could answer it or talk to it afterwards, and each new agent would have needed a second way to start, a schema for its last message and a sandbox of its own. What follows was tried on Codex 0.180.0 and Grok 2.0.25.
 

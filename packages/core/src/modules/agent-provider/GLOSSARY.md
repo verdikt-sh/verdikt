@@ -2,7 +2,7 @@
 
 Capability: hands the rest of Verdikt the coding agents it can run.
 
-Each **Agent** is one module: it writes its **Description** in its own `domain/`, and its service answers `agent()`, an `AgentProviderPort`. `agent.catalog.ts` lists the descriptions, which a domain reads without starting anything, and `agent-provider.module.ts` binds each id to its module, which does not compile until every listed agent has one. `AgentProviderService` finds an agent by its id; no other module names the module of an agent (ADR-0335). `ListAgentsQuery` answers the descriptions and the capabilities without starting a program; `FindAgentQuery` looks for one agent and `ListAgentModelsQuery` reads its models and `ReadAgentSignInQuery` asks an agent whether it is signed in, each agent asked by itself so a slow program delays only its own answer. `AgentProviderService.playsSteps()` says whether an agent has the **Step capability**, and `steps.refusalIn` of its port gives the sentence that says why a step cannot start in one place (ADR-0344). `DefaultAgentService` answers the **Default agent**, and `AgentProviderService.missing()` names the agents of a start that are not installed.
+Each **Agent** is one module: it writes its **Description** in its own `domain/`, and its service answers `agent()`, an `AgentProviderPort`. `agent.catalog.ts` lists the descriptions, which a domain reads without starting anything, and `agent-provider.module.ts` binds each id to its module, which does not compile until every listed agent has one. `AgentProviderService` finds an agent by its id; no other module names the module of an agent (ADR-0335). `ListAgentsQuery` answers the descriptions and the capabilities without starting a program; `FindAgentQuery` looks for one agent and `ListAgentModelsQuery` reads its models and `ReadAgentSignInQuery` asks an agent whether it is signed in, each agent asked by itself so a slow program delays only its own answer. `AgentProviderService.playsSteps()` says whether an agent has the **Step capability**, and `steps.refusalIn` of its port gives the sentence that says why a step cannot start in one place (ADR-0345). `DefaultAgentService` answers the **Default agent**, and `AgentProviderService.missing()` names the agents of a start that are not installed.
 
 ## Language
 
@@ -39,7 +39,7 @@ Something an agent can do for Verdikt that another one may lack, such as holding
 _Avoid_: feature flag, support level
 
 **Step capability**:
-What lets an agent play the steps of a flow: it holds sessions, tells their status and runs the `verdikt` command in them (ADR-0344).
+What lets an agent play the steps of a flow: it holds sessions, tells their status and runs the `verdikt` command in them (ADR-0345).
 _Avoid_: feature, support, permission
 
 **Token source**:
