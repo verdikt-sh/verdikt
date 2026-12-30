@@ -262,6 +262,38 @@ describe("ArchiveService.restore", () => {
     expect(launchCounts(seen)[0]).toBe(1);
   });
 
+  it("restores the task without its task.md, and logs why, when a link takes its folder out of the worktree", async () => {
+    await missingWorktree();
+    bed.disk.link(`${WORKTREE}/.verdikt/tasks`, "/code/other");
+    const seen = published();
+
+    await bed.restoreWorktree(1, "kept");
+
+    await expect(bed.restoreSettled(1)).resolves.toMatchObject({
+      outcome: "done",
+      path: WORKTREE,
+    });
+    expect(launchCounts(seen)[0]).toBeNull();
+    expect(bed.disk.files.has(`/code/other/${SLUG}/task.md`)).toBe(false);
+    expect(bed.logger.messages("warn")).toContain(
+      "the task file of a restored task was not written back",
+    );
+  });
+
+  it("restores the documents and task.md through a link that stays in the worktree", async () => {
+    await missingWorktree();
+    bed.disk.link(`${WORKTREE}/.verdikt/tasks`, `${WORKTREE}/docs/tasks`);
+
+    await bed.restoreWorktree(1, "kept");
+
+    await expect(bed.restoreSettled(1)).resolves.toMatchObject({
+      outcome: "done",
+    });
+    expect(
+      bed.disk.files.get(`${WORKTREE}/docs/tasks/${SLUG}/task.md`),
+    ).toContain("Fix the login");
+  });
+
   it("counts the task.md it writes with the documents a copy without it put back", async () => {
     await missingWorktree();
     vi.spyOn(worktrees(), "putBackDocuments").mockResolvedValueOnce({

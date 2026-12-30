@@ -1,6 +1,9 @@
 import { basename, dirname } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
+import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
   type KeptDocumentReadInput,
   type KeptDocuments,
@@ -40,13 +43,18 @@ export interface KeepTaskDocumentsInput {
 
 @Injectable()
 export class WorktreeDocumentsService {
+  private readonly logger: LoggerPort;
+
   public constructor(
     @Inject(WORKTREE_REPOSITORY)
     private readonly worktrees: WorktreeRepositoryPort,
     @Inject(WORKTREE_DISK_PORT) private readonly disk: WorktreeDiskPort,
     private readonly line: WorktreeLineService,
     private readonly paths: WorktreePathDomainService,
-  ) {}
+    logging: LoggingService,
+  ) {
+    this.logger = logging.child({ context: "worktree" });
+  }
 
   public keepDocuments({
     taskId,
@@ -117,14 +125,28 @@ export class WorktreeDocumentsService {
     if (text === null) {
       return false;
     }
-    const written = await this.inLine(taskId, (worktree) =>
-      this.disk.restoreTaskFile({
-        worktree,
-        slug: basename(worktree),
-        prompt: text,
-      }),
-    );
-    return written === true;
+    try {
+      const written = await this.inLine(taskId, (worktree) =>
+        this.disk.restoreTaskFile({
+          worktree,
+          slug: basename(worktree),
+          prompt: text,
+        }),
+      );
+      return written === true;
+    } catch (error) {
+      if (!(error instanceof ArgumentInvalidException)) {
+        throw error;
+      }
+      this.logger.warn(
+        "the task file of a restored task was not written back",
+        {
+          taskId,
+          err: error,
+        },
+      );
+      return false;
+    }
   }
 
   private async inLine<T>(

@@ -25,13 +25,27 @@ function isSameOrigin(url: string, origin: string): boolean {
   }
 }
 
+function loggedUrl(url: string): string | null {
+  try {
+    const { protocol, host } = new URL(url);
+    return protocol === "https:" || protocol === "http:"
+      ? `${protocol}//${host}`
+      : protocol;
+  } catch {
+    return null;
+  }
+}
+
 export function openExternally(url: string, logger: Logger): void {
   if (!isExternalUrl(url)) {
-    logger.warn("blocked navigation to a non-web URL", { url });
+    logger.warn("blocked navigation to a non-web URL", { url: loggedUrl(url) });
     return;
   }
   shell.openExternal(url).catch((error: unknown) => {
-    logger.error("failed to open an external URL", { url, err: error });
+    logger.error("failed to open an external URL", {
+      url: loggedUrl(url),
+      err: error,
+    });
   });
 }
 
