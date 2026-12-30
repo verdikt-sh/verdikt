@@ -8,7 +8,7 @@ The server takes and hands out labels ([ADR-0299](0299-the-server-keeps-the-labe
 
 **The outbox holds keys, not label sets.** `task_label_outbox` has one row per key changed on a task, with the member who changed it, so one mutation carries only what that member touched, and a removal, which leaves no label behind, is still told. A label name goes through `known_label_name_outbox`, one row per name. Both follow the contract of [ADR-0118](0118-every-upload-phase-sends-through-one-outbox-contract.md), in two phases just after the tasks.
 
-**It keeps queueing while the session is ended, until a Leave.** The other outboxes stop there and upload again what changed since, read from the rows. A removed label has no row to read. So these two have nothing to upload, and what was changed signed out leaves from the queue once the member is back.
+**It keeps queueing while the session is ended, until a Leave.** The other outboxes, but the one of the automations since [ADR-0338](0338-an-automation-changed-while-signed-out-waits-in-its-outbox.md), stop there and upload again what changed since, read from the rows. A removed label has no row to read. So these two have nothing to upload, and what was changed signed out leaves from the queue once the member is back.
 
 **A pull replaces the labels of a task, except the keys that wait.** What waits is about to be the last to arrive, so showing the older value meanwhile would make a label blink. A page is written in one transaction. The labels of my tasks that are on another device are kept too: a cost of that task is grouped by them. A task on its way from one organisation to another ignores what the first still says of it.
 

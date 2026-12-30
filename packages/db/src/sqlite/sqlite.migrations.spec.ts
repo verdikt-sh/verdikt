@@ -41,6 +41,17 @@ function changePrompt(
   ].join("\n");
 }
 
+function uploadSince(since: string | null): string {
+  return JSON.stringify({
+    v: 2,
+    value: {
+      since,
+      tasks: { sent: 0, total: 0 },
+      documents: { sent: 0, total: 0 },
+    },
+  });
+}
+
 function storedLabel(taskId: string, orgId: string) {
   return {
     task_id: taskId,
@@ -181,6 +192,324 @@ describe("the SQLite migrations, for several organisations (ADR-0183)", () => {
     await expect(
       db.selectFrom("sync_organisation").select("cursor").distinct().execute(),
     ).resolves.toEqual([{ cursor: 0 }]);
+  });
+
+  describe("an automation changed since its organisation was last heard (ADR-0293)", () => {
+    const BEFORE = "2026-11-14T08:00:00.000Z";
+    const SINCE = "2026-11-14T09:00:00.000Z";
+    const signedOut = {
+      attached: 0,
+      stage: "restamping",
+      upload_phase: "tasks",
+      upload_json: uploadSince(SINCE),
+      detached_at: SINCE,
+    };
+
+    it.each([
+      {
+        name: "while signed out",
+        state: signedOut,
+        queued: ["changed", "removed"],
+      },
+      {
+        name: "while signed out, by an app that kept no upload",
+        state: { attached: 0, detached_at: SINCE },
+        queued: ["changed", "removed"],
+      },
+      {
+        name: "before an upload the app quit in, whatever its phase",
+        state: {
+          ...signedOut,
+          attached: 1,
+          stage: "uploading",
+          upload_phase: "activities",
+        },
+        queued: ["changed", "removed"],
+      },
+      {
+        name: "but not yet sent by that upload",
+        state: {
+          ...signedOut,
+          attached: 1,
+          stage: "uploading",
+          upload_phase: "automations",
+          upload_updated_at: AT,
+          upload_id: "changed",
+        },
+        queued: ["removed"],
+      },
+      {
+        name: "or at all, removed ones included, when the first upload never ended",
+        state: { ...signedOut, upload_json: uploadSince(null) },
+        queued: ["changed", "removed", "untouched"],
+      },
+      {
+        name: "or at all in a first upload, which sends no removed one",
+        state: {
+          stage: "uploading",
+          upload_phase: "comments",
+          upload_json: uploadSince(null),
+        },
+        queued: ["changed", "untouched"],
+      },
+      ...["{oops", ""].map((unreadable) => ({
+        name: `or at all when the upload reads '${unreadable}'`,
+        state: { ...signedOut, upload_json: unreadable },
+        queued: ["changed", "removed", "untouched"],
+      })),
+      { name: "and nothing of a live organisation", state: {}, queued: [] },
+    ])("is queued $name", async ({ state, queued }) => {
+      await new DatabaseMigrator(
+        db,
+        migrationsBefore("0102"),
+      ).migrateToLatest();
+      const mine = organisation(NORTHWIND, true);
+      await db
+        .insertInto("sync_organisation")
+        .values({ ...mine, ...state })
+        .execute();
+      const automation = {
+        org_id: NORTHWIND,
+        owner: mine.owner,
+        name: "Client report",
+        flow_level: "project",
+        flow_name: "report",
+        repo_name: "platform",
+        inputs: "{}",
+        cron: "0 8 * * *",
+        enabled: 1,
+        checked_until: AT,
+        created_at: BEFORE,
+        updated_at: AT,
+        deleted_at: null,
+      };
+      await db
+        .insertInto("automation")
+        .values([
+          { ...automation, id: "changed" },
+          { ...automation, id: "removed", deleted_at: AT },
+          { ...automation, id: "untouched", updated_at: BEFORE },
+          { ...automation, id: "theirs", owner: "another member" },
+          { ...automation, id: "personal", org_id: "personal-space" },
+        ])
+        .execute();
+
+      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+      await expect(
+        db
+          .selectFrom("automation_outbox")
+          .selectAll()
+          .orderBy("automation_id")
+          .execute(),
+      ).resolves.toEqual(
+        queued.map((id) => ({
+          org_id: NORTHWIND,
+          automation_id: id,
+          revision: 1,
+        })),
+      );
+      await expect(
+        db.selectFrom("automation_outbox_target").selectAll().execute(),
+      ).resolves.toEqual([{ org_id: NORTHWIND }]);
+    });
+  });
+
+  it("leaves out an automation it knows was only received, and queues every other (ADR-0338)", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0102")).migrateToLatest();
+    const received = "2026-11-14T10:00:01.000Z";
+    const mine = organisation(NORTHWIND, true);
+    await db
+      .insertInto("sync_organisation")
+      .values({
+        ...mine,
+        stage: "uploading",
+        upload_phase: "markdown",
+        upload_json: uploadSince(null),
+      })
+      .execute();
+    const automation = {
+      org_id: NORTHWIND,
+      owner: mine.owner,
+      name: "Client report",
+      flow_level: "project",
+      flow_name: "report",
+      repo_name: "platform",
+      inputs: "{}",
+      cron: "0 8 * * *",
+      enabled: 1,
+      device_id: "another computer",
+      checked_until: received,
+      created_at: AT,
+      updated_at: AT,
+    };
+    await db
+      .insertInto("automation")
+      .values([
+        { ...automation, id: "received" },
+        { ...automation, id: "runs here", device_id: null },
+        {
+          ...automation,
+          id: "renamed here",
+          updated_at: "2026-11-14T10:00:02.000Z",
+        },
+        { ...automation, id: "schedule changed here", updated_at: received },
+        { ...automation, id: "started here" },
+      ])
+      .execute();
+    await db
+      .insertInto("automation_occurrence")
+      .values({
+        id: "run",
+        automation_id: "started here",
+        automation_name: "Client report",
+        trigger: "manual",
+        named_at: AT,
+        state: "skipped",
+        task_id: "task",
+        approved: 0,
+        created_at: AT,
+        updated_at: AT,
+      })
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    const queued = await db
+      .selectFrom("automation_outbox")
+      .select("automation_id")
+      .orderBy("automation_id")
+      .execute();
+    expect(queued.map((entry) => entry.automation_id)).toEqual([
+      "renamed here",
+      "runs here",
+      "schedule changed here",
+      "started here",
+    ]);
+  });
+
+  it.each([
+    {
+      name: "of the member signed out only, when another one of the organisation is signed in",
+      members: [
+        { owner: "marie", attached: 0, detached_at: AT },
+        { owner: "sam", attached: 1, detached_at: null },
+      ],
+    },
+    {
+      name: "of an organisation whose Leave is under way",
+      members: [
+        { owner: "marie", attached: 0, detached_at: AT, leaving_at: AT },
+      ],
+    },
+  ])("queues the changes $name (ADR-0338)", async ({ members }) => {
+    await new DatabaseMigrator(db, migrationsBefore("0102")).migrateToLatest();
+    for (const member of members) {
+      await db
+        .insertInto("sync_organisation")
+        .values({
+          ...organisation(NORTHWIND, true),
+          client_id: `client of ${member.owner}`,
+          ...member,
+        })
+        .execute();
+      for (const [id, updated_at] of [
+        ["changed", AT],
+        ["untouched", "2026-11-14T08:00:00.000Z"],
+      ]) {
+        await db
+          .insertInto("automation")
+          .values({
+            id: `${member.owner} ${String(id)}`,
+            org_id: NORTHWIND,
+            owner: member.owner,
+            name: "Client report",
+            flow_level: "project",
+            flow_name: "report",
+            repo_name: "platform",
+            inputs: "{}",
+            cron: "0 8 * * *",
+            enabled: 1,
+            checked_until: AT,
+            created_at: "2026-11-14T08:00:00.000Z",
+            updated_at,
+          })
+          .execute();
+      }
+    }
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db.selectFrom("automation_outbox").selectAll().execute(),
+    ).resolves.toEqual([
+      { org_id: NORTHWIND, automation_id: "marie changed", revision: 1 },
+    ]);
+    await expect(
+      db.selectFrom("automation_outbox_target").selectAll().execute(),
+    ).resolves.toEqual([{ org_id: NORTHWIND }]);
+  });
+
+  it("knows which resend each cost exchange was last opened for (ADR-0324)", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0103")).migrateToLatest();
+    const resentAt = "2026-11-14T09:00:00.000Z";
+    const resent = JSON.stringify({
+      v: 2,
+      value: {
+        since: null,
+        tasks: { sent: 0, total: 0 },
+        documents: { sent: 0, total: 0 },
+        resends: {
+          inARow: 1,
+          startedAt: resentAt,
+          owedAt: null,
+          endedAt: null,
+        },
+      },
+    });
+    const exchanges = [
+      {
+        org_id: "missed",
+        upload_json: resent,
+        opened_at: "2026-11-14T08:00:00.000Z",
+      },
+      { org_id: "never resent", upload_json: uploadSince(null), opened_at: AT },
+      { org_id: "opened since", upload_json: resent, opened_at: AT },
+      { org_id: "unreadable", upload_json: "{oops", opened_at: AT },
+    ];
+    for (const { opened_at, ...sync } of exchanges) {
+      const mine = {
+        ...organisation(sync.org_id, true),
+        owner: "me",
+        ...sync,
+      };
+      await db.insertInto("sync_organisation").values(mine).execute();
+      await db
+        .insertInto("cost_exchange")
+        .values({
+          org_id: sync.org_id,
+          member_id: "me",
+          who: "me",
+          cursor: 0,
+          opened_at,
+        })
+        .execute();
+    }
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db
+        .selectFrom("cost_exchange")
+        .select(["org_id", "resent_at"])
+        .orderBy("org_id")
+        .execute(),
+    ).resolves.toEqual([
+      { org_id: "missed", resent_at: null },
+      { org_id: "never resent", resent_at: null },
+      { org_id: "opened since", resent_at: resentAt },
+      { org_id: "unreadable", resent_at: null },
+    ]);
   });
 
   it("queues the labels and the label names of every organisation joined, signed out ones included, and leaves those of Personal here (ADR-0319)", async () => {

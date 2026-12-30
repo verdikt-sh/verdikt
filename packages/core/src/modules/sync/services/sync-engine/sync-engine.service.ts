@@ -341,7 +341,11 @@ export class SyncEngineService
   private tellReached({ orgId, organisation, signal }: SyncPass): void {
     if (!signal.aborted && !this.pokes.behind(orgId, organisation.cursor)) {
       this.events.publish(
-        new OrganisationReachedEvent(orgId, organisation.cursor),
+        new OrganisationReachedEvent(
+          orgId,
+          organisation.cursor,
+          organisation.resends.startedAt,
+        ),
       );
     }
   }

@@ -409,7 +409,7 @@ describe("costs between the devices and members of an organisation", () => {
 
     mac.bed.module
       .get(EventBus, { strict: false })
-      .publish(new ResendStartedEvent(NORTHWIND_ID));
+      .publish(new ResendStartedEvent(NORTHWIND_ID, mac.bed.clock.now()));
 
     const other = await macs.open({ index: 2 });
     await vi.waitFor(async () => {

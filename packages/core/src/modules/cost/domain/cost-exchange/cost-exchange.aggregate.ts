@@ -9,12 +9,14 @@ interface CostExchangeProps {
   who: CostsWho;
   cursor: number;
   receivedSince: Date | null;
+  resentAt: Date | null;
   pulledAt: Date | null;
 }
 
 interface NewCostExchange {
   orgId: string;
   memberId: string;
+  resentAt: Date | null;
   at: Date;
 }
 
@@ -22,6 +24,7 @@ export class CostExchangeAggregate extends Entity<CostExchangeProps> {
   public static open({
     orgId,
     memberId,
+    resentAt,
     at,
   }: NewCostExchange): CostExchangeAggregate {
     return new CostExchangeAggregate({
@@ -31,6 +34,7 @@ export class CostExchangeAggregate extends Entity<CostExchangeProps> {
         who: "me",
         cursor: 0,
         receivedSince: null,
+        resentAt,
         pulledAt: null,
       },
       createdAt: at,
@@ -60,6 +64,14 @@ export class CostExchangeAggregate extends Entity<CostExchangeProps> {
 
   public get pulledAt(): Date | null {
     return this.props.pulledAt;
+  }
+
+  public get resentAt(): Date | null {
+    return this.props.resentAt;
+  }
+
+  public misses(resentAt: Date | null): boolean {
+    return resentAt !== null && this.resentAt?.getTime() !== resentAt.getTime();
   }
 
   public cursorFor(who: CostsWho): number {

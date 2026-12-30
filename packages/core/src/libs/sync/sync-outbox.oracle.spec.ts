@@ -481,6 +481,7 @@ class OutboxModel {
       this.states.add("uploaded a deleted row since a bound");
     }
     if (
+      this.traits.uploads &&
       since === null &&
       [...this.#deleted].some((at) => orgOf(this.history, at) === step.org)
     ) {

@@ -228,19 +228,75 @@ describe("AutomationCopyService", () => {
       await expect(sent()).resolves.toMatchObject([{ id }]);
     });
 
-    it("holds the automations an older server could not take at the first upload", async () => {
+    it("queues what is written once the session ended, for a server that was too old too", async () => {
+      offers([]);
       await outbox.close(MEMBER.orgId);
       const { id } = await createAutomation(bed, { orgId: MEMBER.orgId });
-      offers([]);
-      await outbox.uploadPage({
-        ...MEMBER,
-        since: null,
-        after: null,
-        limit: 10,
-      });
+      await outbox.open(MEMBER.orgId);
 
       offers([AUTOMATIONS_FEATURE]);
       await expect(sent()).resolves.toMatchObject([{ id }]);
+    });
+
+    it("queues what the member has when the organisation is first attached, and nothing at the next sign-in", async () => {
+      await automations.forgetWaiting(MEMBER.orgId);
+      const { id } = await createAutomation(bed, { orgId: MEMBER.orgId });
+      const removed = await createAutomation(bed, { orgId: MEMBER.orgId });
+      await bed.automations.remove(removed.id);
+      await expect(sent()).resolves.toEqual([]);
+
+      await outbox.open(MEMBER.orgId);
+      await expect(sent()).resolves.toMatchObject([{ id }]);
+
+      await outbox.close(MEMBER.orgId);
+      await outbox.open(MEMBER.orgId);
+      await expect(sent()).resolves.toEqual([]);
+    });
+
+    it("hands out every automation of the member by pages for a resend, those changed at one instant by id", async () => {
+      const first = await createAutomation(bed, { orgId: MEMBER.orgId });
+      bed.clock.advance(1000);
+      const tied = [
+        await createAutomation(bed, { orgId: MEMBER.orgId }),
+        await createAutomation(bed, { orgId: MEMBER.orgId }),
+      ];
+      await createAutomation(bed, { orgId: null });
+      const all = { ...MEMBER, since: new Date(0), again: true, limit: 2 };
+
+      const page = await outbox.uploadPage({ ...all, after: null });
+      const last = page.at(-1);
+      if (last === undefined) throw new Error("the first page is empty");
+      const next = await outbox.uploadPage({
+        ...all,
+        after: { updatedAt: new Date(last.updatedAt), id: last.id },
+      });
+
+      expect([page.length, next.length]).toEqual([2, 1]);
+      expect([...page, ...next].map(({ id }) => id)).toEqual([
+        first.id,
+        ...tied.map(({ id }) => id).toSorted(),
+      ]);
+      await expect(
+        outbox.uploadPage({ ...all, owner: "another member", after: null }),
+      ).resolves.toEqual([]);
+    });
+
+    it("queues again a row it no longer holds, and leaves one it holds at its revision", async () => {
+      const first = await createAutomation(bed, { orgId: MEMBER.orgId });
+      await sent();
+      const second = await createAutomation(bed, { orgId: MEMBER.orgId });
+      await bed.automations.turn({ id: second.id, enabled: false });
+      const held = await outbox.outboxPage(MEMBER, 10);
+
+      await outbox.requeue({ ...MEMBER, orgId: "another" }, [first.id]);
+      await expect(outbox.outboxPage(MEMBER, 10)).resolves.toEqual(held);
+      await outbox.requeue(MEMBER, [first.id, second.id]);
+
+      const entries = await outbox.outboxPage(MEMBER, 10);
+      expect(entries.map(({ args }) => args.id).toSorted()).toEqual(
+        [first.id, second.id].toSorted(),
+      );
+      expect(entries).toContainEqual(held[0]);
     });
   });
 

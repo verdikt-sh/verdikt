@@ -224,6 +224,11 @@ async function deleteTask({ bed, index }: WriteContext): Promise<void> {
   await tasks.delete(task);
 }
 
+async function writeAutomation(context: WriteContext): Promise<string> {
+  await context.outbox.open(context.writer.orgId);
+  return writeSyncedAutomation(context);
+}
+
 function threadToggler(kind: number, theirs: boolean): Rewriter {
   const toggled = new Set<number>();
   return async ({ bed, outbox, index, writer }) => {
@@ -339,8 +344,8 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
   {
     name: "the automation outbox",
     queues: true,
-    writableWhenClosed: true,
-    uploads: true,
+    writableWhenClosed: false,
+    uploads: false,
     byMember: true,
     writeTakesMs: 0,
     sendsDroppedAgain: false,
@@ -348,7 +353,7 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     boot: () =>
       bootWith({
         choose: named("automation.save"),
-        write: writeSyncedAutomation,
+        write: writeAutomation,
         rewrite: renameSyncedAutomation,
         erase: removeSyncedAutomation,
       }),
