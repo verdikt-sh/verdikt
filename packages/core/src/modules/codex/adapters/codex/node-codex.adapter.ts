@@ -1,7 +1,10 @@
-import { readFile, realpath, stat } from "node:fs/promises";
+import { readFile, realpath, rm, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
-import type { CodexPort } from "@repo/core/modules/codex/adapters/codex/codex.port";
+import type {
+  CodexPort,
+  CodexTrustPlaces,
+} from "@repo/core/modules/codex/adapters/codex/codex.port";
 import type { ProcessService } from "@repo/core/modules/process/process.service";
 
 const REPOSITORY = ".git";
@@ -9,8 +12,14 @@ const REPOSITORY = ".git";
 const SHARED_REPOSITORY_FILE = "commondir";
 
 const LINKED_REPOSITORY = /^gitdir: (?<folder>.+)$/mu;
+
+export interface NodeCodexOptions {
+  processes: Pick<ProcessService, "readOutput">;
+  leftoverFolder: string;
+}
+
 export class NodeCodexAdapter implements CodexPort {
-  public constructor(private readonly processes: ProcessService) {}
+  public constructor(private readonly options: NodeCodexOptions) {}
 
   public async stamp(executable: string): Promise<string | null> {
     try {
@@ -26,7 +35,7 @@ export class NodeCodexAdapter implements CodexPort {
     { timeoutMs }: { timeoutMs: number },
   ): Promise<string | null> {
     try {
-      const { exit, output } = await this.processes.readOutput({
+      const { exit, output } = await this.options.processes.readOutput({
         owner: { kind: "agent", id: "codex-version" },
         command: executable,
         args: ["--version"],
@@ -39,12 +48,18 @@ export class NodeCodexAdapter implements CodexPort {
     }
   }
 
-  public async foldersTrustedAs(folder: string): Promise<readonly string[]> {
+  public async foldersTrustedAs(folder: string): Promise<CodexTrustPlaces> {
     const real = await realpath(folder);
     const root = await this.rootAbove(real);
-    return root === null
-      ? [real]
-      : [...new Set([real, root, await this.mainRootOf(root)])];
+    if (root === null) {
+      return { folders: [real], mainFolder: real };
+    }
+    const mainFolder = await this.mainRootOf(root);
+    return { folders: [...new Set([real, root, mainFolder])], mainFolder };
+  }
+
+  public async discardLeftovers(): Promise<void> {
+    await rm(this.options.leftoverFolder, { recursive: true, force: true });
   }
 
   private async rootAbove(folder: string): Promise<string | null> {

@@ -11,11 +11,17 @@ export class CodexModelNotListedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.AGENT_MODEL_NOT_LISTED;
 }
 
+export interface CodexTrustPlaces {
+  folders: readonly string[];
+  mainFolder: string;
+}
+
 export interface CodexPort {
   stamp(executable: string): Promise<string | null>;
   printedVersion(
     executable: string,
     options: { timeoutMs: number },
   ): Promise<string | null>;
-  foldersTrustedAs(folder: string): Promise<readonly string[]>;
+  foldersTrustedAs(folder: string): Promise<CodexTrustPlaces>;
+  discardLeftovers(): Promise<void>;
 }

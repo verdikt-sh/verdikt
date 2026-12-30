@@ -373,6 +373,7 @@ export const GENERATED_LOG_MESSAGES: readonly string[] = [
   "the end of an archive could not be written",
   "the export could not be written",
   "the failure of a restore could not be written",
+  "the files left by earlier Codex steps stay",
   "the files of a merge could not be put back",
   "the files of a run were not counted",
   "the files of a worktree could not be listed",

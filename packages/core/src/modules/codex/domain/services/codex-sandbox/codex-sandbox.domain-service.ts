@@ -25,7 +25,9 @@ const WORKSPACE_PROFILE = ":workspace";
 const FULL_ACCESS_PROFILE = ":danger-full-access";
 const READ_ONLY = "read-only";
 
-const ASKS = ["-a", "on-request"];
+const REVIEWED_BY_THE_PERSON = ["-c", 'approvals_reviewer="user"'];
+
+const ASKS_THE_PERSON = ["-a", "on-request", ...REVIEWED_BY_THE_PERSON];
 
 const ASKS_NOTHING_BEYOND = [
   "-c",
@@ -34,8 +36,8 @@ const ASKS_NOTHING_BEYOND = [
 
 const MODE_FLAGS: Readonly<Record<AgentPermissionMode, readonly string[]>> = {
   own: [],
-  ask: ["-s", READ_ONLY, ...ASKS],
-  "accept-edits": ["-s", "workspace-write", ...ASKS],
+  ask: ["-s", READ_ONLY, ...ASKS_THE_PERSON],
+  "accept-edits": ["-s", "workspace-write", ...ASKS_THE_PERSON],
   auto: ["--approve-for-me"],
   "full-access": ["-s", "danger-full-access", "-a", "never"],
 };
@@ -55,8 +57,14 @@ export class CodexSandboxDomainService {
       return own === null ? [] : this.widenedOwnOf(own, requestsFolder);
     }
     return permissionMode === "ask"
-      ? [...ASKS, ...this.writingIn(READ_ONLY_PROFILE, requestsFolder)]
-      : [...flags, ...this.alsoWriting(own, requestsFolder)];
+      ? [
+          ...ASKS_THE_PERSON,
+          ...this.writingIn(READ_ONLY_PROFILE, requestsFolder),
+        ]
+      : [
+          ...flags,
+          ...(own === null ? [] : this.alsoWriting(own, requestsFolder)),
+        ];
   }
 
   private lockedArgumentsOf({
@@ -68,8 +76,11 @@ export class CodexSandboxDomainService {
     const onlyReads =
       permissionMode === "ask" ||
       (permissionMode === "own" && own?.sandboxMode === READ_ONLY);
+    const asksThePerson =
+      permissionMode === "ask" || permissionMode === "accept-edits";
     return [
       ...ASKS_NOTHING_BEYOND,
+      ...(asksThePerson ? REVIEWED_BY_THE_PERSON : []),
       ...this.profileArgumentsOf({
         base: onlyReads ? READ_ONLY_PROFILE : WORKSPACE_PROFILE,
         folders: {
@@ -96,10 +107,10 @@ export class CodexSandboxDomainService {
   }
 
   private alsoWriting(
-    own: Pick<CodexOwnSandbox, "writableRoots"> | null,
+    { writableRoots }: Pick<CodexOwnSandbox, "writableRoots">,
     folder: string,
   ): string[] {
-    const roots = [...(own?.writableRoots ?? []), folder];
+    const roots = [...writableRoots, folder];
     return [
       "-c",
       `sandbox_workspace_write.writable_roots=${JSON.stringify(roots)}`,

@@ -19,6 +19,8 @@ const HOOKS: AgentHooks = {
   commandVariable: "VERDIKT_COMMAND",
 };
 
+const ASKS_THE_PERSON = ["-a", "on-request", "-c", 'approvals_reviewer="user"'];
+
 const STANDARD = ["-c", 'service_tier="default"'];
 
 const INSTRUCTION = [
@@ -133,10 +135,10 @@ describe("CodexService", () => {
 
   it.each([
     { mode: "own", flags: [] },
-    { mode: "ask", flags: ["-s", "read-only", "-a", "on-request"] },
+    { mode: "ask", flags: ["-s", "read-only", ...ASKS_THE_PERSON] },
     {
       mode: "accept-edits",
-      flags: ["-s", "workspace-write", "-a", "on-request"],
+      flags: ["-s", "workspace-write", ...ASKS_THE_PERSON],
     },
     { mode: "auto", flags: ["--approve-for-me"] },
     { mode: "full-access", flags: ["-s", "danger-full-access", "-a", "never"] },
@@ -283,14 +285,35 @@ describe("CodexService", () => {
     },
   );
 
-  it("says it in the prompt too when it could not read the user's own instructions, which it leaves alone", async () => {
-    bed.cli.settings = null;
-    const untold = await launched(STEP);
-    bed.cli.settings = OWN;
-    const told = await launched(STEP);
+  it("says it once, in its instructions, to a step that starts a conversation", async () => {
+    const { args } = await launched(STEP);
 
-    expect(told.args.at(-1)).toBe("Fix the login");
-    expect(untold.args.at(-1)).toBe("Return it.\n\nFix the login");
+    expect(args.at(-1)).toBe("Fix the login");
+    expect(args.join(" ")).toContain("developer_instructions");
+  });
+
+  it("does not start a step without the settings it could not read, which would hide its instruction and its command", async () => {
+    bed.cli.settings = null;
+
+    await expect(launched(STEP)).rejects.toMatchObject({
+      code: "AGENT.CANNOT_PLAY_STEP",
+      reason: expect.stringMatching(/settings.* retry the step/u) as string,
+    });
+  });
+
+  it("waits longer for the hooks and the settings of a step, which nobody watches, than for a person", async () => {
+    vi.useFakeTimers();
+    const trust = Promise.withResolvers<"given">();
+    const settings = Promise.withResolvers<CodexSettings>();
+    bed.cli.trust = trust.promise;
+    vi.spyOn(bed.cli, "ownSettings").mockReturnValue(settings.promise);
+
+    const step = launched({ ...STEP, hooks: HOOKS });
+    await vi.advanceTimersByTimeAsync(15_000);
+    trust.resolve("given");
+    settings.resolve(OWN);
+
+    await expect(step).resolves.toMatchObject({ tellsStatus: true });
   });
 
   describe("before a step", () => {
@@ -302,7 +325,10 @@ describe("CodexService", () => {
     }
 
     it("refuses a folder Codex would first ask to trust, saying how to answer it once for the repository", async () => {
-      bed.files.trusts(["/work/repo/lane", "/work/repo"]);
+      bed.files.trusts({
+        folders: ["/work/repo/lane", "/work/repo"],
+        mainFolder: "/work/repo",
+      });
 
       await expect(refusal()).resolves.toContain('cd "/work/repo" && codex');
     });
@@ -310,18 +336,23 @@ describe("CodexService", () => {
     it.each(["/work/repo/lane", "/work/repo"])(
       "lets it start once the user answered for %s",
       async (known) => {
-        bed.files.trusts(["/work/repo/lane", "/work/repo"]);
+        bed.files.trusts({
+          folders: ["/work/repo/lane", "/work/repo"],
+          mainFolder: "/work/repo",
+        });
         bed.cli.settings = { ...OWN, foldersKnown: [known] };
 
         await expect(refusal()).resolves.toBeNull();
       },
     );
 
-    it("lets it start when Codex does not tell its settings, or is missing, which its start says", async () => {
-      bed.files.trusts(["/work/repo"]);
+    it("refuses when Codex does not tell whether it trusts the folder, and says to retry", async () => {
       bed.cli.settings = null;
-      await expect(refusal()).resolves.toBeNull();
 
+      await expect(refusal()).resolves.toMatch(/settings.* retry the step/u);
+    });
+
+    it("leaves a missing Codex to its start, which says it", async () => {
       bed.shell.runnables.clear();
       await expect(refusal()).resolves.toBeNull();
     });
@@ -351,6 +382,18 @@ describe("CodexService", () => {
       tellsStatus: true,
     });
     expect(bed.cli.asked.filter((asked) => asked === "trust")).toHaveLength(1);
+  });
+
+  it("removes at start the files an earlier version kept of its steps, and starts all the same when it cannot", async () => {
+    bed.files.hasLeftovers = true;
+
+    await bed.service.onApplicationBootstrap();
+
+    expect(bed.files.hasLeftovers).toBe(false);
+    vi.spyOn(bed.files, "discardLeftovers").mockRejectedValue(
+      new Error("the disk is busy"),
+    );
+    await expect(bed.service.onApplicationBootstrap()).resolves.toBeUndefined();
   });
 
   it("asks nothing but its version until its models are wanted", async () => {

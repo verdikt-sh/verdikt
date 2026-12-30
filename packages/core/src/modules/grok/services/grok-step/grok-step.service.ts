@@ -21,6 +21,9 @@ type EarlierConversation = Pick<AgentStart, "accountEnv" | "conversation">;
 
 const NO_SERVERS = JSON.stringify({ mcpServers: {} });
 
+const TRUST_UNREAD =
+  "Grok did not say whether it trusts the folder of this step, so the step did not start: retry the step.";
+
 const START_AFRESH = "give this step session: new";
 
 @Injectable()
@@ -72,12 +75,16 @@ export class GrokStepService {
       name,
       config: mcpConfig,
     });
-    if (
-      (await this.port.isTrusted(executable, {
-        folder: root,
-        env: accountEnv,
-      })) !== true
-    ) {
+    const isTrusted = await this.port.isTrusted(executable, {
+      folder: root,
+      env: accountEnv,
+    });
+    if (isTrusted === null) {
+      throw new AgentCannotPlayStepException(
+        "Grok did not say whether it trusts the folder of the MCP servers of this step, so the step did not start: retry the step.",
+      );
+    }
+    if (!isTrusted) {
       throw new AgentCannotPlayStepException(
         `Grok reads the MCP servers of a step only in a folder you trust. Once, in a terminal, run cd "${root}" && grok --trust, close Grok, then retry the step.`,
       );
@@ -99,9 +106,13 @@ export class GrokStepService {
     ) {
       return `Grok keeps a conversation in the folder it started in, ${place.folder}, and this step runs in another one: ${START_AFRESH}.`;
     }
-    const isTrusted =
-      (await this.port.isTrusted(executable, { folder, env: accountEnv })) ??
-      conversation.kind !== "fork";
+    const isTrusted = await this.port.isTrusted(executable, {
+      folder,
+      env: accountEnv,
+    });
+    if (isTrusted === null) {
+      return TRUST_UNREAD;
+    }
     return isTrusted
       ? null
       : "Grok asks whether you trust this folder before it starts, so this step did not start. Run grok --trust once in the main folder of the repository, close Grok, then retry the step.";

@@ -106,8 +106,10 @@ export class CodexLaunchService {
       ...mcpArgumentsOf(start.mcpConfig),
     ];
     const { conversation } = start;
-    const isTold = conversation.kind === "new" && instruction !== null;
-    const given = isTold ? start.prompt : promptWithStepInstructionOf(start);
+    const given =
+      conversation.kind === "new"
+        ? start.prompt
+        : promptWithStepInstructionOf(start);
     const prompt = given === null ? [] : [given];
     if (conversation.kind === "new") {
       return [...options, ...(prompt.length === 0 ? [] : ["--", ...prompt])];

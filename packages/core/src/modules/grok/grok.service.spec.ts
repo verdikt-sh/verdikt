@@ -447,12 +447,17 @@ describe("GrokService", () => {
       }
     });
 
-    it("refuses only a fork, whose new name only a hook tells, when Grok does not say whether it trusts the folder", async () => {
-      vi.spyOn(bed.grok, "isTrusted").mockResolvedValue(null);
+    it("refuses when Grok does not say whether it trusts the folder, and says to retry rather than to trust it", async () => {
+      bed.grok.tellsTrust = false;
 
-      await expect(refusal("/work/repo", resume)).resolves.toBeNull();
-      await expect(refusal("/work/repo", fork)).resolves.toContain(
-        "grok --trust",
+      for (const conversation of [resume, fork]) {
+        const said = await refusal("/work/repo", conversation);
+
+        expect(said).toContain("retry the step");
+        expect(said).not.toContain("--trust");
+      }
+      await expect(played({ mcpConfig: SERVERS })).rejects.toThrow(
+        "did not say whether it trusts",
       );
     });
 

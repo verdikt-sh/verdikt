@@ -34,6 +34,7 @@ import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/sh
 
 const HOME_FOLDER = "codex-home";
 const PRINT_FOLDER = "codex-print";
+const LEFTOVER_FOLDER = "codex-sessions";
 
 @Module({
   providers: [
@@ -45,7 +46,13 @@ const PRINT_FOLDER = "codex-print";
       ): CodexPort =>
         config.getAdapterMode() === "fake"
           ? new FakeCodexAdapter()
-          : new NodeCodexAdapter(processes),
+          : new NodeCodexAdapter({
+              processes,
+              leftoverFolder: join(
+                dirname(config.getSqlitePath()),
+                LEFTOVER_FOLDER,
+              ),
+            }),
       inject: [CoreConfigService, ProcessService],
     },
     {

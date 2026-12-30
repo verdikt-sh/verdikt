@@ -15,6 +15,10 @@ const NOTHING = {
   own: OWN,
 } as const;
 
+const REVIEWED_BY_THE_PERSON = ["-c", 'approvals_reviewer="user"'];
+
+const ASKS_THE_PERSON = ["-a", "on-request", ...REVIEWED_BY_THE_PERSON];
+
 const NO_REQUEST_BEYOND =
   "approval_policy={granular={sandbox_approval=false,rules=false,skill_approval=true,request_permissions=false,mcp_elicitations=true}}";
 
@@ -32,10 +36,10 @@ const sandboxes = new CodexSandboxDomainService();
 describe("CodexSandboxDomainService", () => {
   it.each([
     { mode: "own", flags: [] },
-    { mode: "ask", flags: ["-s", "read-only", "-a", "on-request"] },
+    { mode: "ask", flags: ["-s", "read-only", ...ASKS_THE_PERSON] },
     {
       mode: "accept-edits",
-      flags: ["-s", "workspace-write", "-a", "on-request"],
+      flags: ["-s", "workspace-write", ...ASKS_THE_PERSON],
     },
     { mode: "auto", flags: ["--approve-for-me"] },
     { mode: "full-access", flags: ["-s", "danger-full-access", "-a", "never"] },
@@ -49,8 +53,7 @@ describe("CodexSandboxDomainService", () => {
     {
       mode: "ask",
       flags: [
-        "-a",
-        "on-request",
+        ...ASKS_THE_PERSON,
         ...profileOf(":read-only", `filesystem={"${REQUESTS}"="write"}`),
       ],
     },
@@ -59,8 +62,7 @@ describe("CodexSandboxDomainService", () => {
       flags: [
         "-s",
         "workspace-write",
-        "-a",
-        "on-request",
+        ...ASKS_THE_PERSON,
         "-c",
         `sandbox_workspace_write.writable_roots=["/opt/shared","${REQUESTS}"]`,
       ],
@@ -93,7 +95,7 @@ describe("CodexSandboxDomainService", () => {
         ...NOTHING,
         permissionMode,
         requestsFolder: REQUESTS,
-        own: null,
+        own: { ...OWN, writableRoots: [] },
       });
 
       expect(flags).not.toContain("--add-dir");
@@ -102,6 +104,26 @@ describe("CodexSandboxDomainService", () => {
       );
     }
   });
+
+  it.each([
+    {
+      mode: "accept-edits",
+      flags: ["-s", "workspace-write", ...ASKS_THE_PERSON],
+    },
+    { mode: "auto", flags: ["--approve-for-me"] },
+  ] as const)(
+    "leaves the folders the user opened alone in the mode $mode when they could not be read",
+    ({ mode, flags }) => {
+      expect(
+        sandboxes.argumentsOf({
+          ...NOTHING,
+          permissionMode: mode,
+          requestsFolder: REQUESTS,
+          own: null,
+        }),
+      ).toEqual(flags);
+    },
+  );
 
   it.each([
     {
@@ -131,14 +153,18 @@ describe("CodexSandboxDomainService", () => {
   );
 
   it.each([
-    { mode: "own", base: ":workspace" },
-    { mode: "ask", base: ":read-only" },
-    { mode: "accept-edits", base: ":workspace" },
-    { mode: "auto", base: ":workspace" },
-    { mode: "full-access", base: ":workspace" },
+    { mode: "own", base: ":workspace", reviewer: [] },
+    { mode: "ask", base: ":read-only", reviewer: REVIEWED_BY_THE_PERSON },
+    {
+      mode: "accept-edits",
+      base: ":workspace",
+      reviewer: REVIEWED_BY_THE_PERSON,
+    },
+    { mode: "auto", base: ":workspace", reviewer: [] },
+    { mode: "full-access", base: ":workspace", reviewer: [] },
   ] as const)(
     "keeps a locked folder read-only in the mode $mode, with no request that could lift it",
-    ({ mode, base }) => {
+    ({ mode, base, reviewer }) => {
       expect(
         sandboxes.argumentsOf({
           ...NOTHING,
@@ -149,6 +175,7 @@ describe("CodexSandboxDomainService", () => {
       ).toEqual([
         "-c",
         NO_REQUEST_BEYOND,
+        ...reviewer,
         ...profileOf(
           base,
           `filesystem={"${LOCKED}"="read","${REQUESTS}"="write"},network={enabled=true}`,

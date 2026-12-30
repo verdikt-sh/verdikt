@@ -1,8 +1,18 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  access,
+  mkdir,
+  mkdtemp,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { CodexPort } from "@repo/core/modules/codex/adapters/codex/codex.port";
+import type {
+  CodexPort,
+  CodexTrustPlaces,
+} from "@repo/core/modules/codex/adapters/codex/codex.port";
 import { FakeCodexAdapter } from "@repo/core/modules/codex/adapters/codex/fake-codex.adapter";
 import { NodeCodexAdapter } from "@repo/core/modules/codex/adapters/codex/node-codex.adapter";
 import { bootRealProcessService } from "@repo/core/test-utils/process-testing";
@@ -19,15 +29,20 @@ interface Machine {
   port: CodexPort;
   prints: (script: string) => Promise<string>;
   repository: () => Promise<Repository>;
-  asks: (folders: readonly string[]) => void;
+  asks: (places: CodexTrustPlaces) => void;
+  leftovers: () => Promise<{ isLeft: () => Promise<boolean> }>;
   close: () => Promise<void>;
 }
 
 async function realMachine(): Promise<Machine> {
   const root = await realpath(await mkdtemp(join(tmpdir(), "verdikt-codex-")));
+  const left = join(root, "codex-sessions");
   const bed = await bootRealProcessService();
   return {
-    port: new NodeCodexAdapter(bed.service),
+    port: new NodeCodexAdapter({
+      processes: bed.service,
+      leftoverFolder: left,
+    }),
     prints: async (printed) => {
       const executable = join(root, "codex-program");
       await writeFile(executable, `#!/bin/sh\necho "${printed}"\n`, {
@@ -51,6 +66,17 @@ async function realMachine(): Promise<Machine> {
       return places;
     },
     asks: () => undefined,
+    leftovers: async () => {
+      await mkdir(left);
+      await writeFile(join(left, "s1.message.json"), "{}");
+      return {
+        isLeft: () =>
+          access(left).then(
+            () => true,
+            () => false,
+          ),
+      };
+    },
     close: async () => {
       await bed.close();
       await rm(root, { recursive: true, force: true });
@@ -73,8 +99,14 @@ function fakeMachine(): Promise<Machine> {
         worktree: "/lane",
         outside: "/bare",
       }),
-    asks: (folders) => {
-      port.trusts(folders);
+    asks: (places) => {
+      port.trusts(places);
+    },
+    leftovers: () => {
+      port.hasLeftovers = true;
+      return Promise.resolve({
+        isLeft: () => Promise.resolve(port.hasLeftovers),
+      });
     },
     close: () => Promise.resolve(),
   });
@@ -112,16 +144,27 @@ describe.each(MACHINES)("CodexPort contract ($name)", ({ open }) => {
     const machine = await opened();
     const { root, inside, worktree, outside } = await machine.repository();
 
-    for (const [folder, folders] of [
-      [root, [root]],
-      [inside, [inside, root]],
-      [worktree, [worktree, root]],
-      [outside, [outside]],
+    for (const [folder, folders, mainFolder] of [
+      [root, [root], root],
+      [inside, [inside, root], root],
+      [worktree, [worktree, root], root],
+      [outside, [outside], outside],
     ] as const) {
-      machine.asks(folders);
+      const places = { folders, mainFolder };
+      machine.asks(places);
       await expect(machine.port.foldersTrustedAs(folder)).resolves.toEqual(
-        folders,
+        places,
       );
     }
+  });
+
+  it("removes the files an earlier version left of its steps, and minds none", async () => {
+    const machine = await opened();
+    await machine.port.discardLeftovers();
+    const { isLeft } = await machine.leftovers();
+
+    await machine.port.discardLeftovers();
+
+    await expect(isLeft()).resolves.toBe(false);
   });
 });

@@ -1,4 +1,8 @@
-import { Inject, Injectable } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  type OnApplicationBootstrap,
+} from "@nestjs/common";
 import type {
   AgentChoice,
   AgentEffort,
@@ -14,6 +18,7 @@ import {
   AGENT_COMMAND_VARIABLE,
   AGENT_DEFAULT_MODEL,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
+import { AgentCannotPlayStepException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { CodexListedModel } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import {
@@ -39,6 +44,10 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { effortUsedOf } from "@repo/sdk/start-choice";
 
 const ANSWER_WAIT_MS = 3000;
+const STEP_ANSWER_WAIT_MS = 20_000;
+
+const SETTINGS_UNREAD =
+  "Codex did not tell Verdikt its settings in time, so this step did not start: retry the step.";
 
 interface PreparedLaunch {
   start: AgentStart;
@@ -48,7 +57,7 @@ interface PreparedLaunch {
 }
 
 @Injectable()
-export class CodexService {
+export class CodexService implements OnApplicationBootstrap {
   public constructor(
     @Inject(CODEX_PORT) private readonly port: CodexPort,
     @Inject(CODEX_TOKEN_SOURCE) private readonly tokens: AgentTokenSource,
@@ -62,6 +71,14 @@ export class CodexService {
     private readonly clock: ClockService,
     private readonly logger: LoggingService,
   ) {}
+
+  public async onApplicationBootstrap(): Promise<void> {
+    try {
+      await this.port.discardLeftovers();
+    } catch (error) {
+      this.logger.warn("the files left by earlier Codex steps stay", { error });
+    }
+  }
 
   public locate(): Promise<string | null> {
     return this.installation.locate();
@@ -165,12 +182,18 @@ export class CodexService {
     { start, effort, listed, fastMode }: PreparedLaunch,
   ): Promise<AgentSessionLaunch> {
     const variable = start.hooks?.commandVariable ?? null;
+    const waitMs = start.playsStep ? STEP_ANSWER_WAIT_MS : ANSWER_WAIT_MS;
     const [trusted, own] = await Promise.all([
-      variable === null ? null : this.inTime(this.trusted(command, variable)),
-      this.inTime(this.installation.settingsOf(command)),
+      variable === null
+        ? null
+        : this.inTime(this.trusted(command, variable), waitMs),
+      this.inTime(this.installation.settingsOf(command), waitMs),
     ]);
     if (trusted === null) {
       this.logger.warn("a Codex session starts without its hooks");
+    }
+    if (own === null && start.playsStep) {
+      throw new AgentCannotPlayStepException(SETTINGS_UNREAD);
     }
     if (own === null) {
       this.logger.warn(
@@ -206,17 +229,20 @@ export class CodexService {
 
   private async refusalIn({ folder }: SessionPlace): Promise<string | null> {
     const path = await this.installation.locate();
-    const own =
-      path === null
-        ? null
-        : await this.inTime(this.installation.settingsOf(path));
-    if (own === null) {
+    if (path === null) {
       return null;
     }
-    const folders = await this.port.foldersTrustedAs(folder);
+    const own = await this.inTime(
+      this.installation.settingsOf(path),
+      STEP_ANSWER_WAIT_MS,
+    );
+    if (own === null) {
+      return SETTINGS_UNREAD;
+    }
+    const { folders, mainFolder } = await this.port.foldersTrustedAs(folder);
     return folders.some((one) => own.foldersKnown.includes(one))
       ? null
-      : `Codex asks whether you trust this folder before it starts, so this step did not start. Once, in a terminal, run cd "${folders.at(-1) ?? folder}" && codex, answer it, close Codex, then retry the step.`;
+      : `Codex asks whether you trust this folder before it starts, so this step did not start. Once, in a terminal, run cd "${mainFolder}" && codex, answer it, close Codex, then retry the step.`;
   }
 
   private namedModel(model: string): string | null {
@@ -247,9 +273,10 @@ export class CodexService {
 
   private async inTime<Read>(
     reading: Promise<Read | null>,
+    waitMs = ANSWER_WAIT_MS,
   ): Promise<Read | null> {
     const late = Promise.withResolvers<null>();
-    const timer = setTimeout(late.resolve, ANSWER_WAIT_MS, null);
+    const timer = setTimeout(late.resolve, waitMs, null);
     try {
       return await Promise.race([reading, late.promise]);
     } catch (error) {
