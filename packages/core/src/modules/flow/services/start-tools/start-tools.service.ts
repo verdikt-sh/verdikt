@@ -19,17 +19,17 @@ export interface StartTools {
 export class StartToolsService {
   public constructor(private readonly tools: ToolService) {}
 
-  public async askedAt({
-    tools: used,
-    trusts: { asked },
-  }: FlowLaunch): Promise<StartTools | null> {
+  public async askedAt(
+    { tools: used, trusts: { asked } }: FlowLaunch,
+    from: { taskId: string | null },
+  ): Promise<StartTools | null> {
     const shown = asked ?? used;
     if (shown === null) {
       return null;
     }
     const [questions, found] = await Promise.all([
       asked === null ? [] : this.tools.startQuestions(asked),
-      used === null ? [] : this.tools.startSecrets(used),
+      used === null ? [] : this.tools.startSecrets(used, from),
     ]);
     const secrets = found.filter(({ ready }) => !ready);
     return questions.length === 0 && secrets.length === 0

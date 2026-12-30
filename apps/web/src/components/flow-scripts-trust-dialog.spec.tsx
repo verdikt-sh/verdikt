@@ -407,6 +407,7 @@ it("asks for a missing secret in place, hidden and focused, then saves it and st
     expect(onTrust).toHaveBeenCalledOnce();
   });
   expect(host.set).toHaveBeenCalledExactlyOnceWith({
+    from: { space: null },
     name: "PLAYGROUND_TOKEN",
     value: "long enough",
     flows: null,

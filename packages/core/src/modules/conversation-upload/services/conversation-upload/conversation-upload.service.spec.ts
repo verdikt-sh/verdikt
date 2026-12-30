@@ -153,6 +153,7 @@ describe("ConversationUploadService", () => {
     it("masks a flow secret, and its base64 and URL forms, in the conversation it sends, even across two chunks", async () => {
       const bed = await connected();
       const set = await bed.module.get(FlowSecretService).set({
+        space: null,
         name: "SLACK_BOT_TOKEN",
         value: PLANTED,
         flows: null,
@@ -202,12 +203,14 @@ describe("ConversationUploadService", () => {
       const secrets = bed.module.get(FlowSecretService);
       const replaced = `${PLANTED}-before`;
       await secrets.set({
+        space: null,
         name: "SLACK_BOT_TOKEN",
         value: replaced,
         flows: null,
         tools: [],
       });
       await secrets.set({
+        space: null,
         name: "SLACK_BOT_TOKEN",
         value: PLANTED,
         flows: null,
@@ -231,6 +234,7 @@ describe("ConversationUploadService", () => {
     it("sends nothing while the flow secrets cannot be read, and keeps the conversation due", async () => {
       const first = await connected();
       await first.module.get(FlowSecretService).set({
+        space: null,
         name: "SLACK_BOT_TOKEN",
         value: PLANTED,
         flows: null,
@@ -256,6 +260,7 @@ describe("ConversationUploadService", () => {
       async function withoutShelf(): Promise<UploadBed> {
         const first = await connected();
         await first.module.get(FlowSecretService).set({
+          space: null,
           name: NEW_SHELF,
           value: PLANTED,
           flows: null,
@@ -272,6 +277,7 @@ describe("ConversationUploadService", () => {
         bed.clock.advance(1000);
         await expect(
           bed.module.get(FlowSecretService).set({
+            space: null,
             name: NEW_SHELF,
             value: `${PLANTED}-new`,
             flows: null,

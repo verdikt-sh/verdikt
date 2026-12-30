@@ -7,7 +7,8 @@ import { SecretsContainer } from "~/features/settings/secrets.container";
 import { THIS_DEVICE } from "~/lib/secret-place";
 
 const host = vi.hoisted(() => ({
-  list: vi.fn<() => Promise<unknown>>(),
+  list: vi.fn<(input: unknown) => Promise<unknown>>(),
+  server: vi.fn<() => Promise<unknown>>(),
   set: vi.fn<(input: unknown) => Promise<unknown>>(),
   delete: vi.fn<(input: unknown) => Promise<unknown>>(),
   keepInFile: vi.fn<() => Promise<unknown>>(),
@@ -23,8 +24,9 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
     tool: { get: () => Promise.resolve(null) },
+    server: { get: () => host.server() },
     flowSecret: {
-      list: () => host.list(),
+      list: (input: unknown) => host.list(input),
       set: (input: unknown) => host.set(input),
       delete: (input: unknown) => host.delete(input),
       keepInFile: () => host.keepInFile(),
@@ -87,6 +89,7 @@ const NO_KEYRING: SecretOverview = {
 beforeEach(() => {
   for (const call of Object.values(host)) call.mockReset();
   host.list.mockResolvedValue(KEPT);
+  host.server.mockResolvedValue({ connections: [], shown: null });
 });
 
 function openSecrets() {
@@ -215,6 +218,7 @@ it("adds a secret for every flow, and closes once it is kept", async () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
   expect(host.set).toHaveBeenCalledWith({
+    from: { space: null },
     name: "SENTRY_TOKEN",
     value: "sntrys-planted-0001",
     flows: null,
@@ -323,6 +327,7 @@ it("replaces a secret under its name, and keeps it to the flows it was limited t
 
   await vi.waitFor(() => {
     expect(host.set).toHaveBeenCalledWith({
+      from: { space: null },
       name: "NPM_TOKEN",
       value: "npm_planted_rotated_02",
       flows: ["ship-compare"],
@@ -348,7 +353,44 @@ it("deletes a secret once asked, and says the flows and tools that name it will 
   fireEvent.click(within(dialog).getByRole("button", { name: /^Delete/u }));
 
   await vi.waitFor(() => {
-    expect(host.delete).toHaveBeenCalledWith({ name: "SLACK_BOT_TOKEN" });
+    expect(host.delete).toHaveBeenCalledWith({
+      from: { space: null },
+      name: "SLACK_BOT_TOKEN",
+    });
+  });
+});
+
+it("lists, adds and deletes the secrets of the organisation shown, not those of another", async () => {
+  const acme = "0197a6f0-0000-7000-8000-00000000ac01";
+  host.server.mockResolvedValue({ connections: [], shown: acme });
+  host.set.mockResolvedValue({ state: "set", refusal: null });
+  host.delete.mockResolvedValue({ deleted: true });
+  openSecrets();
+  await screen.findByText("SLACK_BOT_TOKEN");
+  expect(host.list).toHaveBeenCalledWith({ from: { space: acme } });
+  expect(host.list).not.toHaveBeenCalledWith({ from: { space: null } });
+
+  fireEvent.click(screen.getByRole("button", { name: "Replace NPM_TOKEN" }));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.change(within(dialog).getByLabelText("Value"), {
+    target: { value: "npm_planted_rotated_02" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: /Save/u }));
+  await vi.waitFor(() => {
+    expect(host.set).toHaveBeenCalledWith(
+      expect.objectContaining({ from: { space: acme }, name: "NPM_TOKEN" }),
+    );
+  });
+  await vi.waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  await confirmDeletion("SLACK_BOT_TOKEN");
+  await vi.waitFor(() => {
+    expect(host.delete).toHaveBeenCalledWith({
+      from: { space: acme },
+      name: "SLACK_BOT_TOKEN",
+    });
   });
 });
 

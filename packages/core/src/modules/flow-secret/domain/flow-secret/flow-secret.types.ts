@@ -9,6 +9,7 @@ export const SECRET_PLACES = ["keychain", "file"] as const;
 export type SecretPlace = (typeof SECRET_PLACES)[number];
 
 export interface FlowSecret {
+  space: string | null;
   name: string;
   value: string;
   flows: string[] | null;
@@ -27,10 +28,17 @@ export interface SecretShelf {
   secrets: FlowSecret[];
   retired: string[];
   startedAgainAt: Date | null;
+  bySpace: boolean;
+}
+
+export interface SecretKey {
+  space: string | null;
+  name: string;
 }
 
 export const EMPTY_SHELF: SecretShelf = {
   secrets: [],
   retired: [],
   startedAgainAt: null,
+  bySpace: true,
 };

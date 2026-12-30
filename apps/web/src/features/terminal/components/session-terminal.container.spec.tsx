@@ -54,6 +54,7 @@ vi.mock("~/lib/host", async () => {
       prepareStep: (input: unknown) => host.prepareStep(input),
       trustStep: (input: unknown) => host.trustStep(input),
     },
+    server: { get: () => Promise.resolve({ connections: [], shown: null }) },
     flowSecret: { list: () => host.list(), set: () => host.list() },
     agentProvider: {
       list: () => Promise.resolve({ agents: AGENTS }),

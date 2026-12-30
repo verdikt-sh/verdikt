@@ -34,6 +34,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const ROOT = "/code/platform";
 const TOKEN = "xoxb-planted-router-secret-6604";
+const PERSONAL = { space: null };
 const OPEN_KEYCHAIN = {
   encrypt: (plain: string) => Promise.resolve(plain),
   decrypt: (cipher: string) => Promise.resolve(cipher),
@@ -106,6 +107,7 @@ describe("the secret routes", () => {
   it("refuses a value too short to mask, keeps a secret, and lists it by name with the flows that use it", async () => {
     await expect(
       client.flowSecret.set({
+        from: PERSONAL,
         name: "SLACK_BOT_TOKEN",
         value: "short",
         flows: null,
@@ -115,6 +117,7 @@ describe("the secret routes", () => {
 
     await expect(
       client.flowSecret.set({
+        from: PERSONAL,
         name: "SLACK_BOT_TOKEN",
         value: TOKEN,
         flows: null,
@@ -122,7 +125,7 @@ describe("the secret routes", () => {
       }),
     ).resolves.toEqual({ state: "set", refusal: null });
 
-    const list = await client.flowSecret.list();
+    const list = await client.flowSecret.list({ from: PERSONAL });
     expect(list).toMatchObject({
       place: "keychain",
       fileOffered: false,
@@ -145,14 +148,21 @@ describe("the secret routes", () => {
   });
 
   it("lists the tools a secret is limited to, and refuses a limit without any", async () => {
-    const limited = { name: "SLACK_BOT_TOKEN", value: TOKEN, flows: [] };
+    const limited = {
+      from: PERSONAL,
+      name: "SLACK_BOT_TOKEN",
+      value: TOKEN,
+      flows: [],
+    };
 
     await expect(
       client.flowSecret.set({ ...limited, tools: [] }),
     ).resolves.toEqual({ state: "refused", refusal: "flows" });
     await client.flowSecret.set({ ...limited, tools: ["videos/search"] });
 
-    await expect(client.flowSecret.list()).resolves.toMatchObject({
+    await expect(
+      client.flowSecret.list({ from: PERSONAL }),
+    ).resolves.toMatchObject({
       kept: [{ flows: [], tools: ["videos/search"] }],
     });
   });
@@ -163,6 +173,7 @@ describe("the secret routes", () => {
     });
     const launch = { repoId, prompt: "/notify the team", ...CHOICES };
     await client.flowSecret.set({
+      from: PERSONAL,
       name: "SLACK_BOT_TOKEN",
       value: TOKEN,
       flows: ["notify"],
@@ -173,12 +184,42 @@ describe("the secret routes", () => {
       secrets: [{ name: "SLACK_BOT_TOKEN", found: "device", ready: true }],
     });
     await expect(
-      client.flowSecret.delete({ name: "SLACK_BOT_TOKEN" }),
+      client.flowSecret.delete({ from: PERSONAL, name: "SLACK_BOT_TOKEN" }),
     ).resolves.toEqual({ deleted: true });
     await expect(client.flow.prepare(launch)).resolves.toMatchObject({
       secrets: [{ name: "SLACK_BOT_TOKEN", found: "missing", ready: false }],
     });
-    await expect(client.flowSecret.list()).resolves.toMatchObject({ kept: [] });
+    await expect(
+      client.flowSecret.list({ from: PERSONAL }),
+    ).resolves.toMatchObject({ kept: [] });
+  });
+
+  it("keeps a secret of the same name apart in each organisation", async () => {
+    const acme = { space: "0197a6f0-0000-7000-8000-00000000ac01" };
+    const beta = { space: "0197a6f0-0000-7000-8000-00000000be01" };
+    const secret = { name: "SLACK_BOT_TOKEN", flows: null, tools: [] };
+    await client.flowSecret.set({ ...secret, from: acme, value: TOKEN });
+    await client.flowSecret.set({
+      ...secret,
+      from: beta,
+      value: "xoxb-beta-token-value",
+    });
+
+    await expect(
+      client.flowSecret.delete({ from: acme, name: "SLACK_BOT_TOKEN" }),
+    ).resolves.toEqual({ deleted: true });
+    await expect(client.flowSecret.list({ from: acme })).resolves.toMatchObject(
+      { kept: [] },
+    );
+    await expect(client.flowSecret.list({ from: beta })).resolves.toMatchObject(
+      { kept: [{ name: "SLACK_BOT_TOKEN" }] },
+    );
+    await expect(
+      client.flowSecret.list({ from: PERSONAL }),
+    ).resolves.toMatchObject({ kept: [] });
+    await expect(client.flowSecret.listInEverySpace()).resolves.toMatchObject({
+      kept: [{ name: "SLACK_BOT_TOKEN", orgId: beta.space }],
+    });
   });
 
   it("keeps no file of secrets on a device that has a keychain", async () => {

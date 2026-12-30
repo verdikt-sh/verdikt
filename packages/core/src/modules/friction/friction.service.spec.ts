@@ -160,6 +160,7 @@ describe("FrictionService", () => {
           tool: "clients/find",
           repoRoot: "/code/platform",
           names: ["NORTHWIND_KEY"],
+          from: { space: null },
         });
     });
 

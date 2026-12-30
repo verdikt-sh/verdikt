@@ -111,15 +111,16 @@ export class ToolStartService {
     return accepted.length;
   }
 
-  public async secretsOf({
-    root,
-    tools,
-  }: StartToolsInput): Promise<FoundSecret[]> {
+  public async secretsOf(
+    { root, tools }: StartToolsInput,
+    from: { taskId: string | null },
+  ): Promise<FoundSecret[]> {
     const looked = await Promise.all(
       tools
         .filter(({ read }) => read.header.secrets.length > 0)
         .map(({ name, read }) =>
           this.secrets.lookupForTool({
+            from,
             tool: name,
             repoRoot: root,
             names: read.header.secrets,

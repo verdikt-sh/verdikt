@@ -3,26 +3,61 @@ import { KeepSecretsInFileCommand } from "@repo/core/modules/flow-secret/command
 import { SetSecretCommand } from "@repo/core/modules/flow-secret/commands/set-secret/set-secret.command";
 import type { SecretSetResult } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { ListSecretsQuery } from "@repo/core/modules/flow/queries/list-secrets/list-secrets.query";
-import type { SecretsResponseDto } from "@repo/core/modules/flow/queries/list-secrets/list-secrets.response.dto";
+import type {
+  KeptSecretResponseDto,
+  SecretsResponseDto,
+} from "@repo/core/modules/flow/queries/list-secrets/list-secrets.response.dto";
 import type {
   DeleteSecretInput,
+  KeptSecret,
+  ListSecretsInput,
   SecretDeleted,
   SecretOverview,
   SecretSet,
+  SecretsInEverySpace,
   SecretsInFile,
   SetSecretInput,
 } from "@repo/sdk";
 
-export function toListSecretsQuery(): ListSecretsQuery {
-  return new ListSecretsQuery();
+export function toListSecretsQuery({
+  from,
+}: ListSecretsInput): ListSecretsQuery {
+  return new ListSecretsQuery({ from: { ...from } });
 }
 
-export function toSecretOverview(secrets: SecretsResponseDto): SecretOverview {
+export function toListSecretsInEverySpaceQuery(): ListSecretsQuery {
+  return new ListSecretsQuery({ from: { kind: "every" } });
+}
+
+function keptSecretOf(secret: KeptSecretResponseDto): KeptSecret {
+  return {
+    name: secret.name,
+    preview: secret.preview,
+    flows: secret.flows === null ? null : [...secret.flows],
+    tools: [...secret.tools],
+    setAt: secret.setAt.toISOString(),
+    replacedAt: secret.replacedAt?.toISOString() ?? null,
+    usedAt: secret.usedAt?.toISOString() ?? null,
+    usedBy: [...secret.usedBy],
+    usedByTools: [...secret.usedByTools],
+  };
+}
+
+export function toSecretsInEverySpace(
+  secrets: SecretsResponseDto,
+): SecretsInEverySpace {
   return {
     place: secrets.place,
     fileOffered: secrets.fileOffered,
     file: secrets.file,
     unreadable: secrets.unreadable,
+    shell: secrets.shell.map(({ name, usedBy }) => ({
+      name,
+      usedBy: [...usedBy],
+    })),
+    flows: [...secrets.flows],
+    tools: [...secrets.tools],
+    shortest: secrets.shortest,
     kept: secrets.kept.map((secret) => ({
       name: secret.name,
       preview: secret.preview,
@@ -33,7 +68,18 @@ export function toSecretOverview(secrets: SecretsResponseDto): SecretOverview {
       usedAt: secret.usedAt?.toISOString() ?? null,
       usedBy: [...secret.usedBy],
       usedByTools: [...secret.usedByTools],
+      orgId: secret.space,
     })),
+  };
+}
+
+export function toSecretOverview(secrets: SecretsResponseDto): SecretOverview {
+  return {
+    place: secrets.place,
+    fileOffered: secrets.fileOffered,
+    file: secrets.file,
+    unreadable: secrets.unreadable,
+    kept: secrets.kept.map(keptSecretOf),
     shell: secrets.shell.map(({ name, usedBy }) => ({
       name,
       usedBy: [...usedBy],
@@ -46,6 +92,7 @@ export function toSecretOverview(secrets: SecretsResponseDto): SecretOverview {
 
 export function toSetSecretCommand(input: SetSecretInput): SetSecretCommand {
   return new SetSecretCommand({
+    from: { ...input.from },
     name: input.name,
     value: input.value,
     flows: input.flows === null ? null : [...input.flows],
@@ -63,7 +110,10 @@ export function toSecretSet(result: SecretSetResult): SecretSet {
 export function toDeleteSecretCommand(
   input: DeleteSecretInput,
 ): DeleteSecretCommand {
-  return new DeleteSecretCommand({ name: input.name });
+  return new DeleteSecretCommand({
+    from: { ...input.from },
+    name: input.name,
+  });
 }
 
 export function toSecretDeleted(deleted: boolean): SecretDeleted {

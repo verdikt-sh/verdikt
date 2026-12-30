@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const AT = new Date("2026-12-18T10:00:00.000Z");
 const LATER = new Date("2026-12-18T11:00:00.000Z");
+const ORG = "org-acme";
 const shelves = new SecretShelfDomainService();
 
 function shelfWith(
@@ -14,6 +15,7 @@ function shelfWith(
   }: { flows?: string[] | null; tools?: string[] } = {},
 ) {
   const { shelf } = shelves.set(EMPTY_SHELF, {
+    space: null,
     name: "SLACK_BOT_TOKEN",
     value,
     flows,
@@ -32,6 +34,7 @@ describe("SecretShelfDomainService", () => {
       shelfWith("xoxb-12345678", { flows: ["ship-compare"] }).secrets,
     ).toEqual([
       {
+        space: null,
         name: "SLACK_BOT_TOKEN",
         value: "xoxb-12345678",
         flows: ["ship-compare"],
@@ -54,13 +57,17 @@ describe("SecretShelfDomainService", () => {
         flows: null,
         tools: ["videos/search"],
       },
-    ].map((change) => shelves.set(EMPTY_SHELF, { ...change, at: AT }).refused);
+    ].map(
+      (change) =>
+        shelves.set(EMPTY_SHELF, { ...change, space: null, at: AT }).refused,
+    );
 
     expect(refusals).toEqual(["name", "short", "flows", "flows"]);
   });
 
   it("keeps the old value of a replaced or deleted secret, so it stays masked", () => {
     const { shelf: replaced } = shelves.set(shelfWith("xoxb-old-value"), {
+      space: null,
       name: "SLACK_BOT_TOKEN",
       value: "xoxb-new-value",
       flows: null,
@@ -74,7 +81,9 @@ describe("SecretShelfDomainService", () => {
       replacedAt: LATER,
     });
     expect(
-      replaced === null ? null : shelves.forget(replaced, "SLACK_BOT_TOKEN"),
+      replaced === null
+        ? null
+        : shelves.forget(replaced, { space: null, name: "SLACK_BOT_TOKEN" }),
     ).toMatchObject({
       secrets: [],
       retired: ["xoxb-new-value", "xoxb-old-value"],
@@ -86,18 +95,21 @@ describe("SecretShelfDomainService", () => {
 
     expect(
       shelves.accessOf(shelf, {
+        space: null,
         name: "SLACK_BOT_TOKEN",
         reader: { kind: "flow", name: "ship-compare" },
       }),
     ).toBe("kept");
     expect(
       shelves.accessOf(shelf, {
+        space: null,
         name: "SLACK_BOT_TOKEN",
         reader: { kind: "flow", name: "deploy" },
       }),
     ).toBe("limited");
     expect(
       shelves.accessOf(shelf, {
+        space: null,
         name: "LINEAR_TOKEN",
         reader: { kind: "flow", name: "deploy" },
       }),
@@ -130,6 +142,7 @@ describe("SecretShelfDomainService", () => {
     ({ flows, tools, access }) => {
       expect(
         shelves.accessOf(shelfWith("xoxb-12345678", { flows, tools }), {
+          space: null,
           name: "SLACK_BOT_TOKEN",
           reader: { kind: "tool", name: "videos/search" },
         }),
@@ -140,9 +153,50 @@ describe("SecretShelfDomainService", () => {
   it("records when the secrets a step got were last used", () => {
     expect(
       shelves.used(shelfWith("xoxb-12345678"), {
+        space: null,
         names: ["SLACK_BOT_TOKEN"],
         at: LATER,
       }).secrets[0]?.usedAt,
     ).toEqual(LATER);
+  });
+
+  it("keeps a secret of the same name apart in each space", () => {
+    const { shelf } = shelves.set(shelfWith("xoxb-personal-1"), {
+      space: ORG,
+      name: "SLACK_BOT_TOKEN",
+      value: "xoxb-acme-value",
+      flows: null,
+      tools: [],
+      at: AT,
+    });
+    if (shelf === null) {
+      throw new Error("refused");
+    }
+
+    expect(
+      [null, ORG, "org-other"].map(
+        (space) =>
+          shelves.find(shelf, { space, name: "SLACK_BOT_TOKEN" })?.value ??
+          null,
+      ),
+    ).toEqual(["xoxb-personal-1", "xoxb-acme-value", null]);
+    expect(
+      shelves.forget(shelf, { space: ORG, name: "SLACK_BOT_TOKEN" }).secrets,
+    ).toMatchObject([{ space: null, value: "xoxb-personal-1" }]);
+  });
+
+  it("copies each secret of a shelf kept before spaces into every space", () => {
+    const before = { ...shelfWith("xoxb-12345678"), bySpace: false };
+
+    const spread = shelves.spread(before, [null, ORG]);
+
+    expect(spread.bySpace).toBe(true);
+    expect(
+      spread.secrets.map(({ space, name, value }) => ({ space, name, value })),
+    ).toEqual([
+      { space: null, name: "SLACK_BOT_TOKEN", value: "xoxb-12345678" },
+      { space: ORG, name: "SLACK_BOT_TOKEN", value: "xoxb-12345678" },
+    ]);
+    expect(shelves.spread(spread, [null, ORG, "org-other"])).toBe(spread);
   });
 });

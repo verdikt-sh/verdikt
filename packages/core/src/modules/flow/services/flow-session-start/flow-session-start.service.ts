@@ -63,6 +63,7 @@ export class FlowSessionStartService {
   ): Promise<FlowStart> {
     const launch = await this.startCheck.check({
       launch: asked,
+      taskId: session.taskId,
       withoutTools,
       askToolsOf,
     });

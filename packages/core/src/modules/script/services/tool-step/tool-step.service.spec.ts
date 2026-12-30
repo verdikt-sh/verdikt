@@ -476,6 +476,7 @@ describe("a tool step", { timeout: SLOW_MS }, () => {
   it("masks the secrets of its outputs", async () => {
     const secret = "typed-key-1234567";
     await bed.module.get(FlowSecretService, { strict: false }).set({
+      space: null,
       name: "CRM_KEY",
       value: secret,
       flows: null,
@@ -501,6 +502,7 @@ describe("a tool step", { timeout: SLOW_MS }, () => {
   it("keeps every output of a tool that declares none, masked, and leaves out one too long", async () => {
     const secret = "typed-key-1234567";
     await bed.module.get(FlowSecretService, { strict: false }).set({
+      space: null,
       name: "CRM_KEY",
       value: secret,
       flows: null,

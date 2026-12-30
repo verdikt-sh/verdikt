@@ -420,6 +420,7 @@ it("saves a missing key, then runs", async () => {
     expect(host.run).toHaveBeenCalledOnce();
   });
   expect(host.set).toHaveBeenCalledWith({
+    from: { space: null },
     name: "MY_KEY",
     value: "a long value",
     flows: null,

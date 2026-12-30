@@ -1,3 +1,4 @@
+import { EVERY_SPACE } from "@repo/core/libs/space/space-read";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { ListSecretsQuery } from "@repo/core/modules/flow/queries/list-secrets/list-secrets.query";
 import {
@@ -54,6 +55,7 @@ describe("ListSecretsQuery", () => {
   it("lists the secrets of this device with the flows that name them, the shell ones apart, and never a value", async () => {
     await expect(
       bed.module.get(FlowSecretService).set({
+        space: null,
         name: "SLACK_BOT_TOKEN",
         value: SLACK_TOKEN,
         flows: null,
@@ -61,7 +63,9 @@ describe("ListSecretsQuery", () => {
       }),
     ).resolves.toEqual({ state: "set" });
 
-    const listed = await bed.queries.execute(new ListSecretsQuery());
+    const listed = await bed.queries.execute(
+      new ListSecretsQuery({ from: { space: null } }),
+    );
 
     expect(listed).toMatchObject({
       place: "keychain",
@@ -91,13 +95,16 @@ describe("ListSecretsQuery", () => {
     disk.put(`${PERSONAL_TOOLS}/notify.sh`, search);
     disk.put(`${PERSONAL_TOOLS}/date.sh`, "date\n");
     await bed.module.get(FlowSecretService).set({
+      space: null,
       name: "SLACK_BOT_TOKEN",
       value: SLACK_TOKEN,
       flows: null,
       tools: [],
     });
 
-    const listed = await bed.queries.execute(new ListSecretsQuery());
+    const listed = await bed.queries.execute(
+      new ListSecretsQuery({ from: { space: null } }),
+    );
 
     expect(listed.kept).toMatchObject([
       {
@@ -110,6 +117,7 @@ describe("ListSecretsQuery", () => {
 
   it("forgets a deleted secret", async () => {
     await bed.module.get(FlowSecretService).set({
+      space: null,
       name: "SLACK_BOT_TOKEN",
       value: SLACK_TOKEN,
       flows: ["ship"],
@@ -117,10 +125,70 @@ describe("ListSecretsQuery", () => {
     });
 
     await expect(
-      bed.module.get(FlowSecretService).forget("SLACK_BOT_TOKEN"),
+      bed.module
+        .get(FlowSecretService)
+        .forget({ space: null, name: "SLACK_BOT_TOKEN" }),
     ).resolves.toBe(true);
 
-    const { kept } = await bed.queries.execute(new ListSecretsQuery());
+    const { kept } = await bed.queries.execute(
+      new ListSecretsQuery({ from: { space: null } }),
+    );
     expect(kept).toEqual([]);
+  });
+
+  it("lists only the secrets of the space asked, a secret of the same name in another space apart", async () => {
+    const secrets = bed.module.get(FlowSecretService);
+    await secrets.set({
+      space: "org-acme",
+      name: "SLACK_BOT_TOKEN",
+      value: SLACK_TOKEN,
+      flows: null,
+      tools: [],
+    });
+
+    const personal = await bed.queries.execute(
+      new ListSecretsQuery({ from: { space: null } }),
+    );
+    const acme = await bed.queries.execute(
+      new ListSecretsQuery({ from: { space: "org-acme" } }),
+    );
+
+    expect(personal.kept).toEqual([]);
+    expect(acme.kept).toMatchObject([{ name: "SLACK_BOT_TOKEN" }]);
+  });
+
+  it("lists the secrets of every space, each with its own, and a shell one only when no space keeps it", async () => {
+    const secrets = bed.module.get(FlowSecretService);
+    for (const space of [null, "org-acme"]) {
+      await secrets.set({
+        space,
+        name: "SLACK_BOT_TOKEN",
+        value: SLACK_TOKEN,
+        flows: null,
+        tools: [],
+      });
+    }
+    await secrets.set({
+      space: "org-acme",
+      name: "GITHUB_TOKEN",
+      value: SLACK_TOKEN,
+      flows: null,
+      tools: [],
+    });
+
+    const every = await bed.queries.execute(
+      new ListSecretsQuery({ from: EVERY_SPACE }),
+    );
+
+    expect(every.kept).toMatchObject([
+      {
+        space: null,
+        name: "SLACK_BOT_TOKEN",
+        usedBy: ["ship", "ship-compare"],
+      },
+      { space: "org-acme", name: "GITHUB_TOKEN", usedBy: ["release"] },
+      { space: "org-acme", name: "SLACK_BOT_TOKEN" },
+    ]);
+    expect(every.shell).toEqual([]);
   });
 });

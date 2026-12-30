@@ -347,6 +347,7 @@ export class StepTestService implements OnModuleDestroy {
       return { failure: { kind: verdict.kind }, ...NOT_RUN };
     }
     const secret = await this.secrets.environmentFor({
+      from: { taskId: null },
       flow: plan.flow,
       names: plan.secrets,
     });

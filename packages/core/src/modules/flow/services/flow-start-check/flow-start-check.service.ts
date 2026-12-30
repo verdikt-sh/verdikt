@@ -90,6 +90,7 @@ export interface TaskStartInput {
 
 export interface FlowCheckInput {
   launch: FlowLaunch;
+  taskId: string;
   withoutTools: readonly string[];
   askToolsOf: readonly string[];
 }
@@ -178,7 +179,10 @@ export class FlowStartCheckService {
     };
   }
 
-  public async prepare(launch: FlowLaunch): Promise<PreparedStart> {
+  public async prepare(
+    launch: FlowLaunch,
+    from: { taskId: string | null },
+  ): Promise<PreparedStart> {
     this.refuseUnread(launch.unread);
     const [missing, missingAgents, questions, secrets, signIns, tools] =
       await Promise.all([
@@ -191,8 +195,9 @@ export class FlowStartCheckService {
         this.providers.missing(this.overrides.agentsOf(launch.flow)),
         this.questionsOf(this.askedOf(launch)),
         this.flowSecrets.lookup({
+          from,
           flow: launch.flow.name,
-          names: this.secretsOf(launch),
+          names: this.asked.secretsOf(launch.flow.steps),
         }),
         Promise.all(
           this.remotesOf(launch).map(async ({ name, url }) => ({
@@ -201,7 +206,7 @@ export class FlowStartCheckService {
             signedIn: await this.mcp.signedIn(url),
           })),
         ),
-        this.startTools.askedAt(launch),
+        this.startTools.askedAt(launch, from),
       ]);
     return {
       flow: launch.flow.name,
@@ -262,7 +267,7 @@ export class FlowStartCheckService {
   }: ScriptCheckInput): Promise<StartCheck> {
     const [questions, found] = await Promise.all([
       this.questionsOf(this.asked.unique([{ ...script, secrets }])),
-      this.flowSecrets.lookup({ flow, names: secrets }),
+      this.flowSecrets.lookup({ from: { taskId: null }, flow, names: secrets }),
     ]);
     return {
       flow,
@@ -327,6 +332,7 @@ export class FlowStartCheckService {
 
   public async check({
     launch,
+    taskId,
     withoutTools,
     askToolsOf,
   }: FlowCheckInput): Promise<FlowLaunch> {
@@ -334,7 +340,7 @@ export class FlowStartCheckService {
       throw new FlowInputsRefusedException(launch.refused);
     }
     const { missing, missingAgents, questions, secrets, signIns, tools } =
-      await this.prepare(launch);
+      await this.prepare(launch, { taskId });
     if (questions.length > 0) {
       throw new FlowScriptsNotTrustedException(
         "a script of the flow is not approved",
@@ -428,23 +434,6 @@ export class FlowStartCheckService {
       ],
       this.asked.withoutSecrets(launch.serverScripts),
     );
-  }
-
-  private secretsOf(launch: FlowLaunch): string[] {
-    return [
-      ...new Set(
-        this.playedOf(launch).flatMap((step) => {
-          if (step.kind === "script") {
-            return step.secrets;
-          }
-          return step.kind === "skill"
-            ? step.mcp.flatMap((server) =>
-                server.kind === "local" ? server.secrets : [],
-              )
-            : [];
-        }),
-      ),
-    ];
   }
 
   private remotesOf(launch: FlowLaunch): RemoteServer[] {

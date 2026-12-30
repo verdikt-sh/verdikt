@@ -8,7 +8,12 @@ import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.se
 export class DeleteSecretCommandHandler implements ICommandHandler<DeleteSecretCommand> {
   public constructor(private readonly secrets: FlowSecretService) {}
 
-  public execute(command: DeleteSecretCommand): Promise<boolean> {
-    return this.secrets.forget(command.props.name);
+  public async execute({
+    props: { from, name },
+  }: DeleteSecretCommand): Promise<boolean> {
+    return this.secrets.forget({
+      space: await this.secrets.spaceOf(from),
+      name,
+    });
   }
 }

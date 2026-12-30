@@ -20,6 +20,7 @@ const AGENT: Actor = { kind: "session", taskId: TASK, sessionId: SESSION };
 const MINE = "0190a3c2-7b1e-7c00-8000-00000000f002";
 const MINE_SESSION = "0190a3c2-7b1e-7c00-9000-00000000f002";
 const NOTES = "# Take notes.\n";
+const VALUE = "npm_0123456789abcdef";
 const REVIEW = ["steps:", "  - id: review", "    ask: Ship it?", ""].join("\n");
 
 describe("the commands of an organization, its members and its devices", () => {
@@ -264,6 +265,78 @@ describe("the commands of an organization, its members and its devices", () => {
       bed.run(["tool", "wait", "0190a3c2-7b1e-7c00-8000-00000000dead"]),
     ).resolves.toMatchObject({
       err: expect.stringContaining("This call is no longer kept."),
+    });
+  });
+
+  it("keeps a secret for the organization shown or the one named, and lists each with its own", async () => {
+    connected = await bootConnected();
+    const { bed } = connected;
+    await bed.run(["preference", "set", "current-organization", "northwind"]);
+    const set = (name: string, ...argv: string[]) =>
+      bed.run(["secret", "set", name, "--stdin", ...argv], { stdin: VALUE });
+
+    await expect(set("NPM_TOKEN")).resolves.toMatchObject({
+      exit: 0,
+      out: 'Set "NPM_TOKEN". Undo: verdikt secret delete NPM_TOKEN\nEvery flow may use it.\nOrganization: Northwind',
+    });
+    await expect(
+      set("SLACK_TOKEN", "--organization", "personal"),
+    ).resolves.toMatchObject({
+      exit: 0,
+      out: 'Set "SLACK_TOKEN". Undo: verdikt secret delete SLACK_TOKEN --organization personal\nEvery flow may use it.\nOrganization: personal',
+    });
+
+    const { out } = await bed.run(["secret", "list"]);
+
+    expect(out).toMatch(/^SECRET +ORGANIZATION +FOR /mu);
+    expect(out).toMatch(/^NPM_TOKEN +Northwind +every flow/mu);
+    expect(out).toMatch(/^SLACK_TOKEN +personal +every flow/mu);
+    await expect(
+      bed.run(["secret", "delete", "SLACK_TOKEN", "--yes"]),
+    ).resolves.toMatchObject({ exit: 1 });
+    await expect(
+      bed.run([
+        "secret",
+        "delete",
+        "SLACK_TOKEN",
+        "--organization",
+        "personal",
+        "--yes",
+      ]),
+    ).resolves.toMatchObject({
+      exit: 0,
+      out: 'Deleted "SLACK_TOKEN".\nOrganization: personal',
+    });
+  });
+
+  it("has an agent reach the secrets of its task's organization only", async () => {
+    connected = await bootConnected();
+    const { bed } = connected;
+    await bed.createTask({
+      id: TASK,
+      sessionId: SESSION,
+      prompt: "Fix the login",
+    });
+    await bed.run(["task", "move-to-organization", "f001", "--yes"]);
+    await bed.run(["preference", "set", "current-organization", "none"]);
+    await bed.run(["secret", "set", "OWN_TOKEN", "--stdin"], { stdin: VALUE });
+    await bed.run(
+      ["secret", "set", "NPM_TOKEN", "--stdin", "--organization", "northwind"],
+      { stdin: VALUE },
+    );
+
+    const { out } = await bed.run(["secret", "list"], { actor: AGENT });
+
+    expect(out).toMatch(/^NPM_TOKEN /mu);
+    expect(out).not.toContain("OWN_TOKEN");
+    expect(out).not.toContain("ORGANIZATION");
+    await expect(
+      bed.run(["secret", "set", "OWN_TOKEN", "--organization", "personal"], {
+        actor: AGENT,
+      }),
+    ).resolves.toMatchObject({
+      exit: 2,
+      err: expect.stringContaining("Leave --organization out."),
     });
   });
 

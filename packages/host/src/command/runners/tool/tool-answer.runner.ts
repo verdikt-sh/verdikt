@@ -76,7 +76,11 @@ export class ToolAnswerRunner implements CommandRunner<"tool answer"> {
                   hidden: {
                     field: "secret",
                     label: `Value of ${ask.secret}`,
-                    atLeast: (await at.host.flowSecret.list()).shortest,
+                    atLeast: (
+                      await at.host.flowSecret.list({
+                        from: { taskId: at.own.taskId },
+                      })
+                    ).shortest,
                   },
                 }
               : {}),

@@ -343,6 +343,7 @@ describe("the tool command", { timeout: SLOW_MS }, () => {
 
     it("masks a secret the tool prints, in its result and in its log", async () => {
       await bed.module.get(FlowSecretService, { strict: false }).add({
+        space: null,
         name: "MY_KEY",
         value: SECRET,
         flows: null,

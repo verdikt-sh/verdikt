@@ -284,6 +284,7 @@ describe("FlowStepToolsService", () => {
       ],
     });
     await bed.module.get(FlowSecretService).set({
+      space: null,
       name: "SENTRY_TOKEN",
       value: "sntrys_planted-token-81",
       flows: null,
@@ -334,6 +335,7 @@ describe("FlowStepToolsService", () => {
       },
     ]);
     await bed.module.get(FlowSecretService).set({
+      space: null,
       name: "SENTRY_TOKEN",
       value: "sntrys_planted-token-81",
       flows: null,

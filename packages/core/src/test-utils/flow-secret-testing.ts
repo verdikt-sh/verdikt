@@ -13,6 +13,7 @@ export function secretMaskOf(
   const masks = new SecretMaskService(new SecretMaskDomainService());
   masks.keep({
     secrets: secrets.map(({ name, value }) => ({
+      space: null,
       name,
       value,
       flows: null,
@@ -23,6 +24,7 @@ export function secretMaskOf(
     })),
     retired: [],
     startedAgainAt: null,
+    bySpace: true,
   });
   return {
     maskText: (text) => masks.text(text),

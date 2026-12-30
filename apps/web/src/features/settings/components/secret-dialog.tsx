@@ -41,7 +41,7 @@ type SecretDialogProps = {
   shortest: number;
   opener: HTMLElement | null;
   pending: boolean;
-  onSave: (input: SetSecretInput) => Promise<SecretSet>;
+  onSave: (input: Omit<SetSecretInput, "from">) => Promise<SecretSet>;
   onClose: () => void;
 };
 

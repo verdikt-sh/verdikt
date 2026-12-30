@@ -47,7 +47,25 @@ export const secretOverviewSchema = z.strictObject({
   shortest: z.number().int(),
 });
 
+export const keptSecretInSpaceSchema = keptSecretSchema.extend({
+  orgId: z.string().min(1).nullable(),
+});
+
+export const secretsInEverySpaceSchema = secretOverviewSchema.extend({
+  kept: z.array(keptSecretInSpaceSchema),
+});
+
+export const secretSpaceSchema = z.union([
+  z.strictObject({ space: z.string().min(1).nullable() }),
+  z.strictObject({ taskId: z.string().min(1).nullable() }),
+]);
+
+export const listSecretsInputSchema = z.strictObject({
+  from: secretSpaceSchema,
+});
+
 export const setSecretInputSchema = z.strictObject({
+  from: secretSpaceSchema,
   name: z.string().min(1).max(128),
   value: z.string().max(65_536),
   flows: z.array(z.string().min(1)).nullable(),
@@ -62,6 +80,7 @@ export const secretSetSchema = z.strictObject({
 });
 
 export const deleteSecretInputSchema = z.strictObject({
+  from: secretSpaceSchema,
   name: z.string().min(1).max(128),
 });
 
@@ -74,7 +93,8 @@ export const secretsInFileSchema = z.strictObject({
 });
 
 export const flowSecretContract = {
-  list: oc.output(secretOverviewSchema),
+  list: oc.input(listSecretsInputSchema).output(secretOverviewSchema),
+  listInEverySpace: oc.output(secretsInEverySpaceSchema),
   set: oc.input(setSecretInputSchema).output(secretSetSchema),
   delete: oc.input(deleteSecretInputSchema).output(secretDeletedSchema),
   keepInFile: oc.output(secretsInFileSchema),
@@ -86,6 +106,10 @@ export type SecretPlace = z.infer<typeof secretPlaceSchema>;
 export type KeptSecret = z.infer<typeof keptSecretSchema>;
 export type ShellSecret = z.infer<typeof shellSecretSchema>;
 export type SecretOverview = z.infer<typeof secretOverviewSchema>;
+export type KeptSecretInSpace = z.infer<typeof keptSecretInSpaceSchema>;
+export type SecretsInEverySpace = z.infer<typeof secretsInEverySpaceSchema>;
+export type SecretSpace = z.infer<typeof secretSpaceSchema>;
+export type ListSecretsInput = z.infer<typeof listSecretsInputSchema>;
 export type SetSecretInput = z.infer<typeof setSecretInputSchema>;
 export type SecretRefusal = z.infer<typeof secretRefusalSchema>;
 export type SecretSet = z.infer<typeof secretSetSchema>;

@@ -347,6 +347,7 @@ export class FlowRunAgainService {
     }
     const launch = await this.startCheck.check({
       launch: asked,
+      taskId: run.taskId,
       withoutTools,
       askToolsOf,
     });

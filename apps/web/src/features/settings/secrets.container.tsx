@@ -21,6 +21,7 @@ import {
 import { SettingGroup } from "~/features/settings/components/setting-group";
 import { SettingLine } from "~/features/settings/components/setting-line";
 import { useFocusAfterRead } from "~/features/settings/hooks/use-focus-after-read";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useNow } from "~/hooks/use-now";
 import { secretsQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
@@ -54,7 +55,11 @@ function notifyNotDeleted(error: unknown, name: string): void {
 }
 
 export function SecretsContainer() {
-  const secrets = useQuery(secretsQuery());
+  const shown = useShownSpace();
+  const secrets = useQuery({
+    ...secretsQuery(shown.current),
+    enabled: !shown.isPending,
+  });
   const save = useSetSecret();
   const remove = useDeleteSecret(notifyNotDeleted);
   const keepInFile = useKeepSecretsInFile(notifyRefusal);

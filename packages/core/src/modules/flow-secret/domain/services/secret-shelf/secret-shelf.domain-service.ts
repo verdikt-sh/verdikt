@@ -4,11 +4,13 @@ import {
   MAX_RETIRED_VALUES,
   MIN_SECRET_LENGTH,
   SECRET_NAME_PATTERN,
+  type SecretKey,
   type SecretReader,
   type SecretShelf,
 } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
 
 export interface SecretChange {
+  space: string | null;
   name: string;
   value: string;
   flows: string[] | null;
@@ -33,6 +35,23 @@ function named(names: readonly string[]): string[] {
   return [...new Set(names)].toSorted();
 }
 
+function isKey(secret: FlowSecret, { space, name }: SecretKey): boolean {
+  return secret.space === space && secret.name === name;
+}
+
+function inOrder(left: FlowSecret, right: FlowSecret): number {
+  if (left.space !== right.space) {
+    if (left.space === null) {
+      return -1;
+    }
+    if (right.space === null) {
+      return 1;
+    }
+    return left.space.localeCompare(right.space);
+  }
+  return left.name.localeCompare(right.name);
+}
+
 @Injectable()
 export class SecretShelfDomainService {
   public set(shelf: SecretShelf, change: SecretChange): ShelfChange {
@@ -40,10 +59,11 @@ export class SecretShelfDomainService {
     if (refused !== null) {
       return { refused, shelf: null };
     }
-    const { name, value, flows, tools, at } = change;
-    const before = this.find(shelf, name);
+    const { space, name, value, flows, tools, at } = change;
+    const before = this.find(shelf, { space, name });
     const replaced = before !== null && before.value !== value;
     const secret: FlowSecret = {
+      space,
       name,
       value,
       flows: flows === null ? null : named(flows),
@@ -52,14 +72,14 @@ export class SecretShelfDomainService {
       replacedAt: replaced ? at : (before?.replacedAt ?? null),
       usedAt: before?.usedAt ?? null,
     };
-    const others = shelf.secrets.filter((kept) => kept.name !== name);
+    const others = shelf.secrets.filter(
+      (kept) => !isKey(kept, { space, name }),
+    );
     return {
       refused: null,
       shelf: {
         ...shelf,
-        secrets: [...others, secret].toSorted((left, right) =>
-          left.name.localeCompare(right.name),
-        ),
+        secrets: [...others, secret].toSorted(inOrder),
         retired: replaced
           ? retiring(shelf.retired, before.value)
           : shelf.retired.filter((old) => old !== value),
@@ -67,36 +87,56 @@ export class SecretShelfDomainService {
     };
   }
 
-  public forget(shelf: SecretShelf, name: string): SecretShelf {
-    const before = this.find(shelf, name);
+  public forget(shelf: SecretShelf, key: SecretKey): SecretShelf {
+    const before = this.find(shelf, key);
     if (before === null) {
       return shelf;
     }
     return {
       ...shelf,
-      secrets: shelf.secrets.filter((kept) => kept.name !== name),
+      secrets: shelf.secrets.filter((kept) => !isKey(kept, key)),
       retired: retiring(shelf.retired, before.value),
     };
   }
 
   public used(
     shelf: SecretShelf,
-    use: { names: readonly string[]; at: Date },
+    use: { space: string | null; names: readonly string[]; at: Date },
   ): SecretShelf {
-    const { names, at } = use;
+    const { space, names, at } = use;
     return {
       ...shelf,
       secrets: shelf.secrets.map((secret) =>
-        names.includes(secret.name) ? { ...secret, usedAt: at } : secret,
+        secret.space === space && names.includes(secret.name)
+          ? { ...secret, usedAt: at }
+          : secret,
       ),
+    };
+  }
+
+  public spread(
+    shelf: SecretShelf,
+    spaces: readonly (string | null)[],
+  ): SecretShelf {
+    if (shelf.bySpace) {
+      return shelf;
+    }
+    return {
+      ...shelf,
+      bySpace: true,
+      secrets: spaces
+        .flatMap((space) =>
+          shelf.secrets.map((secret) => ({ ...secret, space })),
+        )
+        .toSorted(inOrder),
     };
   }
 
   public accessOf(
     shelf: SecretShelf,
-    { name, reader }: { name: string; reader: SecretReader },
+    { reader, ...key }: SecretKey & { reader: SecretReader },
   ): SecretAccess {
-    const secret = this.find(shelf, name);
+    const secret = this.find(shelf, key);
     if (secret === null) {
       return "not-kept";
     }
@@ -107,8 +147,8 @@ export class SecretShelfDomainService {
     return allowed.includes(reader.name) ? "kept" : "limited";
   }
 
-  public find(shelf: SecretShelf, name: string): FlowSecret | null {
-    return shelf.secrets.find((secret) => secret.name === name) ?? null;
+  public find(shelf: SecretShelf, key: SecretKey): FlowSecret | null {
+    return shelf.secrets.find((secret) => isKey(secret, key)) ?? null;
   }
 
   private refusalOf({

@@ -205,7 +205,7 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
       await this.trust.approve(placed);
       await this.conversations.hold(input, placed);
     }
-    await this.openings.secretsOf(placed);
+    await this.openings.secretsOf(placed, input.caller);
     const at = this.clock.now();
     const call = ToolCallAggregate.open({
       id: uuidV7(at),

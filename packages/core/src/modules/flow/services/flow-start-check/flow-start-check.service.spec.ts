@@ -130,6 +130,7 @@ describe("FlowStartCheckService, through FlowService", () => {
   it("asks again when a trusted script would receive a secret, and names it", async () => {
     const secrets = bed.module.get(FlowSecretService);
     await secrets.set({
+      space: null,
       flows: null,
       tools: [],
       name: "NPM_TOKEN",
@@ -791,6 +792,7 @@ steps:
 
     it("says where it found each secret a step names, and that one is nowhere", async () => {
       await bed.module.get(FlowSecretService).set({
+        space: null,
         name: "SLACK_BOT_TOKEN",
         value: TOKEN,
         flows: null,
@@ -808,6 +810,7 @@ steps:
     it("finds a secret of the shell environment, and one kept only for other flows is not found", async () => {
       shell.launchEnv = { ...shell.launchEnv, NPM_TOKEN: "npm_shell-token-77" };
       await bed.module.get(FlowSecretService).set({
+        space: null,
         name: "SLACK_BOT_TOKEN",
         value: TOKEN,
         flows: ["deploy"],
@@ -824,6 +827,7 @@ steps:
 
     it("creates neither run nor session while a secret a step names is missing, naming it without any value", async () => {
       await bed.module.get(FlowSecretService).set({
+        space: null,
         name: "SLACK_BOT_TOKEN",
         value: TOKEN,
         flows: null,
@@ -849,6 +853,7 @@ steps:
     it("starts once every secret a step names is found", async () => {
       shell.launchEnv = { ...shell.launchEnv, NPM_TOKEN: "npm_shell-token-77" };
       await bed.module.get(FlowSecretService).set({
+        space: null,
         name: "SLACK_BOT_TOKEN",
         value: TOKEN,
         flows: ["secreted"],

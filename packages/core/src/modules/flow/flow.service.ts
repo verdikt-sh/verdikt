@@ -468,7 +468,7 @@ export class FlowService implements OnApplicationBootstrap {
     const launch = await this.expand(input);
     return launch === null
       ? this.startCheck.prepareTask(await this.byHand(input))
-      : this.startCheck.prepare(launch);
+      : this.startCheck.prepare(launch, { taskId: input.taskId });
   }
 
   public hasLaunchScript(place: LaunchScriptPlace): Promise<boolean> {
