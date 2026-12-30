@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import type {
   GitCheckoutInput,
   GitCheckpoint,
@@ -17,6 +19,11 @@ import type {
   GitRefPrefixInput,
   GitRepositoryInput,
 } from "@repo/core/modules/git/adapters/git/git.port";
+
+function treeNameOf(files: ReadonlyMap<string, string>): string {
+  const sorted = [...files].toSorted(([a], [b]) => a.localeCompare(b));
+  return createHash("sha1").update(JSON.stringify(sorted)).digest("hex");
+}
 
 export class FakeGitSwitchAdapter implements GitSwitchPort {
   public readonly operations = new Map<string, GitOperation>();
@@ -42,7 +49,12 @@ export class FakeGitSwitchAdapter implements GitSwitchPort {
         : await this.git.snapshot({ git, root, message, parent: head });
     return head === null || commit === null
       ? null
-      : { commit, head, branch: await this.branchAt(root) };
+      : {
+          commit,
+          tree: treeNameOf(this.git.filesOf(root)),
+          head,
+          branch: await this.branchAt(root),
+        };
   }
 
   public ignoredIn({ paths }: GitIgnoredInput): Promise<string[]> {

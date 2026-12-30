@@ -85,6 +85,9 @@ export class CliGitSwitchAdapter implements GitSwitchPort {
         this.executable.internal(...call),
       filters: (...call: Parameters<GitExecutableClient["filterOverrides"]>) =>
         this.executable.filterOverrides(...call),
+      isDone: (
+        ...call: Parameters<GitExecutableClient["isSnapshotStepDone"]>
+      ) => this.executable.isSnapshotStepDone(...call),
     };
     this.commits = new GitCommitClient(runs);
     this.bases = new GitBaseClient({ read: runs.run });
@@ -136,7 +139,7 @@ export class CliGitSwitchAdapter implements GitSwitchPort {
     if (head === null) {
       return null;
     }
-    const commit = await this.commits.snapshot({
+    const taken = await this.commits.snapshotWithTree({
       ...repo,
       parent: head,
       message,
@@ -144,7 +147,7 @@ export class CliGitSwitchAdapter implements GitSwitchPort {
       fromIndex: true,
       staged: true,
     });
-    return commit === null ? null : { commit, head, branch };
+    return taken === null ? null : { ...taken, head, branch };
   }
 
   public ignoredIn(input: GitIgnoredInput): Promise<string[]> {

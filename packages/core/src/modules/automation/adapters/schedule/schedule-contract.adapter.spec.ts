@@ -91,6 +91,22 @@ describe.each([
     });
   });
 
+  it("gives no time later than the end of a very long range, even within its last second", () => {
+    expect(
+      create().within("* * * * *", {
+        after: at("2027-01-01T00:00Z"),
+        until: at("2027-01-01T23:59:59.500Z"),
+        timeZone,
+      }),
+    ).toEqual({
+      count: SCHEDULE_COUNT_LIMIT,
+      more: true,
+      first: at("2027-01-01T00:01Z"),
+      beforeLast: at("2027-01-01T23:58Z"),
+      last: at("2027-01-01T23:59Z"),
+    });
+  });
+
   it("finds no problem in a schedule it can follow, and one in what it cannot read", () => {
     const schedule = create();
 

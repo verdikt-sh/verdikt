@@ -178,6 +178,19 @@ describe.each([
     ).resolves.toEqual(["login", "login-run-2", "main"]);
   });
 
+  it("names the tree of a checkpoint after its files: the same while none moves, another once one does", async () => {
+    await world.write("app.ts", "one\n");
+    const before = await checkpoint();
+    const again = await checkpoint();
+    await world.write("app.ts", "two\n");
+    const changed = await checkpoint();
+    await world.write("app.ts", "one\n");
+
+    expect(again.tree).toBe(before.tree);
+    expect(changed.tree).not.toBe(before.tree);
+    expect((await checkpoint()).tree).toBe(before.tree);
+  });
+
   it("drops a branch it made, unless it moved since", async () => {
     const { head, commit } = await checkpoint();
     const made = { ...repo(), branch: "login-run-2", commit: head };

@@ -94,7 +94,9 @@ export class CronerScheduleAdapter implements SchedulePort {
     }
     const more = date !== null && date <= until;
     const [last, beforeLast] = more
-      ? schedule.previousRuns(2, new Date(until.getTime() + SECOND_MS))
+      ? schedule
+          .previousRuns(3, new Date(until.getTime() + SECOND_MS))
+          .filter((time) => time <= until)
       : [dates.at(-1), dates.at(-2)];
     return {
       count: dates.length,

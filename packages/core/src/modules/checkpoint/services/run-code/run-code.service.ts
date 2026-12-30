@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { CoalescedRun } from "@repo/core/libs/async/coalesced-run";
 import { inBatches } from "@repo/core/libs/async/in-batches";
 import { LruMap } from "@repo/core/libs/cache/lru-map";
 import type {
@@ -32,6 +33,15 @@ import {
 
 type Counts = Omit<RunCodeCounts, "runKey">;
 
+interface ReadCode extends KeptCode {
+  content: string;
+}
+
+interface SharedCounts {
+  run: CoalescedRun;
+  latest: RunCodeCounts[];
+}
+
 interface KeptCodes {
   start: string | null;
   last: ReadonlyMap<string, KeptCode>;
@@ -40,6 +50,7 @@ interface KeptCodes {
 const RUNS_AT_ONCE = 4;
 const DOCUMENTS_AT_ONCE = 4;
 const COUNTS_KEPT = 512;
+const SHARED_KEPT = 64;
 const DOCUMENT_MAX_BYTES = 16 * 1024 * 1024;
 
 const UNLISTED = "git could not list the files of a run";
@@ -56,6 +67,7 @@ function same(one: Uint8Array, other: Uint8Array): boolean {
 export class RunCodeService {
   private readonly logger: LoggerPort;
   private readonly counted = new LruMap<Counts>(COUNTS_KEPT);
+  private readonly shared = new LruMap<SharedCounts>(SHARED_KEPT);
 
   public constructor(
     private readonly git: GitService,
@@ -95,43 +107,10 @@ export class RunCodeService {
     });
   }
 
-  public async counts({ taskId, runs }: RunsOfTask): Promise<RunCodeCounts[]> {
-    const workspace = await this.taking.workspaceOf(taskId);
-    if (workspace === null) {
-      return [];
-    }
-    const [there, kept] = await Promise.all([
-      this.choice.runIn(workspace, { taskId, runs }),
-      this.keptOf(workspace, taskId),
-    ]);
-    const { start } = kept;
-    if (start === null) {
-      return [];
-    }
-    const played = this.former.withFormer(runs, kept.last.keys());
-    const counted = await inBatches(played, {
-      size: RUNS_AT_ONCE,
-      map: async (runKey) => {
-        try {
-          const code = await this.codeOf(workspace, {
-            place: { taskId, runKey },
-            there,
-            kept,
-          });
-          return code === null
-            ? null
-            : { runKey, ...(await this.countsOf(workspace, { code, start })) };
-        } catch (error) {
-          this.logger.warn("the files of a run were not counted", {
-            taskId,
-            runKey,
-            err: error,
-          });
-          return null;
-        }
-      },
-    });
-    return counted.filter((one) => one !== null);
+  public async counts(input: RunsOfTask): Promise<RunCodeCounts[]> {
+    const shared = this.sharedOf(input);
+    await shared.run.run();
+    return shared.latest;
   }
 
   public async read({
@@ -180,6 +159,64 @@ export class RunCodeService {
     };
   }
 
+  private sharedOf(input: RunsOfTask): SharedCounts {
+    const key = [input.taskId, ...input.runs].join("\0");
+    const known = this.shared.get(key);
+    if (known !== null) {
+      return known;
+    }
+    const shared: SharedCounts = {
+      run: new CoalescedRun(async () => {
+        shared.latest = await this.countedNow(input);
+      }),
+      latest: [],
+    };
+    this.shared.set(key, { value: shared, size: 1 });
+    return shared;
+  }
+
+  private async countedNow({
+    taskId,
+    runs,
+  }: RunsOfTask): Promise<RunCodeCounts[]> {
+    const workspace = await this.taking.workspaceOf(taskId);
+    if (workspace === null) {
+      return [];
+    }
+    const [there, kept] = await Promise.all([
+      this.choice.runIn(workspace, { taskId, runs }),
+      this.keptOf(workspace, taskId),
+    ]);
+    const { start } = kept;
+    if (start === null) {
+      return [];
+    }
+    const played = this.former.withFormer(runs, kept.last.keys());
+    const counted = await inBatches(played, {
+      size: RUNS_AT_ONCE,
+      map: async (runKey) => {
+        try {
+          const code = await this.codeOf(workspace, {
+            place: { taskId, runKey },
+            there,
+            kept,
+          });
+          return code === null
+            ? null
+            : { runKey, ...(await this.countsOf(workspace, { code, start })) };
+        } catch (error) {
+          this.logger.warn("the files of a run were not counted", {
+            taskId,
+            runKey,
+            err: error,
+          });
+          return null;
+        }
+      },
+    });
+    return counted.filter((one) => one !== null);
+  }
+
   private filesIn(
     { taskFolder }: CodeWorkspace,
     {
@@ -206,15 +243,17 @@ export class RunCodeService {
 
   private async countsOf(
     workspace: CodeWorkspace,
-    { code, start }: { code: KeptCode; start: string },
+    { code, start }: { code: ReadCode; start: string },
   ): Promise<Counts> {
-    const { runKey, commit, head } = code;
-    const key = [workspace.root, start, commit, runKey].join("\0");
+    const { runKey, commit, head, content } = code;
+    const { root, taskFolder } = workspace;
+    const key = [root, taskFolder ?? "", start, head, content, runKey].join(
+      "\0",
+    );
     const known = this.counted.get(key);
     if (known !== null) {
       return known;
     }
-    const { taskFolder } = workspace;
     const [changed, loose] = await Promise.all([
       this.changes(workspace, { from: start, to: commit }),
       this.changes(workspace, { from: head, to: commit }),
@@ -246,14 +285,15 @@ export class RunCodeService {
       there: string | null;
       kept: KeptCodes;
     },
-  ): Promise<KeptCode | null> {
+  ): Promise<ReadCode | null> {
     if (place.runKey !== there) {
-      return kept.last.get(place.runKey) ?? null;
+      const last = kept.last.get(place.runKey) ?? null;
+      return last && { ...last, content: last.commit };
     }
     const now = await this.taking.now(workspace);
     return now === null
       ? null
-      : { ...place, commit: now.commit, head: now.head };
+      : { ...place, commit: now.commit, head: now.head, content: now.tree };
   }
 
   private async lastOf(

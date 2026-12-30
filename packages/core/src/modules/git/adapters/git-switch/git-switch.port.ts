@@ -22,6 +22,7 @@ export interface GitCheckpointInput extends GitRepositoryInput {
 
 export interface GitCheckpoint {
   commit: string;
+  tree: string;
   head: string;
   branch: string | null;
 }

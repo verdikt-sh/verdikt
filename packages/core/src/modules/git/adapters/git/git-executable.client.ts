@@ -2,6 +2,7 @@ import { constants } from "node:fs";
 import { access, stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 
+import { LruMap } from "@repo/core/libs/cache/lru-map";
 import {
   succeeded,
   text,
@@ -30,8 +31,14 @@ export interface GitInternalOptions {
   env?: Record<string, string>;
 }
 
+export interface GitSnapshotStep {
+  command: string;
+  ran: RunOutput;
+}
+
 export const READ_TIMEOUT_MS = 10_000;
 export const MAX_BYTES = 1024 * 1024;
+const FAILURES_TOLD_MAX_LENGTH = 1024 * 1024;
 const XCODE_SELECT = "/usr/bin/xcode-select";
 const NO_MATCH_EXIT = 1;
 
@@ -69,6 +76,8 @@ async function isRunnableFile(path: string): Promise<boolean> {
 }
 
 export class GitExecutableClient {
+  private readonly told = new LruMap<true>(FAILURES_TOLD_MAX_LENGTH);
+
   public constructor(private readonly options: GitExecutableOptions) {}
 
   public async locate(searchPath: string): Promise<string | null> {
@@ -106,6 +115,28 @@ export class GitExecutableClient {
       this.options.logger.warn("git could not be launched", { err: error });
       return null;
     }
+  }
+
+  public isSnapshotStepDone(
+    { root }: { root: string },
+    { command, ran }: GitSnapshotStep,
+  ): boolean {
+    if (succeeded(ran)) {
+      return true;
+    }
+    const failure = {
+      root,
+      command,
+      code: ran.exit.code,
+      timedOut: ran.timedOut,
+      stderr: text(ran.stderr),
+    };
+    const key = JSON.stringify(failure);
+    if (this.told.get(key) === null) {
+      this.told.set(key, { value: true, size: key.length });
+      this.options.logger.warn("git could not snapshot a worktree", failure);
+    }
+    return false;
   }
 
   public async internal(
