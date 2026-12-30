@@ -59,6 +59,7 @@ export interface GrokConversationAsked {
 
 export interface GrokFolderAsked {
   folder: string;
+  timeoutMs: number;
   env: Readonly<Record<string, string>>;
 }
 

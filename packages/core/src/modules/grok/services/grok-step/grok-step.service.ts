@@ -21,6 +21,9 @@ type EarlierConversation = Pick<AgentStart, "accountEnv" | "conversation">;
 
 const NO_SERVERS = JSON.stringify({ mcpServers: {} });
 
+const TRUST_WAIT_MS = 3000;
+const STEP_TRUST_WAIT_MS = 20_000;
+
 const TRUST_UNREAD =
   "Grok did not say whether it trusts the folder of this step, so the step did not start: retry the step.";
 
@@ -53,7 +56,11 @@ export class GrokStepService {
       accountEnv,
       conversation,
       mcpConfig,
-    }: Pick<AgentStart, "accountEnv" | "conversation" | "mcpConfig">,
+      playsStepPrompt,
+    }: Pick<
+      AgentStart,
+      "accountEnv" | "conversation" | "mcpConfig" | "playsStepPrompt"
+    >,
   ): Promise<string | null> {
     const root = serversFolderIn(await this.port.realFolder(this.home.path()));
     const isNew = conversation.kind === "new";
@@ -77,6 +84,7 @@ export class GrokStepService {
     });
     const isTrusted = await this.port.isTrusted(executable, {
       folder: root,
+      timeoutMs: playsStepPrompt ? STEP_TRUST_WAIT_MS : TRUST_WAIT_MS,
       env: accountEnv,
     });
     if (isTrusted === null) {
@@ -108,6 +116,7 @@ export class GrokStepService {
     }
     const isTrusted = await this.port.isTrusted(executable, {
       folder,
+      timeoutMs: STEP_TRUST_WAIT_MS,
       env: accountEnv,
     });
     if (isTrusted === null) {

@@ -65,7 +65,6 @@ interface GrokRun {
 const VERSION_TIMEOUT_MS = 5000;
 const SIGN_IN_TIMEOUT_MS = 5000;
 const MODELS_TIMEOUT_MS = 10_000;
-const TRUST_TIMEOUT_MS = 20_000;
 const DELETE_TIMEOUT_MS = 30_000;
 const INSPECT_OUTPUT_BYTES = 8 * 1024 * 1024;
 const PRINT_OUTPUT_BYTES = 1024 * 1024;
@@ -360,13 +359,13 @@ export class NodeGrokAdapter implements GrokPort {
 
   private async folderAsSeen(
     executable: string,
-    { folder, env }: { folder: string; env: GrokRun["env"] },
+    { folder, env, timeoutMs }: GrokFolderAsked,
   ): Promise<GrokFolder | null> {
     const output = await this.inspected(executable, {
       id: `inspect-${folder}`,
       cwd: folder,
       env,
-      timeoutMs: TRUST_TIMEOUT_MS,
+      timeoutMs,
     });
     return output === null ? null : folderIn(output);
   }

@@ -289,12 +289,17 @@ describe.each([
     const { grok, executable, untrusted } = await open();
 
     await expect(
-      grok.isTrusted(executable, { folder: await untrusted("repo"), env: {} }),
+      grok.isTrusted(executable, {
+        folder: await untrusted("repo"),
+        env: {},
+        timeoutMs: 5000,
+      }),
     ).resolves.toBe(false);
     await expect(
       grok.isTrusted(executable, {
         folder: await untrusted("trusted"),
         env: {},
+        timeoutMs: 5000,
       }),
     ).resolves.toBe(true);
   });

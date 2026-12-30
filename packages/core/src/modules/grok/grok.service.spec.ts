@@ -463,6 +463,18 @@ describe("GrokService", () => {
       );
     });
 
+    it("waits longer for that answer in a step, which nobody watches, than for a person", async () => {
+      const asked = vi.spyOn(bed.grok, "isTrusted");
+
+      await played({ mcpConfig: SERVERS });
+      await launched({ mcpConfig: SERVERS });
+      await refusal("/work/repo", resume);
+
+      expect(asked.mock.calls.map(([, { timeoutMs }]) => timeoutMs)).toEqual([
+        20_000, 3000, 20_000,
+      ]);
+    });
+
     it("gives the servers of a new conversation in a folder of its own, the token in the environment alone", async () => {
       const { args } = await played({ mcpConfig: SERVERS });
       const folder = `${SERVERS_ROOT}/${CONVERSATION}`;
