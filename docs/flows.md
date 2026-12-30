@@ -167,11 +167,13 @@ A step plays in a session of its own whatever its agent: you read what the agent
 
 A Codex or Grok step reads the `SKILL.md` of its skill as it was when the flow started, and does not start when the skill has none. With Codex, it uses the tools of the servers its `mcp:` names without asking, the ones that write included.
 
-In a locked task folder, Codex writes elsewhere in the worktree, and Grok writes nothing at all.
+In a locked task folder, Codex writes elsewhere in the worktree, but only reads in Ask, and asks for nothing the lock refuses. Grok writes nothing at all.
 
 Some steps cannot start as they are. The step then fails with what to do, and you retry it once it is done:
 
 - **The folder**: Codex and Grok ask whether you trust a folder before they start, and a step waits for no such question. Answer it once in the main folder of the repository, with `codex` or `grok --trust` in a terminal: the worktrees of the repository follow. Do it only for a repository you trust, since the agent then loads the instructions, the hooks and the MCP servers of the project.
+- **The sign-in**: Codex and Grok show a sign-in screen when they are signed out. Run `codex login` or `grok login` in a terminal, then retry the step.
+- **An agent that does not answer**: when Codex or Grok does not say in time what a step needs to know before it starts, retry the step.
 - **The MCP servers of Grok**: it reads them only in a folder you trust. Verdikt writes the ones of a step in `~/.grok/workspaces/verdikt`, and never trusts it for you: the first time, run `cd ~/.grok/workspaces/verdikt && grok --trust` in a terminal, close Grok, then retry the step. A conversation takes servers only when it had some from its start: with `session: reuse` or `fork`, give the step the conversation starts in an `mcp:` too.
 - **The folder and the sandbox of a Grok conversation** never change. A step that plays in another folder, such as an item with a worktree of its own, or in another sandbox, needs `session: new`.
 - **The hooks**: Verdikt learns that a step is done from hooks it gives the agent. When it could not set them up, the step does not start, since it would never end.

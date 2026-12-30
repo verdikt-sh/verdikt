@@ -6,7 +6,7 @@ Capability: holds a session with Grok, for a person or for a step of a flow.
 
 The model and the effort of a start are given in `GROK_CONFIG` alone: Grok keeps the ones of its options as the user's own defaults. A step of a flow is a session like any other, which may run `verdikt` without asking, and gets the read-only sandbox of Grok in a locked task folder (ADR-0344). `GrokInstallationService.skillsIn` answers the skills of a folder, which `grok inspect --json` lists as Grok would load them, those of a project it does not trust left out, and `GrokReportService` reads the `/name` that starts a typed prompt (ADR-0330).
 
-`GrokTokenSourceAdapter` reads the tokens in the `usage.json` Grok keeps for each conversation: one **Reply** (see [Cost](../cost/GLOSSARY.md)) for each turn and model, written when the turn ends. A fork copies the turns of its parent, under the same ids, so they count once. `GROK_PRICES` holds the public prices. `GrokPrintService` answers a **Print** (see [Agent provider](../agent-provider/GLOSSARY.md)) for a report, never for a title, and deletes the conversation it leaves. Before a step runs, `grok inspect --json` says whether the folder is an **Untrusted folder**. `GrokStepService` refuses, before a step starts, that folder, and the sandbox, the folder or the MCP servers its conversation cannot take, and keeps the ones it can in the **Servers folder** (ADR-0329).
+`GrokTokenSourceAdapter` reads the tokens in the `usage.json` Grok keeps for each conversation: one **Reply** (see [Cost](../cost/GLOSSARY.md)) for each turn and model, written when the turn ends. A fork copies the turns of its parent, under the same ids, so they count once. `GROK_PRICES` holds the public prices. `GrokPrintService` answers a **Print** (see [Agent provider](../agent-provider/GLOSSARY.md)) for a report, never for a title, and deletes the conversation it leaves. Before a step runs, `grok inspect --json` says whether the folder is an **Untrusted folder**. `GrokStepService` refuses, before a step starts, that folder, which Verdikt never trusts for the user, or one Grok does not answer about (ADR-0344), and the sandbox, the folder or the MCP servers its conversation cannot take, and keeps the ones it can in the **Servers folder** (ADR-0329).
 
 ## Language
 
@@ -19,5 +19,5 @@ The folder Verdikt keeps in the user's own home of Grok, whatever the account, f
 _Avoid_: workspace, MCP folder
 
 **Untrusted folder**:
-A folder the user never told Grok to trust, about which Grok asks before anything runs. Verdikt never trusts it for them: a step does not start there and says how to trust it (ADR-0344).
+A folder the user never told Grok to trust, about which Grok asks before anything runs.
 _Avoid_: unsafe folder, blocked folder
