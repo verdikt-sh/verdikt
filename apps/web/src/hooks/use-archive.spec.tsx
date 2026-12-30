@@ -463,7 +463,7 @@ it("says nothing of a worktree nor of a branch when the cleanup of a task in the
 it("rereads the archived list once the host has archived the task", async () => {
   host.archive.mockResolvedValue(null);
   await mount(`/tasks/${SECOND}`);
-  queryClient.setQueryData(archivedQuery().queryKey, {
+  queryClient.setQueryData(archivedQuery(null).queryKey, {
     tasks: [],
     sessions: [],
     flowConversations: [],
@@ -474,7 +474,7 @@ it("rereads the archived list once the host has archived the task", async () => 
 
   await vi.waitFor(() => {
     expect(
-      queryClient.getQueryState(archivedQuery().queryKey)?.isInvalidated,
+      queryClient.getQueryState(archivedQuery(null).queryKey)?.isInvalidated,
     ).toBe(true);
   });
 });
@@ -545,7 +545,7 @@ describe("a session", () => {
     const held = Promise.withResolvers<null>();
     host.archiveSession.mockReturnValue(held.promise);
     const router = await mount(`/tasks/${FIRST}/sessions/${SESSION}`);
-    queryClient.setQueryData(archivedQuery().queryKey, {
+    queryClient.setQueryData(archivedQuery(null).queryKey, {
       tasks: [],
       sessions: [],
       flowConversations: [],
@@ -574,7 +574,7 @@ describe("a session", () => {
 
     await vi.waitFor(() => {
       expect(
-        queryClient.getQueryState(archivedQuery().queryKey)?.isInvalidated,
+        queryClient.getQueryState(archivedQuery(null).queryKey)?.isInvalidated,
       ).toBe(true);
     });
     expect(sessionIdsShown()).toEqual([OTHER_SESSION]);

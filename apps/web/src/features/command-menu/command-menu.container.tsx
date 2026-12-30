@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 
 import type { DocumentOnScreen } from "~/features/command-menu/components/command-menu";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useShortcut } from "~/hooks/use-shortcut";
 import { useOnMemberDocuments, useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { typingReady } from "~/lib/host";
@@ -35,7 +36,11 @@ export function CommandMenuContainer() {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const [menu, setMenu] = useState<CommandMenuModule | null>(null);
   const [searched, setSearched] = useState(false);
-  const archived = useQuery({ ...archivedQuery(), enabled: searched });
+  const space = useShownSpace();
+  const archived = useQuery({
+    ...archivedQuery(space.current),
+    enabled: searched && !space.isPending,
+  });
   const onScreenTaskId = useOwnTaskId();
   const onScreenSessionId = useParams({
     strict: false,

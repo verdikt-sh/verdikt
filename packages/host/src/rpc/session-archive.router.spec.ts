@@ -144,7 +144,7 @@ describe("archiving a session over the host router", () => {
         sessions: task.sessions.map((session) => session.id),
       })),
     ).toEqual([{ id: TASK, state: "on", sessions: [OTHER_SESSION] }]);
-    const archived = await client.task.archived();
+    const archived = await client.task.archived({ orgId: null });
     expect(archived.tasks).toEqual([]);
     expect(
       archived.sessions.map(({ id, taskId, title }) => ({ id, taskId, title })),
@@ -153,18 +153,18 @@ describe("archiving a session over the host router", () => {
 
   it("archives a session once, however often it is asked", async () => {
     await client.session.archive({ sessionId: SESSION });
-    const first = await client.task.archived();
+    const first = await client.task.archived({ orgId: null });
 
     await client.session.archive({ sessionId: SESSION });
 
-    await expect(client.task.archived()).resolves.toEqual(first);
+    await expect(client.task.archived({ orgId: null })).resolves.toEqual(first);
   });
 
   it("refuses an unknown session, and archives nothing", async () => {
     await expect(
       client.session.archive({ sessionId: UNKNOWN_SESSION }),
     ).rejects.toMatchObject({ code: CORE_EXCEPTION_CODES.ARGUMENT_INVALID });
-    await expect(client.task.archived()).resolves.toEqual({
+    await expect(client.task.archived({ orgId: null })).resolves.toEqual({
       tasks: [],
       flowConversations: [],
       toolConversations: [],

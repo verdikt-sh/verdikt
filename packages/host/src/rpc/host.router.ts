@@ -219,8 +219,8 @@ export const hostRouter = os.router({
     list: os.task.list.handler(async ({ context }) =>
       toTaskList(await context.queryBus.execute(toListTasksQuery())),
     ),
-    archived: os.task.archived.handler(async ({ context }) =>
-      toArchived(await context.queryBus.execute(toListArchivedQuery())),
+    archived: os.task.archived.handler(async ({ context, input }) =>
+      toArchived(await context.queryBus.execute(toListArchivedQuery(input))),
     ),
     move: os.task.move.handler(async ({ context, input }) =>
       toTaskDone(await context.commandBus.execute(toMoveTaskCommand(input))),

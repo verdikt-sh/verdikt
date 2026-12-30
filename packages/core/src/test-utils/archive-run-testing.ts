@@ -199,7 +199,7 @@ function archiveStepsOf(bed: TaskCreationBed): ArchiveSteps {
       return tasks.map((task) => task.id);
     },
     archivedTasks: async () =>
-      (await bed.queries.execute(new ListArchivedQuery())).tasks,
+      (await bed.queries.execute(new ListArchivedQuery({ orgId: null }))).tasks,
     restoreRuns: bed.module.get<symbol, RestoreRunRepositoryPort>(
       RESTORE_RUN_REPOSITORY,
     ),

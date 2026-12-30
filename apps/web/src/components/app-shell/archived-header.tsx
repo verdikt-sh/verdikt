@@ -9,6 +9,7 @@ import { useSessionsBeingRestored } from "~/api/session.mutations";
 import { useTasksBeingRestored } from "~/api/task.mutations";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { RestoreButton, type RestoredKind } from "~/components/restore-button";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import {
   type RestoreTarget,
   sessionRestoreTarget,
@@ -124,6 +125,7 @@ export function ArchivedHeader({
   mono = false,
 }: ArchivedHeaderProps) {
   const run = useRunOfTask(taskIdOf(item));
+  const space = useShownSpace();
   const fromHistory = useSearch({
     strict: false,
     select: ({ from }) => from === "automation",
@@ -138,7 +140,7 @@ export function ArchivedHeader({
       <Link
         key="archived"
         to="/archived"
-        search={keptArchivedSearch()}
+        search={keptArchivedSearch(space.current)}
         className={SHORT_CRUMB}
       >
         Archived

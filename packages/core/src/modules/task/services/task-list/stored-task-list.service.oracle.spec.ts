@@ -628,7 +628,7 @@ async function shownBy({ list }: Desk): Promise<object> {
 }
 
 async function archivesOf({ list }: Desk): Promise<object[]> {
-  const { tasks } = await list.archived();
+  const { tasks } = await list.archived(null);
   return tasks.map((task) => ({
     id: indexOf(task.id),
     title: task.title,

@@ -5,10 +5,12 @@ import type { ReactNode } from "react";
 
 import { useArchivedTask } from "~/api/archive.queries";
 import type { ArchivedItem } from "~/components/app-shell/archived-header";
+import { NotFound } from "~/components/app-shell/not-found";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { Button } from "~/components/ui/button";
 import { Stage } from "~/components/ui/stage";
 import { UploadingSpinner } from "~/components/uploading-spinner";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { MESSAGES } from "~/lib/messages";
 
 export function ArchivedNote({
@@ -62,14 +64,18 @@ export function WithArchivedTask({
   children: (task: ArchivedTaskView) => ReactNode;
 }) {
   const read = useArchivedTask(taskId);
-  if (read.data === undefined) {
+  const space = useShownSpace();
+  if (read.data === undefined || (read.data !== null && space.isPending)) {
     return read.isError ? (
       <ArchivedNote text={MESSAGES["ARCHIVED.TASK_NOT_LOADED"].text} />
     ) : (
       <LoadingIndicator />
     );
   }
-  return read.data === null
-    ? (restored ?? <Navigate to="/tasks/$taskId" params={{ taskId }} replace />)
-    : children(read.data);
+  if (read.data === null) {
+    return (
+      restored ?? <Navigate to="/tasks/$taskId" params={{ taskId }} replace />
+    );
+  }
+  return read.data.orgId === space.current ? children(read.data) : <NotFound />;
 }

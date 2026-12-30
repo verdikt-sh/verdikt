@@ -1,4 +1,5 @@
 import type {
+  ArchivedList,
   ArchiveSessionInput,
   CreateSessionInput,
   RestoreSessionInput,
@@ -19,11 +20,7 @@ import { endWaking, startWaking } from "~/hooks/use-session-waking";
 import { agentModelsQuery } from "~/lib/agent-queries";
 import { invalidateArchived } from "~/lib/archived-queries";
 import { orpc } from "~/lib/host";
-import {
-  archivedQuery,
-  cancelRestoreReads,
-  taskListQuery,
-} from "~/lib/host-queries";
+import { cancelRestoreReads, taskListQuery } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
 import {
   creatingSession,
@@ -220,8 +217,10 @@ export function useRestoreSession() {
       orpc.session.restore.call(input),
     onMutate: async ({ sessionId }: RestoreSessionInput) => {
       await cancelRestoreReads(queryClient);
-      queryClient.setQueryData(archivedQuery().queryKey, (list) =>
-        list === undefined ? list : withoutArchivedSession(list, sessionId),
+      queryClient.setQueriesData<ArchivedList>(
+        { queryKey: orpc.task.archived.key() },
+        (list) =>
+          list === undefined ? list : withoutArchivedSession(list, sessionId),
       );
     },
     onSuccess: async (session: Session, { taskId }: RestoreSessionInput) => {

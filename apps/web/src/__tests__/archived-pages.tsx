@@ -1,4 +1,5 @@
-import type { ArchivedTaskView } from "@repo/sdk/archive";
+import type { Server } from "@repo/sdk";
+import type { ArchivedTaskRead, ArchivedTaskView } from "@repo/sdk/archive";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   type AnyRouter,
@@ -14,6 +15,7 @@ import {
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 
+import { CONNECTED_TO_NORTHWIND } from "~/__tests__/server-state";
 import {
   HeaderSlot,
   HeaderSlotProvider,
@@ -53,6 +55,12 @@ export const ARCHIVED_TASK: ArchivedTaskView = {
   flowConversation: null,
   toolConversation: null,
 };
+
+export async function serverShowingTheTask(
+  read: Promise<ArchivedTaskRead>,
+): Promise<Server> {
+  return { ...CONNECTED_TO_NORTHWIND, shown: (await read)?.orgId ?? null };
+}
 
 export function openArchivedPage({
   at,

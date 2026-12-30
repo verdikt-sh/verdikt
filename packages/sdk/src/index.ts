@@ -164,6 +164,7 @@ export {
   type ArchiveOutcome,
   type ArchiveTaskInput,
   type ArchivedList,
+  type ArchivedListInput,
   type ArchivedSession,
   type ArchivedTask,
   type CreateTaskInput,

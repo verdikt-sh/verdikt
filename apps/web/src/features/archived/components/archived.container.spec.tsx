@@ -43,8 +43,12 @@ import {
 import { archivedQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
-  archived: vi.fn<() => Promise<unknown>>(),
-  automations: vi.fn<(input: { search: string }) => Promise<unknown>>(),
+  shown: { space: null as string | null },
+  archived: vi.fn<(input: { orgId: string | null }) => Promise<unknown>>(),
+  automations:
+    vi.fn<
+      (input: { search: string; orgId: string | null }) => Promise<unknown>
+    >(),
   runs: vi.fn<(input: ArchivedRunsInput) => Promise<ArchivedRunPage>>(),
   conversationsHere: vi.fn<() => Promise<ConversationsHere>>(),
   labels: vi.fn<() => Promise<LabelledTasks>>(),
@@ -62,7 +66,7 @@ vi.mock("~/lib/host", async () => {
     onHostConnectionChange: () => () => undefined,
     orpc: createTanstackQueryUtils({
       task: {
-        archived: () => host.archived(),
+        archived: (input: { orgId: string | null }) => host.archived(input),
         list: () => new Promise(() => undefined),
         restore: (input: { taskId: string }) => host.restore(input),
         restoreSettled: () => new Promise(() => undefined),
@@ -75,7 +79,8 @@ vi.mock("~/lib/host", async () => {
           host.restoreSession(input),
       },
       automation: {
-        archived: (input: { search: string }) => host.automations(input),
+        archived: (input: { search: string; orgId: string | null }) =>
+          host.automations(input),
         archivedRuns: (input: ArchivedRunsInput) => host.runs(input),
       },
       archive: { conversationsHere: () => host.conversationsHere() },
@@ -83,11 +88,16 @@ vi.mock("~/lib/host", async () => {
         list: () => Promise.resolve({ agents: AGENTS }),
         find: () => host.find(),
       },
-      server: { get: () => Promise.resolve({ connections: [], shown: null }) },
+      server: {
+        get: () =>
+          Promise.resolve({ connections: [], shown: host.shown.space }),
+      },
       label: { tasks: () => host.labels() },
     } as never),
   };
 });
+
+const NORTHWIND_ID = "0190a4c0-0000-7000-8000-0000000000ff";
 
 const LOGIN_ID = "0190a4c0-0000-7000-8000-000000000002";
 
@@ -163,11 +173,12 @@ beforeEach(() => {
   for (const size of ["clientHeight", "clientWidth"] as const) {
     vi.spyOn(HTMLElement.prototype, size, "get").mockReturnValue(600);
   }
+  host.shown.space = null;
   host.archived.mockReset();
   host.archived.mockResolvedValue(ARCHIVED);
   withAutomations([]);
   host.runs.mockReset().mockImplementation(runsPage);
-  rememberArchivedFolds(ALL_FOLDED);
+  rememberArchivedFolds(null, ALL_FOLDED);
   host.conversationsHere
     .mockReset()
     .mockReturnValue(new Promise(() => undefined));
@@ -397,7 +408,7 @@ describe("ArchivedContainer", () => {
 
     await act(async () => {
       await queryClient.invalidateQueries({
-        queryKey: archivedQuery().queryKey,
+        queryKey: archivedQuery(null).queryKey,
       });
     });
 
@@ -407,6 +418,24 @@ describe("ArchivedContainer", () => {
       ).not.toBeInTheDocument();
     });
     expect(host.archived).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks the host for the archives of the shown organisation only", async () => {
+    host.shown.space = NORTHWIND_ID;
+    withAutomations([archivedAutomation({ runs: 1 })]);
+    renderAt("/archived?show=automations");
+
+    await screen.findByRole("link", { name: /2026-12-24 08h00m/ });
+
+    expect(host.archived).toHaveBeenCalledWith({ orgId: NORTHWIND_ID });
+    expect(host.archived).not.toHaveBeenCalledWith({ orgId: null });
+    expect(host.automations).toHaveBeenCalledWith({
+      search: "",
+      orgId: NORTHWIND_ID,
+    });
+    expect(host.runs).toHaveBeenCalledWith(
+      expect.objectContaining({ orgId: NORTHWIND_ID }),
+    );
   });
 
   it("shows it is loading, then that the list could not be loaded", async () => {
@@ -421,6 +450,9 @@ describe("ArchivedContainer", () => {
     expect(
       await screen.findByRole("status", { name: "Loading" }),
     ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(host.archived).toHaveBeenCalled();
+    });
     act(() => {
       answer.fail(new Error("down"));
     });
@@ -638,6 +670,7 @@ describe("ArchivedContainer", () => {
 
     expect(host.automations).toHaveBeenLastCalledWith({
       search: "2026-12-24",
+      orgId: null,
     });
     expect(host.runs).toHaveBeenLastCalledWith(
       expect.objectContaining({ search: "2026-12-24" }),

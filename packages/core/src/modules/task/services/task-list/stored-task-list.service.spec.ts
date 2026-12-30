@@ -177,7 +177,7 @@ describe("StoredTaskListService", () => {
     await tasks.archive(MADE, { documents: null });
 
     await expect(
-      bed.queries.execute(new ListArchivedQuery()),
+      bed.queries.execute(new ListArchivedQuery({ orgId: null })),
     ).resolves.toMatchObject({ tasks: [{ id: MADE, sessionCount: 0 }] });
   });
 

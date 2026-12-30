@@ -5,11 +5,18 @@ import type {
   ArchivedTask as CoreArchivedTask,
   ListArchivedResponseDto,
 } from "@repo/core/modules/task/queries/list-archived/list-archived.response.dto";
-import type { ArchivedList, ArchivedSession, ArchivedTask } from "@repo/sdk";
+import type {
+  ArchivedList,
+  ArchivedListInput,
+  ArchivedSession,
+  ArchivedTask,
+} from "@repo/sdk";
 import type { ArchivedFlowConversation } from "@repo/sdk/task";
 
-export function toListArchivedQuery(): ListArchivedQuery {
-  return new ListArchivedQuery();
+export function toListArchivedQuery({
+  orgId,
+}: ArchivedListInput): ListArchivedQuery {
+  return new ListArchivedQuery({ orgId });
 }
 
 function toArchivedTask(task: CoreArchivedTask): ArchivedTask {
