@@ -62,8 +62,11 @@ class DiskFullDatabase implements SqliteDatabase {
 }
 
 export class BetterSqliteClient {
-  public open(filename: string, pragmas: readonly string[]): SqliteDatabase {
-    const database = new Database(filename);
+  public open(
+    source: string | Buffer,
+    pragmas: readonly string[],
+  ): SqliteDatabase {
+    const database = new Database(source);
     for (const pragma of pragmas) {
       database.pragma(pragma);
     }

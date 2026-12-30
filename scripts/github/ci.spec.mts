@@ -19,6 +19,7 @@ type JobConfig = {
   needs?: string[];
   "runs-on"?: string;
   strategy?: StrategyConfig;
+  env?: Record<string, string>;
   steps?: StepConfig[];
 };
 
@@ -93,7 +94,7 @@ for (const [name, command] of [
   });
 }
 
-test("the specs of Linux's own code paths run in one part of the end-to-end core", () => {
+test("the specs of Linux's own code paths run in the last part of the end-to-end core", () => {
   const { strategy, steps = [] } = job("e2e");
   const [linux, ...others] = steps.filter((step) =>
     step.run?.includes("--grep @linux"),
@@ -101,7 +102,17 @@ test("the specs of Linux's own code paths run in one part of the end-to-end core
   const part = /matrix\.part == (\d+)/u.exec(linux?.if ?? "")?.[1];
 
   assert.deepEqual(others, []);
-  assert.ok(strategy?.matrix?.part?.includes(Number(part)));
+  assert.equal(Number(part), strategy?.matrix?.part?.at(-1));
+});
+
+test("the unit tests take every core of the runner, on Linux and on macOS", () => {
+  const linux = job("unit");
+  const macos = job(MACOS_JOB).steps?.find((step) =>
+    step.run?.includes("turbo run test "),
+  );
+
+  assert.equal(linux.env?.VERDIKT_TEST_MAX_WORKERS, "100%");
+  assert.equal(macos?.env?.VERDIKT_TEST_MAX_WORKERS, "100%");
 });
 
 test("one job per platform saves the pnpm store", () => {

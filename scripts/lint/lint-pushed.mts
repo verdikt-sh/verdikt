@@ -1,13 +1,16 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { delimiter, resolve } from "node:path";
 
 import { gitWords, mergeBase, PUSH_BASE } from "../lib/pushed.mts";
+import { runSideBySide } from "../lib/side-by-side.mts";
 import { knipCommands, oxlintCommands } from "./lint-staged.config.mts";
 
 const NAME = "lint-pushed";
 
 const REPO_GUARDS = [
+  "test:scripts",
   "lint:docs",
   "lint:personal-info",
   "lint:coverage",
@@ -20,14 +23,20 @@ const REPO_GUARDS = [
   "lint:token-contrast",
   "lint:test-isolation",
   "lint:licenses",
-  "test:scripts",
 ];
 
 const RULE_SOURCE =
   /^(?:oxlint-plugins\/|config\/oxlint\/|scripts\/lint\/rule-fixtures)|(?:^|\/)\.oxlintrc[^/]*\.json$|(?:^|\/)package\.json$/u;
 const FORMAT_CONFIG = /^\.oxfmtrc\.json$|^package\.json$/u;
 
-export function pushedLintPlan(files: readonly string[]): string[] {
+const HALF_THE_CORES = Math.max(1, Math.floor(availableParallelism() / 2));
+
+export type PushedLintPlan = {
+  together: string[];
+  alone: string[];
+};
+
+export function pushedLintPlan(files: readonly string[]): PushedLintPlan {
   const guards = REPO_GUARDS.map((script) => `pnpm --silent run ${script}`);
   const rulesChanged = files.some((file) => RULE_SOURCE.test(file));
   const formatChanged = files.some((file) => FORMAT_CONFIG.test(file));
@@ -36,17 +45,20 @@ export function pushedLintPlan(files: readonly string[]): string[] {
     : files.length === 0
       ? []
       : [`oxfmt --check --no-error-on-unmatched-pattern ${files.join(" ")}`];
-  const oxlint = rulesChanged
-    ? [
-        "pnpm --silent run test:plugins",
-        "pnpm --silent run lint:rule-fixtures",
-        "turbo run lint lint:root --output-logs=errors-only",
-      ]
-    : oxlintCommands(files);
-  return [...guards, ...format, ...oxlint, ...knipCommands(files)];
+  const oxlint = rulesChanged ? [] : oxlintCommands(files);
+  return {
+    together: [...guards, ...knipCommands(files), ...format, ...oxlint],
+    alone: rulesChanged
+      ? [
+          "pnpm --silent run test:plugins",
+          "pnpm --silent run lint:rule-fixtures",
+          "turbo run lint lint:root --output-logs=errors-only",
+        ]
+      : [],
+  };
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const env = {
     ...process.env,
     PATH: [resolve("node_modules", ".bin"), process.env.PATH].join(delimiter),
@@ -76,13 +88,20 @@ function main(): void {
   console.log(
     `${NAME}: the repo guards, then formatting and linting the ${files.length} file(s) changed since ${PUSH_BASE}`,
   );
-  for (const command of pushedLintPlan(files)) {
+  const { together, alone } = pushedLintPlan(files);
+  const failed = await runSideBySide(together, {
+    env,
+    limit: HALF_THE_CORES,
+    print: (output) => process.stdout.write(output),
+  });
+  for (const command of alone) {
     const run = spawnSync(command, { shell: true, stdio: "inherit", env });
-    if (run.status !== 0) {
-      console.error(`${NAME}: \`${command}\` failed`);
-      process.exitCode = 1;
-    }
+    if (run.status !== 0) failed.push(command);
+  }
+  for (const command of failed) {
+    console.error(`${NAME}: \`${command}\` failed`);
+    process.exitCode = 1;
   }
 }
 
-if (process.argv[1] === import.meta.filename) main();
+if (process.argv[1] === import.meta.filename) await main();

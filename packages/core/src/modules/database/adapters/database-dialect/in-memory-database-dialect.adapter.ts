@@ -1,3 +1,4 @@
+import type { BetterSqliteClient } from "@repo/core/modules/database/adapters/database-dialect/better-sqlite.client";
 import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
 import { SqliteDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/sqlite-database-dialect.adapter";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -7,7 +8,14 @@ import type { Dialect } from "kysely";
 export class InMemoryDatabaseDialectAdapter implements DatabaseDialectPort {
   public readonly kind: DatabaseKind = "sqlite";
 
-  readonly #sqlite = new SqliteDatabaseDialectAdapter({ filename: ":memory:" });
+  readonly #sqlite: SqliteDatabaseDialectAdapter;
+
+  public constructor(client?: BetterSqliteClient) {
+    this.#sqlite = new SqliteDatabaseDialectAdapter(
+      { filename: ":memory:" },
+      client,
+    );
+  }
 
   public createDialect(logger: LoggerPort): Dialect {
     return this.#sqlite.createDialect(logger);
