@@ -10,7 +10,7 @@ import { type ReactNode, useEffect, useEffectEvent } from "react";
 import { useAgentLaunchBlocks } from "~/api/agent.queries";
 import { useAutomations } from "~/api/automation.queries";
 import { useUnreadCommentsByTask } from "~/api/comment.queries";
-import { useTaskRuns, useWorkflowPhasesOf } from "~/api/flow.queries";
+import { useListedTaskRuns, useWorkflowPhasesOf } from "~/api/flow.queries";
 import { useRenameSession } from "~/api/session-title.mutations";
 import { useRenameTask } from "~/api/task.mutations";
 import { useTaskList, useKnownConversationSession } from "~/api/task.queries";
@@ -152,7 +152,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     newSession: onNewSession,
     automation: openAutomation,
   };
-  const runs = useTaskRuns(tasks?.map(({ id }) => id) ?? []);
+  const runs = useListedTaskRuns(tasks?.map(({ id }) => id) ?? []);
   const router = useRouter();
   const unreadByTask = useUnreadCommentsByTask();
   const rowContext = rowContextOf(

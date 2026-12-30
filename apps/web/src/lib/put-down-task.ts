@@ -1,3 +1,4 @@
+import type { TaskRuns } from "@repo/sdk";
 import type { QueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 
@@ -7,12 +8,15 @@ import {
   pickUpRepoQuery,
   taskListQuery,
 } from "~/lib/host-queries";
+import { variantSessionsOf } from "~/lib/left-variants";
 import { loadQuery } from "~/lib/load-query";
-import { takesNewSessions } from "~/lib/picked-up-task";
+import { isPickedUp, takesNewSessions } from "~/lib/picked-up-task";
+
+type Place = { taskId: string; sessionId?: string; runId?: string };
 
 type TaskRoute = {
   context: { queryClient: QueryClient };
-  params: { taskId: string };
+  params: Place;
 };
 
 type Listed =
@@ -34,17 +38,52 @@ function startsNow(queryClient: QueryClient, taskId: string): boolean {
   );
 }
 
+function sessionsShownAt(
+  queryClient: QueryClient,
+  { taskId, sessionId, runId }: Place,
+): readonly string[] | null {
+  if (sessionId !== undefined) {
+    return [sessionId];
+  }
+  if (runId === undefined) {
+    return [];
+  }
+  const runs = queryClient
+    .getQueriesData<TaskRuns>({ queryKey: orpc.flow.taskRuns.key() })
+    .flatMap(([, read]) => read?.runs ?? [])
+    .filter((run) => run.taskId === taskId);
+  return variantSessionsOf(runs, runId);
+}
+
+function holdsAllOf(queryClient: QueryClient, place: Place): boolean {
+  const task = queryClient
+    .getQueryData(taskListQuery().queryKey)
+    ?.tasks.find(({ id }) => id === place.taskId);
+  if (task === undefined || isPickedUp(task)) {
+    return false;
+  }
+  const held = new Set(task.sessions.map(({ id }) => id));
+  return (
+    sessionsShownAt(queryClient, place)?.every((id) => held.has(id)) ?? false
+  );
+}
+
 async function listedOf(
   queryClient: QueryClient,
-  taskId: string,
+  place: Place,
 ): Promise<Listed> {
+  const { taskId } = place;
   if (startsNow(queryClient, taskId)) {
     return { kind: "starting" };
   }
-  const list = await loadQuery(queryClient, {
+  const reading = loadQuery(queryClient, {
     ...taskListQuery(),
     staleTime: Infinity,
   }).catch(() => null);
+  if (holdsAllOf(queryClient, place)) {
+    return { kind: "listed", takesNewSessions: true };
+  }
+  const list = await reading;
   if (list === null) {
     return { kind: "unknown" };
   }
@@ -73,7 +112,7 @@ export async function leavePutDownTask({
   context,
   params,
 }: TaskRoute): Promise<void> {
-  const listed = await listedOf(context.queryClient, params.taskId);
+  const listed = await listedOf(context.queryClient, params);
   if (listed.kind === "put-down") {
     toMemberTask(params.taskId);
   }
@@ -84,7 +123,7 @@ export async function leaveTaskWithoutNewSession({
   params,
 }: TaskRoute): Promise<void> {
   const { queryClient } = context;
-  const listed = await listedOf(queryClient, params.taskId);
+  const listed = await listedOf(queryClient, params);
   if (listed.kind === "put-down") {
     if (listed.archived) {
       toMemberTask(params.taskId);
