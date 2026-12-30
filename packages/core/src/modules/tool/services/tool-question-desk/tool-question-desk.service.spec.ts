@@ -113,7 +113,7 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
   async function ended(callId: string): Promise<ToolCallDetailResponseDto> {
     let last: ToolCallDetailResponseDto | null = null;
     for await (const { call } of bed.tools.watchCall(
-      { callId, after: 0 },
+      { callId, after: 0, orgId: null },
       {},
     )) {
       last = call ?? last;

@@ -7,6 +7,7 @@ export interface ArchivedAutomationResponseDto {
   runs: number;
   runsFound: number;
   lastRunAt: Date;
+  orgId: string | null;
 }
 
 export interface ListArchivedAutomationsResponseDto {

@@ -15,6 +15,11 @@ function listed<Conversation extends { taskId: string }>(
   });
 }
 
+interface ArchivedTasks {
+  readonly archived: readonly TaskAggregate[];
+  readonly spaceOf: (task: TaskAggregate) => string | null;
+}
+
 @Injectable()
 export class ConversationListService {
   public listed(
@@ -30,12 +35,21 @@ export class ConversationListService {
 
   public archived(
     { flows, tools }: ConversationsView,
-    archived: readonly TaskAggregate[],
+    { archived, spaceOf }: ArchivedTasks,
   ): Pick<ListArchivedResponseDto, "flowConversations" | "toolConversations"> {
     const flowOf = new Map(flows.map((flow) => [flow.taskId, flow]));
     const toolOf = new Map(tools.map((tool) => [tool.taskId, tool]));
-    const places = archived.flatMap(({ id, repoName, archivedAt }) =>
-      archivedAt === null ? [] : [{ id, place: repoName, archivedAt }],
+    const places = archived.flatMap((task) =>
+      task.archivedAt === null
+        ? []
+        : [
+            {
+              id: task.id,
+              place: task.repoName,
+              archivedAt: task.archivedAt,
+              orgId: spaceOf(task),
+            },
+          ],
     );
     return {
       flowConversations: places.flatMap((place) => {

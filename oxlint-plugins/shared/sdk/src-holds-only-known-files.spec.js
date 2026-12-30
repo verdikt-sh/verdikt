@@ -43,6 +43,7 @@ suite(rule, {
       "variant-path.spec.ts",
       "label.ts",
       "label.spec.ts",
+      "tool-call.ts",
       "themes.gen.ts",
       "command-card.ts",
       "commands.ts",

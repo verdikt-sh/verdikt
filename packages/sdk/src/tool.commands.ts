@@ -122,7 +122,14 @@ export const toolCommands = {
     effect: "read",
     example: "verdikt tool calls videos/resize",
   },
-  lastCalls: { partOf: "tool calls", effect: "read" },
+  lastCalls: {
+    none: "window",
+    because:
+      "Fills the Tools page of the space shown; `tool calls` reads every space at once",
+  },
+  callsInEverySpace: { partOf: "tool calls", effect: "read" },
+  lastCallsInEverySpace: { partOf: "tool calls", effect: "read" },
+  spaceOfCall: { partOf: "tool wait", effect: "read" },
   taskCalls: { partOf: "tool calls", effect: "read" },
   watchCalls: {
     none: "plumbing",

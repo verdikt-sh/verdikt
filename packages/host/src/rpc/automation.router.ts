@@ -3,7 +3,9 @@ import type { HostContext } from "@repo/host/rpc/host.router";
 import {
   toApproveOccurrenceCommand,
   toArchivedAutomations,
+  toArchivedAutomationsInEverySpace,
   toArchivedRunPage,
+  toListArchivedAutomationsInEverySpaceQuery,
   toListArchivedAutomationsQuery,
   toListArchivedRunsQuery,
   toFoundAutomation,
@@ -107,6 +109,14 @@ export const automationRouter = {
     toArchivedAutomations(
       await context.queryBus.execute(toListArchivedAutomationsQuery(input)),
     ),
+  ),
+  archivedInEverySpace: os.automation.archivedInEverySpace.handler(
+    async ({ context, input }) =>
+      toArchivedAutomationsInEverySpace(
+        await context.queryBus.execute(
+          toListArchivedAutomationsInEverySpaceQuery(input),
+        ),
+      ),
   ),
   archivedRuns: os.automation.archivedRuns.handler(async ({ context, input }) =>
     toArchivedRunPage(

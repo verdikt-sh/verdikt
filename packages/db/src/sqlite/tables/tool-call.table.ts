@@ -5,6 +5,7 @@ export interface ToolCallTable {
   root: string;
   tool: string;
   fingerprint: string;
+  org_id: string | null;
   caller: "person" | "agent" | "flow";
   task_id: string | null;
   session_id: string | null;
@@ -38,6 +39,7 @@ export const TOOL_CALL_COLUMNS = {
   root: { kind: "text", nullable: false, optional: false },
   tool: { kind: "text", nullable: false, optional: false },
   fingerprint: { kind: "text", nullable: false, optional: false },
+  org_id: { kind: "text", nullable: true, optional: true },
   caller: { kind: "text", nullable: false, optional: false },
   task_id: { kind: "text", nullable: true, optional: true },
   session_id: { kind: "text", nullable: true, optional: true },

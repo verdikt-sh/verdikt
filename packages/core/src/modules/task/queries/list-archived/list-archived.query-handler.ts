@@ -15,6 +15,6 @@ export class ListArchivedQueryHandler implements IQueryHandler<ListArchivedQuery
   public execute({
     props,
   }: ListArchivedQuery): Promise<ListArchivedResponseDto> {
-    return this.tasks.archived(props.orgId);
+    return this.tasks.archived(props.space);
   }
 }

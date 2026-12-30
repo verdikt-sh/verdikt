@@ -1,5 +1,6 @@
 import { ofType } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { oneSpace } from "@repo/core/libs/space/space-read";
 import {
   TASK_DB,
   type TaskDb,
@@ -628,7 +629,7 @@ async function shownBy({ list }: Desk): Promise<object> {
 }
 
 async function archivesOf({ list }: Desk): Promise<object[]> {
-  const { tasks } = await list.archived(null);
+  const { tasks } = await list.archived(oneSpace(null));
   return tasks.map((task) => ({
     id: indexOf(task.id),
     title: task.title,

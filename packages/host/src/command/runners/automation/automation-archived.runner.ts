@@ -1,5 +1,4 @@
 import {
-  type ArchivedAutomationInSpace,
   archivedRunsOf,
   everyArchivedAutomation,
 } from "@repo/host/command/archived-runs";
@@ -14,6 +13,7 @@ import { quoted, table } from "@repo/host/command/command-text";
 import { objectNamed, shortIdOf } from "@repo/host/command/object-names";
 import { runTable } from "@repo/host/command/runners/automation/automation-runs.runner";
 import { audienceIn, audienceNames } from "@repo/host/command/task-audience";
+import type { ArchivedAutomationInSpace } from "@repo/sdk";
 
 export class AutomationArchivedRunner implements CommandRunner<"automation archived"> {
   public async plan({

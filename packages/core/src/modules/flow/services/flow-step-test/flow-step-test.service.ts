@@ -14,15 +14,21 @@ import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/ste
 import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.response.dto";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { flowDirOf } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
+import type { Place } from "@repo/core/modules/flow/services/flow-place/flow-place.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
 import {
   FlowStartCheckService,
   type StartQuestion,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
+import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 
 export interface StepTestTarget {
   flowId: string;
   stepId: string;
+}
+
+export interface StepTestPlace extends StepTestTarget {
+  orgId: string | null;
 }
 
 export type StepTestFrom = { kind: "run"; at: Date } | { kind: "example" };
@@ -43,6 +49,13 @@ export interface StepTestTrustInput extends StepTestTarget {
   questions: readonly StartQuestion[];
 }
 
+interface ScriptStepFound {
+  flow: Flow;
+  place: Place;
+  step: ScriptStep;
+  script: FrozenScript;
+}
+
 interface LastLaunch {
   argument: string;
   inputs: ReadonlyMap<string, InputValue>;
@@ -61,10 +74,11 @@ export class FlowStepTestService {
     private readonly scripts: FlowScriptReadService,
     private readonly stepIds: StepIdDomainService,
     private readonly startCheck: FlowStartCheckService,
+    private readonly taskTurns: FlowTaskTurnService,
   ) {}
 
   public async prepare(
-    target: StepTestTarget,
+    target: StepTestPlace,
   ): Promise<PrepareStepTestResponseDto | null> {
     const plan = await this.planOf(target);
     return plan === null
@@ -86,49 +100,35 @@ export class FlowStepTestService {
     questions,
     ...target
   }: StepTestTrustInput): Promise<number> {
-    const plan = await this.planOf(target);
-    return plan === null
+    const found = await this.scriptStepOf(target);
+    return found === null
       ? 0
       : this.startCheck.trustScript({
-          script: plan.script,
-          secrets: plan.secrets,
+          script: found.script,
+          secrets: found.step.secrets,
           questions,
         });
   }
 
   public async planOf({
-    flowId,
-    stepId,
-  }: StepTestTarget): Promise<StepTestPlan | null> {
-    const found = await this.catalog.find(flowId);
+    orgId,
+    ...target
+  }: StepTestPlace): Promise<StepTestPlan | null> {
+    const found = await this.scriptStepOf(target);
     if (found === null) {
       return null;
     }
-    const { place, locals } = found;
-    const local = locals.get(found.flow.ref.name)?.flow ?? found.flow;
-    const step = this.scriptStepOf(local, stepId);
-    if (local.definition === null || step === null) {
-      return null;
-    }
-    const script = await this.scripts.one({
-      flow: local,
-      origin: {
-        source: place.level === "project" ? { kind: "working-tree" } : null,
-        dir: flowDirOf(place),
-        commit: null,
-      },
-      path: step.path,
-    });
-    const last = await this.lastLaunchOf(local);
+    const { flow, place, step, script } = found;
+    const last = await this.lastLaunchOf(flow, orgId);
     return {
-      flow: local.ref.name,
+      flow: flow.ref.name,
       repoRoot: place.level === "project" ? place.repoPath : null,
       script,
       secrets: step.secrets,
       declared: step.outputs?.map(({ key }) => key) ?? null,
       timeoutMs: step.timeoutMs,
       argument: last?.argument ?? "",
-      inputs: local.definition.inputs.map((input) => ({
+      inputs: (flow.definition?.inputs ?? []).map((input) => ({
         name: input.name,
         value:
           last?.inputs.get(input.name)?.value ??
@@ -140,7 +140,33 @@ export class FlowStepTestService {
     };
   }
 
-  private scriptStepOf(flow: Flow, stepId: string): ScriptStep | null {
+  private async scriptStepOf({
+    flowId,
+    stepId,
+  }: StepTestTarget): Promise<ScriptStepFound | null> {
+    const found = await this.catalog.find(flowId);
+    if (found === null) {
+      return null;
+    }
+    const { place, locals } = found;
+    const flow = locals.get(found.flow.ref.name)?.flow ?? found.flow;
+    const step = this.stepOf(flow, stepId);
+    if (flow.definition === null || step === null) {
+      return null;
+    }
+    const script = await this.scripts.one({
+      flow,
+      origin: {
+        source: place.level === "project" ? { kind: "working-tree" } : null,
+        dir: flowDirOf(place),
+        commit: null,
+      },
+      path: step.path,
+    });
+    return { flow, place, step, script };
+  }
+
+  private stepOf(flow: Flow, stepId: string): ScriptStep | null {
     const steps = flow.definition?.steps ?? [];
     const ids = this.stepIds.idsOf(
       steps.map((step) => this.stepIds.sourceOf(step)),
@@ -149,8 +175,13 @@ export class FlowStepTestService {
     return step?.kind === "script" ? step : null;
   }
 
-  private async lastLaunchOf(flow: Flow): Promise<LastLaunch | null> {
-    const run = await this.runs.latestOf(flow.ref);
+  private async lastLaunchOf(
+    flow: Flow,
+    space: string | null,
+  ): Promise<LastLaunch | null> {
+    const run = await this.runs.latestOf(flow.ref, (taskIds) =>
+      this.taskTurns.inSpace(taskIds, space),
+    );
     if (run === null) {
       return null;
     }

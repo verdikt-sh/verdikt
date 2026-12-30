@@ -333,7 +333,11 @@ export const stepTestTargetSchema = z.object({
   stepId: z.string().min(1),
 });
 
-export const testStepInputSchema = stepTestTargetSchema.extend({
+export const stepTestPlaceSchema = stepTestTargetSchema.extend({
+  orgId: z.uuid().nullable(),
+});
+
+export const testStepInputSchema = stepTestPlaceSchema.extend({
   inputs: z.record(z.string(), z.string()).nullable(),
 });
 
@@ -455,6 +459,7 @@ export type OutputState = z.infer<typeof outputStateSchema>;
 export type OutputRefreshAnswer = z.infer<typeof outputRefreshAnswerSchema>;
 export type OutputRefreshed = z.infer<typeof outputRefreshedSchema>;
 export type StepTestTarget = z.infer<typeof stepTestTargetSchema>;
+export type StepTestPlace = z.infer<typeof stepTestPlaceSchema>;
 export type TestStepInput = z.infer<typeof testStepInputSchema>;
 export type StepTestFailure = z.infer<typeof stepTestFailureSchema>;
 export type StepTestFrom = z.infer<typeof stepTestFromSchema>;

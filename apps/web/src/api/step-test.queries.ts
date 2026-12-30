@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { useEffect } from "react";
 
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
@@ -54,5 +55,6 @@ export function useStepTest({ flowId, stepId }: StepTestTarget): {
 }
 
 export function useStepTestPrepared(target: StepTestTarget) {
-  return useQuery(stepTestPreparedQuery(target));
+  const { current } = useShownSpace();
+  return useQuery(stepTestPreparedQuery(target, current));
 }

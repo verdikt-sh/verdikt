@@ -14,6 +14,7 @@ import type {
 import { storedTaskTitleOf } from "@repo/core/test-utils/task-creation-testing";
 import {
   toArchived,
+  toArchivedInEverySpace,
   toCreateTaskCommand,
   toRestoreOutcome,
   toRestoreRunSnapshot,
@@ -21,6 +22,7 @@ import {
   toWorktreePresence,
 } from "@repo/host/rpc/mappers/task.mapper";
 import type {
+  ArchivedInEverySpace,
   ArchivedList,
   CreateTaskInput,
   RestoreFailureCause,
@@ -151,6 +153,8 @@ it("names the same session statuses and states in the contract and in core", () 
   expectTypeOf<SessionState>().toEqualTypeOf<CoreSessionState>();
 });
 
+const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
+
 it("gives the archives back as the contract names them, with their dates in ISO", () => {
   expectTypeOf(toArchived).returns.toEqualTypeOf<ArchivedList>();
   const at = new Date("2026-11-14T10:00:00.000Z");
@@ -165,6 +169,7 @@ it("gives the archives back as the contract names them, with their dates in ISO"
         documentCount: null,
         onCheckout: false,
         archivedAt: at,
+        orgId: NORTHWIND,
       },
     ],
     toolConversations: [],
@@ -176,6 +181,7 @@ it("gives the archives back as the contract names them, with their dates in ISO"
         request: "Add a judge step",
         place: "Personal",
         archivedAt: at,
+        orgId: null,
       },
     ],
     sessions: [
@@ -186,6 +192,7 @@ it("gives the archives back as the contract names them, with their dates in ISO"
         taskTitle: "Rate limiting on the public API",
         repoName: "platform",
         archivedAt: at,
+        orgId: null,
       },
     ],
   };
@@ -225,6 +232,46 @@ it("gives the archives back as the contract names them, with their dates in ISO"
       },
     ],
   });
+});
+
+it("marks each archive of every space with its space", () => {
+  expectTypeOf(
+    toArchivedInEverySpace,
+  ).returns.toEqualTypeOf<ArchivedInEverySpace>();
+  const at = new Date("2026-11-14T10:00:00.000Z");
+
+  const every = toArchivedInEverySpace({
+    tasks: [
+      {
+        id: "0190a3c2-7b1e-7c00-8000-000000000001",
+        title: "Rate card export",
+        repoName: "billing",
+        flowName: null,
+        sessionCount: 1,
+        documentCount: null,
+        onCheckout: false,
+        archivedAt: at,
+        orgId: NORTHWIND,
+      },
+    ],
+    toolConversations: [],
+    flowConversations: [],
+    sessions: [],
+  });
+
+  expect(every.tasks).toStrictEqual([
+    {
+      id: "0190a3c2-7b1e-7c00-8000-000000000001",
+      title: "Rate card export",
+      repoName: "billing",
+      flowName: null,
+      sessionCount: 1,
+      documentCount: null,
+      onCheckout: false,
+      archivedAt: "2026-11-14T10:00:00.000Z",
+      orgId: NORTHWIND,
+    },
+  ]);
 });
 
 it("passes the first session's choices into the command, and its sessions out with when each was last active", () => {

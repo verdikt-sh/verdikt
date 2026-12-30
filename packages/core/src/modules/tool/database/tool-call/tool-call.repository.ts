@@ -7,9 +7,18 @@ import type {
 import {
   TOOL_DB,
   type ToolDb,
+  type ToolTables,
 } from "@repo/core/modules/tool/database/tool.tables";
 import { ToolCallAggregate } from "@repo/core/modules/tool/domain/tool-call/tool-call.aggregate";
 import { ToolCallMapper } from "@repo/core/modules/tool/mappers/tool-call.mapper";
+import type { Expression, ExpressionBuilder, SqlBool } from "kysely";
+
+function sameOrg(
+  orgId: string | null,
+): (eb: ExpressionBuilder<ToolTables, "tool_call">) => Expression<SqlBool> {
+  return (eb) =>
+    orgId === null ? eb("org_id", "is", null) : eb("org_id", "=", orgId);
+}
 
 @Injectable()
 export class ToolCallRepository implements ToolCallRepositoryPort {
@@ -68,6 +77,7 @@ export class ToolCallRepository implements ToolCallRepositoryPort {
         .deleteFrom("tool_call")
         .where("root", "=", call.root)
         .where("tool", "=", call.tool)
+        .where(sameOrg(call.orgId))
         .where("ended_at", "is not", null)
         .where(
           "id",
@@ -77,12 +87,25 @@ export class ToolCallRepository implements ToolCallRepositoryPort {
             .select("id")
             .where("root", "=", call.root)
             .where("tool", "=", call.tool)
+            .where(sameOrg(call.orgId))
             .orderBy("created_at", "desc")
             .orderBy("id", "desc")
             .limit(kept),
         )
         .execute();
     });
+  }
+
+  public async moveTask(taskId: string, orgId: string | null): Promise<void> {
+    await this.db
+      .transaction()
+      .execute(async (trx) =>
+        trx
+          .updateTable("tool_call")
+          .set({ org_id: orgId })
+          .where("task_id", "=", taskId)
+          .execute(),
+      );
   }
 
   public async save(

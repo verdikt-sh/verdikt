@@ -9,9 +9,9 @@ import { ToolService } from "@repo/core/modules/tool/tool.service";
 export class ListLastToolCallsQueryHandler implements IQueryHandler<ListLastToolCallsQuery> {
   public constructor(private readonly tools: ToolService) {}
 
-  public execute(
-    _query: ListLastToolCallsQuery,
-  ): Promise<ListLastToolCallsResponseDto> {
-    return this.tools.lastCalls();
+  public execute({
+    props,
+  }: ListLastToolCallsQuery): Promise<ListLastToolCallsResponseDto> {
+    return this.tools.lastCalls(props);
   }
 }

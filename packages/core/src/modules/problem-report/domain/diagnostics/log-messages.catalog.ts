@@ -59,6 +59,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "a tool did not start",
   "the calls a stopped host left unfinished could not be marked",
   "the end of a tool call could not be kept",
+  "the tool calls of a moved task kept their space",
   "a file of a tools folder could not be read",
   "a tools folder could not be read",
   "a member document copy could not be removed",
@@ -481,6 +482,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the calls a stopped host left unfinished could not be marked",
   "a tool could not be run",
   "the end of a tool call could not be kept",
+  "the tool calls of a moved task kept their space",
   "the tool calls of a task could not be stopped",
   "a tool did not start",
 ]);

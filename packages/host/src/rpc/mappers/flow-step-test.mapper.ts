@@ -3,17 +3,18 @@ import { PrepareStepTestQuery } from "@repo/core/modules/flow/queries/prepare-st
 import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.response.dto";
 import { toStartCheck } from "@repo/host/rpc/mappers/start-check.mapper";
 import type {
+  StepTestPlace,
   StepTestPreparedRead,
-  StepTestTarget,
   TrustStepTestInput,
 } from "@repo/sdk";
 
 export function toPrepareStepTestQuery(
-  input: StepTestTarget,
+  input: StepTestPlace,
 ): PrepareStepTestQuery {
   return new PrepareStepTestQuery({
     flowId: input.flowId,
     stepId: input.stepId,
+    orgId: input.orgId,
   });
 }
 

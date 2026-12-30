@@ -323,6 +323,7 @@ export function toTestStepCommand(input: TestStepInput): TestStepCommand {
     flowId: input.flowId,
     stepId: input.stepId,
     inputs: input.inputs,
+    orgId: input.orgId,
   });
 }
 

@@ -98,6 +98,8 @@ import * as queueLabelsAndCosts from "@repo/db/sqlite/migrations/0096-queue-labe
 import * as createSyncUnsentWrite from "@repo/db/sqlite/migrations/0097-create-sync-unsent-write";
 import * as addSyncWithdrawalSentAt from "@repo/db/sqlite/migrations/0098-add-sync-withdrawal-sent-at";
 import * as addAutomationAgent from "@repo/db/sqlite/migrations/0099-add-automation-agent";
+import * as addToolCallOrg from "@repo/db/sqlite/migrations/0100-add-tool-call-org";
+import * as fillToolCallOrg from "@repo/db/sqlite/migrations/0101-fill-tool-call-org";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -204,4 +206,6 @@ export const sqliteMigrations: Migrations = {
   "0097-create-sync-unsent-write": createSyncUnsentWrite,
   "0098-add-sync-withdrawal-sent-at": addSyncWithdrawalSentAt,
   "0099-add-automation-agent": addAutomationAgent,
+  "0100-add-tool-call-org": addToolCallOrg,
+  "0101-fill-tool-call-org": fillToolCallOrg,
 };

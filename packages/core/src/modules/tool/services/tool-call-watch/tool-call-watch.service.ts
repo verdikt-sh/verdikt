@@ -25,10 +25,15 @@ import {
   ToolCatalogService,
   type WatchToolsOptions,
 } from "@repo/core/modules/tool/services/tool-catalog/tool-catalog.service";
+import { ToolTaskService } from "@repo/core/modules/tool/services/tool-task/tool-task.service";
 
 export interface WatchToolCallInput {
   callId: string;
   after: number;
+}
+
+export interface WatchSpaceToolCallInput extends WatchToolCallInput {
+  orgId: string | null;
 }
 
 export interface LiveToolCall {
@@ -44,6 +49,12 @@ export interface LiveToolCall {
   wake: PromiseWithResolvers<void>;
 }
 
+function notKept(callId: string): ToolCallNotFoundException {
+  return new ToolCallNotFoundException("this call of a tool is not kept", {
+    metadata: { callId },
+  });
+}
+
 @Injectable()
 export class ToolCallWatchService {
   private readonly live = new Map<string, LiveToolCall>();
@@ -56,6 +67,7 @@ export class ToolCallWatchService {
     private readonly calls: ToolCallRepositoryPort,
     private readonly secrets: FlowSecretService,
     private readonly catalog: ToolCatalogService,
+    private readonly tasks: ToolTaskService,
   ) {}
 
   public open(call: ToolCallAggregate): LiveToolCall {
@@ -138,6 +150,29 @@ export class ToolCallWatchService {
     }
   }
 
+  public async *watchCallIn(
+    { orgId, ...input }: WatchSpaceToolCallInput,
+    options: WatchToolsOptions,
+  ): AsyncGenerator<ToolCallChangeResponseDto> {
+    const call = await this.callOf(input.callId);
+    if (call !== null && (await this.tasks.spaceOf(call.orgId)) !== orgId) {
+      throw notKept(input.callId);
+    }
+    yield* this.watchCall(input, options);
+  }
+
+  public async spaceOfCall(callId: string): Promise<string | null> {
+    const call = await this.callOf(callId);
+    if (call === null) {
+      throw notKept(callId);
+    }
+    return this.tasks.spaceOf(call.orgId);
+  }
+
+  private async callOf(callId: string): Promise<ToolCallAggregate | null> {
+    return this.live.get(callId)?.call ?? (await this.calls.getById(callId));
+  }
+
   public async *watchCall(
     { callId, after }: WatchToolCallInput,
     { signal }: WatchToolsOptions,
@@ -194,9 +229,7 @@ export class ToolCallWatchService {
   ): Promise<ToolCallChangeResponseDto> {
     const call = await this.calls.getById(callId);
     if (call === null) {
-      throw new ToolCallNotFoundException("this call of a tool is not kept", {
-        metadata: { callId },
-      });
+      throw notKept(callId);
     }
     const { lines, dropped } = call.log;
     return {

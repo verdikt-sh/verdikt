@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { NEW_CONVERSATION } from "~/hooks/use-shown-flow-conversation";
+import { serverQuery } from "~/lib/host-queries";
 import { toolCallsQuery, toolGroupsQuery, toolQuery } from "~/lib/tool-queries";
 import { toolAt, validateToolEditSearch } from "~/lib/tool-ref";
 
@@ -25,7 +26,11 @@ export const Route = createFileRoute("/_app/flows/tools/edit/$")({
               queryClient.query(
                 toolQuery({ repoId: listed.repoId, name }, conversationId),
               ),
-              queryClient.query(toolCallsQuery(listed)),
+              queryClient
+                .query({ ...serverQuery(), staleTime: Infinity })
+                .then(({ shown }) =>
+                  queryClient.query(toolCallsQuery(listed, shown)),
+                ),
             ]);
       })
       .catch(() => null);

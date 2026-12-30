@@ -3,7 +3,14 @@ import { mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { inspect } from "node:util";
 
+import { EventBus } from "@nestjs/cqrs";
+import {
+  EVERY_SPACE,
+  oneSpace,
+  type SpaceRead,
+} from "@repo/core/libs/space/space-read";
 import { ProcessService } from "@repo/core/modules/process/process.service";
+import { TaskMovedToOrganisationEvent } from "@repo/core/modules/task/domain/task/task-moved-to-organisation.event";
 import {
   TOOL_CALL_REPOSITORY,
   type ToolCallRepositoryPort,
@@ -194,10 +201,16 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
     return answer.callId;
   }
 
-  async function followed(callId: string, after = 0): Promise<Seen> {
+  async function followed(
+    callId: string,
+    { after = 0, orgId = null }: { after?: number; orgId?: string | null } = {},
+  ): Promise<Seen> {
     const changes: ToolCallChangeResponseDto[] = [];
     let call: ToolCallDetailResponseDto | null = null;
-    for await (const change of bed.tools.watchCall({ callId, after }, {})) {
+    for await (const change of bed.tools.watchCall(
+      { callId, after, orgId },
+      {},
+    )) {
       changes.push(change);
       call = change.call ?? call;
     }
@@ -215,7 +228,7 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
   }
 
   async function printedPid(callId: string): Promise<number> {
-    for await (const { lines } of bed.tools.watchCall(
+    for await (const { lines } of bed.tools.followCall(
       { callId, after: 0 },
       {},
     )) {
@@ -244,10 +257,12 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
     tool,
     count,
     root = bed.root,
+    orgId = null,
   }: {
     tool: string;
     count: number;
     root?: string;
+    orgId?: string | null;
   }): Promise<void[]> {
     const repository = bed.module.get<symbol, ToolCallRepositoryPort>(
       TOOL_CALL_REPOSITORY,
@@ -257,10 +272,11 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
       Array.from({ length: count }, (_, index) => {
         const at = new Date(bed.clock.now().getTime() - (count - index) * 10);
         const call = ToolCallAggregate.open({
-          id: `${String(at.getTime())}-${tool}`,
+          id: `${String(at.getTime())}-${tool}-${orgId ?? "personal"}`,
           root,
           tool,
           fingerprint: "f",
+          orgId,
           caller: PERSON,
           runsIn: null,
           given: NOTHING_GIVEN,
@@ -1143,6 +1159,177 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
     });
   });
 
+  async function ended(callId: string): Promise<string> {
+    const changes = bed.tools.followCall({ callId, after: 0 }, {});
+    let change = await changes.next();
+    while (change.done !== true) {
+      change = await changes.next();
+    }
+    return callId;
+  }
+
+  async function callsIn(space: SpaceRead): Promise<[string, string | null][]> {
+    const { calls } = await bed.tools.calls({
+      repoId: bed.repoId,
+      name: "hi",
+      level: "project",
+      limit: 10,
+      space,
+    });
+    return calls.map(({ id, orgId }) => [id, orgId]);
+  }
+
+  async function idsIn(orgId: string | null): Promise<string[]> {
+    return (await callsIn(oneSpace(orgId))).map(([id]) => id);
+  }
+
+  async function lastIn(orgId: string | null): Promise<string[]> {
+    const { calls } = await bed.tools.lastCalls({ space: oneSpace(orgId) });
+    return calls.map(({ call }) => call.id);
+  }
+
+  async function madeBy(caller: ToolCaller): Promise<string> {
+    return ended(await start("hi", { caller, rules: UNASKED }));
+  }
+
+  describe("the organisations", () => {
+    const NORTH = "0190a3c2-7b1e-7c00-8000-00000000a001";
+    const SOUTH = "0190a3c2-7b1e-7c00-8000-00000000a002";
+    const GONE = "0190a3c2-7b1e-7c00-8000-00000000a003";
+    let shown: string | null;
+    let orgs: Map<string, string>;
+
+    beforeEach(async () => {
+      shown = null;
+      orgs = new Map([
+        [TASK, NORTH],
+        [OTHER_TASK, SOUTH],
+      ]);
+      bed.tools.tellSpacesWith({
+        shown: () => Promise.resolve(shown),
+        spacesOf: (orgIds) =>
+          Promise.resolve(
+            new Map(
+              orgIds.map((orgId) => [
+                orgId,
+                orgId === NORTH || orgId === SOUTH ? orgId : null,
+              ]),
+            ),
+          ),
+        orgOf: (taskId) => Promise.resolve(orgs.get(taskId) ?? null),
+      });
+      await project("hi.sh", "echo hi");
+    });
+
+    async function personIn(space: string | null): Promise<string> {
+      shown = space;
+      return ended(await start("hi"));
+    }
+
+    it("shows each organisation only the calls made in it, on a repo two of them share", async () => {
+      const north = await personIn(NORTH);
+      const ofSouthTask = await madeBy(agentOf(OTHER_TASK));
+      const personal = await personIn(null);
+
+      await expect(idsIn(NORTH)).resolves.toEqual([north]);
+      await expect(idsIn(SOUTH)).resolves.toEqual([ofSouthTask]);
+      await expect(idsIn(null)).resolves.toEqual([personal]);
+      await expect(lastIn(NORTH)).resolves.toEqual([north]);
+      await expect(lastIn(SOUTH)).resolves.toEqual([ofSouthTask]);
+      await expect(lastIn(null)).resolves.toEqual([personal]);
+    });
+
+    it("reads the calls of every organisation at once, each marked with its own", async () => {
+      const north = await personIn(NORTH);
+      const ofSouthTask = await madeBy(agentOf(OTHER_TASK));
+      const personal = await personIn(null);
+
+      const every = await callsIn(EVERY_SPACE);
+      expect(every).toHaveLength(3);
+      expect(every).toEqual(
+        expect.arrayContaining([
+          [personal, null],
+          [ofSouthTask, SOUTH],
+          [north, NORTH],
+        ]),
+      );
+      const { calls } = await bed.tools.lastCalls({ space: EVERY_SPACE });
+      expect(calls.map(({ orgId, call }) => [call.id, orgId])).toEqual(
+        expect.arrayContaining([
+          [personal, null],
+          [ofSouthTask, SOUTH],
+          [north, NORTH],
+        ]),
+      );
+      expect(calls).toHaveLength(3);
+    });
+
+    it("tells the organisation a call was made in", async () => {
+      const north = await personIn(NORTH);
+      orgs.set(TASK, GONE);
+      const ofGoneTask = await madeBy(agentOf(TASK));
+
+      await expect(bed.tools.spaceOfCall(north)).resolves.toBe(NORTH);
+      await expect(bed.tools.spaceOfCall(ofGoneTask)).resolves.toBeNull();
+      await expect(
+        bed.tools.spaceOfCall("0190a3c2-7b1e-7c00-8000-00000000dead"),
+      ).rejects.toMatchObject({ code: "TOOL.CALL_NOT_FOUND" });
+    });
+
+    it("answers that a call of another organisation is not kept", async () => {
+      const north = await personIn(NORTH);
+
+      await expect(followed(north, { orgId: SOUTH })).rejects.toMatchObject({
+        code: "TOOL.CALL_NOT_FOUND",
+      });
+      await expect(followed(north, { orgId: null })).rejects.toMatchObject({
+        code: "TOOL.CALL_NOT_FOUND",
+      });
+      await expect(followed(north, { orgId: NORTH })).resolves.toMatchObject({
+        call: { id: north, status: "passed" },
+      });
+    });
+
+    it("counts in Personal a call of a task whose organisation is no longer attached", async () => {
+      orgs.set(TASK, GONE);
+      const callId = await madeBy(agentOf(TASK));
+
+      await expect(idsIn(null)).resolves.toEqual([callId]);
+      await expect(idsIn(NORTH)).resolves.toEqual([]);
+    });
+
+    it("takes the calls of a task along when the task moves to another organisation", async () => {
+      const callId = await madeBy(agentOf(TASK));
+      orgs.set(TASK, SOUTH);
+
+      bed.module
+        .get(EventBus, { strict: false })
+        .publish(
+          new TaskMovedToOrganisationEvent(
+            TASK,
+            { orgId: NORTH, owner: "someone" },
+            { orgId: SOUTH, owner: "someone" },
+          ),
+        );
+
+      await vi.waitFor(async () => {
+        await expect(idsIn(SOUTH)).resolves.toEqual([callId]);
+      }, WAIT);
+      await expect(idsIn(NORTH)).resolves.toEqual([]);
+    });
+
+    it("keeps the 100 latest calls of a tool in each organisation", async () => {
+      await seeded({ tool: "hi", count: 100, orgId: NORTH });
+      await seeded({ tool: "hi", count: 3, orgId: SOUTH });
+
+      await personIn(NORTH);
+
+      const kept = await rows();
+      expect(kept.filter(({ org_id }) => org_id === NORTH)).toHaveLength(100);
+      expect(kept.filter(({ org_id }) => org_id === SOUTH)).toHaveLength(3);
+    });
+  });
+
   describe("what is kept", () => {
     it("keeps the 100 latest calls of a tool, and those of the others", async () => {
       await project("hi.sh", "echo hi");
@@ -1162,6 +1349,7 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
         name: "hi",
         level: "project",
         limit: 2,
+        space: oneSpace(null),
       });
       expect(calls.map(({ id }) => id)[0]).toBe(callId);
       expect(calls).toHaveLength(2);
@@ -1177,17 +1365,19 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
       const mine = await start("mine");
       await followed(mine);
 
-      const { calls } = await bed.tools.lastCalls();
+      const { calls } = await bed.tools.lastCalls({ space: oneSpace(null) });
 
       expect(calls).toHaveLength(2);
       expect(calls).toEqual(
         expect.arrayContaining([
           {
             repoId: bed.repoId,
+            orgId: null,
             call: expect.objectContaining({ id: hi, level: "project" }),
           },
           {
             repoId: null,
+            orgId: null,
             call: expect.objectContaining({ id: mine, level: "personal" }),
           },
         ]),
@@ -1199,7 +1389,7 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
       const callId = await start("lines");
       expect((await followed(callId)).text).toBe("a\nb\nc");
 
-      expect((await followed(callId, 2)).text).toBe("c");
+      expect((await followed(callId, { after: 2 })).text).toBe("c");
     });
 
     it("tells who watches that the calls changed", async () => {
@@ -1274,6 +1464,7 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
           root: bed.root,
           tool: "hi",
           fingerprint: "f",
+          orgId: null,
           caller: PERSON,
           runsIn: null,
           given: NOTHING_GIVEN,

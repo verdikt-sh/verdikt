@@ -41,29 +41,41 @@ export function toolFilesQuery(repoId: string) {
   return orpc.tool.files.queryOptions({ input: { repoId } });
 }
 
-export function toolCallsQuery({ repoId, tool }: ListedTool) {
+export function toolCallsQuery(
+  { repoId, tool }: ListedTool,
+  orgId: string | null,
+) {
   return orpc.tool.calls.queryOptions({
-    input: { repoId, name: tool.name, level: tool.level, limit: KEPT_CALLS },
+    input: {
+      repoId,
+      name: tool.name,
+      level: tool.level,
+      limit: KEPT_CALLS,
+      orgId,
+    },
     staleTime: Infinity,
   });
 }
 
-export function lastToolCallsQuery() {
-  return orpc.tool.lastCalls.queryOptions({ staleTime: Infinity });
+export function lastToolCallsQuery(orgId: string | null) {
+  return orpc.tool.lastCalls.queryOptions({
+    input: { orgId },
+    staleTime: Infinity,
+  });
 }
 
 function isOver(followed: FollowedCall | undefined): boolean {
   return (followed?.call?.endedAt ?? null) !== null;
 }
 
-export function toolCallQuery(callId: string) {
+export function toolCallQuery(callId: string, orgId: string | null) {
   return queryOptions<FollowedCall>({
-    queryKey: [...orpc.tool.watchCall.key(), callId],
+    queryKey: [...orpc.tool.watchCall.key(), callId, orgId],
     queryFn: async ({ client, queryKey, signal }) => {
       let followed =
         client.getQueryData<FollowedCall>(queryKey) ?? NOT_FOLLOWED;
       const changes = await orpc.tool.watchCall.call(
-        { callId, after: followed.next },
+        { callId, after: followed.next, orgId },
         { signal },
       );
       for await (const change of changes) {

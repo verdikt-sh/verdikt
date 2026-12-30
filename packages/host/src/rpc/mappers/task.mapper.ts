@@ -455,6 +455,8 @@ export {
 
 export {
   toArchived,
+  toArchivedInEverySpace,
+  toListArchivedInEverySpaceQuery,
   toListArchivedQuery,
 } from "@repo/host/rpc/mappers/task-archived.mapper";
 

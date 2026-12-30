@@ -1,4 +1,5 @@
 import { COMMAND_EXIT } from "@repo/host/command/command-exit";
+import { failureOf } from "@repo/host/command/command-failure";
 import type {
   CommandOutput,
   RunnerPlace,
@@ -60,13 +61,37 @@ export function callResult(
   };
 }
 
+const NOT_KEPT = "TOOL.CALL_NOT_FOUND";
+
+function notKept(): CommandRefusal {
+  return notFound("This call is no longer kept.", "verdikt tool calls");
+}
+
+async function spaceOfCall(
+  host: RunnerPlace["host"],
+  callId: string,
+): Promise<string | null> {
+  try {
+    return (await host.tool.spaceOfCall({ callId })).orgId;
+  } catch (error) {
+    if (failureOf(error).code === NOT_KEPT) {
+      throw notKept();
+    }
+    throw error;
+  }
+}
+
 export async function callEnded(
   { host, signal }: Pick<RunnerPlace, "host" | "signal">,
   callId: string,
 ): Promise<CommandOutput> {
   let lines: string[] = [];
   let call: ToolCallDetail | null = null;
-  const changes = await host.tool.watchCall({ callId, after: 0 }, { signal });
+  const orgId = await spaceOfCall(host, callId);
+  const changes = await host.tool.watchCall(
+    { callId, after: 0, orgId },
+    { signal },
+  );
   for await (const change of changes) {
     call = change.call ?? call;
     lines = [...lines, ...change.lines.map(({ text }) => text)].slice(
@@ -74,7 +99,7 @@ export async function callEnded(
     );
   }
   if (call === null) {
-    throw notFound("This call is no longer kept.", "verdikt tool calls");
+    throw notKept();
   }
   if (call.endedAt === null) {
     throw new CommandRefusal({

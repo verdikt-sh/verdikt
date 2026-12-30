@@ -256,7 +256,7 @@ export class ToolStepService
     callId: string,
   ): Promise<ToolCallDetailResponseDto | null> {
     let last: ToolCallDetailResponseDto | null = null;
-    for await (const { call } of this.tools.watchCall(
+    for await (const { call } of this.tools.followCall(
       { callId, after: 0 },
       {},
     )) {

@@ -1,4 +1,5 @@
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import {
   IN_MEMORY_COPIES,
   IN_MEMORY_SCRATCH,
@@ -42,6 +43,9 @@ const SHIP = [
 ].join("\n");
 const FLOW_ID = `project:${FLOW_BED_ROOT}:ship`;
 const TARGET = { flowId: FLOW_ID, stepId: "notify" };
+const PERSONAL_TARGET = { ...TARGET, orgId: null };
+const NORTH = "0190a3c2-7b1e-7c00-8000-00000000a001";
+const SOUTH = "0190a3c2-7b1e-7c00-8000-00000000a002";
 const SCRATCH = `${IN_MEMORY_SCRATCH}1`;
 const WORKTREE = `${SCRATCH}/worktree`;
 const COPY = `${IN_MEMORY_COPIES}1/notify.sh`;
@@ -94,7 +98,9 @@ describe("StepTestService", () => {
   }
 
   function test(inputs: StepTestInput["inputs"] = null): Promise<StepTestView> {
-    return bed.commands.execute(new TestStepCommand({ ...TARGET, inputs }));
+    return bed.commands.execute(
+      new TestStepCommand({ ...TARGET, inputs, orgId: null }),
+    );
   }
 
   function shown(): Promise<StepTestView | null> {
@@ -225,7 +231,7 @@ describe("StepTestService", () => {
   });
 
   it("tells the input and the question of a test before it runs, and runs once that question is answered", async () => {
-    const before = await prepareStepTest(bed, TARGET);
+    const before = await prepareStepTest(bed, PERSONAL_TARGET);
 
     expect(before).toMatchObject({
       script: "scripts/notify.sh",
@@ -251,13 +257,17 @@ describe("StepTestService", () => {
         questions: before?.check.questions ?? [],
       }),
     ).resolves.toBe(1);
-    const after = await prepareStepTest(bed, TARGET);
+    const after = await prepareStepTest(bed, PERSONAL_TARGET);
     expect(after?.check.questions).toEqual([]);
   });
 
   it("prepares nothing for a step that is not a script", async () => {
     await expect(
-      prepareStepTest(bed, { flowId: FLOW_ID, stepId: "implement" }),
+      prepareStepTest(bed, {
+        flowId: FLOW_ID,
+        stepId: "implement",
+        orgId: null,
+      }),
     ).resolves.toBeNull();
   });
 
@@ -365,6 +375,65 @@ describe("StepTestService", () => {
         text: { value: "Shipped again" },
         token: { value: "planted-input-secret" },
       },
+    });
+  });
+
+  it("prefills a test only from a run of a task in the shown organisation, on a repo two organisations share", async () => {
+    await trusted();
+    await kept();
+    const preferences = bed.module.get(PreferenceService);
+    await preferences.attachOrganisation({
+      orgId: NORTH,
+      owner: "0190a3c2-7b1e-7c00-8000-00000000b001",
+    });
+    await preferences.attachOrganisation({
+      orgId: SOUTH,
+      owner: "0190a3c2-7b1e-7c00-8000-00000000b002",
+    });
+    const runs = [
+      {
+        id: "0190a3c2-7b1e-7c00-8000-000000000002",
+        orgId: NORTH,
+        channel: "#north-release",
+      },
+      {
+        id: "0190a3c2-7b1e-7c00-8000-000000000003",
+        orgId: SOUTH,
+        channel: "#south-release",
+      },
+    ];
+    for (const { id, orgId, channel } of runs) {
+      await createFlowTask(bed, {
+        startRef: null,
+        orgId,
+        id,
+        prompt: "/ship",
+        inputs: { channel, text: "Shipped", kind: "patch", token: "" },
+        from: "base",
+        session: firstSessionOf(id),
+      });
+    }
+
+    const prepared = (orgId: string | null) =>
+      prepareStepTest(bed, { ...TARGET, orgId });
+
+    await expect(prepared(NORTH)).resolves.toMatchObject({
+      from: { kind: "run" },
+      inputs: expect.arrayContaining([
+        { name: "channel", value: "#north-release", secret: false },
+      ]),
+    });
+    await expect(prepared(SOUTH)).resolves.toMatchObject({
+      from: { kind: "run" },
+      inputs: expect.arrayContaining([
+        { name: "channel", value: "#south-release", secret: false },
+      ]),
+    });
+    await expect(prepared(null)).resolves.toMatchObject({
+      from: { kind: "example" },
+      inputs: expect.arrayContaining([
+        { name: "channel", value: "#eng-ship", secret: false },
+      ]),
     });
   });
 });

@@ -306,6 +306,18 @@ export const archivedAutomationsSchema = z.strictObject({
   automations: z.array(archivedAutomationSchema),
 });
 
+export const archivedAutomationsInEverySpaceInputSchema =
+  archivedAutomationsInputSchema.omit({ orgId: true });
+
+export const archivedAutomationInSpaceSchema = archivedAutomationSchema.extend({
+  orgId: z.uuid().nullable(),
+});
+
+export const archivedAutomationsInEverySpaceSchema = z.strictObject({
+  search: z.string(),
+  automations: z.array(archivedAutomationInSpaceSchema),
+});
+
 export const archivedRunsInputSchema = z.strictObject({
   automationId: z.uuid(),
   orgId: z.uuid().nullable(),
@@ -350,6 +362,9 @@ export const automationContract = {
   archived: oc
     .input(archivedAutomationsInputSchema)
     .output(archivedAutomationsSchema),
+  archivedInEverySpace: oc
+    .input(archivedAutomationsInEverySpaceInputSchema)
+    .output(archivedAutomationsInEverySpaceSchema),
   archivedRuns: oc.input(archivedRunsInputSchema).output(archivedRunPageSchema),
   watchShownTask: oc
     .input(shownTaskSchema)
@@ -394,6 +409,15 @@ export type ArchivedAutomationsInput = z.infer<
 >;
 export type ArchivedAutomation = z.infer<typeof archivedAutomationSchema>;
 export type ArchivedAutomations = z.infer<typeof archivedAutomationsSchema>;
+export type ArchivedAutomationsInEverySpaceInput = z.infer<
+  typeof archivedAutomationsInEverySpaceInputSchema
+>;
+export type ArchivedAutomationInSpace = z.infer<
+  typeof archivedAutomationInSpaceSchema
+>;
+export type ArchivedAutomationsInEverySpace = z.infer<
+  typeof archivedAutomationsInEverySpaceSchema
+>;
 export type ArchivedRunsInput = z.infer<typeof archivedRunsInputSchema>;
 export type ArchivedRun = z.infer<typeof archivedRunSchema>;
 export type ArchivedRunPage = z.infer<typeof archivedRunPageSchema>;

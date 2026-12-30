@@ -1,5 +1,4 @@
 import type { ReadingHost } from "@repo/host/command/command-plan";
-import { audienceNames } from "@repo/host/command/task-audience";
 import type { ArchivedList } from "@repo/sdk";
 
 export type InSpace<Item> = Item & { readonly orgId: string | null };
@@ -65,30 +64,13 @@ function latestFirst<Item extends { readonly archivedAt: string }>(
 }
 
 export async function everyArchived(
-  host: Pick<ReadingHost, "task" | "server">,
+  host: Pick<ReadingHost, "task">,
 ): Promise<ArchivedInSpaces> {
-  const spaces = [null, ...(await audienceNames(host)).keys()];
-  const lists = await Promise.all(
-    spaces.map(async (orgId) => {
-      const list = await host.task.archived({ orgId });
-      const inSpace = <Item>(items: readonly Item[]): InSpace<Item>[] =>
-        items.map((item) => ({ ...item, orgId }));
-      return {
-        tasks: inSpace(list.tasks),
-        flowConversations: inSpace(list.flowConversations),
-        toolConversations: inSpace(list.toolConversations),
-        sessions: inSpace(list.sessions),
-      };
-    }),
-  );
+  const list = await host.task.archivedInEverySpace();
   return {
-    tasks: latestFirst(lists.flatMap(({ tasks }) => tasks)),
-    flowConversations: latestFirst(
-      lists.flatMap(({ flowConversations }) => flowConversations),
-    ),
-    toolConversations: latestFirst(
-      lists.flatMap(({ toolConversations }) => toolConversations),
-    ),
-    sessions: latestFirst(lists.flatMap(({ sessions }) => sessions)),
+    tasks: latestFirst(list.tasks),
+    flowConversations: latestFirst(list.flowConversations),
+    toolConversations: latestFirst(list.toolConversations),
+    sessions: latestFirst(list.sessions),
   };
 }

@@ -170,6 +170,7 @@ export const automationCommands = {
     example: "verdikt automation archived 'Client report'",
   },
   archivedRuns: { partOf: "automation archived", effect: "read" },
+  archivedInEverySpace: { partOf: "automation archived", effect: "read" },
   watchShownTask: {
     none: "window",
     because:

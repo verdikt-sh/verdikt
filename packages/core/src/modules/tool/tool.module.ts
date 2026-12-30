@@ -37,6 +37,7 @@ import { ToolResultDomainService } from "@repo/core/modules/tool/domain/services
 import { ToolTaskEnvironmentDomainService } from "@repo/core/modules/tool/domain/services/tool-task-environment/tool-task-environment.domain-service";
 import { ToolTellingDomainService } from "@repo/core/modules/tool/domain/services/tool-telling/tool-telling.domain-service";
 import { ToolValuesDomainService } from "@repo/core/modules/tool/domain/services/tool-values/tool-values.domain-service";
+import { GetToolCallSpaceQueryHandler } from "@repo/core/modules/tool/queries/get-tool-call-space/get-tool-call-space.query-handler";
 import { GetToolGuideQueryHandler } from "@repo/core/modules/tool/queries/get-tool-guide/get-tool-guide.query-handler";
 import { GetToolQueryHandler } from "@repo/core/modules/tool/queries/get-tool/get-tool.query-handler";
 import { ListLastToolCallsQueryHandler } from "@repo/core/modules/tool/queries/list-last-tool-calls/list-last-tool-calls.query-handler";
@@ -45,6 +46,7 @@ import { ListToolCallsQueryHandler } from "@repo/core/modules/tool/queries/list-
 import { ListToolFilesQueryHandler } from "@repo/core/modules/tool/queries/list-tool-files/list-tool-files.query-handler";
 import { ListToolGroupsQueryHandler } from "@repo/core/modules/tool/queries/list-tool-groups/list-tool-groups.query-handler";
 import { ToolCallListService } from "@repo/core/modules/tool/services/tool-call-list/tool-call-list.service";
+import { ToolCallOrgService } from "@repo/core/modules/tool/services/tool-call-org/tool-call-org.service";
 import { ToolCallTurnService } from "@repo/core/modules/tool/services/tool-call-turn/tool-call-turn.service";
 import { ToolCallWatchService } from "@repo/core/modules/tool/services/tool-call-watch/tool-call-watch.service";
 import { ToolCallService } from "@repo/core/modules/tool/services/tool-call/tool-call.service";
@@ -124,6 +126,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ToolNewService,
     ToolOpeningService,
     ToolCallService,
+    ToolCallOrgService,
     ToolCallTurnService,
     ToolCallListService,
     ToolCommandDomainService,
@@ -132,6 +135,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ToolService,
     ListToolGroupsQueryHandler,
     GetToolQueryHandler,
+    GetToolCallSpaceQueryHandler,
     GetToolGuideQueryHandler,
     CreateToolFileCommandHandler,
     ShowToolFileCommandHandler,

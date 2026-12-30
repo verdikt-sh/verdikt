@@ -14,6 +14,7 @@ export interface ToolCallProps {
   root: string;
   tool: string;
   fingerprint: string;
+  orgId: string | null;
   caller: ToolCaller;
   runsIn: string | null;
   given: KeptGiven;
@@ -32,6 +33,7 @@ export interface OpenToolCallInput {
   root: string;
   tool: string;
   fingerprint: string;
+  orgId: string | null;
   caller: ToolCaller;
   runsIn: string | null;
   given: KeptGiven;
@@ -74,6 +76,10 @@ export class ToolCallAggregate extends Entity<ToolCallProps> {
 
   public get fingerprint(): string {
     return this.props.fingerprint;
+  }
+
+  public get orgId(): string | null {
+    return this.props.orgId;
   }
 
   public get runsIn(): string | null {

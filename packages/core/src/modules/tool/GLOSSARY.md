@@ -79,7 +79,7 @@ _Avoid_: blocked, disabled, excluded
 ### Running a tool
 
 **Tool call**:
-One run of a tool, from the moment it is asked for: who asked, the values, what it printed and how it ended. The 100 latest of each tool are kept, with every secret masked and the values that held one marked.
+One run of a tool, from the moment it is asked for: who asked, the values, what it printed and how it ended, in the [Space](../agent-account/GLOSSARY.md) of its task or, for a person, the one shown (ADR-0336). The 100 latest of each tool in each Space are kept, with every secret masked and the values that held one marked.
 _Avoid_: execution, job, invocation
 
 **Caller**:

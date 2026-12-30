@@ -153,8 +153,8 @@ import {
 import {
   FlowStepTestService,
   type StepTestTrustInput,
+  type StepTestPlace,
   type StepTestPlan,
-  type StepTestTarget,
 } from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
 import {
   FlowSuggestService,
@@ -163,6 +163,7 @@ import {
 import {
   type ComingBack,
   type FlowTasks,
+  type FlowTaskSpaces,
   FlowTaskTurnService,
 } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import {
@@ -279,6 +280,7 @@ export type { EnterOutputInput } from "@repo/core/modules/flow/services/flow-ste
 export type { SuggesterInput } from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
 export type {
   StepTestFrom,
+  StepTestPlace,
   StepTestPlan,
   StepTestTarget,
 } from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
@@ -436,12 +438,12 @@ export class FlowService implements OnApplicationBootstrap {
     return this.launches.addition();
   }
 
-  public stepTestOf(target: StepTestTarget): Promise<StepTestPlan | null> {
+  public stepTestOf(target: StepTestPlace): Promise<StepTestPlan | null> {
     return this.stepTests.planOf(target);
   }
 
   public prepareStepTest(
-    target: StepTestTarget,
+    target: StepTestPlace,
   ): Promise<PrepareStepTestResponseDto | null> {
     return this.stepTests.prepare(target);
   }
@@ -725,6 +727,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public turnTasksWith(tasks: FlowTasks): void {
     this.taskTurns.turnTasksWith(tasks);
+  }
+
+  public placeTasksWith(spaces: FlowTaskSpaces): void {
+    this.taskTurns.placeTasksWith(spaces);
   }
 
   public rerunStep(input: RunStepInput): Promise<StepTarget | null> {

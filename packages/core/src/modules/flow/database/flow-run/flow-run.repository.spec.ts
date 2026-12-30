@@ -89,6 +89,18 @@ function step(id: string, skill: string) {
   };
 }
 
+function everyTask(taskIds: readonly string[]): Promise<Set<string>> {
+  return Promise.resolve(new Set(taskIds));
+}
+
+function onlyFirstTask(taskIds: readonly string[]): Promise<Set<string>> {
+  return Promise.resolve(new Set(taskIds.filter((id) => id === "task-1")));
+}
+
+function noTask(): Promise<Set<string>> {
+  return Promise.resolve(new Set<string>());
+}
+
 function run(
   index: number,
   { at = AT, parent = null }: { at?: Date; parent?: RunParent | null } = {},
@@ -529,10 +541,35 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await runs.save([run(1), run(2, { at: LATER }), elsewhere]);
 
       const ref = run(1).ref;
-      await expect(runs.latestOf(ref)).resolves.toMatchObject({ id: idOf(2) });
+      await expect(runs.latestOf(ref, everyTask)).resolves.toMatchObject({
+        id: idOf(2),
+      });
       await expect(
-        runs.latestOf({ ...ref, name: "review" }),
+        runs.latestOf({ ...ref, name: "review" }, everyTask),
       ).resolves.toBeNull();
+    });
+
+    it("finds the latest run of a flow among the tasks it is told to keep, past many runs of other tasks", async () => {
+      const ofOtherTask = (index: number) =>
+        FlowRunAggregate.start({
+          id: idOf(index),
+          taskId: "task-other",
+          key: `r${String(index)}`,
+          parent: null,
+          sessionId: idOf(100 + index),
+          ref: run(index).ref,
+          source: null,
+          snapshot: run(index).snapshot,
+          at: new Date(LATER.getTime() + index * 1000),
+        });
+      await runs.save([
+        run(1),
+        ...Array.from({ length: 12 }, (_, index) => ofOtherTask(index + 2)),
+      ]);
+      await expect(
+        runs.latestOf(run(1).ref, onlyFirstTask),
+      ).resolves.toMatchObject({ id: idOf(1) });
+      await expect(runs.latestOf(run(1).ref, noTask)).resolves.toBeNull();
     });
 
     async function breakSnapshotOf(runId: string): Promise<void> {

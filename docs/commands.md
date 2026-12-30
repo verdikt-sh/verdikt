@@ -1385,6 +1385,7 @@ verdikt completion fish > ~/.config/fish/completions/verdikt.fish
 | `terminal.resize`                 | Follows the size of the terminal the window draws                                                               |
 | `terminal.attach`                 | Gives the window the keystrokes and the drawing of a terminal; `session screen` prints it                       |
 | `terminal.close`                  | Closes a terminal the window draws; `session off` stops a session                                               |
+| `task.archived`                   | Fills the Archived page of the space shown; `task list --archived` reads every space at once                    |
 | `task.watchRestore`               | Draws each step of a restore as it goes; `task restore --wait` waits for its end                                |
 | `session.view`                    | Says which session the window shows, which drives its unread marks                                              |
 | `repo.taskStart`                  | Says which branch the New task dialog starts from when it opens beside a task; a command names it with --branch |
@@ -1397,6 +1398,7 @@ verdikt completion fish > ~/.config/fish/completions/verdikt.fish
 | `taskPanel.list`                  | Says which tabs the panel of a task has open on this window                                                     |
 | `taskPanel.keep`                  | Remembers the tabs and the scroll of the panel of a task                                                        |
 | `tool.files`                      | Fills the list a file input is picked from; a shell completes the path itself                                   |
+| `tool.lastCalls`                  | Fills the Tools page of the space shown; `tool calls` reads every space at once                                 |
 | `tool.watchCalls`                 | Only tells the window to read its list again; `tool wait` follows a call                                        |
 | `tool.watchTaskCalls`             | Only tells the window to read its list again; `tool wait` follows a call                                        |
 | `agentAccount.watchOverview`      | Keeps the accounts the page shows up to date.                                                                   |
