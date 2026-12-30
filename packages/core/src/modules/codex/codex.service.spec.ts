@@ -63,6 +63,7 @@ const OWN: CodexSettings = {
   sandboxMode: null,
   permissionProfile: null,
   writableRoots: [],
+  networkAccess: false,
   ownServer: false,
   credentialStore: null,
   shellEnvironment: { narrows: false, path: null, includeOnly: [] },

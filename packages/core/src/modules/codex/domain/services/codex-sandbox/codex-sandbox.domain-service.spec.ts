@@ -7,11 +7,13 @@ const OWN = {
   sandboxMode: null,
   permissionProfile: null,
   writableRoots: ["/opt/shared"],
+  networkAccess: false,
 };
 const NOTHING = {
   permissionMode: "own",
   lockedFolder: null,
   requestsFolder: null,
+  isFork: false,
   own: OWN,
 } as const;
 
@@ -142,6 +144,7 @@ describe("CodexSandboxDomainService", () => {
       flags: profileOf("mine", `filesystem={"${REQUESTS}"="write"}`),
     },
     { own: { ...OWN, permissionProfile: ":danger-full-access" }, flags: [] },
+    { own: { ...OWN, sandboxMode: "danger-full-access" }, flags: [] },
     { own: null, flags: [] },
   ])(
     "adds the folder of the requests to the user's own sandbox $own",
@@ -149,6 +152,36 @@ describe("CodexSandboxDomainService", () => {
       expect(
         sandboxes.argumentsOf({ ...NOTHING, own, requestsFolder: REQUESTS }),
       ).toEqual(flags);
+    },
+  );
+
+  it.each([
+    { mode: "own", asks: [] },
+    { mode: "accept-edits", asks: ASKS_THE_PERSON },
+  ] as const)(
+    "gives a fork its folders as a profile in the mode $mode, since Codex refuses writable roots there",
+    ({ mode, asks }) => {
+      const fork = {
+        ...NOTHING,
+        permissionMode: mode,
+        requestsFolder: REQUESTS,
+        isFork: true,
+      };
+      const folders = `filesystem={"/opt/shared"="write","${REQUESTS}"="write"}`;
+
+      expect(sandboxes.argumentsOf(fork)).toEqual([
+        ...asks,
+        ...profileOf(":workspace", folders),
+      ]);
+      expect(
+        sandboxes.argumentsOf({
+          ...fork,
+          own: { ...OWN, networkAccess: true },
+        }),
+      ).toEqual([
+        ...asks,
+        ...profileOf(":workspace", `${folders},network={enabled=true}`),
+      ]);
     },
   );
 

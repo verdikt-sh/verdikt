@@ -92,7 +92,11 @@ export class CodexLaunchService {
     }: CodexLaunchOptions,
   ): string[] {
     const options = [
-      ...this.sandboxes.argumentsOf({ ...start, own: ownSandbox }),
+      ...this.sandboxes.argumentsOf({
+        ...start,
+        isFork: start.conversation.kind === "fork",
+        own: ownSandbox,
+      }),
       ...this.environments.argumentsOf(start.mailboxCommand, ownEnvironment),
       ...(start.model === AGENT_DEFAULT_MODEL ? [] : ["-m", start.model]),
       ...(effort === null

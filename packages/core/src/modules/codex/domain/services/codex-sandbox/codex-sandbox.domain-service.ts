@@ -6,6 +6,7 @@ export interface CodexSandboxInput {
   permissionMode: AgentPermissionMode;
   lockedFolder: string | null;
   requestsFolder: string | null;
+  isFork: boolean;
   own: CodexOwnSandbox | null;
 }
 
@@ -24,6 +25,7 @@ const READ_ONLY_PROFILE = ":read-only";
 const WORKSPACE_PROFILE = ":workspace";
 const FULL_ACCESS_PROFILE = ":danger-full-access";
 const READ_ONLY = "read-only";
+const FULL_ACCESS = "danger-full-access";
 
 const REVIEWED_BY_THE_PERSON = ["-c", 'approvals_reviewer="user"'];
 
@@ -45,7 +47,7 @@ const MODE_FLAGS: Readonly<Record<AgentPermissionMode, readonly string[]>> = {
 @Injectable()
 export class CodexSandboxDomainService {
   public argumentsOf(input: CodexSandboxInput): readonly string[] {
-    const { permissionMode, lockedFolder, requestsFolder, own } = input;
+    const { permissionMode, lockedFolder, requestsFolder, isFork, own } = input;
     if (lockedFolder !== null) {
       return this.lockedArgumentsOf({ ...input, lockedFolder });
     }
@@ -54,7 +56,15 @@ export class CodexSandboxDomainService {
       return flags;
     }
     if (permissionMode === "own") {
-      return own === null ? [] : this.widenedOwnOf(own, requestsFolder);
+      return own === null
+        ? []
+        : this.widenedOwnOf(own, { requestsFolder, isFork });
+    }
+    if (permissionMode === "accept-edits" && isFork && own !== null) {
+      return [
+        ...ASKS_THE_PERSON,
+        ...this.workspaceProfileOf(own, requestsFolder),
+      ];
     }
     return permissionMode === "ask"
       ? [
@@ -93,17 +103,37 @@ export class CodexSandboxDomainService {
   }
 
   private widenedOwnOf(
-    { permissionProfile, sandboxMode, writableRoots }: CodexOwnSandbox,
-    folder: string,
+    own: CodexOwnSandbox,
+    { requestsFolder, isFork }: { requestsFolder: string; isFork: boolean },
   ): string[] {
+    const { permissionProfile, sandboxMode } = own;
     if (permissionProfile !== null) {
       return permissionProfile === FULL_ACCESS_PROFILE
         ? []
-        : this.writingIn(permissionProfile, folder);
+        : this.writingIn(permissionProfile, requestsFolder);
     }
-    return sandboxMode === READ_ONLY
-      ? this.writingIn(READ_ONLY_PROFILE, folder)
-      : this.alsoWriting({ writableRoots }, folder);
+    if (sandboxMode === FULL_ACCESS) {
+      return [];
+    }
+    if (sandboxMode === READ_ONLY) {
+      return this.writingIn(READ_ONLY_PROFILE, requestsFolder);
+    }
+    return isFork
+      ? this.workspaceProfileOf(own, requestsFolder)
+      : this.alsoWriting(own, requestsFolder);
+  }
+
+  private workspaceProfileOf(
+    { writableRoots, networkAccess }: CodexOwnSandbox,
+    folder: string,
+  ): string[] {
+    return this.profileArgumentsOf({
+      base: WORKSPACE_PROFILE,
+      folders: Object.fromEntries(
+        [...writableRoots, folder].map((root) => [root, "write"] as const),
+      ),
+      opensNetwork: networkAccess,
+    });
   }
 
   private alsoWriting(

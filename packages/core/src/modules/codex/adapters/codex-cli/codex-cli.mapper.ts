@@ -130,6 +130,7 @@ export function settingsIn(line: string): CodexSettings | null {
     sandboxMode: config.sandbox_mode,
     permissionProfile: config.default_permissions,
     writableRoots: config.sandbox_workspace_write?.writable_roots ?? [],
+    networkAccess: config.sandbox_workspace_write?.network_access ?? false,
     ownServer:
       (config.model_provider ?? OPENAI) !== OPENAI ||
       isOwnAddress(config.openai_base_url) ||
