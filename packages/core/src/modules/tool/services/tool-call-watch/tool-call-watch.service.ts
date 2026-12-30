@@ -90,6 +90,13 @@ export class ToolCallWatchService {
     return [...this.live.values()].filter(({ call }) => call.endedAt === null);
   }
 
+  public isAnyRunning(): boolean {
+    return [...this.live.values()].some(
+      ({ call: { status, caller } }) =>
+        status === "running" && caller.kind !== "notification",
+    );
+  }
+
   public take(live: LiveToolCall, piece: LogPiece): void {
     this.logs.take(live.log, piece);
     this.woken(live);

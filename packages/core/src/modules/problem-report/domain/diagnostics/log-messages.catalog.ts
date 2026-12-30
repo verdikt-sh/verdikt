@@ -477,4 +477,8 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the end of a tool call could not be kept",
   "the tool calls of a task could not be stopped",
   "a tool did not start",
+  "the computer is kept awake",
+  "the computer may sleep again",
+  "whether to keep the computer awake was not read",
+  "what works can no longer be followed, so the computer may sleep",
 ]);

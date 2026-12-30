@@ -30,6 +30,7 @@ export function toPreferences(
     defaultAgent: preferences.defaultAgent,
     agentChoices: preferences.agentChoices,
     notificationSound: preferences.notificationSound,
+    keepAwake: preferences.keepAwake,
     reportWriter: preferences.reportWriter,
     reportPostsWithGh: preferences.reportPostsWithGh,
     reportAttachesActions: preferences.reportAttachesActions,

@@ -22,6 +22,8 @@ import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CoreFrictionModule } from "@repo/core/modules/friction/friction.module";
 import { CoreGitModule } from "@repo/core/modules/git/git.module";
 import { CoreInsightsModule } from "@repo/core/modules/insights/insights.module";
+import { CoreKeepAwakeModule } from "@repo/core/modules/keep-awake/keep-awake.module";
+import type { KeepAwakeDelegate } from "@repo/core/modules/keep-awake/keep-awake.service";
 import { CoreLabelModule } from "@repo/core/modules/label/label.module";
 import { loadTimingsOf } from "@repo/core/modules/load/load.config";
 import { CoreLoadModule } from "@repo/core/modules/load/load.module";
@@ -85,6 +87,7 @@ export interface HostModuleOptions {
   pickFolder?: () => Promise<string | null>;
   notifier?: NotifierDelegates;
   presence?: PresenceDelegate;
+  keepAwake?: KeepAwakeDelegate;
 }
 
 function pickNoFolder(): Promise<string | null> {
@@ -94,6 +97,8 @@ function pickNoFolder(): Promise<string | null> {
 function unknownPresence(): Promise<null> {
   return Promise.resolve(null);
 }
+
+function letSleep(): void {}
 
 const SILENT_NOTIFIER: NotifierDelegates = {
   notify: () => Promise.resolve(),
@@ -124,6 +129,7 @@ export class HostModule {
     pickFolder,
     notifier,
     presence,
+    keepAwake,
   }: HostModuleOptions): DynamicModule {
     return {
       module: HostModule,
@@ -199,6 +205,7 @@ export class HostModule {
           sayStorageAlert: (alert) =>
             storageAlertWords(alert, (ratio) => PERCENT.format(ratio)),
         }),
+        CoreKeepAwakeModule.forRoot({ keepAwake: keepAwake ?? letSleep }),
         CoreTaskPanelModule,
         CoreLoadModule.forRoot({ timings: loadTimingsOf(testLoad ?? null) }),
       ],

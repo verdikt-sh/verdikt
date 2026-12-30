@@ -5,6 +5,7 @@ import {
   HOST_CONNECT,
   HOST_FATAL,
   HOST_FOLDER_PICKED,
+  HOST_KEEP_AWAKE,
   HOST_LOOK_PRESENCE,
   HOST_MIGRATING,
   HOST_NOTIFICATION_PERMISSION,
@@ -166,6 +167,14 @@ const FROM_THE_HOST: { good: object; bad: object[] }[] = [
   {
     good: { type: HOST_LOOK_PRESENCE, requestId: "r1" },
     bad: [{ requestId: "" }, { requestId: null }],
+  },
+  {
+    good: { type: HOST_KEEP_AWAKE, isAwake: true },
+    bad: [{ isAwake: undefined }, { isAwake: "yes" }],
+  },
+  {
+    good: { type: HOST_KEEP_AWAKE, isAwake: false },
+    bad: [{ isAwake: null }],
   },
   {
     good: { type: HOST_TEST_NOTIFICATION, requestId: "r1" },

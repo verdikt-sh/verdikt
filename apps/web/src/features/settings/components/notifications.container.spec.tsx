@@ -146,7 +146,7 @@ it("groups the events, with those of an organization before what is of this Mac"
   expect(
     within(organisation).getByRole("switch", { name: "Comments" }),
   ).toBeInTheDocument();
-  expect(screen.getAllByRole("switch")).toHaveLength(20);
+  expect(screen.getAllByRole("switch")).toHaveLength(21);
 });
 
 it("leaves out what only an organization can tell when there is none", async () => {
@@ -360,6 +360,20 @@ it("starts a new notifier tool from the dialog", async () => {
 
   expect(await screen.findByText("The new tool")).toBeInTheDocument();
   expect(location().search).toEqual({ where: "personal", notifier: true });
+});
+
+it("saves whether this Mac stays awake", async () => {
+  renderNotifications();
+
+  const awake = await screen.findByRole("switch", {
+    name: "Keep this Mac awake while a task works",
+  });
+  expect(awake).not.toBeChecked();
+  fireEvent.click(awake);
+
+  await vi.waitFor(() => {
+    expect(host.set).toHaveBeenCalledWith({ name: "keepAwake", value: true });
+  });
 });
 
 it("saves the sound switch", async () => {

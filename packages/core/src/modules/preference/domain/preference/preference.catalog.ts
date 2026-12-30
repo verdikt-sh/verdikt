@@ -196,6 +196,7 @@ export interface PreferenceValues {
   agentChoices: AgentChoices;
   deviceNotifications: DeviceNotifications;
   notificationSound: boolean;
+  keepAwake: boolean;
   reportWriter: ReportWriter;
   reportPostsWithGh: boolean;
   reportAttachesActions: boolean;
@@ -261,6 +262,7 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   agentChoices: new PreferenceDefinition(agentChoicesSchema, {}),
   deviceNotifications: new PreferenceDefinition(deviceNotificationsSchema, {}),
   notificationSound: new PreferenceDefinition(z.boolean(), true),
+  keepAwake: new PreferenceDefinition(z.boolean(), false),
   reportWriter: new PreferenceDefinition(
     reportWriterSchema,
     "agent",

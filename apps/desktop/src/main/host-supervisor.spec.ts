@@ -6,6 +6,7 @@ import {
   HOST_FATAL,
   HOST_FATAL_REASON,
   HOST_FOLDER_PICKED,
+  HOST_KEEP_AWAKE,
   HOST_LOOK_PRESENCE,
   HOST_MIGRATING,
   HOST_NOTIFICATION_PERMISSION,
@@ -574,18 +575,23 @@ describe("HostSupervisor", () => {
     expect(forceKill).toHaveBeenCalledExactlyOnceWith(4242, "SIGKILL");
   });
 
-  it("hands on the looks the host sends, which do not make it ready, and posts the presence back", async () => {
+  it("hands on the looks and the word on staying awake the host sends, which do not make it ready, and posts the presence back", async () => {
     const forceKill = vi.spyOn(process, "kill");
     const looks: string[] = [];
+    const awake: boolean[] = [];
     const supervisor = supervisorWith({});
     supervisor.onLookPresence((requestId) => looks.push(requestId));
+    supervisor.onKeepAwake((isAwake) => awake.push(isAwake));
     supervisor.start();
 
     forked[0]?.emit("message", { type: HOST_LOOK_PRESENCE, requestId: "p1" });
+    forked[0]?.emit("message", { type: HOST_KEEP_AWAKE, isAwake: true });
+    forked[0]?.emit("message", { type: HOST_KEEP_AWAKE, isAwake: false });
     supervisor.presenceSeen("p1", { isLocked: true, idleMs: 1000 });
     await vi.advanceTimersByTimeAsync(DEFAULT_RESTART_POLICY.bootDeadlineMs);
 
     expect(looks).toEqual(["p1"]);
+    expect(awake).toEqual([true, false]);
     expect(forked[0]?.postMessage).toHaveBeenCalledWith(
       {
         type: HOST_PRESENCE_SEEN,

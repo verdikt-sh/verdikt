@@ -47,6 +47,7 @@ describe("GetPreferencesQueryHandler", () => {
       agentChoices: {},
       defaultAgent: null,
       notificationSound: true,
+      keepAwake: false,
       reportWriter: "agent",
       reportPostsWithGh: true,
       reportAttachesActions: true,
@@ -67,6 +68,7 @@ describe("GetPreferencesQueryHandler", () => {
     await preferences.set("permissionMode", "full-access");
     await preferences.set("fastMode", true);
     await preferences.set("notificationSound", false);
+    await preferences.set("keepAwake", true);
     await preferences.set("reportWriter", "as-is");
     await preferences.set("reportPostsWithGh", false);
     await preferences.set("reportAttachesActions", false);
@@ -88,6 +90,7 @@ describe("GetPreferencesQueryHandler", () => {
       agentChoices: {},
       defaultAgent: null,
       notificationSound: false,
+      keepAwake: true,
       reportWriter: "as-is",
       reportPostsWithGh: false,
       reportAttachesActions: false,

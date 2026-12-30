@@ -1,4 +1,8 @@
 import { Inject, Injectable, type OnModuleDestroy } from "@nestjs/common";
+import {
+  WatchedSet,
+  type WatchFilledOptions,
+} from "@repo/core/libs/async/watched-set";
 import type { ClockTimer } from "@repo/core/modules/clock/adapters/clock/clock.port";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -77,7 +81,7 @@ class Sending {
 export class NotifierToolSendService implements OnModuleDestroy {
   private readonly logger: LoggerPort;
   private readonly sendings = new Set<Sending>();
-  private readonly waits = new Set<Sending>();
+  private readonly waits = new WatchedSet<Sending>();
   private readonly testEnds = new Set<ClockTimer>();
 
   public constructor(
@@ -165,6 +169,16 @@ export class NotifierToolSendService implements OnModuleDestroy {
         (tool === null ||
           (this.waits.has(sending) && !this.isTaken(tool, sending))),
     );
+  }
+
+  public watchAwaitingAnswer(
+    options: WatchFilledOptions,
+  ): AsyncGenerator<boolean> {
+    return this.waits.watchFilled(options);
+  }
+
+  public watchHeld(options: WatchFilledOptions): AsyncGenerator<boolean> {
+    return this.held.watchHeld(options);
   }
 
   private begun(input: SendToToolInput): Sending {

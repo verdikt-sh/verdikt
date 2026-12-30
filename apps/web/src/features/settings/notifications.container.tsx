@@ -128,6 +128,14 @@ export function NotificationsContainer({
             savePreference({ name: "notificationSound", value });
           }}
         />
+        <SettingSwitch
+          setting={NOTIFICATION_SETTINGS.keepAwake}
+          detail={`A sleeping ${THIS_DEVICE.noun} runs nothing and sends nothing. The screen still turns off.`}
+          checked={preferences.data.keepAwake}
+          onCheckedChange={(value) => {
+            savePreference({ name: "keepAwake", value });
+          }}
+        />
       </SettingGroup>
     </Page>
   );
