@@ -29,12 +29,14 @@ export class StoreLoadHoursCommandHandler implements ICommandHandler<StoreLoadHo
     }
     const createdAt = this.clock.now();
     const stored = await this.hours.insertMany(
-      props.hours.map((hour) => ({
-        ...hour,
-        memberId: props.memberId,
-        deviceId: props.deviceId,
-        createdAt,
-      })),
+      props.hours
+        .filter(({ subject }) => subject !== "repo")
+        .map((hour) => ({
+          ...hour,
+          memberId: props.memberId,
+          deviceId: props.deviceId,
+          createdAt,
+        })),
     );
     return { stored };
   }

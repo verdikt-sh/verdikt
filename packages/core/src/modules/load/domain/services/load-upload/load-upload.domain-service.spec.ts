@@ -150,10 +150,9 @@ describe("LoadUploadDomainService", () => {
     ]);
   });
 
-  it("gives a repo's hour what changed in each of its tasks with load that hour, and Verdikt's hour only the version", () => {
+  it("gives a task's hour what changed in that task alone, and Verdikt's hour only the version", () => {
     const rows = rowsOf({
       hours: [
-        hourOf({ subject: "repo", subjectId: REPO, part: "all" }),
         hourOf({ subject: "app", subjectId: "", part: "all" }),
         hourOf({ subjectId: TASK, part: "session" }),
         hourOf({ subjectId: OTHER_TASK, part: "all" }),
@@ -179,15 +178,6 @@ describe("LoadUploadDomainService", () => {
 
     expect(rows).toEqual([
       expect.objectContaining({
-        subject: "repo",
-        subjectKey: REPO,
-        repoName: "shop",
-        repoRemote: "github.com/acme/shop",
-        taskId: null,
-        versions: ["0.5.0"],
-        commits: ["bbb222", "ccc333"],
-      }),
-      expect.objectContaining({
         subject: "app",
         subjectKey: "",
         repoName: null,
@@ -199,9 +189,22 @@ describe("LoadUploadDomainService", () => {
         flows: [],
         machine: MACHINE,
       }),
-      expect.objectContaining({ subject: "task", subjectKey: TASK }),
-      expect.objectContaining({ subject: "task", subjectKey: OTHER_TASK }),
-      expect.objectContaining({ subject: "task", subjectKey: OTHER_TASK }),
+      expect.objectContaining({
+        subject: "task",
+        subjectKey: TASK,
+        repoName: "shop",
+        commits: ["bbb222"],
+      }),
+      expect.objectContaining({
+        subject: "task",
+        subjectKey: OTHER_TASK,
+        commits: ["ccc333"],
+      }),
+      expect.objectContaining({
+        subject: "task",
+        subjectKey: OTHER_TASK,
+        commits: ["ccc333"],
+      }),
     ]);
   });
 
@@ -265,57 +268,25 @@ describe("LoadUploadDomainService", () => {
     expect(row?.machine).toEqual({ ...MACHINE, osVersion: "v".repeat(100) });
   });
 
-  it("leaves out of a repo's hour the tasks of the repo without load that hour", () => {
-    const [row] = rowsOf({
-      hours: [
-        hourOf({ subject: "repo", subjectId: REPO, part: "all" }),
-        hourOf({ subjectId: TASK, part: "all" }),
-      ],
-      annotations: [
-        note(BEFORE, { kind: "commit", value: "aaa111", taskId: TASK }),
-        note(BEFORE, { kind: "commit", value: "zzz999", taskId: OTHER_TASK }),
-        note(DURING, { kind: "skill", value: "idle", taskId: OTHER_TASK }),
-      ],
-      repos: REPOS,
-      taskRepos: TASK_REPOS,
-      machine: MACHINE,
-    });
-
-    expect(row).toMatchObject({ commits: ["aaa111"], skills: [] });
-  });
-
   it("keeps each list and name of a row within what the server accepts", () => {
-    const tasks = Array.from(
-      { length: 150 },
-      (_, index) =>
-        `0195f0c4-5b7a-7000-8000-${String(index).padStart(12, "0")}`,
-    );
     const longName = "s".repeat(600);
-    const rows = rowsOf({
-      hours: [
-        hourOf({ subject: "repo", subjectId: REPO, part: "all" }),
-        ...tasks.map((task) => hourOf({ subjectId: task, part: "all" })),
-      ],
+    const [row] = rowsOf({
+      hours: [hourOf({ subjectId: TASK, part: "all" })],
       annotations: [
-        ...tasks.map((task, index) =>
-          note(DURING, { kind: "commit", value: `c${index}`, taskId: task }),
+        ...Array.from({ length: 150 }, (_, index) =>
+          note(DURING, { kind: "commit", value: `c${index}`, taskId: TASK }),
         ),
-        note(DURING, {
-          kind: "skill",
-          value: longName,
-          taskId: tasks[0] ?? "",
-        }),
+        note(DURING, { kind: "skill", value: longName, taskId: TASK }),
       ],
       repos: new Map([[REPO, { name: "r".repeat(600), remote: null }]]),
-      taskRepos: new Map(tasks.map((task) => [task, REPO])),
+      taskRepos: TASK_REPOS,
       machine: { ...MACHINE, chip: "c".repeat(300), os: "o".repeat(300) },
     });
 
-    const [repoRow] = rows;
-    expect(repoRow?.commits).toHaveLength(100);
-    expect(repoRow?.skills).toEqual(["s".repeat(500)]);
-    expect(repoRow?.repoName).toHaveLength(500);
-    expect(repoRow?.machine).toMatchObject({
+    expect(row?.commits).toHaveLength(100);
+    expect(row?.skills).toEqual(["s".repeat(500)]);
+    expect(row?.repoName).toHaveLength(500);
+    expect(row?.machine).toMatchObject({
       chip: "c".repeat(200),
       os: "o".repeat(100),
     });
@@ -339,15 +310,12 @@ describe("LoadUploadDomainService", () => {
     expect(row?.skills).toEqual(["review", "ship-it"]);
   });
 
-  it("sends a repo's remote without the user in it, and no remote that is a path of the disk", () => {
+  it("sends a task's repo remote without the user in it, and no remote that is a path of the disk", () => {
+    const repoIds = [REPO, "local", "windows", "drive", "scoped"];
     const rows = rowsOf({
-      hours: [
-        hourOf({ subject: "repo", subjectId: REPO, part: "all" }),
-        hourOf({ subject: "repo", subjectId: "local", part: "all" }),
-        hourOf({ subject: "repo", subjectId: "windows", part: "all" }),
-        hourOf({ subject: "repo", subjectId: "drive", part: "all" }),
-        hourOf({ subject: "repo", subjectId: "scoped", part: "all" }),
-      ],
+      hours: repoIds.map((repoId) =>
+        hourOf({ subjectId: `task of ${repoId}`, part: "all" }),
+      ),
       annotations: [],
       repos: new Map([
         [REPO, { name: "shop", remote: "deploy@github.com/acme/shop" }],
@@ -356,7 +324,9 @@ describe("LoadUploadDomainService", () => {
         ["drive", { name: "drive", remote: "d/projects/repo" }],
         ["scoped", { name: "ui", remote: "git.acme.dev/web@next/ui" }],
       ]),
-      taskRepos: new Map(),
+      taskRepos: new Map(
+        repoIds.map((repoId) => [`task of ${repoId}`, repoId]),
+      ),
       machine: MACHINE,
     });
 
@@ -369,7 +339,7 @@ describe("LoadUploadDomainService", () => {
     ]);
   });
 
-  it("sends the hour of a task or repo it no longer knows without a repo", () => {
+  it("sends the hour of a task it no longer knows without a repo", () => {
     const [row] = rowsOf({
       hours: [hourOf({ subjectId: "gone" })],
       annotations: [],

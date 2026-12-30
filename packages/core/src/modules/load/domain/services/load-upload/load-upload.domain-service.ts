@@ -53,6 +53,12 @@ export interface LoadUploadInput {
   limits: LoadUploadLimits;
 }
 
+export interface LoadShareScope {
+  hours: readonly RollUpAggregate[];
+  space: string;
+  spaceOf: ReadonlyMap<string, string | null>;
+}
+
 interface HourNotes {
   versions: string[];
   machine: LoadMachine | null;
@@ -117,36 +123,27 @@ function valuesOf(kind: string, value: string): string[] {
 
 @Injectable()
 export class LoadUploadDomainService {
+  public sharedWith({
+    hours,
+    space,
+    spaceOf,
+  }: LoadShareScope): RollUpAggregate[] {
+    return hours.filter(({ group }) =>
+      group.subject === "task"
+        ? spaceOf.get(group.subjectId) === space
+        : group.subject === "app",
+    );
+  }
+
   public rowsOf(input: LoadUploadInput): SharedLoadHour[] {
     const notesByHour = new Map<number, HourNotes>();
-    const loadedByHour = this.loadedByHour(input.hours);
     return input.hours.map((hour) => {
       const start = hour.hour.getTime();
       const notes =
         notesByHour.get(start) ?? this.notesOf(start, input.annotations);
       notesByHour.set(start, notes);
-      return this.rowOf(hour, {
-        notes,
-        input,
-        loaded: loadedByHour.get(start) ?? new Set(),
-      });
+      return this.rowOf(hour, { notes, input });
     });
-  }
-
-  private loadedByHour(
-    hours: readonly RollUpAggregate[],
-  ): Map<number, Set<string>> {
-    const loaded = new Map<number, Set<string>>();
-    for (const hour of hours) {
-      if (hour.group.subject === "task") {
-        const start = hour.hour.getTime();
-        loaded.set(
-          start,
-          (loaded.get(start) ?? new Set()).add(hour.group.subjectId),
-        );
-      }
-    }
-    return loaded;
   }
 
   private notesOf(
@@ -195,21 +192,15 @@ export class LoadUploadDomainService {
 
   private rowOf(
     rollUp: RollUpAggregate,
-    {
-      notes,
-      input,
-      loaded,
-    }: { notes: HourNotes; input: LoadUploadInput; loaded: Set<string> },
+    { notes, input }: { notes: HourNotes; input: LoadUploadInput },
   ): SharedLoadHour {
     const { group, figures } = rollUp;
     const { limits } = input;
-    const tasks = this.tasksOf(group, { taskRepos: input.taskRepos, loaded });
+    const tasks = group.subject === "task" ? [group.subjectId] : [];
     const repoId =
-      group.subject === "repo"
-        ? group.subjectId
-        : group.subject === "task"
-          ? (input.taskRepos.get(group.subjectId) ?? null)
-          : null;
+      group.subject === "task"
+        ? (input.taskRepos.get(group.subjectId) ?? null)
+        : null;
     const repo = repoId === null ? null : (input.repos.get(repoId) ?? null);
     const of = (kind: string): string[] =>
       namesToSend(
@@ -235,24 +226,5 @@ export class LoadUploadDomainService {
       flows: of("flow"),
       machine: machineToSend(notes.machine ?? input.machine, limits),
     };
-  }
-
-  private tasksOf(
-    hour: RollUpAggregate["group"],
-    {
-      taskRepos,
-      loaded,
-    }: { taskRepos: ReadonlyMap<string, string>; loaded: Set<string> },
-  ): string[] {
-    if (hour.subject === "task") {
-      return [hour.subjectId];
-    }
-    if (hour.subject === "repo") {
-      return [...taskRepos]
-        .filter(([task, repo]) => repo === hour.subjectId && loaded.has(task))
-        .map(([task]) => task)
-        .toSorted();
-    }
-    return [];
   }
 }

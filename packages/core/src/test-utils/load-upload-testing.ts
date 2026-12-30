@@ -37,6 +37,7 @@ import { CoreServerModule } from "@repo/core/modules/server/server.module";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { FakeSystemAdapter } from "@repo/core/modules/system/adapters/system/fake-system.adapter";
 import { SystemService } from "@repo/core/modules/system/system.service";
+import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import {
@@ -113,15 +114,48 @@ class StubRepos {
   }
 }
 
+export const BED_ORGANISATION = "the organisation the bed connects to";
+
+export interface UploadTask {
+  taskId: string;
+  repoName: string;
+  orgId: string;
+}
+
 class StubTasks {
+  private readonly tasks: UploadTask[] = [
+    { taskId: UPLOAD_TASK, repoName: "shop", orgId: BED_ORGANISATION },
+  ];
+  private connected = "";
+
   public summaries() {
-    return Promise.resolve([{ taskId: UPLOAD_TASK, repoName: "shop" }]);
+    return Promise.resolve(
+      this.tasks.map((task) => ({
+        ...task,
+        orgId: task.orgId === BED_ORGANISATION ? this.connected : task.orgId,
+      })),
+    );
+  }
+
+  public spaceOf(orgId: string, attached: ReadonlySet<string>): string | null {
+    return TaskAggregate.spaceOf(orgId, attached);
+  }
+
+  public add(tasks: readonly UploadTask[]): void {
+    this.tasks.push(...tasks);
+  }
+
+  public connectTo(orgId: string): void {
+    this.connected = orgId;
   }
 }
 
 @Module({})
 class LoadUploadTestingModule {
-  public static with(system: FakeSystemAdapter): DynamicModule {
+  public static with(
+    system: FakeSystemAdapter,
+    tasks: StubTasks,
+  ): DynamicModule {
     return {
       module: LoadUploadTestingModule,
       imports: [CorePreferenceModule],
@@ -129,7 +163,7 @@ class LoadUploadTestingModule {
         ...loadRepositories(),
         { provide: LOAD_TIMINGS, useValue: DEFAULT_LOAD_TIMINGS },
         { provide: RepoService, useValue: new StubRepos() },
-        { provide: TaskService, useValue: new StubTasks() },
+        { provide: TaskService, useValue: tasks },
         { provide: SystemService, useValue: new SystemService(system) },
         LoadUploadDomainService,
         LoadSharerService,
@@ -154,6 +188,7 @@ export interface LoadUploadBed {
   orgId: () => string;
   check: () => Promise<void>;
   membership: () => ReturnType<ServerService["membership"]>;
+  addTasks: (tasks: readonly UploadTask[]) => void;
   share: (since: string) => Promise<void>;
   settle: () => Promise<void>;
 }
@@ -173,6 +208,7 @@ export async function bootLoadUploads(
 ): Promise<LoadUploadBed> {
   const scriptFile = join(directory, "test-server.json");
   const api = new LoadServer(scriptFile);
+  const tasks = new StubTasks();
   const { module, logger, clock } = await createCoreTestingModule({
     dialect: new InMemoryDatabaseDialectAdapter(),
     migrations: sqliteMigrations,
@@ -190,7 +226,7 @@ export async function bootLoadUploads(
         },
       }),
       CoreServerModule.forRoot({ scriptFile }),
-      LoadUploadTestingModule.with(new FakeSystemAdapter()),
+      LoadUploadTestingModule.with(new FakeSystemAdapter(), tasks),
     ],
     overrides: [
       { provide: SERVER_API_PORT, useValue: api },
@@ -216,6 +252,9 @@ export async function bootLoadUploads(
     orgId: () => orgId,
     check: () => server.check(orgId),
     membership: () => server.membership(orgId),
+    addTasks: (added) => {
+      tasks.add(added);
+    },
     connect: async () => {
       ({ orgId } = await server.connect({
         server: "https://verdikt.northwind.dev",
@@ -223,6 +262,14 @@ export async function bootLoadUploads(
         password: ACCOUNTS[0].password,
       }));
       await server.check(orgId);
+      tasks.connectTo(orgId);
+      const membership = await server.membership(orgId);
+      if (membership !== null) {
+        await preferences.attachOrganisation({
+          orgId,
+          owner: membership.memberId,
+        });
+      }
     },
     share: async (since) => {
       const membership = await server.membership(orgId);

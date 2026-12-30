@@ -6,6 +6,7 @@ import { EventBus } from "@nestjs/cqrs";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import { testDatabaseKind } from "@repo/core/test-utils/database-under-test";
 import {
+  BED_ORGANISATION,
   bootLoadUploads,
   type LoadUploadBed,
   UPLOAD_REPO,
@@ -55,14 +56,59 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
       .execute();
   }
 
-  async function manyHoursOf(hour: string, count: number): Promise<void> {
+  async function hoursOfTasks(
+    hour: string,
+    tasks: { count: number; orgId: string },
+  ): Promise<void> {
+    const taskIds = Array.from(
+      { length: tasks.count },
+      (_, index) =>
+        `${tasks.orgId === BED_ORGANISATION ? "task" : tasks.orgId}-${String(index).padStart(4, "0")}`,
+    );
+    bed.addTasks(
+      taskIds.map((taskId) => ({
+        taskId,
+        repoName: "shop",
+        orgId: tasks.orgId,
+      })),
+    );
     await hours(
-      Array.from({ length: count }, (_, index) => ({
+      taskIds.map((taskId) => ({
         hour,
         subject: "task",
-        subjectId: `task-${String(index).padStart(4, "0")}`,
+        subjectId: taskId,
         part: "script",
       })),
+    );
+  }
+
+  function manyHoursOf(hour: string, count: number): Promise<void> {
+    return hoursOfTasks(hour, { count, orgId: BED_ORGANISATION });
+  }
+
+  async function annotate(
+    notes: [at: string, taskId: string | null, kind: string, value: string][],
+  ): Promise<void> {
+    await bed.db
+      .insertInto("load_annotation")
+      .values(
+        notes.map(([at, taskId, kind, value], index) => ({
+          id: String(index).padStart(2, "0"),
+          at: new Date(at),
+          task_id: taskId,
+          kind,
+          value,
+        })),
+      )
+      .execute();
+  }
+
+  function rowsSent(): string[] {
+    return bed.api.load.batches.flatMap((batch) =>
+      batch.map(
+        (row) =>
+          `${row.hour} ${row.subject} ${row.subjectKey} ${row.part} ${row.commits.join(",")}`,
+      ),
     );
   }
 
@@ -177,8 +223,8 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
       { hour: "2026-12-07T11:00:00.000Z" },
       {
         hour: "2026-12-07T12:00:00.000Z",
-        subject: "repo",
-        subjectId: UPLOAD_REPO,
+        subject: "task",
+        subjectId: UPLOAD_TASK,
       },
       { hour: "2026-12-07T13:00:00.000Z" },
       { hour: "2026-12-07T14:00:00.000Z" },
@@ -190,7 +236,7 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
     expect(sent()).toEqual([
       [
         "2026-12-07T11:00:00.000Z app all",
-        "2026-12-07T12:00:00.000Z repo all",
+        "2026-12-07T12:00:00.000Z task all",
         "2026-12-07T13:00:00.000Z app all",
       ],
     ]);
@@ -238,6 +284,127 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
       repoName: "shop",
       versions: ["0.5.0"],
       commits: ["aaa111", "bbb222"],
+    });
+  });
+
+  describe("sending an organisation only its own load", () => {
+    const OTHER_ORG = "0190a3c2-7b1e-7c00-8000-00000000f0b1";
+    const PERSONAL_ORG = "0190a3c2-7b1e-7c00-8000-00000000f0c1";
+    const OTHER_TASK = "0190a3c2-7b1e-7c00-8000-0000000000b2";
+    const PERSONAL_TASK = "0190a3c2-7b1e-7c00-8000-0000000000c2";
+
+    beforeEach(async () => {
+      await sharing();
+      await bed.preferences.attachOrganisation({
+        orgId: OTHER_ORG,
+        owner: "0190a3c2-7b1e-7c00-8000-00000000f0b9",
+      });
+      bed.addTasks([
+        { taskId: OTHER_TASK, repoName: "shop", orgId: OTHER_ORG },
+        { taskId: PERSONAL_TASK, repoName: "shop", orgId: PERSONAL_ORG },
+      ]);
+    });
+
+    it("leaves out the tasks of another organisation and the Personal tasks of the same repo, with their annotations", async () => {
+      const hour = "2026-12-07T12:00:00.000Z";
+      await hours([
+        { hour },
+        { hour, subject: "task", subjectId: UPLOAD_TASK },
+        { hour, subject: "task", subjectId: UPLOAD_TASK, part: "script" },
+        { hour, subject: "task", subjectId: OTHER_TASK },
+        { hour, subject: "task", subjectId: OTHER_TASK, part: "session" },
+        { hour, subject: "task", subjectId: PERSONAL_TASK },
+      ]);
+      await annotate([
+        ["2026-12-07T12:10:00.000Z", UPLOAD_TASK, "commit", "aaa111 feat/a"],
+        ["2026-12-07T12:10:00.000Z", OTHER_TASK, "commit", "bbb222 feat/b"],
+        ["2026-12-07T12:10:00.000Z", PERSONAL_TASK, "commit", "ccc333 mine"],
+      ]);
+
+      await bed.settle();
+
+      expect(rowsSent()).toEqual([
+        `${hour} app  all `,
+        `${hour} task ${UPLOAD_TASK} all aaa111`,
+        `${hour} task ${UPLOAD_TASK} script aaa111`,
+      ]);
+      expect(await sentThrough()).toEqual([hourAt(hour)]);
+    });
+
+    it("never sends a repo's hour, even one only its own tasks had load in, and names the repo on its task's hour", async () => {
+      const hour = "2026-12-07T12:00:00.000Z";
+      await hours([
+        { hour, subject: "repo", subjectId: UPLOAD_REPO },
+        { hour, subject: "task", subjectId: UPLOAD_TASK },
+      ]);
+      await annotate([
+        ["2026-12-07T12:10:00.000Z", UPLOAD_TASK, "commit", "aaa111 feat/a"],
+      ]);
+
+      await bed.settle();
+
+      expect(rowsSent()).toEqual([`${hour} task ${UPLOAD_TASK} all aaa111`]);
+      expect(bed.api.load.batches[0]?.[0]).toMatchObject({
+        repoName: "shop",
+        repoRemote: "github.com/acme/shop",
+      });
+      expect(await sentThrough()).toEqual([hourAt(hour)]);
+    });
+
+    it("leaves out a task it no longer knows", async () => {
+      const hour = "2026-12-07T12:00:00.000Z";
+      await hours([
+        { hour, subject: "task", subjectId: "gone-task" },
+        { hour },
+      ]);
+
+      await bed.settle();
+
+      expect(rowsSent()).toEqual([`${hour} app  all `]);
+    });
+
+    it("moves past batches holding only the load of others, without a call, and sends its own after them", async () => {
+      await hoursOfTasks("2026-12-07T11:00:00.000Z", {
+        count: 300,
+        orgId: OTHER_ORG,
+      });
+      await hoursOfTasks("2026-12-07T12:00:00.000Z", {
+        count: 501,
+        orgId: PERSONAL_ORG,
+      });
+      await hours([{ hour: "2026-12-07T13:00:00.000Z" }]);
+
+      await bed.settle();
+
+      expect(sent()).toEqual([["2026-12-07T13:00:00.000Z app all"]]);
+      expect(await sentThrough()).toEqual([hourAt("2026-12-07T13:00:00.000Z")]);
+    });
+
+    it("sends its own rows of an hour of more than 500 rows mixed with others, in calls of at most 500, and resumes after the last one stored", async () => {
+      const hour = "2026-12-07T13:00:00.000Z";
+      await hoursOfTasks(hour, { count: 300, orgId: OTHER_ORG });
+      await manyHoursOf(hour, 501);
+      const { api } = bed;
+      api.load.failing = { ok: false, failure: "unreachable" };
+      api.load.storedBeforeFailing = 1;
+      await bed.settle();
+      api.load.failing = null;
+      await bed.check();
+
+      await bed.settle();
+
+      expect(api.load.batches.map((batch) => batch.length)).toEqual([
+        500, 1, 1,
+      ]);
+      expect(
+        api.load.batches
+          .flat()
+          .every(({ taskId }) => taskId?.startsWith("task-")),
+      ).toBe(true);
+      expect(api.load.batches[2]?.[0]?.taskId).toBe(
+        api.load.batches[1]?.[0]?.taskId,
+      );
+      expect(await sentThrough()).toEqual([hourAt(hour)]);
     });
   });
 
@@ -360,38 +527,6 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
       bed.api.load.batches[1]?.[0]?.taskId,
     );
     expect(await sentThrough()).toEqual([hourAt("2026-12-07T13:00:00.000Z")]);
-  });
-
-  it("gives a repo's hour the commit of a task whose row goes in the next call of the same hour", async () => {
-    const hour = "2026-12-07T12:00:00.000Z";
-    await hours([
-      { hour, subject: "repo", subjectId: UPLOAD_REPO },
-      ...Array.from({ length: 499 }, (_, index) => ({
-        hour,
-        subject: "task",
-        subjectId: `0000-${String(index).padStart(4, "0")}`,
-      })),
-      { hour, subject: "task", subjectId: UPLOAD_TASK },
-    ]);
-    await bed.db
-      .insertInto("load_annotation")
-      .values({
-        id: "01",
-        at: new Date("2026-12-07T12:10:00.000Z"),
-        task_id: UPLOAD_TASK,
-        kind: "commit",
-        value: "bbb222 feat/cart",
-      })
-      .execute();
-    await sharing();
-
-    await bed.settle();
-
-    expect(bed.api.load.batches.map((batch) => batch.length)).toEqual([500, 1]);
-    expect(bed.api.load.batches[0]?.[0]).toMatchObject({
-      subject: "repo",
-      commits: ["bbb222"],
-    });
   });
 
   it.each([

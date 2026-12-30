@@ -104,6 +104,21 @@ describe("StoreLoadHoursCommandHandler", () => {
     ).resolves.toEqual([]);
   });
 
+  it("keeps no repo hour an older desktop still sends, since it mixes the load of several organisations' tasks", async () => {
+    await expect(
+      handler.execute(
+        command("device-1", [
+          sent(),
+          sent({ subject: "repo", subjectKey: "shop", repoName: "shop" }),
+        ]),
+      ),
+    ).resolves.toEqual({ stored: 1 });
+
+    await expect(
+      db.selectFrom("member_load_hour").select("subject").execute(),
+    ).resolves.toEqual([{ subject: "app" }]);
+  });
+
   it("stores the hours under the member and the device that sent them, at the server's time", async () => {
     await expect(
       handler.execute(command("device-1", [sent()])),
