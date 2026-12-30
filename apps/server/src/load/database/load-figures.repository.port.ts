@@ -9,6 +9,10 @@ export interface LoadOfSubjects extends LoadFilters {
   names: readonly string[];
 }
 
+export interface LoadOfRepos extends LoadFilters {
+  repoOfTask: ReadonlyMap<string, string>;
+}
+
 export interface LoadFigures {
   key: string;
   hours: number;
@@ -22,7 +26,7 @@ export interface LoadFiguresRepositoryPort {
   lastHours(): Promise<Map<string, Date>>;
   taskIds(filters: LoadFilters): Promise<string[]>;
   ofTasks(load: LoadOfSubjects): Promise<LoadFigures[]>;
-  ofRepos(load: LoadOfSubjects): Promise<LoadFigures[]>;
-  byVersion(load: LoadOfSubjects): Promise<LoadFigures[]>;
+  ofRepos(load: LoadOfRepos): Promise<LoadFigures[]>;
+  byVersion(load: LoadOfRepos): Promise<LoadFigures[]>;
   byCommit(load: LoadOfSubjects): Promise<LoadFigures[]>;
 }

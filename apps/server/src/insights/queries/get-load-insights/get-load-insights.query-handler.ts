@@ -63,10 +63,9 @@ export class GetLoadInsightsQueryHandler implements IQueryHandler<GetLoadInsight
       memberId: member,
     };
     const inScope = (name: string) => repo === null || name === repo;
-    const [sharing, shared, repoNames] = await Promise.all([
+    const [sharing, shared] = await Promise.all([
       this.sharing(member),
       this.load.taskIds(filters).then((ids) => this.sync.sharedTasks(ids)),
-      this.sync.sharedRepoNames(null),
     ]);
     const known = new Map(
       shared
@@ -74,7 +73,12 @@ export class GetLoadInsightsQueryHandler implements IQueryHandler<GetLoadInsight
         .map((task) => [task.id, task]),
     );
     const ofTasks = { ...filters, names: [...known.keys()] };
-    const ofRepos = { ...filters, names: repoNames.filter(inScope) };
+    const ofRepos = {
+      ...filters,
+      repoOfTask: new Map(
+        [...known.values()].map((task) => [task.id, task.repoName]),
+      ),
+    };
     const [tasks, repos, versions, commits] = await Promise.all([
       this.load.ofTasks(ofTasks),
       this.load.ofRepos(ofRepos),

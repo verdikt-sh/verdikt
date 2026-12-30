@@ -46,6 +46,8 @@ const HOURS = [2, 3];
 const MINUTES = [30, 90, 120, 150, 180, 240];
 const REPO = "repo";
 const TASKS = ["task-a", "task-b"];
+const ELSEWHERE = "task-elsewhere";
+const SHARED_WITH = "org-shared";
 const FIGURES = {
   minutes: 60,
   cpuMedian: 12.5,
@@ -139,7 +141,12 @@ function countedOf({ areBothLoaded }: Start): Counted[] {
     ...(areBothLoaded || hour === HOURS[0]
       ? [{ hour, subject: "task" as const, subjectId: "task-b" }]
       : []),
+    { hour, subject: "task", subjectId: ELSEWHERE },
   ]);
+}
+
+function isSent({ subject, subjectId }: Counted): boolean {
+  return subject === "app" || (subject === "task" && TASKS.includes(subjectId));
 }
 
 function inEffect(
@@ -164,23 +171,12 @@ function listed(values: readonly string[]): string[] {
   return [...new Set(values)].toSorted();
 }
 
-function tasksOf(history: History, counted: Counted): string[] {
-  if (counted.subject === "task") return [counted.subjectId];
-  return counted.subject === "app"
-    ? []
-    : countedOf(history)
-        .filter(
-          ({ hour, subject }) => hour === counted.hour && subject === "task",
-        )
-        .map(({ subjectId }) => subjectId);
-}
-
 function rowOf(history: History, counted: Counted): object {
   const { hour, subject, subjectId } = counted;
   const of = (kind: TaskKind): string[] =>
-    tasksOf(history, counted).flatMap((taskId) =>
-      inEffect(history, { hour, kind, taskId }),
-    );
+    subject === "task"
+      ? inEffect(history, { hour, kind, taskId: subjectId })
+      : [];
   const names = (values: readonly string[]): string[] =>
     listed(
       values
@@ -210,10 +206,12 @@ function rowOf(history: History, counted: Counted): object {
 }
 
 function model(history: History): Observation[] {
-  return countedOf(history).map((counted) => ({
-    checkpoint: "row",
-    value: rowOf(history, counted),
-  }));
+  return countedOf(history)
+    .filter(isSent)
+    .map((counted) => ({
+      checkpoint: "row",
+      value: rowOf(history, counted),
+    }));
 }
 
 function annotationOf(action: Action, index: number): AnnotationAggregate {
@@ -252,7 +250,7 @@ function inputOf(history: History): LoadUploadInput {
     ]),
     taskRepos: new Map([
       ...TASKS.map((task) => [task, REPO] as const),
-      ["task-elsewhere", "other"] as const,
+      [ELSEWHERE, "other"] as const,
     ]),
     machine: NOW,
     limits: LIMITS,
@@ -273,8 +271,18 @@ function inOrder(row: SharedLoadHour): SharedLoadHour {
 
 function driverWith(changed: Changed): Driver<History> {
   const service = new LoadUploadDomainService();
+  const spaceOf = new Map([
+    ...TASKS.map((task) => [task, SHARED_WITH] as const),
+    [ELSEWHERE, "org-other"] as const,
+  ]);
   return (history, observe) => {
-    for (const row of service.rowsOf(changed(inputOf(history)))) {
+    const input = changed(inputOf(history));
+    const hours = service.sharedWith({
+      hours: input.hours,
+      space: SHARED_WITH,
+      spaceOf,
+    });
+    for (const row of service.rowsOf({ ...input, hours })) {
       observe("row", inOrder(row));
     }
   };
@@ -289,9 +297,9 @@ const ORACLE: Oracle<History> = {
     {
       id: "an-hour-with-what-explains-it",
       statement:
-        "a row holds its hour's figures with the versions, the machine and, for a task or the tasks of a repo with load that hour, the commits, skills and flows in effect during it: the last one before it and each one within it",
+        "a row is sent for Verdikt itself and for each task of the organisation shared with, never for a repo nor for a task of another space, and holds its hour's figures with the versions, the machine and, for a task, the commits, skills and flows in effect during it: the last one before it and each one within it",
       authority:
-        'ADR-0171: "for a task, or for the tasks of a repo with load that hour, the commits (the hash alone, never the branch, whose name comes from the task), skills and flows of that hour", "no path, no argument and no account"; docs/load-history.md: "the last `machine` annotation before the hour ended, or the machine now", "no remote that is a path of the disk", "none for Verdikt itself"; load-upload.spec "names only the last commit before the hour, whatever order the annotations come in, one made as it starts, and none made as it ends"',
+        'ADR-0339, which replaces the repo rows of ADR-0171: "The device sends Verdikt itself and the organisation\'s own tasks, and never a repo", "a device sends no repo row, only Verdikt itself and the tasks of the organisation it shares with"; ADR-0171: "the commits (the hash alone, never the branch, whose name comes from the task), skills and flows of that hour", "no path, no argument and no account"; docs/load-history.md: "the last `machine` annotation before the hour ended, or the machine now", "no remote that is a path of the disk", "none for Verdikt itself"; load-upload.spec "names only the last commit before the hour, whatever order the annotations come in, one made as it starts, and none made as it ends"',
     },
   ],
   limits:

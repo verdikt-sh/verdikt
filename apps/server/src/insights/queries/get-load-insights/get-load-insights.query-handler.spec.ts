@@ -321,7 +321,7 @@ describe("GetLoadInsightsQueryHandler", () => {
     ]);
   });
 
-  it("shows only the tasks and the repos of the organization, and nothing their hours carry", async () => {
+  it("shows only the tasks and the repos of the organization, nothing their hours carry, and never a repo hour an older desktop sent", async () => {
     await addTask({ id: "task-1" });
     await addTask({
       id: "task-2",
@@ -330,7 +330,7 @@ describe("GetLoadInsightsQueryHandler", () => {
     });
     await addHours(
       {},
-      { subject: "repo" },
+      { subject: "repo", cpuPeak: 999, versions: ["0.7.0"] },
       { taskId: "task-2", repoName: "diary", commits: ["secret"] },
       { subject: "repo", repoName: "diary", versions: ["0.9.0"] },
       { taskId: "unknown", commits: ["unknown"] },
@@ -350,6 +350,46 @@ describe("GetLoadInsightsQueryHandler", () => {
     });
   });
 
+  it("adds up the organization's tasks of a repo hour by hour on each device, a repo's peak being the sum of its tasks' peaks", async () => {
+    await addTask({ id: "task-1" });
+    await addTask({ id: "task-2" });
+    await addTask({ id: "task-3", visibility: "private" });
+    await addHours(
+      { taskId: "task-1", cpuMedian: 10, cpuPeak: 80, memoryPeak: 2_000 },
+      { taskId: "task-2", cpuMedian: 5, cpuPeak: 30, memoryPeak: 500 },
+      { taskId: "task-3", cpuMedian: 100, cpuPeak: 900, memoryPeak: 9_000 },
+      {
+        taskId: "task-1",
+        hour: at("10T12"),
+        minutes: 30,
+        cpuMedian: 1,
+        cpuPeak: 2,
+        memoryPeak: 100,
+      },
+      {
+        taskId: "task-2",
+        memberId: SAM,
+        deviceId: "device-sam",
+        cpuMedian: 50,
+        cpuPeak: 60,
+        memoryPeak: 100,
+      },
+    );
+
+    await expect(read()).resolves.toMatchObject({
+      repos: [{ repo: "shop", cpuMedian: 15, cpuPeak: 110, memoryPeak: 2_500 }],
+      byVersion: [
+        {
+          version: "0.5.0",
+          hours: 3,
+          cpuMedian: 15,
+          cpuPeak: 110,
+          memoryPeak: 2_500,
+        },
+      ],
+    });
+  });
+
   it("counts the whole of a task or repo, never one of its parts", async () => {
     await addTask({ id: "task-1" });
     await addHours({}, { part: "script", cpuPeak: 400 });
@@ -363,10 +403,12 @@ describe("GetLoadInsightsQueryHandler", () => {
   it("counts an hour once for each version and each commit it carries, the last seen first", async () => {
     await addTask({ id: "task-1" });
     await addHours(
-      { hour: at("08T09"), commits: ["old", "both"] },
-      { hour: at("09T09"), commits: ["both", "new"] },
-      { subject: "repo", hour: at("08T09"), versions: ["0.4.0", "0.5.0"] },
-      { subject: "repo", hour: at("09T09"), versions: ["0.5.0"] },
+      {
+        hour: at("08T09"),
+        commits: ["old", "both"],
+        versions: ["0.4.0", "0.5.0"],
+      },
+      { hour: at("09T09"), commits: ["both", "new"], versions: ["0.5.0"] },
     );
 
     await expect(read()).resolves.toMatchObject({
@@ -408,13 +450,6 @@ describe("GetLoadInsightsQueryHandler", () => {
       { hour: new Date("2026-12-03T23:00:00.000Z"), cpuPeak: 999 },
       {
         taskId: "task-2",
-        repoName: "billing",
-        memberId: SAM,
-        deviceId: "device-sam",
-      },
-      { subject: "repo" },
-      {
-        subject: "repo",
         repoName: "billing",
         memberId: SAM,
         deviceId: "device-sam",

@@ -3,6 +3,7 @@ import { type RawBuilder, sql } from "kysely";
 
 import type {
   LoadFilters,
+  LoadOfRepos,
   LoadOfSubjects,
   LoadFigures,
   LoadFiguresRepositoryPort,
@@ -19,22 +20,36 @@ interface FiguresRow {
 }
 
 interface Grouping {
-  subject: "task" | "repo";
   named: RawBuilder<unknown>;
+  key: RawBuilder<unknown>;
+}
+
+interface RepoGrouping {
+  joined: RawBuilder<unknown>;
   key: RawBuilder<unknown>;
 }
 
 const TASK = sql`load.task_id`;
 
-const REPO = sql`load.repo_name`;
-
 function eachOf(list: RawBuilder<unknown>): RawBuilder<unknown> {
   return sql`jsonb_array_elements_text((${list})::jsonb -> 'value')`;
 }
 
-const EACH_VERSION = eachOf(sql`load.versions_json`);
-
 const EACH_COMMIT = eachOf(sql`load.commits_json`);
+
+const BY_REPO: RepoGrouping = { joined: sql``, key: sql`scope.repo` };
+
+const BY_VERSION: RepoGrouping = {
+  joined: sql`cross join lateral ${eachOf(sql`load.versions_json`)} as version`,
+  key: sql`version`,
+};
+
+function wholeTasks({ since, memberId }: LoadFilters): RawBuilder<unknown> {
+  return sql`load.subject = 'task'
+    and load.part = 'all'
+    and load.hour >= ${since}
+    and (${memberId}::text is null or load.member_id = ${memberId})`;
+}
 
 @Injectable()
 export class LoadFiguresRepository implements LoadFiguresRepositoryPort {
@@ -65,46 +80,68 @@ export class LoadFiguresRepository implements LoadFiguresRepositoryPort {
   }
 
   public ofTasks(load: LoadOfSubjects): Promise<LoadFigures[]> {
-    return this.grouped(load, { subject: "task", named: TASK, key: TASK });
+    return this.ofEachTask(load, { named: TASK, key: TASK });
   }
 
-  public ofRepos(load: LoadOfSubjects): Promise<LoadFigures[]> {
-    return this.grouped(load, { subject: "repo", named: REPO, key: REPO });
+  public ofRepos(load: LoadOfRepos): Promise<LoadFigures[]> {
+    return this.ofEachRepoHour(load, BY_REPO);
   }
 
-  public byVersion(load: LoadOfSubjects): Promise<LoadFigures[]> {
-    return this.grouped(load, {
-      subject: "repo",
-      named: REPO,
-      key: EACH_VERSION,
-    });
+  public byVersion(load: LoadOfRepos): Promise<LoadFigures[]> {
+    return this.ofEachRepoHour(load, BY_VERSION);
   }
 
   public byCommit(load: LoadOfSubjects): Promise<LoadFigures[]> {
-    return this.grouped(load, {
-      subject: "task",
-      named: TASK,
-      key: EACH_COMMIT,
-    });
+    return this.ofEachTask(load, { named: TASK, key: EACH_COMMIT });
   }
 
-  private async grouped(
-    { since, memberId, names }: LoadOfSubjects,
-    { subject, named, key }: Grouping,
+  private ofEachTask(
+    { names, ...filters }: LoadOfSubjects,
+    { named, key }: Grouping,
   ): Promise<LoadFigures[]> {
     if (names.length === 0) {
-      return [];
+      return Promise.resolve([]);
     }
-    const { rows } = await sql<FiguresRow>`
-      with keyed as (
-        select ${key} as key, hour, minutes, cpu_median, cpu_peak, memory_peak
-        from member_load_hour as load
-        where subject = ${subject}
-          and part = 'all'
-          and hour >= ${since}
-          and (${memberId}::text is null or member_id = ${memberId})
-          and ${named} in (${sql.join(names)})
+    return this.figures(sql`
+      select ${key} as key, hour, minutes, cpu_median, cpu_peak, memory_peak
+      from member_load_hour as load
+      where ${wholeTasks(filters)}
+        and ${named} in (${sql.join(names)})
+    `);
+  }
+
+  private ofEachRepoHour(
+    { repoOfTask, ...filters }: LoadOfRepos,
+    { joined, key }: RepoGrouping,
+  ): Promise<LoadFigures[]> {
+    if (repoOfTask.size === 0) {
+      return Promise.resolve([]);
+    }
+    const scope = sql.join(
+      [...repoOfTask].map(
+        ([task, repo]) => sql`(${task}::text, ${repo}::text)`,
       ),
+    );
+    return this.figures(sql`
+      select
+        ${key} as key,
+        load.hour,
+        max(load.minutes) as minutes,
+        sum(load.cpu_median)::real as cpu_median,
+        sum(load.cpu_peak)::real as cpu_peak,
+        sum(load.memory_peak) as memory_peak
+      from member_load_hour as load
+      join (values ${scope}) as scope(task_id, repo)
+        on scope.task_id = load.task_id
+      ${joined}
+      where ${wholeTasks(filters)}
+      group by 1, load.member_id, load.device_id, load.hour
+    `);
+  }
+
+  private async figures(source: RawBuilder<unknown>): Promise<LoadFigures[]> {
+    const { rows } = await sql<FiguresRow>`
+      with keyed as (${source}),
       weighted as (
         select
           keyed.*,

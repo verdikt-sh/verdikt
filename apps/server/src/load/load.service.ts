@@ -4,6 +4,7 @@ import {
   LOAD_FIGURES_REPOSITORY,
   type LoadFigures,
   type LoadFilters,
+  type LoadOfRepos,
   type LoadOfSubjects,
   type LoadFiguresRepositoryPort,
 } from "~/load/database/load-figures.repository.port";
@@ -40,11 +41,11 @@ export class LoadService {
     return this.figures.ofTasks(load);
   }
 
-  public ofRepos(load: LoadOfSubjects): Promise<LoadFigures[]> {
+  public ofRepos(load: LoadOfRepos): Promise<LoadFigures[]> {
     return this.figures.ofRepos(load);
   }
 
-  public byVersion(load: LoadOfSubjects): Promise<LoadFigures[]> {
+  public byVersion(load: LoadOfRepos): Promise<LoadFigures[]> {
     return this.figures.byVersion(load);
   }
 

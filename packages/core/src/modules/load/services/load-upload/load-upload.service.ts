@@ -46,6 +46,7 @@ import {
 } from "@repo/core/modules/load/services/load-sharer/load-sharer.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
@@ -71,6 +72,14 @@ const LIMITS: LoadUploadLimits = {
 };
 
 type UploadEvent = ServerStateChangedEvent | ServerCheckedEvent;
+
+interface TaskPlaces {
+  spaceOf: Map<string, string | null>;
+  taskRepos: Map<string, string>;
+  repos: Map<string, Repo>;
+}
+
+type Repo = Awaited<ReturnType<RepoService["known"]>>[number];
 
 function chunksOf<Item>(items: readonly Item[], size: number): Item[][] {
   const chunks: Item[][] = [];
@@ -105,6 +114,7 @@ export class LoadUploadService
     private readonly sharers: LoadSharerService,
     private readonly repos: RepoService,
     private readonly tasks: TaskService,
+    private readonly preferences: PreferenceService,
     private readonly system: SystemService,
     private readonly clock: ClockService,
     @Inject(LOAD_TIMINGS) private readonly timings: LoadTimings,
@@ -167,10 +177,15 @@ export class LoadUploadService
       if (last === undefined) {
         return;
       }
-      const hours = batch.filter(
-        ({ group }) => new LoadGroupVO(group).known() !== null,
-      );
-      const rows = await this.rowsOf(hours);
+      const places = await this.placesOf();
+      const hours = this.rows.sharedWith({
+        hours: batch.filter(
+          ({ group }) => new LoadGroupVO(group).known() !== null,
+        ),
+        space: sharer.organisationId,
+        spaceOf: places.spaceOf,
+      });
+      const rows = await this.rowsOf(hours, places);
       const chunks = chunksOf(rows, LOAD_HOURS_LARGEST_BATCH);
       for (const [index, chunk] of chunks.entries()) {
         if (index > 0 && !(await this.maySend(sharer))) {
@@ -198,24 +213,25 @@ export class LoadUploadService
 
   private async rowsOf(
     hours: readonly RollUpAggregate[],
+    places: TaskPlaces,
   ): Promise<SharedLoadHour[]> {
     const first = hours.at(0);
     const last = hours.at(-1);
     if (first === undefined || last === undefined) {
       return [];
     }
-    const [annotations, { repos, taskRepos }] = await Promise.all([
+    const [annotations, repos] = await Promise.all([
       this.annotations.findInEffect(
         first.hour,
         new Date(last.hour.getTime() + HOUR_MS),
       ),
-      this.reposOf(),
+      this.reposOf(hours, places),
     ]);
     return this.rows.rowsOf({
       hours,
       annotations,
       repos,
-      taskRepos,
+      taskRepos: places.taskRepos,
       machine: LoadMachines.of(this.system.machine()),
       limits: LIMITS,
     });
@@ -246,33 +262,60 @@ export class LoadUploadService
     return rollUps.filter((rollUp) => rollUp.hour.getTime() !== last.getTime());
   }
 
-  private async reposOf(): Promise<{
-    repos: Map<string, SentRepo>;
-    taskRepos: Map<string, string>;
-  }> {
-    const [all, tasks] = await Promise.all([
+  private async placesOf(): Promise<TaskPlaces> {
+    const [known, tasks, attached] = await Promise.all([
       this.repos.known(),
       this.tasks.summaries(),
+      this.preferences.attachedOrganisations(),
     ]);
-    const known = await Promise.all(
-      all.map(async (repo): Promise<[string, SentRepo]> => [
-        repo.id,
-        {
-          name: repo.name,
-          remote: await this.repos.remoteOf(repo).catch(() => null),
-        },
-      ]),
-    );
-    const byName = new Map(all.map((repo) => [repo.name, repo.id]));
+    const byName = new Map(known.map((repo) => [repo.name, repo.id]));
     return {
-      repos: new Map(known),
+      spaceOf: new Map(
+        tasks.map(({ taskId, orgId }) => [
+          taskId,
+          this.tasks.spaceOf(orgId, attached),
+        ]),
+      ),
       taskRepos: new Map(
         tasks.flatMap(({ taskId, repoName }): [string, string][] => {
           const repoId = byName.get(repoName);
           return repoId === undefined ? [] : [[taskId, repoId]];
         }),
       ),
+      repos: new Map(known.map((repo) => [repo.id, repo])),
     };
+  }
+
+  private async reposOf(
+    hours: readonly RollUpAggregate[],
+    { taskRepos, repos }: TaskPlaces,
+  ): Promise<Map<string, SentRepo>> {
+    const used = new Set(
+      hours.flatMap(({ group }): string[] => {
+        const repoId =
+          group.subject === "task"
+            ? (taskRepos.get(group.subjectId) ?? null)
+            : null;
+        return repoId === null ? [] : [repoId];
+      }),
+    );
+    const sent = await Promise.all(
+      [...used].flatMap((repoId) => {
+        const repo = repos.get(repoId);
+        return repo === undefined
+          ? []
+          : [
+              (async (): Promise<[string, SentRepo]> => [
+                repo.id,
+                {
+                  name: repo.name,
+                  remote: await this.repos.remoteOf(repo).catch(() => null),
+                },
+              ])(),
+            ];
+      }),
+    );
+    return new Map(sent);
   }
 
   private async maySend(sharer: LoadSharer): Promise<boolean> {
