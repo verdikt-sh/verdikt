@@ -131,6 +131,17 @@
       }
     },
     {
+      "files": ["src/modules/pty/adapters/pty/node-pty-input.client.ts"],
+      "rules": {
+        "node/no-sync": [
+          "error",
+          {
+            "ignores": ["writeSync"]
+          }
+        ]
+      }
+    },
+    {
       "files": [
         "src/modules/shell-environment/adapters/shell-environment/node-shell-environment.adapter.ts"
       ],

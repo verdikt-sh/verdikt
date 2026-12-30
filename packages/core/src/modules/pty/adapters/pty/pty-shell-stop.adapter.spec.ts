@@ -53,7 +53,7 @@ describe.each(SHELLS)("PtyService stopping a real %s", (shell) => {
     await writeFile(join(home, ".zshrc"), HISTORY);
     await writeFile(join(home, ".bash_profile"), HISTORY);
     shown = [];
-    const real = new NodePtyAdapter();
+    const real = new NodePtyAdapter(new FakeLoggerAdapter());
     const runtime = new FakePtyRuntimeAdapter(
       {
         spawn: (input) => {

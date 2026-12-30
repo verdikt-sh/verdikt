@@ -105,7 +105,7 @@ export function terminalServiceOf(
 }
 
 export function realShellIn(cwd: string): Pty {
-  return new NodePtyAdapter().spawn({
+  return new NodePtyAdapter(new FakeLoggerAdapter()).spawn({
     command: "/bin/bash",
     args: ["--norc", "--noprofile", "-i"],
     cwd,

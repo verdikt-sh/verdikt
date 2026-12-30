@@ -7,7 +7,7 @@ export function createPtyRunner(
   logger: Pick<LoggerPort, "warn">,
 ): PtyRunnerService {
   return new PtyRunnerService(
-    new NodePtyAdapter(),
+    new NodePtyAdapter(logger),
     new XtermPtyScreenAdapter(),
     logger,
   );
