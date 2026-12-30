@@ -13,6 +13,7 @@ import {
   HOST_PORT_MESSAGE,
   HOST_PORT_REQUEST,
   HOST_RESTART_REQUEST,
+  holdOf,
   isKeyPress,
   isNotification,
   isProblemReportAsk,
@@ -120,6 +121,7 @@ type ConnectionState = {
   reconnectListeners: Set<() => void>;
   statusListeners: Set<() => void>;
   shortcutListeners: Set<(fired: ShortcutFired) => void>;
+  hold: number | null;
   pressListeners: Set<(press: KeyPress | null) => void>;
   notifications: Inbox<Notification>;
   quitListeners: Set<(subject: QuitSubject) => void>;
@@ -173,6 +175,7 @@ function fireShortcut(state: ConnectionState, event: MessageEvent): void {
   if (!isShortcutFired(fired)) {
     return;
   }
+  state.hold = holdOf(fired) ?? state.hold;
   notify(state.shortcutListeners, { id: fired.id, index: fired.index });
 }
 
@@ -390,6 +393,7 @@ export function connectElectronHost(
     reconnectListeners: new Set(),
     statusListeners: new Set(),
     shortcutListeners: new Set(),
+    hold: null,
     pressListeners: new Set(),
     notifications: newInbox(null),
     quitListeners: new Set(),
@@ -466,7 +470,7 @@ export function connectElectronHost(
       listenTo(state.problemReportAsks, { target, listener }),
     onQuitRequest: (listener) => addListener(state.quitListeners, listener),
     answerQuit: (answer) => post({ type: QUIT_ANSWER_MESSAGE, answer }),
-    typingReady: () => post({ type: TYPING_READY_MESSAGE }),
+    typingReady: () => post({ type: TYPING_READY_MESSAGE, hold: state.hold }),
     recordShortcut: (recording) =>
       post({ type: SHORTCUT_RECORDING_MESSAGE, recording }),
     onShortcutPress: (listener) => addListener(state.pressListeners, listener),

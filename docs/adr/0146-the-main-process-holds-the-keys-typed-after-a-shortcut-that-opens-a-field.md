@@ -13,3 +13,5 @@ So a shortcut in the registry can declare `holdsTyping`, and ⌘K does. Once the
 The page never waits for the main process: the menu opens as fast as before, and the keys arrive once its field can take them.
 
 We accept that the keys wait up to one second when the page never says it is ready, then go wherever the focus is, and that a key the main process cannot name to `sendInputEvent`, such as a dead key, is dropped while it holds.
+
+[ADR-0339](0339-a-page-ends-the-hold-of-the-keys-it-names.md) numbers each hold, and the page names the one it ends.

@@ -46,6 +46,8 @@ export type ShortcutId = (typeof SHORTCUTS)[number]["id"];
 
 export type ShortcutFired = { id: ShortcutId; index: number };
 
+export type HeldShortcut = ShortcutFired & { hold: number };
+
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 const USUAL = {
@@ -397,4 +399,9 @@ export function isShortcutFired(value: unknown): value is ShortcutFired {
     Number.isSafeInteger(index) &&
     Number(index) >= 0
   );
+}
+
+export function holdOf(fired: ShortcutFired): number | null {
+  const hold: unknown = Reflect.get(fired, "hold");
+  return typeof hold === "number" ? hold : null;
 }
