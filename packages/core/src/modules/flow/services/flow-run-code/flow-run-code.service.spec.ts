@@ -17,7 +17,10 @@ import { GetRunCodeQuery } from "@repo/core/modules/flow/queries/get-run-code/ge
 import { ListRunCodesQuery } from "@repo/core/modules/flow/queries/list-run-codes/list-run-codes.query";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
-import { GIT_ENV } from "@repo/core/test-utils/checkpoint-testing";
+import {
+  GIT_ENV,
+  runBranchesOf,
+} from "@repo/core/test-utils/checkpoint-testing";
 import {
   bootFlowCode,
   type FlowCodeBed,
@@ -161,9 +164,7 @@ describe("the code of a flow run, on this device's git and disk", () => {
     expect(await textOf("app.ts")).toBe("start\n");
     expect(await textOf("loose.ts")).toBeNull();
     expect(await textOf(SHIP)).toBe(CHANGED);
-    await expect(
-      bed.module.get(CheckpointService).branchesOf([TASK_ID]),
-    ).resolves.toEqual([
+    await expect(runBranchesOf(bed, TASK_ID)).resolves.toEqual([
       { taskId: TASK_ID, runKey: "r1", branch },
       { taskId: TASK_ID, runKey: "r2", branch: `${branch}-run-2` },
     ]);

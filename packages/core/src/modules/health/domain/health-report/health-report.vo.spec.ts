@@ -18,6 +18,6 @@ describe("HealthReportVO", () => {
       checks: { database: HEALTH_STATUS.DOWN, cache: HEALTH_STATUS.UP },
     });
 
-    expect(report.isUp()).toBe(false);
+    expect(report.status).toBe(HEALTH_STATUS.DOWN);
   });
 });

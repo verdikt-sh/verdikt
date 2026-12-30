@@ -1,27 +1,7 @@
-import { create } from "zustand";
+import { createDismissedNotices } from "~/lib/dismissed-notices";
 
-import {
-  type DismissedServerUpdates,
-  readDismissedServerUpdates,
-  writeDismissedServerUpdates,
-} from "~/features/sidebar/lib/dismissed-server-updates";
-
-type DismissedServerUpdatesState = {
-  dismissed: DismissedServerUpdates;
-  actions: { dismiss: (orgId: string, version: string) => void };
-};
-
-const useDismissedServerUpdatesStore = create<DismissedServerUpdatesState>()(
-  (set, get) => ({
-    dismissed: readDismissedServerUpdates(),
-    actions: {
-      dismiss: (orgId, version) => {
-        const dismissed = { ...get().dismissed, [orgId]: version };
-        set({ dismissed });
-        writeDismissedServerUpdates(dismissed);
-      },
-    },
-  }),
+const useDismissedServerUpdatesStore = createDismissedNotices(
+  "verdikt:dismissed-server-updates",
 );
 
 export const useDismissedServerUpdates = () =>

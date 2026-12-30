@@ -1,3 +1,5 @@
+import { Wake } from "@repo/core/libs/async/wake";
+
 export interface VersionedChange<T> {
   value: T;
   next: number;
@@ -35,7 +37,7 @@ export function leftOf(signal: AbortSignal | undefined): Promise<void> {
 export class VersionedStream<T> {
   private static versions = 0;
   private shown: Shown<T> | null = null;
-  private wake = Promise.withResolvers<void>();
+  private readonly wake = new Wake();
 
   public constructor(private readonly options: VersionedStreamOptions<T>) {}
 
@@ -51,9 +53,7 @@ export class VersionedStream<T> {
     }
     VersionedStream.versions += 1;
     this.shown = { value, version: VersionedStream.versions };
-    const woken = this.wake;
-    this.wake = Promise.withResolvers<void>();
-    woken.resolve();
+    this.wake.ring();
     return true;
   }
 
@@ -65,16 +65,15 @@ export class VersionedStream<T> {
     after,
     signal,
   }: VersionedChangesOptions): AsyncGenerator<VersionedChange<T>> {
-    const left = leftOf(signal);
     let cursor = after;
     for (;;) {
-      const woken = this.wake.promise;
+      const rung = this.wake.count;
       const shown = this.shown;
       if (shown !== null && shown.version !== cursor) {
         cursor = shown.version;
         yield { value: shown.value, next: cursor };
       }
-      await Promise.race([woken, left]);
+      await this.wake.next({ after: rung, signal });
       if (signal?.aborted === true) {
         return;
       }

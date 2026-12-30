@@ -8,6 +8,7 @@ import {
   InMemoryToolDiskAdapter,
 } from "@repo/core/modules/tool/adapters/tool-disk/in-memory-tool-disk.adapter";
 import { TOOL_DISK_PORT } from "@repo/core/modules/tool/adapters/tool-disk/tool-disk.port";
+import { ToolLeftOutService } from "@repo/core/modules/tool/services/tool-left-out/tool-left-out.service";
 import { CoreToolModule } from "@repo/core/modules/tool/tool.module";
 import { ToolService } from "@repo/core/modules/tool/tool.service";
 import {
@@ -70,6 +71,13 @@ export function fakeToolDiskOf(
     throw new TypeError("the app does not run the in-memory tool disk");
   }
   return disk;
+}
+
+export function leftOutToolsOf(
+  { module }: Pick<ToolBed, "module">,
+  taskId: string,
+): Promise<string[]> {
+  return module.get(ToolLeftOutService, { strict: false }).namesOf(taskId);
 }
 
 export function trustedTextReads({

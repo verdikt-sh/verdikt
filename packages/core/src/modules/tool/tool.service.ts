@@ -289,10 +289,6 @@ export class ToolService {
     return this.outside.leaveOut(input);
   }
 
-  public leftOutOf(taskId: string): Promise<string[]> {
-    return this.outside.namesOf(taskId);
-  }
-
   public answer(
     props: AnswerToolQuestionProps,
   ): Promise<AnswerToolQuestionResponseDto> {

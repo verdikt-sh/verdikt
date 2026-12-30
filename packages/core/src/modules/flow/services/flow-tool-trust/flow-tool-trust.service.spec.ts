@@ -9,7 +9,6 @@ import {
   FlowService,
   type FlowLaunchFrom,
 } from "@repo/core/modules/flow/flow.service";
-import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   addFlowSession,
@@ -21,6 +20,7 @@ import {
   taskTitles,
 } from "@repo/core/test-utils/flow-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
+import { leftOutToolsOf } from "@repo/core/test-utils/tool-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const COMMIT = "abc1234def5678abc1234def5678abc1234def56";
@@ -284,9 +284,7 @@ describe("a flow that trusts its tools, at the launch", () => {
     });
 
     await expect(toolTrusts()).resolves.toEqual([null]);
-    await expect(
-      bed.module.get(ToolService).leftOutOf(TASK_ID),
-    ).resolves.toEqual(["fetch"]);
+    await expect(leftOutToolsOf(bed, TASK_ID)).resolves.toEqual(["fetch"]);
   });
 
   it("follows the answer when main gets the line while the question is open", async () => {

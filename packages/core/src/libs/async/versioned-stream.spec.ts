@@ -1,3 +1,5 @@
+import { getEventListeners } from "node:events";
+
 import {
   type VersionedChange,
   VersionedStream,
@@ -105,6 +107,34 @@ describe("VersionedStream", () => {
     await expect(
       readerOf(stream, { after: 0, signal: controller.signal }).next(),
     ).resolves.toEqual({ done: true, value: undefined });
+  });
+
+  it("keeps no listener on the signal of a reader that is not waiting", async () => {
+    const stream = new VersionedStream({ same: sameText });
+    const { signal } = new AbortController();
+    stream.publish("plan.md");
+    const changes = readerOf(stream, { after: 0, signal });
+
+    await take(changes);
+    expect(getEventListeners(signal, "abort")).toHaveLength(0);
+    const waiting = take(changes);
+    expect(getEventListeners(signal, "abort")).toHaveLength(1);
+    stream.publish("review.md");
+    await waiting;
+
+    expect(getEventListeners(signal, "abort")).toHaveLength(0);
+  });
+
+  it("sends a value published while the reader works on the one before", async () => {
+    const stream = new VersionedStream({ same: sameText });
+    const { signal } = new AbortController();
+    stream.publish("plan.md");
+    const changes = readerOf(stream, { after: 0, signal });
+
+    await take(changes);
+    stream.publish("review.md");
+
+    expect((await take(changes)).value).toBe("review.md");
   });
 
   it("forgets its value, and gives a new version to the same value published again", () => {

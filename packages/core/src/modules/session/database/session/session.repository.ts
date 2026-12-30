@@ -133,6 +133,7 @@ export class SessionRepository implements SessionRepositoryPort {
             resumed_conversation_id: update.ref(
               "excluded.resumed_conversation_id",
             ),
+            agent: update.ref("excluded.agent"),
             title: update.ref("excluded.title"),
             state: update.ref("excluded.state"),
             status: update.ref("excluded.status"),
