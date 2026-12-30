@@ -1,6 +1,7 @@
 import { hostPlatform } from "~/lib/host";
 
 type DeviceKeeper = {
+  noun: string;
   device: string;
   keyring: string;
   keptIn: string;
@@ -10,16 +11,19 @@ type KeeperPlatform = "darwin" | "linux" | "browser";
 
 const DEVICE_KEEPERS = {
   darwin: {
+    noun: "Mac",
     device: "this Mac",
     keyring: "the Keychain",
     keptIn: "in the keychain of this Mac",
   },
   linux: {
+    noun: "computer",
     device: "this computer",
     keyring: "your keyring",
     keptIn: "on this computer",
   },
   browser: {
+    noun: "computer",
     device: "this computer",
     keyring: "your keyring",
     keptIn: "on this computer",

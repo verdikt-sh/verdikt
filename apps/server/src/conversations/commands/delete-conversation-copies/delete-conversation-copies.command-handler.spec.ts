@@ -309,16 +309,55 @@ describe("DeleteConversationCopiesCommandHandler", () => {
   });
 
   describe("when a chunk arrives", () => {
-    it("takes a copy whose first chunk is still being written", async () => {
+    it.each([
+      ["first", 0],
+      ["next", 1],
+    ])(
+      "does not wait for the %s chunk being written, which is then refused and leaves nothing",
+      async (_name, seq) => {
+        if (seq > 0) {
+          await send();
+        }
+        const gate = new Gate();
+        store.putGate = gate;
+        const sending = send({ seq });
+        await gate.reached;
+
+        await deleteCopies();
+        await expect(kept()).resolves.toEqual(NOTHING);
+        gate.open();
+
+        await expect(sending).rejects.toBeInstanceOf(
+          ConversationConflictException,
+        );
+        await expect(kept()).resolves.toEqual(NOTHING);
+      },
+    );
+
+    it("leaves alone a copy begun again since it was listed as being deleted", async () => {
+      await send();
+      const before = await kept();
+
+      await pruningOf(OURS).deleteCopy(COPY);
+
+      await expect(kept()).resolves.toEqual(before);
+      expect(before.blobs).toHaveLength(1);
+    });
+
+    it("leaves a copy to delete when the blob that landed after it could not be erased", async () => {
       const gate = new Gate();
       store.putGate = gate;
       const sending = send();
       await gate.reached;
-
-      const deleting = deleteCopies();
-      await someoneWaitsForALock();
+      await deleteCopies();
+      store.refusals = 1;
       gate.open();
-      await Promise.all([sending, deleting]);
+      await expect(sending).rejects.toBeInstanceOf(
+        ConversationConflictException,
+      );
+      expect((await kept()).copies).toEqual([COPY]);
+
+      await deleteCopies();
 
       await expect(kept()).resolves.toEqual(NOTHING);
     });

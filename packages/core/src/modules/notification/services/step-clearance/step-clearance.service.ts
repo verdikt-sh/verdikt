@@ -4,6 +4,7 @@ import { ChildRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/chil
 import { FlowAskClosedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-ask-closed.event";
 import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
+import { FlowStepContinuedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-continued.event";
 import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -15,6 +16,7 @@ import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-
 type RunEvent =
   | FlowAskClosedEvent
   | FlowStepStartedEvent
+  | FlowStepContinuedEvent
   | ChildRunEndedEvent
   | FlowRunEndedEvent
   | FlowRunStoppedEvent;
@@ -24,6 +26,7 @@ type ClearingEvent = RunEvent | TaskStateChangedEvent;
 @EventsHandler(
   FlowAskClosedEvent,
   FlowStepStartedEvent,
+  FlowStepContinuedEvent,
   ChildRunEndedEvent,
   FlowRunEndedEvent,
   FlowRunStoppedEvent,

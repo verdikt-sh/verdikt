@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight, CloudOff, FolderGit2, GripVertical } from "lucide-react";
 
 import { useTaskUnreadComments } from "~/api/comment.queries";
-import { useTaskHasUnsent } from "~/api/unsent.queries";
 import { CreatorAvatar } from "~/components/creator-avatar";
 import { Input } from "~/components/ui/input";
 import {
@@ -27,6 +26,7 @@ import { UNSENT_TEXTS } from "~/lib/unsent-messages";
 
 type TaskRowProps = {
   row: Extract<TreeRow, { kind: "task" }>;
+  notSent: boolean;
   selected: boolean;
   dragging: boolean;
   drop: DropLine["edge"] | null;
@@ -97,6 +97,7 @@ function useAttention(row: TaskRowProps["row"]): RowAttention {
 
 export function TaskRow({
   row,
+  notSent,
   selected,
   dragging,
   drop,
@@ -113,7 +114,6 @@ export function TaskRow({
   const attention = useAttention(row);
   const needed = needsYou(attention);
   const mark = markOf(row);
-  const notSent = useTaskHasUnsent(row.task.id);
   const movable = !isPickedUp(row.task);
   return (
     <div

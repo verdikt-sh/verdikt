@@ -1,7 +1,10 @@
 import type { TestingModule } from "@nestjs/testing";
 import type { ProcessRow } from "@repo/core/libs/process/process-tree";
 import { InMemoryProcessRegistryAdapter } from "@repo/core/modules/process/adapters/process-registry/in-memory-process-registry.adapter";
-import { PROCESS_REGISTRY_PORT } from "@repo/core/modules/process/adapters/process-registry/process-registry.port";
+import {
+  PROCESS_REGISTRY_PORT,
+  type ProcessOwner,
+} from "@repo/core/modules/process/adapters/process-registry/process-registry.port";
 import { FakeProcessAdapter } from "@repo/core/modules/process/adapters/process/fake-process.adapter";
 import { ProcfsProcessTableClient } from "@repo/core/modules/process/adapters/process/procfs-process-table.client";
 import { SysctlProcessTableClient } from "@repo/core/modules/process/adapters/process/sysctl-process-table.client";
@@ -9,6 +12,7 @@ import { FakeWatchdogAdapter } from "@repo/core/modules/process/adapters/watchdo
 import { WATCHDOG_PORT } from "@repo/core/modules/process/adapters/watchdog/watchdog.port";
 import { CoreProcessModule } from "@repo/core/modules/process/process.module";
 import { ProcessService } from "@repo/core/modules/process/process.service";
+import { ProcessReaperService } from "@repo/core/modules/process/services/process-reaper/process-reaper.service";
 import type { ShellReadResult } from "@repo/core/modules/shell-environment/adapters/shell-environment/shell-environment.port";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import {
@@ -52,6 +56,22 @@ describe("ProcessService", () => {
   ): Promise<void> {
     ({ module, logger, port, registry, watchdog, service } =
       await bootProcessService({ saved, prepare, shellReads }));
+  }
+
+  async function startInPty(
+    owner: ProcessOwner = INPUT.owner,
+  ): Promise<{ id: string; pid: number }> {
+    await boot();
+    const { id, pid } = await service.startThrough(
+      { ...INPUT, owner, runsInPty: true },
+      (env) => port.spawn({ ...INPUT, env }),
+    );
+    port.signals.length = 0;
+    return { id, pid };
+  }
+
+  function signals(): string[] {
+    return port.signals.map((sent) => sent.signal);
   }
 
   function messages(): string[] {
@@ -1087,6 +1107,58 @@ describe("ProcessService", () => {
       await expect(service.reap(id)).resolves.toBe("dead");
 
       expect(port.signals).toEqual([]);
+    });
+  });
+
+  describe("the reap of what runs in a pty", () => {
+    it("hangs up first, whoever owns it", async () => {
+      const { id } = await startInPty();
+
+      await expect(service.reap(id)).resolves.toBe("killed");
+
+      expect(signals()).toEqual(["SIGHUP"]);
+    });
+
+    it("stops politely, then kills, what ignores the hang-up", async () => {
+      const { id, pid } = await startInPty();
+      port.stubborn.add(pid);
+
+      await expect(service.reap(id)).resolves.toBe("killed");
+
+      expect(signals()).toEqual(["SIGHUP", "SIGTERM", "SIGKILL"]);
+    });
+
+    it("hangs up when the app stops, with no wait of its own before the polite stop", async () => {
+      const { pid } = await startInPty();
+      port.stubborn.add(pid);
+      const options = vi.spyOn(ProcessReaperService.prototype, "reap");
+
+      await service.stopAll();
+
+      expect(signals()).toEqual(["SIGHUP", "SIGTERM", "SIGKILL"]);
+      expect(options.mock.calls.map(([, { hangupMs }]) => hangupMs)).toEqual([
+        0,
+      ]);
+      options.mockRestore();
+    });
+
+    it("keeps a session's steps when the app stops, without a hang-up", async () => {
+      const { pid } = await startInPty(SESSION);
+      port.stubborn.add(pid);
+
+      await service.stopAll();
+
+      expect(signals()).toEqual(["SIGTERM", "SIGKILL"]);
+    });
+
+    it("does not signal a pid that was reused", async () => {
+      const { id, pid } = await startInPty();
+      port.remove(pid);
+      port.addRow({ pid, startedAtSeconds: port.now + 100 });
+
+      await expect(service.reap(id)).resolves.toBe("dead");
+
+      expect(signals()).toEqual([]);
     });
   });
 

@@ -838,6 +838,20 @@ describe("ElectronHostConnection notifications", () => {
     expect(listener).toHaveBeenCalledExactlyOnceWith(NOTIFICATION);
   });
 
+  it("keeps what came before the page listened, and tells it once", () => {
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+    postNotification(fake, NOTIFICATION);
+    const first = vi.fn();
+    const second = vi.fn();
+
+    connection.onNotification(first);
+    connection.onNotification(second);
+
+    expect(first).toHaveBeenCalledExactlyOnceWith(NOTIFICATION);
+    expect(second).not.toHaveBeenCalled();
+  });
+
   it("refuses a malformed notification and one from another source", () => {
     const fake = createFakeWindow();
     const connection = connect(fake);
@@ -1027,6 +1041,10 @@ describe("ElectronHostConnection update checks", () => {
   });
 });
 
+function typingReady(hold: number | null): object {
+  return { type: TYPING_READY_MESSAGE, hold };
+}
+
 describe("ElectronHostConnection quit requests", () => {
   it("passes a request to quit to its listeners until they unsubscribe, from the window alone", () => {
     const fake = createFakeWindow();
@@ -1069,16 +1087,36 @@ describe("ElectronHostConnection quit requests", () => {
     ]);
   });
 
-  it("tells the desktop app the page is ready for the keys it held", () => {
+  it("names the last hold a shortcut started once the page is ready for the keys", () => {
     const fake = createFakeWindow();
     const connection = connect(fake);
+    const readyAfter = (shortcut?: object) => {
+      if (shortcut) {
+        postShortcut(fake, { index: 0, ...shortcut });
+      }
+      connection.typingReady();
+      return fake.posted.at(-1);
+    };
 
-    connection.typingReady();
+    expect(readyAfter()).toEqual(typingReady(null));
+    expect(readyAfter({ id: "command-menu", hold: "7" })).toEqual(
+      typingReady(null),
+    );
+    expect(readyAfter({ id: "command-menu", hold: 7 })).toEqual(typingReady(7));
+    expect(readyAfter({ id: "toggle-sidebar" })).toEqual(typingReady(7));
+    expect(readyAfter({ id: "label-task", hold: 8 })).toEqual(typingReady(8));
+  });
 
-    expect(fake.posted).toEqual([
-      { type: HOST_PORT_REQUEST },
-      { type: TYPING_READY_MESSAGE },
-    ]);
+  it("knows the hold by the time its listeners hear the shortcut", () => {
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+    connection.onShortcut(() => {
+      connection.typingReady();
+    });
+
+    postShortcut(fake, { id: "command-menu", index: 0, hold: 7 });
+
+    expect(fake.posted).toContainEqual({ type: TYPING_READY_MESSAGE, hold: 7 });
   });
 });
 

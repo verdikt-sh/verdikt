@@ -33,6 +33,10 @@ import {
   type LabelCode,
 } from "~/lib/label-messages";
 import {
+  NOTIFICATION_MESSAGES,
+  type NotificationCode,
+} from "~/lib/notification-messages";
+import {
   OTHER_MEMBER_MESSAGES,
   type OtherMemberCode,
 } from "~/lib/other-member-messages";
@@ -130,6 +134,7 @@ export type MessageCode =
   | SecretCode
   | ServerUpdateCode
   | CommandQuestionCode
+  | NotificationCode
   | ToolCode;
 
 export type MessageValues = Readonly<Record<string, string>>;
@@ -280,6 +285,10 @@ const EXCEPTION_MESSAGES = {
     text: "{name} stopped with an error",
     detail: "Check its command in Settings › Open in.",
   },
+  "OPEN_IN.PROGRAM_REFUSED": {
+    text: "Verdikt doesn't open programs or installers",
+    action: "{reveal}",
+  },
   "DOCUMENT.NOT_DELETABLE": { text: "{file} can't be deleted" },
   "DOCUMENT.TASK_FOLDER_READ_ONLY": {
     text: "Couldn't delete {file}",
@@ -318,6 +327,9 @@ const EXCEPTION_MESSAGES = {
     detail: "Start the session again once it is.",
   },
   "AUTOMATION.NOT_FOUND": { text: "This automation is no longer there." },
+  "NOTIFIER_TOOL.NOT_FOUND": {
+    text: "Verdikt no longer sends notifications to this tool.",
+  },
   "AUTOMATION.REPO_NOT_CONNECTED": {
     text: "{name} was not turned on",
     detail: "Add its repository first.",
@@ -418,6 +430,7 @@ export const MESSAGES = {
   ...SERVER_UPDATE_MESSAGES,
   ...COMMAND_QUESTION_MESSAGES,
   ...TOOL_MESSAGES,
+  ...NOTIFICATION_MESSAGES,
   ...OTHER_MEMBER_MESSAGES,
   ...LABEL_MESSAGES,
   ...EXCEPTION_MESSAGES,

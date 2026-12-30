@@ -94,12 +94,8 @@ const PREFERENCES: Preferences = {
   agent: null,
   defaultAgent: null,
   agentChoices: {},
-  notifyReplyFinished: true,
-  notifyNeedsYou: true,
-  notifyFlows: true,
-  notifyComments: true,
-  notifyStorage: true,
   notificationSound: true,
+  keepAwake: false,
   reportWriter: "agent",
   reportPostsWithGh: true,
   reportAttachesActions: true,
@@ -342,4 +338,64 @@ it("goes back to the tools on Escape, unless something is typed", async () => {
   await user.clear(name);
   await user.keyboard("{Escape}");
   expect(await screen.findByText("Tools list")).toBeVisible();
+});
+
+it("opens ready for a tool that receives the notifications, and tells Claude so", async () => {
+  const { user } = open("?where=personal&notifier=true");
+  const name = await nameField();
+  expect(name).toHaveValue("");
+  expect(name).toHaveAttribute("placeholder", "phone/notify");
+  expect(
+    screen.getByRole("checkbox", { name: "Receiving Verdikt’s notifications" }),
+  ).toBeChecked();
+  expect(requestField()).toHaveValue(
+    [
+      "Send Verdikt’s notifications to …",
+      "Wait for my answer there, and ignore everyone else.",
+      "End each message with how to answer it, or say to open Verdikt.",
+    ].join("\n"),
+  );
+
+  await user.type(name, "phone/notify");
+  await vi.waitFor(() => {
+    expect(askButton()).toBeEnabled();
+  });
+  await user.click(askButton());
+
+  await vi.waitFor(() => {
+    expect(host.writeTool).toHaveBeenCalledWith(
+      expect.objectContaining({
+        repoId: null,
+        request: expect.stringContaining("Make it a notifier tool"),
+      }),
+    );
+  });
+});
+
+it("keeps what was typed when the use of the tool changes", async () => {
+  const { user } = open("?where=personal");
+  await nameField();
+  const use = screen.getByRole("checkbox", {
+    name: "Receiving Verdikt’s notifications",
+  });
+  expect(use).not.toBeChecked();
+  await user.click(use);
+  expect(requestField()).toHaveDisplayValue(/^Send Verdikt’s notifications/u);
+  await user.click(use);
+  expect(requestField()).toHaveValue("");
+
+  await user.type(requestField(), "Ring my phone.");
+  await user.click(use);
+  expect(requestField()).toHaveValue("Ring my phone.");
+});
+
+it("offers a tool of a repository no notifications", async () => {
+  open();
+  await nameField();
+
+  expect(
+    screen.queryByRole("checkbox", {
+      name: "Receiving Verdikt’s notifications",
+    }),
+  ).not.toBeInTheDocument();
 });

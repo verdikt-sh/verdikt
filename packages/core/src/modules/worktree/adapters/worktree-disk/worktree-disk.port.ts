@@ -2,6 +2,9 @@ import type { RemovalFacts } from "@repo/core/modules/worktree/domain/worktree/w
 
 export const WORKTREE_DISK_PORT = Symbol("WORKTREE_DISK_PORT");
 
+export const TASK_FOLDER_OUTSIDE =
+  "the task folder is not a folder inside the worktree";
+
 export interface TaskFileInput {
   worktree: string;
   slug: string;

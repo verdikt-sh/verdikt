@@ -26,9 +26,5 @@ export class HealthReportVO extends ValueObject<HealthReportProps> {
     return this.props.checks;
   }
 
-  public isUp(): boolean {
-    return this.status === HEALTH_STATUS.UP;
-  }
-
   protected validate(_props: HealthReportProps): void {}
 }

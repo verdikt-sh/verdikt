@@ -17,8 +17,22 @@ import { toolSearchIn } from "~/lib/tool-ref";
 
 type TaskNotificationTarget = Exclude<
   NotificationTarget,
-  { kind: "storage" | "automation" | "held-run" }
+  {
+    kind:
+      | "storage"
+      | "automation"
+      | "held-run"
+      | "agents"
+      | "unsent"
+      | "organisation";
+  }
 >;
+
+const ORGANISATION_PAGES = {
+  storage: { to: "/insights", search: { tab: "storage" } },
+  unsent: { to: "/settings/organization/not-sent" },
+  organisation: { to: "/settings/organization" },
+} as const;
 
 export function spaceOfTarget(
   queryClient: QueryClient,
@@ -79,7 +93,15 @@ export function useOpenNotificationTarget(): (
   const { request } = useCommentViewActions();
   const { showSpace } = useCurrentOrganisation();
   return async (target) => {
-    if (target.kind === "storage") {
+    if (target.kind === "agents") {
+      await router.navigate({ to: "/settings/agents" });
+      return;
+    }
+    if (
+      target.kind === "storage" ||
+      target.kind === "unsent" ||
+      target.kind === "organisation"
+    ) {
       const server = await queryClient.query({
         ...serverQuery(),
         staleTime: Infinity,
@@ -88,7 +110,7 @@ export function useOpenNotificationTarget(): (
         return;
       }
       showSpace(target.orgId);
-      await router.navigate({ to: "/insights", search: { tab: "storage" } });
+      await router.navigate(ORGANISATION_PAGES[target.kind]);
       return;
     }
     if (target.kind === "automation" || target.kind === "held-run") {
@@ -137,6 +159,13 @@ export function useOpenNotificationTarget(): (
       await router.navigate({
         to: "/tasks/$taskId/sessions/$sessionId",
         params: { taskId: target.taskId, sessionId: target.sessionId },
+      });
+      return;
+    }
+    if (target.kind === "task") {
+      await router.navigate({
+        to: "/tasks/$taskId",
+        params: { taskId: target.taskId },
       });
       return;
     }

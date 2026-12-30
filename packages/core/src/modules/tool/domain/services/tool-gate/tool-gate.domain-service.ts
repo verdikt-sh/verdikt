@@ -1,10 +1,11 @@
 import { Injectable } from "@nestjs/common";
 import { ToolHoldDomainService } from "@repo/core/modules/tool/domain/services/tool-hold/tool-hold.domain-service";
-import type {
-  ToolCaller,
-  ToolCallRules,
-  ToolGateVerdict,
-  ToolQuestion,
+import {
+  isToolAsker,
+  type ToolCaller,
+  type ToolCallRules,
+  type ToolGateVerdict,
+  type ToolQuestion,
 } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 import type { ToolConfirm } from "@repo/core/modules/tool/domain/tool/tool.types";
 
@@ -33,7 +34,7 @@ export class ToolGateDomainService {
 
   public verdictOf(state: ToolGateState): ToolGateVerdict {
     const { caller, rules, fingerprint, isTrusted } = state;
-    if (caller.kind === "person" && !isTrusted) {
+    if (!isToolAsker(caller) && !isTrusted) {
       return { kind: "refuse", reason: NOT_TRUSTED };
     }
     if (!this.isAnswerable(state)) {
@@ -58,7 +59,7 @@ export class ToolGateDomainService {
   }: ToolGateState): boolean {
     return (
       missing.length === 0 ||
-      (caller.kind !== "person" && !unreadable && limited.length === 0)
+      (isToolAsker(caller) && !unreadable && limited.length === 0)
     );
   }
 
@@ -74,7 +75,7 @@ export class ToolGateDomainService {
   }
 
   private confirmOf({ caller, rules, confirm }: ToolGateState): ToolConfirm {
-    if (caller.kind === "person") {
+    if (!isToolAsker(caller)) {
       return "none";
     }
     if (caller.kind === "flow" && rules.stepConfirms !== null) {

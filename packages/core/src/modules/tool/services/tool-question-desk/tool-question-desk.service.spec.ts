@@ -16,6 +16,7 @@ import {
 } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 import type { ToolCallDetailResponseDto } from "@repo/core/modules/tool/mappers/tool-call.response.dto";
 import type { ToolQuestionResponseDto } from "@repo/core/modules/tool/mappers/tool-question.response.dto";
+import { ToolLeftOutService } from "@repo/core/modules/tool/services/tool-left-out/tool-left-out.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   bootRealTools,
@@ -1040,7 +1041,10 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
     await close();
     await boot();
 
-    expect(await bed.tools.leftOutOf(TASK)).toEqual(["go", "other"]);
+    expect(await bed.module.get(ToolLeftOutService).namesOf(TASK)).toEqual([
+      "go",
+      "other",
+    ]);
     expect(await ended(await start("go"))).toMatchObject({
       status: "refused",
       failure: "go was left out at launch.",

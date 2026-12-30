@@ -11,6 +11,7 @@ import type { GoneOn } from "@repo/core/modules/flow/domain/flow-run/flow-run.ty
 import type { StepTarget } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { FlowHeldStepViewService } from "@repo/core/modules/flow/services/flow-held-step-view/flow-held-step-view.service";
+import { FlowRunInterruptionService } from "@repo/core/modules/flow/services/flow-run-interruption/flow-run-interruption.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import {
@@ -54,6 +55,7 @@ export class FlowRunControlService {
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
     private readonly scriptSteps: FlowScriptStepService,
     private readonly notice: FlowRunNoticeService,
+    private readonly interruptions: FlowRunInterruptionService,
     private readonly stops: FlowRunStopService,
     private readonly queue: FlowRunQueueService,
     private readonly clock: ClockService,
@@ -85,6 +87,7 @@ export class FlowRunControlService {
       }
       await this.turns.turnedOnFor(run);
       await this.runs.save(run);
+      this.interruptions.continued(run, seq);
       await this.scriptSteps.continued(run, steps);
       this.notice.runChanged(run);
       return run.runs().targetAt(seq);

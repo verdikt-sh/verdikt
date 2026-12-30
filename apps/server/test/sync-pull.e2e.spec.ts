@@ -614,7 +614,7 @@ describe("the changes an app pulls after a number", () => {
     const tasks = await sync.lockTable("task");
     try {
       const pulling = owner.sync.pull({ after: before });
-      await tasks.waitForWaiters(1, 'select % from "task" %');
+      await tasks.waitForWaiters(1, '%select % from "task"%');
       await push(owner, [comment]);
       await tasks.release();
       const pulled = await pulling;

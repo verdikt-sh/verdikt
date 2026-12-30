@@ -7,7 +7,7 @@ import type {
 import { useState } from "react";
 
 import { useAgentCan, useInstalledAgents } from "~/api/agent.queries";
-import { useCostChoices, useCostFeed, useCostReport } from "~/api/cost.queries";
+import { useCostChoices, useCostReport } from "~/api/cost.queries";
 import { useServer } from "~/api/server.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { Button } from "~/components/ui/button";
@@ -123,7 +123,6 @@ export function CostsTab({
   managed,
   scrollParent,
 }: CostsTabProps) {
-  useCostFeed();
   const { view, change } = useCostView(space, {
     members: managed,
     organisations: space.kind === "mine",

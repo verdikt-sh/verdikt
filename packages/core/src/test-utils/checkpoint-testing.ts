@@ -12,6 +12,10 @@ import { dirname, join } from "node:path";
 
 import { CoreCheckpointModule } from "@repo/core/modules/checkpoint/checkpoint.module";
 import { CheckpointService } from "@repo/core/modules/checkpoint/checkpoint.service";
+import {
+  type RunBranch,
+  RunBranchesService,
+} from "@repo/core/modules/checkpoint/services/run-branches/run-branches.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import { bootRealProcessService } from "@repo/core/test-utils/process-testing";
 import {
@@ -142,4 +146,11 @@ export async function bootCheckpoints(
       await rm(top, { recursive: true, force: true });
     },
   };
+}
+
+export function runBranchesOf(
+  { module }: Pick<TaskCreationBed, "module">,
+  taskId: string,
+): Promise<RunBranch[]> {
+  return module.get(RunBranchesService, { strict: false }).ofTasks([taskId]);
 }

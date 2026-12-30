@@ -241,6 +241,7 @@ export class ScriptRunnerService implements OnModuleInit {
       });
     }
     await this.kept(run);
+    this.failureTold(run);
   }
 
   private async endUnread(run: ScriptRunAggregate): Promise<void> {
@@ -256,6 +257,14 @@ export class ScriptRunnerService implements OnModuleInit {
       at: this.clock.now(),
     });
     await this.kept(run);
+    this.failureTold(run);
+  }
+
+  private failureTold(run: ScriptRunAggregate): void {
+    const failed = run.failureToTell();
+    if (failed !== null) {
+      this.events.publish(failed);
+    }
   }
 
   private async kept(run: ScriptRunAggregate): Promise<void> {

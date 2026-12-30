@@ -1,9 +1,11 @@
 import {
+  type BeforeApplicationShutdown,
   Inject,
   Injectable,
   type OnApplicationBootstrap,
 } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { eventLoopTurn } from "@repo/core/libs/async/event-loop-turn";
 import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
@@ -24,10 +26,15 @@ const RUNS_AT_ONCE = 50;
 @Injectable()
 @EventsHandler(TaskRunChangedEvent)
 export class RunSkillsService
-  implements OnApplicationBootstrap, IEventHandler<TaskRunChangedEvent>
+  implements
+    OnApplicationBootstrap,
+    BeforeApplicationShutdown,
+    IEventHandler<TaskRunChangedEvent>
 {
   private readonly logger: LoggerPort;
   private readonly opened = new Map<string, string>();
+  private forgetting: Promise<void> = Promise.resolve();
+  private closed = false;
 
   public constructor(
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
@@ -49,12 +56,17 @@ export class RunSkillsService
         err: error,
       });
     }
-    void this.forgetUnused();
+    this.forgetting = this.forgetUnused();
+  }
+
+  public async beforeApplicationShutdown(): Promise<void> {
+    this.closed = true;
+    await this.forgetting;
   }
 
   public async forgetUnused(): Promise<void> {
     try {
-      await this.skills.keepOnlyVersions(await this.digestsInUse());
+      await this.skills.keepOnlyVersions(() => this.digestsInUse());
     } catch (error) {
       this.logger.warn("the skills no run needs could not be cleaned", {
         err: error,
@@ -103,7 +115,7 @@ export class RunSkillsService
     return plugin === null ? null : this.skills.versionFile(plugin, skill);
   }
 
-  private async digestsInUse(): Promise<ReadonlySet<string>> {
+  private async digestsInUse(): Promise<ReadonlySet<string> | null> {
     const digests = new Set<string>();
     let last: FlowRunAggregate | null = null;
     do {
@@ -117,8 +129,9 @@ export class RunSkillsService
         }
       }
       last = page.at(-1) ?? null;
-    } while (last !== null);
-    return digests;
+      await eventLoopTurn();
+    } while (last !== null && !this.closed);
+    return last === null ? digests : null;
   }
 
   private versionsIn({ skillVersions, steps }: FlowSnapshot): SkillVersion[] {

@@ -10,7 +10,6 @@ import {
   FlowService,
   type FlowLaunchFrom,
 } from "@repo/core/modules/flow/flow.service";
-import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   addFlowSession,
@@ -22,6 +21,7 @@ import {
   taskTitles,
 } from "@repo/core/test-utils/flow-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
+import { leftOutToolsOf } from "@repo/core/test-utils/tool-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const COMMIT = "abc1234def5678abc1234def5678abc1234def56";
@@ -280,9 +280,10 @@ describe("the tools a launch asks about", () => {
   });
 
   it("keeps the tools left out out of the task, until a later launch in it uses them", async () => {
-    const tools = bed.module.get(ToolService);
     await start("/advised", ["clients/find"]);
-    await expect(tools.leftOutOf(TASK_ID)).resolves.toEqual(["clients/find"]);
+    await expect(leftOutToolsOf(bed, TASK_ID)).resolves.toEqual([
+      "clients/find",
+    ]);
 
     await trustAll("/find");
     await addFlowSession(bed, {
@@ -292,15 +293,13 @@ describe("the tools a launch asks about", () => {
       prompt: "/find",
     });
 
-    await expect(tools.leftOutOf(TASK_ID)).resolves.toEqual([]);
+    await expect(leftOutToolsOf(bed, TASK_ID)).resolves.toEqual([]);
   });
 
   it("keeps the tools left out of a task started by hand out of it too", async () => {
     await start("fix the logout", ["stats"]);
 
-    await expect(
-      bed.module.get(ToolService).leftOutOf(TASK_ID),
-    ).resolves.toEqual(["stats"]);
+    await expect(leftOutToolsOf(bed, TASK_ID)).resolves.toEqual(["stats"]);
   });
 
   describe("from the local copy of a flow", () => {

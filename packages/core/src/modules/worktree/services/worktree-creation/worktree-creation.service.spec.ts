@@ -113,6 +113,23 @@ describe("the creation of a worktree", () => {
     ).resolves.toMatchObject({ status: "failed", failure: "base-missing" });
   });
 
+  it("fails, and leaves no worktree behind, when the repo commits its task folder as a symbolic link", async () => {
+    const repoId = await booted();
+    bed.disk.link(`${WORKTREES}/fix-the-login/.verdikt/tasks`, "/code/other");
+
+    await expect(create(bed, { repoId })).resolves.toMatchObject({
+      status: "failed",
+      failure: "unknown",
+    });
+
+    expect(bed.git.worktreesOf(ROOT)).toEqual([]);
+    expect([...bed.disk.files.keys()]).toEqual([]);
+    await expect(bed.worktreeRows.getById(taskIdOf(1))).resolves.toMatchObject({
+      status: "failed",
+      failure: "unknown",
+    });
+  });
+
   it("announces a worktree once it is ready, and never one that failed", async () => {
     const repoId = await booted();
     const publish = vi.spyOn(bed.events, "publish");

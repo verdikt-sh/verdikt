@@ -19,6 +19,7 @@ const EMPTY = {
   secrets: [],
   confirm: "none",
   timeoutMs: 600_000,
+  notifier: false,
   problem: null,
 };
 
@@ -86,6 +87,7 @@ describe("ToolHeaderDomainService", () => {
       secrets: ["VIDEO_API_KEY"],
       confirm: "once",
       timeoutMs: 30_000,
+      notifier: false,
       problem: null,
     });
   });
@@ -133,6 +135,17 @@ describe("ToolHeaderDomainService", () => {
         { name: "note", type: "text", required: false },
       ],
       problem: null,
+    });
+  });
+
+  it("reads whether it receives notifications", () => {
+    expect(read("# Publish.", "# notifier: true")).toMatchObject({
+      notifier: true,
+      problem: null,
+    });
+    expect(read("# Publish.", "# notifier: phone")).toMatchObject({
+      notifier: false,
+      problem: { line: 2 },
     });
   });
 

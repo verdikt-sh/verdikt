@@ -180,10 +180,12 @@ export class ProcessLaunchService {
       spawn,
       env,
       beforeStop,
+      runsInPty,
     }: {
       spawn: Spawner<T>;
       env: StartThroughInput["env"];
       beforeStop: ProcessRecord["beforeStop"];
+      runsInPty: boolean;
     },
   ): Promise<MarkedProcess<T>> {
     const spawnedAt = this.port.nowSeconds();
@@ -217,6 +219,7 @@ export class ProcessLaunchService {
         groups: [spawned.pid],
         rootExited: false,
         beforeStop,
+        runsInPty,
         reaping: null,
         timeout: null,
         timedOut: false,

@@ -1,3 +1,4 @@
+import { eventLoopTurn } from "@repo/core/libs/async/event-loop-turn";
 import { NextStepCommand } from "@repo/core/modules/flow/commands/next-step/next-step.command";
 import { StopRunCommand } from "@repo/core/modules/flow/commands/stop-run/stop-run.command";
 import {
@@ -9,7 +10,9 @@ import {
   type FlowDb,
 } from "@repo/core/modules/flow/database/flow.tables";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { flowSnapshotJson } from "@repo/core/modules/flow/mappers/flow-snapshot.mapper";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { GetRunAgainQuery } from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query";
 import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
@@ -188,6 +191,31 @@ describe("the skills a flow run freezes", () => {
       .execute();
   }
 
+  function allRuns(): FlowRunRepositoryPort {
+    return bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+  }
+
+  function forgetUnused(): Promise<void> {
+    return bed.module.get(RunSkillsService).forgetUnused();
+  }
+
+  function daysGoBy(): void {
+    vi.setSystemTime(Date.now() + TWO_DAYS_MS);
+    bed.clock.set(new Date());
+  }
+
+  async function addedRun(): Promise<void> {
+    await addFlowSession(bed, {
+      ...CHOICES,
+      id: ADDED_ID,
+      taskId: TASK_ID,
+      prompt: "/pair the logout",
+    });
+    await vi.waitFor(async () => {
+      await expect(runOf(ADDED_ID)).resolves.not.toBeNull();
+    });
+  }
+
   async function secondStep(): Promise<string> {
     await bed.commands.execute(
       new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
@@ -335,6 +363,131 @@ describe("the skills a flow run freezes", () => {
     }
 
     await expect(cleaned()).resolves.toEqual([]);
+  });
+
+  async function leftUnused(): Promise<void> {
+    await launched();
+    const run = await runOf(SESSION_ID);
+    if (run !== null) {
+      await allRuns().delete(run);
+    }
+    daysGoBy();
+  }
+
+  describe("when the versions no run needs are forgotten", () => {
+    const EMPTY_SNAPSHOT = flowSnapshotJson(
+      new StepIdDomainService(),
+    ).stringify({
+      name: "ship",
+      argument: "",
+      argumentSecret: false,
+      labels: [],
+      inputs: [],
+      steps: [],
+      launch: null,
+      skills: null,
+      brought: [],
+      skillVersions: [],
+      toolTrust: null,
+    });
+
+    async function haveRuns(
+      count: number,
+      snapshotOf: (index: number) => string = () => EMPTY_SNAPSHOT,
+    ): Promise<void> {
+      const at = new Date();
+      await bed.module
+        .get<symbol, FlowDb>(FLOW_DB)
+        .insertInto("flow_run")
+        .values(
+          Array.from({ length: count }, (_, index) => ({
+            id: `0190a3c2-7b1e-7c00-a000-${String(index).padStart(12, "0")}`,
+            task_id: TASK_ID,
+            flow_name: "ship",
+            flow_level: "project" as const,
+            flow_repo_path: FLOW_BED_ROOT,
+            flow_snapshot: snapshotOf(index),
+            status: "success" as const,
+            started_at: at,
+            updated_at: at,
+          })),
+        )
+        .execute();
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("keeps the one a run starts to use once every run was read, though the computer slept before the end", async () => {
+      await leftUnused();
+      const read = allRuns().recordedAfter.bind(allRuns());
+      let started = false;
+      vi.spyOn(allRuns(), "recordedAfter").mockImplementation(async (page) => {
+        const found = await read(page);
+        if (found.length === 0 && !started) {
+          started = true;
+          await addedRun();
+          daysGoBy();
+        }
+        return found;
+      });
+
+      await forgetUnused();
+
+      expect(started).toBe(true);
+      expect(bed.skillStore.digests()).toHaveLength(1);
+      await expect(startOf(ADDED_ID)).resolves.toMatchObject({
+        skill: "launched",
+      });
+    });
+
+    it("lets the host answer other calls while it reads the runs", async () => {
+      await leftUnused();
+      await haveRuns(120);
+      const seen = { done: false, answeredBefore: false };
+      const read = allRuns().recordedAfter.bind(allRuns());
+      vi.spyOn(allRuns(), "recordedAfter").mockImplementation(async (page) => {
+        const found = await read(page);
+        seen.done = found.length === 0;
+        return found;
+      });
+      setImmediate(() => {
+        seen.answeredBefore = !seen.done;
+      });
+
+      await forgetUnused();
+      await eventLoopTurn();
+
+      expect(seen).toEqual({ done: true, answeredBefore: true });
+      expect(bed.skillStore.digests()).toEqual([]);
+    });
+
+    it("forgets nothing while a run cannot be read, wherever it is in the list", async () => {
+      await leftUnused();
+      await haveRuns(120, (index) =>
+        index === 110 ? "{not json" : EMPTY_SNAPSHOT,
+      );
+
+      await forgetUnused();
+
+      expect(bed.skillStore.digests()).toHaveLength(1);
+    });
+
+    it("forgets nothing when the host stops before every run was read", async () => {
+      await leftUnused();
+      await haveRuns(120);
+
+      const forgetting = forgetUnused();
+      await bed.module.get(RunSkillsService).beforeApplicationShutdown();
+      await forgetting;
+
+      expect(bed.skillStore.digests()).toHaveLength(1);
+    });
   });
 
   it("runs a step again when its skill changed since the earlier run", async () => {

@@ -34,6 +34,7 @@ export interface ChangeWindow {
   organizationId: string;
   after: number;
   limit: number;
+  largestBytes: number;
 }
 
 export interface ChangePage {

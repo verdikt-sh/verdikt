@@ -10,6 +10,7 @@ import {
   MessageChannelMain,
   Notification,
   powerMonitor,
+  powerSaveBlocker,
   safeStorage,
   session,
 } from "electron";
@@ -42,6 +43,7 @@ import { applyLaunchOverrides } from "./launch-overrides.js";
 import { startLogging } from "./logger.js";
 import { createMainWindow, showWindow } from "./main-window.js";
 import { Notifier } from "./notifier.js";
+import { PresenceReader } from "./presence-reader.js";
 import { ProblemReportBroker } from "./problem-report-broker.js";
 import { PtyChannel, runsPtyProcess } from "./pty-channel.js";
 import { QuitBroker } from "./quit-broker.js";
@@ -57,6 +59,7 @@ import {
   openSystemSettings,
 } from "./security.js";
 import { ShortcutBroker } from "./shortcut-broker.js";
+import { SleepBlocker } from "./sleep-blocker.js";
 import { ThemeSource } from "./theme-source.js";
 import { stopInTurn } from "./utility-child-supervisor.js";
 import { askBeforeClose } from "./window-close-guard.js";
@@ -381,6 +384,9 @@ function start(): void {
     logger,
   });
   notifier.listen(supervisor);
+  new PresenceReader({ monitor: powerMonitor, logger }).listen(supervisor);
+  const sleepBlocker = new SleepBlocker({ blocker: powerSaveBlocker, logger });
+  sleepBlocker.listen(supervisor);
 
   const receiveDeepLink = (raw: string): void => {
     const link = parseDeepLink(raw, channel.name);
@@ -448,6 +454,7 @@ function start(): void {
         ],
         logger,
       ).finally(() => {
+        sleepBlocker.release();
         shutdownComplete = true;
         updates.exit(() => app.quit());
       });

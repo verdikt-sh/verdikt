@@ -164,6 +164,10 @@ type TreeShown = {
 const NONE_MISSING: ReadonlySet<string> = new Set();
 const NONE_FOLDED: ReadonlySet<string> = new Set();
 const NO_RUNS: readonly TaskRun[] = [];
+const byTask = new WeakMap<
+  readonly TaskRun[],
+  ReadonlyMap<string, readonly TaskRun[]>
+>();
 const LABEL_HEIGHT = 30;
 const GROUP_GAP = 10;
 export const ITEM_HEIGHT = 28;
@@ -193,6 +197,15 @@ function worktreeFailed(task: Task): boolean {
   return task.worktree.status === "failed";
 }
 
+function runsOfTask(
+  runs: readonly TaskRun[],
+  taskId: string,
+): readonly TaskRun[] {
+  const grouped = byTask.get(runs) ?? Map.groupBy(runs, (run) => run.taskId);
+  byTask.set(runs, grouped);
+  return grouped.get(taskId) ?? NO_RUNS;
+}
+
 export function taskIsOpen(
   taskId: string,
   {
@@ -208,8 +221,7 @@ export function taskIsOpen(
   const key = taskRowKey(taskId);
   return (
     expanded.has(key) ||
-    (!folded.has(key) &&
-      runs.some((run) => run.taskId === taskId && runIsOn(run)))
+    (!folded.has(key) && runsOfTask(runs, taskId).some(runIsOn))
   );
 }
 
@@ -254,7 +266,7 @@ export function toTreeRows(
             expanded,
             folded,
             open,
-            runs: runs.filter((run) => run.taskId === task.id),
+            runs: runsOfTask(runs, task.id),
           },
         }),
       ),

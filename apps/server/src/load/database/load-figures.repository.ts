@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { type RawBuilder, sql } from "kysely";
 
+import { textArray } from "~/libs/postgres/text-array";
 import type {
   LoadFilters,
   LoadOfSubjects,
@@ -103,7 +104,7 @@ export class LoadFiguresRepository implements LoadFiguresRepositoryPort {
           and part = 'all'
           and hour >= ${since}
           and (${memberId}::text is null or member_id = ${memberId})
-          and ${named} in (${sql.join(names)})
+          and ${named} = any(${textArray(names)})
       ),
       weighted as (
         select

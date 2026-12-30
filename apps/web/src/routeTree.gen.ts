@@ -20,6 +20,7 @@ import { Route as AppNewTaskRouteImport } from './routes/_app/new-task'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsSectionRouteImport } from './routes/settings/$section'
 import { Route as SettingsAgentsRouteImport } from './routes/settings/agents'
+import { Route as SettingsNotificationsRouteImport } from './routes/settings/notifications'
 import { Route as SettingsOpenInRouteImport } from './routes/settings/open-in'
 import { Route as AppArchivedIndexRouteImport } from './routes/_app/archived/index'
 import { Route as AppAutomationsIndexRouteImport } from './routes/_app/automations/index'
@@ -41,6 +42,7 @@ import { Route as AppFlowsToolsSplatRouteImport } from './routes/_app/flows/tool
 import { Route as AppTasksTaskIdIndexRouteImport } from './routes/_app/tasks/$taskId/index'
 import { Route as AppTasksTaskIdNewSessionRouteImport } from './routes/_app/tasks/$taskId/new-session'
 import { Route as AppTasksTaskIdWorkRouteImport } from './routes/_app/tasks/$taskId/work'
+import { Route as SettingsNotificationsToolsSplatRouteImport } from './routes/settings/notifications_.tools.$'
 import { Route as AppArchivedTasksArchivedTaskIdIndexRouteImport } from './routes/_app/archived/tasks/$archivedTaskId/index'
 import { Route as AppAutomationsAutomationIdRunsOccurrenceIdRouteImport } from './routes/_app/automations/$automationId_.runs.$occurrenceId'
 import { Route as AppFlowsToolsEditSplatRouteImport } from './routes/_app/flows/tools/edit.$'
@@ -57,9 +59,6 @@ const SettingsAppearanceLazyRouteImport = createFileRoute(
   '/settings/appearance',
 )()
 const SettingsGeneralLazyRouteImport = createFileRoute('/settings/general')()
-const SettingsNotificationsLazyRouteImport = createFileRoute(
-  '/settings/notifications',
-)()
 const SettingsOrganizationLazyRouteImport = createFileRoute(
   '/settings/organization',
 )()
@@ -145,14 +144,13 @@ const SettingsGeneralLazyRoute = SettingsGeneralLazyRouteImport.update({
 } as any).lazy(() =>
   import('./routes/settings/general.lazy').then((d) => d.Route),
 )
-const SettingsNotificationsLazyRoute =
-  SettingsNotificationsLazyRouteImport.update({
-    id: '/notifications',
-    path: '/notifications',
-    getParentRoute: () => SettingsRoute,
-  } as any).lazy(() =>
-    import('./routes/settings/notifications.lazy').then((d) => d.Route),
-  )
+const SettingsNotificationsRoute = SettingsNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => SettingsRoute,
+} as any).lazy(() =>
+  import('./routes/settings/notifications.lazy').then((d) => d.Route),
+)
 const SettingsOpenInRoute = SettingsOpenInRouteImport.update({
   id: '/open-in',
   path: '/open-in',
@@ -360,6 +358,16 @@ const AppTasksTaskIdWorkRoute = AppTasksTaskIdWorkRouteImport.update({
 } as any).lazy(() =>
   import('./routes/_app/tasks/$taskId/work.lazy').then((d) => d.Route),
 )
+const SettingsNotificationsToolsSplatRoute =
+  SettingsNotificationsToolsSplatRouteImport.update({
+    id: '/notifications_/tools/$',
+    path: '/notifications/tools/$',
+    getParentRoute: () => SettingsRoute,
+  } as any).lazy(() =>
+    import('./routes/settings/notifications_.tools.$.lazy').then(
+      (d) => d.Route,
+    ),
+  )
 const AppArchivedTasksArchivedTaskIdIndexRoute =
   AppArchivedTasksArchivedTaskIdIndexRouteImport.update({
     id: '/',
@@ -455,10 +463,10 @@ export interface FileRoutesByFullPath {
   '/new-task': typeof AppNewTaskRoute
   '/settings/$section': typeof SettingsSectionRoute
   '/settings/agents': typeof SettingsAgentsRoute
+  '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/open-in': typeof SettingsOpenInRoute
   '/settings/appearance': typeof SettingsAppearanceLazyRoute
   '/settings/general': typeof SettingsGeneralLazyRoute
-  '/settings/notifications': typeof SettingsNotificationsLazyRoute
   '/settings/organization': typeof SettingsOrganizationLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
   '/settings/secrets': typeof SettingsSecretsLazyRoute
@@ -483,6 +491,7 @@ export interface FileRoutesByFullPath {
   '/flows/tools/$': typeof AppFlowsToolsSplatRoute
   '/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
+  '/settings/notifications/tools/$': typeof SettingsNotificationsToolsSplatRoute
   '/flows/new/': typeof AppFlowsNewIndexRoute
   '/flows/tools/': typeof AppFlowsToolsIndexRoute
   '/tasks/$taskId/': typeof AppTasksTaskIdIndexRoute
@@ -504,10 +513,10 @@ export interface FileRoutesByTo {
   '/new-task': typeof AppNewTaskRoute
   '/settings/$section': typeof SettingsSectionRoute
   '/settings/agents': typeof SettingsAgentsRoute
+  '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/open-in': typeof SettingsOpenInRoute
   '/settings/appearance': typeof SettingsAppearanceLazyRoute
   '/settings/general': typeof SettingsGeneralLazyRoute
-  '/settings/notifications': typeof SettingsNotificationsLazyRoute
   '/settings/organization': typeof SettingsOrganizationLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
   '/settings/secrets': typeof SettingsSecretsLazyRoute
@@ -532,6 +541,7 @@ export interface FileRoutesByTo {
   '/flows/tools/$': typeof AppFlowsToolsSplatRoute
   '/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
+  '/settings/notifications/tools/$': typeof SettingsNotificationsToolsSplatRoute
   '/flows/new': typeof AppFlowsNewIndexRoute
   '/flows/tools': typeof AppFlowsToolsIndexRoute
   '/tasks/$taskId': typeof AppTasksTaskIdIndexRoute
@@ -556,10 +566,10 @@ export interface FileRoutesById {
   '/_app/new-task': typeof AppNewTaskRoute
   '/settings/$section': typeof SettingsSectionRoute
   '/settings/agents': typeof SettingsAgentsRoute
+  '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/open-in': typeof SettingsOpenInRoute
   '/settings/appearance': typeof SettingsAppearanceLazyRoute
   '/settings/general': typeof SettingsGeneralLazyRoute
-  '/settings/notifications': typeof SettingsNotificationsLazyRoute
   '/settings/organization': typeof SettingsOrganizationLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
   '/settings/secrets': typeof SettingsSecretsLazyRoute
@@ -585,6 +595,7 @@ export interface FileRoutesById {
   '/_app/flows/tools/$': typeof AppFlowsToolsSplatRoute
   '/_app/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/_app/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
+  '/settings/notifications_/tools/$': typeof SettingsNotificationsToolsSplatRoute
   '/_app/flows/new/': typeof AppFlowsNewIndexRoute
   '/_app/flows/tools/': typeof AppFlowsToolsIndexRoute
   '/_app/tasks/$taskId/': typeof AppTasksTaskIdIndexRoute
@@ -610,10 +621,10 @@ export interface FileRouteTypes {
     | '/new-task'
     | '/settings/$section'
     | '/settings/agents'
+    | '/settings/notifications'
     | '/settings/open-in'
     | '/settings/appearance'
     | '/settings/general'
-    | '/settings/notifications'
     | '/settings/organization'
     | '/settings/scripts'
     | '/settings/secrets'
@@ -638,6 +649,7 @@ export interface FileRouteTypes {
     | '/flows/tools/$'
     | '/tasks/$taskId/new-session'
     | '/tasks/$taskId/work'
+    | '/settings/notifications/tools/$'
     | '/flows/new/'
     | '/flows/tools/'
     | '/tasks/$taskId/'
@@ -659,10 +671,10 @@ export interface FileRouteTypes {
     | '/new-task'
     | '/settings/$section'
     | '/settings/agents'
+    | '/settings/notifications'
     | '/settings/open-in'
     | '/settings/appearance'
     | '/settings/general'
-    | '/settings/notifications'
     | '/settings/organization'
     | '/settings/scripts'
     | '/settings/secrets'
@@ -687,6 +699,7 @@ export interface FileRouteTypes {
     | '/flows/tools/$'
     | '/tasks/$taskId/new-session'
     | '/tasks/$taskId/work'
+    | '/settings/notifications/tools/$'
     | '/flows/new'
     | '/flows/tools'
     | '/tasks/$taskId'
@@ -710,10 +723,10 @@ export interface FileRouteTypes {
     | '/_app/new-task'
     | '/settings/$section'
     | '/settings/agents'
+    | '/settings/notifications'
     | '/settings/open-in'
     | '/settings/appearance'
     | '/settings/general'
-    | '/settings/notifications'
     | '/settings/organization'
     | '/settings/scripts'
     | '/settings/secrets'
@@ -739,6 +752,7 @@ export interface FileRouteTypes {
     | '/_app/flows/tools/$'
     | '/_app/tasks/$taskId/new-session'
     | '/_app/tasks/$taskId/work'
+    | '/settings/notifications_/tools/$'
     | '/_app/flows/new/'
     | '/_app/flows/tools/'
     | '/_app/tasks/$taskId/'
@@ -857,7 +871,7 @@ declare module '@tanstack/react-router' {
       id: '/settings/notifications'
       path: '/notifications'
       fullPath: '/settings/notifications'
-      preLoaderRoute: typeof SettingsNotificationsLazyRouteImport
+      preLoaderRoute: typeof SettingsNotificationsRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/open-in': {
@@ -1049,6 +1063,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTasksTaskIdWorkRouteImport
       parentRoute: typeof AppRoute
     }
+    '/settings/notifications_/tools/$': {
+      id: '/settings/notifications_/tools/$'
+      path: '/notifications/tools/$'
+      fullPath: '/settings/notifications/tools/$'
+      preLoaderRoute: typeof SettingsNotificationsToolsSplatRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/_app/archived/tasks/$archivedTaskId/': {
       id: '/_app/archived/tasks/$archivedTaskId/'
       path: '/'
@@ -1213,10 +1234,10 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 interface SettingsRouteChildren {
   SettingsSectionRoute: typeof SettingsSectionRoute
   SettingsAgentsRoute: typeof SettingsAgentsRoute
+  SettingsNotificationsRoute: typeof SettingsNotificationsRoute
   SettingsOpenInRoute: typeof SettingsOpenInRoute
   SettingsAppearanceLazyRoute: typeof SettingsAppearanceLazyRoute
   SettingsGeneralLazyRoute: typeof SettingsGeneralLazyRoute
-  SettingsNotificationsLazyRoute: typeof SettingsNotificationsLazyRoute
   SettingsOrganizationLazyRoute: typeof SettingsOrganizationLazyRoute
   SettingsScriptsLazyRoute: typeof SettingsScriptsLazyRoute
   SettingsSecretsLazyRoute: typeof SettingsSecretsLazyRoute
@@ -1224,15 +1245,16 @@ interface SettingsRouteChildren {
   SettingsIndexRoute: typeof SettingsIndexRoute
   SettingsOrganizationConnectLazyRoute: typeof SettingsOrganizationConnectLazyRoute
   SettingsOrganizationNotSentLazyRoute: typeof SettingsOrganizationNotSentLazyRoute
+  SettingsNotificationsToolsSplatRoute: typeof SettingsNotificationsToolsSplatRoute
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsSectionRoute: SettingsSectionRoute,
   SettingsAgentsRoute: SettingsAgentsRoute,
+  SettingsNotificationsRoute: SettingsNotificationsRoute,
   SettingsOpenInRoute: SettingsOpenInRoute,
   SettingsAppearanceLazyRoute: SettingsAppearanceLazyRoute,
   SettingsGeneralLazyRoute: SettingsGeneralLazyRoute,
-  SettingsNotificationsLazyRoute: SettingsNotificationsLazyRoute,
   SettingsOrganizationLazyRoute: SettingsOrganizationLazyRoute,
   SettingsScriptsLazyRoute: SettingsScriptsLazyRoute,
   SettingsSecretsLazyRoute: SettingsSecretsLazyRoute,
@@ -1240,6 +1262,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsIndexRoute: SettingsIndexRoute,
   SettingsOrganizationConnectLazyRoute: SettingsOrganizationConnectLazyRoute,
   SettingsOrganizationNotSentLazyRoute: SettingsOrganizationNotSentLazyRoute,
+  SettingsNotificationsToolsSplatRoute: SettingsNotificationsToolsSplatRoute,
 }
 
 const SettingsRouteWithChildren = SettingsRoute._addFileChildren(

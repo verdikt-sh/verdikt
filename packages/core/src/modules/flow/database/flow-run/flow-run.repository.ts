@@ -420,14 +420,16 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
         .where("run_id", "in", runIds)
         .execute(),
     ]);
+    const stepsByRun = Map.groupBy(steps, ({ run_id }) => run_id);
+    const attemptsByRun = Map.groupBy(attempts, ({ run_id }) => run_id);
     return Promise.all(
       runs.map(async (run) => {
         try {
           return this.#mapper.toDomain(
             {
               run,
-              steps: steps.filter(({ run_id }) => run_id === run.id),
-              attempts: attempts.filter(({ run_id }) => run_id === run.id),
+              steps: stepsByRun.get(run.id) ?? [],
+              attempts: attemptsByRun.get(run.id) ?? [],
             },
             (await this.secrets.runInputsOf(run.id))?.originals ?? {},
           );

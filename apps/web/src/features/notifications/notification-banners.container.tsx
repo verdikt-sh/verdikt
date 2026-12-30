@@ -74,6 +74,24 @@ function targetShown(target: NotificationTarget, place: ViewedPlace): boolean {
       place.orgId === target.orgId
     );
   }
+  if (target.kind === "task") {
+    return place.pathname === `/tasks/${target.taskId}`;
+  }
+  if (target.kind === "agents") {
+    return under(place.pathname, "/settings/agents");
+  }
+  if (target.kind === "unsent") {
+    return (
+      place.pathname === "/settings/organization/not-sent" &&
+      place.orgId === target.orgId
+    );
+  }
+  if (target.kind === "organisation") {
+    return (
+      place.pathname === "/settings/organization" &&
+      place.orgId === target.orgId
+    );
+  }
   if (target.kind === "automation") {
     return place.pathname === `/automations/${target.automationId}`;
   }
@@ -108,7 +126,7 @@ function problemGone(
 }
 
 function targetGone(
-  target: NotificationTarget,
+  { kind, target }: Pick<Notification, "kind" | "target">,
   {
     list,
     automations,
@@ -118,9 +136,9 @@ function targetGone(
   },
 ): boolean {
   if (target.kind === "automation" || target.kind === "held-run") {
-    return problemGone(target, automations);
+    return kind === "needs-you" && problemGone(target, automations);
   }
-  if (target.kind === "storage" || list === undefined) return false;
+  if (list === undefined || !("taskId" in target)) return false;
   if (target.kind === "thread" && target.memberTask) return false;
   const task = everyTask(list).find(({ id }) => id === target.taskId);
   if (task === undefined) return true;
@@ -168,9 +186,9 @@ export function NotificationBannersContainer() {
 
   useEffect(() => {
     dismissWhere(
-      ({ target }) =>
+      ({ kind, target }) =>
         targetShown(target, { pathname, doc, tab, conversation, orgId }) ||
-        targetGone(target, { list: taskList, automations }),
+        targetGone({ kind, target }, { list: taskList, automations }),
     );
   }, [
     dismissWhere,

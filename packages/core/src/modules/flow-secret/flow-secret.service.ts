@@ -188,6 +188,13 @@ export class FlowSecretService implements OnApplicationBootstrap {
     return this.masks.text(text);
   }
 
+  public async textMask(): Promise<((text: string) => string) | null> {
+    const shelved = await this.read();
+    return shelved.state === "unreadable"
+      ? null
+      : (text) => this.masks.text(text);
+  }
+
   public logCutAt(text: string): number {
     return this.masks.cutAt(text);
   }

@@ -33,8 +33,10 @@ import {
 import type { OpenInCatalog } from "@repo/core/modules/open-in/domain/open-in/open-in.types";
 import { OpenInLaunchDomainService } from "@repo/core/modules/open-in/domain/services/open-in-launch/open-in-launch.domain-service";
 import { OpenInListDomainService } from "@repo/core/modules/open-in/domain/services/open-in-list/open-in-list.domain-service";
+import { ProgramFileDomainService } from "@repo/core/modules/open-in/domain/services/program-file/program-file.domain-service";
 import { OpenInService } from "@repo/core/modules/open-in/open-in.service";
 import { ListOpenInQueryHandler } from "@repo/core/modules/open-in/queries/list-open-in/list-open-in.query-handler";
+import { OpenInLauncherService } from "@repo/core/modules/open-in/services/open-in-launcher/open-in-launcher.service";
 import { OpenInReaderService } from "@repo/core/modules/open-in/services/open-in-reader/open-in-reader.service";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { ProcessService } from "@repo/core/modules/process/process.service";
@@ -121,7 +123,9 @@ const DETECTED_APPS: Record<
     },
     OpenInListDomainService,
     OpenInLaunchDomainService,
+    ProgramFileDomainService,
     OpenInReaderService,
+    OpenInLauncherService,
     OpenInService,
     ListOpenInQueryHandler,
     SaveOpenInCommandHandler,

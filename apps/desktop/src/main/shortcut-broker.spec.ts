@@ -86,14 +86,23 @@ function press(contents: FakeContents, chord: Chord): boolean {
   return event.preventDefault.mock.calls.length > 0;
 }
 
+function lastHold(contents: FakeContents): unknown {
+  return contents.send.mock.calls
+    .map(([, fired]): unknown => Reflect.get(Object(fired), "hold"))
+    .findLast((hold) => hold !== undefined);
+}
+
 function typingReady(
   contents: FakeContents,
-  frame: { origin: string } = contents.mainFrame,
+  {
+    hold = lastHold(contents),
+    frame = contents.mainFrame,
+  }: { hold?: unknown; frame?: { origin: string } } = {},
 ): void {
   const handler = listen.mock.calls.find(
     ([channel]) => channel === TYPING_READY_MESSAGE,
   )?.[1];
-  handler?.({ sender: contents, senderFrame: frame });
+  handler?.({ sender: contents, senderFrame: frame }, hold);
 }
 
 function record(
@@ -205,7 +214,7 @@ describe("ShortcutBroker", () => {
       [SHORTCUT_MESSAGE, { id: "close-tab", index: 0 }],
       [SHORTCUT_MESSAGE, { id: "show-file-full-page", index: 0 }],
       [SHORTCUT_MESSAGE, { id: "new-task", index: 0 }],
-      [SHORTCUT_MESSAGE, { id: "command-menu", index: 0 }],
+      [SHORTCUT_MESSAGE, { id: "command-menu", index: 0, hold: 1 }],
     ]);
   });
 
@@ -315,8 +324,8 @@ describe("ShortcutBroker", () => {
     press(contents, COMMAND_MENU);
     typeText(contents, "p");
 
-    typingReady(contents, { origin: ORIGIN });
-    typingReady(contents, { origin: "https://evil.example" });
+    typingReady(contents, { frame: { origin: ORIGIN } });
+    typingReady(contents, { frame: { origin: "https://evil.example" } });
 
     expect(contents.sendInputEvent).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledTimes(2);
@@ -333,6 +342,81 @@ describe("ShortcutBroker", () => {
       expect(typeText(contents, "p")).toEqual([false, false]);
     }
     expect(contents.sendInputEvent).not.toHaveBeenCalled();
+  });
+
+  it("keeps holding on a ready that names no hold, or one it never gave", () => {
+    const contents = attached();
+    press(contents, COMMAND_MENU);
+    typeText(contents, "p");
+
+    for (const hold of [null, "1", 2]) {
+      typingReady(contents, { hold });
+    }
+    expect(contents.sendInputEvent).not.toHaveBeenCalled();
+
+    typingReady(contents, { hold: 1 });
+    expect(contents.sendInputEvent).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps holding for a menu opened again when the ready of the one before comes late", () => {
+    const contents = attached();
+    press(contents, COMMAND_MENU);
+    const first = lastHold(contents);
+    typingReady(contents, { hold: first });
+    press(contents, { ...COMMAND_MENU, type: "keyUp" });
+    press(contents, COMMAND_MENU);
+    typeText(contents, "p");
+
+    typingReady(contents, { hold: first });
+    expect(contents.sendInputEvent).not.toHaveBeenCalled();
+
+    typingReady(contents);
+    expect(contents.sendInputEvent).toHaveBeenCalledTimes(3);
+  });
+
+  it("still lets the keys go after a second when only late readies come", () => {
+    vi.useFakeTimers();
+    const contents = attached();
+    press(contents, COMMAND_MENU);
+    vi.advanceTimersByTime(HOLD_TYPING_MS);
+    const late = lastHold(contents);
+    press(contents, { ...COMMAND_MENU, type: "keyUp" });
+    press(contents, COMMAND_MENU);
+    typeText(contents, "p");
+
+    typingReady(contents, { hold: late });
+    vi.advanceTimersByTime(HOLD_TYPING_MS - 1);
+    expect(contents.sendInputEvent).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+
+    expect(contents.sendInputEvent).toHaveBeenCalledTimes(3);
+    expect(typeText(contents, "p")).toEqual([false, false]);
+  });
+
+  it.each(["did-navigate", "render-process-gone"])(
+    "gives the page after %s a hold the page before cannot end",
+    (gone) => {
+      const contents = attached();
+      press(contents, COMMAND_MENU);
+      const before = lastHold(contents);
+      contents.emit(gone);
+      press(contents, COMMAND_MENU);
+      typeText(contents, "p");
+
+      typingReady(contents, { hold: before });
+      expect(contents.sendInputEvent).not.toHaveBeenCalled();
+      typingReady(contents);
+      expect(contents.sendInputEvent).toHaveBeenCalledTimes(3);
+    },
+  );
+
+  it("gives each window its own holds", () => {
+    const contents = attached();
+    const other = attached();
+    press(contents, COMMAND_MENU);
+    press(other, COMMAND_MENU);
+
+    expect(lastHold(other)).not.toBe(lastHold(contents));
   });
 
   it("ignores a ready while it holds nothing", () => {
@@ -423,6 +507,7 @@ describe("ShortcutBroker", () => {
       expect(contents.send).toHaveBeenLastCalledWith(SHORTCUT_MESSAGE, {
         id: "command-menu",
         index: 0,
+        hold: 1,
       });
     });
 

@@ -29,10 +29,7 @@ import {
   type SavedRuns,
 } from "@repo/core/modules/checkpoint/services/code-move/code-move.service";
 import { CodeSwitchJournalService } from "@repo/core/modules/checkpoint/services/code-switch-journal/code-switch-journal.service";
-import {
-  type RunBranch,
-  RunBranchesService,
-} from "@repo/core/modules/checkpoint/services/run-branches/run-branches.service";
+import { RunBranchesService } from "@repo/core/modules/checkpoint/services/run-branches/run-branches.service";
 import { RunCodeService } from "@repo/core/modules/checkpoint/services/run-code/run-code.service";
 import {
   type RestartCodeInput,
@@ -53,7 +50,6 @@ export type {
   CodeSwitch,
   RestartOutlook,
   ReturnOutlook,
-  RunBranch,
   RunCode,
   RunCodeAt,
   RunCodeCounts,
@@ -131,10 +127,6 @@ export class CheckpointService {
           err: error,
         });
       });
-  }
-
-  public branchesOf(taskIds: readonly string[]): Promise<RunBranch[]> {
-    return this.branches.ofTasks(taskIds);
   }
 
   public codesOf(input: RunsOfTask): Promise<RunCodeAt[] | null> {

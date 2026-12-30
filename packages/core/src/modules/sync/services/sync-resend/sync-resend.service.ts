@@ -52,7 +52,12 @@ export class SyncResendService {
     }
     await this.withdrawals.sendAgain(organisation.writer);
     await this.returned.deleteCopiesAgain(organisation.writer);
-    this.events.publish(new ResendStartedEvent(organisation.orgId));
+    this.events.publish(
+      new ResendStartedEvent(
+        organisation.orgId,
+        organisation.resends.startedAt,
+      ),
+    );
     organisation.queuedAgain(this.clock.now());
     await this.organisations.save(organisation);
   }

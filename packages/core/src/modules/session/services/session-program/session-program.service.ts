@@ -19,15 +19,17 @@ import {
   type SessionStartInput,
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import { SessionProgramEndedEvent } from "@repo/core/modules/session/domain/session/session-program-ended.event";
+import { SessionProgramFailedEvent } from "@repo/core/modules/session/domain/session/session-program-failed.event";
 import { SessionStepStartedEvent } from "@repo/core/modules/session/domain/session/session-step-started.event";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
   SessionConversationNotFoundException,
   SessionOffException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
-import type {
-  SessionExit,
-  TurnedSession,
+import {
+  isBusy,
+  type SessionExit,
+  type TurnedSession,
 } from "@repo/core/modules/session/domain/session/session.types";
 import { ConversationQueueService } from "@repo/core/modules/session/services/conversation-queue/conversation-queue.service";
 import { SessionAgentService } from "@repo/core/modules/session/services/session-agent/session-agent.service";
@@ -180,23 +182,41 @@ export class SessionProgramService {
       this.conversations.stopped(sessionId);
       this.accounts.ended(sessionId);
       const turnedOff = this.endedByTurn.delete(sessionId);
+      const worked = isBusy(await this.status.current(queued));
       const status = await this.status.exited(queued, {
         exit,
         asked: turnedOff || exit === null,
       });
       const ended = await this.writer.found(sessionId);
-      this.log.recordExit(ended, { exit, status, at: this.clock.now() });
+      const at = this.clock.now();
+      this.log.recordExit(ended, { exit, status, at });
       if (turnedOff) {
         this.logger.info("the program of a session turned off ended", {
           sessionId,
         });
-        return { exit: null };
+        return { exit: null, crash: null };
       }
-      await this.writer.write(queued, (session, at) => session.turn("off", at));
-      return { exit };
+      await this.writer.write(queued, (session, now) =>
+        session.turn("off", now),
+      );
+      return {
+        exit,
+        crash:
+          worked && exit !== null && status === "failed"
+            ? new SessionProgramFailedEvent({
+                taskId: ended.taskId,
+                sessionId,
+                exit,
+                at,
+              })
+            : null,
+      };
     });
     if (ending !== null) {
       await this.agents.ended(await this.writer.found(sessionId), ending.exit);
+      if (ending.crash !== null) {
+        this.events.publish(ending.crash);
+      }
     }
   }
 

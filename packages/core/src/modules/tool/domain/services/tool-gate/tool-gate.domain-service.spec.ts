@@ -68,6 +68,25 @@ function confirming(
 }
 
 describe("ToolGateDomainService", () => {
+  describe("a notification", () => {
+    const caller: ToolCaller = { kind: "notification", event: "step-ask" };
+
+    it.each(CONFIRMS)(
+      "goes to a trusted tool with nobody to ask, with confirm %s",
+      (confirm) => {
+        expect(verdictOf({ caller, confirm })).toEqual({ kind: "run" });
+      },
+    );
+
+    it("never asks: an untrusted version is refused, a missing secret fails", () => {
+      expect(verdictOf({ caller, isTrusted: false }).kind).toBe("refuse");
+      expect(verdictOf({ caller, secrets: { missing: ["A_KEY"] } })).toEqual({
+        kind: "fail",
+        reason: "A_KEY is missing.",
+      });
+    });
+  });
+
   describe("a person", () => {
     it.each(CONFIRMS)(
       "runs a tool they trust without a question, with confirm %s",

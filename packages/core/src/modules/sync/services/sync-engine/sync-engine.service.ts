@@ -230,6 +230,18 @@ export class SyncEngineService
     } finally {
       await this.statuses.show();
       await this.refusals.runEnded(run.orgId);
+      await this.refusalsTold(run.orgId);
+    }
+  }
+
+  private async refusalsTold(orgId: string): Promise<void> {
+    try {
+      await this.unsent.refusalsTold(orgId);
+    } catch (error) {
+      this.logger.warn("the refused writes could not be told", {
+        orgId,
+        err: error,
+      });
     }
   }
 
@@ -329,7 +341,11 @@ export class SyncEngineService
   private tellReached({ orgId, organisation, signal }: SyncPass): void {
     if (!signal.aborted && !this.pokes.behind(orgId, organisation.cursor)) {
       this.events.publish(
-        new OrganisationReachedEvent(orgId, organisation.cursor),
+        new OrganisationReachedEvent(
+          orgId,
+          organisation.cursor,
+          organisation.resends.startedAt,
+        ),
       );
     }
   }

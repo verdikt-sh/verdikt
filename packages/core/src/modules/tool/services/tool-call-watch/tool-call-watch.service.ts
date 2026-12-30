@@ -15,7 +15,10 @@ import {
   type ToolCallRepositoryPort,
 } from "@repo/core/modules/tool/database/tool-call/tool-call.repository.port";
 import type { ToolCallAggregate } from "@repo/core/modules/tool/domain/tool-call/tool-call.aggregate";
-import type { ToolCallLog } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
+import {
+  isToolAsker,
+  type ToolCallLog,
+} from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 import { ToolCallNotFoundException } from "@repo/core/modules/tool/domain/tool/tool.exceptions";
 import type {
   ToolCallChangeResponseDto,
@@ -85,6 +88,13 @@ export class ToolCallWatchService {
 
   public unfinished(): LiveToolCall[] {
     return [...this.live.values()].filter(({ call }) => call.endedAt === null);
+  }
+
+  public isAnyRunning(): boolean {
+    return [...this.live.values()].some(
+      ({ call: { status, caller } }) =>
+        status === "running" && caller.kind !== "notification",
+    );
   }
 
   public take(live: LiveToolCall, piece: LogPiece): void {
@@ -175,7 +185,7 @@ export class ToolCallWatchService {
   }
 
   private told({ caller }: ToolCallAggregate): void {
-    if (caller.kind !== "person") {
+    if (isToolAsker(caller)) {
       const { taskId } = caller;
       this.taskVersions.set(taskId, (this.taskVersions.get(taskId) ?? 0) + 1);
     }

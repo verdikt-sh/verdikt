@@ -43,6 +43,7 @@ export const SCREENS: ReadonlySet<string> = new Set([
   "/settings/appearance",
   "/settings/general",
   "/settings/notifications",
+  "/settings/notifications/tools/$",
   "/settings/open-in",
   "/settings/organization",
   "/settings/organization/connect",

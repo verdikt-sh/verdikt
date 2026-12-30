@@ -23,19 +23,13 @@ export type AdmissionContext = ResponseHeadersPluginContext & {
 };
 
 export class Admission {
-  readonly #admitted = new Map<DeclaredProcedure, Promise<Viewer | null>>();
+  #viewer: Promise<Viewer | null> | null = null;
 
   public admit(
     context: AdmissionContext,
     procedure: DeclaredProcedure,
   ): Promise<Viewer | null> {
-    const known = this.#admitted.get(procedure);
-    if (known !== undefined) {
-      return known;
-    }
-    const admitted = this.decide(context, new ProcedureDeclaration(procedure));
-    this.#admitted.set(procedure, admitted);
-    return admitted;
+    return this.decide(context, new ProcedureDeclaration(procedure));
   }
 
   private async decide(
@@ -51,14 +45,20 @@ export class Admission {
       throw refusal;
     }
     const viewer: Viewer | null =
-      declaration.access === "public"
-        ? null
-        : await context.viewers.resolveViewer(context.headers);
+      declaration.access === "public" ? null : await this.viewerOf(context);
     const verdict = context.access.decide(declaration.access, viewer);
     if (verdict !== "allowed") {
       const { code, status, message } = ACCESS_DENIALS[verdict];
       throw new ORPCError(code, { status, message });
     }
     return viewer;
+  }
+
+  private viewerOf({
+    viewers,
+    headers,
+  }: AdmissionContext): Promise<Viewer | null> {
+    this.#viewer ??= viewers.resolveViewer(headers);
+    return this.#viewer;
   }
 }

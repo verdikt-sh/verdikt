@@ -50,6 +50,7 @@ export default defineConfig({
         "src/storage/stored-kinds.spec.ts",
         "src/sync/stored-content.service.spec.ts",
         "src/sync/database/shared-content.repository.spec.ts",
+        "src/sync/database/sync.repository.spec.ts",
         "src/sync/adapters/change-feed/change-feed-contract.adapter.spec.ts",
       ],
       perf: ["test/boot-budget.spec.ts"],

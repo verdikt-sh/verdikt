@@ -1,5 +1,8 @@
 import type { Logger } from "@repo/logging/logger";
-import { NOTIFICATION_MESSAGE } from "@repo/sdk/electron-bridge";
+import {
+  isInNotificationScope,
+  NOTIFICATION_MESSAGE,
+} from "@repo/sdk/electron-bridge";
 import type {
   Notification,
   NotificationPermission,
@@ -13,7 +16,6 @@ export const NOTIFICATION_BURST_MS = 2_000;
 const TEST_ANSWER_WITHIN_MS = 5_000;
 const REMEMBERED_IDS = 500;
 const HELD_NOTIFICATIONS = 50;
-const STEP_FAILED_ID = "step-failed:";
 
 export const NOTIFICATION_SETTINGS_PANE =
   "x-apple.systempreferences:com.apple.Notifications-Settings.extension";
@@ -49,6 +51,7 @@ type NotifierWindow = {
   isVisible(): boolean;
   isMinimized(): boolean;
   webContents: {
+    isLoading(): boolean;
     send(
       channel: typeof NOTIFICATION_MESSAGE,
       notification: Notification,
@@ -125,7 +128,8 @@ export class Notifier {
       window !== null &&
       window.isFocused() &&
       window.isVisible() &&
-      !window.isMinimized()
+      !window.isMinimized() &&
+      !window.webContents.isLoading()
     ) {
       window.webContents.send(NOTIFICATION_MESSAGE, {
         ...notification,
@@ -154,7 +158,7 @@ export class Notifier {
 
   public clear(scope: NotificationScope): void {
     for (const [id, told] of this.seen) {
-      if (isWithin(told, scope)) {
+      if (isInNotificationScope(told, scope)) {
         this.seen.delete(id);
       }
     }
@@ -228,7 +232,9 @@ export class Notifier {
   private within(
     scope: NotificationScope,
   ): [ShownNotification, HeldNotification][] {
-    return [...this.clearable].filter(([, held]) => isWithin(held, scope));
+    return [...this.clearable].filter(([, held]) =>
+      isInNotificationScope(held, scope),
+    );
   }
 
   private show(
@@ -305,35 +311,6 @@ function dropOldest<Key>(
     held.delete(oldest);
     return;
   }
-}
-
-function isWithin(
-  { id, target }: HeldNotification,
-  scope: NotificationScope,
-): boolean {
-  if (scope.kind === "notification") {
-    return id === scope.id;
-  }
-  if (scope.kind === "session") {
-    return target.kind === "session" && target.sessionId === scope.sessionId;
-  }
-  if (scope.kind === "task") {
-    return (
-      (target.kind === "session" || target.kind === "step") &&
-      target.taskId === scope.taskId
-    );
-  }
-  if (scope.kind === "automation") {
-    return (
-      (target.kind === "automation" || target.kind === "held-run") &&
-      target.automationId === scope.automationId
-    );
-  }
-  return (
-    target.kind === "step" &&
-    target.runId === scope.runId &&
-    (scope.kind === "run" || id.startsWith(STEP_FAILED_ID))
-  );
 }
 
 function outranks(

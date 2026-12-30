@@ -15,6 +15,7 @@ export interface AutomationRepositoryPort extends RepositoryPort<AutomationAggre
   findOfOrganisation(orgId: string): Promise<AutomationAggregate[]>;
   isWaiting(id: string): Promise<boolean>;
   saveReceived(automation: AutomationAggregate): Promise<void>;
+  startWaiting(orgId: string): Promise<void>;
   forgetWaiting(orgId: string): Promise<void>;
   saveCheckedUntil(
     automations: readonly AutomationAggregate[],

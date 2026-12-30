@@ -51,10 +51,6 @@ export const NAMES_ALLOWED = [
     reason: "a value kept before agents had names",
   },
   {
-    files: String.raw`${CORE}problem-report/domain/diagnostics/agent-log-messages\.catalog\.ts$`,
-    reason: "the log lines the module of one agent writes",
-  },
-  {
     files: String.raw`${CORE}pty/adapters/pty/fake-pty\.adapter\.ts$`,
     reason: "a fake device, on which an agent is installed",
   },

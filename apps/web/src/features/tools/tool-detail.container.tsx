@@ -15,6 +15,7 @@ import { NoSuchTool } from "~/features/tools/components/no-such-tool";
 import { ToolBadges } from "~/features/tools/components/tool-badges";
 import { ToolForm } from "~/features/tools/components/tool-form";
 import { ToolMenu } from "~/features/tools/components/tool-menu";
+import { ToolNotifications } from "~/features/tools/components/tool-notifications";
 import { ToolProblem } from "~/features/tools/components/tool-problem";
 import { ToolResult } from "~/features/tools/components/tool-result";
 import { ToolTrust } from "~/features/tools/components/tool-trust";
@@ -129,6 +130,9 @@ function ToolPage({
         <ErrorLine id="tool-gone" text={MESSAGES["TOOL.NOT_FOUND"].text} />
       )}
       {tool.problem !== null && <ToolProblem problem={tool.problem} />}
+      {!gone && tool.level === "personal" && tool.notifier && (
+        <ToolNotifications tool={tool} detail={detail} />
+      )}
       {detail !== null && <ToolTrust tool={detail} />}
       {(sound !== null || run.callId !== null) && (
         <RunSection

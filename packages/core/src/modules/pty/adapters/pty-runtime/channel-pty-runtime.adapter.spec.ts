@@ -198,7 +198,7 @@ describe("ChannelPtyRuntimeAdapter", () => {
     expect(screens).toEqual(["the answer"]);
   });
 
-  it("holds the stop of a pty back neither for a pty process that does not answer, nor for a pty that keeps no last screen", async () => {
+  it("says every pty is about to be stopped, and is not held back by a pty process that does not answer", async () => {
     const channel = answeringChannel();
     const runtime = new ChannelPtyRuntimeAdapter(new FakeLoggerAdapter(), {
       freezeWaitMs: WAIT_MS,
@@ -216,7 +216,10 @@ describe("ChannelPtyRuntimeAdapter", () => {
     const frozen = channel.postMessage.mock.calls
       .map(([message]: unknown[]) => message)
       .filter((message) => Reflect.get(Object(message), "type") === "freeze");
-    expect(frozen).toEqual([{ type: "freeze", terminalId: "kept" }]);
+    expect(frozen).toEqual([
+      { type: "freeze", terminalId: "kept" },
+      { type: "freeze", terminalId: "shell" },
+    ]);
   });
 
   it("ends every pty in flight when the channel closes, and says so", async () => {

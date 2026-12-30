@@ -1,12 +1,15 @@
-import { AGENT_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/agent-log-messages.catalog";
-import { COMMAND_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/command-log-messages.catalog";
-import { FLOW_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/flow-log-messages.catalog";
 import { LOG_DETAILS } from "@repo/core/modules/problem-report/domain/diagnostics/log-details.catalog";
-import { LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/log-messages.catalog";
+import { HAND_WRITTEN_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/log-messages.catalog";
+import { GENERATED_LOG_MESSAGES } from "@repo/core/modules/problem-report/domain/diagnostics/log-messages.gen";
 import { SCREENS } from "@repo/core/modules/problem-report/domain/diagnostics/screens.catalog";
 
 const UNKNOWN = "unknown";
 const OTHER_MESSAGE = "another message";
+
+const LOG_MESSAGES: ReadonlySet<string> = new Set([
+  ...GENERATED_LOG_MESSAGES,
+  ...HAND_WRITTEN_LOG_MESSAGES,
+]);
 
 const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/u;
 const REQUEST_ID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
@@ -75,12 +78,7 @@ export function serviceOf(text: string): string {
 }
 
 export function messageOf(text: string): string {
-  return LOG_MESSAGES.has(text) ||
-    AGENT_LOG_MESSAGES.has(text) ||
-    COMMAND_LOG_MESSAGES.has(text) ||
-    FLOW_LOG_MESSAGES.has(text)
-    ? text
-    : OTHER_MESSAGE;
+  return LOG_MESSAGES.has(text) ? text : OTHER_MESSAGE;
 }
 
 export function detailsOf(

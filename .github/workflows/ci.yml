@@ -182,7 +182,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm exec playwright install --with-deps chromium
       - run: xvfb-run --auto-servernum pnpm test:e2e --shard=${{ matrix.part }}/${{ strategy.job-total }}
-      - if: ${{ !cancelled() && matrix.part == 1 }}
+      - if: ${{ !cancelled() && matrix.part == 3 }}
         run: xvfb-run --auto-servernum pnpm test:e2e:all --filter=desktop -- --grep @linux
       - name: Keep what the failed tests left
         if: ${{ failure() }}
@@ -256,6 +256,8 @@ jobs:
         if: ${{ steps.latest.outputs.replaced != 'true' }}
       - run: pnpm exec turbo run test --continue --concurrency=25% --filter=@repo/core --filter=desktop
         if: ${{ steps.latest.outputs.replaced != 'true' }}
+        env:
+          VERDIKT_TEST_MAX_WORKERS: "100%"
       - name: Restore Playwright's browsers
         if: ${{ steps.latest.outputs.replaced != 'true' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

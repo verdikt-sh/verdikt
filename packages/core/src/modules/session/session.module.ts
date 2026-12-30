@@ -84,6 +84,7 @@ import { SessionAgentService } from "@repo/core/modules/session/services/session
 import { SessionCommandChannelService } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
 import { SessionConversationBringBackService } from "@repo/core/modules/session/services/session-conversation-bring-back/session-conversation-bring-back.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
+import { SessionCountService } from "@repo/core/modules/session/services/session-count/session-count.service";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import {
   DEFAULT_SESSION_EVENT_LOG_LIMITS,
@@ -102,6 +103,7 @@ import {
 import { SessionLastReplyService } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.service";
 import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
 import { SessionMailboxService } from "@repo/core/modules/session/services/session-mailbox/session-mailbox.service";
+import { SessionMessageService } from "@repo/core/modules/session/services/session-message/session-message.service";
 import { SessionOpeningService } from "@repo/core/modules/session/services/session-opening/session-opening.service";
 import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 import { SessionProgramService } from "@repo/core/modules/session/services/session-program/session-program.service";
@@ -257,6 +259,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionStatusService,
     SessionConversationBringBackService,
     SessionConversationService,
+    SessionCountService,
     ConversationHistoryService,
     ConversationHoldService,
     ConversationHomeService,
@@ -283,6 +286,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionRecordService,
     SessionProgramService,
     SessionRightsService,
+    SessionMessageService,
     SessionService,
     CreateSessionCommandHandler,
     RenameSessionCommandHandler,

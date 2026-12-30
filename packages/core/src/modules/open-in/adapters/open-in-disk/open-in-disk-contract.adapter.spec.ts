@@ -1,4 +1,5 @@
 import {
+  chmod,
   mkdir,
   mkdtemp,
   realpath,
@@ -22,7 +23,8 @@ interface Disk {
   root: string;
   home: string;
   folder: (path: string) => Promise<void>;
-  file: (path: string) => Promise<void>;
+  file: (path: string, content?: string) => Promise<void>;
+  program: (path: string) => Promise<void>;
   link: (path: string, target: string) => Promise<void>;
   close: () => Promise<void>;
 }
@@ -38,7 +40,11 @@ async function realDisk(): Promise<Disk> {
     folder: async (path) => {
       await mkdir(path, { recursive: true });
     },
-    file: (path) => writeFile(path, "text\n"),
+    file: (path, content = "text\n") => writeFile(path, content),
+    program: async (path) => {
+      await writeFile(path, "text\n");
+      await chmod(path, 0o755);
+    },
     link: (path, target) => symlink(target, path),
     close: () => rm(root, { recursive: true, force: true }),
   };
@@ -56,8 +62,12 @@ function memoryDisk(): Promise<Disk> {
       port.addFolder(path);
       return Promise.resolve();
     },
-    file: (path) => {
-      port.addFile(path);
+    file: (path, content = "text\n") => {
+      port.addFile(path, { firstBytes: content });
+      return Promise.resolve();
+    },
+    program: (path) => {
+      port.addFile(path, { firstBytes: "text\n", isExecutable: true });
       return Promise.resolve();
     },
     link: (path, target) => {
@@ -120,11 +130,81 @@ describe.each([
     });
   });
 
+  it("inspects a file: where it leads, its executable bit and its first bytes", async () => {
+    const target = join(disk.root, "notes.md");
+    const path = join(disk.root, "link.md");
+    await disk.file(target);
+    await disk.link(path, target);
+
+    await expect(disk.port.inspect(path)).resolves.toEqual({
+      real: target,
+      kind: "file",
+      isExecutable: false,
+      firstBytes: "text\n",
+    });
+  });
+
+  it("inspects a file with an executable bit", async () => {
+    const path = join(disk.root, "tool");
+    await disk.program(path);
+
+    await expect(disk.port.inspect(path)).resolves.toMatchObject({
+      isExecutable: true,
+    });
+  });
+
+  it("reads no more than the first 16 bytes of a file, and none of an empty one", async () => {
+    const long = join(disk.root, "long.txt");
+    const empty = join(disk.root, "empty.txt");
+    await disk.file(long, "0123456789abcdefghij");
+    await disk.file(empty, "");
+
+    await expect(disk.port.inspect(long)).resolves.toMatchObject({
+      firstBytes: "0123456789abcdef",
+    });
+    await expect(disk.port.inspect(empty)).resolves.toMatchObject({
+      firstBytes: "",
+    });
+  });
+
+  it("inspects a folder as neither executable nor holding bytes", async () => {
+    const path = join(disk.root, "Tool.app");
+    await disk.folder(path);
+
+    await expect(disk.port.inspect(path)).resolves.toEqual({
+      real: path,
+      kind: "directory",
+      isExecutable: false,
+      firstBytes: "",
+    });
+  });
+
+  it("inspects nothing at a path that does not exist", async () => {
+    await expect(
+      disk.port.inspect(join(disk.root, "missing.md")),
+    ).resolves.toBeNull();
+  });
+
   it("shows a path under the home folder from ~, and any other as it is", () => {
     expect(disk.port.shown(join(disk.home, "Verdikt", "fix-login"))).toBe(
       "~/Verdikt/fix-login",
     );
     expect(disk.port.shown(disk.home)).toBe("~");
     expect(disk.port.shown("/opt/elsewhere")).toBe("/opt/elsewhere");
+  });
+});
+
+describe("NodeOpenInDiskAdapter on a file it may run and not read", () => {
+  it("still sees its executable bit", async () => {
+    const disk = await realDisk();
+    const path = join(disk.root, "tool");
+    await disk.program(path);
+    await chmod(path, 0o111);
+
+    await expect(disk.port.inspect(path)).resolves.toMatchObject({
+      isExecutable: true,
+    });
+
+    await disk.close();
   });
 });

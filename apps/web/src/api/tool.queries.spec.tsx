@@ -1,15 +1,28 @@
 import type { LastToolCalls, ToolGroups } from "@repo/sdk";
+import type {
+  NotificationPlaces,
+  SentNotification,
+} from "@repo/sdk/notification";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import {
+  notificationPlaces,
+  notifierTool,
+  sentNotification,
+} from "~/__tests__/notifiers";
+import {
   toolCall,
   toolGroups,
   toolRepoId,
   toolSummary,
 } from "~/__tests__/tools";
+import {
+  useNotificationPlaces,
+  useSentNotifications,
+} from "~/api/notification.queries";
 import { useRemoveTool } from "~/api/tool.mutations";
 import {
   useLastToolRuns,
@@ -24,6 +37,8 @@ const host = vi.hoisted(() => ({
   lastCalls: vi.fn<() => Promise<LastToolCalls>>(),
   watchCalls: vi.fn<() => Promise<AsyncGenerator<Record<string, never>>>>(),
   remove: vi.fn<(input: unknown) => Promise<null>>(),
+  places: vi.fn<() => Promise<NotificationPlaces>>(),
+  sent: vi.fn<() => Promise<{ sent: SentNotification[] }>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -36,6 +51,7 @@ vi.mock("~/lib/host", async () => {
       watchCalls: () => host.watchCalls() as never,
       remove: (input) => host.remove(input),
     },
+    notification: { places: () => host.places(), sent: () => host.sent() },
   });
 });
 
@@ -193,4 +209,60 @@ it("keeps a name two files share, since the other file is still a tool", async (
     expect(host.remove).toHaveBeenCalledWith(DELETION);
   });
   expect(namesOf(result.current.groups)).toEqual(["notes"]);
+});
+
+it("reads what a notifier tool sent again, with its last failure, when a call moves", async () => {
+  const change = Promise.withResolvers<Record<string, never>>();
+  async function* changes() {
+    yield await change.promise;
+    await new Promise(() => undefined);
+  }
+  host.watchCalls.mockResolvedValue(changes());
+  host.places.mockResolvedValue(
+    notificationPlaces({ tools: [notifierTool()] }),
+  );
+  host.sent.mockResolvedValue({
+    sent: [sentNotification({ callId: "1", outcome: "waiting" })],
+  });
+  const { result } = renderHook(
+    () => {
+      useToolFeeds();
+      return {
+        places: useNotificationPlaces().data,
+        sent: useSentNotifications("phone/notify").data,
+      };
+    },
+    { wrapper },
+  );
+  await waitFor(() => {
+    expect(result.current.sent?.[0]?.outcome).toBe("waiting");
+    expect(result.current.places?.tools[0]?.lastFailure).toBeNull();
+  });
+
+  host.places.mockResolvedValue(
+    notificationPlaces({
+      tools: [
+        notifierTool({
+          lastFailure: {
+            at: "2026-12-01T10:00:00.000Z",
+            reason: "refused",
+            isTest: false,
+          },
+        }),
+      ],
+    }),
+  );
+  host.sent.mockResolvedValue({
+    sent: [sentNotification({ callId: "1", outcome: "failed" })],
+  });
+  act(() => {
+    change.resolve({});
+  });
+
+  await waitFor(() => {
+    expect(result.current.sent?.[0]?.outcome).toBe("failed");
+    expect(result.current.places?.tools[0]?.lastFailure?.reason).toBe(
+      "refused",
+    );
+  });
 });

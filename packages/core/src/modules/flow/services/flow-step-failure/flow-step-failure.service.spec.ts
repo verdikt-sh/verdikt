@@ -1,10 +1,14 @@
+import { EventBus } from "@nestjs/cqrs";
 import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import { FlowRunInterruptedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-interrupted.event";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
+import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import { SessionEndedEvent } from "@repo/core/modules/session/domain/session/session-ended.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import {
@@ -132,6 +136,46 @@ describe("FlowStepFailureService, on a run whose step works in a session", () =>
 
     await failures.stopped(failure);
     expect(turned).toHaveBeenCalledWith(SESSION_ID, "off");
+  });
+
+  it.each([
+    { task: "turned off", isAway: false, causes: ["turned-off"] },
+    { task: "archived", isAway: true, causes: [] },
+  ])(
+    "tells a run cut because its task was $task as $causes",
+    async ({ isAway, causes }) => {
+      const told: string[] = [];
+      bed.module.get(EventBus).subscribe((event) => {
+        if (event instanceof FlowRunInterruptedEvent) {
+          told.push(event.props.cause);
+        }
+      });
+      const turns = bed.module.get(FlowTaskTurnService);
+      vi.spyOn(turns, "isOn").mockResolvedValue(false);
+      vi.spyOn(turns, "isAway").mockResolvedValue(isAway);
+
+      await failures.sessionEnded(SESSION_ID, null);
+
+      expect((await runOf()).status).toBe("interrupted");
+      expect(told).toEqual(causes);
+    },
+  );
+
+  it("says the flow tells the crash of a session whose step works, before and after it failed", async () => {
+    const flows = bed.module.get(FlowService);
+    const at = bed.clock.now();
+    await expect(flows.tellsFailureOf(SESSION_ID, at)).resolves.toBe(true);
+
+    await failures.sessionEnded(SESSION_ID, {
+      code: 1,
+      signal: null,
+      error: null,
+    });
+
+    await expect(flows.tellsFailureOf(SESSION_ID, at)).resolves.toBe(true);
+    await expect(
+      flows.tellsFailureOf(SESSION_ID, new Date(at.getTime() + 1)),
+    ).resolves.toBe(false);
   });
 
   it("forgets why a step failed once it works again", async () => {

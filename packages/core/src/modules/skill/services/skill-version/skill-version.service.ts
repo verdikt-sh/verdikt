@@ -51,6 +51,8 @@ export interface OpenSkillsInput {
   skills: readonly SkillVersion[];
 }
 
+export type ReadVersionsInUse = () => Promise<ReadonlySet<string> | null>;
+
 interface Listed {
   shelf: SkillShelf;
   sources: SkillSources;
@@ -137,11 +139,12 @@ export class SkillVersionService {
     return this.store.keepPlugins(ids);
   }
 
-  public keepOnly(digests: ReadonlySet<string>): Promise<void> {
-    return this.store.keepVersions({
-      digests,
-      savedBefore: new Date(this.clock.now().getTime() - NOT_RUN_YET_MS),
-    });
+  public async keepOnly(inUse: ReadVersionsInUse): Promise<void> {
+    const savedBefore = new Date(this.clock.now().getTime() - NOT_RUN_YET_MS);
+    const digests = await inUse();
+    if (digests !== null) {
+      await this.store.keepVersions({ digests, savedBefore });
+    }
   }
 
   private async frozenOne(

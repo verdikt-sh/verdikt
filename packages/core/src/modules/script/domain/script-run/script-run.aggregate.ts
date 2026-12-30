@@ -1,4 +1,5 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
+import { ScriptRunFailedEvent } from "@repo/core/modules/script/domain/script-run/script-run-failed.event";
 import type { ScriptName } from "@repo/core/modules/script/domain/script-run/script-run.types";
 
 export const SCRIPT_FAILURES = [
@@ -190,6 +191,16 @@ export class ScriptRunAggregate extends Entity<ScriptRunProps> {
     this.props.endedAt = at;
     this.props.log = log;
     this.touch(at);
+  }
+
+  public failureToTell(): ScriptRunFailedEvent | null {
+    const { taskId, script, status, failure, exitCode, signal } = this.props;
+    return status !== "failed" ||
+      failure === null ||
+      failure === "stopped" ||
+      failure === "interrupted"
+      ? null
+      : new ScriptRunFailedEvent({ taskId, script, failure, exitCode, signal });
   }
 
   private reset(status: ScriptRunStatus, at: Date): void {

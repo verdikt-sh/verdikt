@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { sql } from "kysely";
 
 import type {
   NewChunk,
@@ -9,6 +10,7 @@ import type {
   OwnCopy,
   OwnChunk,
   LockedCopy,
+  VersionedHead,
   ConversationCopyRepositoryPort,
 } from "~/conversations/database/conversation-copy.repository.port";
 import {
@@ -17,10 +19,7 @@ import {
   type ConversationsTransaction,
 } from "~/conversations/database/conversations.tables";
 import { lockCopiesToOpen } from "~/conversations/database/task-copies-lock.repository";
-import type {
-  CopyHead,
-  HeldChunk,
-} from "~/conversations/domain/services/chunk/chunk.domain-service";
+import type { HeldChunk } from "~/conversations/domain/services/chunk/chunk.domain-service";
 import type { StoredSize } from "~/storage/storage.service";
 
 function toHead(row: {
@@ -33,8 +32,10 @@ function toHead(row: {
   pruned_chunks: number;
   raw_bytes: number;
   deletion_asked_at: Date | null;
-}): CopyHead {
+  version: string;
+}): VersionedHead {
   return {
+    version: row.version,
     organizationId: row.org_id,
     owner: row.owner,
     taskId: row.task_id,
@@ -53,7 +54,7 @@ class TransactionCopy implements LockedCopy {
     private readonly copyId: string,
   ) {}
 
-  public async head(): Promise<CopyHead | null> {
+  public async head(): Promise<VersionedHead | null> {
     const row = await this.trx
       .selectFrom("conversation_copy")
       .select([
@@ -66,6 +67,7 @@ class TransactionCopy implements LockedCopy {
         "pruned_chunks",
         "raw_bytes",
         "deletion_asked_at",
+        sql<string>`xmin::text`.as("version"),
       ])
       .where("id", "=", this.copyId)
       .forUpdate()
@@ -143,6 +145,22 @@ class TransactionCopy implements LockedCopy {
       .where("id", "=", this.copyId)
       .execute();
   }
+
+  public async renewVersion(): Promise<void> {
+    await this.trx
+      .updateTable("conversation_copy")
+      .set((eb) => ({ stored_bytes: eb.ref("stored_bytes") }))
+      .where("id", "=", this.copyId)
+      .execute();
+  }
+
+  public async askDeletion(at: Date): Promise<void> {
+    await this.trx
+      .updateTable("conversation_copy")
+      .set({ deletion_asked_at: at })
+      .where("id", "=", this.copyId)
+      .execute();
+  }
 }
 
 @Injectable()
@@ -182,6 +200,7 @@ export class ConversationCopyRepository implements ConversationCopyRepositoryPor
       .where("owner", "=", owner)
       .where("session_id", "in", sessionIds)
       .where("deletion_asked_at", "is", null)
+      .where("chunks", ">", 0)
       .$if(before !== null, (query) => query.where("id", "<", before))
       .orderBy("id", "desc")
       .limit(limit)
@@ -192,7 +211,7 @@ export class ConversationCopyRepository implements ConversationCopyRepositoryPor
       sessionId: row.session_id,
       chunks: row.chunks,
       rawBytes: row.raw_bytes,
-      isComplete: row.chunks > 0 && row.pruned_chunks === 0,
+      isComplete: row.pruned_chunks === 0,
       updatedAt: row.updated_at,
     }));
   }
@@ -236,6 +255,7 @@ export class ConversationCopyRepository implements ConversationCopyRepositoryPor
       ])
       .where("org_id", "=", organizationId)
       .where("created_at", ">=", since)
+      .where("chunks", ">", 0)
       .$if(until !== null, (query) => query.where("created_at", "<", until))
       .$if(memberId !== null, (query) => query.where("owner", "=", memberId))
       .groupBy(["owner", "task_id"])
@@ -256,6 +276,7 @@ export class ConversationCopyRepository implements ConversationCopyRepositoryPor
         eb.fn.countAll<string>().as("count"),
       ])
       .where("org_id", "=", organizationId)
+      .where("chunks", ">", 0)
       .executeTakeFirstOrThrow();
     return { bytes: Number(bytes), count: Number(count) };
   }

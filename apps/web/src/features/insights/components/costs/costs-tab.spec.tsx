@@ -47,6 +47,7 @@ const host = vi.hoisted(() => ({
   agents: vi.fn<() => Promise<{ agents: Agent[] }>>(),
   found: [] as string[],
   report: vi.fn<(input: CostReportInput) => Promise<unknown>>(),
+  watchChanges: vi.fn<() => Promise<never>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -64,7 +65,11 @@ vi.mock("~/lib/host", async () => {
             : null,
         }),
     },
-    cost: { report: host.report as never, choices: host.choices as never },
+    cost: {
+      report: host.report as never,
+      choices: host.choices as never,
+      watchChanges: host.watchChanges,
+    },
   });
 });
 
@@ -272,6 +277,7 @@ beforeEach(() => {
   localStorage.clear();
   host.choices.mockReset().mockResolvedValue({ dimensions: DIMENSIONS });
   host.report.mockReset();
+  host.watchChanges.mockReset().mockReturnValue(new Promise(() => undefined));
   answer(reportOf(TASKS));
 });
 
@@ -300,6 +306,13 @@ it("asks for the costs of this month, by task, beside those of last month", asyn
     thenBy: null,
     filters: [],
   });
+});
+
+it("leaves the cost changes to the feed of the app, so one change is read once", async () => {
+  open();
+  await screen.findByText("Rate card export");
+
+  expect(host.watchChanges).not.toHaveBeenCalled();
 });
 
 it("shows the total, then each task with its amount, its previous amount and its share", async () => {

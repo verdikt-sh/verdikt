@@ -16,6 +16,7 @@ import {
 import { useEffect } from "react";
 
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
+import { useHostFeed } from "~/hooks/use-host-feed";
 import { invalidateArchived } from "~/lib/archived-queries";
 import { rereadRuns } from "~/lib/automation-cache";
 import {
@@ -189,22 +190,11 @@ async function follow(
 
 export function useAutomationFeed(): void {
   const queryClient = useQueryClient();
-  const connection = useHostConnectionStatus();
-  useEffect(() => {
-    if (connection !== "connected") {
-      return;
-    }
-    const stop = new AbortController();
-    void followAgainOnce(queryClient, {
-      name: "automations",
-      signal: stop.signal,
-      follow: (signal) => follow(queryClient, signal),
-      rereads: orpc.automation.key(),
-    });
-    return () => {
-      stop.abort();
-    };
-  }, [connection, queryClient]);
+  useHostFeed({
+    name: "automations",
+    follow: (signal) => follow(queryClient, signal),
+    rereads: orpc.automation.key(),
+  });
 }
 
 export function useShownTaskFeed(taskId: string | null): void {

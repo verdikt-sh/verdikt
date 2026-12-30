@@ -90,6 +90,10 @@ export class ConversationPruningService {
     await this.deleteCopies(organizationId, emptied);
   }
 
+  public deleteCopy(copyId: string): Promise<void> {
+    return this.deleteCopies(this.accounts.organizationId(), [copyId]);
+  }
+
   private async deleteCopies(
     organizationId: string,
     copyIds: readonly string[],

@@ -30,10 +30,11 @@ import {
   ToolResultDomainService,
 } from "@repo/core/modules/tool/domain/services/tool-result/tool-result.domain-service";
 import { ToolCallAggregate } from "@repo/core/modules/tool/domain/tool-call/tool-call.aggregate";
-import type {
-  ToolCallEnd,
-  ToolCaller,
-  ToolFlowCaller,
+import {
+  isToolAsker,
+  type ToolCallEnd,
+  type ToolCaller,
+  type ToolFlowCaller,
 } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 import {
   ToolCallNotFoundException,
@@ -97,7 +98,7 @@ export function ownerOfStep({
 }
 
 function ownersOf(caller: ToolCaller): ToolCallsOwner[] {
-  if (caller.kind === "person") {
+  if (!isToolAsker(caller)) {
     return [];
   }
   return [
@@ -166,7 +167,7 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
         live.stop.abort();
         const { call } = live;
         const [log, at] = [this.watch.closeLog(live), this.clock.now()];
-        if (!live.mayHaveStarted && call.caller.kind !== "person") {
+        if (!live.mayHaveStarted && isToolAsker(call.caller)) {
           call.end({ ...notRun("refused", CLOSED), log, at });
         } else {
           call.interrupt({ log, at });
@@ -290,11 +291,11 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
 
   private inTurn(asked: OpeningCall): Promise<void> {
     const { caller, name } = asked.input;
-    return caller.kind === "person"
-      ? this.played(asked)
-      : this.turns.run(JSON.stringify([caller.taskId, name]), () =>
+    return isToolAsker(caller)
+      ? this.turns.run(JSON.stringify([caller.taskId, name]), () =>
           this.played(asked),
-        );
+        )
+      : this.played(asked);
   }
 
   private async played(asked: OpeningCall): Promise<void> {
@@ -325,7 +326,7 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
       if (end !== CHANGED) {
         return end;
       }
-      if (asked.input.caller.kind === "person") {
+      if (!isToolAsker(asked.input.caller)) {
         return notRun("refused", TOOL_CHANGED);
       }
     }
@@ -343,7 +344,7 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
       command: { ...command, args: [...command.args, ...args] },
       cwd: placed.runsIn,
       env,
-      timeoutMs: tool.header.timeoutMs,
+      timeoutMs: input.hasNoTimeLimit === true ? null : tool.header.timeoutMs,
       signal: live.stop.signal,
       standing: () => this.standings.sinceChecked(placed, input),
       onStarting: () => {
@@ -397,7 +398,10 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
       code === 0 && signal === null
         ? this.results.read({
             printed,
-            declared: tool.header.outputs,
+            declared:
+              live.call.caller.kind === "notification"
+                ? []
+                : tool.header.outputs,
             mask: (text) => this.secrets.maskText(text),
           })
         : null;

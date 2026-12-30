@@ -1,5 +1,6 @@
 import { NodePtyAdapter } from "@repo/core/modules/pty/adapters/pty/node-pty.adapter";
 import type { PtySpawnInput } from "@repo/core/modules/pty/adapters/pty/pty.port";
+import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import type { IPty } from "node-pty";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -14,15 +15,18 @@ const INPUT: PtySpawnInput = {
 interface RecordedPty {
   calls: string[];
   dataListeners: number;
+  socket: { destroyed: boolean };
   exit: (event: { exitCode: number; signal?: number }) => void;
   pty: IPty;
 }
 
 function recordedPty(): RecordedPty {
   const calls: string[] = [];
-  const pty: Partial<IPty> = {
+  const socket = { destroyed: false };
+  const pty: Partial<IPty> & { fd: number; _socket: typeof socket } = {
     pid: 4242,
-    write: () => calls.push("write"),
+    fd: -1,
+    _socket: socket,
     resize: () => calls.push("resize"),
     pause: () => calls.push("pause"),
     resume: () => calls.push("resume"),
@@ -38,6 +42,7 @@ function recordedPty(): RecordedPty {
   const recorded: RecordedPty = {
     calls,
     dataListeners: 0,
+    socket,
     exit: () => {},
     pty: pty as IPty,
   };
@@ -50,20 +55,35 @@ function adapterOver(
 ): {
   adapter: NodePtyAdapter;
   loads: () => number;
+  logger: FakeLoggerAdapter;
 } {
+  const logger = new FakeLoggerAdapter();
   let loads = 0;
-  const adapter = new NodePtyAdapter(() => {
-    loads += 1;
-    return { spawn: () => recorded.pty };
-  }, ended);
-  return { adapter, loads: () => loads };
+  const adapter = new NodePtyAdapter(
+    logger,
+    () => {
+      loads += 1;
+      return { spawn: () => recorded.pty };
+    },
+    ended,
+  );
+  return { adapter, loads: () => loads, logger };
 }
 
 const END_WATCH_MS = 15;
 
 describe("NodePtyAdapter", () => {
+  it("throws when node-pty no longer shows its descriptor", () => {
+    const recorded = recordedPty();
+    Reflect.deleteProperty(recorded.pty, "_socket");
+
+    expect(() => adapterOver(recorded).adapter.spawn(INPUT)).toThrow(
+      "node-pty does not show its descriptor",
+    );
+  });
+
   it("throws when the loaded module has no spawn", () => {
-    const adapter = new NodePtyAdapter(() => ({}));
+    const adapter = new NodePtyAdapter(new FakeLoggerAdapter(), () => ({}));
 
     expect(() => adapter.spawn(INPUT)).toThrow("node-pty has no spawn");
   });
@@ -92,7 +112,8 @@ describe("NodePtyAdapter", () => {
 
   it("passes nothing on to the terminal once disposed", () => {
     const recorded = recordedPty();
-    const pty = adapterOver(recorded).adapter.spawn(INPUT);
+    const { adapter, logger } = adapterOver(recorded);
+    const pty = adapter.spawn(INPUT);
 
     pty.dispose();
     pty.write("after\r");
@@ -102,7 +123,50 @@ describe("NodePtyAdapter", () => {
     pty.onData(() => {});
 
     expect(recorded.calls).toEqual([]);
+    expect(logger.entries).toEqual([]);
     expect(recorded.dataListeners).toBe(0);
+  });
+});
+
+describe("NodePtyAdapter once its program ended", () => {
+  it("passes nothing on to the terminal, whose descriptor may already be another's", () => {
+    const recorded = recordedPty();
+    const { adapter, logger } = adapterOver(recorded);
+    const pty = adapter.spawn(INPUT);
+
+    recorded.exit({ exitCode: 0 });
+    pty.write("after\r");
+    pty.resize({ cols: 100, rows: 30 });
+    pty.pause();
+    pty.resume();
+
+    expect(recorded.calls).toEqual([]);
+    expect(logger.entries).toEqual([]);
+  });
+
+  it("passes nothing on once the descriptor closed, before the exit is known", () => {
+    const recorded = recordedPty();
+    const { adapter, logger } = adapterOver(recorded);
+    const pty = adapter.spawn(INPUT);
+
+    recorded.socket.destroyed = true;
+    pty.write("after\r");
+    pty.resize({ cols: 100, rows: 30 });
+
+    expect(recorded.calls).toEqual([]);
+    expect(logger.entries).toEqual([]);
+  });
+
+  it("lets any failure of a resize through", () => {
+    const recorded = recordedPty();
+    recorded.pty.resize = () => {
+      throw new Error("ioctl(2) failed, ENOTTY");
+    };
+    const pty = adapterOver(recorded).adapter.spawn(INPUT);
+
+    expect(() => {
+      pty.resize({ cols: 100, rows: 30 });
+    }).toThrow("ENOTTY");
   });
 });
 

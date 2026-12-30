@@ -29,7 +29,7 @@ _Avoid_: module, include, shared file
 ### What a tool says of itself
 
 **Tool header**:
-The first comment of a tool, whose first sentence describes it and whose YAML lines name its inputs, its outputs, its secrets, its confirm and its timeout.
+The first comment of a tool, whose first sentence describes it and whose YAML lines name its inputs, its outputs, its secrets, its confirm, its timeout and whether it receives notifications.
 _Avoid_: front matter, manifest, metadata
 
 **Tool input**:
@@ -83,7 +83,7 @@ One run of a tool, from the moment it is asked for: who asked, the values, what 
 _Avoid_: execution, job, invocation
 
 **Caller**:
-Who asks for a tool call: a person, an agent in its session or a step of a flow, whose script may call one too.
+Who asks for a tool call: a person, an agent in its session, a step of a flow, whose script may call one too, or a **Notification** sent to a **Notifier tool**, which asks nobody anything (ADR-0336).
 _Avoid_: author, requester, source
 
 **Tool command**:

@@ -1,6 +1,6 @@
 import { setTimeout as pause } from "node:timers/promises";
 
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import type {
   PtyKey,
@@ -30,13 +30,17 @@ const VISIBLE_ESCAPE = "\u241B";
 const LATER: ReadonlySet<PtyTypingOutcome> = new Set(["not-ready", "gone"]);
 
 @Injectable()
-export class SessionTypingService {
+export class SessionTypingService implements OnModuleInit {
   public constructor(
     private readonly sessions: SessionService,
     private readonly terminals: OpenTerminalsService,
     @Inject(SESSION_TYPING_TIMINGS)
     private readonly timings: SessionTypingTimings,
   ) {}
+
+  public onModuleInit(): void {
+    this.sessions.typing().typeWith((message) => this.send(message));
+  }
 
   public send({ sessionId, text }: SentMessage): Promise<void> {
     return this.type(sessionId, {
@@ -55,7 +59,7 @@ export class SessionTypingService {
   private async type(sessionId: string, typing: PtyTyping): Promise<void> {
     const until = performance.now() + this.timings.readyWithinMs;
     for (;;) {
-      const outcome = await this.sessions.typeInto(sessionId, {
+      const outcome = await this.sessions.typing().typeInto(sessionId, {
         answersOnly: typing.kind === "keys",
         type: () => this.typed(sessionId, typing),
       });

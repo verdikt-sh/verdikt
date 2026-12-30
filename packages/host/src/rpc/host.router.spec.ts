@@ -48,11 +48,7 @@ import {
   type TaskList,
   terminalProgramSchema,
 } from "@repo/sdk";
-import {
-  EXCEPTION_CODES,
-  exceptionDataOf,
-  isExceptionCode,
-} from "@repo/sdk/exception-codes";
+import { exceptionDataOf, isExceptionCode } from "@repo/sdk/exception-codes";
 import {
   isAcknowledgement as isPageAcknowledgement,
   MAX_INPUT_CHARS,
@@ -256,12 +252,8 @@ describe("host router over a message port", () => {
       agent: null,
       defaultAgent: null,
       agentChoices: {},
-      notifyReplyFinished: true,
-      notifyNeedsYou: true,
-      notifyFlows: true,
-      notifyComments: true,
-      notifyStorage: true,
       notificationSound: true,
+      keepAwake: false,
       reportWriter: "agent",
       reportPostsWithGh: true,
       reportAttachesActions: true,
@@ -402,6 +394,35 @@ describe("host router over a message port", () => {
       await expect(client.notification.permission()).resolves.toEqual({
         permission: "allowed",
       });
+    });
+
+    it("tells the events this device shows, and keeps a choice", async () => {
+      const before = await client.notification.places();
+      expect(before).toMatchObject({ tools: [], offered: [] });
+      expect(before.deviceEvents).toContain("reply-finished");
+
+      await client.notification.choose({
+        tool: null,
+        event: "reply-finished",
+        isOn: false,
+      });
+
+      const after = await client.notification.places();
+      expect(after.deviceEvents).toEqual(
+        before.deviceEvents.filter((event) => event !== "reply-finished"),
+      );
+    });
+
+    it("refuses to choose for a tool that gets no notification", async () => {
+      const [error] = await safe(
+        client.notification.choose({
+          tool: "phone/notify",
+          event: "comment",
+          isOn: true,
+        }),
+      );
+
+      expect(error).toMatchObject({ code: "NOTIFIER_TOOL.NOT_FOUND" });
     });
 
     it("opens the system's notification settings", async () => {
@@ -1057,12 +1078,6 @@ describe("host router over a message port", () => {
     null,
   ])("agrees with the sdk on whether %s is an acknowledgement", (frame) => {
     expect(isAcknowledgement(frame)).toBe(isPageAcknowledgement(frame));
-  });
-
-  it("publishes every exception code core declares", () => {
-    expect([...EXCEPTION_CODES].toSorted()).toEqual(
-      Object.values(CORE_EXCEPTION_CODES).toSorted(),
-    );
   });
 
   it.each([

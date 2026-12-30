@@ -250,10 +250,11 @@ export class StartAccountService implements OnModuleDestroy {
     if (account === null) {
       return "not-chosen";
     }
-    if (
-      this.list.isLeaving(account.id) ||
-      (await this.states.current(account)).state === "signed-out"
-    ) {
+    if (this.list.isLeaving(account.id)) {
+      return "signed-out";
+    }
+    if ((await this.states.current(account)).state === "signed-out") {
+      this.states.signedOut(account);
       return "signed-out";
     }
     const env = await this.providers

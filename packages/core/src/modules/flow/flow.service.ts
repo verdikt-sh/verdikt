@@ -814,6 +814,10 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.movedOnFrom(sessionId);
   }
 
+  public tellsFailureOf(sessionId: string, at: Date): Promise<boolean> {
+    return this.reads.tellsFailureOf(sessionId, at);
+  }
+
   public stepPlayedBy(sessionId: string): Promise<RunningStep | null> {
     return this.reads.stepPlayedBy(sessionId);
   }

@@ -47,6 +47,7 @@ import {
 import {
   type FreezeSkillsInput,
   type OpenSkillsInput,
+  type ReadVersionsInUse,
   SkillVersionService,
 } from "@repo/core/modules/skill/services/skill-version/skill-version.service";
 
@@ -233,8 +234,8 @@ export class SkillService {
     return this.versions.keepPlugins(ids);
   }
 
-  public keepOnlyVersions(digests: ReadonlySet<string>): Promise<void> {
-    return this.versions.keepOnly(digests);
+  public keepOnlyVersions(inUse: ReadVersionsInUse): Promise<void> {
+    return this.versions.keepOnly(inUse);
   }
 
   public unique(skills: readonly Skill[]): Skill[] {

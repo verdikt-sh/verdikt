@@ -505,7 +505,9 @@ test.describe("the terminal on the page", () => {
       await expect(dialog).toBeHidden();
       await expectTerminalText(page, "echo:first");
       await expectTerminalText(page, "echo:second");
-      await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+      await expect(
+        taskShell(page).locator(".xterm-helper-textarea"),
+      ).toBeFocused();
     });
   });
 
@@ -518,7 +520,9 @@ test.describe("the terminal on the page", () => {
       await expect(dialog).toContainText("1 character you cannot see");
       await dialog.getByRole("button", { name: /^Paste anyway/u }).click();
       await expect(dialog).toBeHidden();
-      await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+      await expect(
+        taskShell(page).locator(".xterm-helper-textarea"),
+      ).toBeFocused();
       await page.keyboard.press("Enter");
 
       await expectTerminalText(page, "echo:ls ␛[31mred");
@@ -573,7 +577,9 @@ test.describe("the terminal on the page", () => {
       const dialog = pasteDialog(page);
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await expect(dialog).toBeHidden();
-      await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+      await expect(
+        taskShell(page).locator(".xterm-helper-textarea"),
+      ).toBeFocused();
       await typeLine(page, "after");
 
       await expectTerminalText(page, "echo:after");
@@ -633,7 +639,7 @@ test.describe("the terminal on the page", () => {
     await withFakeShell("echo", async (app, page) => {
       await page.emulateMedia({ colorScheme: "light" });
       await openTaskShell(app, page);
-      const background = page.locator(".xterm-scrollable-element");
+      const background = taskShell(page).locator(".xterm-scrollable-element");
 
       const root = page.locator("html");
       await expect(root).not.toHaveClass(/\bdark\b/);

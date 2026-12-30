@@ -22,12 +22,17 @@ import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CoreFrictionModule } from "@repo/core/modules/friction/friction.module";
 import { CoreGitModule } from "@repo/core/modules/git/git.module";
 import { CoreInsightsModule } from "@repo/core/modules/insights/insights.module";
+import { CoreKeepAwakeModule } from "@repo/core/modules/keep-awake/keep-awake.module";
+import type { KeepAwakeDelegate } from "@repo/core/modules/keep-awake/keep-awake.service";
 import { CoreLabelModule } from "@repo/core/modules/label/label.module";
 import { loadTimingsOf } from "@repo/core/modules/load/load.config";
 import { CoreLoadModule } from "@repo/core/modules/load/load.module";
 import { CoreLoggingModule } from "@repo/core/modules/logging/logging.module";
 import { CoreNotificationModule } from "@repo/core/modules/notification/notification.module";
-import type { NotifierDelegates } from "@repo/core/modules/notification/notification.service";
+import type {
+  NotifierDelegates,
+  PresenceDelegate,
+} from "@repo/core/modules/notification/notification.service";
 import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
@@ -81,11 +86,19 @@ export interface HostModuleOptions {
   onMigrating?: () => void;
   pickFolder?: () => Promise<string | null>;
   notifier?: NotifierDelegates;
+  presence?: PresenceDelegate;
+  keepAwake?: KeepAwakeDelegate;
 }
 
 function pickNoFolder(): Promise<string | null> {
   return Promise.resolve(null);
 }
+
+function unknownPresence(): Promise<null> {
+  return Promise.resolve(null);
+}
+
+function letSleep(): void {}
 
 const SILENT_NOTIFIER: NotifierDelegates = {
   notify: () => Promise.resolve(),
@@ -115,6 +128,8 @@ export class HostModule {
     onMigrating,
     pickFolder,
     notifier,
+    presence,
+    keepAwake,
   }: HostModuleOptions): DynamicModule {
     return {
       module: HostModule,
@@ -186,9 +201,11 @@ export class HostModule {
         CoreProblemReportModule,
         CoreNotificationModule.forRoot({
           notifier: notifier ?? SILENT_NOTIFIER,
+          presence: presence ?? unknownPresence,
           sayStorageAlert: (alert) =>
             storageAlertWords(alert, (ratio) => PERCENT.format(ratio)),
         }),
+        CoreKeepAwakeModule.forRoot({ keepAwake: keepAwake ?? letSleep }),
         CoreTaskPanelModule,
         CoreLoadModule.forRoot({ timings: loadTimingsOf(testLoad ?? null) }),
       ],

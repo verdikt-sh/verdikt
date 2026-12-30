@@ -11,6 +11,7 @@ import {
   type SessionStatus,
 } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
+import { SessionCountService } from "@repo/core/modules/session/services/session-count/session-count.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
 import type { SessionPlace } from "@repo/core/modules/session/services/session-write/session-write.service";
 
@@ -46,6 +47,7 @@ export class SessionViewService {
     private readonly status: SessionStatusService,
     private readonly conversations: SessionConversationService,
     private readonly agents: AgentProviderService,
+    private readonly counts: SessionCountService,
   ) {}
 
   public async forTasks(
@@ -99,16 +101,6 @@ export class SessionViewService {
         };
   }
 
-  public async countsFor(
-    taskIds: readonly string[],
-  ): Promise<Map<string, number>> {
-    const counts = new Map<string, number>();
-    for (const session of await this.sessions.findEveryByTasks(taskIds)) {
-      counts.set(session.taskId, (counts.get(session.taskId) ?? 0) + 1);
-    }
-    return counts;
-  }
-
   public async archived(): Promise<ArchivedSessionView[]> {
     return (await this.sessions.findArchived()).flatMap((session) =>
       session.archivedAt === null
@@ -138,6 +130,10 @@ export class SessionViewService {
       conversationMissing: this.conversations.isMissing(session.id),
       agent: session.agent,
     };
+  }
+
+  public countsFor(taskIds: readonly string[]): Promise<Map<string, number>> {
+    return this.counts.countsFor(taskIds);
   }
 
   private mayBeBusy({ id, state, status }: SessionView): boolean {

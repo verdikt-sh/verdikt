@@ -15,7 +15,6 @@ import {
   viewOf,
 } from "@repo/core/modules/command-question/domain/command-question/command-question.types";
 import { StepQuestionAskedEvent } from "@repo/core/modules/command-question/domain/command-question/step-question-asked.event";
-import { StepQuestionClosedEvent } from "@repo/core/modules/command-question/domain/command-question/step-question-closed.event";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -65,6 +64,7 @@ interface KeptQuestion {
   readonly question: OpenCommandQuestion;
   readonly key: string;
   readonly run: AskCommandQuestionInput["run"];
+  readonly closed: PromiseWithResolvers<void>;
   readonly settled: PromiseWithResolvers<CommandQuestionSettlement>;
   state: "open" | "running" | "settled";
 }
@@ -109,9 +109,16 @@ export class CommandQuestionService {
     const askedAt = this.clock.now();
     const question = { ...words, id: uuidV7(askedAt), askedAt };
     const settled = Promise.withResolvers<CommandQuestionSettlement>();
-    this.kept.set(question.id, { question, key, run, settled, state: "open" });
+    this.kept.set(question.id, {
+      question,
+      key,
+      run,
+      settled,
+      closed: Promise.withResolvers<void>(),
+      state: "open",
+    });
     this.told();
-    await this.showNeed(words);
+    await this.showNeed(question);
     return {
       id: question.id,
       isKnown: false,
@@ -125,9 +132,19 @@ export class CommandQuestionService {
     );
   }
 
+  public requestOf({
+    asker,
+    action,
+    subjects,
+  }: Pick<CommandQuestionWords, "asker" | "action" | "subjects">): string {
+    return `${asker} wants to ${action} ${subjects.join(", ")}`.trim();
+  }
+
   public find(id: string): {
     question: OpenCommandQuestion;
     settlement: Promise<CommandQuestionSettlement>;
+    closed: Promise<void>;
+    isOpen: boolean;
     isSettled: boolean;
   } | null {
     const found = this.kept.get(id) ?? null;
@@ -135,6 +152,8 @@ export class CommandQuestionService {
       found && {
         question: found.question,
         settlement: found.settled.promise,
+        closed: found.closed.promise,
+        isOpen: found.state === "open",
         isSettled: found.state === "settled",
       }
     );
@@ -163,6 +182,7 @@ export class CommandQuestionService {
       });
     }
     found.state = "running";
+    found.closed.resolve();
     this.told();
     await this.hideNeed(found.question.owner);
     const settlement = await found.run(hidden).catch((error: unknown) => {
@@ -246,6 +266,7 @@ export class CommandQuestionService {
     settlement: CommandQuestionSettlement,
   ): Promise<CommandQuestionSettlement> {
     found.state = "settled";
+    found.closed.resolve();
     found.settled.resolve(settlement);
     this.told();
     await this.hideNeed(found.question.owner);
@@ -256,40 +277,32 @@ export class CommandQuestionService {
     this.opened.publish(this.open());
   }
 
-  private async showNeed({
-    owner,
-    asker,
-    action,
-    subjects,
-  }: CommandQuestionWords): Promise<void> {
-    const request = `${asker} wants to ${action} ${subjects.join(", ")}`.trim();
+  private async showNeed(question: OpenCommandQuestion): Promise<void> {
+    const { id: questionId, owner } = question;
+    const request = this.requestOf(question);
     if (owner.kind === "session") {
       await this.sessions.awaitPerson({
         taskId: owner.taskId,
         sessionId: owner.sessionId,
+        questionId,
         request,
       });
       return;
     }
     const { taskId, runId, seq } = owner;
     this.eventBus.publish(
-      new StepQuestionAskedEvent({ taskId, runId, seq, request }),
+      new StepQuestionAskedEvent({ taskId, runId, seq, questionId, request }),
     );
   }
 
   private async hideNeed(owner: CommandActor): Promise<void> {
     if (
-      this.ofOwner(commandActorKeyOf(owner)).some(
+      owner.kind === "session" &&
+      !this.ofOwner(commandActorKeyOf(owner)).some(
         ({ state }) => state === "open",
       )
     ) {
-      return;
-    }
-    if (owner.kind === "session") {
       await this.sessions.personAnswered(owner.sessionId);
-      return;
     }
-    const { runId, seq } = owner;
-    this.eventBus.publish(new StepQuestionClosedEvent({ runId, seq }));
   }
 }

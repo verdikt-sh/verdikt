@@ -13,6 +13,10 @@ import {
   type AutomationDb,
 } from "@repo/core/modules/automation/database/automation.tables";
 import {
+  AUTOMATION_REPOSITORY,
+  type AutomationRepositoryPort,
+} from "@repo/core/modules/automation/database/automation/automation.repository.port";
+import {
   AutomationMapper,
   type AutomationSaveArgs,
   COPIED_KEYS,
@@ -33,24 +37,19 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
 
   public constructor(
     @Inject(AUTOMATION_DB) private readonly db: AutomationDb,
+    @Inject(AUTOMATION_REPOSITORY)
+    private readonly automations: AutomationRepositoryPort,
     private readonly server: ServerService,
     private readonly preferences: PreferenceService,
     private readonly clock: ClockService,
   ) {}
 
-  public async open(orgId: string): Promise<void> {
-    await this.db
-      .insertInto("automation_outbox_target")
-      .values({ org_id: orgId })
-      .onConflict((conflict) => conflict.column("org_id").doNothing())
-      .execute();
+  public open(orgId: string): Promise<void> {
+    return this.automations.startWaiting(orgId);
   }
 
-  public async close(orgId: string): Promise<void> {
-    await this.db
-      .deleteFrom("automation_outbox_target")
-      .where("org_id", "=", orgId)
-      .execute();
+  public close(_orgId: string): Promise<void> {
+    return Promise.resolve();
   }
 
   public async waiting(writer: SyncWriter): Promise<number> {
@@ -70,10 +69,7 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
     again = false,
     ...scope
   }: SyncUploadPageInput): Promise<AutomationSaveArgs[]> {
-    if (!again && !this.isTaken(scope.orgId)) {
-      if (after === null) {
-        await this.hold(scope);
-      }
+    if (!again) {
       return [];
     }
     const rows = await this.inScope(scope)
@@ -98,14 +94,8 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
     return rows.map((row) => this.#mapper.toArgs(row, deviceId));
   }
 
-  public async uploadCount(scope: SyncUploadScope): Promise<number> {
-    if (!this.isTaken(scope.orgId)) {
-      return 0;
-    }
-    const row = await this.inScope(scope)
-      .select((eb) => eb.fn.countAll<number | string>().as("count"))
-      .executeTakeFirstOrThrow();
-    return Number(row.count);
+  public uploadCount(): Promise<number> {
+    return Promise.resolve(0);
   }
 
   public async outboxPage(
@@ -201,25 +191,6 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
     return (await this.preferences.localIdentity(this.clock.now())).owner;
   }
 
-  private async hold(scope: SyncUploadScope): Promise<void> {
-    await this.db
-      .insertInto("automation_outbox")
-      .columns(["org_id", "automation_id", "revision"])
-      .expression(
-        this.inScope(scope).select((eb) => [
-          "automation.org_id",
-          "automation.id",
-          eb.lit(1).as("revision"),
-        ]),
-      )
-      .onConflict((conflict) =>
-        conflict.columns(["org_id", "automation_id"]).doUpdateSet((update) => ({
-          revision: update("automation_outbox.revision", "+", 1),
-        })),
-      )
-      .execute();
-  }
-
   private automationsOf({ orgId, owner }: SyncWriter) {
     return this.db
       .selectFrom("automation")
@@ -240,16 +211,9 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
       .where("automation.owner", "=", owner);
   }
 
-  private inScope({ orgId, owner, since }: SyncUploadScope) {
-    return this.db
-      .selectFrom("automation")
-      .where("automation.org_id", "=", orgId)
-      .where("automation.owner", "=", owner)
-      .$if(since === null, (query) =>
-        query.where("automation.deleted_at", "is", null),
-      )
-      .$if(since !== null, (query) =>
-        query.where("automation.updated_at", ">=", since ?? new Date(0)),
-      );
+  private inScope({ since, ...writer }: SyncUploadScope) {
+    return this.automationsOf(writer)
+      .clearSelect()
+      .where("automation.updated_at", ">=", since ?? new Date(0));
   }
 }

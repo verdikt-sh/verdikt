@@ -353,7 +353,7 @@ function driverWith(
       .entries()) {
       await bed.module
         .get(PreferenceService)
-        .set("notifyComments", page.wanted);
+        .set("deviceNotifications", { comment: page.wanted });
       const told = bed.notifier.notified.length;
       await service.handle(
         new CommentsPulledEvent(orgId, {

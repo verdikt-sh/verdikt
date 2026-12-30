@@ -1,34 +1,31 @@
 import { Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { StepQuestionAskedEvent } from "@repo/core/modules/command-question/domain/command-question/step-question-asked.event";
-import { StepQuestionClosedEvent } from "@repo/core/modules/command-question/domain/command-question/step-question-closed.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { NotificationTextDomainService } from "@repo/core/modules/notification/domain/services/notification-text/notification-text.domain-service";
 import { NotificationDeliveryService } from "@repo/core/modules/notification/services/notification-delivery/notification-delivery.service";
-import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import { QuestionAskService } from "@repo/core/modules/notification/services/question-ask/question-ask.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 
-type StepQuestionEvent = StepQuestionAskedEvent | StepQuestionClosedEvent;
-
-@EventsHandler(StepQuestionAskedEvent, StepQuestionClosedEvent)
+@EventsHandler(StepQuestionAskedEvent)
 @Injectable()
-export class CommandQuestionNotificationService implements IEventHandler<StepQuestionEvent> {
+export class CommandQuestionNotificationService implements IEventHandler<StepQuestionAskedEvent> {
   private readonly logger: LoggerPort;
 
   public constructor(
-    private readonly preferences: PreferenceService,
     private readonly tasks: TaskService,
     private readonly flows: FlowService,
     private readonly texts: NotificationTextDomainService,
     private readonly delivery: NotificationDeliveryService,
+    private readonly asks: QuestionAskService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "notification" });
   }
 
-  public async handle(event: StepQuestionEvent): Promise<void> {
+  public async handle(event: StepQuestionAskedEvent): Promise<void> {
     const { runId, seq } = event.props;
     try {
       await this.delivery.inOrder(runId, () => this.told(event));
@@ -41,16 +38,10 @@ export class CommandQuestionNotificationService implements IEventHandler<StepQue
     }
   }
 
-  private async told(event: StepQuestionEvent): Promise<void> {
-    if (event instanceof StepQuestionClosedEvent) {
-      await this.delivery.clear({
-        kind: "notification",
-        id: this.texts.suspendedId(event.props),
-      });
-      return;
-    }
-    const { props } = event;
-    if (!(await this.preferences.get("notifyNeedsYou"))) {
+  private async told({ props }: StepQuestionAskedEvent): Promise<void> {
+    const { runId, questionId, request } = props;
+    const command = this.asks.ofCommand(questionId, request);
+    if (command === null || !(await this.delivery.isWanted("tool-ask"))) {
       return;
     }
     const [task, trail, read, sound] = await Promise.all([
@@ -59,16 +50,29 @@ export class CommandQuestionNotificationService implements IEventHandler<StepQue
       this.flows.runStep(props),
       this.delivery.sound(),
     ]);
-    await this.delivery.deliver(
-      this.texts.stepSuspended({
-        ...props,
-        waitsFor: "permission",
-        text: props.request,
-        task: task ?? "",
-        flow: read?.run.flowName ?? "",
-        trail,
-        sound,
-      }),
+    const { ask, detail, closed } = command;
+    const id = this.texts.commandAskedId(props, questionId);
+    await this.delivery.deliver({
+      event: "tool-ask",
+      detail,
+      ask,
+      notification: {
+        ...this.texts.stepSuspended({
+          ...props,
+          waitsFor: "permission",
+          text: request,
+          task: task ?? "",
+          flow: read?.run.flowName ?? "",
+          trail,
+          sound,
+        }),
+        id,
+      },
+    });
+    void closed.then(() =>
+      this.delivery.inOrder(runId, () =>
+        this.delivery.clear({ kind: "notification", id }),
+      ),
     );
   }
 }

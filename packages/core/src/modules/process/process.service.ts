@@ -204,7 +204,7 @@ export class ProcessService
     id: string,
     graceMs = this.timings.graceMs,
   ): Promise<ReapOutcome> {
-    return this.reapWith(id, { graceMs, hangUp: true });
+    return this.reapWith(id, { graceMs, stopping: false });
   }
 
   public async reapOwner(owner: ProcessOwner): Promise<ReapOutcome[]> {
@@ -269,7 +269,7 @@ export class ProcessService
         ...[...this.records.keys()].map((id) =>
           this.reapWith(id, {
             graceMs: this.timings.shutdownGraceMs,
-            hangUp: false,
+            stopping: true,
           }),
         ),
       ]),
@@ -323,9 +323,9 @@ export class ProcessService
     });
     const intent = this.writeIntent(input);
     const { id } = intent;
-    const { env, beforeStop = null } = input;
+    const { env, beforeStop = null, runsInPty = false } = input;
     const { spawned, record } = await this.launcher
-      .spawnMarked(intent, { spawn, env, beforeStop })
+      .spawnMarked(intent, { spawn, env, beforeStop, runsInPty })
       .catch((error: unknown) => {
         this.persist();
         throw error;
@@ -375,17 +375,15 @@ export class ProcessService
 
   private reapWith(
     id: string,
-    { graceMs, hangUp }: { graceMs: number; hangUp: boolean },
+    { graceMs, stopping }: { graceMs: number; stopping: boolean },
   ): Promise<ReapOutcome> {
     const record = this.records.get(id);
     if (record === undefined) {
       return Promise.resolve(this.leftovers.has(id) ? "unconfirmed" : "dead");
     }
-    const hangupMs =
-      hangUp && record.owner.kind === "session" ? this.timings.hangupMs : null;
     record.reaping ??= this.reapRecord(
       record,
-      this.reaper.optionsOf(graceMs, hangupMs),
+      this.reaper.optionsFor(record, { graceMs, stopping }),
     );
     return record.reaping;
   }

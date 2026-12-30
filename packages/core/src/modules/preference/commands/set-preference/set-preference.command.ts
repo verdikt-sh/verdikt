@@ -24,12 +24,8 @@ interface SettableValues {
   agent: string | null;
   defaultAgent: string | null;
   agentChoices: AgentChoices;
-  notifyReplyFinished: boolean;
-  notifyNeedsYou: boolean;
-  notifyFlows: boolean;
-  notifyComments: boolean;
-  notifyStorage: boolean;
   notificationSound: boolean;
+  keepAwake: boolean;
   reportWriter: ReportWriter;
   reportPostsWithGh: boolean;
   reportAttachesActions: boolean;

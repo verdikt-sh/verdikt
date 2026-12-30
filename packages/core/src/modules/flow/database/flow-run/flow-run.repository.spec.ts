@@ -222,6 +222,60 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(saved.stepAt(0)?.earlier).toHaveLength(1);
     });
 
+    it("gives each run its own steps and attempts, in order, when it reads several", async () => {
+      const several = [1, 2, 3].map((index) => {
+        const one = run(index);
+        one.advance({
+          fromSeq: 0,
+          nextSessionId: idOf(200 + index),
+          at: LATER,
+        });
+        if (index !== 2) {
+          one.stepFailed({ seq: 1, reason: "claude stopped", at: LATER });
+          one.rerun({ seq: 1, sessionId: idOf(300 + index), at: LATER });
+        }
+        return one;
+      });
+      await runs.save([...several, run(4, { at: LATER })]);
+
+      expect(
+        (await runs.ofTasks(["task-1"])).map(({ id, steps }) => ({
+          id,
+          steps: steps.map(({ seq, sessionId, earlier }) => ({
+            seq,
+            sessionId,
+            earlier: earlier.map((attempt) => attempt.sessionId),
+          })),
+        })),
+      ).toEqual([
+        {
+          id: idOf(1),
+          steps: [
+            { seq: 0, sessionId: idOf(101), earlier: [] },
+            { seq: 1, sessionId: idOf(301), earlier: [idOf(201)] },
+          ],
+        },
+        {
+          id: idOf(2),
+          steps: [
+            { seq: 0, sessionId: idOf(102), earlier: [] },
+            { seq: 1, sessionId: idOf(202), earlier: [] },
+          ],
+        },
+        {
+          id: idOf(3),
+          steps: [
+            { seq: 0, sessionId: idOf(103), earlier: [] },
+            { seq: 1, sessionId: idOf(303), earlier: [idOf(203)] },
+          ],
+        },
+        {
+          id: idOf(4),
+          steps: [{ seq: 0, sessionId: idOf(104), earlier: [] }],
+        },
+      ]);
+    });
+
     it("finds the runs of many sessions, by an earlier attempt too, however long the list is", async () => {
       const tried = run(1);
       tried.exited({

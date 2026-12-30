@@ -106,6 +106,7 @@ export class ToolValuesDomainService {
           "timeout" in written
             ? this.timeoutMs(reading, written.timeout)
             : DEFAULT_TOOL_TIMEOUT_MS,
+        notifier: this.notifier(reading, written.notifier ?? false),
       },
       problems: reading.problems,
     };
@@ -119,6 +120,7 @@ export class ToolValuesDomainService {
         secrets: [],
         confirm: "always",
         timeoutMs: DEFAULT_TOOL_TIMEOUT_MS,
+        notifier: false,
       },
       problems: [problem],
     };
@@ -142,6 +144,17 @@ export class ToolValuesDomainService {
           : `\`confirm:\` is true or once, not \`${shown(value)}\`.`,
     });
     return "always";
+  }
+
+  private notifier(reading: Reading, value: unknown): boolean {
+    if (typeof value === "boolean") {
+      return value;
+    }
+    this.fail(reading, {
+      path: ["notifier"],
+      reason: "`notifier:` is true or false.",
+    });
+    return false;
   }
 
   private timeoutMs(reading: Reading, value: unknown): number {

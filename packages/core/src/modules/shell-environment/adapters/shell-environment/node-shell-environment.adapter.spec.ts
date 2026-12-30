@@ -32,10 +32,12 @@ function isAlive(pid: number): boolean {
   }
 }
 
-async function waitForFile(path: string): Promise<void> {
-  await vi.waitFor(
+async function waitForPids(path: string): Promise<number[]> {
+  return vi.waitFor(
     () => {
-      expect(existsSync(path)).toBe(true);
+      const written = readFileSync(path, "utf8");
+      expect(written).toMatch(/^\d+( \d+)*\n$/u);
+      return written.trim().split(" ").map(Number);
     },
     { timeout: FILE_WAIT_MS },
   );
@@ -302,16 +304,14 @@ wait
     const reading = read(adapter({}, { killGraceMs: LONG_GRACE_MS }), {
       signal: abort.signal,
     });
-    await waitForFile(pids);
+    const running = await waitForPids(pids);
     abort.abort();
 
     expect(expectFailure(await reading).reason).toBe("stopped");
     expect(existsSync(lock)).toBe(false);
-    for (const pid of readFileSync(pids, "utf8").trim().split(" ")) {
-      await vi.waitFor(() => {
-        expect(isAlive(Number(pid))).toBe(false);
-      });
-    }
+    await vi.waitFor(() => {
+      expect(running.filter(isAlive)).toEqual([]);
+    });
   });
 
   it("kills a shell that ignores SIGTERM, as an interactive one does", async () => {
@@ -324,12 +324,12 @@ while :; do sleep 1; done
     const abort = new AbortController();
 
     const reading = read(adapter(), { signal: abort.signal });
-    await waitForFile(pids);
+    const running = await waitForPids(pids);
     abort.abort();
 
     expect(expectFailure(await reading).reason).toBe("stopped");
     await vi.waitFor(() => {
-      expect(isAlive(Number(readFileSync(pids, "utf8").trim()))).toBe(false);
+      expect(running.filter(isAlive)).toEqual([]);
     });
   });
 
@@ -383,12 +383,12 @@ exit 7
     const abort = new AbortController();
 
     const reading = read(adapter(), { signal: abort.signal });
-    await waitForFile(pids);
+    const running = await waitForPids(pids);
     abort.abort();
 
     expect(expectFailure(await reading).reason).toBe("stopped");
     await vi.waitFor(() => {
-      expect(isAlive(Number(readFileSync(pids, "utf8").trim()))).toBe(false);
+      expect(running.filter(isAlive)).toEqual([]);
     });
   });
 

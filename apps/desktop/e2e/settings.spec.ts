@@ -19,6 +19,7 @@ import {
   flowOption,
   NEW_TASK_URL,
 } from "./new-task-screen.js";
+import { taskShell } from "./script-tasks.js";
 import { expectTerminalText, terminalScreen } from "./terminal-screen.js";
 
 const APP_URL = "verdikt-app://app/";
@@ -349,24 +350,24 @@ test("the effort picked in Settings is the one New task proposes, and an effort 
   });
 });
 
-test("Notifications starts with every kind of a session and the sound on, and keeps a switched-off kind", async () => {
+test("Notifications starts with what needs you, what ended and the sound on, and keeps a switched-off kind", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await openApp(app);
     await openSettings(app, page, "general");
     const nav = page.getByRole("navigation", { name: "Settings" });
-    const flows = page.getByRole("switch", { name: "Flow failed or finished" });
+    const flows = page.getByRole("switch", { name: "A flow finished" });
 
     await nav.getByRole("link", { name: "Notifications" }).click();
     for (const name of [
-      "Needs you",
-      "Finished answering",
-      "Flow failed or finished",
+      "An agent asks",
+      "An agent finished answering",
+      "A flow finished",
       "Play a sound",
     ]) {
       await expect(page.getByRole("switch", { name })).toBeChecked();
     }
     await expect(
-      page.getByRole("button", { name: "Send a test notification" }),
+      page.getByRole("button", { name: /^Send a test to/u }),
     ).toBeVisible();
     await expect(page.getByRole("switch", { name: "Comments" })).toHaveCount(0);
 
@@ -377,7 +378,9 @@ test("Notifications starts with every kind of a session and the sound on, and ke
     await openSettings(app, page, "notifications");
 
     await expect(flows).not.toBeChecked();
-    await expect(page.getByRole("switch", { name: "Needs you" })).toBeChecked();
+    await expect(
+      page.getByRole("switch", { name: "An agent asks" }),
+    ).toBeChecked();
     await expectNoAccessibilityViolations(page, { electron: true });
   });
 });
@@ -511,7 +514,9 @@ test("⌘, opens Settings while the terminal has focus, Esc goes back to the tas
       const page = await openApp(app);
       await openTaskShell(app, page);
       const work = page.url();
-      await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+      await expect(
+        taskShell(page).locator(".xterm-helper-textarea"),
+      ).toBeFocused();
       await sendKeys(app, [...typed("kept"), ...ENTER]);
       await expectTerminalText(page, "echo:kept");
 

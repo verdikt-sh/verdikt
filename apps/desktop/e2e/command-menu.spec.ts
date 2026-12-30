@@ -21,6 +21,7 @@ import { withApp } from "./launch-app.js";
 import { mockupTasks } from "./mockup-tasks.js";
 import { heading } from "./new-task-screen.js";
 import { writeTaskDocument } from "./reader-screen.js";
+import { taskShell } from "./script-tasks.js";
 
 const COMMAND_K: KeyEvent[] = shortcut("command-menu");
 
@@ -115,7 +116,9 @@ test("⌘K from the terminal finds a task by a name with one typo, and Enter ope
       await expect(heading(page)).toBeVisible();
       const { taskId, sessionId } = await createTask(app, page, RATE_LIMITING);
       await openTaskShell(app, page);
-      await expect(terminalField(page)).toBeFocused();
+      await expect(
+        taskShell(page).locator(".xterm-helper-textarea"),
+      ).toBeFocused();
 
       await sendKeys(app, COMMAND_K);
       await expect(commandMenu(page)).toBeVisible();
@@ -173,6 +176,27 @@ test("⌘K and a query sent at once put the whole query in the field, in order",
 
       await expect(page.getByRole("combobox")).toHaveValue("postgres 17");
       await expect(page.getByRole("combobox")).toBeFocused();
+    },
+    { seed: mockupTasks(60) },
+  );
+});
+
+test("Esc, ⌘K again and a query sent at once put the whole query in the field of the menu opened again", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await expect(
+        page.getByRole("heading", { level: 1, name: RATE_LIMITING }),
+      ).toBeVisible();
+      const field = commandMenu(page).getByRole("combobox");
+      await sendKeys(app, COMMAND_K);
+      await expect(field).toBeFocused();
+
+      await sendKeys(app, [...ESCAPE, ...COMMAND_K, ...typed("postgres 17")]);
+
+      await expect(field).toHaveValue("postgres 17");
+      await expect(field).toBeFocused();
     },
     { seed: mockupTasks(60) },
   );

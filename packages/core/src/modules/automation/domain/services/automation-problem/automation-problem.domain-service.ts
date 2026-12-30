@@ -1,7 +1,11 @@
 import { Injectable } from "@nestjs/common";
 import type { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
 import type { AutomationPause } from "@repo/core/modules/automation/domain/automation/automation.types";
-import type { OccurrenceHold } from "@repo/core/modules/automation/domain/occurrence/occurrence.types";
+import type {
+  LateReason,
+  OccurrenceHold,
+  OccurrenceMissed,
+} from "@repo/core/modules/automation/domain/occurrence/occurrence.types";
 
 const NAMES = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -75,6 +79,21 @@ export class AutomationProblemDomainService {
       "flow-on-checkout": `${token} now runs on your checkout. Choose another flow.`,
     } as const satisfies Record<AutomationPause["reason"], string>;
     return { happens: "Paused", body: bodies[pause.reason] };
+  }
+
+  public missedWords(
+    { count }: OccurrenceMissed,
+    lateReason: LateReason | null,
+  ): ProblemWords {
+    const runs = `${String(count)} ${count === 1 ? "run" : "runs"} did not start`;
+    const bodies = {
+      asleep: `${runs}: this device was asleep.`,
+      closed: `${runs}: Verdikt was closed.`,
+    } as const satisfies Record<LateReason, string>;
+    return {
+      happens: count === 1 ? "Run missed" : "Runs missed",
+      body: lateReason === null ? `${runs}.` : bodies[lateReason],
+    };
   }
 
   public holdWords(hold: OccurrenceHold): ProblemWords {

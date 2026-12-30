@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/client";
-import { EXCEPTION_CODES } from "@repo/sdk/exception-codes";
+import { EXCEPTION_CODES } from "@repo/sdk/exception-code-list";
 import { expect, expectTypeOf, it } from "vitest";
 
 import {
@@ -13,7 +13,7 @@ import { otherMemberValues } from "~/lib/other-member-messages";
 const codes = Object.keys(MESSAGES) as MessageCode[];
 
 it("gives every exception code of the host a text of its own", () => {
-  expect(codes).toEqual(expect.arrayContaining([...EXCEPTION_CODES]));
+  expect(codes).toEqual(expect.arrayContaining(Object.values(EXCEPTION_CODES)));
 });
 
 it.each(codes)("gives %s a text", (code) => {
@@ -226,6 +226,15 @@ it("says an Open in item could not open, or stopped with an error, by its name",
   expect(messageOf("OPEN_IN.COMMAND_FAILED", { name: "tmux" })).toEqual({
     text: "tmux stopped with an error",
     detail: "Check its command in Settings › Open in.",
+  });
+});
+
+it("says Verdikt opens no program, and offers the file manager instead", () => {
+  expect(
+    messageOf("OPEN_IN.PROGRAM_REFUSED", { reveal: "Show in Finder" }),
+  ).toEqual({
+    text: "Verdikt doesn't open programs or installers",
+    action: "Show in Finder",
   });
 });
 

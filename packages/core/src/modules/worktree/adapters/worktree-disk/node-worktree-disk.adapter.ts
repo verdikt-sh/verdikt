@@ -2,13 +2,11 @@ import { constants, type Stats } from "node:fs";
 import {
   type FileHandle,
   lstat,
-  mkdir,
   open,
   readdir,
   realpath,
   stat,
   unlink,
-  writeFile,
 } from "node:fs/promises";
 import { homedir, userInfo } from "node:os";
 import { basename, dirname, isAbsolute, join, sep } from "node:path";
@@ -23,17 +21,15 @@ import {
   isMissing,
   isOutOfReach,
   isReadOnly,
-  isTaken,
 } from "@repo/core/libs/fs/fs-errors";
 import { writeScriptFile } from "@repo/core/libs/fs/script-file";
+import { InitialPromptClient } from "@repo/core/modules/worktree/adapters/worktree-disk/initial-prompt.client";
 import { KeptDocumentsClient } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.client";
-import { IGNORE_EVERYTHING } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.schema";
 import { LaneFoldersClient } from "@repo/core/modules/worktree/adapters/worktree-disk/lane-folders.client";
 import { TaskFolderNamesClient } from "@repo/core/modules/worktree/adapters/worktree-disk/task-folder-names.client";
 import {
   type BringFileInput,
   type FolderPresence,
-  INITIAL_PROMPT_FILE,
   type KeepDocumentsInput,
   type KeptDocumentReadInput,
   type KeptDocuments,
@@ -109,6 +105,7 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
   private readonly lanes = new LaneFoldersClient(realOf);
 
   private readonly names = new TaskFolderNamesClient();
+  private readonly initialPrompt = new InitialPromptClient();
 
   public constructor({ keptDocuments }: NodeWorktreeDiskOptions) {
     this.kept = new KeptDocumentsClient(keptDocuments);
@@ -142,41 +139,15 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
   }
 
   public writeTaskFile(input: TaskFileInput): Promise<void> {
-    return this.taskFile(input, "w");
+    return this.initialPrompt.write(input);
   }
 
   public bringFile({ worktree, ...file }: BringFileInput): Promise<void> {
     return writeScriptFile({ root: worktree, ...file });
   }
 
-  public async restoreTaskFile(input: TaskFileInput): Promise<boolean> {
-    try {
-      await this.taskFile(input, "wx");
-      return true;
-    } catch (error) {
-      if (isTaken(error)) {
-        return false;
-      }
-      throw error;
-    }
-  }
-
-  private async taskFile(
-    { worktree, slug, prompt }: TaskFileInput,
-    flag: "w" | "wx",
-  ): Promise<void> {
-    const tasks = join(worktree, TASKS_FOLDER);
-    await mkdir(join(tasks, slug), { recursive: true });
-    try {
-      await writeFile(join(tasks, ".gitignore"), IGNORE_EVERYTHING, {
-        flag: "wx",
-      });
-    } catch (error) {
-      if (!isTaken(error)) {
-        throw error;
-      }
-    }
-    await writeFile(join(tasks, slug, INITIAL_PROMPT_FILE), prompt, { flag });
+  public restoreTaskFile(input: TaskFileInput): Promise<boolean> {
+    return this.initialPrompt.restore(input);
   }
 
   public async readTaskFolder({
@@ -185,8 +156,12 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
     keep,
     headBytes,
   }: TaskFolderInput): Promise<TaskFolderHead[]> {
-    const folder = join(worktree, TASKS_FOLDER, slug);
-    const names = (await this.names.namesOf(folder)).filter(keep).toSorted();
+    const place = await this.names.placeOf({ worktree, slug });
+    if (place === null) {
+      return [];
+    }
+    const { folder } = place;
+    const names = (await this.names.namesOf(place)).filter(keep).toSorted();
     const files = await inBatches(names, {
       size: FILE_READS_AT_ONCE,
       map: (name) => this.readHead({ folder, name, headBytes }),
@@ -194,11 +169,9 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
     return files.filter((file) => file !== null);
   }
 
-  public taskFolderNames({
-    worktree,
-    slug,
-  }: TaskFolderNamesInput): Promise<string[]> {
-    return this.names.namesOf(join(worktree, TASKS_FOLDER, slug));
+  public async taskFolderNames(input: TaskFolderNamesInput): Promise<string[]> {
+    const place = await this.names.placeOf(input);
+    return place === null ? [] : this.names.namesOf(place);
   }
 
   public async deleteTaskFile({
@@ -206,7 +179,15 @@ export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
     slug,
     name,
   }: TaskFolderFileInput): Promise<Exclude<TaskFileDeletion, "refused">> {
-    const path = join(worktree, TASKS_FOLDER, slug, name);
+    const inside = join(TASKS_FOLDER, slug, name);
+    const folder = await this.resolveFolder({
+      worktree,
+      path: dirname(inside),
+    });
+    if (folder === null) {
+      return "missing";
+    }
+    const path = join(folder, basename(inside));
     const entry = await entryAt(path);
     if (entry === "missing" || entry === null || !entry.isFile()) {
       return "missing";

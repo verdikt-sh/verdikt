@@ -59,7 +59,7 @@ export class PtyService {
       await spawned?.beforeStop();
     };
     return this.processes.startThrough(
-      { ...input, beforeStop },
+      { ...input, beforeStop, runsInPty: true },
       async (env) => {
         spawned = await this.runtime.spawn({
           terminalId: input.terminalId,

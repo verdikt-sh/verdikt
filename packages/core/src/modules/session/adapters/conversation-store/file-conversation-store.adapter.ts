@@ -77,6 +77,7 @@ export class FileConversationStoreAdapter implements ConversationStorePort {
   private readonly limits: ConversationStoreLimits;
   private keeping: Promise<unknown> = Promise.resolve();
   private readonly puttingBack = new Map<string, number>();
+  private readonly bytesOf = new Map<string, number>();
 
   public constructor(private readonly options: FileConversationStoreOptions) {
     this.limits = options.limits ?? CONVERSATION_STORE_LIMITS;
@@ -235,6 +236,7 @@ export class FileConversationStoreAdapter implements ConversationStorePort {
         source: { size: source.size, mtimeMs: source.mtimeMs },
         bytes,
       });
+      this.bytesOf.set(sessionId, bytes);
     } catch (error) {
       await rm(target, { recursive: true, force: true });
       throw error;
@@ -330,7 +332,10 @@ export class FileConversationStoreAdapter implements ConversationStorePort {
   }
 
   private async evict(sessionId: string): Promise<void> {
-    const kept = await this.keptCopies();
+    if ((await this.keptBytes()) <= this.limits.storeBytes) {
+      return;
+    }
+    const kept = await this.keptCopies(await readdir(this.options.root));
     let bytes = kept.reduce((total, one) => total + one.manifest.bytes, 0);
     const oldestFirst = kept
       .filter(
@@ -349,15 +354,34 @@ export class FileConversationStoreAdapter implements ConversationStorePort {
     }
   }
 
-  private async keptCopies(): Promise<KeptCopy[]> {
-    const kept: KeptCopy[] = [];
-    for (const sessionId of await readdir(this.options.root)) {
-      const manifest = await this.manifestOf(sessionId);
-      if (manifest !== null) {
-        kept.push({ sessionId, manifest });
+  private async keptBytes(): Promise<number> {
+    const names = new Set(await readdir(this.options.root));
+    for (const known of this.bytesOf.keys()) {
+      if (!names.has(known)) {
+        this.bytesOf.delete(known);
       }
     }
-    return kept;
+    await this.keptCopies([...names].filter((name) => !this.bytesOf.has(name)));
+    return [...this.bytesOf.values()].reduce(
+      (total, bytes) => total + bytes,
+      0,
+    );
+  }
+
+  private async keptCopies(sessionIds: readonly string[]): Promise<KeptCopy[]> {
+    const read = await inBatches(sessionIds, {
+      size: FILE_READS_AT_ONCE,
+      map: async (sessionId) => {
+        const manifest = await this.manifestOf(sessionId);
+        if (manifest === null) {
+          this.bytesOf.delete(sessionId);
+          return [];
+        }
+        this.bytesOf.set(sessionId, manifest.bytes);
+        return [{ sessionId, manifest }];
+      },
+    });
+    return read.flat();
   }
 
   private folderOf(sessionId: string): string {

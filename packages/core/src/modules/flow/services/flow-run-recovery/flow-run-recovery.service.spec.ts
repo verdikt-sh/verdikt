@@ -1,3 +1,4 @@
+import { EventBus } from "@nestjs/cqrs";
 import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
@@ -6,6 +7,7 @@ import {
   FLOW_DB,
   type FlowDb,
 } from "@repo/core/modules/flow/database/flow.tables";
+import { FlowRunInterruptedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-interrupted.event";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
@@ -124,8 +126,19 @@ describe("FlowRunRecoveryService", () => {
       return { runId: run?.id ?? "", ids };
     });
     neverCreated(lanes.ids);
+    const told: FlowRunInterruptedEvent[] = [];
+    bed.module.get(EventBus).subscribe((event) => {
+      if (event instanceof FlowRunInterruptedEvent) {
+        told.push(event);
+      }
+    });
 
     await bed.module.get(FlowRunRecoveryService).recovered(lanes.runId);
+    await bed.module.get(FlowRunRecoveryService).recovered(lanes.runId);
+
+    expect(told).toMatchObject([
+      { props: { runId: lanes.runId, step: "parts", cause: "quit" } },
+    ]);
 
     const [run] = await storedRuns();
     expect(run?.status).toBe("interrupted");

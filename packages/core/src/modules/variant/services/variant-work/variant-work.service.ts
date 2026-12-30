@@ -1,9 +1,14 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { FILE_READS_AT_ONCE } from "@repo/core/libs/async/in-batches";
 import type {
   VariantPlace,
   VariantStep,
 } from "@repo/core/modules/flow/flow.service";
-import { type GitChange, GitService } from "@repo/core/modules/git/git.service";
+import {
+  type GitChange,
+  GitService,
+  type GitTreeBlob,
+} from "@repo/core/modules/git/git.service";
 import {
   VARIANT_DISK_PORT,
   type VariantCopyInput,
@@ -27,6 +32,11 @@ export interface StepWork {
   workspace: Workspace;
   step: VariantStepPlace;
   variantStep: VariantStep;
+}
+
+interface ReadBlob {
+  path: string;
+  blob: GitTreeBlob | null;
 }
 
 const KEPT_FILE_MAX_BYTES = 16 * 1024 * 1024;
@@ -149,27 +159,16 @@ export class VariantWorkService {
       from: commits.start,
       to: commits.commit,
     });
-    for (const { path, change } of changes) {
-      const blob =
-        change === "deleted"
-          ? null
-          : await this.git.treeFile({
-              root: worktree,
-              commit: commits.commit,
-              path,
-              maxBytes: KEPT_FILE_MAX_BYTES,
-            });
-      if (
-        blob?.mode === "file" &&
-        blob.bytes !== null &&
-        !(await this.disk.write({
-          path: `${files}/${path}`,
-          bytes: blob.bytes,
-        }))
-      ) {
-        VariantWorkFailed.because(
-          "The files of the variant could not be set aside.",
-        );
+    const paths = changes
+      .filter(({ change }) => change !== "deleted")
+      .map(({ path }) => path);
+    for (let at = 0; at < paths.length; at += FILE_READS_AT_ONCE) {
+      const blobs = await this.blobsOf(worktree, {
+        commit: commits.commit,
+        paths: paths.slice(at, at + FILE_READS_AT_ONCE),
+      });
+      for (const { path, blob } of blobs) {
+        await this.fileKept(`${files}/${path}`, blob);
       }
     }
     await this.copiedOut(work, folder);
@@ -248,6 +247,42 @@ export class VariantWorkService {
       !(await this.artifactsAdded(work.step, { taskFolder, slug }))
     ) {
       VariantWorkFailed.because(DOCUMENTS_NOT_WRITTEN);
+    }
+  }
+
+  private async blobsOf(
+    root: string,
+    { commit, paths }: { commit: string; paths: readonly string[] },
+  ): Promise<ReadBlob[]> {
+    const read = async (path: string): Promise<ReadBlob> => ({
+      path,
+      blob: await this.git.treeFile({
+        root,
+        commit,
+        path,
+        maxBytes: KEPT_FILE_MAX_BYTES,
+      }),
+    });
+    const readTogether = await Promise.all(paths.map(read));
+    const blobs: ReadBlob[] = [];
+    for (const one of readTogether) {
+      blobs.push(one.blob?.mode === "unread" ? await read(one.path) : one);
+    }
+    return blobs;
+  }
+
+  private async fileKept(
+    path: string,
+    blob: GitTreeBlob | null,
+  ): Promise<void> {
+    if (
+      blob?.mode === "file" &&
+      blob.bytes !== null &&
+      !(await this.disk.write({ path, bytes: blob.bytes }))
+    ) {
+      VariantWorkFailed.because(
+        "The files of the variant could not be set aside.",
+      );
     }
   }
 

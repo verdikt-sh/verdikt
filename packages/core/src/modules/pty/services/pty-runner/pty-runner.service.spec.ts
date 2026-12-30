@@ -1,6 +1,9 @@
+import { EventEmitter } from "node:events";
 import { MessageChannel, type MessagePort } from "node:worker_threads";
 
 import { postMessagePortMessage } from "@orpc/client/message-port";
+import { eventLoopTurn } from "@repo/core/libs/async/event-loop-turn";
+import { FLOW_LIMITS } from "@repo/core/libs/process/flow-control";
 import type { SpawnedPty } from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
 import {
   type FakePtyScreen,
@@ -130,6 +133,19 @@ describe("PtyRunnerService", () => {
     });
   });
 
+  it("tells the page a shell Verdikt stopped ended by a signal, though the shell exits with a code", async () => {
+    await spawned.beforeStop();
+    pty().exit({ code: 1, signal: null, error: null });
+
+    await vi.waitFor(() => {
+      expect(received).toEqual([{ exit: { code: null, signal: "SIGHUP" } }]);
+    });
+    await expect(spawned.exited).resolves.toMatchObject({
+      code: 1,
+      signal: null,
+    });
+  });
+
   it("lets a failed spawn through", () => {
     const failing = new FakePtyAdapter();
     failing.spawnFailure = "no pty";
@@ -159,11 +175,11 @@ describe("PtyRunnerService", () => {
   });
 });
 
-function spawnRequest(requestId: string) {
+function spawnRequest(requestId: string, terminalId = "terminal-1") {
   return {
     type: "spawn",
     requestId,
-    terminalId: "terminal-1",
+    terminalId,
     withPort: true,
     spawn: {
       command: "claude",
@@ -175,6 +191,18 @@ function spawnRequest(requestId: string) {
       lastScreen: false,
     },
   };
+}
+
+function emittingPort() {
+  return Object.assign(new EventEmitter(), {
+    postMessage: () => {},
+    start: () => {},
+    close: () => {},
+  });
+}
+
+function failToServe(): never {
+  throw new Error("the terminal broke");
 }
 
 describe("PtyRunnerService serving the host's channel", () => {
@@ -209,10 +237,12 @@ describe("PtyRunnerService serving the host's channel", () => {
     }
   });
 
-  function sendSpawn(requestId: string): void {
+  function sendSpawn(requestId: string, terminalId?: string): void {
     const page = new MessageChannel();
     pages.push(page.port1);
-    postMessagePortMessage(host, spawnRequest(requestId), [page.port2]);
+    postMessagePortMessage(host, spawnRequest(requestId, terminalId), [
+      page.port2,
+    ]);
   }
 
   it("is done serving once the host's channel closes", async () => {
@@ -244,6 +274,100 @@ describe("PtyRunnerService serving the host's channel", () => {
     await vi.waitFor(() => {
       expect(newer?.size).toEqual({ cols: 100, rows: 30 });
     });
+  });
+
+  it("logs a request or a page's frame that fails on one terminal, and goes on serving the others", async () => {
+    sendSpawn("request-1");
+    sendSpawn("request-2", "terminal-2");
+    await vi.waitFor(() => {
+      expect(ptys.spawned).toHaveLength(2);
+    });
+    const [broken, other] = ptys.spawned;
+    Object.assign(broken ?? {}, {
+      resize: failToServe,
+      write: failToServe,
+    });
+
+    const [brokenPage] = pages;
+    if (brokenPage === undefined) {
+      throw new Error("no page was opened");
+    }
+    postMessagePortMessage(brokenPage, SECRET);
+    for (const terminalId of ["terminal-1", "terminal-2"]) {
+      postMessagePortMessage(host, {
+        type: "resize",
+        terminalId,
+        size: { cols: 100, rows: 30 },
+      });
+    }
+
+    await vi.waitFor(() => {
+      expect(other?.size).toEqual({ cols: 100, rows: 30 });
+      expect(logger.entries).toHaveLength(2);
+    });
+    expect(logger.entries).toEqual(
+      expect.arrayContaining(
+        ["page frame", "resize"].map((request) =>
+          expect.objectContaining({
+            message: "serving a terminal failed",
+            fields: {
+              terminalId: "terminal-1",
+              request,
+              error: "the terminal broke",
+            },
+          }),
+        ),
+      ),
+    );
+    expect(JSON.stringify(logger.entries)).not.toContain(SECRET);
+  });
+
+  it("lets an error through when a page's frame carries a program's output, whose loss would not show", async () => {
+    const page = emittingPort();
+    new PtyRunnerService(ptys, new FakePtyScreenAdapter(), logger).run({
+      ...spawnRequest("request-1").spawn,
+      terminalId: "terminal-1",
+      terminalPort: page,
+      onPortClosed: () => {},
+      onStatusReport: undefined,
+      onLastScreen: undefined,
+    });
+    const [pty] = ptys.spawned;
+    for (const length of [
+      FLOW_LIMITS.inFlightPerTerminal,
+      FLOW_LIMITS.pauseAbove + 1,
+    ]) {
+      pty?.emit("x".repeat(length));
+      await eventLoopTurn();
+    }
+    expect(pty?.paused).toBe(true);
+    Object.assign(pty ?? {}, { resume: failToServe });
+
+    expect(() => {
+      page.emit("message", { data: FLOW_LIMITS.inFlightPerTerminal });
+    }).toThrow("the terminal broke");
+    expect(logger.entries).toEqual([]);
+  });
+
+  it("lets an error through when a request of the host fails past the program's terminal", () => {
+    const link = emittingPort();
+    const screens = new FakePtyScreenAdapter();
+    void new PtyRunnerService(ptys, screens, logger).serve(link);
+    link.emit("message", {
+      data: { ...spawnRequest("request-1"), withPort: false },
+    });
+    Object.assign(screens.opened[0] ?? {}, { write: failToServe });
+
+    expect(() => {
+      link.emit("message", {
+        data: {
+          type: "resize",
+          terminalId: "terminal-1",
+          size: { cols: 100, rows: 30 },
+        },
+      });
+    }).toThrow("the terminal broke");
+    expect(logger.entries).toEqual([]);
   });
 
   it("refuses a spawn that carries no terminal port", async () => {

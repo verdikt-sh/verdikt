@@ -3,6 +3,8 @@ import { useId } from "react";
 
 import { ErrorLine } from "~/components/error-line";
 import { FieldRow } from "~/components/field-row";
+import { Checkbox } from "~/components/ui/checkbox";
+import { FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import {
   SegmentedControl,
@@ -57,10 +59,12 @@ export function ToolPlaceField({
 
 export function ToolNameField({
   name,
+  example,
   problem,
   onName,
 }: {
   name: string;
+  example: string;
   problem: NewToolNameProblem | null;
   onName: (name: string) => void;
 }) {
@@ -77,7 +81,7 @@ export function ToolNameField({
             autoComplete="off"
             spellCheck={false}
             maxLength={NEW_TOOL_NAME_MAX_LENGTH}
-            placeholder="clients/add"
+            placeholder={example}
             value={name}
             onChange={(event) => {
               onName(event.target.value);
@@ -99,5 +103,32 @@ export function ToolNameField({
         </div>
       )}
     </>
+  );
+}
+
+export function ToolUseField({
+  notifier,
+  onNotifier,
+}: {
+  notifier: boolean;
+  onNotifier: (notifier: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <FieldRow label="Used for" labelId={id}>
+      <div className="flex min-w-0 items-center gap-2">
+        <Checkbox
+          id={`${id}-notifier`}
+          tone="neutral"
+          checked={notifier}
+          onCheckedChange={(checked) => {
+            onNotifier(checked === true);
+          }}
+        />
+        <FieldLabel htmlFor={`${id}-notifier`} tone="item">
+          Receiving Verdikt’s notifications
+        </FieldLabel>
+      </div>
+    </FieldRow>
   );
 }

@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  ArgumentInvalidException,
   GitMissingException,
   GitTooOldException,
 } from "@repo/core/libs/exceptions/exception";
@@ -34,6 +35,7 @@ import {
   type LockedCopiesProvider,
   WorktreeLockedCopiesService,
 } from "@repo/core/modules/worktree/services/worktree-locked-copies/worktree-locked-copies.service";
+import { WorktreeRemovalService } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
 
 export type BeforeUse = (folder: string) => Promise<void>;
 
@@ -100,6 +102,7 @@ export class WorktreeCreationService {
     private readonly guard: WorktreeRemovalDomainService,
     private readonly lockedCopies: WorktreeLockedCopiesService,
     private readonly brought: BroughtFilesService,
+    private readonly removals: WorktreeRemovalService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
@@ -174,11 +177,7 @@ export class WorktreeCreationService {
         path,
         base: input.startRef ?? facts.base,
       })) ??
-      (await this.writeTaskFile({
-        path,
-        slug,
-        prompt: input.launchNote ?? input.prompt,
-      })) ??
+      (await this.writeTaskFile({ input, path, slug })) ??
       (await this.bringFiles(path, input.brought ?? []));
     if (failure === null && shared !== null) {
       await this.lockedCopies.writeAtCreation({
@@ -279,20 +278,27 @@ export class WorktreeCreationService {
     }
   }
 
-  private async writeTaskFile(file: {
+  private async writeTaskFile({
+    input,
+    path,
+    slug,
+  }: {
+    input: CreateWorktreeInput;
     path: string;
     slug: string;
-    prompt: string;
   }): Promise<WorktreeFailure | null> {
     try {
       await this.disk.writeTaskFile({
-        worktree: file.path,
-        slug: file.slug,
-        prompt: file.prompt,
+        worktree: path,
+        slug,
+        prompt: input.launchNote ?? input.prompt,
       });
       return null;
     } catch (error) {
       this.logger.error("the task file could not be written", { err: error });
+      if (error instanceof ArgumentInvalidException) {
+        await this.removals.clearFailedTry(input);
+      }
       return "unknown";
     }
   }

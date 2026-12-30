@@ -14,8 +14,7 @@ import { useEffect } from "react";
 
 import { useServer } from "~/api/server.queries";
 import { useShownSpace } from "~/hooks/use-current-organisation";
-import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
-import { followAgainOnce } from "~/lib/follow-again-once";
+import { useHostFeed } from "~/hooks/use-host-feed";
 import { orpc } from "~/lib/host";
 import { taskListQuery } from "~/lib/host-queries";
 import type { Space } from "~/lib/in-space";
@@ -198,22 +197,11 @@ async function follow(
 
 export function useLabelFeed(): void {
   const queryClient = useQueryClient();
-  const connection = useHostConnectionStatus();
-  useEffect(() => {
-    if (connection !== "connected") {
-      return;
-    }
-    const stop = new AbortController();
-    void followAgainOnce(queryClient, {
-      name: "label changes",
-      signal: stop.signal,
-      follow: (signal) => follow(queryClient, signal),
-      rereads: orpc.label.key(),
-    });
-    return () => {
-      stop.abort();
-    };
-  }, [connection, queryClient]);
+  useHostFeed({
+    name: "label changes",
+    follow: (signal) => follow(queryClient, signal),
+    rereads: orpc.label.key(),
+  });
 }
 
 export function useReadLabelsOfUnlistedTask(taskId: string | null): void {

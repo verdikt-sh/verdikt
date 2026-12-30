@@ -33,7 +33,7 @@ const KEPT_BACKUPS = 3;
 const PRIVATE_MODE = 0o600;
 const DATABASE_FILE_SUFFIXES = ["", "-wal", "-shm"];
 const MIGRATED_FILE_SUFFIXES = ["", "-wal"];
-const PRAGMAS = [
+export const SQLITE_PRAGMAS = [
   "auto_vacuum = INCREMENTAL",
   "journal_mode = WAL",
   "synchronous = NORMAL",
@@ -63,9 +63,10 @@ async function sizeOf(file: string): Promise<number> {
 export class SqliteDatabaseDialectAdapter implements DatabaseDialectPort {
   public readonly kind: DatabaseKind = "sqlite";
 
-  private readonly client = new BetterSqliteClient();
-
-  public constructor(private readonly options: SqliteDatabaseDialectOptions) {}
+  public constructor(
+    private readonly options: SqliteDatabaseDialectOptions,
+    private readonly client = new BetterSqliteClient(),
+  ) {}
 
   public createDialect(logger: LoggerPort): Dialect {
     return new SqliteDialect({
@@ -79,7 +80,7 @@ export class SqliteDatabaseDialectAdapter implements DatabaseDialectPort {
           }
           await this.removeUnfinishedBackups(logger);
         }
-        return this.client.open(filename, PRAGMAS);
+        return this.client.open(filename, SQLITE_PRAGMAS);
       },
     });
   }

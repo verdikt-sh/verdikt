@@ -57,7 +57,7 @@ export const LISTS: readonly RegExp[] = [
   /^packages\/db\/src\/(?:sqlite|postgres)\/migrations\//u,
   /^packages\/db\/src\/(?:sqlite|postgres|synced)\/[^/]+$/u,
   /^packages\/host\/src\/rpc\/host\.router\.ts$/u,
-  /^packages\/sdk\/src\/(?:index|exception-codes)\.ts$/u,
+  /^packages\/sdk\/src\/(?:index|exception-code-list)\.ts$/u,
 ];
 
 export const SHARED_UNLESS_LISTED: readonly Rule[] = [

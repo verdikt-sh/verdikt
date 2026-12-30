@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
+import { ReadStream } from "node:tty";
 
 import {
   FakePty,
@@ -11,6 +12,8 @@ import type {
   PtyPort,
   PtySpawnInput,
 } from "@repo/core/modules/pty/adapters/pty/pty.port";
+import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
+import { spawn as spawnRaw } from "node-pty";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const SIZE = { cols: 100, rows: 24 };
@@ -42,7 +45,7 @@ function failingFake(): PtyPort {
 }
 
 function failingNode(): PtyPort {
-  return new NodePtyAdapter(() => ({
+  return new NodePtyAdapter(new FakeLoggerAdapter(), () => ({
     spawn: () => {
       throw new Error(SPAWN_FAILURE);
     },
@@ -80,7 +83,7 @@ describe.each([
   },
   {
     name: "NodePtyAdapter",
-    create: (): PtyPort => new NodePtyAdapter(),
+    create: (): PtyPort => new NodePtyAdapter(new FakeLoggerAdapter()),
     failing: failingNode,
   },
 ])("$name keeps the pty port's contract", ({ create, failing }) => {
@@ -167,6 +170,18 @@ describe.each([
     expect(() => failing().spawn(input("/bin/cat"))).toThrow(SPAWN_FAILURE);
   });
 
+  it("ignores what is asked of it once its program ended", async () => {
+    const pty = spawn(input("/bin/sh", ["-c", "exit 0"]));
+    await pty.exited;
+
+    expect(() => {
+      pty.resize({ cols: 80, rows: 30 });
+      pty.write("after\r");
+      pty.pause();
+      pty.resume();
+    }).not.toThrow();
+  });
+
   it("sends no signal and reports nothing more once disposed", async () => {
     const pty = spawn(input("/bin/cat"));
     const output = collect(pty);
@@ -197,7 +212,7 @@ describe("NodePtyAdapter on a real terminal", () => {
   });
 
   function spawn(spawnInput: PtySpawnInput): Pty {
-    const pty = new NodePtyAdapter().spawn(spawnInput);
+    const pty = new NodePtyAdapter(new FakeLoggerAdapter()).spawn(spawnInput);
     started.push(pty);
     return pty;
   }
@@ -239,6 +254,175 @@ describe("NodePtyAdapter on a real terminal", () => {
       code: null,
       signal: "SIGTERM",
       error: null,
+    });
+  });
+});
+
+interface Descriptor {
+  fd: number;
+  close: () => void;
+}
+
+function descriptorOf(raw: object): Descriptor {
+  const socket: unknown = Reflect.get(raw, "_socket");
+  if (!(socket instanceof ReadStream)) {
+    throw new TypeError("node-pty has no socket");
+  }
+  return {
+    fd: Number(Reflect.get(raw, "fd")),
+    close: () => {
+      socket.destroy();
+    },
+  };
+}
+
+describe("NodePtyAdapter once another terminal took over its descriptor", () => {
+  const TERMINALS = 6;
+  const LONG_INPUT = "x".repeat(200_000);
+  const NEVER_READS = "stty raw -echo; echo ready; exec sleep 60";
+  const started: Pty[] = [];
+
+  afterEach(async () => {
+    for (const pty of started.splice(0)) {
+      endFromOutside(pty, "SIGKILL");
+      await pty.exited;
+      pty.dispose();
+    }
+  });
+
+  function open(spawnInput: PtySpawnInput): Descriptor & { pty: Pty } {
+    const raws: object[] = [];
+    const pty = new NodePtyAdapter(new FakeLoggerAdapter(), () => ({
+      spawn: (...args: Parameters<typeof spawnRaw>) => {
+        const raw = spawnRaw(...args);
+        raws.push(raw);
+        return raw;
+      },
+    })).spawn(spawnInput);
+    started.push(pty);
+    return { pty, ...descriptorOf(raws[0] ?? {}) };
+  }
+
+  function openMany(spawnInput: PtySpawnInput) {
+    return Array.from({ length: TERMINALS }, () => open(spawnInput));
+  }
+
+  function takeOver(closed: Descriptor[], spawnInput: PtySpawnInput) {
+    for (const { close } of closed) {
+      close();
+    }
+    const numbers = new Set(closed.map(({ fd }) => fd));
+    const next = openMany(spawnInput);
+    expect(next.some(({ fd }) => numbers.has(fd))).toBe(true);
+    return next.map(({ pty }) => collect(pty));
+  }
+
+  it("sends no input there, though its exit is not known yet", async () => {
+    const closed = openMany(input("/bin/cat"));
+
+    const outputs = takeOver(closed, input("/bin/cat"));
+    for (const { pty } of closed) {
+      pty.write("stray\r");
+    }
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+
+    expect(outputs.map(({ text }) => text().slice(0, 9)).join("")).toBe("");
+  });
+
+  it("drops the input its program had not read", async () => {
+    const closed = openMany(input("/bin/sh", ["-c", NEVER_READS]));
+    const before = closed.map(({ pty }) => collect(pty));
+    await vi.waitFor(() => {
+      expect(before.every(({ text }) => text().includes("ready"))).toBe(true);
+    });
+    for (const { pty } of closed) {
+      pty.write(LONG_INPUT);
+    }
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+
+    const outputs = takeOver(closed, input("/bin/cat"));
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+
+    expect(outputs.map(({ text }) => text().slice(0, 9)).join("")).toBe("");
+  });
+
+  it("leaves its size alone", async () => {
+    const closed = openMany(input("/bin/cat"));
+
+    const outputs = takeOver(
+      closed,
+      input("/bin/sh", ["-c", "sleep 0.3; stty size; exec sleep 60"]),
+    );
+    for (const { pty } of closed) {
+      pty.resize({ cols: 41, rows: 11 });
+    }
+
+    await vi.waitFor(
+      () => {
+        expect(outputs.map(({ text }) => text().trim())).toEqual(
+          outputs.map(() => `${SIZE.rows} ${SIZE.cols}`),
+        );
+      },
+      { timeout: 5000 },
+    );
+  });
+});
+
+describe("NodePtyAdapter with a program slow to read", () => {
+  const LONG_PASTE = "é€😀a".repeat(60_000);
+  const started: Pty[] = [];
+
+  afterEach(async () => {
+    for (const pty of started.splice(0)) {
+      endFromOutside(pty, "SIGKILL");
+      await pty.exited;
+      pty.dispose();
+    }
+  });
+
+  async function ready(
+    script: string,
+  ): Promise<{ pty: Pty; text: () => string }> {
+    const pty = new NodePtyAdapter(new FakeLoggerAdapter()).spawn(
+      input("/bin/sh", ["-c", `stty raw -echo; echo ready; ${script}`]),
+    );
+    started.push(pty);
+    const { text } = collect(pty);
+    await vi.waitFor(() => {
+      expect(text()).toContain("ready");
+    });
+    return { pty, text };
+  }
+
+  it("gives it every byte of a long paste and what was typed after, in order", async () => {
+    const typed = [LONG_PASTE, "then", " this"];
+    const bytes = Buffer.from(typed.join(""));
+    const { pty, text } = await ready(
+      `sleep 0.3; head -c ${bytes.length} | cksum; exec sleep 60`,
+    );
+
+    for (const part of typed) {
+      pty.write(part);
+    }
+
+    const sum = execFileSync("cksum", { input: bytes }).toString().trim();
+    await vi.waitFor(
+      () => {
+        expect(text()).toContain(sum);
+      },
+      { timeout: 10_000 },
+    );
+  });
+
+  it("still serves the other terminals when it never reads", async () => {
+    const stuck = await ready("exec sleep 60");
+    const other = await ready("exec cat");
+    stuck.pty.write(LONG_PASTE);
+
+    other.pty.write("hello");
+
+    await vi.waitFor(() => {
+      expect(other.text()).toContain("hello");
     });
   });
 });

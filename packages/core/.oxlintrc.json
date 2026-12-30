@@ -16,6 +16,7 @@
     "**/*.d.ts",
     "**/.turbo/**",
     "**/dist/**",
+    "**/log-messages.gen.ts",
     "**/node_modules/**",
     "**/out/**"
   ],
@@ -125,6 +126,17 @@
           "error",
           {
             "ignores": ["closeSync", "mkdirSync", "openSync"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/modules/pty/adapters/pty/node-pty-input.client.ts"],
+      "rules": {
+        "node/no-sync": [
+          "error",
+          {
+            "ignores": ["writeSync"]
           }
         ]
       }

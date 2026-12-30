@@ -433,6 +433,10 @@ export class ScriptService implements IEventHandler<
   private async save(run: ScriptRunAggregate): Promise<void> {
     await this.runs.save(run);
     this.watch.written(run.id);
+    const failed = run.failureToTell();
+    if (failed !== null) {
+      this.events.publish(failed);
+    }
   }
 
   private close(run: ScriptRunAggregate, absent: boolean): void {

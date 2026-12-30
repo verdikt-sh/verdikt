@@ -13,6 +13,7 @@ import {
   SCRIPT_RUN_REPOSITORY,
   type ScriptRunRepositoryPort,
 } from "@repo/core/modules/script/database/script-run/script-run.repository.port";
+import { ScriptRunFailedEvent } from "@repo/core/modules/script/domain/script-run/script-run-failed.event";
 import { ScriptRunStartedEvent } from "@repo/core/modules/script/domain/script-run/script-run-started.event";
 import { ScriptRunAggregate } from "@repo/core/modules/script/domain/script-run/script-run.aggregate";
 import type { ScriptRunResponseDto } from "@repo/core/modules/script/mappers/script-run.response.dto";
@@ -365,6 +366,39 @@ describe("ScriptService", () => {
     });
     expect(again.state.status).toBe("waiting");
     expect(bed.processes.spawned).toEqual([]);
+  });
+
+  it("tells a launch that failed, not one the user stopped", async () => {
+    bed = await bootScripts();
+    bed.scripts.write(bed.launchOf(SCRIPT_TEST_ROOT), LAUNCH);
+    bed.scripts.write(bed.launchOf(WORKTREE), LAUNCH);
+    const failed: ScriptRunFailedEvent[] = [];
+    bed.events.pipe(ofType(ScriptRunFailedEvent)).subscribe((event) => {
+      failed.push(event);
+    });
+    await startTask();
+    await trustLaunch(1);
+    await settled(1, ["running"]);
+    bed.processes.exit(FIRST_PID, { code: 3, signal: null, error: null });
+    await settled(1, ["failed"]);
+    await vi.waitFor(() => {
+      expect(failed.map(({ props }) => props)).toEqual([
+        {
+          taskId: scriptTaskId(1),
+          script: "launch",
+          failure: "exit",
+          exitCode: 3,
+          signal: null,
+        },
+      ]);
+    });
+
+    await bed.service.run(scriptTaskId(1), "launch");
+    await settled(1, ["running"]);
+    await bed.service.stopped({ taskId: scriptTaskId(1), script: "launch" });
+    await settled(1, ["failed"]);
+
+    expect(failed).toHaveLength(1);
   });
 
   it("keeps a failed run's exit code and its error lines, and runs again without asking", async () => {

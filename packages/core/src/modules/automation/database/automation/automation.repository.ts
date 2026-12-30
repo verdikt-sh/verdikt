@@ -181,15 +181,47 @@ export class AutomationRepository implements AutomationRepositoryPort {
     return entry !== undefined;
   }
 
+  public async startWaiting(orgId: string): Promise<void> {
+    await this.db.transaction().execute(async (trx) => {
+      const opened = await trx
+        .insertInto("automation_outbox_target")
+        .values({ org_id: orgId })
+        .onConflict((conflict) => conflict.column("org_id").doNothing())
+        .returning("org_id")
+        .executeTakeFirst();
+      if (opened === undefined) {
+        return;
+      }
+      await trx
+        .insertInto("automation_outbox")
+        .columns(["org_id", "automation_id", "revision"])
+        .expression((builder) =>
+          builder
+            .selectFrom("automation")
+            .select([
+              "automation.org_id",
+              "automation.id",
+              builder.lit(1).as("revision"),
+            ])
+            .where("automation.org_id", "=", orgId)
+            .where("automation.deleted_at", "is", null),
+        )
+        .onConflict((conflict) =>
+          conflict.columns(["org_id", "automation_id"]).doNothing(),
+        )
+        .execute();
+    });
+  }
+
   public async forgetWaiting(orgId: string): Promise<void> {
-    await this.db
-      .transaction()
-      .execute((trx) =>
-        trx
-          .deleteFrom("automation_outbox")
-          .where("org_id", "=", orgId)
-          .execute(),
-      );
+    await this.db.transaction().execute(async (trx) => {
+      for (const table of [
+        "automation_outbox",
+        "automation_outbox_target",
+      ] as const) {
+        await trx.deleteFrom(table).where("org_id", "=", orgId).execute();
+      }
+    });
   }
 
   public async saveCheckedUntil(

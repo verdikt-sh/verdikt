@@ -91,7 +91,7 @@ A frozen script a step that asks names, run while the step waits, that sends the
 _Avoid_: notifier, webhook, relay script
 
 **Answerer**:
-Who answered a suspended step: the user in the app (kind `person`), a judge step (kind `step`), or a notify script with who and where it says (kind `script`) (ADR-0217).
+Who answered a suspended step: the user, in the app or through a **Notifier tool** (kind `person`), a judge step (kind `step`), or a notify script with who and where it says (kind `script`) (ADR-0217, ADR-0336).
 _Avoid_: responder, answered-by
 
 **Script step**:

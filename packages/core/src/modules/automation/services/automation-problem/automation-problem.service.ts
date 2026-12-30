@@ -77,6 +77,27 @@ export class AutomationProblemService implements OnModuleInit, QuietTaskSource {
     });
   }
 
+  public async occurrencesMissed(
+    occurrences: readonly OccurrenceAggregate[],
+  ): Promise<void> {
+    await this.logged(async () => {
+      for (const {
+        automationId,
+        automationName,
+        missed,
+        lateReason,
+      } of occurrences) {
+        if (missed !== null) {
+          await this.notifications.tellAutomationMissed({
+            automationId,
+            automation: automationName,
+            ...this.problems.missedWords(missed, lateReason),
+          });
+        }
+      }
+    });
+  }
+
   public async occurrencesChanged({
     occurrences,
     heldBefore,

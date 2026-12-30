@@ -1,6 +1,13 @@
 import { Injectable } from "@nestjs/common";
+import { plainTextOf } from "@repo/core/libs/text/markdown-text";
 import { cutOnWord, onOneLine } from "@repo/core/libs/text/short-text";
+import type { InterruptionCause } from "@repo/core/modules/flow/domain/flow-run/flow-run-interrupted.event";
 import type { Notification } from "@repo/core/modules/notification/domain/notification/notification.types";
+import type { SessionExit } from "@repo/core/modules/session/domain/session/session.types";
+
+const STEP_FAILED_ID = "step-failed:";
+const STEP_HELD_ID = "step-held:";
+const RUN_INTERRUPTED_ID = "run-interrupted:";
 
 export const NOTIFICATION_BODY_LIMIT = 180;
 
@@ -11,39 +18,7 @@ export const REQUEST_WITHOUT_DETAIL = "Open the session to answer it.";
 
 export const STEP_WITHOUT_DETAIL = "Open the step to answer it.";
 
-const CODE_BLOCK = "[code]";
-const BULLET = "•";
-
-const FENCE = /^(?<indent>\s*)(?<marks>`{3,}|~{3,})(?<rest>[\s\S]*)$/u;
-const DEEPEST_CLOSING_INDENT = 3;
-const TAB_WIDTH = 4;
-const QUOTE_MARKS = /^\s{0,3}(?:>\s?)+/u;
-const HEADING_MARKS = /^\s{0,3}#{1,6}(?:\s+|$)/u;
-const LIST_MARKER = /^\s*(?:[-*+]|\d{1,9}[.)])\s+/u;
-const LIST_MARKERS = /^(?:\s*(?:[-*+]|\d{1,9}[.)])\s+)+/u;
-const BACKTICKS = /`+/gu;
-const CODE_EDGE = "\uFFFF";
-const KEPT_CODE = /\uFFFF(\d+)\uFFFF/gu;
-const INLINE_RULES: readonly (readonly [RegExp, string])[] = [
-  [/!\[([^[\]]*)\]\([^()]*(?:\([^()]*\)[^()]*)*\)/gu, "$1"],
-  [/\[([^[\]]+)\]\([^()]*(?:\([^()]*\)[^()]*)*\)/gu, "$1"],
-  [/<((?:https?|mailto):[^<>\s]+)>/gu, "$1"],
-  [/\*\*(?=[^\s*]|\*(?!\*))([^*]*(?:\*(?!\*)[^*]*)*)(?<=\S)\*\*/gu, "$1"],
-  [
-    /(?<![\p{L}\p{N}])__(?=[^\s_]|_(?!_))([^_]*(?:_(?!_)[^_]*)*)(?<=\S)__(?![\p{L}\p{N}])/gu,
-    "$1",
-  ],
-  [/(?<![\w*])\*(?=[^\s*])([^*]+)(?<=[^\s*])\*(?![\w*])/gu, "$1"],
-  [/(?<![\w_])_(?=[^\s_])([^_]+)(?<=[^\s_])_(?![\w_])/gu, "$1"],
-  [/~~(?=[^\s~]|~(?!~))([^~]*(?:~(?!~)[^~]*)*)(?<=\S)~~/gu, "$1"],
-];
-
-interface OpenFence {
-  marks: string;
-  indent: number;
-  itemWidth: number;
-  isQuoted: boolean;
-}
+export const ANSWER_NOT_TAKEN = "Open Verdikt to answer.";
 
 export interface ReplyFinishedText {
   id: string;
@@ -66,6 +41,12 @@ export interface InputNeededText {
   ask: "permission" | "answer";
   request: string;
   sound: boolean;
+}
+
+export interface AnswerNotTakenText {
+  notification: Notification;
+  tool: string;
+  reason: string | null;
 }
 
 export interface StepText {
@@ -94,6 +75,26 @@ export interface StepFailedText extends StepText {
   limit: { max: number; target: string } | null;
 }
 
+export interface StepHeldText extends StepText {
+  step: string;
+  missing: readonly string[];
+}
+
+export interface RunInterruptedText extends StepText {
+  step: string;
+  cause: InterruptionCause;
+}
+
+export interface AgentFailedText {
+  taskId: string;
+  sessionId: string;
+  task: string;
+  session: string;
+  variant: string | null;
+  exit: SessionExit | null;
+  sound: boolean;
+}
+
 export interface RunEndedText extends StepText {
   status: "success" | "failed";
   at: Date;
@@ -104,6 +105,16 @@ const STEP_WAITS: Readonly<Record<StepSuspendedText["waitsFor"], string>> = {
   approval: "Needs your approval",
   permission: "Needs your permission",
 };
+
+const NAMES = new Intl.ListFormat("en", { type: "conjunction" });
+
+const INTERRUPTIONS: Readonly<Record<InterruptionCause, string>> = {
+  quit: "Verdikt quit while this step worked. Open it to go on.",
+  "turned-off":
+    "Its task was turned off while this step worked. Open it to go on.",
+};
+
+const REPLY_FAILED = "An error ended its reply. Open the session to go on.";
 
 export const STEP_FAILED_WITHOUT_REASON =
   "The run waits for you to rerun, skip or stop it.";
@@ -131,126 +142,6 @@ export interface StorageText {
   consequence: string;
   since: string;
   sound: boolean;
-}
-
-function closingRuns(runs: readonly RegExpExecArray[]): (number | null)[] {
-  const nextOfLength = new Map<number, number>();
-  return runs
-    .map((_run, index) => runs.length - 1 - index)
-    .map((index) => {
-      const length = runs[index]?.[0].length ?? 0;
-      const closing = nextOfLength.get(length) ?? null;
-      nextOfLength.set(length, index);
-      return closing;
-    })
-    .toReversed();
-}
-
-function withCodeApart(text: string): { text: string; codes: string[] } {
-  const runs = [...text.matchAll(BACKTICKS)];
-  const closings = closingRuns(runs);
-  const codes: string[] = [];
-  let kept = "";
-  let end = 0;
-  for (const [index, run] of runs.entries()) {
-    const closing = runs[closings[index] ?? -1];
-    if (run.index < end || closing === undefined) {
-      continue;
-    }
-    kept += `${text.slice(end, run.index)}${CODE_EDGE}${String(codes.length)}${CODE_EDGE}`;
-    codes.push(text.slice(run.index + run[0].length, closing.index));
-    end = closing.index + closing[0].length;
-  }
-  return { text: `${kept}${text.slice(end)}`, codes };
-}
-
-function inlinePlain(markdown: string): string {
-  const { text, codes } = withCodeApart(markdown.replaceAll(CODE_EDGE, ""));
-  return INLINE_RULES.reduce(
-    (plain, [rule, kept]) => plain.replaceAll(rule, kept),
-    text,
-  ).replaceAll(KEPT_CODE, (_all, code: string) => codes[Number(code)] ?? "");
-}
-
-function linePlain(line: string): string {
-  const unquoted = line.replace(QUOTE_MARKS, "").replace(HEADING_MARKS, "");
-  const item = LIST_MARKER.exec(unquoted);
-  return item === null
-    ? inlinePlain(unquoted)
-    : `${BULLET} ${inlinePlain(unquoted.slice(item[0].length))}`;
-}
-
-function widthOf(text: string): number {
-  let width = 0;
-  for (const character of text) {
-    width += character === "\t" ? TAB_WIDTH - (width % TAB_WIDTH) : 1;
-  }
-  return width;
-}
-
-function fenceOpenedBy(line: string): OpenFence | null {
-  const content = line.replace(QUOTE_MARKS, "");
-  const markers = LIST_MARKERS.exec(content)?.[0] ?? "";
-  const {
-    indent = "",
-    marks = "",
-    rest = "",
-  } = FENCE.exec(content.slice(markers.length))?.groups ?? {};
-  return marks === "" || (marks.startsWith("`") && rest.includes("`"))
-    ? null
-    : {
-        marks,
-        indent: widthOf(markers + indent),
-        itemWidth: widthOf(markers),
-        isQuoted: content.length < line.length,
-      };
-}
-
-function isLeft(fence: OpenFence, line: string): boolean {
-  const start = line.search(/\S/u);
-  if (fence.isQuoted) {
-    return !QUOTE_MARKS.test(line);
-  }
-  return start !== -1 && widthOf(line.slice(0, start)) < fence.itemWidth;
-}
-
-function isClosed(fence: OpenFence, line: string): boolean {
-  const content = fence.isQuoted ? line.replace(QUOTE_MARKS, "") : line;
-  const {
-    indent = "",
-    marks = "",
-    rest = "",
-  } = FENCE.exec(content)?.groups ?? {};
-  return (
-    marks.startsWith(fence.marks) &&
-    rest.trim() === "" &&
-    widthOf(indent) <= fence.indent + DEEPEST_CLOSING_INDENT
-  );
-}
-
-function shownBy(line: string, fence: OpenFence | null): string {
-  if (fence === null) {
-    return onOneLine(linePlain(line));
-  }
-  return fence.itemWidth === 0 ? CODE_BLOCK : `${BULLET} ${CODE_BLOCK}`;
-}
-
-function plainTextOf(markdown: string): string {
-  let plain = "";
-  let fence: OpenFence | null = null;
-  for (const line of markdown.split(/\r?\n/u)) {
-    if (plain.length > NOTIFICATION_BODY_LIMIT) {
-      break;
-    }
-    if (fence !== null && !isLeft(fence, line)) {
-      fence = isClosed(fence, line) ? null : fence;
-      continue;
-    }
-    fence = fenceOpenedBy(line);
-    const shown = line.trim() === "" ? "" : shownBy(line, fence);
-    plain += plain === "" || shown === "" ? shown : ` ${shown}`;
-  }
-  return plain;
 }
 
 function startOf(flat: string): string {
@@ -292,7 +183,9 @@ function documentOf(path: string): string {
 @Injectable()
 export class NotificationTextDomainService {
   public replyFinished(text: ReplyFinishedText): Notification {
-    const body = startOf(plainTextOf(text.lastMessage ?? ""));
+    const body = startOf(
+      plainTextOf(text.lastMessage ?? "", NOTIFICATION_BODY_LIMIT),
+    );
     return {
       id: text.id,
       kind: "reply-finished",
@@ -316,7 +209,7 @@ export class NotificationTextDomainService {
     const body = startOf(
       text.ask === "permission"
         ? onOneLine(text.request)
-        : plainTextOf(text.request),
+        : plainTextOf(text.request, NOTIFICATION_BODY_LIMIT),
     );
     return {
       id: text.id,
@@ -342,6 +235,32 @@ export class NotificationTextDomainService {
     };
   }
 
+  public sample(id: string): Notification {
+    return {
+      id: `test:${id}`,
+      kind: "needs-you",
+      title: "Verdikt",
+      subtitle: "Test · Needs your approval",
+      body: "This is a test. Answer it to see your answer in Verdikt.",
+      target: { kind: "step", taskId: id, runId: id, seq: 0 },
+      sound: false,
+    };
+  }
+
+  public answerNotTaken({
+    notification,
+    tool,
+    reason,
+  }: AnswerNotTakenText): Notification {
+    return {
+      ...notification,
+      id: `${notification.id}:not-taken`,
+      kind: "needs-you",
+      subtitle: `Your answer through ${onOneLine(tool)} was not taken`,
+      body: startOf(onOneLine(reason ?? ANSWER_NOT_TAKEN)),
+    };
+  }
+
   public suspendedId({ runId, seq }: Pick<StepText, "runId" | "seq">): string {
     return `needs-you:${runId}:${seq}`;
   }
@@ -350,7 +269,7 @@ export class NotificationTextDomainService {
     const flow = titleOf(text);
     const body = startOf(
       text.waitsFor === "answer"
-        ? plainTextOf(text.text)
+        ? plainTextOf(text.text, NOTIFICATION_BODY_LIMIT)
         : onOneLine(text.text),
     );
     return {
@@ -366,6 +285,13 @@ export class NotificationTextDomainService {
       target: stepTargetOf(text),
       sound: text.sound,
     };
+  }
+
+  public commandAskedId(
+    step: Pick<StepText, "runId" | "seq">,
+    questionId: string,
+  ): string {
+    return `${this.suspendedId(step)}:${questionId}`;
   }
 
   public budgetReached(text: BudgetReachedText): Notification {
@@ -391,7 +317,7 @@ export class NotificationTextDomainService {
     const failure =
       limit === null ? onOneLine(text.failure ?? "") : limitOf(limit);
     return {
-      id: `step-failed:${text.runId}:${text.seq}`,
+      id: `${STEP_FAILED_ID}${text.runId}:${text.seq}`,
       kind: limit === null ? "step-failed" : "needs-you",
       title: flow,
       subtitle: whatHappens({
@@ -404,6 +330,64 @@ export class NotificationTextDomainService {
       }),
       body: failure === "" ? STEP_FAILED_WITHOUT_REASON : startOf(failure),
       target: stepTargetOf(text),
+      sound: text.sound,
+    };
+  }
+
+  public stepHeld(text: StepHeldText): Notification {
+    const flow = titleOf(text);
+    const names = NAMES.format(text.missing.map(onOneLine));
+    return {
+      id: `${STEP_HELD_ID}${text.runId}:${text.seq}`,
+      kind: "needs-you",
+      title: flow,
+      subtitle: whatHappens({
+        happens: `Needs you · ${onOneLine(text.step)}`,
+        task: text.task,
+        session: flow,
+      }),
+      body: startOf(
+        `It ended without ${names}. Enter ${text.missing.length === 1 ? "the value" : "the values"} to go on.`,
+      ),
+      target: stepTargetOf(text),
+      sound: text.sound,
+    };
+  }
+
+  public runInterrupted(text: RunInterruptedText): Notification {
+    const flow = titleOf(text);
+    return {
+      id: `${RUN_INTERRUPTED_ID}${text.runId}`,
+      kind: "step-failed",
+      title: flow,
+      subtitle: whatHappens({
+        happens: `Stopped · ${onOneLine(text.step)}`,
+        task: text.task,
+        session: flow,
+      }),
+      body: INTERRUPTIONS[text.cause],
+      target: stepTargetOf(text),
+      sound: text.sound,
+    };
+  }
+
+  public agentFailedId(sessionId: string): string {
+    return `agent-failed:${sessionId}`;
+  }
+
+  public agentFailed(text: AgentFailedText): Notification {
+    const { taskId, sessionId, task, session, exit } = text;
+    return {
+      id: this.agentFailedId(sessionId),
+      kind: "step-failed",
+      title: session,
+      subtitle: whatHappens({
+        happens: naming("Failed", text.variant),
+        task,
+        session,
+      }),
+      body: exit === null ? REPLY_FAILED : crashOf(exit),
+      target: { kind: "session", taskId, sessionId },
       sound: text.sound,
     };
   }
@@ -448,7 +432,7 @@ export class NotificationTextDomainService {
       kind: "comment",
       title: `${text.author} ${verb} ${documentOf(text.path)}`,
       subtitle: inTask(text.task),
-      body: startOf(plainTextOf(text.body)),
+      body: startOf(plainTextOf(text.body, NOTIFICATION_BODY_LIMIT)),
       target: {
         kind: "thread",
         orgId: text.orgId,
@@ -460,6 +444,15 @@ export class NotificationTextDomainService {
       sound: text.sound,
     };
   }
+}
+
+function crashOf({ code, signal, error }: SessionExit): string {
+  if (error !== null) {
+    return "The agent's program could not run.";
+  }
+  return signal === null
+    ? `The agent's program ended with exit code ${String(code)}.`
+    : `The agent's program was stopped by ${signal}.`;
 }
 
 function limitOf({ max, target }: { max: number; target: string }): string {

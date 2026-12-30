@@ -64,6 +64,7 @@ import {
   type HookAnswersInput,
   SessionHookAnswersService,
 } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
+import { SessionMessageService } from "@repo/core/modules/session/services/session-message/session-message.service";
 import { SessionOpeningService } from "@repo/core/modules/session/services/session-opening/session-opening.service";
 import { SessionProgramService } from "@repo/core/modules/session/services/session-program/session-program.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
@@ -83,7 +84,6 @@ import { SessionStatusReportService } from "@repo/core/modules/session/services/
 import {
   type SessionStatusChanges,
   SessionStatusService,
-  type TypingInput,
   type WatchStatusesOptions,
 } from "@repo/core/modules/session/services/session-status/session-status.service";
 import {
@@ -190,6 +190,7 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly workflowRuns: SessionWorkflowRunService,
     private readonly rights: SessionRightsService,
     private readonly gestures: SessionGestureService,
+    private readonly messages: SessionMessageService,
   ) {}
 
   public onApplicationBootstrap(): Promise<void> {
@@ -460,8 +461,8 @@ export class SessionService implements OnApplicationBootstrap {
     return this.status.markRead(sessionId);
   }
 
-  public typeInto<T>(sessionId: string, input: TypingInput<T>): Promise<T> {
-    return this.status.typeInto(sessionId, input);
+  public typing(): SessionMessageService {
+    return this.messages;
   }
 
   public rightsOf(sessionId: string): Promise<SessionRights | null> {

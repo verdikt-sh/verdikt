@@ -6,6 +6,7 @@ import {
   SHORTCUT_MESSAGE,
   SHORTCUT_PRESS_MESSAGE,
   SHORTCUT_RECORDING_MESSAGE,
+  type HeldShortcut,
   type ShortcutFired,
   TYPING_READY_MESSAGE,
 } from "@repo/sdk/electron-bridge";
@@ -35,12 +36,19 @@ export type ShortcutContents = {
   on(event: "did-navigate", listener: () => void): unknown;
   on(event: "render-process-gone", listener: () => void): unknown;
   on(event: "destroyed", listener: () => void): unknown;
-  send(channel: typeof SHORTCUT_MESSAGE, fired: ShortcutFired): void;
+  send(
+    channel: typeof SHORTCUT_MESSAGE,
+    fired: ShortcutFired | HeldShortcut,
+  ): void;
   send(channel: typeof SHORTCUT_PRESS_MESSAGE, press: KeyPress | null): void;
   sendInputEvent(event: ReplayedKey): void;
 };
 
-type Holding = { keys: KeyInput[]; timer: ReturnType<typeof setTimeout> };
+type Holding = {
+  id: number;
+  keys: KeyInput[];
+  timer: ReturnType<typeof setTimeout>;
+};
 
 type Keyboard = {
   contents: ShortcutContents;
@@ -61,6 +69,8 @@ export class ShortcutBroker {
 
   private keymap: Keymap;
 
+  private holds = 0;
+
   public constructor(private readonly options: ShortcutBrokerOptions) {
     this.keymap = keymapOf(options.platform, {});
   }
@@ -70,8 +80,8 @@ export class ShortcutBroker {
   }
 
   public listen(): void {
-    ipcMain.on(TYPING_READY_MESSAGE, (event) => {
-      this.onTypingReady(event);
+    ipcMain.on(TYPING_READY_MESSAGE, (event, hold: unknown) => {
+      this.onTypingReady(event, hold);
     });
     ipcMain.on(SHORTCUT_RECORDING_MESSAGE, (event, recording: unknown) => {
       this.onRecording(event, recording === true);
@@ -142,10 +152,12 @@ export class ShortcutBroker {
     if (input.isAutoRepeat) {
       return;
     }
-    if (found.holdsTyping) {
-      this.hold(keyboard);
-    }
-    keyboard.contents.send(SHORTCUT_MESSAGE, found.fired);
+    keyboard.contents.send(
+      SHORTCUT_MESSAGE,
+      found.holdsTyping
+        ? { ...found.fired, hold: this.hold(keyboard) }
+        : found.fired,
+    );
   }
 
   private records(keyboard: Keyboard, input: KeyInput): boolean {
@@ -180,24 +192,21 @@ export class ShortcutBroker {
 
   private onRecording(event: IpcMainEvent, recording: boolean): void {
     const keyboard = this.keyboards.get(event.sender) ?? null;
-    if (keyboard !== null && this.trusts(event, "shortcut recording")) {
+    if (
+      keyboard !== null &&
+      isTrustedSender({ event, request: "shortcut recording" }, this.options)
+    ) {
       keyboard.recording = recording;
     }
   }
 
-  private trusts(event: IpcMainEvent, request: string): boolean {
-    return isTrustedSender(event, {
-      request,
-      logger: this.options.logger,
-      isTrustedOrigin: (origin) => this.options.isTrustedOrigin(origin),
-    });
-  }
-
-  private hold(keyboard: Keyboard): void {
+  private hold(keyboard: Keyboard): number {
     const timer = setTimeout(() => {
       this.release(keyboard);
     }, this.options.holdTypingMs ?? HOLD_TYPING_MS);
-    keyboard.holding = { keys: [], timer };
+    this.holds += 1;
+    keyboard.holding = { id: this.holds, keys: [], timer };
+    return this.holds;
   }
 
   private release(keyboard: Keyboard): void {
@@ -219,12 +228,12 @@ export class ShortcutBroker {
     return holding.keys;
   }
 
-  private onTypingReady(event: IpcMainEvent): void {
+  private onTypingReady(event: IpcMainEvent, hold: unknown): void {
     const keyboard = this.keyboards.get(event.sender);
-    if (keyboard?.holding == null) {
+    if (keyboard?.holding == null || keyboard.holding.id !== hold) {
       return;
     }
-    if (this.trusts(event, "typing ready")) {
+    if (isTrustedSender({ event, request: "typing ready" }, this.options)) {
       this.release(keyboard);
     }
   }

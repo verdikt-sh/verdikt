@@ -18,6 +18,7 @@ import type { LockedFolders } from "@repo/core/modules/session/domain/services/s
 import type { StepOutput } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
 import { SessionEndedEvent } from "@repo/core/modules/session/domain/session/session-ended.event";
 import { SessionProgramEndedEvent } from "@repo/core/modules/session/domain/session/session-program-ended.event";
+import { SessionProgramFailedEvent } from "@repo/core/modules/session/domain/session/session-program-failed.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import {
   SessionAlreadyRunningException,
@@ -43,6 +44,7 @@ import {
   FakeShellEnvironmentAdapter,
   SHELL_ENVIRONMENT_PORT,
 } from "@repo/core/test-utils/fake-adapters";
+import { queriesOn } from "@repo/core/test-utils/query-count";
 import {
   bootTaskCreation,
   FAKE_GIT,
@@ -248,6 +250,17 @@ describe("SessionService", () => {
       expect(
         (await sessions.forTasks([TASK])).get(TASK)?.map((one) => one.id),
       ).toEqual([SECOND]);
+    });
+
+    it("counts the sessions of many tasks in one query that reads none of them", async () => {
+      await sessions.create(newSession());
+
+      const queries = await queriesOn("session", () =>
+        sessions.countsFor([TASK, OTHER_TASK]),
+      );
+
+      expect(queries).toEqual([expect.stringContaining("count(*)")]);
+      await expect(sessions.countsFor([])).resolves.toEqual(new Map());
     });
 
     it("lists the archived sessions with their task and date, the latest first", async () => {
@@ -826,6 +839,29 @@ describe("SessionService", () => {
       await sessions.turn(SECOND, "off");
 
       expect(ended).toEqual([new SessionEndedEvent(TASK, SECOND, null)]);
+    });
+
+    it("tells a program that failed while it worked, and neither one at rest nor one turned off", async () => {
+      const failed: SessionProgramFailedEvent[] = [];
+      bed.events.pipe(ofType(SessionProgramFailedEvent)).subscribe((event) => {
+        failed.push(event);
+      });
+      await sessions.create(newSession());
+      const status = vi.spyOn(bed.module.get(SessionStatusService), "current");
+
+      status.mockResolvedValue("working");
+      await sessions.ended(FIRST, CLEAN);
+      await sessions.ended(FIRST, null);
+      status.mockResolvedValue("idle");
+      await sessions.ended(FIRST, CRASH);
+      expect(failed).toEqual([]);
+
+      status.mockResolvedValue("working");
+      await sessions.ended(FIRST, CRASH);
+
+      expect(failed).toMatchObject([
+        { props: { taskId: TASK, sessionId: FIRST, exit: CRASH } },
+      ]);
     });
 
     it("tells that the program of a session ended, even once another one took it over", async () => {
