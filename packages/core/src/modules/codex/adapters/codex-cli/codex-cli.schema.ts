@@ -55,6 +55,20 @@ export const skillsAnswerSchema = z.object({
   }),
 });
 
+const names = z.array(z.string()).catch([]);
+
+const shellEnvironmentSchema = z
+  .object({
+    inherit: text,
+    exclude: names,
+    include_only: names,
+    set: z.record(z.string(), z.string()).catch({}),
+  })
+  .nullable()
+  .catch(null);
+
+export type ShellEnvironmentAnswer = z.infer<typeof shellEnvironmentSchema>;
+
 export const configAnswerSchema = z.object({
   id: z.number(),
   result: z.object({
@@ -72,6 +86,7 @@ export const configAnswerSchema = z.object({
         .object({ writable_roots: z.array(z.string()) })
         .nullable()
         .catch(null),
+      shell_environment_policy: shellEnvironmentSchema,
     }),
   }),
 });

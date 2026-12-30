@@ -46,6 +46,11 @@ const SETTINGS: CodexSettings = {
   writableRoots: ["/opt/shared"],
   ownServer: false,
   credentialStore: "keyring",
+  shellEnvironment: {
+    narrows: true,
+    path: "/opt/mine",
+    includeOnly: [],
+  },
 };
 const USERS_HOME = "/home/ada/.codex";
 
@@ -105,7 +110,7 @@ if (asked === "debug") {
       appendFileSync(${JSON.stringify(homes)}, JSON.stringify(["skills", process.env.CODEX_HOME ?? null]) + "\\n");
       console.log(JSON.stringify({ id, result: { data: params.cwds.map((cwd) => ({ cwd, errors: [], skills: [${JSON.stringify({ ...REVIEW, enabled: true })}, ${JSON.stringify({ ...OFF, enabled: false })}] })) } }));
     }
-    if (method === "config/read") console.log(JSON.stringify({ id, result: { config: { model: "gpt-5.5", service_tier: "fast", sandbox_mode: "read-only", default_permissions: "mine", model_provider: "openai", cli_auth_credentials_store: "keyring", sandbox_workspace_write: { writable_roots: ["/opt/shared"], network_access: false }, developer_instructions: "Answer in haiku." } } }));
+    if (method === "config/read") console.log(JSON.stringify({ id, result: { config: { model: "gpt-5.5", service_tier: "fast", sandbox_mode: "read-only", default_permissions: "mine", model_provider: "openai", cli_auth_credentials_store: "keyring", shell_environment_policy: { inherit: "core", exclude: null, include_only: null, set: { PATH: "/opt/mine" } }, sandbox_workspace_write: { writable_roots: ["/opt/shared"], network_access: false }, developer_instructions: "Answer in haiku." } } }));
   });
 } else if (asked === "trust") {
   const given = args.flatMap((arg) => {

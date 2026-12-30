@@ -214,6 +214,7 @@ export class CodexService implements OnApplicationBootstrap {
         trusted,
         tier,
         ownSandbox: own,
+        ownEnvironment: own?.shellEnvironment ?? null,
         instruction:
           own === null
             ? null

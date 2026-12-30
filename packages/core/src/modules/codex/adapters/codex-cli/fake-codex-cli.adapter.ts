@@ -34,6 +34,7 @@ export class FakeCodexCliAdapter implements CodexCliPort {
     writableRoots: [],
     ownServer: false,
     credentialStore: null,
+    shellEnvironment: { narrows: false, path: null, includeOnly: [] },
   };
   public answers: CodexPrinted[] = [];
   public readonly prints: CodexPrintRequest[] = [];

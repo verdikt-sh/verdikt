@@ -10,10 +10,14 @@ import {
   bundledModelsSchema,
   configAnswerSchema,
   hooksListAnswerSchema,
+  type ShellEnvironmentAnswer,
   skillsAnswerSchema,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.schema";
+import type { CodexShellEnvironment } from "@repo/core/modules/codex/domain/codex-agent/codex-shell-environment.types";
 
 const LISTED = "list";
+
+const EVERY_VARIABLE = "all";
 
 const OPENAI = "openai";
 
@@ -93,6 +97,25 @@ export function listedSkillsIn(line: string): CodexSkill[] | null {
     : null;
 }
 
+function shellEnvironmentOf(
+  policy: ShellEnvironmentAnswer,
+): CodexShellEnvironment {
+  if (policy === null) {
+    return { narrows: false, path: null, includeOnly: [] };
+  }
+  const { inherit, exclude, include_only: includeOnly, set } = policy;
+  const path = set.PATH ?? null;
+  return {
+    narrows:
+      (inherit ?? EVERY_VARIABLE) !== EVERY_VARIABLE ||
+      exclude.length > 0 ||
+      includeOnly.length > 0 ||
+      path !== null,
+    path,
+    includeOnly,
+  };
+}
+
 export function settingsIn(line: string): CodexSettings | null {
   const read = configAnswerSchema.safeParse(parsed(line));
   if (!read.success) {
@@ -111,6 +134,7 @@ export function settingsIn(line: string): CodexSettings | null {
       isOwnAddress(config.openai_base_url) ||
       isOwnAddress(config.chatgpt_base_url),
     credentialStore: config.cli_auth_credentials_store,
+    shellEnvironment: shellEnvironmentOf(config.shell_environment_policy),
   };
 }
 

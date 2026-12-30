@@ -19,11 +19,13 @@ import {
 } from "@repo/core/modules/codex/domain/codex-agent/codex-hook.catalog";
 import { mcpArgumentsOf } from "@repo/core/modules/codex/domain/codex-agent/codex-mcp.catalog";
 import type { CodexOwnSandbox } from "@repo/core/modules/codex/domain/codex-agent/codex-sandbox.types";
+import type { CodexShellEnvironment } from "@repo/core/modules/codex/domain/codex-agent/codex-shell-environment.types";
 import {
   type CodexSpeedMark,
   speedMarkOf,
 } from "@repo/core/modules/codex/domain/codex-speed/codex-speed.catalog";
 import { CodexSandboxDomainService } from "@repo/core/modules/codex/domain/services/codex-sandbox/codex-sandbox.domain-service";
+import { CodexShellEnvironmentDomainService } from "@repo/core/modules/codex/domain/services/codex-shell-environment/codex-shell-environment.domain-service";
 
 export interface CodexLaunchOptions {
   effort: AgentEffort | null;
@@ -31,6 +33,7 @@ export interface CodexLaunchOptions {
   tier: string | null;
   instruction: string | null;
   ownSandbox: CodexOwnSandbox | null;
+  ownEnvironment: CodexShellEnvironment | null;
 }
 
 export interface TrustedHooks {
@@ -42,7 +45,10 @@ const HOOK_TIMEOUT_SECONDS = 2;
 
 @Injectable()
 export class CodexLaunchService {
-  public constructor(private readonly sandboxes: CodexSandboxDomainService) {}
+  public constructor(
+    private readonly sandboxes: CodexSandboxDomainService,
+    private readonly environments: CodexShellEnvironmentDomainService,
+  ) {}
 
   public hooksOf(commandVariable: string): CodexHook[] {
     return [...CODEX_HOOK_EVENTS.keys()].map((event) => ({
@@ -73,10 +79,18 @@ export class CodexLaunchService {
 
   public argumentsOf(
     start: AgentStart,
-    { effort, trusted, tier, instruction, ownSandbox }: CodexLaunchOptions,
+    {
+      effort,
+      trusted,
+      tier,
+      instruction,
+      ownSandbox,
+      ownEnvironment,
+    }: CodexLaunchOptions,
   ): string[] {
     const options = [
       ...this.sandboxes.argumentsOf({ ...start, own: ownSandbox }),
+      ...this.environments.argumentsOf(start.mailboxCommand, ownEnvironment),
       ...(start.model === AGENT_DEFAULT_MODEL ? [] : ["-m", start.model]),
       ...(effort === null
         ? []

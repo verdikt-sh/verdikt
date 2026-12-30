@@ -26,6 +26,7 @@ import {
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import {
   FAKE_CODEX,
+  fakeCodexCliOf,
   fakeCodexOf,
   fakeMailboxOf,
   fakeShellOf,
@@ -286,6 +287,31 @@ describe("SessionAgentService", () => {
       await sessions.ended(SESSION, CLEAN);
 
       await expect(mailboxes.ask(SESSION, "task list")).resolves.toBeNull();
+    });
+
+    it("keeps the command within reach of a Codex whose settings narrow the environment of its shells, with no secret in the arguments", async () => {
+      const cli = fakeCodexCliOf(commanded.module);
+      cli.settings = cli.settings && {
+        ...cli.settings,
+        shellEnvironment: { narrows: true, path: "/opt/mine", includeOnly: [] },
+      };
+      await sessions.create({ ...NEW_SESSION, agent: "codex" });
+
+      const { args, env } = await sessions.startOf(SESSION);
+
+      for (const name of [
+        "VERDIKT_COMMAND",
+        "VERDIKT_COMMAND_REQUESTS",
+        "VERDIKT_COMMAND_ANSWERS",
+      ]) {
+        expect(args).toContain(
+          `shell_environment_policy.set.${name}=${JSON.stringify(env[name])}`,
+        );
+      }
+      expect(args).toContain(
+        'shell_environment_policy.set.PATH="/verdikt/agent-plugin/bin:/opt/mine"',
+      );
+      expect(args.join(" ")).not.toContain(env.VERDIKT_HOOK_TOKEN);
     });
 
     it("gives a Claude session no mailbox, since it reaches the host itself", async () => {

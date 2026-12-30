@@ -1,4 +1,5 @@
 import type { CodexOwnSandbox } from "@repo/core/modules/codex/domain/codex-agent/codex-sandbox.types";
+import type { CodexShellEnvironment } from "@repo/core/modules/codex/domain/codex-agent/codex-shell-environment.types";
 import type {
   CodexModelTiers,
   CodexOwnSpeed,
@@ -28,6 +29,7 @@ export interface CodexSettings extends CodexOwnSpeed, CodexOwnSandbox {
   instructions: string | null;
   ownServer: boolean;
   credentialStore: string | null;
+  shellEnvironment: CodexShellEnvironment;
 }
 
 export interface CodexPrintRequest {

@@ -15,6 +15,11 @@ export interface SessionPlugins {
   hasCommand: boolean;
 }
 
+export interface SessionCommandPath {
+  folder: string;
+  env: Record<string, string>;
+}
+
 @Injectable()
 export class SessionPluginsService {
   private readonly logger: LoggerPort;
@@ -43,14 +48,17 @@ export class SessionPluginsService {
     return agent === null ? {} : { [AGENT_COMMAND_VARIABLE]: agent.command };
   }
 
-  public async commandPath(): Promise<Record<string, string> | null> {
+  public async commandPath(): Promise<SessionCommandPath | null> {
     const folder = (await this.agentPlugin())?.commandFolder ?? null;
     if (folder === null) {
       return null;
     }
     await this.shellEnvironment.whenUsable();
     const { PATH = "" } = this.shellEnvironment.agentEnvironment({});
-    return { PATH: PATH === "" ? folder : `${folder}:${PATH}` };
+    return {
+      folder,
+      env: { PATH: PATH === "" ? folder : `${folder}:${PATH}` },
+    };
   }
 
   private async agentPlugin(): Promise<WrittenAgentPlugin | null> {
