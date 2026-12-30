@@ -30,6 +30,7 @@ import {
 import { useEffect } from "react";
 
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
+import { useHostFeed } from "~/hooks/use-host-feed";
 import { hasLocalCopy } from "~/lib/flow-launch-from";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
@@ -431,22 +432,11 @@ async function follow(
 
 export function useFlowRunFeed(): void {
   const queryClient = useQueryClient();
-  const connection = useHostConnectionStatus();
-  useEffect(() => {
-    if (connection !== "connected") {
-      return;
-    }
-    const stop = new AbortController();
-    void followAgainOnce(queryClient, {
-      name: "flow runs",
-      signal: stop.signal,
-      follow: (signal) => follow(queryClient, signal),
-      rereads: orpc.flow.key(),
-    });
-    return () => {
-      stop.abort();
-    };
-  }, [connection, queryClient]);
+  useHostFeed({
+    name: "flow runs",
+    follow: (signal) => follow(queryClient, signal),
+    rereads: orpc.flow.key(),
+  });
 }
 
 function rereadCatalog(queryClient: QueryClient): void {

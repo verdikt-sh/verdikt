@@ -13,11 +13,9 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import { useEffect } from "react";
 
-import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
+import { useHostFeed } from "~/hooks/use-host-feed";
 import { taskCostQuery } from "~/lib/cost-queries";
-import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
 
 const FRESH_MS = 5_000;
@@ -36,22 +34,11 @@ async function follow(
 
 export function useCostFeed(): void {
   const queryClient = useQueryClient();
-  const connection = useHostConnectionStatus();
-  useEffect(() => {
-    if (connection !== "connected") {
-      return;
-    }
-    const stop = new AbortController();
-    void followAgainOnce(queryClient, {
-      name: "cost changes",
-      signal: stop.signal,
-      follow: (signal) => follow(queryClient, signal),
-      rereads: orpc.cost.key(),
-    });
-    return () => {
-      stop.abort();
-    };
-  }, [connection, queryClient]);
+  useHostFeed({
+    name: "cost changes",
+    follow: (signal) => follow(queryClient, signal),
+    rereads: orpc.cost.key(),
+  });
 }
 
 export function useTaskCost(taskId: string): TaskCost | null {

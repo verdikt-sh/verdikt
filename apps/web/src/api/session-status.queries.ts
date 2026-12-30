@@ -1,9 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
-
-import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
+import { useHostFeed } from "~/hooks/use-host-feed";
 import { useSessionStatusActions } from "~/hooks/use-session-statuses";
-import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
 import { taskListQuery } from "~/lib/host-queries";
 
@@ -25,22 +21,10 @@ async function follow(store: Store, signal: AbortSignal): Promise<void> {
 }
 
 export function useSessionStatusFeed(): void {
-  const queryClient = useQueryClient();
   const store = useSessionStatusActions();
-  const connection = useHostConnectionStatus();
-  useEffect(() => {
-    if (connection !== "connected") {
-      return;
-    }
-    const stop = new AbortController();
-    void followAgainOnce(queryClient, {
-      name: "session statuses",
-      signal: stop.signal,
-      follow: (signal) => follow(store, signal),
-      rereads: taskListQuery().queryKey,
-    });
-    return () => {
-      stop.abort();
-    };
-  }, [connection, queryClient, store]);
+  useHostFeed({
+    name: "session statuses",
+    follow: (signal) => follow(store, signal),
+    rereads: taskListQuery().queryKey,
+  });
 }
