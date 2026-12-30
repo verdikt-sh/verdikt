@@ -959,7 +959,7 @@ describe("ClaudeCodeService over the process module", () => {
     const target = claudeCodeOf(port, {
       shellEnvironment: bed.module.get(ShellEnvironmentService),
     });
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     try {
       const found = target.find();
       await vi.advanceTimersByTimeAsync(2000);

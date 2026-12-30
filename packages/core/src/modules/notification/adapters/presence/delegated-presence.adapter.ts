@@ -1,9 +1,8 @@
 import type {
   Presence,
+  PresenceDelegate,
   PresencePort,
 } from "@repo/core/modules/notification/adapters/presence/presence.port";
-
-export type PresenceDelegate = () => Promise<Presence | null>;
 
 export class DelegatedPresenceAdapter implements PresencePort {
   public constructor(private readonly delegate: PresenceDelegate) {}

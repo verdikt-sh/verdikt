@@ -2,16 +2,9 @@ import type {
   Notification,
   NotificationPermission,
   NotificationScope,
+  NotifierDelegates,
   NotifierPort,
 } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
-
-export interface NotifierDelegates {
-  notify: (notification: Notification) => Promise<void>;
-  test: () => Promise<NotificationPermission>;
-  openSystemSettings: () => Promise<void>;
-  clear: (scope: NotificationScope) => Promise<void>;
-  permission: () => NotificationPermission;
-}
 
 export class DelegatedNotifierAdapter implements NotifierPort {
   public constructor(private readonly delegates: NotifierDelegates) {}

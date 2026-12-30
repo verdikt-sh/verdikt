@@ -90,4 +90,5 @@ export interface ProcessPort {
   isDirectory(path: string): Promise<boolean>;
   selfPid(): number;
   bootTimeSeconds(): number;
+  nowSeconds(): number;
 }

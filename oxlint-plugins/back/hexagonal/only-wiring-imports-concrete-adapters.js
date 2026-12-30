@@ -1,3 +1,4 @@
+import { moduleSourceVisitors } from "../../kit/module-sources.js";
 import { fileStem, segments } from "../../kit/paths.js";
 import { wiringRoles } from "../core/core-surface.js";
 
@@ -27,16 +28,13 @@ export const onlyWiringImportsConcreteAdapters = {
     const parts = segments(context.filename);
     const fileName = parts.at(-1) ?? "";
     if (adapterImportExemptions.some((exempts) => exempts(parts))) return {};
-    return {
-      ImportDeclaration(node) {
-        const source = node.source.value;
-        if (!source.endsWith(".adapter")) return;
-        context.report({
-          node,
-          message: explainAdapterImport(fileName, source),
-        });
-      },
-    };
+    return moduleSourceVisitors((node, source) => {
+      if (!source.endsWith(".adapter")) return;
+      context.report({
+        node,
+        message: explainAdapterImport(fileName, source),
+      });
+    });
   },
 };
 

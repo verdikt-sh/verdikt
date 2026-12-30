@@ -1,5 +1,10 @@
 import type { SupportedMessagePort } from "@orpc/client/message-port";
 
+export {
+  onMessagePortClose,
+  postMessagePortMessage,
+} from "@orpc/client/message-port";
+
 export type MessagePortEnd = SupportedMessagePort & {
   start(): void;
   close(): void;

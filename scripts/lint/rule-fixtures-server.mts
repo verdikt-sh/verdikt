@@ -156,7 +156,8 @@ export function serverSamples(pkg: ServerPackage): Sample[] {
       fires: [],
     },
     {
-      guards: "a server file outside src/auth reaches into Better Auth",
+      guards:
+        "a server file outside the adapters of src/auth reaches into Better Auth",
       path: `${home}/lint-fixture-sign-in.ts`,
       source: lines(
         `import { betterAuth } from "better-auth";`,
@@ -167,8 +168,8 @@ export function serverSamples(pkg: ServerPackage): Sample[] {
       silent: [],
     },
     {
-      guards: "src/auth is the one folder that imports Better Auth",
-      path: `${pkg.scope}/auth/lint-fixture/lint-fixture-sign-in.ts`,
+      guards: "the adapters of src/auth are where Better Auth is imported",
+      path: `${pkg.scope}/auth/adapters/lint-fixture/lint-fixture-sign-in.ts`,
       source: lines(
         `import { betterAuth } from "better-auth";`,
         "",

@@ -1,7 +1,3 @@
-import {
-  onMessagePortClose,
-  postMessagePortMessage,
-} from "@orpc/client/message-port";
 import { escapeTail } from "@repo/core/libs/process/escape-tail";
 import {
   FlowControl,
@@ -10,7 +6,9 @@ import {
 import {
   isMessagePortEnd,
   type MessagePortEnd,
+  onMessagePortClose,
   onPortMessage,
+  postMessagePortMessage,
 } from "@repo/core/libs/process/message-port";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import {

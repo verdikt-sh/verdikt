@@ -1,12 +1,10 @@
-import {
-  DelegatedNotifierAdapter,
-  type NotifierDelegates,
-} from "@repo/core/modules/notification/adapters/notifier/delegated-notifier.adapter";
+import { DelegatedNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/delegated-notifier.adapter";
 import { FakeNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/fake-notifier.adapter";
 import type {
   Notification,
   NotificationPermission,
   NotificationScope,
+  NotifierDelegates,
   NotifierPort,
 } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
 import { describe, expect, it } from "vitest";

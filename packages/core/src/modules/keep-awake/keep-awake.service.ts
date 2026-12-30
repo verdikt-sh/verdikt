@@ -20,7 +20,7 @@ import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { ToolService } from "@repo/core/modules/tool/tool.service";
 
-export type { KeepAwakeDelegate } from "@repo/core/modules/keep-awake/adapters/keep-awake/delegated-keep-awake.adapter";
+export type { KeepAwakeDelegate } from "@repo/core/modules/keep-awake/adapters/keep-awake/keep-awake.port";
 
 export const AWAKE_AFTER_WORK_MS = 30_000;
 

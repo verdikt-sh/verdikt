@@ -2,7 +2,8 @@ import { DEVICE_NAME_HEADER } from "@repo/server-contract/sign-in";
 import { describe, expect, it } from "vitest";
 
 import { CREDENTIAL_VERSION_HEADER } from "~/auth/auth.constants";
-import { SessionStamp } from "~/auth/session-stamp";
+
+import { SessionStamp } from "./session-stamp";
 
 describe("SessionStamp", () => {
   const stamp = new SessionStamp();

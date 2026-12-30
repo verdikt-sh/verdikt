@@ -33,10 +33,12 @@ export type {
   Notification,
   NotificationPermission,
   NotificationTarget,
+  NotifierDelegates,
 } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
-export type { PresenceDelegate } from "@repo/core/modules/notification/adapters/presence/delegated-presence.adapter";
-export type { Presence } from "@repo/core/modules/notification/adapters/presence/presence.port";
-export type { NotifierDelegates } from "@repo/core/modules/notification/adapters/notifier/delegated-notifier.adapter";
+export type {
+  Presence,
+  PresenceDelegate,
+} from "@repo/core/modules/notification/adapters/presence/presence.port";
 
 @Injectable()
 export class NotificationService {

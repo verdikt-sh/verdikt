@@ -2,7 +2,7 @@
 
 Capability: tells the modules of the core what time it is.
 
-`ClockService` is where the core reads the instants it stores: an entity never reads the time, whoever creates or changes one passes the instant in, so the dates a sync compares field by field all come from the same clock, which a test sets. A **Timer** waits on the same clock, so a test fires it by moving the clock. The **Time zone** is read again while the app runs, once a second at most, since Node keeps the one it started with. Process start times measured outside the domain still read the system time directly.
+`ClockService` is where the core reads the instants it stores: an entity never reads the time, whoever creates or changes one passes the instant in, so the dates a sync compares field by field all come from the same clock, which a test sets. A **Timer** waits on the same clock, so a test fires it by moving the clock. The **Time zone** is read again while the app runs, once a second at most, since Node keeps the one it started with. Only an adapter reads the system time itself: a process start time comes from `ProcessPort`, and a wait is measured with `performance.now()`.
 
 ## Language
 

@@ -4,22 +4,18 @@ import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
-import {
-  DelegatedNotifierAdapter,
-  type NotifierDelegates,
-} from "@repo/core/modules/notification/adapters/notifier/delegated-notifier.adapter";
+import { DelegatedNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/delegated-notifier.adapter";
 import { FakeNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/fake-notifier.adapter";
 import {
   NOTIFIER_PORT,
+  type NotifierDelegates,
   type NotifierPort,
 } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
-import {
-  DelegatedPresenceAdapter,
-  type PresenceDelegate,
-} from "@repo/core/modules/notification/adapters/presence/delegated-presence.adapter";
+import { DelegatedPresenceAdapter } from "@repo/core/modules/notification/adapters/presence/delegated-presence.adapter";
 import { FakePresenceAdapter } from "@repo/core/modules/notification/adapters/presence/fake-presence.adapter";
 import {
   PRESENCE_PORT,
+  type PresenceDelegate,
   type PresencePort,
 } from "@repo/core/modules/notification/adapters/presence/presence.port";
 import { AddNotifierToolCommandHandler } from "@repo/core/modules/notification/commands/add-notifier-tool/add-notifier-tool.command-handler";

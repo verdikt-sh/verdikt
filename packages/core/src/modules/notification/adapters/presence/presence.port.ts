@@ -8,3 +8,5 @@ export interface Presence {
 export interface PresencePort {
   look(): Promise<Presence | null>;
 }
+
+export type PresenceDelegate = () => Promise<Presence | null>;

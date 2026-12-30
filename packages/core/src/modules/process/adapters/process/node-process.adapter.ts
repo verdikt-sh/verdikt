@@ -197,6 +197,10 @@ export class NodeProcessAdapter implements ProcessPort, OnModuleInit {
     return Math.round(Date.now() / 1000 - uptime());
   }
 
+  public nowSeconds(): number {
+    return Math.floor(Date.now() / 1000);
+  }
+
   private written(
     child: ChildProcess,
     input: string | Uint8Array | undefined,

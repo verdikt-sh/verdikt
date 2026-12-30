@@ -444,6 +444,18 @@ describe.each([
     await expect(adapter.isDirectory(process.execPath)).resolves.toBe(false);
   });
 
+  it("answers the present second, on the clock process start times are read on", async () => {
+    adapter = await create();
+    const before = Math.floor(Date.now() / 1000);
+
+    const now = adapter.nowSeconds();
+
+    expect(Number.isInteger(now)).toBe(true);
+    expect(now).toBeGreaterThanOrEqual(before);
+    expect(now).toBeLessThanOrEqual(Math.floor(Date.now() / 1000));
+    expect(now).toBeGreaterThan(adapter.bootTimeSeconds());
+  });
+
   it("reports a missing pid or group as gone", async () => {
     adapter = await create();
 

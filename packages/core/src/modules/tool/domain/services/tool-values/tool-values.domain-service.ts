@@ -8,6 +8,7 @@ import {
   ToolInputValueVO,
   type ToolValueMismatch,
 } from "@repo/core/libs/value-objects/tool-input-value.vo";
+import { readYaml, type YamlRead } from "@repo/core/libs/yaml/yaml";
 import { SECRET_NAME_PATTERN } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
 import {
   DEFAULT_TOOL_TIMEOUT_MS,
@@ -19,13 +20,6 @@ import {
   type ToolOutput,
   type ToolValues,
 } from "@repo/core/modules/tool/domain/tool/tool.types";
-import {
-  type Document,
-  isMap,
-  isScalar,
-  LineCounter,
-  parseDocument,
-} from "yaml";
 
 export interface ReadValues {
   values: ToolValues;
@@ -37,8 +31,7 @@ type Path = readonly string[];
 type Fields = Readonly<Record<string, unknown>>;
 
 interface Reading {
-  document: Document;
-  lines: LineCounter;
+  yaml: YamlRead;
   problems: HeaderProblem[];
 }
 
@@ -88,25 +81,16 @@ function repeatedIn(names: readonly string[]): string | null {
 
 @Injectable()
 export class ToolValuesDomainService {
-  public read(yaml: string): ReadValues {
-    const lines = new LineCounter();
-    const document = parseDocument(yaml, { lineCounter: lines });
-    const [error] = document.errors;
-    if (error !== undefined) {
-      const [cause = ""] = error.message.split("\n");
+  public read(text: string): ReadValues {
+    const yaml = readYaml(text);
+    if (yaml.kind === "refused") {
       return this.unread({
-        reason: `${NOT_YAML}: ${cause.replace(/ at line \d+, column \d+:?$/u, "")}`,
-        line: this.lineAt(lines, Math.min(error.pos[0], yaml.trimEnd().length)),
+        reason: `${NOT_YAML}: ${yaml.cause}`,
+        line: yaml.line,
       });
     }
-    const reading: Reading = { document, lines, problems: [] };
-    const written = this.writtenIn(reading);
-    if (written === null) {
-      return this.unread({
-        reason: `${NOT_YAML}: it holds too many aliases`,
-        line: this.lineAt(lines, yaml.length - yaml.trimStart().length),
-      });
-    }
+    const reading: Reading = { yaml, problems: [] };
+    const written = isFields(yaml.value) ? yaml.value : {};
     return {
       values: {
         inputs: "inputs" in written ? this.inputs(reading, written.inputs) : [],
@@ -140,15 +124,6 @@ export class ToolValuesDomainService {
       },
       problems: [problem],
     };
-  }
-
-  private writtenIn({ document }: Reading): Fields | null {
-    try {
-      const written: unknown = document.toJS();
-      return isFields(written) ? written : {};
-    } catch {
-      return null;
-    }
   }
 
   private confirm(reading: Reading, value: unknown): ToolConfirm {
@@ -471,30 +446,6 @@ export class ToolValuesDomainService {
     reading: Reading,
     { path, reason }: { path: Path; reason: string },
   ): void {
-    reading.problems.push({ reason, line: this.lineOf(reading, path) });
-  }
-
-  private lineOf({ document, lines }: Reading, path: Path): number {
-    let line = 1;
-    let node: unknown = document.contents;
-    for (const key of path) {
-      if (!isMap(node)) {
-        return line;
-      }
-      const pair = node.items.find(
-        (item) => isScalar(item.key) && String(item.key.value) === key,
-      );
-      if (pair === undefined) {
-        return line;
-      }
-      const start = isScalar(pair.key) ? (pair.key.range?.[0] ?? null) : null;
-      line = start === null ? line : this.lineAt(lines, start);
-      node = pair.value;
-    }
-    return line;
-  }
-
-  private lineAt(lines: LineCounter, offset: number): number {
-    return Math.max(1, lines.linePos(offset).line);
+    reading.problems.push({ reason, line: reading.yaml.lineOf(path) });
   }
 }

@@ -23,3 +23,11 @@ export interface NotifierPort {
   clear(scope: NotificationScope): Promise<void>;
   permission(): NotificationPermission;
 }
+
+export interface NotifierDelegates {
+  notify: (notification: Notification) => Promise<void>;
+  test: () => Promise<NotificationPermission>;
+  openSystemSettings: () => Promise<void>;
+  clear: (scope: NotificationScope) => Promise<void>;
+  permission: () => NotificationPermission;
+}

@@ -1,4 +1,5 @@
 import { isReachedSafely } from "@repo/core/libs/url/safe-origin";
+import { readYaml } from "@repo/core/libs/yaml/yaml";
 import { SECRET_NAME_PATTERN } from "@repo/core/modules/flow-secret/flow-secret.service";
 import {
   MCP_SERVER_NAME,
@@ -7,7 +8,6 @@ import {
   type McpServer,
   type McpSource,
 } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
-import { parseDocument } from "yaml";
 import { z } from "zod";
 
 const YAML_NOT_VALID = "The YAML is not valid.";
@@ -94,11 +94,11 @@ export function declarationsOf(
   text: string,
   { origin, root, file }: McpSource,
 ): McpDeclarations {
-  const document = parseDocument(text);
-  if (document.errors.length > 0) {
+  const yaml = readYaml(text);
+  if (yaml.kind === "refused") {
     return { servers: [], problem: YAML_NOT_VALID };
   }
-  const parsed = declarationsSchema.safeParse(document.toJS() ?? {});
+  const parsed = declarationsSchema.safeParse(yaml.value ?? {});
   if (!parsed.success) {
     return { servers: [], problem: problemOf(parsed.error) };
   }

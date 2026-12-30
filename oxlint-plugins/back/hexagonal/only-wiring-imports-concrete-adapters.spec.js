@@ -54,15 +54,22 @@ export class AgentsService { constructor(readonly model: ModelPort) {} }
 export const token = MODEL_PORT;`,
     },
     {
-      title:
-        "explicit extensions, re-exports and dynamic imports are left alone",
+      title: "an explicit extension is left alone",
       file: "packages/core/src/modules/agents/agents.service.ts",
-      source: `import seed from "./fixtures/seed.adapter.ts";
-export { ClaudeModelAdapter } from "./adapters/model/claude-model.adapter";
-export const later = () => import("./adapters/model/claude-model.adapter");`,
+      source: 'import seed from "./fixtures/seed.adapter.ts";',
     },
   ],
   rejects: [
+    {
+      title: "a service re-exports an adapter and loads another later",
+      file: "packages/core/src/modules/agents/agents.service.ts",
+      source: `export { ClaudeModelAdapter } from "./adapters/model/claude-model.adapter";
+export const later = () => import("./adapters/model/retrying-model.adapter");`,
+      problems: [
+        { says: /claude-model\.adapter/, line: 1 },
+        { says: /retrying-model\.adapter/, line: 2 },
+      ],
+    },
     {
       title: "a lib file merely named test-utils imports the adapter",
       file: "packages/core/src/libs/test-utils.ts",

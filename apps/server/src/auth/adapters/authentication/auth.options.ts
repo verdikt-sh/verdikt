@@ -15,17 +15,14 @@ import {
   CLIENT_IP_HEADER,
   SESSION_LIFETIME_SECONDS,
 } from "~/auth/auth.constants";
-import { accessControl, authRoles } from "~/auth/auth.roles";
 import type { AuthDatabaseOptions } from "~/auth/database/auth-database.port";
-import { SessionStamp } from "~/auth/session-stamp";
 
-export type AuthLogLevel = "debug" | "info" | "warn" | "error";
+import { accessControl, authRoles } from "./auth.roles";
+import type { AuthenticationSettings } from "./authentication.port";
+import { SessionStamp } from "./session-stamp";
 
-export interface AuthSettings {
+export interface AuthSettings extends AuthenticationSettings {
   database: AuthDatabaseOptions;
-  secret: string;
-  publicUrl: string;
-  log: (level: AuthLogLevel, message: string) => void;
 }
 
 const TIMESTAMPS = { createdAt: "created_at", updatedAt: "updated_at" };

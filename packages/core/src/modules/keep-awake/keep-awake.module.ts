@@ -1,12 +1,10 @@
 import { type DynamicModule, Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
-import {
-  DelegatedKeepAwakeAdapter,
-  type KeepAwakeDelegate,
-} from "@repo/core/modules/keep-awake/adapters/keep-awake/delegated-keep-awake.adapter";
+import { DelegatedKeepAwakeAdapter } from "@repo/core/modules/keep-awake/adapters/keep-awake/delegated-keep-awake.adapter";
 import { FakeKeepAwakeAdapter } from "@repo/core/modules/keep-awake/adapters/keep-awake/fake-keep-awake.adapter";
 import {
   KEEP_AWAKE_PORT,
+  type KeepAwakeDelegate,
   type KeepAwakePort,
 } from "@repo/core/modules/keep-awake/adapters/keep-awake/keep-awake.port";
 import { KeepAwakeService } from "@repo/core/modules/keep-awake/keep-awake.service";
