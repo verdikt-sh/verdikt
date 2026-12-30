@@ -18,15 +18,16 @@ import {
 } from "@repo/core/modules/tool/domain/services/tool-ending/tool-ending.domain-service";
 import { ToolGateDomainService } from "@repo/core/modules/tool/domain/services/tool-gate/tool-gate.domain-service";
 import { ToolTaskEnvironmentDomainService } from "@repo/core/modules/tool/domain/services/tool-task-environment/tool-task-environment.domain-service";
-import type {
-  KeptGiven,
-  ShownTool,
-  ToolCallEnd,
-  ToolCaller,
-  ToolCallRules,
-  ToolGateVerdict,
-  ToolGiven,
-  ToolQuestion,
+import {
+  isToolAsker,
+  type KeptGiven,
+  type ShownTool,
+  type ToolCallEnd,
+  type ToolCaller,
+  type ToolCallRules,
+  type ToolGateVerdict,
+  type ToolGiven,
+  type ToolQuestion,
 } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 import type { LiveToolCall } from "@repo/core/modules/tool/services/tool-call-watch/tool-call-watch.service";
 import {
@@ -49,6 +50,7 @@ export interface OpenToolInput extends ToolPlaceRef {
   caller: ToolCaller;
   conversationId?: string | null;
   rules: ToolCallRules;
+  hasNoTimeLimit?: boolean;
 }
 
 export interface OpeningCall {
@@ -174,16 +176,16 @@ export class ToolOpeningService {
 
   private taskOf(input: OpenToolInput): Promise<string | null> {
     const { caller } = input;
-    return caller.kind === "person"
-      ? this.conversations.taskOf(input)
-      : Promise.resolve(caller.taskId);
+    return isToolAsker(caller)
+      ? Promise.resolve(caller.taskId)
+      : this.conversations.taskOf(input);
   }
 
   private async refusalOf({
     caller,
     name,
   }: OpenToolInput): Promise<string | null> {
-    if (caller.kind === "person") {
+    if (!isToolAsker(caller)) {
       return null;
     }
     if (!(await this.tasks.isOn(caller.taskId))) {
@@ -299,7 +301,7 @@ export class ToolOpeningService {
     },
   ): Promise<ToolGateVerdict> {
     const { caller, rules } = input;
-    const taskId = caller.kind === "person" ? null : caller.taskId;
+    const taskId = isToolAsker(caller) ? caller.taskId : null;
     const isHeld =
       taskId === null
         ? await this.conversations.covers(input, placed)
@@ -329,7 +331,7 @@ export class ToolOpeningService {
     envFileUnreadable,
   }: Asked): Promise<ToolAskAnswer> {
     const { caller, repoId, name, worktree, rules } = input;
-    if (caller.kind === "person") {
+    if (!isToolAsker(caller)) {
       return Promise.resolve({ kind: "no" });
     }
     const { given, defaults } = this.values.effectiveOf(
@@ -355,7 +357,7 @@ export class ToolOpeningService {
     { live, input: { caller }, placed, question }: Asked,
     { keeps }: { keeps: boolean },
   ): Promise<void> {
-    if (caller.kind === "person") {
+    if (!isToolAsker(caller)) {
       return;
     }
     if (question.kind === "trust") {

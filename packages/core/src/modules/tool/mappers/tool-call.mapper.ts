@@ -1,11 +1,12 @@
 import type { PersistenceMapper } from "@repo/core/libs/ddd/mapper.interface";
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
 import { ToolCallAggregate } from "@repo/core/modules/tool/domain/tool-call/tool-call.aggregate";
-import type {
-  ToolCaller,
-  ToolCallLog,
-  ToolCallOutput,
-  KeptGiven,
+import {
+  isToolAsker,
+  type KeptGiven,
+  type ToolCaller,
+  type ToolCallLog,
+  type ToolCallOutput,
 } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 import type { ToolCallTable } from "@repo/db/sqlite/tables/tool-call.table";
 import type { Insertable, Selectable } from "kysely";
@@ -33,7 +34,7 @@ export const TOOL_GIVEN_JSON = versionedJson<KeptGiven>(
   }),
 );
 
-const OUTPUTS_JSON = versionedJson<ToolCallOutput[]>(
+export const TOOL_OUTPUTS_JSON = versionedJson<ToolCallOutput[]>(
   z.array(
     z.object({
       name: z.string(),
@@ -63,6 +64,9 @@ export function toolCallerOf(row: CallerColumns): ToolCaller {
   if (row.caller === "person") {
     return { kind: "person" };
   }
+  if (row.caller === "notification") {
+    return { kind: "notification", event: name };
+  }
   return row.caller === "agent"
     ? {
         kind: "agent",
@@ -84,13 +88,16 @@ function callerNameOf(caller: ToolCaller): string | null {
   if (caller.kind === "person") {
     return null;
   }
+  if (caller.kind === "notification") {
+    return caller.event;
+  }
   return caller.kind === "agent" ? caller.agent : caller.flow;
 }
 
 function callerColumnsOf(caller: ToolCaller): CallerColumns {
   return {
     caller: caller.kind,
-    task_id: caller.kind === "person" ? null : caller.taskId,
+    task_id: isToolAsker(caller) ? caller.taskId : null,
     session_id: caller.kind === "agent" ? caller.sessionId : null,
     run_id: caller.kind === "flow" ? caller.runId : null,
     step_seq: caller.kind === "flow" ? caller.stepSeq : null,
@@ -117,7 +124,8 @@ export class ToolCallMapper implements PersistenceMapper<
         ending: row.ending,
         exitCode: row.exit_code,
         failure: row.failure,
-        outputs: row.result === null ? null : OUTPUTS_JSON.parse(row.result),
+        outputs:
+          row.result === null ? null : TOOL_OUTPUTS_JSON.parse(row.result),
         log: LOG_JSON.parse(row.log),
         startedAt: row.started_at,
         endedAt: row.ended_at,
@@ -141,7 +149,9 @@ export class ToolCallMapper implements PersistenceMapper<
       exit_code: call.exitCode,
       failure: call.failure,
       result:
-        call.outputs === null ? null : OUTPUTS_JSON.stringify(call.outputs),
+        call.outputs === null
+          ? null
+          : TOOL_OUTPUTS_JSON.stringify(call.outputs),
       log: LOG_JSON.stringify(call.log),
       created_at: call.createdAt,
       started_at: call.startedAt,

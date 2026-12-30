@@ -38,7 +38,19 @@ export interface ToolFlowCaller {
 
 export type ToolAsker = ToolAgentCaller | ToolFlowCaller;
 
-export type ToolCaller = { kind: "person" } | ToolAsker;
+export interface ToolNotificationCaller {
+  kind: "notification";
+  event: string;
+}
+
+export type ToolCaller =
+  | { kind: "person" }
+  | ToolNotificationCaller
+  | ToolAsker;
+
+export function isToolAsker(caller: ToolCaller): caller is ToolAsker {
+  return caller.kind === "agent" || caller.kind === "flow";
+}
 
 export interface ToolCallRules {
   flowTrusts: boolean;

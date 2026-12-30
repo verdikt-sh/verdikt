@@ -61,7 +61,12 @@ function closed(shown: readonly FakeShown[]): number[] {
   return shown.map((one) => one.close.mock.calls.length);
 }
 
-type WindowState = { focused: boolean; visible: boolean; minimized: boolean };
+type WindowState = {
+  focused: boolean;
+  visible: boolean;
+  minimized: boolean;
+  loading?: boolean;
+};
 
 function setup(
   options: {
@@ -89,7 +94,7 @@ function setup(
             isFocused: () => state.focused,
             isVisible: () => state.visible,
             isMinimized: () => state.minimized,
-            webContents: { send },
+            webContents: { send, isLoading: () => state.loading === true },
           },
     create: (shownOptions) => {
       const fake = new FakeShown(shownOptions);
@@ -175,6 +180,17 @@ describe("Notifier", () => {
 
     notifier.notify(notification());
 
+    expect(shown).toHaveLength(1);
+  });
+
+  it("shows a system notification while the page of a focused window still loads", () => {
+    const { notifier, send, shown } = setup({
+      window: { focused: true, visible: true, minimized: false, loading: true },
+    });
+
+    notifier.notify(notification());
+
+    expect(send).not.toHaveBeenCalled();
     expect(shown).toHaveLength(1);
   });
 
@@ -485,6 +501,32 @@ describe("Notifier", () => {
       notifier.notify(failure(2));
 
       expect(shown).toHaveLength(2);
+    });
+
+    it("clears a held step and an interrupted run with the failed steps of their run", () => {
+      const { notifier, shown } = setup();
+      notifier.notify(ofStep(`step-held:${RUN_ID}:1`));
+      notifier.notify(ofStep(`run-interrupted:${RUN_ID}`));
+
+      notifier.clear({ kind: "failed-steps", runId: RUN_ID });
+
+      expect(closed(shown)).toEqual([1, 1]);
+    });
+
+    it("keeps an interrupted run once its task is off, which is what it says, and clears a task that did not start", () => {
+      const { notifier, shown } = setup();
+      notifier.notify(ofStep(`run-interrupted:${RUN_ID}`));
+      notifier.notify(
+        notification({
+          id: "not-started",
+          kind: "step-failed",
+          target: { kind: "task", taskId: TASK_ID },
+        }),
+      );
+
+      notifier.clear({ kind: "task", taskId: TASK_ID });
+
+      expect(closed(shown)).toEqual([0, 1]);
     });
 
     it("never shows a comment twice, though its task was cleared", () => {

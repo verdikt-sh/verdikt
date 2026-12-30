@@ -153,8 +153,8 @@ describe("CommandHelp", () => {
 
   it.each([
     ["add a session", "session new"],
-    ["turn off notifications", "preference set"],
-    ["mute notifications", "preference set"],
+    ["turn off notifications", "notification set"],
+    ["mute notifications", "notification set"],
     ["rerun", "step rerun"],
     ["move task to org", "task move-to-organization"],
     ["start a flow", "task new"],

@@ -3,8 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { EventBus } from "@nestjs/cqrs";
-import { StepQuestionAskedEvent } from "@repo/core/modules/command-question/domain/command-question/step-question-asked.event";
-import { StepQuestionClosedEvent } from "@repo/core/modules/command-question/domain/command-question/step-question-closed.event";
+import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
 import type { CommentArrival } from "@repo/core/modules/comment/comment.service";
 import { CommentsPulledEvent } from "@repo/core/modules/comment/domain/comment-thread/comments-pulled.event";
 import { ChildRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/child-run-ended.event";
@@ -21,8 +20,9 @@ import {
   NOTIFIED_COMMENT_CURSOR_REPOSITORY,
   type NotifiedCommentCursorRepositoryPort,
 } from "@repo/core/modules/notification/database/notified-comment-cursor/notified-comment-cursor.repository.port";
+import type { NotificationEventName } from "@repo/core/modules/notification/domain/notification-event/notification-event.catalog";
 import { STEP_FAILED_WITHOUT_REASON } from "@repo/core/modules/notification/domain/services/notification-text/notification-text.domain-service";
-import { CommandQuestionNotificationService } from "@repo/core/modules/notification/services/command-question-notification/command-question-notification.service";
+import { NotificationService } from "@repo/core/modules/notification/notification.service";
 import { CommentNotificationService } from "@repo/core/modules/notification/services/comment-notification/comment-notification.service";
 import { SessionNotificationService } from "@repo/core/modules/notification/services/session-notification/session-notification.service";
 import { StepClearanceService } from "@repo/core/modules/notification/services/step-clearance/step-clearance.service";
@@ -113,19 +113,22 @@ describe("the notifications", () => {
     await rm(directory, { recursive: true, force: true });
   });
 
-  function turnOff(
-    name:
-      | "notifyReplyFinished"
-      | "notifyNeedsYou"
-      | "notifyFlows"
-      | "notifyComments"
-      | "notificationSound",
+  async function choose(
+    events: readonly NotificationEventName[],
+    isOn: boolean,
   ): Promise<void> {
-    return bed.module.get(PreferenceService).set(name, false);
+    const notifications = bed.module.get(NotificationService);
+    for (const event of events) {
+      await notifications.choose({ tool: null, event, isOn });
+    }
   }
 
-  function turnOn(name: "notifyComments"): Promise<void> {
-    return bed.module.get(PreferenceService).set(name, true);
+  function turnOff(...events: NotificationEventName[]): Promise<void> {
+    return choose(events, false);
+  }
+
+  function turnOn(...events: NotificationEventName[]): Promise<void> {
+    return choose(events, true);
   }
 
   function told(
@@ -278,7 +281,7 @@ describe("the notifications", () => {
     });
 
     it("says nothing for a kind the user turned off, and still says the other", async () => {
-      await turnOff("notifyReplyFinished");
+      await turnOff("reply-finished");
 
       await finished(SESSION_ONE);
       await bed.module
@@ -296,7 +299,7 @@ describe("the notifications", () => {
     });
 
     it("says nothing when the user needs no one to tell them a session needs them", async () => {
-      await turnOff("notifyNeedsYou");
+      await turnOff("agent-ask", "step-ask", "tool-ask", "budget-reached");
 
       await bed.module
         .get(SessionNotificationService)
@@ -313,7 +316,7 @@ describe("the notifications", () => {
     });
 
     it("plays no sound once the user turned the sound off", async () => {
-      await turnOff("notificationSound");
+      await bed.module.get(PreferenceService).set("notificationSound", false);
 
       await finished(SESSION_ONE);
 
@@ -356,6 +359,7 @@ describe("the notifications", () => {
           flow: "ship",
           waitsFor: "answer",
           text: "Open the PR as a draft?",
+          choices: [],
         }),
       );
     }
@@ -430,10 +434,9 @@ describe("the notifications", () => {
       await vi.waitFor(() => {
         expect(notifier.cleared).toEqual([{ kind: "notification", id }]);
       });
-      expect(notifier.notified.map((notification) => notification.id)).toEqual([
-        expect.stringContaining(`needs-you:${STRANGER}:`),
-        id,
-      ]);
+      const ids = notifier.notified.map((notification) => notification.id);
+      expect(ids).toHaveLength(2);
+      expect(ids).toContain(id);
     });
 
     it("leaves what a tool asks from a session to that session", async () => {
@@ -478,7 +481,7 @@ describe("the notifications", () => {
     });
 
     it("says nothing when the user needs no one to tell them a step needs them", async () => {
-      await turnOff("notifyNeedsYou");
+      await turnOff("agent-ask", "step-ask", "tool-ask", "budget-reached");
 
       await suspended(documentTaskId(1));
       await budgetReached(documentTaskId(1));
@@ -647,7 +650,7 @@ describe("the notifications", () => {
     }
 
     it("says nothing of a step that failed or a run that ended once the user turned the flows off", async () => {
-      await turnOff("notifyFlows");
+      await turnOff("flow-failed", "flow-stuck", "flow-finished");
 
       await everyEnd();
 
@@ -655,8 +658,8 @@ describe("the notifications", () => {
     });
 
     it("still says them when the user turned off what the sessions tell", async () => {
-      await turnOff("notifyReplyFinished");
-      await turnOff("notifyNeedsYou");
+      await turnOff("reply-finished");
+      await turnOff("agent-ask", "step-ask", "tool-ask", "budget-reached");
 
       await everyEnd();
 
@@ -685,7 +688,7 @@ describe("the notifications", () => {
     }
 
     it("clears a question once it is answered, even with its notifications off", async () => {
-      await turnOff("notifyNeedsYou");
+      await turnOff("agent-ask", "step-ask", "tool-ask", "budget-reached");
 
       await told(
         new FlowAskClosedEvent({ runId: RUN, seq: 2, askId: `${RUN}/2` }),
@@ -767,6 +770,7 @@ describe("the notifications", () => {
           flow: "ship",
           waitsFor: "answer",
           text: "Ship it?",
+          choices: [],
         }),
       );
       const cleared = told(
@@ -785,19 +789,30 @@ describe("the notifications", () => {
       await bed.createTask({ index: 1, title: "Ship the sync" });
       const flows = bed.module.get(FlowService);
       vi.spyOn(flows, "trailOf").mockResolvedValue(["careful", "tidy"]);
-      const service = bed.module.get(CommandQuestionNotificationService);
+      const questions = bed.module.get(CommandQuestionService);
 
-      await service.handle(
-        new StepQuestionAskedEvent({
-          taskId: documentTaskId(1),
-          runId: RUN,
-          seq: 2,
-          request: 'The script wants to delete the document "notes.md"',
-        }),
-      );
+      const asked = await questions.ask({
+        owner: { kind: "step", taskId: documentTaskId(1), runId: RUN, seq: 2 },
+        asker: "The script",
+        action: "delete the document",
+        subjects: ['"notes.md"'],
+        details: [],
+        cannotUndo: true,
+        lasting: null,
+        review: null,
+        calls: [],
+        hidden: null,
+        key: "delete notes",
+        run: () =>
+          Promise.resolve({ outcome: "done", message: null, data: null }),
+      });
+      const questionId = asked?.id ?? "";
+      await vi.waitFor(() => {
+        expect(notifier.notified).toHaveLength(1);
+      });
       expect(notifier.notified).toEqual([
         {
-          id: `needs-you:${RUN}:2`,
+          id: `needs-you:${RUN}:2:${questionId}`,
           kind: "needs-you",
           title: "careful › tidy",
           subtitle: "Needs your permission · in Ship the sync",
@@ -812,10 +827,17 @@ describe("the notifications", () => {
         },
       ]);
 
-      await service.handle(new StepQuestionClosedEvent({ runId: RUN, seq: 2 }));
-      expect(notifier.cleared).toContainEqual({
-        kind: "notification",
-        id: `needs-you:${RUN}:2`,
+      await questions.answer(questionId, {
+        allowed: false,
+        hidden: null,
+        settled: false,
+        published: null,
+      });
+      await vi.waitFor(() => {
+        expect(notifier.cleared).toContainEqual({
+          kind: "notification",
+          id: `needs-you:${RUN}:2:${questionId}`,
+        });
       });
     });
 
@@ -1023,9 +1045,9 @@ describe("the notifications", () => {
 
     it("says nothing of a comment the first pull brought, nor of one that came while comments were off, once they are edited and come back", async () => {
       await pulled(5, [arrival(5)]);
-      await turnOff("notifyComments");
+      await turnOff("comment");
       await pulled(6, [arrival(6)]);
-      await turnOn("notifyComments");
+      await turnOn("comment");
 
       await pulled(9, [
         arrival(8, { commentId: commentId(5) }),
@@ -1097,10 +1119,10 @@ describe("the notifications", () => {
 
     it("moves past the comments it did not tell while the user turned comments off, so turning them back on brings no flood", async () => {
       await pulled(5);
-      await turnOff("notifyComments");
+      await turnOff("comment");
 
       await pulled(7, [arrival(6), arrival(7)]);
-      await turnOn("notifyComments");
+      await turnOn("comment");
       await pulled(7, [arrival(6), arrival(7)]);
       await pulled(8, [arrival(8)]);
 

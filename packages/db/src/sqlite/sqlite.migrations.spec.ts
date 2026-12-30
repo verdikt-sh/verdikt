@@ -1994,3 +1994,79 @@ describe("the SQLite migrations, for the flow conversations", () => {
     ]);
   });
 });
+
+describe("the SQLite migrations, for the events notified", () => {
+  let db: Kysely<any>;
+
+  beforeEach(async () => {
+    db = new Kysely({
+      dialect: new SqliteDialect({ database: new Database(":memory:") }),
+    });
+    await new DatabaseMigrator(
+      db,
+      migrationsBefore("0101-name-notified-events"),
+    ).migrateToLatest();
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  async function keptAfter(
+    before: Readonly<Record<string, string>>,
+  ): Promise<{ name: string; value: unknown }[]> {
+    await db
+      .insertInto("preference")
+      .values(
+        Object.entries(before).map(([name, value]) => ({
+          name,
+          value,
+          created_at: AT,
+          updated_at: AT,
+        })),
+      )
+      .execute();
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+    const rows: { name: string; value: string }[] = await db
+      .selectFrom("preference")
+      .select(["name", "value"])
+      .orderBy("name")
+      .execute();
+    return rows.map(({ name, value }) => ({ name, value: JSON.parse(value) }));
+  }
+
+  it("keeps off each event of a switch that was turned off", async () => {
+    await expect(
+      keptAfter({
+        notificationSound: JSON.stringify({ v: 1, value: true }),
+        notifyComments: JSON.stringify({ v: 1, value: true }),
+        notifyFlows: JSON.stringify({ v: 1, value: false }),
+        notifyReplyFinished: JSON.stringify({ v: 1, value: false }),
+      }),
+    ).resolves.toEqual([
+      {
+        name: "deviceNotifications",
+        value: {
+          v: 1,
+          value: {
+            "flow-stuck": false,
+            "flow-failed": false,
+            "flow-interrupted": false,
+            "flow-finished": false,
+            "reply-finished": false,
+          },
+        },
+      },
+      { name: "notificationSound", value: { v: 1, value: true } },
+    ]);
+  });
+
+  it("keeps nothing of switches left on, or of a value it cannot read", async () => {
+    await expect(
+      keptAfter({
+        notifyNeedsYou: JSON.stringify({ v: 1, value: true }),
+        notifyStorage: "{not json",
+      }),
+    ).resolves.toEqual([]);
+  });
+});

@@ -10,7 +10,6 @@ import {
   OPEN_QUESTIONS_AT_MOST,
 } from "@repo/core/modules/command-question/command-question.service";
 import { StepQuestionAskedEvent } from "@repo/core/modules/command-question/domain/command-question/step-question-asked.event";
-import { StepQuestionClosedEvent } from "@repo/core/modules/command-question/domain/command-question/step-question-closed.event";
 import { SessionEndedEvent } from "@repo/core/modules/session/domain/session/session-ended.event";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -170,7 +169,7 @@ describe("CommandQuestionService", () => {
     expect(ran).toEqual([]);
   });
 
-  it("tells that a script step asks, then that nothing waits there", async () => {
+  it("tells that a script step asks, and closes the question once answered", async () => {
     const told: unknown[] = [];
     bed.module.get(EventBus).subscribe((event) => {
       told.push(event);
@@ -194,13 +193,15 @@ describe("CommandQuestionService", () => {
     expect(told).toEqual([
       new StepQuestionAskedEvent({
         ...step,
+        questionId: question?.id ?? "",
         request: 'The script wants to delete the document "notes.md"',
       }),
     ]);
+    const found = questions.find(question?.id ?? "");
+    expect(found?.isOpen).toBe(true);
     await questions.answer(question?.id ?? "", NO);
-    expect(told.slice(1)).toEqual([
-      new StepQuestionClosedEvent({ runId: "run-1", seq: 2 }),
-    ]);
+    await expect(found?.closed).resolves.toBeUndefined();
+    expect(questions.find(question?.id ?? "")?.isOpen).toBe(false);
   });
 
   it("says that an allowed command failed", async () => {

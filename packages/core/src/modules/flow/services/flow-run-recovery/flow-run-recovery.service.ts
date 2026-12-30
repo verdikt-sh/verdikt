@@ -9,6 +9,7 @@ import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/f
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import { FlowKeptRunService } from "@repo/core/modules/flow/services/flow-kept-run/flow-kept-run.service";
+import { FlowRunInterruptionService } from "@repo/core/modules/flow/services/flow-run-interruption/flow-run-interruption.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import {
@@ -37,6 +38,7 @@ export class FlowRunRecoveryService {
     private readonly subFlows: SubFlowService,
     private readonly queue: FlowRunQueueService,
     private readonly notice: FlowRunNoticeService,
+    private readonly interruptions: FlowRunInterruptionService,
     private readonly failures: FlowStepFailureService,
     private readonly keptRuns: FlowKeptRunService,
     private readonly checkpoints: CheckpointService,
@@ -111,9 +113,14 @@ export class FlowRunRecoveryService {
       if (await this.keptRuns.leadsOn(run)) {
         return [];
       }
+      const { status } = run;
       await this.repaired(run);
       await this.subFlows.resumedOnFlowStep(run);
-      return await this.interrupted(run);
+      const failed = await this.interrupted(run);
+      if (status === "running" && run.status === "interrupted") {
+        this.interruptions.interrupted(run, "quit");
+      }
+      return failed;
     } catch (error) {
       return run.liveSeqs().map((seq) => ({
         runId,

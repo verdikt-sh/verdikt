@@ -33,6 +33,7 @@ export interface SessionRights {
 export interface PersonAwaited {
   taskId: string;
   sessionId: string;
+  questionId: string;
   request: string;
 }
 
@@ -97,11 +98,19 @@ export class SessionRightsService implements SessionModes {
   public async awaitPerson({
     taskId,
     sessionId,
+    questionId,
     request,
   }: PersonAwaited): Promise<void> {
     await this.status.awaitPerson(sessionId, true);
     this.events.publish(
-      new SessionInputNeededEvent(taskId, sessionId, "permission", request),
+      new SessionInputNeededEvent(
+        taskId,
+        sessionId,
+        "permission",
+        request,
+        null,
+        questionId,
+      ),
     );
   }
 

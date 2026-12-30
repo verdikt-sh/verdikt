@@ -13,6 +13,7 @@ import type { AutomationAggregate } from "@repo/core/modules/automation/domain/a
 import { OccurrenceAggregate } from "@repo/core/modules/automation/domain/occurrence/occurrence.aggregate";
 import type { LateReason } from "@repo/core/modules/automation/domain/occurrence/occurrence.types";
 import { AutomationNoticeService } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
+import { AutomationProblemService } from "@repo/core/modules/automation/services/automation-problem/automation-problem.service";
 import { ScheduleService } from "@repo/core/modules/automation/services/schedule/schedule.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 
@@ -48,6 +49,7 @@ export class ScheduleDueService {
     private readonly occurrences: OccurrenceRepositoryPort,
     private readonly schedule: ScheduleService,
     private readonly notice: AutomationNoticeService,
+    private readonly problems: AutomationProblemService,
     private readonly clock: ClockService,
   ) {}
 
@@ -69,14 +71,16 @@ export class ScheduleDueService {
       scheduledFor: range.last,
       look,
     });
+    const missed = this.missedOf(automation, { range, look });
     const reserved = await this.automations.insertDue(automation, {
-      occurrences: [...this.missedOf(automation, { range, look }), occurrence],
+      occurrences: [...missed, occurrence],
       checkedUntil: look.at,
     });
     if (!reserved) {
       return { kind: "changed" };
     }
     this.notice.changed(automation.id);
+    void this.problems.occurrencesMissed(missed);
     return { kind: "reserved", occurrence };
   }
 

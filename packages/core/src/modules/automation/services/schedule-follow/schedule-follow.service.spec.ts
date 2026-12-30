@@ -273,6 +273,34 @@ describe("ScheduleFollowService", () => {
       ]);
     });
 
+    it("notifies the times it missed at once, and none when it only runs late", async () => {
+      const { id } = await createAutomation(bed);
+      await bed.automations.recovered();
+      await sleeps(3 * HOUR);
+      await launched(1);
+      const missed = () =>
+        bed.notifier.notified.filter(
+          (one) => one.id === `automation-missed:${id}`,
+        );
+      expect(missed()).toEqual([]);
+
+      await sleeps(3 * DAY);
+
+      await vi.waitFor(() => {
+        expect(missed()).toEqual([
+          {
+            id: `automation-missed:${id}`,
+            kind: "step-failed",
+            title: "Client report",
+            subtitle: "Runs missed",
+            body: "2 runs did not start: this device was asleep.",
+            target: { kind: "automation", automationId: id },
+            sound: true,
+          },
+        ]);
+      });
+    });
+
     it("says asleep when no wake signal came, from its timer alone", async () => {
       await createAutomation(bed);
       await bed.automations.recovered();

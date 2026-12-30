@@ -5,7 +5,7 @@ export interface ToolCallTable {
   root: string;
   tool: string;
   fingerprint: string;
-  caller: "person" | "agent" | "flow";
+  caller: "person" | "agent" | "flow" | "notification";
   task_id: string | null;
   session_id: string | null;
   run_id: string | null;

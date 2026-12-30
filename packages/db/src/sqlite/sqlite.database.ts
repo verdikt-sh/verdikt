@@ -193,17 +193,9 @@ import {
   type NewFlowTable,
 } from "@repo/db/sqlite/tables/new-flow.table";
 import {
-  NOTIFIED_COMMENT_CURSOR_COLUMNS,
-  type NotifiedCommentCursorTable,
-} from "@repo/db/sqlite/tables/notified-comment-cursor.table";
-import {
-  NOTIFIED_COMMENT_COLUMNS,
-  type NotifiedCommentTable,
-} from "@repo/db/sqlite/tables/notified-comment.table";
-import {
-  NOTIFIED_STORAGE_ALERT_COLUMNS,
-  type NotifiedStorageAlertTable,
-} from "@repo/db/sqlite/tables/notified-storage-alert.table";
+  NOTIFICATION_COLUMNS,
+  type NotificationTables,
+} from "@repo/db/sqlite/tables/notification.table";
 import {
   PICKED_UP_TASK_COLUMNS,
   type PickedUpTaskTable,
@@ -366,8 +358,6 @@ export interface HostTables {
   member_document_copy: MemberDocumentCopyTable;
   conversation_upload: ConversationUploadTable;
   session_screen: SessionScreenTable;
-  notified_comment: NotifiedCommentTable;
-  notified_comment_cursor: NotifiedCommentCursorTable;
   task_label: TaskLabelTable;
   known_label_name: KnownLabelNameTable;
   known_label_name_outbox: KnownLabelNameOutboxTable;
@@ -397,7 +387,6 @@ export interface HostTables {
   cost_slot_outbox: CostSlotOutboxTable;
   cost_exchange: CostExchangeTable;
   friction_upload: FrictionUploadTable;
-  notified_storage_alert: NotifiedStorageAlertTable;
   new_flow: NewFlowTable;
   flow_conversation: FlowConversationTable;
   step_script_run: StepScriptRunTable;
@@ -408,10 +397,11 @@ export interface HostTables {
   member_task_activity: MemberTaskActivityTable;
 }
 
-export type SqliteDatabase = SyncedDatabase & HostTables;
+export type SqliteDatabase = SyncedDatabase & NotificationTables & HostTables;
 
 export const SQLITE_COLUMNS = {
   ...SYNCED_COLUMNS,
+  ...NOTIFICATION_COLUMNS,
   preference: PREFERENCE_COLUMNS,
   repo: REPO_COLUMNS,
   worktree: WORKTREE_COLUMNS,
@@ -455,8 +445,6 @@ export const SQLITE_COLUMNS = {
   member_document_copy: MEMBER_DOCUMENT_COPY_COLUMNS,
   conversation_upload: CONVERSATION_UPLOAD_COLUMNS,
   session_screen: SESSION_SCREEN_COLUMNS,
-  notified_comment: NOTIFIED_COMMENT_COLUMNS,
-  notified_comment_cursor: NOTIFIED_COMMENT_CURSOR_COLUMNS,
   task_label: TASK_LABEL_COLUMNS,
   known_label_name: KNOWN_LABEL_NAME_COLUMNS,
   known_label_name_outbox: KNOWN_LABEL_NAME_OUTBOX_COLUMNS,
@@ -486,7 +474,6 @@ export const SQLITE_COLUMNS = {
   cost_slot_outbox: COST_SLOT_OUTBOX_COLUMNS,
   cost_exchange: COST_EXCHANGE_COLUMNS,
   friction_upload: FRICTION_UPLOAD_COLUMNS,
-  notified_storage_alert: NOTIFIED_STORAGE_ALERT_COLUMNS,
   new_flow: NEW_FLOW_COLUMNS,
   flow_conversation: FLOW_CONVERSATION_COLUMNS,
   step_script_run: STEP_SCRIPT_RUN_COLUMNS,

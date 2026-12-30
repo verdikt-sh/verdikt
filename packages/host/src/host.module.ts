@@ -27,7 +27,10 @@ import { loadTimingsOf } from "@repo/core/modules/load/load.config";
 import { CoreLoadModule } from "@repo/core/modules/load/load.module";
 import { CoreLoggingModule } from "@repo/core/modules/logging/logging.module";
 import { CoreNotificationModule } from "@repo/core/modules/notification/notification.module";
-import type { NotifierDelegates } from "@repo/core/modules/notification/notification.service";
+import type {
+  NotifierDelegates,
+  PresenceDelegate,
+} from "@repo/core/modules/notification/notification.service";
 import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
@@ -81,9 +84,14 @@ export interface HostModuleOptions {
   onMigrating?: () => void;
   pickFolder?: () => Promise<string | null>;
   notifier?: NotifierDelegates;
+  presence?: PresenceDelegate;
 }
 
 function pickNoFolder(): Promise<string | null> {
+  return Promise.resolve(null);
+}
+
+function unknownPresence(): Promise<null> {
   return Promise.resolve(null);
 }
 
@@ -115,6 +123,7 @@ export class HostModule {
     onMigrating,
     pickFolder,
     notifier,
+    presence,
   }: HostModuleOptions): DynamicModule {
     return {
       module: HostModule,
@@ -186,6 +195,7 @@ export class HostModule {
         CoreProblemReportModule,
         CoreNotificationModule.forRoot({
           notifier: notifier ?? SILENT_NOTIFIER,
+          presence: presence ?? unknownPresence,
           sayStorageAlert: (alert) =>
             storageAlertWords(alert, (ratio) => PERCENT.format(ratio)),
         }),

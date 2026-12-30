@@ -49,6 +49,8 @@ export const HOST_NOTIFICATION_PERMISSION =
 export const HOST_OPEN_NOTIFICATION_SETTINGS =
   "verdikt:host:open-notification-settings";
 export const HOST_CLEAR_NOTIFICATIONS = "verdikt:host:clear-notifications";
+export const HOST_LOOK_PRESENCE = "verdikt:host:look-presence";
+export const HOST_PRESENCE_SEEN = "verdikt:host:presence-seen";
 export const HOST_APP_REQUEST = "verdikt:host:app-request";
 export const HOST_APP_ANSWERED = "verdikt:host:app-answered";
 
@@ -218,6 +220,19 @@ export type AppAnsweredMessage = {
   answer: AppAnswer;
 };
 
+export type HostPresence = { isLocked: boolean; idleMs: number };
+
+export type LookPresenceMessage = {
+  type: typeof HOST_LOOK_PRESENCE;
+  requestId: string;
+};
+
+export type PresenceSeenMessage = {
+  type: typeof HOST_PRESENCE_SEEN;
+  requestId: string;
+  presence: HostPresence | null;
+};
+
 export type NotificationPermissionMessage = {
   type: typeof HOST_NOTIFICATION_PERMISSION;
   permission: NotificationPermission;
@@ -233,6 +248,7 @@ export type ParentToHostMessage =
   | FolderPickedMessage
   | NotificationTestedMessage
   | AppAnsweredMessage
+  | PresenceSeenMessage
   | NotificationPermissionMessage;
 
 export type HostToParentMessage =
@@ -247,6 +263,7 @@ export type HostToParentMessage =
   | TestNotificationMessage
   | { type: typeof HOST_OPEN_NOTIFICATION_SETTINGS }
   | AppRequestMessage
+  | LookPresenceMessage
   | ClearNotificationsMessage;
 
 export function messageType(value: unknown): unknown {
@@ -270,6 +287,16 @@ function field(value: unknown, name: string): unknown {
 
 function isRequestId(value: unknown): value is string {
   return typeof value === "string" && value !== "";
+}
+
+function isPresence(value: unknown): value is HostPresence {
+  const idleMs = field(value, "idleMs");
+  return (
+    typeof field(value, "isLocked") === "boolean" &&
+    typeof idleMs === "number" &&
+    Number.isFinite(idleMs) &&
+    idleMs >= 0
+  );
 }
 
 function isAppRequest(value: unknown): value is AppRequest {
@@ -315,6 +342,13 @@ export function isParentToHostMessage(
       APP_ANSWERS.some((known) => known === answer)
     );
   }
+  if (type === HOST_PRESENCE_SEEN) {
+    const presence = field(value, "presence");
+    return (
+      isRequestId(field(value, "requestId")) &&
+      (presence === null || isPresence(presence))
+    );
+  }
   if (type === HOST_NOTIFICATION_PERMISSION) {
     return notificationPermissionSchema.safeParse(field(value, "permission"))
       .success;
@@ -351,7 +385,7 @@ export function isHostToParentMessage(
   if (type === HOST_NOTIFY) {
     return notificationSchema.safeParse(field(value, "notification")).success;
   }
-  if (type === HOST_TEST_NOTIFICATION) {
+  if (type === HOST_TEST_NOTIFICATION || type === HOST_LOOK_PRESENCE) {
     return isRequestId(field(value, "requestId"));
   }
   if (type === HOST_APP_REQUEST) {

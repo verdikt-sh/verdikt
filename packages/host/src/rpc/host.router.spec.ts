@@ -256,11 +256,6 @@ describe("host router over a message port", () => {
       agent: null,
       defaultAgent: null,
       agentChoices: {},
-      notifyReplyFinished: true,
-      notifyNeedsYou: true,
-      notifyFlows: true,
-      notifyComments: true,
-      notifyStorage: true,
       notificationSound: true,
       reportWriter: "agent",
       reportPostsWithGh: true,
@@ -402,6 +397,35 @@ describe("host router over a message port", () => {
       await expect(client.notification.permission()).resolves.toEqual({
         permission: "allowed",
       });
+    });
+
+    it("tells the events this device shows, and keeps a choice", async () => {
+      const before = await client.notification.places();
+      expect(before).toMatchObject({ tools: [], offered: [] });
+      expect(before.deviceEvents).toContain("reply-finished");
+
+      await client.notification.choose({
+        tool: null,
+        event: "reply-finished",
+        isOn: false,
+      });
+
+      const after = await client.notification.places();
+      expect(after.deviceEvents).toEqual(
+        before.deviceEvents.filter((event) => event !== "reply-finished"),
+      );
+    });
+
+    it("refuses to choose for a tool that gets no notification", async () => {
+      const [error] = await safe(
+        client.notification.choose({
+          tool: "phone/notify",
+          event: "comment",
+          isOn: true,
+        }),
+      );
+
+      expect(error).toMatchObject({ code: "NOTIFIER_TOOL.NOT_FOUND" });
     });
 
     it("opens the system's notification settings", async () => {

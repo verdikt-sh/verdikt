@@ -143,9 +143,9 @@ describe("the storage notifications", () => {
 
   it("stays silent while the preference is off, and about that episode once it is back on", async () => {
     const preferences = bed.module.get(PreferenceService);
-    await preferences.set("notifyStorage", false);
+    await preferences.set("deviceNotifications", { "storage-low": false });
     await reads(bed, [alertOf()]);
-    await preferences.set("notifyStorage", true);
+    await preferences.set("deviceNotifications", {});
     await reads(bed, [alertOf()]);
 
     expect(told(bed)).toEqual([]);

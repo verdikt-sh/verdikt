@@ -56,6 +56,7 @@ import { ToolFolderReadService } from "@repo/core/modules/tool/services/tool-fol
 import { ToolHoldService } from "@repo/core/modules/tool/services/tool-hold/tool-hold.service";
 import { ToolLeftOutService } from "@repo/core/modules/tool/services/tool-left-out/tool-left-out.service";
 import { ToolNewService } from "@repo/core/modules/tool/services/tool-new/tool-new.service";
+import { ToolNotifierService } from "@repo/core/modules/tool/services/tool-notifier/tool-notifier.service";
 import { ToolOfferService } from "@repo/core/modules/tool/services/tool-offer/tool-offer.service";
 import { ToolOpeningService } from "@repo/core/modules/tool/services/tool-opening/tool-opening.service";
 import { ToolProcessService } from "@repo/core/modules/tool/services/tool-process/tool-process.service";
@@ -129,6 +130,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ToolCommandDomainService,
     ToolTellingDomainService,
     ToolCommandService,
+    ToolNotifierService,
     ToolService,
     ListToolGroupsQueryHandler,
     GetToolQueryHandler,

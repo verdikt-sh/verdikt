@@ -22,6 +22,7 @@ import type { ListToolCallsResponseDto } from "@repo/core/modules/tool/queries/l
 import type { ListToolFilesResponseDto } from "@repo/core/modules/tool/queries/list-tool-files/list-tool-files.response.dto";
 import type { ListToolGroupsResponseDto } from "@repo/core/modules/tool/queries/list-tool-groups/list-tool-groups.response.dto";
 import {
+  type NotificationCall,
   ToolCallListService,
   type ToolCallsInput,
 } from "@repo/core/modules/tool/services/tool-call-list/tool-call-list.service";
@@ -62,8 +63,15 @@ import {
   ToolNewService,
   type ToolTarget,
 } from "@repo/core/modules/tool/services/tool-new/tool-new.service";
+import {
+  type NotifierTool,
+  type TellToolInput,
+  type ToldTool,
+  ToolNotifierService,
+} from "@repo/core/modules/tool/services/tool-notifier/tool-notifier.service";
 import { ToolOfferService } from "@repo/core/modules/tool/services/tool-offer/tool-offer.service";
 import {
+  type AskedConfirm,
   type OpenFlowQuestion,
   ToolQuestionDeskService,
 } from "@repo/core/modules/tool/services/tool-question-desk/tool-question-desk.service";
@@ -103,7 +111,19 @@ export {
   TOOL_COMMAND_CODES,
   type ToolCommandAnswer,
 } from "@repo/core/modules/tool/services/tool-command/tool-command.service";
-export type { OpenFlowQuestion } from "@repo/core/modules/tool/services/tool-question-desk/tool-question-desk.service";
+export type { NotificationCall } from "@repo/core/modules/tool/services/tool-call-list/tool-call-list.service";
+export {
+  CAN_REPLY_INPUT,
+  CHOICE_OUTPUT,
+  CHOICES_INPUT,
+  type NotifierTool,
+  REPLY_OUTPUT,
+  type ToolCallEnded,
+} from "@repo/core/modules/tool/services/tool-notifier/tool-notifier.service";
+export type {
+  AskedConfirm,
+  OpenFlowQuestion,
+} from "@repo/core/modules/tool/services/tool-question-desk/tool-question-desk.service";
 export { TOOL_CONFIRMS } from "@repo/core/modules/tool/domain/tool/tool.types";
 export { AUTHORS_WAIT_MS } from "@repo/core/modules/tool/services/tool-start/tool-start.service";
 export type { OfferedTool } from "@repo/core/modules/tool/domain/tool/tool.types";
@@ -133,6 +153,7 @@ export class ToolService {
     private readonly conversations: ToolConversationService,
     private readonly trusted: ToolTrustService,
     private readonly commands: ToolCommandService,
+    private readonly notifiers: ToolNotifierService,
   ) {}
 
   public projectAt(input: ToolsReadAt): Promise<OfferedTool[]> {
@@ -288,6 +309,10 @@ export class ToolService {
     return this.desk.flowQuestions();
   }
 
+  public confirmAsked(questionId: string): AskedConfirm | null {
+    return this.desk.confirmAsked(questionId);
+  }
+
   public tasksAskedByAFlow(): Set<string> {
     return this.desk.tasksAskedByAFlow();
   }
@@ -322,6 +347,33 @@ export class ToolService {
 
   public lastCalls(): Promise<ListLastToolCallsResponseDto> {
     return this.listed.lastCalls();
+  }
+
+  public notifierTools(): Promise<NotifierTool[]> {
+    return this.notifiers.all();
+  }
+
+  public notifierTool(name: string): Promise<NotifierTool | null> {
+    return this.notifiers.named(name);
+  }
+
+  public trustNotifier(name: string, fingerprint: string): Promise<boolean> {
+    return this.notifiers.trustShown(name, fingerprint);
+  }
+
+  public tell(input: TellToolInput): Promise<ToldTool | null> {
+    return this.notifiers.tell(input);
+  }
+
+  public lastNotificationCalls(): Promise<Map<string, NotificationCall>> {
+    return this.notifiers.lastSent();
+  }
+
+  public notificationCalls(
+    name: string,
+    limit: number,
+  ): Promise<NotificationCall[]> {
+    return this.notifiers.sent(name, limit);
   }
 
   public trustedNameOf(script: string): string | null {

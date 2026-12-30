@@ -128,6 +128,7 @@ import { FlowRunArchiveService } from "@repo/core/modules/flow/services/flow-run
 import { FlowRunCodeReadService } from "@repo/core/modules/flow/services/flow-run-code-read/flow-run-code-read.service";
 import { FlowRunCodeService } from "@repo/core/modules/flow/services/flow-run-code/flow-run-code.service";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
+import { FlowRunInterruptionService } from "@repo/core/modules/flow/services/flow-run-interruption/flow-run-interruption.service";
 import { FlowRunKeyService } from "@repo/core/modules/flow/services/flow-run-key/flow-run-key.service";
 import { FlowRunLaneNoticeService } from "@repo/core/modules/flow/services/flow-run-lane-notice/flow-run-lane-notice.service";
 import { FlowRunLaneViewService } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
@@ -271,6 +272,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowEntryService,
     StepSuspensionDomainService,
     FlowService,
+    FlowRunInterruptionService,
     FlowRunNoticeService,
     FlowScriptReadService,
     FlowLaunchService,

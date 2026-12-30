@@ -5,10 +5,11 @@ import { Switch } from "~/components/ui/switch";
 import { useFoundSetting } from "~/features/settings/hooks/use-found-setting";
 import type { Setting } from "~/features/settings/lib/setting";
 
-type SettingLineProps = (
+type SettingName =
   | { setting: Setting; title?: undefined }
-  | { setting?: undefined; title: ReactNode }
-) & {
+  | { setting?: undefined; title: ReactNode };
+
+type SettingLineProps = SettingName & {
   icon?: ReactNode;
   detail?: ReactNode;
   titleId?: string;
@@ -16,15 +17,14 @@ type SettingLineProps = (
   children?: ReactNode;
 };
 
-type SettingSwitchProps = {
-  setting: Setting;
+type SettingSwitchProps = SettingName & {
   detail?: ReactNode;
   checked: boolean;
+  disabled?: boolean;
   onCheckedChange: (checked: boolean) => void;
 };
 
-type SettingChoiceProps<Value extends string> = {
-  setting: Setting;
+type SettingChoiceProps<Value extends string> = SettingName & {
   detail?: ReactNode;
   value: Value;
   options: readonly { value: Value; label: string }[];
@@ -70,6 +70,7 @@ export function SettingLine({
 
 export function SettingSwitch({
   checked,
+  disabled = false,
   onCheckedChange,
   ...line
 }: SettingSwitchProps) {
@@ -82,6 +83,7 @@ export function SettingSwitch({
         aria-labelledby={titleId}
         aria-describedby={line.detail === undefined ? undefined : detailId}
         checked={checked}
+        disabled={disabled}
         onCheckedChange={onCheckedChange}
       />
     </SettingLine>

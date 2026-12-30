@@ -102,6 +102,7 @@ import {
 import { SessionLastReplyService } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.service";
 import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
 import { SessionMailboxService } from "@repo/core/modules/session/services/session-mailbox/session-mailbox.service";
+import { SessionMessageService } from "@repo/core/modules/session/services/session-message/session-message.service";
 import { SessionOpeningService } from "@repo/core/modules/session/services/session-opening/session-opening.service";
 import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 import { SessionProgramService } from "@repo/core/modules/session/services/session-program/session-program.service";
@@ -283,6 +284,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionRecordService,
     SessionProgramService,
     SessionRightsService,
+    SessionMessageService,
     SessionService,
     CreateSessionCommandHandler,
     RenameSessionCommandHandler,

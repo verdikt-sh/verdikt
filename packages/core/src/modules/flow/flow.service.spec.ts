@@ -1181,6 +1181,7 @@ describe("FlowService", () => {
         flow: "gated",
         waitsFor: "approval",
         text: "/implement add a button",
+        choices: ["approve", "reject"],
       },
     ]);
     await expect(sessionsOfTask()).resolves.toHaveLength(1);

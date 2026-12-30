@@ -42,6 +42,7 @@ import { applyLaunchOverrides } from "./launch-overrides.js";
 import { startLogging } from "./logger.js";
 import { createMainWindow, showWindow } from "./main-window.js";
 import { Notifier } from "./notifier.js";
+import { PresenceReader } from "./presence-reader.js";
 import { ProblemReportBroker } from "./problem-report-broker.js";
 import { PtyChannel, runsPtyProcess } from "./pty-channel.js";
 import { QuitBroker } from "./quit-broker.js";
@@ -381,6 +382,7 @@ function start(): void {
     logger,
   });
   notifier.listen(supervisor);
+  new PresenceReader({ monitor: powerMonitor, logger }).listen(supervisor);
 
   const receiveDeepLink = (raw: string): void => {
     const link = parseDeepLink(raw, channel.name);

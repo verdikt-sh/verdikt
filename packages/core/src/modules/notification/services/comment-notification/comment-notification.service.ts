@@ -12,7 +12,6 @@ import {
 import { NotifiedCommentCursorAggregate } from "@repo/core/modules/notification/domain/notified-comment-cursor/notified-comment-cursor.aggregate";
 import { NotificationTextDomainService } from "@repo/core/modules/notification/domain/services/notification-text/notification-text.domain-service";
 import { NotificationDeliveryService } from "@repo/core/modules/notification/services/notification-delivery/notification-delivery.service";
-import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { ServerRolledBackEvent } from "@repo/core/modules/sync/domain/sync-organisation/server-rolled-back.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -36,7 +35,6 @@ export class CommentNotificationService implements IEventHandler<CommentNews> {
   public constructor(
     @Inject(NOTIFIED_COMMENT_CURSOR_REPOSITORY)
     private readonly cursors: NotifiedCommentCursorRepositoryPort,
-    private readonly preferences: PreferenceService,
     private readonly server: ServerService,
     private readonly tasks: TaskService,
     private readonly team: TeamService,
@@ -97,7 +95,7 @@ export class CommentNotificationService implements IEventHandler<CommentNews> {
     cursor.advance(pulledTo, at);
     cursor.remember(commentIds);
     await this.cursors.save(cursor);
-    if (fresh.length === 0 || !(await this.preferences.get("notifyComments"))) {
+    if (fresh.length === 0 || !(await this.delivery.isWanted("comment"))) {
       return;
     }
     const [names, sound] = await Promise.all([
@@ -108,8 +106,11 @@ export class CommentNotificationService implements IEventHandler<CommentNews> {
       const task = arrival.memberTask
         ? await this.team.titleOf(arrival.taskId)
         : await this.tasks.titleOf(arrival.taskId);
-      await this.delivery.deliver(
-        this.texts.comment({
+      await this.delivery.deliver({
+        event: "comment",
+        detail: arrival.body,
+        ask: null,
+        notification: this.texts.comment({
           ...arrival,
           orgId,
           task: task ?? "",
@@ -119,7 +120,7 @@ export class CommentNotificationService implements IEventHandler<CommentNews> {
           }),
           sound,
         }),
-      );
+      });
     }
   }
 }

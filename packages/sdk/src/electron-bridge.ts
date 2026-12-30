@@ -1,5 +1,6 @@
 import type {
   Notification,
+  NotificationScope,
   NotificationTarget,
 } from "./notification.contract.js";
 import type { UpdateBlock } from "./release.contract.js";
@@ -134,7 +135,11 @@ const NOTIFICATION_TARGET_FIELDS: Record<
     path: isText,
     threadId: isText,
   },
+  task: { taskId: isText },
   storage: { orgId: isText },
+  agents: {},
+  unsent: { orgId: isText },
+  organisation: { orgId: isText },
   automation: { automationId: isText },
   "held-run": { automationId: isText, occurrenceId: isText },
 };
@@ -281,6 +286,43 @@ export type QuitSubject = "app" | "window";
 
 export function isQuitAnswer(value: unknown): value is QuitAnswer {
   return QUIT_ANSWERS.some((answer) => answer === value);
+}
+
+const RUN_INTERRUPTED_ID = "run-interrupted:";
+const STOPPED_STEP_IDS = ["step-failed:", "step-held:", RUN_INTERRUPTED_ID];
+
+export function isInNotificationScope(
+  { id, target }: Pick<Notification, "id" | "target">,
+  scope: NotificationScope,
+): boolean {
+  switch (scope.kind) {
+    case "notification":
+      return id === scope.id;
+    case "session":
+      return target.kind === "session" && target.sessionId === scope.sessionId;
+    case "failed-steps":
+      return (
+        STOPPED_STEP_IDS.some((start) => id.startsWith(start)) &&
+        target.kind === "step" &&
+        target.runId === scope.runId
+      );
+    case "run":
+      return target.kind === "step" && target.runId === scope.runId;
+    case "task":
+      return (
+        (target.kind === "session" ||
+          target.kind === "step" ||
+          target.kind === "task") &&
+        target.taskId === scope.taskId &&
+        !id.startsWith(RUN_INTERRUPTED_ID)
+      );
+    case "automation":
+    default:
+      return (
+        (target.kind === "automation" || target.kind === "held-run") &&
+        target.automationId === scope.automationId
+      );
+  }
 }
 
 export * from "./keymap.js";

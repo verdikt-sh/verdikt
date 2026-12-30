@@ -5,6 +5,7 @@ import {
   HOST_CONNECT,
   HOST_FATAL,
   HOST_FOLDER_PICKED,
+  HOST_LOOK_PRESENCE,
   HOST_MIGRATING,
   HOST_NOTIFICATION_PERMISSION,
   HOST_NOTIFICATION_TESTED,
@@ -12,6 +13,7 @@ import {
   HOST_OPEN_NOTIFICATION_SETTINGS,
   HOST_PAGE_GONE,
   HOST_PICK_FOLDER,
+  HOST_PRESENCE_SEEN,
   HOST_PTY_CHANNEL,
   HOST_READY,
   HOST_SECRET_ANSWER,
@@ -73,6 +75,26 @@ const FROM_THE_PARENT: { good: object; bad: object[] }[] = [
   {
     good: { type: HOST_APP_ANSWERED, requestId: "r1", answer: "done" },
     bad: [{ requestId: "" }, { answer: "maybe" }, { answer: undefined }],
+  },
+  {
+    good: {
+      type: HOST_PRESENCE_SEEN,
+      requestId: "r1",
+      presence: { isLocked: false, idleMs: 4000 },
+    },
+    bad: [
+      { requestId: "" },
+      { presence: undefined },
+      { presence: "away" },
+      { presence: { isLocked: "no", idleMs: 0 } },
+      { presence: { isLocked: false, idleMs: -1 } },
+      { presence: { isLocked: false, idleMs: Number.NaN } },
+      { presence: { isLocked: false } },
+    ],
+  },
+  {
+    good: { type: HOST_PRESENCE_SEEN, requestId: "r1", presence: null },
+    bad: [{ requestId: null }],
   },
   {
     good: { type: HOST_FOLDER_PICKED, requestId: "r1", path: null },
@@ -140,6 +162,10 @@ const FROM_THE_HOST: { good: object; bad: object[] }[] = [
       request: { kind: "show", link: null },
     },
     bad: [{ request: { kind: "show", link: { kind: "elsewhere" } } }],
+  },
+  {
+    good: { type: HOST_LOOK_PRESENCE, requestId: "r1" },
+    bad: [{ requestId: "" }, { requestId: null }],
   },
   {
     good: { type: HOST_TEST_NOTIFICATION, requestId: "r1" },

@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   isAppLink,
+  isInNotificationScope,
   isNotification,
   isReleaseVersion,
   isUpdateBlock,
+  type Notification,
+  type NotificationScope,
 } from "./electron-bridge.js";
 import { notificationSchema } from "./notification.contract.js";
 import { updateBlockSchema } from "./release.contract.js";
@@ -80,6 +83,10 @@ describe("isAppLink for the target of a notification", () => {
     ],
     ["a thread", THREAD],
     ["the storage of an organisation", { kind: "storage", orgId: ORG }],
+    ["a task", { kind: "task", taskId: DOC.taskId }],
+    ["the agents", { kind: "agents" }],
+    ["the unsent work of an organisation", { kind: "unsent", orgId: ORG }],
+    ["an organisation", { kind: "organisation", orgId: ORG }],
     ["an automation", { kind: "automation", automationId: ORG }],
     [
       "a held run",
@@ -165,4 +172,52 @@ describe("isUpdateBlock", () => {
       );
     },
   );
+});
+
+type Told = Pick<Notification, "id" | "target">;
+
+const step = (id: string): Told => ({
+  id,
+  target: { kind: "step", taskId: "task", runId: "run", seq: 1 },
+});
+const session: Told = {
+  id: "reply-finished:1",
+  target: { kind: "session", taskId: "task", sessionId: "session" },
+};
+const held: Told = {
+  id: "held-run:1",
+  target: { kind: "held-run", automationId: "daily", occurrenceId: "one" },
+};
+const FAILED: NotificationScope = { kind: "failed-steps", runId: "run" };
+const TASK: NotificationScope = { kind: "task", taskId: "task" };
+
+describe("isInNotificationScope", () => {
+  it.each<[string, Told, NotificationScope, boolean]>([
+    ["its own id", session, { kind: "notification", id: session.id }, true],
+    ["another id", session, { kind: "notification", id: "other" }, false],
+    ["its session", session, { kind: "session", sessionId: "session" }, true],
+    ["another session", session, { kind: "session", sessionId: "two" }, false],
+    ["a failed step", step("step-failed:run:1"), FAILED, true],
+    ["a held step", step("step-held:run:1"), FAILED, true],
+    ["an interrupted run", step("run-interrupted:run"), FAILED, true],
+    ["a step that asks", step("needs-you:run:1"), FAILED, false],
+    [
+      "any step of a run",
+      step("needs-you:run:1"),
+      { kind: "run", runId: "run" },
+      true,
+    ],
+    ["a step of a task", step("needs-you:run:1"), TASK, true],
+    ["a session of a task", session, TASK, true],
+    ["a run its task interrupted", step("run-interrupted:run"), TASK, false],
+    ["a held run", held, { kind: "automation", automationId: "daily" }, true],
+    [
+      "another automation",
+      held,
+      { kind: "automation", automationId: "weekly" },
+      false,
+    ],
+  ])("covers %s or not", (_, told, scope, expected) => {
+    expect(isInNotificationScope(told, scope)).toBe(expected);
+  });
 });

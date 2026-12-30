@@ -46,6 +46,7 @@ export function silentNotificationsFor(
     ? [
         CoreNotificationModule.forRoot({
           notifier: SILENT_DELEGATES,
+          presence: () => Promise.resolve(null),
           sayStorageAlert: () => ({
             title: "",
             deadline: null,

@@ -67,6 +67,7 @@ export const toolSummarySchema = z.strictObject({
   secrets: z.array(z.string()),
   confirm: toolConfirmSchema,
   timeoutMs: z.number().int().positive(),
+  notifier: z.boolean(),
   trust: toolTrustSchema,
   helpers: z.array(z.string()),
   problem: toolProblemSchema.nullable(),
@@ -215,6 +216,7 @@ export const toolFlowCallerSchema = z.strictObject({
 
 export const toolCallerSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("person") }),
+  z.strictObject({ kind: z.literal("notification"), event: z.string() }),
   toolAgentCallerSchema,
   toolFlowCallerSchema,
 ]);

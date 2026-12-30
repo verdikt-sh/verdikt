@@ -7,6 +7,7 @@ import type { SyncOutbox, SyncWriter } from "@repo/core/libs/sync/sync-outbox";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import type { RepoIdentity } from "@repo/core/modules/repo/repo.service";
 import type { TaskLock } from "@repo/core/modules/session/session.service";
 import type { CreateTaskProps } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import {
@@ -376,6 +377,13 @@ export class TaskService implements OnApplicationBootstrap {
 
   public async titleOf(taskId: string): Promise<string | null> {
     return (await this.tasks.getById(taskId))?.title ?? null;
+  }
+
+  public async repoOf(taskId: string): Promise<RepoIdentity | null> {
+    const task = await this.tasks.getById(taskId);
+    return task === null
+      ? null
+      : { name: task.repoName, remote: task.repoRemote };
   }
 
   public async createdAtOf(taskId: string): Promise<Date | null> {

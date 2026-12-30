@@ -9,8 +9,17 @@ import {
   NOTIFIER_PORT,
   type NotifierPort,
 } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
+import type { NotificationEventName } from "@repo/core/modules/notification/domain/notification-event/notification-event.catalog";
+import type { ToldNotification } from "@repo/core/modules/notification/domain/notification/notification.types";
+import { NotificationPlaceService } from "@repo/core/modules/notification/services/notification-place/notification-place.service";
+import { NotifierToolSendService } from "@repo/core/modules/notification/services/notifier-tool-send/notifier-tool-send.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
+
+const TOLD_WHILE_TASK_OFF: ReadonlySet<NotificationEventName> = new Set([
+  "flow-interrupted",
+]);
 
 @Injectable()
 export class NotificationDeliveryService {
@@ -19,8 +28,11 @@ export class NotificationDeliveryService {
 
   public constructor(
     @Inject(NOTIFIER_PORT) private readonly notifier: NotifierPort,
+    private readonly places: NotificationPlaceService,
+    private readonly tools: NotifierToolSendService,
     private readonly preferences: PreferenceService,
     private readonly tasks: TaskService,
+    private readonly repos: RepoService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "notification" });
@@ -38,15 +50,38 @@ export class NotificationDeliveryService {
     return this.turns.run(key, work);
   }
 
-  public async deliver(notification: Notification): Promise<void> {
+  public isWanted(event: NotificationEventName): Promise<boolean> {
+    return this.places.wants(event);
+  }
+
+  public async deliver(told: ToldNotification): Promise<void> {
+    const { event, notification } = told;
     try {
-      if (await this.isOfTaskOff(notification.target)) {
+      if (
+        !TOLD_WHILE_TASK_OFF.has(event) &&
+        (await this.isOfTaskOff(notification.target))
+      ) {
         return;
       }
-      await this.notifier.notify(notification);
+      const [isOnDevice, tools] = await Promise.all([
+        this.places.deviceWants(event),
+        this.places.toolsThatWant(event),
+      ]);
+      if (isOnDevice) {
+        await this.shown(notification);
+      }
+      if (tools.length === 0) {
+        return;
+      }
+      const repoId = await this.repoIdOf(notification.target);
+      await Promise.all(
+        tools
+          .filter((tool) => tool.hears(event, repoId))
+          .map((tool) => this.tools.send({ tool, told, repoId, isOnDevice })),
+      );
     } catch (error) {
       this.logger.warn("a notification could not be delivered", {
-        kind: notification.kind,
+        event,
         err: error,
       });
     }
@@ -61,11 +96,44 @@ export class NotificationDeliveryService {
         err: error,
       });
     }
+    await this.settled(() => this.tools.clear(scope));
+  }
+
+  public sessionWentOn(sessionId: string): Promise<void> {
+    return this.settled(() => this.tools.sessionWentOn(sessionId));
+  }
+
+  private async settled(work: () => Promise<void>): Promise<void> {
+    try {
+      await work();
+    } catch (error) {
+      this.logger.warn("a tool could still wait for an answer", { err: error });
+    }
+  }
+
+  private async shown(notification: Notification): Promise<void> {
+    try {
+      await this.notifier.notify(notification);
+    } catch (error) {
+      this.logger.warn("a notification could not be shown", {
+        kind: notification.kind,
+        err: error,
+      });
+    }
+  }
+
+  private async repoIdOf(target: NotificationTarget): Promise<string | null> {
+    const identity =
+      "taskId" in target ? await this.tasks.repoOf(target.taskId) : null;
+    const repo = identity === null ? null : await this.repos.matching(identity);
+    return repo?.id ?? null;
   }
 
   private async isOfTaskOff(target: NotificationTarget): Promise<boolean> {
     return (
-      (target.kind === "session" || target.kind === "step") &&
+      (target.kind === "session" ||
+        target.kind === "step" ||
+        target.kind === "task") &&
       (await this.tasks.stateOf(target.taskId)) === "off"
     );
   }

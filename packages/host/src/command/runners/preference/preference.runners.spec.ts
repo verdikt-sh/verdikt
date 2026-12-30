@@ -71,6 +71,26 @@ describe("the commands of the settings, notifications, exports and reports", () 
     expect(out).not.toContain("Undo");
   });
 
+  it("turns a notification off on this device, and lists it so", async () => {
+    await expect(
+      bed.run(["notification", "set", "reply-finished", "off"]),
+    ).resolves.toMatchObject({ exit: 0 });
+
+    const { out } = await bed.run(["notification", "list"]);
+
+    expect(out).toMatch(/reply-finished\s+off/u);
+    expect(out).toMatch(/step-ask\s+on/u);
+  });
+
+  it.each([
+    [["reply-ended", "off"], "No notification is named “reply-ended”."],
+    [["comment", "loud"], "Write on or off, not “loud”."],
+  ])("refuses to set the notification %j", async (words, reason) => {
+    await expect(
+      bed.run(["notification", "set", ...words]),
+    ).resolves.toMatchObject({ exit: 2, err: expect.stringContaining(reason) });
+  });
+
   it("lists each theme once", async () => {
     const { err } = await bed.run(["preference", "theme", "mauve"]);
     const listed = /There are: (.+)\./u.exec(err)?.[1]?.split(", ") ?? [];

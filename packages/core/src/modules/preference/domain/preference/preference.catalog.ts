@@ -170,6 +170,13 @@ const shortcutChangesSchema = z.partialRecord(
 
 export type ShortcutChanges = z.infer<typeof shortcutChangesSchema>;
 
+const deviceNotificationsSchema = z.record(
+  z.string().min(1).max(64),
+  z.boolean(),
+);
+
+export type DeviceNotifications = z.infer<typeof deviceNotificationsSchema>;
+
 export interface PreferenceValues {
   theme: ThemeMode;
   lightTheme: LightTheme;
@@ -187,11 +194,7 @@ export interface PreferenceValues {
   agent: string | null;
   defaultAgent: string | null;
   agentChoices: AgentChoices;
-  notifyReplyFinished: boolean;
-  notifyNeedsYou: boolean;
-  notifyFlows: boolean;
-  notifyComments: boolean;
-  notifyStorage: boolean;
+  deviceNotifications: DeviceNotifications;
   notificationSound: boolean;
   reportWriter: ReportWriter;
   reportPostsWithGh: boolean;
@@ -256,11 +259,7 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   agent: new PreferenceDefinition(agentIdSchema.nullable(), null),
   defaultAgent: new PreferenceDefinition(agentIdSchema.nullable(), null),
   agentChoices: new PreferenceDefinition(agentChoicesSchema, {}),
-  notifyReplyFinished: new PreferenceDefinition(z.boolean(), true),
-  notifyNeedsYou: new PreferenceDefinition(z.boolean(), true),
-  notifyFlows: new PreferenceDefinition(z.boolean(), true),
-  notifyComments: new PreferenceDefinition(z.boolean(), true),
-  notifyStorage: new PreferenceDefinition(z.boolean(), true),
+  deviceNotifications: new PreferenceDefinition(deviceNotificationsSchema, {}),
   notificationSound: new PreferenceDefinition(z.boolean(), true),
   reportWriter: new PreferenceDefinition(
     reportWriterSchema,

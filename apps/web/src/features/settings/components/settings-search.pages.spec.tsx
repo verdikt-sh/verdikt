@@ -11,6 +11,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { CLAUDE, CODEX } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { notificationPlaces } from "~/__tests__/notifiers";
 import {
   CONNECTED_TO_NORTHWIND,
   preferencesShowing,
@@ -63,6 +64,9 @@ vi.mock("~/lib/host", async () => {
             },
           ],
         }),
+    },
+    notification: {
+      places: () => Promise.resolve(notificationPlaces()),
     },
     preference: { get: () => Promise.resolve(preferencesShowing(null)) },
     server: { get: () => Promise.resolve(CONNECTED_TO_NORTHWIND) },

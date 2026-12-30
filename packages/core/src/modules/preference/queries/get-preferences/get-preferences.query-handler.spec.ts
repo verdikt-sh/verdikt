@@ -46,11 +46,6 @@ describe("GetPreferencesQueryHandler", () => {
       agent: null,
       agentChoices: {},
       defaultAgent: null,
-      notifyReplyFinished: true,
-      notifyNeedsYou: true,
-      notifyFlows: true,
-      notifyComments: true,
-      notifyStorage: true,
       notificationSound: true,
       reportWriter: "agent",
       reportPostsWithGh: true,
@@ -71,11 +66,6 @@ describe("GetPreferencesQueryHandler", () => {
     await preferences.set("effort", "max");
     await preferences.set("permissionMode", "full-access");
     await preferences.set("fastMode", true);
-    await preferences.set("notifyReplyFinished", false);
-    await preferences.set("notifyNeedsYou", false);
-    await preferences.set("notifyFlows", false);
-    await preferences.set("notifyComments", false);
-    await preferences.set("notifyStorage", false);
     await preferences.set("notificationSound", false);
     await preferences.set("reportWriter", "as-is");
     await preferences.set("reportPostsWithGh", false);
@@ -97,11 +87,6 @@ describe("GetPreferencesQueryHandler", () => {
       agent: null,
       agentChoices: {},
       defaultAgent: null,
-      notifyReplyFinished: false,
-      notifyNeedsYou: false,
-      notifyFlows: false,
-      notifyComments: false,
-      notifyStorage: false,
       notificationSound: false,
       reportWriter: "as-is",
       reportPostsWithGh: false,

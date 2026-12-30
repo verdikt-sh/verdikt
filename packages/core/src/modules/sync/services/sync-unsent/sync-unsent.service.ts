@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { EventBus } from "@nestjs/cqrs";
 import {
   type SyncOutbox,
   type SyncOutboxEntry,
@@ -19,6 +20,8 @@ import type {
   SyncedName,
   UnsentReason,
 } from "@repo/core/modules/sync/domain/unsent-write/unsent-write.types";
+import { WritesRefusedEvent } from "@repo/core/modules/sync/domain/unsent-write/writes-refused.event";
+import { WritesSettledEvent } from "@repo/core/modules/sync/domain/unsent-write/writes-settled.event";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import {
   UNSENT_SUBJECTS,
@@ -59,6 +62,8 @@ export function sentKeyOf({ args, revision }: SyncOutboxEntry): string {
 export class SyncUnsentService {
   private changes = 0;
   private readonly afterPull = new Map<string, Set<string>>();
+  private readonly newlyRefused = new Set<string>();
+  private readonly toldRefused = new Set<string>();
 
   public constructor(
     @Inject(UNSENT_WRITE_REPOSITORY)
@@ -66,6 +71,7 @@ export class SyncUnsentService {
     private readonly outboxes: SyncOutboxesService,
     @Inject(UNSENT_SUBJECTS) private readonly subjects: UnsentSubjects,
     private readonly clock: ClockService,
+    private readonly events: EventBus,
   ) {}
 
   public get version(): number {
@@ -136,8 +142,12 @@ export class SyncUnsentService {
       const { args, revision } = entry;
       const failure = { reason, at, random: Math.random() };
       const before = known.get(args.id);
+      const refusedBefore = before?.retriesAlone === false;
       if (before?.reason !== reason || before.revision !== revision) {
         told.add(args.id);
+      }
+      if (!refusedBefore && !UnsentWriteAggregate.isTriedAgain(reason)) {
+        this.newlyRefused.add(writer.orgId);
       }
       if (before?.revision === revision) {
         before.failedAgain(failure);
@@ -192,6 +202,9 @@ export class SyncUnsentService {
         return args === undefined ? [] : [unsent.overtakenBy(at, args)];
       }),
     );
+    if (known.some(({ retriesAlone }) => retriesAlone)) {
+      this.newlyRefused.add(writer.orgId);
+    }
     await this.drop(known);
   }
 
@@ -201,6 +214,23 @@ export class SyncUnsentService {
         (unsent) => unsent.id === id && !unsent.retryable,
       ),
     );
+    await this.refusalsTold(writer.orgId);
+  }
+
+  public async refusalsTold(orgId: string): Promise<void> {
+    if (!this.newlyRefused.has(orgId) && !this.toldRefused.has(orgId)) {
+      return;
+    }
+    const count = (await this.unsent.findAll()).filter(
+      (unsent) => unsent.orgId === orgId && !unsent.retriesAlone,
+    ).length;
+    const isNew = this.newlyRefused.delete(orgId);
+    if (count === 0) {
+      this.refusalsSettled(orgId);
+    } else if (isNew) {
+      this.toldRefused.add(orgId);
+      this.events.publish(new WritesRefusedEvent(orgId, count));
+    }
   }
 
   public async prune(writer: SyncWriter): Promise<void> {
@@ -347,7 +377,15 @@ export class SyncUnsentService {
   public forget(orgId: string): Promise<void> {
     this.changes += 1;
     this.afterPull.delete(orgId);
+    this.newlyRefused.delete(orgId);
+    this.refusalsSettled(orgId);
     return this.unsent.forget(orgId);
+  }
+
+  private refusalsSettled(orgId: string): void {
+    if (this.toldRefused.delete(orgId)) {
+      this.events.publish(new WritesSettledEvent(orgId));
+    }
   }
 
   private async tryAgain(

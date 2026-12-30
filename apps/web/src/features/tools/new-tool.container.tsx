@@ -12,8 +12,8 @@ import { NoRepository } from "~/components/no-repository";
 import { RepositoryField } from "~/components/repository-field";
 import { ToolPlaceField } from "~/features/tools/components/new-tool-fields";
 import {
-  EMPTY_TOOL_DRAFT,
   type NewToolDraft,
+  newToolDraft,
   NewToolForm,
 } from "~/features/tools/components/new-tool-form";
 import { ToolsBreadcrumb } from "~/features/tools/components/tools-breadcrumb";
@@ -29,7 +29,9 @@ function NewToolBody() {
   const preferences = usePreferences();
   const [level, setLevel] = useState<ToolLevel>(asked.where ?? "project");
   const [picked, setPicked] = useState<string | null>(null);
-  const [draft, setDraft] = useState<NewToolDraft>(EMPTY_TOOL_DRAFT);
+  const [draft, setDraft] = useState<NewToolDraft>(() =>
+    newToolDraft(asked.notifier === true),
+  );
   if (list.isPending || preferences.isPending) {
     return <LoadingIndicator />;
   }

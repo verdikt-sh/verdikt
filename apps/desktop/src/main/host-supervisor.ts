@@ -8,6 +8,7 @@ import {
   HOST_FATAL,
   HOST_FATAL_REASON,
   HOST_FOLDER_PICKED,
+  HOST_LOOK_PRESENCE,
   HOST_MIGRATING,
   HOST_CLEAR_NOTIFICATIONS,
   HOST_NOTIFICATION_PERMISSION,
@@ -15,6 +16,7 @@ import {
   HOST_NOTIFY,
   HOST_OPEN_NOTIFICATION_SETTINGS,
   HOST_PAGE_GONE,
+  HOST_PRESENCE_SEEN,
   HOST_TEST_NOTIFICATION,
   HOST_WAKE,
   HOST_PICK_FOLDER,
@@ -25,6 +27,7 @@ import {
   HOST_SHORTCUT_CHANGES,
   HOST_THEME,
   type HostFatalReason,
+  type HostPresence,
   type HostSecretAnswer,
   type HostSecretRequest,
   type HostTheme,
@@ -115,6 +118,7 @@ export class HostSupervisor {
   private readonly testNotificationListeners = listeners<string>();
   private readonly notificationSettingsListeners = listeners();
   private readonly clearNotificationsListeners = listeners<NotificationScope>();
+  private readonly lookPresenceListeners = listeners<string>();
   private readonly appRequestListeners = listeners<AppRequestMessage>();
   private readonly lostListeners = listeners();
   private readonly restartReadyListeners = listeners();
@@ -235,6 +239,14 @@ export class HostSupervisor {
     this.child.post({ type: HOST_NOTIFICATION_PERMISSION, permission }, []);
   }
 
+  public onLookPresence(listener: (requestId: string) => void): void {
+    this.lookPresenceListeners.add(listener);
+  }
+
+  public presenceSeen(requestId: string, presence: HostPresence | null): void {
+    this.child.post({ type: HOST_PRESENCE_SEEN, requestId, presence }, []);
+  }
+
   public onRestartReady(listener: () => void): void {
     this.restartReadyListeners.add(listener);
   }
@@ -330,6 +342,10 @@ export class HostSupervisor {
     }
     if (message.type === HOST_TEST_NOTIFICATION) {
       this.testNotificationListeners.fire(message.requestId);
+      return;
+    }
+    if (message.type === HOST_LOOK_PRESENCE) {
+      this.lookPresenceListeners.fire(message.requestId);
       return;
     }
     if (message.type === HOST_OPEN_NOTIFICATION_SETTINGS) {

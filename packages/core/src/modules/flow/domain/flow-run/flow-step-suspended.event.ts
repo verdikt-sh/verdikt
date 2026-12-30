@@ -7,6 +7,7 @@ export class FlowStepSuspendedEvent {
       flow: string;
       waitsFor: "answer" | "approval";
       text: string;
+      choices: string[];
     },
   ) {}
 }

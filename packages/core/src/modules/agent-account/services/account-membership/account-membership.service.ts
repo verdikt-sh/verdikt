@@ -114,7 +114,7 @@ export class AccountMembershipService implements OnApplicationBootstrap {
     await this.spaces.toChooseAgain(accountId);
     await this.choices.forgetAccount(accountId);
     await this.list.forget(accountId);
-    this.states.forget(accountId);
+    this.states.removed(accountId);
   }
 
   private async refuseIfStepRuns(accountId: string): Promise<void> {

@@ -149,8 +149,7 @@ export class FlowScriptStepService {
       return;
     }
     if (stopped && (await this.turnOffs.cuts(run, seq))) {
-      await this.runs.save(run);
-      this.notice.runChanged(run);
+      await this.turnOffs.keepsCut(run);
       return;
     }
     const at = this.clock.now();

@@ -188,7 +188,9 @@ describe("AutomationProblemService", () => {
     });
 
     it("says nothing when the user wants no such notification", async () => {
-      await bed.module.get(PreferenceService).set("notifyNeedsYou", false);
+      await bed.module
+        .get(PreferenceService)
+        .set("deviceNotifications", { "automation-held": false });
       const { id } = await createAutomation(bed);
 
       await heldRun(id);

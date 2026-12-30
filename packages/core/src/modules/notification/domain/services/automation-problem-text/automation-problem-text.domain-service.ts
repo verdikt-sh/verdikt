@@ -14,12 +14,38 @@ export interface AutomationProblemText {
   sound: boolean;
 }
 
+export interface AutomationMissedText {
+  automationId: string;
+  automation: string;
+  happens: string;
+  body: string;
+  sound: boolean;
+}
+
 @Injectable()
 export class AutomationProblemTextDomainService {
   public idOf(target: AutomationNotificationTarget): string {
     return target.kind === "automation"
       ? `automation:${target.automationId}`
       : `held-run:${target.automationId}`;
+  }
+
+  public missed({
+    automationId,
+    automation,
+    happens,
+    body,
+    sound,
+  }: AutomationMissedText): Notification {
+    return {
+      id: `automation-missed:${automationId}`,
+      kind: "step-failed",
+      title: automation,
+      subtitle: happens,
+      body,
+      target: { kind: "automation", automationId },
+      sound,
+    };
   }
 
   public told({

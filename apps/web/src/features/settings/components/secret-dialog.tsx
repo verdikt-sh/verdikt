@@ -35,6 +35,7 @@ import {
 
 type SecretDialogProps = {
   replacing: KeptSecret | null;
+  asked: string | null;
   flows: string[];
   tools: string[];
   keptWhere: string;
@@ -85,6 +86,7 @@ function scopesOf(
 
 export function SecretDialog({
   replacing,
+  asked,
   flows,
   tools,
   keptWhere,
@@ -95,7 +97,8 @@ export function SecretDialog({
   onClose,
 }: SecretDialogProps) {
   const first = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState(replacing?.name ?? "");
+  const known = replacing?.name ?? asked;
+  const [name, setName] = useState(known ?? "");
   const [value, setValue] = useState("");
   const kept = keptScopeOf(replacing);
   const scopes = scopesOf({ flows, tools }, kept);
@@ -160,12 +163,12 @@ export function SecretDialog({
               <FieldLabel htmlFor="secret-name">Name</FieldLabel>
               <Input
                 id="secret-name"
-                ref={replacing === null ? first : undefined}
+                ref={known === null ? first : undefined}
                 variant="code"
                 autoComplete="off"
                 spellCheck={false}
                 placeholder="SLACK_BOT_TOKEN"
-                readOnly={replacing !== null}
+                readOnly={known !== null}
                 value={name}
                 onChange={(event) => {
                   setName(event.target.value);
@@ -178,7 +181,7 @@ export function SecretDialog({
               <FieldLabel htmlFor="secret-value">Value</FieldLabel>
               <Input
                 id="secret-value"
-                ref={replacing === null ? undefined : first}
+                ref={known === null ? undefined : first}
                 type="password"
                 autoComplete="off"
                 spellCheck={false}

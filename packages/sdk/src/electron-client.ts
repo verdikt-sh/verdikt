@@ -121,7 +121,7 @@ type ConnectionState = {
   statusListeners: Set<() => void>;
   shortcutListeners: Set<(fired: ShortcutFired) => void>;
   pressListeners: Set<(press: KeyPress | null) => void>;
-  notificationListeners: Set<(notification: Notification) => void>;
+  notifications: Inbox<Notification>;
   quitListeners: Set<(subject: QuitSubject) => void>;
   fullScreen: boolean;
   fullScreenListeners: Set<() => void>;
@@ -134,10 +134,10 @@ type ConnectionState = {
 };
 
 type Inbox<Message> = {
-  request: string;
+  request: string | null;
   requested: boolean;
   listeners: Set<(message: Message) => void>;
-  unheard: Message | null;
+  unheard: Message[];
 };
 
 function isDesktopBridge(bridge: unknown): bridge is DesktopBridge {
@@ -178,10 +178,7 @@ function fireShortcut(state: ConnectionState, event: MessageEvent): void {
 
 function fireNotification(state: ConnectionState, event: MessageEvent): void {
   const shown: unknown = Reflect.get(Object(event.data), "notification");
-  if (!isNotification(shown)) {
-    return;
-  }
-  notify(state.notificationListeners, shown);
+  receive(state.notifications, isNotification(shown) ? shown : null);
 }
 
 function firePress(state: ConnectionState, event: MessageEvent): void {
@@ -196,8 +193,8 @@ function problemReportAskIn(event: MessageEvent): ProblemReportAsk | null {
   return isProblemReportAsk(ask) ? ask : null;
 }
 
-function newInbox<Message>(request: string): Inbox<Message> {
-  return { request, requested: false, listeners: new Set(), unheard: null };
+function newInbox<Message>(request: string | null): Inbox<Message> {
+  return { request, requested: false, listeners: new Set(), unheard: [] };
 }
 
 function receive<Message>(
@@ -208,7 +205,8 @@ function receive<Message>(
     return;
   }
   if (inbox.listeners.size === 0) {
-    inbox.unheard = message;
+    inbox.unheard =
+      inbox.request === null ? [...inbox.unheard, message] : [message];
     return;
   }
   notify(inbox.listeners, message);
@@ -220,13 +218,11 @@ function listenTo<Message>(
 ): () => void {
   const { target, listener } = options;
   const stop = addListener(inbox.listeners, listener);
-  if (!inbox.requested) {
+  if (inbox.request !== null && !inbox.requested) {
     inbox.requested = true;
     target.postMessage({ type: inbox.request }, "*");
   }
-  const unheard = inbox.unheard;
-  if (unheard !== null) {
-    inbox.unheard = null;
+  for (const unheard of inbox.unheard.splice(0)) {
     listener(unheard);
   }
   return stop;
@@ -395,7 +391,7 @@ export function connectElectronHost(
     statusListeners: new Set(),
     shortcutListeners: new Set(),
     pressListeners: new Set(),
-    notificationListeners: new Set(),
+    notifications: newInbox(null),
     quitListeners: new Set(),
     fullScreen: false,
     fullScreenListeners: new Set(),
@@ -464,7 +460,7 @@ export function connectElectronHost(
     restart: () => restartHost(state),
     onShortcut: (listener) => addListener(state.shortcutListeners, listener),
     onNotification: (listener) =>
-      addListener(state.notificationListeners, listener),
+      listenTo(state.notifications, { target, listener }),
     onAppLink: (listener) => listenTo(state.appLinks, { target, listener }),
     onProblemReportAsk: (listener) =>
       listenTo(state.problemReportAsks, { target, listener }),

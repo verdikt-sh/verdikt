@@ -1169,7 +1169,7 @@ Examples:
 ```sh
 verdikt preference list
 verdikt preference set effort high
-verdikt preference set notifyComments off
+verdikt preference set notificationSound off
 verdikt preference theme dark
 verdikt shortcut list
 verdikt shortcut set command-menu cmd+j
@@ -1249,19 +1249,29 @@ verdikt version
 
 ## `notification`, `export`
 
-| Command                      | What it does                                             | Effect | Undo |
-| ---------------------------- | -------------------------------------------------------- | ------ | ---- |
-| `notification status`        | Say whether the system lets Verdikt notify you           | Reads  |      |
-| `notification test`          | Send yourself a test notification                        | Acts   |      |
-| `notification open-settings` | Open the notification settings of the system             | Acts   |      |
-| `export create`              | Export your tasks, documents and comments in one archive | Acts   |      |
-| `export reveal <export>`     | Show an export in the file manager                       | Acts   |      |
+| Command                            | What it does                                                             | Effect | Undo |
+| ---------------------------------- | ------------------------------------------------------------------------ | ------ | ---- |
+| `notification status`              | Say whether the system lets Verdikt notify you                           | Reads  |      |
+| `notification test`                | Send yourself a test notification                                        | Acts   |      |
+| `notification list`                | List what Verdikt notifies you of, on this device and through your tools | Reads  |      |
+| `notification set <event> <value>` | Turn a notification on or off, on this device or for a tool              | Acts   |      |
+| `notification open-settings`       | Open the notification settings of the system                             | Acts   |      |
+| `export create`                    | Export your tasks, documents and comments in one archive                 | Acts   |      |
+| `export reveal <export>`           | Show an export in the file manager                                       | Acts   |      |
+
+Options:
+
+- `verdikt notification set <event> <value>`
+  - `--tool <tool>`: Change it for a tool that receives notifications
 
 Examples:
 
 ```sh
 verdikt notification status
 verdikt notification test
+verdikt notification list
+verdikt notification set comment off
+verdikt notification set flow-failed on --tool phone/notify
 verdikt notification open-settings
 verdikt export create
 verdikt export reveal verdikt-export-2026-12-26.zip
@@ -1394,6 +1404,11 @@ verdikt completion fish > ~/.config/fish/completions/verdikt.fish
 | `script.stepTest`                 | Reads a test already played, for a screen opened again; `flow test` prints its own as it plays                  |
 | `comment.countOpen`               | Counts the open comments of each document for a badge; `comment list` reads them                                |
 | `checkpoint.putBackSeen`          | Closes the notice of the task page that says Verdikt put the files back                                         |
+| `notification.addTool`            | Trusts a script and lets it answer for the person, who decides it in the window                                 |
+| `notification.changeTool`         | Lets a tool answer or prompt for the person, who decides it in the window                                       |
+| `notification.removeTool`         | Goes with adding a tool, which only the window does                                                             |
+| `notification.testTool`           | The answer to the test shows on the page of the tool                                                            |
+| `notification.sent`               | Fills the page of the tool; `tool calls` lists the calls of a tool                                              |
 | `taskPanel.list`                  | Says which tabs the panel of a task has open on this window                                                     |
 | `taskPanel.keep`                  | Remembers the tabs and the scroll of the panel of a task                                                        |
 | `tool.files`                      | Fills the list a file input is picked from; a shell completes the path itself                                   |

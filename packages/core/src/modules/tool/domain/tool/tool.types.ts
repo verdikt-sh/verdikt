@@ -68,6 +68,7 @@ export const TOOL_KEYS = [
   "secrets",
   "confirm",
   "timeout",
+  "notifier",
 ] as const;
 
 export type ToolKey = (typeof TOOL_KEYS)[number];
@@ -85,6 +86,7 @@ export interface ToolValues {
   secrets: string[];
   confirm: ToolConfirm;
   timeoutMs: number;
+  notifier: boolean;
 }
 
 export interface ToolHeader extends ToolValues {

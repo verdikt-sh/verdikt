@@ -7,6 +7,7 @@ import {
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
+import { FlowRunInterruptionService } from "@repo/core/modules/flow/services/flow-run-interruption/flow-run-interruption.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
@@ -42,6 +43,7 @@ export class FlowKeptRunService implements OnModuleDestroy {
     private readonly sessions: SessionService,
     private readonly scriptSteps: FlowScriptStepService,
     private readonly notice: FlowRunNoticeService,
+    private readonly interruptions: FlowRunInterruptionService,
     private readonly queue: FlowRunQueueService,
     private readonly turns: FlowTaskTurnService,
     private readonly subFlows: SubFlowDomainService,
@@ -195,6 +197,7 @@ export class FlowKeptRunService implements OnModuleDestroy {
         if (run?.variantRequest() === null && run.interrupt(this.clock.now())) {
           await this.runs.save(run);
           this.notice.runChanged(run);
+          this.interruptions.interrupted(run, "quit");
         }
       })
       .catch((failed: unknown) => {

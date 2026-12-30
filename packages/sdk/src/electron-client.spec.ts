@@ -838,6 +838,20 @@ describe("ElectronHostConnection notifications", () => {
     expect(listener).toHaveBeenCalledExactlyOnceWith(NOTIFICATION);
   });
 
+  it("keeps what came before the page listened, and tells it once", () => {
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+    postNotification(fake, NOTIFICATION);
+    const first = vi.fn();
+    const second = vi.fn();
+
+    connection.onNotification(first);
+    connection.onNotification(second);
+
+    expect(first).toHaveBeenCalledExactlyOnceWith(NOTIFICATION);
+    expect(second).not.toHaveBeenCalled();
+  });
+
   it("refuses a malformed notification and one from another source", () => {
     const fake = createFakeWindow();
     const connection = connect(fake);
