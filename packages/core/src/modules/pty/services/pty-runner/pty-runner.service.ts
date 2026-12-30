@@ -35,6 +35,7 @@ import {
   isAcknowledgement,
   isVisibility,
 } from "@repo/core/modules/pty/pty.config";
+import { exitFrameOf } from "@repo/core/modules/pty/services/pty-runner/pty-exit-frame.service";
 import {
   describeError,
   GuardedPty,
@@ -89,9 +90,7 @@ export class PtyRunnerService {
     } = input;
     const pty = this.ptys.spawn(spawn);
     const followStatus =
-      onStatusReport === undefined
-        ? null
-        : new PtyStatusFollower(pty, onStatusReport);
+      onStatusReport && new PtyStatusFollower(pty, onStatusReport);
     const screen = this.screens.open(spawn.size);
     const output: PageOutput = {
       terminalId,
@@ -112,6 +111,7 @@ export class PtyRunnerService {
       snapshot: new PtySnapshot(screen),
       last: onLastScreen ? new PtyLastScreen(screen, onLastScreen) : null,
       frozen: false,
+      wasStopped: false,
     };
     this.flows.open(output);
     if (terminalPort === null) {
@@ -127,7 +127,7 @@ export class PtyRunnerService {
       this.receive(output, text);
     });
     const exited = pty.exited.then(async (exit) => {
-      output.exit = { exit: { code: exit.code, signal: exit.signal } };
+      output.exit = exitFrameOf(exit, output);
       if (output.snapshot.running) {
         output.snapshot.holdExit();
       } else {
@@ -299,13 +299,12 @@ export class PtyRunnerService {
   }
 
   private showFinalScreen(output: PageOutput, port: TerminalPort): void {
-    const { exit } = output;
     output.snapshot.take(output.tail, (snapshot, held) => {
       postMessagePortMessage(port, { snapshot });
       for (const text of held.texts) {
         postMessagePortMessage(port, text);
       }
-      postMessagePortMessage(port, exit);
+      postMessagePortMessage(port, output.exit);
       port.close();
       this.release(output);
     });
@@ -314,6 +313,7 @@ export class PtyRunnerService {
   private async freeze(output: PageOutput): Promise<void> {
     const { last } = output;
     if (last === null) {
+      output.wasStopped = true;
       return;
     }
     output.pty.resume();

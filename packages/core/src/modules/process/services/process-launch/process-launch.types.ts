@@ -59,7 +59,7 @@ export interface StartedProcess extends ManagedProcess {
 export type StartThroughInput = Omit<
   StartProcessInput,
   "command" | "args" | "onOutput" | "input"
-> & { beforeStop?: () => Promise<void> };
+> & { beforeStop?: () => Promise<void>; runsInPty?: boolean };
 
 export type ReadOutputInput = Pick<
   StartProcessInput,
@@ -123,6 +123,7 @@ export interface ProcessRecord extends RegisteredProcess {
   groups: number[];
   rootExited: boolean;
   beforeStop: (() => Promise<void>) | null;
+  runsInPty: boolean;
   reaping: Promise<ReapOutcome> | null;
   timeout: NodeJS.Timeout | null;
   timedOut: boolean;

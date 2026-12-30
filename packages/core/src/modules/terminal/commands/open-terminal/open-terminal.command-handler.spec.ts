@@ -200,16 +200,16 @@ describe("OpenTerminalCommandHandler", () => {
     await open(terminalId, { program: "agent", taskId });
 
     await bed.service.stop(taskId);
-    bed.ptys.spawned[0]?.exit({ code: null, signal: "SIGTERM", error: null });
+    bed.ptys.spawned[0]?.exit({ code: null, signal: "SIGHUP", error: null });
 
     expect(bed.ptys.spawned[0]?.input.command).toBe("claude");
     expect(bed.processes.signals).toContainEqual({
       target: { pgid: FIRST_PTY_PID },
-      signal: "SIGTERM",
+      signal: "SIGHUP",
     });
     await vi.waitFor(() => {
       expect(frames).toContainEqual({
-        exit: { code: null, signal: "SIGTERM" },
+        exit: { code: null, signal: "SIGHUP" },
       });
       expect(side.closed).toBe(true);
     });
@@ -266,7 +266,7 @@ describe("OpenTerminalCommandHandler", () => {
     );
     expect(bed.processes.signals).toContainEqual({
       target: { pgid: FIRST_PTY_PID },
-      signal: "SIGTERM",
+      signal: "SIGHUP",
     });
     const again = new MessageChannel();
     bed.terminals.offerTerminalPort(terminalId, again.port2);
@@ -324,7 +324,7 @@ describe("OpenTerminalCommandHandler", () => {
     });
     expect(bed.processes.signals).toContainEqual({
       target: { pgid: FIRST_PTY_PID },
-      signal: "SIGTERM",
+      signal: "SIGHUP",
     });
     page.close();
   });
@@ -346,7 +346,7 @@ describe("OpenTerminalCommandHandler", () => {
 
     expect(bed.processes.signals).toContainEqual({
       target: { pgid: FIRST_PTY_PID },
-      signal: "SIGTERM",
+      signal: "SIGHUP",
     });
     expect(bed.logger.entries).toContainEqual(
       expect.objectContaining({
