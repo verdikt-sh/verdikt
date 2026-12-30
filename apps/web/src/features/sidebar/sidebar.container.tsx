@@ -14,6 +14,7 @@ import { useListedTaskRuns, useWorkflowPhasesOf } from "~/api/flow.queries";
 import { useRenameSession } from "~/api/session-title.mutations";
 import { useRenameTask } from "~/api/task.mutations";
 import { useTaskList, useKnownConversationSession } from "~/api/task.queries";
+import { useTaskIdsWithUnsent } from "~/api/unsent.queries";
 import { useMissingWorktrees } from "~/api/worktree-presence.queries";
 import { useMoveTask } from "~/features/sidebar/api/task.mutations";
 import { FlowConversations } from "~/features/sidebar/components/flow-conversations";
@@ -291,6 +292,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     if (target !== null) runRowAction(target, "mark-unread");
   };
 
+  const notSent = useTaskIdsWithUnsent();
   const insights = useInsightsEntry();
   const automationsToLookAt = useAutomationsToLookAt();
 
@@ -315,6 +317,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
       {rows.length > 0 ? (
         <TaskTree
           rows={rows}
+          notSent={notSent}
           selected={active}
           newSessionDisabledReason={agentLaunchBlock}
           renaming={renaming}

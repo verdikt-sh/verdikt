@@ -38,6 +38,7 @@ import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
 
 type TaskTreeProps = {
   rows: readonly TreeRow[];
+  notSent: ReadonlySet<string>;
   selected: string | null;
   newSessionDisabledReason: string | null;
   renaming: string | null;
@@ -128,6 +129,7 @@ function onlySelects(row: TreeRow): boolean {
 
 export function TaskTree({
   rows,
+  notSent,
   selected,
   newSessionDisabledReason,
   renaming,
@@ -386,6 +388,7 @@ export function TaskTree({
         return (
           <TaskRow
             row={row}
+            notSent={notSent.has(row.task.id)}
             selected={row.key === active}
             dragging={row.key === dragged}
             drop={edge}

@@ -1474,3 +1474,51 @@ describe("a task whose flow waits on a suspended step", () => {
     });
   });
 });
+
+describe("many tasks with many runs", () => {
+  const MANY = Array.from({ length: 50 }, (_, index) => task(`t${index}`));
+
+  function countedRuns(): { runs: TaskRun[]; reads: () => number } {
+    let reads = 0;
+    const runs = [3, 2, 1].flatMap((number) =>
+      MANY.map(({ id }) => {
+        const over = run({ runId: `${id}-${number}`, status: "success" });
+        return Object.defineProperty(over, "taskId", {
+          enumerable: false,
+          get: () => {
+            reads += 1;
+            return id;
+          },
+        });
+      }),
+    );
+    return { runs, reads: () => reads };
+  }
+
+  it("looks at each run once to find its task, and not again while the runs stay the same", () => {
+    const { runs, reads } = countedRuns();
+
+    toTreeRows(MANY, { expanded: new Set(), runs });
+    expect(reads()).toBe(runs.length);
+
+    toTreeRows(MANY, { expanded: new Set(), runs, open: taskRowKey("t1") });
+    expect(reads()).toBe(runs.length);
+  });
+
+  it("lists the runs of each task in the order they came, and follows new runs", () => {
+    const { runs } = countedRuns();
+    const expanded = new Set([taskRowKey("t7")]);
+    const runIdsIn = (shown: readonly TaskRun[]) =>
+      toTreeRows(MANY, { expanded, runs: shown }).flatMap((row) =>
+        row.kind === "run" ? [row.run.runId] : [],
+      );
+
+    expect(runIdsIn(runs)).toEqual(["t7-3", "t7-2", "t7-1"]);
+    expect(
+      runIdsIn([
+        run({ taskId: "t7", runId: "t7-4", status: "success" }),
+        ...runs,
+      ]),
+    ).toEqual(["t7-4", "t7-3", "t7-2", "t7-1"]);
+  });
+});

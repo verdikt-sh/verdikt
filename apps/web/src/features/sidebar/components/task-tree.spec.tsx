@@ -142,6 +142,7 @@ function Tree({
         toTreeRows(TASKS, { expanded: expanded, folded, runs }),
         () => PHASES,
       )}
+      notSent={new Set()}
       selected={selected}
       newSessionDisabledReason={newSessionDisabledReason}
       renaming={renaming}

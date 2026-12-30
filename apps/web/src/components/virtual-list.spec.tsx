@@ -337,6 +337,59 @@ describe("MeasuredVirtualList", () => {
     expect(list.scrollTop).toBe(0);
   });
 
+  it("finds the place of many rows without searching the list for each one, scroll after scroll", () => {
+    let reads = 0;
+    const counted = (row: Row) => {
+      reads += 1;
+      return row.key;
+    };
+    const asked = listRows.filter((_, index) => index % 2 === 0);
+    const starts: number[][] = [];
+    const readsAtEach: number[] = [];
+    render(
+      <MeasuredVirtualList
+        aria-label="Rows"
+        role="list"
+        rows={listRows}
+        rowKey={counted}
+        estimateHeight={() => 100}
+        renderRow={(row) => <div role="listitem">{row.key}</div>}
+        onWindowChange={({ startOfKey }) => {
+          const before = reads;
+          starts.push(asked.map(({ key }) => startOfKey(key)));
+          readsAtEach.push(reads - before);
+        }}
+      />,
+    );
+    act(() => {
+      scrollList(3000);
+    });
+    act(() => {
+      scrollList(5000);
+    });
+
+    expect(starts.length).toBeGreaterThan(1);
+    expect(starts.at(-1)).toEqual(asked.map((_, index) => index * 200));
+    expect(readsAtEach.reduce((sum, count) => sum + count, 0)).toBe(
+      listRows.length,
+    );
+  });
+
+  it("finds the new place of a row when the rows change", () => {
+    const handle = createRef<MeasuredVirtualListHandle>();
+    const [a, b, c] = rowsOf(3);
+    if (a === undefined || b === undefined || c === undefined) return;
+    const { rerender } = render(
+      <List rows={[a, b, c]} estimate={100} handle={handle} />,
+    );
+    expect(handle.current?.startOfKey("row-1")).toBe(120);
+
+    rerender(<List rows={[b, a, c]} estimate={100} handle={handle} />);
+    expect(handle.current?.startOfKey("row-1")).toBe(20);
+    expect(handle.current?.startOfKey("row-0")).toBe(120);
+    expect(handle.current?.startOfKey("row-2")).toBe(220);
+  });
+
   it("does not lay out every row again when the user scrolls", () => {
     listRows = rowsOf(3000);
     const keyOf = vi.fn((row: Row) => row.key);
