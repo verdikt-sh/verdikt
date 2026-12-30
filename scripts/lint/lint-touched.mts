@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { delimiter, resolve } from "node:path";
 
+import { GENERATED, writeLogMessages } from "./generate-log-messages.mts";
 import { checksFor } from "./lint-staged.config.mts";
 
 const NAME = "lint-touched";
@@ -11,6 +12,9 @@ function gitFiles(args: string[]): string[] {
     .split("\0")
     .filter((path) => path !== "");
 }
+
+if (writeLogMessages())
+  console.log(`${NAME}: ${GENERATED} written again, commit it`);
 
 const touched = [
   ...new Set([

@@ -16,6 +16,7 @@
     "**/*.d.ts",
     "**/.turbo/**",
     "**/dist/**",
+    "**/log-messages.gen.ts",
     "**/node_modules/**",
     "**/out/**"
   ],
