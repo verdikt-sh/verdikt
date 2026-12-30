@@ -25,6 +25,7 @@ const LOCAL_SERVER_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 export interface McpGrantRequest {
   id: string;
   runId: string;
+  taskId: string;
   servers: readonly McpServer[];
   flow: string;
   cwd: string;
@@ -188,6 +189,7 @@ export class McpGrantService {
       };
     }
     const { env, missing, unreadable } = await this.secrets.environmentFor({
+      from: { taskId: request.taskId },
       flow: request.flow,
       names: server.secrets,
     });

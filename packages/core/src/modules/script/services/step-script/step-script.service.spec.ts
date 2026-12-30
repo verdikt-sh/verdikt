@@ -73,6 +73,7 @@ describe("StepScriptService", () => {
 
   async function kept(): Promise<void> {
     const set = await bed.module.get(FlowSecretService).set({
+      space: null,
       name: "SLACK_BOT_TOKEN",
       value: TOKEN,
       flows: null,
@@ -1383,6 +1384,7 @@ describe("StepScriptService", () => {
       await boot();
       await kept();
       await bed.module.get(FlowSecretService).set({
+        space: null,
         name: "NPM_TOKEN",
         value: "npm-planted-unnamed-8812",
         flows: null,
@@ -1500,6 +1502,7 @@ describe("StepScriptService", () => {
       await kept();
       const replacing = "xoxb-planted-after-rotation-4471";
       await bed.module.get(FlowSecretService).set({
+        space: null,
         name: "SLACK_BOT_TOKEN",
         value: replacing,
         flows: null,

@@ -7,6 +7,7 @@ import {
   type TaskSpaces,
 } from "@repo/core/modules/agent-account/agent-account.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
@@ -53,10 +54,15 @@ export class TaskOrganisationService implements OnModuleInit, TaskSpaces {
     @Inject(PICKED_UP_TASK_REPOSITORY)
     private readonly pickedUp: PickedUpTaskRepositoryPort,
     private readonly accounts: AgentAccountService,
+    private readonly secrets: FlowSecretService,
   ) {}
 
   public onModuleInit(): void {
     this.accounts.spacesWith(this);
+    this.secrets.spacesWith({
+      shown: () => this.server.shownOrganisation(),
+      spacesOf: (taskIds) => this.spacesOf(taskIds),
+    });
   }
 
   public created(taskId: string, { orgId }: TaskOwnership): void {

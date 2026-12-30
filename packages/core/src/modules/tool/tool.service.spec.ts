@@ -472,6 +472,7 @@ describe("ToolService", () => {
     it("says where each secret of a tool is found", async () => {
       project("videos/search.py", "# Search.\n# secrets: [A_KEY, B_KEY]\n");
       await bed.module.get(FlowSecretService, { strict: false }).set({
+        space: null,
         name: "A_KEY",
         value: "kept-on-this-device",
         flows: null,

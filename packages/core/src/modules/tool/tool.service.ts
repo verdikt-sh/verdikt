@@ -179,8 +179,11 @@ export class ToolService {
     return this.trusted.untrustedIn(input);
   }
 
-  public startSecrets(input: StartToolsInput): Promise<FoundSecret[]> {
-    return this.starts.secretsOf(input);
+  public startSecrets(
+    input: StartToolsInput,
+    from: { taskId: string | null },
+  ): Promise<FoundSecret[]> {
+    return this.starts.secretsOf(input, from);
   }
 
   public groups(): Promise<ListToolGroupsResponseDto> {

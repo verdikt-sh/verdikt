@@ -34,6 +34,7 @@ export class ToolDetailService {
       tool: { name, header: { secrets: detail.secrets, confirm } },
     });
     const { secrets, envFileUnreadable } = await this.secrets.lookupForTool({
+      from: { taskId: null },
       tool: name,
       repoRoot: repoId === null ? null : (await this.repos.get(repoId)).root,
       names: detail.secrets,

@@ -33,6 +33,25 @@ function scriptStep({
 describe("AskedScriptsDomainService", () => {
   const rule = new AskedScriptsDomainService();
 
+  it("names once each secret the script steps of a flow receive", () => {
+    expect(
+      rule.secretsOf([
+        scriptStep({
+          level: "project",
+          root: "/r",
+          path: "a.sh",
+          secrets: ["API", "DB"],
+        }),
+        scriptStep({
+          level: "personal",
+          root: "/r",
+          path: "b.sh",
+          secrets: ["DB"],
+        }),
+      ]),
+    ).toEqual(["API", "DB"]);
+  });
+
   it("asks once about each project or organisation script, and never about a personal one or a skill", () => {
     const asked = rule.scriptsOf([
       scriptStep({ level: "project", root: "/repo", path: "scripts/check.sh" }),

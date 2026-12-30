@@ -2,6 +2,8 @@
 
 The values the scripts of flows and tools read as environment variables, kept on this device only, and masked wherever a script's text leaves it. `FlowSecretService` sets, lists and forgets them on the secret shelf, which `SecretShelfDomainService` checks and `SecretShelfKeepService` keeps under one keychain entry through `SecretStoreService`, or, on a Linux without a keyring and once the user agreed, in `secrets.env` through `SecretFilePort`. Through `SecretLookupService`, it looks a step secret up on this device, then in the shell environment, and hands only the ones a script step names to that step's script. For a tool, it looks a key up on this device, then in the env file `EnvFilePort` reads at each launch, never in the shell environment (ADR-0288). `SecretMaskService` builds, with `SecretMaskDomainService`, the masked forms of every secret it knows, and the script log, the step outputs and the conversation upload pass their text through it. `FlowRunInputsService` keeps the run secret inputs of each flow run under one keychain entry, or in `flow-run-inputs.json` on a Linux without a keyring, and adds them to the masks while their run exists; `KeptInputsService` keeps the **Kept secret inputs** in the same place.
 
+Each [Space](../agent-account/GLOSSARY.md) keeps its own flow secrets, and nothing crosses from one to another: two organisations working on the same repo each keep their own value under the same name (ADR-0337). `TaskOrganisationService` hands in, through `FlowSecretService.spacesWith`, the space of each task and the space shown, which `ServerService.shownOrganisation` names. A step or a tool call reads the space of its task; what has no task yet, such as the secrets page or a flow about to start, reads the space shown. A person's `verdikt secret list` reads every space, each secret marked with its own.
+
 ## Language
 
 **Flow secret**:
@@ -13,7 +15,7 @@ A flow secret a script step names as one its script reads, the only kind its scr
 _Avoid_: required secret, secret dependency
 
 **Secret shelf**:
-Every flow secret this device keeps, with its retired values and, when it replaced one that could not be read, the instant it started (ADR-0245).
+Every flow secret this device keeps, in every space, with its retired values and, when it replaced one that could not be read, the instant it started (ADR-0245).
 _Avoid_: vault, secret list
 
 **Retired value**:

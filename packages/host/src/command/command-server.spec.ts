@@ -50,6 +50,7 @@ const MIXED: ReadonlyMap<string, AnyRunner> = new Map<string, AnyRunner>([
           calls: [
             planned("flowSecret.set", {
               input: {
+                from: { taskId: null },
                 name: String(words.name),
                 value: "",
                 flows: null,

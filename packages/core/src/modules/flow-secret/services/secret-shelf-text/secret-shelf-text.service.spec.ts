@@ -7,6 +7,7 @@ const mapper = new SecretShelfTextService();
 const SHELF: SecretShelf = {
   secrets: [
     {
+      space: null,
       name: "SLACK_BOT_TOKEN",
       value: 'xoxb-1234 "quoted"\nline',
       flows: ["ship-compare"],
@@ -15,9 +16,20 @@ const SHELF: SecretShelf = {
       replacedAt: null,
       usedAt: AT,
     },
+    {
+      space: "org-acme",
+      name: "SLACK_BOT_TOKEN",
+      value: "xoxb-acme-value",
+      flows: null,
+      tools: [],
+      setAt: AT,
+      replacedAt: null,
+      usedAt: null,
+    },
   ],
   retired: ["xoxb-old-value"],
   startedAgainAt: new Date("2026-09-30T08:00:00.000Z"),
+  bySpace: true,
 };
 
 function firstVersionOf(secret: object): string {
@@ -34,15 +46,33 @@ describe("SecretShelfTextService", () => {
 
     expect(text).toContain("plain text, readable by you only (0600)");
     expect(text).toContain('SLACK_BOT_TOKEN="xoxb-1234 \\"quoted\\"\\nline"');
+    expect(text).toContain('[org-acme]\nSLACK_BOT_TOKEN="xoxb-acme-value"');
     expect(mapper.fromFile(text, AT)).toEqual(SHELF);
   });
 
-  it("reads a secret written by hand in the file, for every flow", () => {
-    expect(mapper.fromFile("LINEAR_TOKEN=lin_12345678\n", AT)).toEqual({
+  it("reads a secret written by hand in the file, for every flow of its space", () => {
+    expect(
+      mapper.fromFile(
+        "LINEAR_TOKEN=lin_12345678\n[org-acme]\nLINEAR_TOKEN=lin_acme_1234\n",
+        AT,
+      ),
+    ).toEqual({
+      bySpace: true,
       secrets: [
         {
+          space: null,
           name: "LINEAR_TOKEN",
           value: "lin_12345678",
+          flows: null,
+          tools: [],
+          setAt: AT,
+          replacedAt: null,
+          usedAt: null,
+        },
+        {
+          space: "org-acme",
+          name: "LINEAR_TOKEN",
+          value: "lin_acme_1234",
           flows: null,
           tools: [],
           setAt: AT,
@@ -59,7 +89,7 @@ describe("SecretShelfTextService", () => {
     expect(mapper.fromKeychain("xoxb-not-json")).toBeNull();
   });
 
-  it("reads a shelf kept before a secret could be limited to tools, or a shelf start again", () => {
+  it("reads a shelf kept before a secret could be limited to tools or had a space, as one waiting for every space", () => {
     const secret = {
       name: "SLACK_BOT_TOKEN",
       flows: ["ship-compare"],
@@ -69,10 +99,18 @@ describe("SecretShelfTextService", () => {
     };
     const upgraded = {
       secrets: [
-        { ...secret, value: "xoxb-12345678", tools: [], setAt: AT, usedAt: AT },
+        {
+          ...secret,
+          space: null,
+          value: "xoxb-12345678",
+          tools: [],
+          setAt: AT,
+          usedAt: AT,
+        },
       ],
       retired: [],
       startedAgainAt: null,
+      bySpace: false,
     };
 
     expect(

@@ -319,6 +319,7 @@ export class StepScriptService
   ): Promise<StepEnd> {
     const { script } = step;
     const secret = await this.secrets.environmentFor({
+      from: { taskId: step.taskId },
       flow: step.flow,
       names: step.secrets,
     });

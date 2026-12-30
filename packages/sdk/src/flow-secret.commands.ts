@@ -9,6 +9,7 @@ export const flowSecretCommands = {
     effect: "read",
     example: "verdikt secret list",
   },
+  listInEverySpace: { partOf: "secret list", effect: "read" },
   set: {
     command: "secret set <name>",
     help: "Keep a secret for flows, its value typed out of sight",
@@ -26,6 +27,10 @@ export const flowSecretCommands = {
       },
       "every-flow": { help: "Let every flow use a secret kept for some" },
       stdin: { help: "Read the value from standard input" },
+      organization: {
+        value: "organization",
+        help: "The organization the secret is kept for, the one shown by default; personal for none",
+      },
     },
     effect: "ask",
     asks: "widens-rights",
@@ -38,6 +43,12 @@ export const flowSecretCommands = {
     command: "secret delete <name>",
     help: "Delete a secret from this device",
     also: ["remove a token"],
+    options: {
+      organization: {
+        value: "organization",
+        help: "The organization the secret is kept for, the one shown by default; personal for none",
+      },
+    },
     effect: "ask",
     asks: "cannot-undo",
     question: "delete the secret",

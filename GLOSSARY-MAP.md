@@ -399,6 +399,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Agent account → Session**: a start of an agent that offers accounts takes the one of its agent from `AgentAccountService.take`, which waits while none can be used, then runs with its environment and carries its conversation to the folder of that account; `AgentAccountService.everyConversations` says which folders a conversation left earlier may be in, those of a removed account included; the short title is asked with the account of the task's space (ADR-0298).
 - **Agent account → Problem report**: an agent writes a report with the account of the space on screen, and writes none while that account cannot be used.
 - **Agent account → Task**: `TaskOrganisationService` hands `AgentAccountService.spacesWith` the space each task is in, and tells it when a task moved.
+- **Flow secret → Task**: `TaskOrganisationService` hands `FlowSecretService.spacesWith` the space each task is in, so that a step or a tool call of a task reads the flow secrets of that space, and the space shown, from `ServerService.shownOrganisation`, which what has no task yet reads (ADR-0337).
 - **Agent account → Terminal**: `SessionRestartService` hands `AgentAccountService.programsWith` what a running session does, its restart in a detached terminal and its turn off.
 - **Claude account → Agent account**: `agent-account.module.ts` registers the accounts `ClaudeAccountService` gives as those of Claude Code (ADR-0298, ADR-0334).
 - **Codex account → Agent account**: `agent-account.module.ts` registers the accounts `CodexAccountService` gives as those of Codex (ADR-0334).
@@ -412,6 +413,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Process → Grok account**: each `grok` that reads, signs in or signs out an account runs through `ProcessService`, under the owner kind `agent-account`.
 - **Shell environment → Codex account**: the home folder and the variables that sign Codex in come from `ShellEnvironmentService`.
 - **Shell environment → Grok account**: the home folder comes from `ShellEnvironmentService`.
+- **Preference → Flow secret**: a shelf kept before spaces is copied into Personal and each organisation `PreferenceService.attachedOrganisations` names (ADR-0337).
 - **Preference → Agent account**: the spaces are Personal and the organisations of `PreferenceService.attachedOrganisations`; when one is left, `PreferenceChangedEvent` has its account and the choices of its sessions forgotten.
 - **Database → Agent account**: the accounts, the account of each space and the choice of a session are rows of `agent_account`, `space_account` and `session_account_choice`, three tables only the host's database has (ADR-0298).
 - **Claude Code → Claude account**: the `claude` an account signs in with is the installation `ClaudeCodeService` finds.

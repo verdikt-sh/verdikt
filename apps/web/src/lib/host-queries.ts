@@ -487,6 +487,6 @@ export function outputStateQuery(input: RefreshOutputInput) {
   });
 }
 
-export function secretsQuery() {
-  return orpc.flowSecret.list.queryOptions();
+export function secretsQuery(space: string | null) {
+  return orpc.flowSecret.list.queryOptions({ input: { from: { space } } });
 }

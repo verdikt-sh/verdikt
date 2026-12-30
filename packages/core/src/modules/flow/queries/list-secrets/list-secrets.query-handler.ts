@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { type IQueryHandler, QueryHandler } from "@nestjs/cqrs";
+import { oneSpace, type SpaceRead } from "@repo/core/libs/space/space-read";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import type { Flow } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { ListSecretsQuery } from "@repo/core/modules/flow/queries/list-secrets/list-secrets.query";
@@ -49,18 +50,23 @@ export class ListSecretsQueryHandler implements IQueryHandler<ListSecretsQuery> 
     private readonly tools: ToolService,
   ) {}
 
-  public async execute(): Promise<SecretsResponseDto> {
+  public async execute({
+    props: { from },
+  }: ListSecretsQuery): Promise<SecretsResponseDto> {
+    const read: SpaceRead =
+      "kind" in from ? from : oneSpace(await this.secrets.spaceOf(from));
     const [overview, uses, groups, tools] = await Promise.all([
-      this.secrets.overview(),
+      this.secrets.overview(read),
       this.catalog.every().then(secretUsesOf),
       this.catalog.groups(),
       this.tools.secretUses(),
     ]);
     const toolUses = toolUsesOf(tools);
     const kept = new Set(overview.secrets.map(({ name }) => name));
-    const shell = await this.secrets.fromShell(
-      [...uses.keys()].filter((name) => !kept.has(name)),
-    );
+    const shell = await this.secrets.fromShell({
+      read,
+      names: [...uses.keys()].filter((name) => !kept.has(name)),
+    });
     return {
       place: overview.place,
       fileOffered: overview.fileOffered,

@@ -1,6 +1,7 @@
 import type { SecretPlace } from "@repo/core/modules/flow-secret/flow-secret.service";
 
 export interface KeptSecretResponseDto {
+  space: string | null;
   name: string;
   preview: string;
   flows: string[] | null;

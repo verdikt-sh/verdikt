@@ -18,15 +18,16 @@ import {
 } from "@repo/core/modules/tool/domain/services/tool-ending/tool-ending.domain-service";
 import { ToolGateDomainService } from "@repo/core/modules/tool/domain/services/tool-gate/tool-gate.domain-service";
 import { ToolTaskEnvironmentDomainService } from "@repo/core/modules/tool/domain/services/tool-task-environment/tool-task-environment.domain-service";
-import type {
-  KeptGiven,
-  ShownTool,
-  ToolCallEnd,
-  ToolCaller,
-  ToolCallRules,
-  ToolGateVerdict,
-  ToolGiven,
-  ToolQuestion,
+import {
+  type KeptGiven,
+  type ShownTool,
+  type ToolCallEnd,
+  type ToolCaller,
+  type ToolCallRules,
+  type ToolGateVerdict,
+  type ToolGiven,
+  type ToolQuestion,
+  taskOfCaller,
 } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 import type { LiveToolCall } from "@repo/core/modules/tool/services/tool-call-watch/tool-call-watch.service";
 import {
@@ -109,7 +110,7 @@ export class ToolOpeningService {
       if (problem !== null) {
         return { end: notRun("not-started", problem) };
       }
-      const { env, ...secrets } = await this.secretsOf(placed);
+      const { env, ...secrets } = await this.secretsOf(placed, input.caller);
       const verdict = await this.verdictOf(
         { live, input },
         { placed, secrets, allowed },
@@ -210,11 +211,12 @@ export class ToolOpeningService {
       : notRun("refused", refusal);
   }
 
-  public secretsOf({
-    tool,
-    repoRoot,
-  }: PlacedTool): Promise<ToolSecretEnvironment> {
+  public secretsOf(
+    { tool, repoRoot }: PlacedTool,
+    caller: ToolCaller,
+  ): Promise<ToolSecretEnvironment> {
     return this.secrets.environmentForTool({
+      from: taskOfCaller(caller),
       tool: tool.name,
       repoRoot,
       names: tool.header.secrets,

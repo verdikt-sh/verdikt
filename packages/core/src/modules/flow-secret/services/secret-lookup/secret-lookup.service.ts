@@ -21,14 +21,23 @@ export type SecretLookup =
   | "missing"
   | "unreadable";
 
+export type SecretSpace = { taskId: string | null } | { space: string | null };
+
 export interface SecretRequest {
+  from: SecretSpace;
   flow: string;
   names: readonly string[];
 }
 
 export interface ToolSecretRequest {
+  from: SecretSpace;
   tool: string;
   repoRoot: string | null;
+  names: readonly string[];
+}
+
+export interface SpaceRequest {
+  space: string | null;
   names: readonly string[];
 }
 
@@ -78,9 +87,10 @@ export class SecretLookupService {
 
   public forFlow(
     shelved: Shelved,
-    { flow, names }: SecretRequest,
+    { space, flow, names }: SpaceRequest & { flow: string },
   ): ResolvedSecret[] {
     const kept = this.onDevice(shelved, {
+      space,
       names,
       reader: { kind: "flow", name: flow },
     });
@@ -90,9 +100,15 @@ export class SecretLookupService {
 
   public async forTool(
     shelved: Shelved,
-    { tool, repoRoot, names }: ToolSecretRequest,
+    {
+      space,
+      tool,
+      repoRoot,
+      names,
+    }: SpaceRequest & { tool: string; repoRoot: string | null },
   ): Promise<ToolSecrets> {
     const kept = this.onDevice(shelved, {
+      space,
       names,
       reader: { kind: "tool", name: tool },
     });
@@ -130,13 +146,13 @@ export class SecretLookupService {
 
   private onDevice(
     shelved: Shelved,
-    { names, reader }: { names: readonly string[]; reader: SecretReader },
+    { space, names, reader }: SpaceRequest & { reader: SecretReader },
   ): ResolvedSecret[] {
     const shelf = this.keeper.shelfOf(shelved);
     return names.map((name) => {
-      const access = this.shelves.accessOf(shelf, { name, reader });
+      const access = this.shelves.accessOf(shelf, { space, name, reader });
       if (access === "kept") {
-        const value = this.shelves.find(shelf, name)?.value ?? null;
+        const value = this.shelves.find(shelf, { space, name })?.value ?? null;
         return { name, found: "device", value };
       }
       if (shelved.state === "unreadable") {

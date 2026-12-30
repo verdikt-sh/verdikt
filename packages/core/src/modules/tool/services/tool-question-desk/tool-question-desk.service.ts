@@ -170,10 +170,13 @@ export class ToolQuestionDeskService implements ToolAskPort {
     }
     if (shown.ask.kind === "secret") {
       const kept = await this.keptFor(now, {
-        name: shown.ask.secret,
-        value: secret ?? "",
-        flows: null,
-        tools: [],
+        taskId: shown.taskId,
+        typed: {
+          name: shown.ask.secret,
+          value: secret ?? "",
+          flows: null,
+          tools: [],
+        },
       });
       if (kept.state === "exists") {
         this.close(question, { kind: "again" });
@@ -222,16 +225,18 @@ export class ToolQuestionDeskService implements ToolAskPort {
 
   private async keptFor(
     { tool, repoRoot }: PlacedTool,
-    typed: SecretInput,
+    { taskId, typed }: { taskId: string; typed: Omit<SecretInput, "space"> },
   ): Promise<SecretAddResult> {
+    const space = await this.secrets.spaceOf({ taskId });
     const { secrets } = await this.secrets.lookupForTool({
+      from: { space },
       tool: tool.name,
       repoRoot,
       names: [typed.name],
     });
     return secrets.some(({ ready }) => ready)
       ? { state: "exists" }
-      : this.secrets.add(typed);
+      : this.secrets.add({ ...typed, space });
   }
 
   private close(question: OpenQuestion, answer: ToolAskAnswer): boolean {

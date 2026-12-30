@@ -142,6 +142,7 @@ export class FlowStepToolsService
     const grant = await this.mcp.grant({
       id: sessionId,
       runId: run.id,
+      taskId: run.taskId,
       servers,
       flow: run.snapshot.name,
       cwd: place.path,

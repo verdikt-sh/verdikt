@@ -40,6 +40,10 @@ export type ToolAsker = ToolAgentCaller | ToolFlowCaller;
 
 export type ToolCaller = { kind: "person" } | ToolAsker;
 
+export function taskOfCaller(caller: ToolCaller): { taskId: string | null } {
+  return { taskId: caller.kind === "person" ? null : caller.taskId };
+}
+
 export interface ToolCallRules {
   flowTrusts: boolean;
   confirmAtStart: ToolConfirm;

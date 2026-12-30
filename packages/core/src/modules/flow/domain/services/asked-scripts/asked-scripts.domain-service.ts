@@ -12,14 +12,17 @@ function keyOf({ root, path, secrets }: ReceivingScript): string {
   return [root, path, ...new Set(secrets.toSorted())].join("\n");
 }
 
+function playedOf(steps: readonly SnapshotStep[]): SnapshotStep[] {
+  return steps.flatMap((step) =>
+    step.kind === "flow" ? [step, ...step.flow.steps] : [step],
+  );
+}
+
 @Injectable()
 export class AskedScriptsDomainService {
   public scriptsOf(steps: readonly SnapshotStep[]): ReceivingScript[] {
-    const played = steps.flatMap((step) =>
-      step.kind === "flow" ? [step, ...step.flow.steps] : [step],
-    );
     return this.unique(
-      played.flatMap((step) => [
+      playedOf(steps).flatMap((step) => [
         ...(step.kind === "script"
           ? [{ ...step.script, secrets: step.secrets }]
           : []),
@@ -32,6 +35,23 @@ export class AskedScriptsDomainService {
         ),
       ]),
     );
+  }
+
+  public secretsOf(steps: readonly SnapshotStep[]): string[] {
+    return [
+      ...new Set(
+        playedOf(steps).flatMap((step) => {
+          if (step.kind === "script") {
+            return step.secrets;
+          }
+          return step.kind === "skill"
+            ? step.mcp.flatMap((server) =>
+                server.kind === "local" ? server.secrets : [],
+              )
+            : [];
+        }),
+      ),
+    ];
   }
 
   public withoutSecrets(scripts: readonly FrozenScript[]): ReceivingScript[] {

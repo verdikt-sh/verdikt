@@ -4,6 +4,7 @@ import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-a
 import { CoreAgentProviderModule } from "@repo/core/modules/agent-provider/agent-provider.module";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
@@ -69,6 +70,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     CorePreferenceModule,
     CoreSessionModule,
     CoreFlowModule,
+    CoreFlowSecretModule,
     CoreToolModule,
   ],
   providers: [

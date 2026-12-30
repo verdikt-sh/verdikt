@@ -86,9 +86,10 @@ describe("StepTestService", () => {
     });
   }
 
-  async function kept(): Promise<void> {
+  async function kept(space: string | null = null): Promise<void> {
     await expect(
       bed.module.get(FlowSecretService).set({
+        space,
         name: "SLACK_BOT_TOKEN",
         value: TOKEN,
         flows: null,
@@ -390,6 +391,8 @@ describe("StepTestService", () => {
       orgId: SOUTH,
       owner: "0190a3c2-7b1e-7c00-8000-00000000b002",
     });
+    await kept(NORTH);
+    await kept(SOUTH);
     const runs = [
       {
         id: "0190a3c2-7b1e-7c00-8000-000000000002",

@@ -11,7 +11,12 @@ import {
 export class SetSecretCommandHandler implements ICommandHandler<SetSecretCommand> {
   public constructor(private readonly secrets: FlowSecretService) {}
 
-  public execute(command: SetSecretCommand): Promise<SecretSetResult> {
-    return this.secrets.set(command.props);
+  public async execute({
+    props: { from, ...input },
+  }: SetSecretCommand): Promise<SecretSetResult> {
+    return this.secrets.set({
+      ...input,
+      space: await this.secrets.spaceOf(from),
+    });
   }
 }

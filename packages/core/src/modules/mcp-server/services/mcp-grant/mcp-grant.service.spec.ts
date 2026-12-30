@@ -60,6 +60,7 @@ const REMOTE: McpServer = {
 const REQUEST = {
   id: "s1",
   runId: "run-1",
+  taskId: "task-1",
   servers: [LOCAL],
   flow: "triage",
   cwd: "/",
@@ -145,6 +146,7 @@ describe("McpGrantService", () => {
       grants.grant({
         id: "s1",
         runId: "run-1",
+        taskId: "task-1",
         servers: [],
         flow: "triage",
         cwd: "/",
@@ -160,6 +162,7 @@ describe("McpGrantService", () => {
       await grants.grant({
         id: "s1",
         runId: "run-1",
+        taskId: "task-1",
         servers: [LOCAL, REMOTE],
         flow: "triage",
         cwd: "/",
@@ -184,6 +187,7 @@ describe("McpGrantService", () => {
     expect(environmentFor).toHaveBeenCalledWith({
       flow: "triage",
       names: ["LINEAR_TOKEN"],
+      from: { taskId: "task-1" },
     });
     const local = gateway.routeOf(token, "linear");
     if (local?.kind !== "local") throw new Error("no local route");
@@ -238,6 +242,7 @@ describe("McpGrantService", () => {
       await grants.grant({
         id: "s1",
         runId: "run-1",
+        taskId: "task-1",
         servers: [LOCAL, sentry],
         flow: "triage",
         cwd: WORK,
@@ -278,6 +283,7 @@ describe("McpGrantService", () => {
       await grants.grant({
         id: "s1",
         runId: "run-1",
+        taskId: "task-1",
         servers: [LOCAL, sentry],
         flow: "triage",
         cwd: WORK,
@@ -301,6 +307,7 @@ describe("McpGrantService", () => {
       grants.grant({
         id: "s1",
         runId: "run-1",
+        taskId: "task-1",
         servers: [sentry],
         flow: "triage",
         cwd: WORK,
@@ -325,6 +332,7 @@ describe("McpGrantService", () => {
       await grants.grant({
         id: "s1",
         runId: "run-1",
+        taskId: "task-1",
         servers: [LOCAL],
         flow: "triage",
         cwd: "/",
@@ -356,6 +364,7 @@ describe("McpGrantService", () => {
       grants.grant({
         id: "s1",
         runId: "run-1",
+        taskId: "task-1",
         servers: [LOCAL, { ...LOCAL, name: "sentry" }],
         flow: "triage",
         cwd: "/",
@@ -387,6 +396,7 @@ describe("McpGrantService", () => {
     const granting = grants.grant({
       id: "s1",
       runId: "run-1",
+      taskId: "task-1",
       servers: [LOCAL, { ...LOCAL, name: "sentry" }],
       flow: "triage",
       cwd: "/",
@@ -424,6 +434,7 @@ describe("McpGrantService", () => {
     const granting = grants.grant({
       id: "s1",
       runId: "run-1",
+      taskId: "task-1",
       servers: [REMOTE],
       flow: "triage",
       cwd: "/",
@@ -447,6 +458,7 @@ describe("McpGrantService", () => {
     await grants.grant({
       id: "s1",
       runId: "run-1",
+      taskId: "task-1",
       servers: [LOCAL],
       flow: "triage",
       cwd: "/",

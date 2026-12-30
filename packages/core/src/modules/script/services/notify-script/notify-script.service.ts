@@ -209,6 +209,7 @@ export class NotifyScriptService
       secrets: ask.secrets,
     });
     const secret = await this.secrets.environmentFor({
+      from: { taskId: ask.taskId },
       flow: ask.flow,
       names: ask.secrets,
     });

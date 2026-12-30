@@ -27,13 +27,16 @@ import {
 import { KeptInputsService } from "@repo/core/modules/flow-secret/services/kept-inputs/kept-inputs.service";
 import { SecretLookupService } from "@repo/core/modules/flow-secret/services/secret-lookup/secret-lookup.service";
 import { SecretMaskService } from "@repo/core/modules/flow-secret/services/secret-mask/secret-mask.service";
+import { SecretShelfHoldService } from "@repo/core/modules/flow-secret/services/secret-shelf-hold/secret-shelf-hold.service";
 import { SecretShelfKeepService } from "@repo/core/modules/flow-secret/services/secret-shelf-keep/secret-shelf-keep.service";
 import { SecretShelfTextService } from "@repo/core/modules/flow-secret/services/secret-shelf-text/secret-shelf-text.service";
+import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 
 const SECRETS_FILE = ["verdikt", "secrets.env"] as const;
 const RUN_INPUTS_FILE = ["verdikt", "flow-run-inputs.json"] as const;
 
 @Module({
+  imports: [CorePreferenceModule],
   providers: [
     {
       provide: SECRET_FILE_PORT,
@@ -69,6 +72,7 @@ const RUN_INPUTS_FILE = ["verdikt", "flow-run-inputs.json"] as const;
     SecretShelfDomainService,
     SecretShelfTextService,
     SecretShelfKeepService,
+    SecretShelfHoldService,
     SecretMaskService,
     SecretLookupService,
     FlowSecretService,

@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, utimes } from "node:fs/promises";
 import { join } from "node:path";
 
+import { oneSpace } from "@repo/core/libs/space/space-read";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
@@ -236,6 +237,7 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
         "echo done",
       );
       await keys().set({
+        space: null,
         name: "VIDEO_KEY",
         value: KEY,
         flows: null,
@@ -612,7 +614,13 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
     });
 
     it("shows the values nobody gave too, says they are defaults, and hides a secret in them", async () => {
-      await keys().set({ name: "A_KEY", value: KEY, flows: null, tools: [] });
+      await keys().set({
+        space: null,
+        name: "A_KEY",
+        value: KEY,
+        flows: null,
+        tools: [],
+      });
       await project(
         "go.sh",
         "# Go.",
@@ -686,7 +694,7 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
       expect(await readFile(join(bed.root, "got"), "utf8")).toBe(
         `${KEY}${KEY}-b`,
       );
-      expect((await keys().overview()).secrets).toMatchObject([
+      expect((await keys().overview(oneSpace(null))).secrets).toMatchObject([
         { name: "A_KEY", flows: null, tools: [] },
         { name: "B_KEY", flows: null, tools: [] },
       ]);
@@ -721,6 +729,7 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
       const question = await asked();
 
       await keys().set({
+        space: null,
         name: "A_KEY",
         value: KEY,
         flows: null,
@@ -737,13 +746,14 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
       await expect(
         reply(question, { secret: "late-key-1234567" }),
       ).resolves.toEqual({ outcome: "gone" });
-      expect((await keys().overview()).secrets).toHaveLength(1);
+      expect((await keys().overview(oneSpace(null))).secrets).toHaveLength(1);
     });
 
     it("limited to a flow in Settings meanwhile keeps its limit, and ends the call", async () => {
       const question = await asked();
 
       await keys().set({
+        space: null,
         name: "A_KEY",
         value: KEY,
         flows: ["report"],
@@ -757,7 +767,7 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
         status: "failed",
         failure: expect.stringContaining("for some flows only"),
       });
-      expect((await keys().overview()).secrets).toMatchObject([
+      expect((await keys().overview(oneSpace(null))).secrets).toMatchObject([
         { name: "A_KEY", flows: ["report"] },
       ]);
     });
@@ -773,7 +783,7 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
       expect((await questionOf(question.callId, "secret")).ask).toMatchObject({
         secret: "B_KEY",
       });
-      expect((await keys().overview()).secrets).toEqual([]);
+      expect((await keys().overview(oneSpace(null))).secrets).toEqual([]);
     });
 
     it("typed for one tool answers the others that wait for it", async () => {
