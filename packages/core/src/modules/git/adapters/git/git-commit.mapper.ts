@@ -81,6 +81,23 @@ export function takenEntries({
   );
 }
 
+export function stagedEntries(
+  listed: Uint8Array,
+  paths: readonly string[],
+): Uint8Array {
+  const wanted = new Set(paths);
+  const fields = fieldsOf(listed);
+  const entries: string[] = [];
+  for (let at = 0; at + 1 < fields.length; at += 2) {
+    const [, mode = "", , object = ""] = (fields[at] ?? "").split(" ");
+    const path = fields[at + 1] ?? "";
+    if (wanted.has(path)) {
+      entries.push(`${mode} ${object}\t${path}\0`);
+    }
+  }
+  return encoder.encode(entries.join(""));
+}
+
 export function changesOf({
   nameStatus,
   numstat,
