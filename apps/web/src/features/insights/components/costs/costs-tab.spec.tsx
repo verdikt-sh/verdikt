@@ -376,7 +376,7 @@ it("opens a task from its row, and links no task it cannot open", async () => {
 });
 
 it.each([
-  ["Personal", MINE, "Insights· All your work"],
+  ["Personal", MINE, "Insights· Personal"],
   ["an organisation", NORTHWIND, "Insights· Northwind · Your work"],
 ])("says whose costs it shows in %s", async (_name, space, title) => {
   open("/insights", { space, managed: true });

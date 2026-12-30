@@ -18,6 +18,7 @@ import {
   jsonText,
 } from "@repo/host/command/command-voice";
 import type { CommandLine } from "@repo/host/command/command-words";
+import type { SpaceBoundary } from "@repo/host/command/space-boundary";
 
 export interface Serving {
   readonly line: CommandLine;
@@ -29,6 +30,7 @@ export interface Serving {
   readonly deadline: AbortSignal | null;
   readonly voice: CommandVoice;
   readonly seat: CommandSeat;
+  readonly boundary: SpaceBoundary;
 }
 
 export interface Judged {

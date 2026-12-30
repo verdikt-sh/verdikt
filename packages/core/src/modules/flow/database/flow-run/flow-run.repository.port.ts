@@ -18,6 +18,7 @@ export interface FlowRunRepositoryPort extends RepositoryPort<FlowRunAggregate> 
     keptOf: FlowRunTasksKept,
   ): Promise<FlowRunAggregate | null>;
   childrenOf(runIds: readonly string[]): Promise<FlowRunAggregate[]>;
+  byIds(runIds: readonly string[]): Promise<FlowRunAggregate[]>;
   recordedAfter(page: {
     id: string;
     count: number;

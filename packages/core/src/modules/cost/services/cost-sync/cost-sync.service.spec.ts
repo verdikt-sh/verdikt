@@ -207,7 +207,7 @@ describe("costs between the devices and members of an organisation", () => {
     expect(await amounts(marie, "member")).toMatchObject({ You: 1 });
     await shows(sam, { usd: 2 });
     await expect(reportOn(sam)).resolves.toMatchObject({ scope: "me" });
-    await shows(marie, { usd: 1, space: MINE });
+    await shows(marie, { usd: 0, space: MINE });
   });
 
   it("tells an owner what a task of a member cost, and a member nothing of the owner's", async () => {
@@ -234,7 +234,7 @@ describe("costs between the devices and members of an organisation", () => {
 
     await shows(here, { usd: 3 });
     await shows(there, { usd: 3 });
-    await shows(here, { usd: 3, space: MINE });
+    await shows(here, { usd: 0, space: MINE });
     expect((await reportOn(here)).rows.map(({ name }) => name)).toEqual([
       "Report for acme",
       "Report for acme",

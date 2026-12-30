@@ -65,10 +65,11 @@ export class CommandWorker {
   }
 
   public placeOf(
-    { door, rights, request, minted, voice }: Serving,
+    { door, rights, request, minted, voice, boundary }: Serving,
     signal: AbortSignal,
   ): RunnerPlace {
     return new CommandPlace({
+      boundary,
       actor: door.actor,
       rights,
       request,
@@ -132,7 +133,7 @@ export class CommandWorker {
   }
 
   public async done(
-    { line: { entry }, door, voice }: Serving,
+    { line: { entry }, door, voice, boundary }: Serving,
     { plan, hidden }: AllowedWork,
   ): Promise<DoneWork> {
     const calls = plan.calls.map((call) => withHidden(call, hidden));
@@ -146,6 +147,7 @@ export class CommandWorker {
           await this.procedures.run(call, {
             actor: door.actor,
             signal: this.input.stopping,
+            boundary,
           }),
         );
       }

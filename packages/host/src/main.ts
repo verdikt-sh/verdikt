@@ -25,9 +25,11 @@ import { ProblemReportService } from "@repo/core/modules/problem-report/problem-
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { PtyService } from "@repo/core/modules/pty/pty.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
+import { ServerService } from "@repo/core/modules/server/server.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 import { TerminalService } from "@repo/core/modules/terminal/terminal.service";
 import { ToolService } from "@repo/core/modules/tool/tool.service";
@@ -35,6 +37,7 @@ import { DatabaseFromNewerVersionError } from "@repo/db/migrator/database-migrat
 import { CommandDoors } from "@repo/host/command/command-doors";
 import { CommandQuestionFeed } from "@repo/host/command/command-question-feed";
 import { CommandWrites } from "@repo/host/command/command-writes";
+import { HostCommandSpaces } from "@repo/host/command/host-command-spaces";
 import { reportCompileCache } from "@repo/host/compile-cache";
 import {
   HOST_APP_ANSWERED,
@@ -307,6 +310,13 @@ async function main({
     processes,
     logger: logger.child({ context: "command" }),
     dataFolder: dirname(app.get(CoreConfigService).getSqlitePath()),
+    spaces: new HostCommandSpaces({
+      tasks: app.get(TaskService),
+      preferences: app.get(PreferenceService),
+      server: app.get(ServerService),
+      sessions,
+      flows: services.flows,
+    }),
   });
   commandDoors.listenToSessions();
   const rpc = new HostRpcServer(

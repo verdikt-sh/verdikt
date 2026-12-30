@@ -3,6 +3,7 @@ import type { Actor } from "@repo/host/command/actor";
 import {
   bootConnected,
   type ConnectedBed,
+  attachedOrgIdOf,
 } from "@repo/host/test/connected-commands";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -93,7 +94,12 @@ describe("the commands that update the server of an organization", () => {
   it("asks the person before an agent updates it, with what breaks and the backup", async () => {
     await serve(ABLE);
     const { bed } = connected;
-    await bed.createTask({ id: TASK, sessionId: SESSION, prompt: "Update" });
+    await bed.createTask({
+      id: TASK,
+      sessionId: SESSION,
+      prompt: "Update",
+      orgId: await attachedOrgIdOf(bed),
+    });
     await expect(
       bed.run(["organization", "update", "northwind"], { actor: AGENT }),
     ).resolves.toMatchObject({ exit: 3, out: "" });

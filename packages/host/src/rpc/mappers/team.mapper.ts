@@ -17,6 +17,7 @@ import type {
 import type {
   ActivityFlow,
   Board,
+  BoardInput,
   Card,
   MemberDocumentPath,
   MemberDocumentPathInput,
@@ -72,8 +73,8 @@ function toTaskActivity(activity: CoreActivity): TaskActivity {
   };
 }
 
-export function toGetBoardQuery(): GetBoardQuery {
-  return new GetBoardQuery();
+export function toGetBoardQuery(input: BoardInput): GetBoardQuery {
+  return new GetBoardQuery({ space: input?.space ?? "shown" });
 }
 
 export function toBoard({ members, cards, next }: GetBoardResponseDto): Board {

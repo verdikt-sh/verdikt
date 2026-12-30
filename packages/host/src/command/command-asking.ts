@@ -306,6 +306,7 @@ export class CommandAsking {
       const again: Serving = {
         ...serving,
         rights,
+        boundary: serving.boundary.again(),
         deadline: null,
       };
       const place = this.input.worker.placeOf(

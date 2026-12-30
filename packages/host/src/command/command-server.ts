@@ -57,6 +57,10 @@ import {
 } from "@repo/host/command/command-words";
 import { CommandWorker } from "@repo/host/command/command-worker";
 import { shortIdOf } from "@repo/host/command/object-names";
+import {
+  type CommandSpaces,
+  SpaceBoundary,
+} from "@repo/host/command/space-boundary";
 import { answeredByTools, toolWordsOf } from "@repo/host/command/tool-command";
 import type { HostRouter, HostServices } from "@repo/host/rpc/host.router";
 
@@ -77,6 +81,7 @@ export interface CommandServerInput {
   readonly runnerOf: (name: string) => AnyRunner | null;
   readonly logger: Pick<LoggerPort, "debug" | "info" | "error">;
   readonly stopping: AbortSignal;
+  readonly spaces: CommandSpaces;
   readonly timings?: CommandServerTimings;
 }
 
@@ -259,6 +264,7 @@ export class CommandServer {
       seat,
       voice,
       rights: await this.worker.facts.rightsOf(door.actor),
+      boundary: new SpaceBoundary(door.actor, this.input.spaces),
       minted: [],
       deadline: timeoutMs === null ? null : AbortSignal.timeout(timeoutMs),
     };

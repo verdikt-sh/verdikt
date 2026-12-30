@@ -23,8 +23,8 @@ import { hostContract } from "@repo/sdk";
 const os = implement(hostContract).$context<HostContext>();
 
 export const teamRouter = {
-  board: os.team.board.handler(async ({ context }) =>
-    toBoard(await context.queryBus.execute(toGetBoardQuery())),
+  board: os.team.board.handler(async ({ context, input }) =>
+    toBoard(await context.queryBus.execute(toGetBoardQuery(input))),
   ),
   watchBoard: os.team.watchBoard.handler(({ context, input, signal }) =>
     context.team.watchBoard(input, { signal }),

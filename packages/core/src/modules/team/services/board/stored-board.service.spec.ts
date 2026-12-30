@@ -117,6 +117,24 @@ describe("StoredBoardService, through TeamService", () => {
     await expect(reader.quiet()).resolves.toBe(true);
   });
 
+  it("reads the board of the space it is asked for, the shown one when none is named", async () => {
+    await connected();
+    await pull([theirTask(1)]);
+
+    const personal = await bed.queries.execute(
+      new GetBoardQuery({ space: { orgId: null } }),
+    );
+    const team = await bed.queries.execute(
+      new GetBoardQuery({ space: { orgId: CONNECTED_ORGANISATION_ID } }),
+    );
+
+    expect(personal).toEqual({ members: [], cards: [], next: personal.next });
+    expect(team.cards).toEqual([
+      expect.objectContaining({ taskId: theirTaskId(1) }),
+    ]);
+    expect((await board()).cards).toEqual(team.cards);
+  });
+
   it("hands the board of the space it is asked for, not of the one the app shows yet", async () => {
     await connected();
     await pull([theirTask(1)]);

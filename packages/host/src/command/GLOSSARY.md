@@ -37,3 +37,7 @@ _Avoid_: job, task, script
 **Command gate**:
 What decides, from the actor and the calls of a command plan, whether to go on, to ask or to refuse.
 _Avoid_: firewall, permission check
+
+**Space boundary**:
+The limit that keeps a session or a step within the space of its own task, its organisation or Personal; a person has none (ADR-0338).
+_Avoid_: org filter, tenant scope

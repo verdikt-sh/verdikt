@@ -10,14 +10,17 @@ import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
 import { LabelService } from "@repo/core/modules/label/label.service";
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import { AddRepoCommand } from "@repo/core/modules/repo/commands/add-repo/add-repo.command";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import type { SecretCipher } from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";
+import { ServerService } from "@repo/core/modules/server/server.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 import { ToolService } from "@repo/core/modules/tool/tool.service";
 import {
@@ -36,7 +39,9 @@ import type { AnyRunner } from "@repo/host/command/command-plan";
 import { CommandQuestionFeed } from "@repo/host/command/command-question-feed";
 import { CommandServer } from "@repo/host/command/command-server";
 import { CommandWrites } from "@repo/host/command/command-writes";
+import { HostCommandSpaces } from "@repo/host/command/host-command-spaces";
 import { runnerOf } from "@repo/host/command/runners/index";
+import type { CommandSpaces } from "@repo/host/command/space-boundary";
 import type { AppAnswer, AppRequest } from "@repo/host/host-protocol";
 import { HostModule } from "@repo/host/host.module";
 import { hostRouter, type HostServices } from "@repo/host/rpc/host.router";
@@ -69,10 +74,11 @@ export interface CommandRan {
   readonly frames: readonly CommandFrame[];
 }
 
-export interface BedTask {
+export interface BedTaskInput {
   readonly id: string;
   readonly sessionId: string;
   readonly prompt: string;
+  readonly orgId?: string | null;
 }
 
 export class FakeApp implements AppRequests {
@@ -92,9 +98,10 @@ export interface CommandBed {
   readonly services: HostServices;
   readonly questions: CommandQuestionService;
   readonly errors: unknown[];
+  readonly spaces: CommandSpaces;
   quit(): Promise<void>;
   addRepo(root: string): Promise<void>;
-  createTask(task: BedTask): Promise<void>;
+  createTask(task: BedTaskInput): Promise<void>;
   run(argv: readonly string[], given?: CommandRunOptions): Promise<CommandRan>;
   close(): Promise<void>;
 }
@@ -162,6 +169,13 @@ export async function bootCommands({
   const errors: unknown[] = [];
   const desktop = new FakeApp();
   const stopping = new AbortController();
+  const spaces = new HostCommandSpaces({
+    tasks: app.get(TaskService),
+    preferences: app.get(PreferenceService),
+    server: app.get(ServerService),
+    sessions: services.sessions,
+    flows: services.flows,
+  });
   const server = new CommandServer({
     router: hostRouter,
     services,
@@ -175,6 +189,7 @@ export async function bootCommands({
       },
     },
     stopping: stopping.signal,
+    spaces,
     timings: { answerWaitMs: ANSWER_WAIT_MS, agentTimeoutMs: 100_000 },
   });
   return {
@@ -183,6 +198,7 @@ export async function bootCommands({
     services,
     questions,
     errors,
+    spaces,
     fakes,
     run: async (argv, given = {}) => {
       const frames: CommandFrame[] = [];
@@ -230,11 +246,11 @@ export async function bootCommands({
       fakes.picker.answer(root);
       await services.commandBus.execute(new AddRepoCommand());
     },
-    createTask: async ({ id, sessionId, prompt }) => {
+    createTask: async ({ id, sessionId, prompt, orgId = null }) => {
       await services.commandBus.execute(
         new CreateTaskCommand({
           id,
-          orgId: null,
+          orgId,
           prompt,
           inputs: null,
           from: "base",

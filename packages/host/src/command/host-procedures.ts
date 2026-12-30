@@ -21,6 +21,7 @@ import type {
 import { CommandRefusal, mistyped } from "@repo/host/command/command-refusal";
 import type { CommandTree } from "@repo/host/command/command-tree";
 import { type FieldIssue, inputIssue } from "@repo/host/command/input-issue";
+import type { SpaceBoundary } from "@repo/host/command/space-boundary";
 import type { HostRouter, HostServices } from "@repo/host/rpc/host.router";
 import {
   type CommandCard,
@@ -98,6 +99,12 @@ class SharedReads {
   }
 }
 
+interface RunningCall {
+  readonly actor: Actor;
+  readonly signal: AbortSignal;
+  readonly boundary: SpaceBoundary;
+}
+
 export class HostProcedures {
   public constructor(
     private readonly router: HostRouter,
@@ -106,12 +113,12 @@ export class HostProcedures {
     private readonly app: AppRequests,
   ) {}
 
-  public reading(): ReadingHost {
+  public reading(boundary: SpaceBoundary): ReadingHost {
     const shared = new SharedReads();
     return createRouterClient(this.router, {
       context: { ...this.services, actor: AT_THE_WINDOW },
       interceptors: [
-        (called) => {
+        async (called) => {
           const name = called.path.join(".");
           const card = this.tree.cardAt(name);
           const effects = card === null ? [] : effectsOf(card);
@@ -121,7 +128,17 @@ export class HostProcedures {
           ) {
             throw new Error(`a plan only reads: it called ${name}`);
           }
-          return shared.read(called);
+          const input = await boundary.enter({
+            path: name,
+            input: called.input,
+            asksForAudience: false,
+          });
+          const output = await shared.read({
+            path: called.path,
+            input,
+            next: () => called.next({ ...called, input }),
+          });
+          return boundary.leave(output, { path: name });
         },
       ],
     });
@@ -162,10 +179,19 @@ export class HostProcedures {
   }
 
   public async run(
-    { path, input }: PlannedCall,
-    { actor, signal }: { actor: Actor; signal: AbortSignal },
+    planned: PlannedCall,
+    { actor, signal, boundary }: RunningCall,
   ): Promise<CallAnswer> {
-    const output: unknown = isAppPath(path)
+    const { path } = planned;
+    const input = isAppPath(path)
+      ? planned.input
+      : await boundary.enter({
+          path,
+          input: planned.input,
+          asksForAudience:
+            this.effectOf(planned).asksWhen?.includes("new-audience") ?? false,
+        });
+    const answered: unknown = isAppPath(path)
       ? await askTheApp(this.app, input)
       : await call(this.at(path), input, {
           context: {
@@ -175,6 +201,10 @@ export class HostProcedures {
           path: path.split("."),
           signal,
         });
+    const output = await boundary.leave(answered, {
+      path,
+      refuseWhole: false,
+    });
     if (!isOutputOf(path, output)) {
       throw new CommandRefusal({
         code: "COMMAND.NO_RESULT",

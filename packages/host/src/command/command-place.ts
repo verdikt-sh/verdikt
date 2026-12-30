@@ -22,6 +22,7 @@ import { HostObjectNames } from "@repo/host/command/host-object-names";
 import type { HostProcedures } from "@repo/host/command/host-procedures";
 import { objectNamed } from "@repo/host/command/object-names";
 import { questionShown } from "@repo/host/command/question-shown";
+import type { SpaceBoundary } from "@repo/host/command/space-boundary";
 import { createUuidV7 } from "@repo/sdk/uuid-v7";
 
 export interface CommandPlaceInput {
@@ -32,6 +33,7 @@ export interface CommandPlaceInput {
   readonly minted: string[];
   readonly say: (text: string, data?: unknown) => void;
   readonly procedures: HostProcedures;
+  readonly boundary: SpaceBoundary;
   readonly sessions: Pick<SessionService, "modes" | "gesturesOf" | "rightsOf">;
   readonly questions: CommandQuestionService;
 }
@@ -59,7 +61,7 @@ export class CommandPlace implements RunnerPlace {
   private mintedSoFar = 0;
 
   public constructor(private readonly input: CommandPlaceInput) {
-    const { actor, request, signal, procedures } = input;
+    const { actor, request, signal, procedures, boundary } = input;
     this.actor = actor;
     this.own = ownPlaceOf(actor);
     this.cwd = request.cwd;
@@ -69,7 +71,7 @@ export class CommandPlace implements RunnerPlace {
       actor.kind === "session"
         ? input.sessions.gesturesOf(actor.sessionId)
         : null;
-    this.host = procedures.reading();
+    this.host = procedures.reading(boundary);
     this.names = new HostObjectNames(this.host, {
       ...this.own,
       cwd: this.cwd,
