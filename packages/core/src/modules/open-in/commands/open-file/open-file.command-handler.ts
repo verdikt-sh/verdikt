@@ -5,7 +5,6 @@ import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
 import {
   OPEN_IN_DISK_PORT,
   type OpenInDiskPort,
-  type ResolvedPath,
 } from "@repo/core/modules/open-in/adapters/open-in-disk/open-in-disk.port";
 import {
   OpenFileCommand,
@@ -16,6 +15,7 @@ import {
   OpenInFolderMissingException,
   OpenInWorktreeNotReadyException,
 } from "@repo/core/modules/open-in/domain/open-in/open-in.exceptions";
+import type { ResolvedPath } from "@repo/core/modules/open-in/domain/open-in/open-in.types";
 import {
   type OpenedFile,
   OpenInService,

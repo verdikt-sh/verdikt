@@ -210,7 +210,13 @@ describe("OpenInLaunchDomainService", () => {
   });
 
   it("opens a file in its default app, from the root folder", () => {
-    expect(launch.defaultAppPlan(`${WORKTREE}/page.html`)).toEqual({
+    expect(
+      launch.plan({
+        target: DEFAULT_APP,
+        path: `${WORKTREE}/page.html`,
+        worktree: WORKTREE,
+      }),
+    ).toEqual({
       itemId: DEFAULT_APP.id,
       program: "open",
       args: [`${WORKTREE}/page.html`],

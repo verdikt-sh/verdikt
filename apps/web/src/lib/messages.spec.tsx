@@ -229,6 +229,15 @@ it("says an Open in item could not open, or stopped with an error, by its name",
   });
 });
 
+it("says Verdikt opens no program, and offers the file manager instead", () => {
+  expect(
+    messageOf("OPEN_IN.PROGRAM_REFUSED", { reveal: "Show in Finder" }),
+  ).toEqual({
+    text: "Verdikt doesn't open programs or installers",
+    action: "Show in Finder",
+  });
+});
+
 it("says an export failed, or is no longer in Downloads, the way the mockup does", () => {
   expect(messageOf("EXPORT.FAILED")).toEqual({
     text: "Couldn't export a copy of your work",

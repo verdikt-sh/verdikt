@@ -36,6 +36,16 @@ export type OpenInEntry =
 
 export type LaunchTarget = OpenInApp | CustomCommandItem;
 
+export interface ResolvedPath {
+  real: string;
+  kind: "file" | "directory";
+}
+
+export interface InspectedPath extends ResolvedPath {
+  isExecutable: boolean;
+  firstBytes: string;
+}
+
 export interface LaunchPlan {
   itemId: string;
   program: "open" | "shell" | "app";

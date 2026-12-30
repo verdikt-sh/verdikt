@@ -6,6 +6,7 @@ import {
   OpenInAppMissingException,
   OpenInCommandFailedException,
   OpenInFolderMissingException,
+  OpenInProgramRefusedException,
   OpenInWorktreeNotReadyException,
 } from "@repo/core/modules/open-in/domain/open-in/open-in.exceptions";
 import {
@@ -64,6 +65,23 @@ describe("OpenTaskCommandHandler", () => {
     await open("finder");
 
     expect(bed.launcher.plans[0]?.args).toEqual([WORKTREE]);
+  });
+
+  it("refuses Finder a folder that is an app, which it would start", async () => {
+    bed.folders.addFolder("/code/Tool.app");
+    bed.folders.addLink(WORKTREE, "/code/Tool.app");
+
+    await expect(open("finder")).rejects.toThrow(OpenInProgramRefusedException);
+    expect(bed.launcher.plans).toEqual([]);
+  });
+
+  it("opens in Finder a repo folder whose name ends like a program", async () => {
+    bed.folders.addFolder("/code/cal.com");
+    bed.folders.addLink(WORKTREE, "/code/cal.com");
+
+    await open("finder");
+
+    expect(bed.launcher.plans[0]?.args).toEqual(["/code/cal.com"]);
   });
 
   it("runs a custom command in the worktree, and shows it with the path in place", async () => {

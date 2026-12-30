@@ -28,6 +28,13 @@ const host = vi.hoisted(() => ({
   list: vi.fn<() => Promise<unknown>>(),
   openFile: vi.fn<(input: unknown) => Promise<unknown>>(),
   notify: vi.fn<(code: string, values?: Record<string, string>) => void>(),
+  notifyWithAction:
+    vi.fn<
+      (
+        code: string,
+        options: { values: Record<string, string>; onAction: () => void },
+      ) => void
+    >(),
   checkPaths: vi.fn<(input: unknown) => Promise<unknown>>(),
   show: vi.fn<(tab: { path: string; lines?: string }) => void>(),
   flowConversations: [],
@@ -40,7 +47,11 @@ vi.mock("~/hooks/use-show-in-reader", () => ({
 
 vi.mock("~/lib/notify", async () => {
   const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
-  return { notify: host.notify, notifyFailure: failureNoticeOn(host.notify) };
+  return {
+    notify: host.notify,
+    notifyFailure: failureNoticeOn(host.notify),
+    notifyWithAction: host.notifyWithAction,
+  };
 });
 
 vi.mock("~/lib/host", async () => {
@@ -54,7 +65,10 @@ vi.mock("~/lib/host", async () => {
       openFile: (input: unknown) => host.openFile(input),
     },
   };
-  return { orpc: createTanstackQueryUtils(client as never) };
+  return {
+    hostPlatform: "darwin",
+    orpc: createTanstackQueryUtils(client as never),
+  };
 });
 
 let queryClient: QueryClient;
@@ -106,6 +120,7 @@ beforeEach(() => {
     shown: "~/Verdikt/fix-login/src/auth/login.ts",
   });
   host.notify.mockReset();
+  host.notifyWithAction.mockReset();
   host.show.mockReset();
   host.checkPaths.mockReset();
   host.checkPaths.mockImplementation(async (input) => {
@@ -249,6 +264,35 @@ it("says a path that leaves the worktree is not in this task, without asking the
   });
   expect(host.checkPaths).not.toHaveBeenCalled();
   expect(host.show).not.toHaveBeenCalled();
+});
+
+it("says a program is refused, and shows it in Finder when asked", async () => {
+  host.openFile.mockRejectedValueOnce(new ORPCError("OPEN_IN.PROGRAM_REFUSED"));
+  const result = editorOfTask();
+
+  act(() => {
+    result.current.open("bin/tool.pkg");
+  });
+
+  await waitFor(() => {
+    expect(host.notifyWithAction).toHaveBeenCalledWith(
+      "OPEN_IN.PROGRAM_REFUSED",
+      expect.objectContaining({ values: { reveal: "Show in Finder" } }),
+    );
+  });
+  expect(host.notify).not.toHaveBeenCalled();
+
+  act(() => {
+    host.notifyWithAction.mock.calls[0]?.[1].onAction();
+  });
+
+  await waitFor(() => {
+    expect(host.openFile).toHaveBeenLastCalledWith({
+      taskId: TASK_ID,
+      path: "bin/tool.pkg",
+      with: "file-manager",
+    });
+  });
 });
 
 it("says something unexpected happened when the host cannot check the path", async () => {

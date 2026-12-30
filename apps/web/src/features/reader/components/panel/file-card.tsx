@@ -1,9 +1,8 @@
 import { File } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
-import { useOpenFileWith } from "~/hooks/use-open-path";
+import { revealLabel, useOpenFileWith } from "~/hooks/use-open-path";
 import { formatBytes } from "~/lib/format";
-import { hostPlatform } from "~/lib/host";
 
 type FileCardProps = {
   taskId: string;
@@ -38,7 +37,7 @@ export function FileCard({ taskId, path, name, size, opens }: FileCardProps) {
               open(path, "file-manager");
             }}
           >
-            {hostPlatform === "darwin" ? "Show in Finder" : "Show in folder"}
+            {revealLabel()}
           </Button>
         </div>
       )}

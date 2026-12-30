@@ -1,4 +1,5 @@
 import type { OpenWith } from "@repo/sdk";
+import { exceptionCodeOf } from "@repo/sdk/exception-codes";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useOpenFile } from "~/api/open-in.mutations";
@@ -6,7 +7,7 @@ import { useOpenIn } from "~/api/open-in.queries";
 import { useTaskList } from "~/api/task.queries";
 import { useShowInReader } from "~/hooks/use-show-in-reader";
 import { hostPlatform, orpc } from "~/lib/host";
-import { notify, notifyFailure } from "~/lib/notify";
+import { notify, notifyFailure, notifyWithAction } from "~/lib/notify";
 import { describeMenu } from "~/lib/open-in-menu";
 import { everyTask } from "~/lib/task-cache";
 
@@ -22,6 +23,7 @@ export type OpenPath = {
   open: (target: PathTarget) => void;
 };
 
+const PROGRAM_REFUSED = "OPEN_IN.PROGRAM_REFUSED";
 const SHOWS_IN_READER = "shows it in the reader";
 
 export type OpenInEditor = {
@@ -44,6 +46,10 @@ export function fileManagerName(): string {
   return hostPlatform === "darwin" ? "Finder" : "Files";
 }
 
+export function revealLabel(): string {
+  return hostPlatform === "darwin" ? "Show in Finder" : "Show in folder";
+}
+
 function openerName(using: OpenWith | null, editor: string): string {
   if (using === "default-app") return "the default app";
   if (using === "file-manager") return fileManagerName();
@@ -56,7 +62,7 @@ export function useOpenFileWith(
   const openIn = useOpenIn();
   const openFile = useOpenFile();
   const name = describeMenu(openIn.data?.items ?? []).defaultEditorName;
-  return (path, using) => {
+  const open = (path: string, using: OpenWith | null): void => {
     void openFile.mutateAsync({ taskId, path, with: using }).then(
       (result) => {
         if (result.outcome === "not-found") {
@@ -64,6 +70,15 @@ export function useOpenFileWith(
         }
       },
       (error: unknown) => {
+        if (exceptionCodeOf(error) === PROGRAM_REFUSED) {
+          notifyWithAction(PROGRAM_REFUSED, {
+            values: { reveal: revealLabel() },
+            onAction: () => {
+              open(path, "file-manager");
+            },
+          });
+          return;
+        }
         notifyFailure(error, {
           code: "UNEXPECTED",
           values: { name: openerName(using, name) },
@@ -71,6 +86,7 @@ export function useOpenFileWith(
       },
     );
   };
+  return open;
 }
 
 export function useOpenInEditor(taskId: string): OpenInEditor {
