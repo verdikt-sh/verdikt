@@ -20,7 +20,7 @@ export const outsideLibrariesStayInAdapters = {
     schema: [],
     messages: {
       outside:
-        "`{{library}}` is an outside library, and only an adapter knows it, so that it can be replaced without touching the rest: a file of a module's `adapters/` or `database/` folder, never a port. Ask a port for what you need and call the library from its adapter. A place that must know the library is an exception of `outside-library-exceptions.js`, which names the ADR that allows it (ADR-0337).",
+        "`{{library}}` is an outside library, and only an adapter knows it, so that it can be replaced without touching the rest: a file of a module's `adapters/` or `database/` folder, never a port. Ask a port for what you need and call the library from its adapter. A place that must know the library is an exception of `outside-library-exceptions.js`, which names the ADR that allows it (ADR-0343).",
     },
   },
   create(context) {

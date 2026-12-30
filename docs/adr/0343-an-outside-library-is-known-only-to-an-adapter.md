@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0337 — An outside library is known only to an adapter
+# 0343 — An outside library is known only to an adapter
 
 The core, the host and the server are hexagonal by rule, but no rule said where an outside library may be imported. A domain service and a mapper parsed YAML themselves, the server's `AuthService` called Better Auth, a service of the core re-exported a type from an adapter, and several services read the computer's clock although [ADR-0022](0022-the-core-reads-the-time-from-one-clock-and-entities-receive-it.md) gives them one. Replacing any of these meant finding every file that knew it.
 
