@@ -23,6 +23,10 @@ const PRIVATE_DIRECTORY = 0o700;
 
 const PRIVATE_FILE = 0o600;
 
+const DELETE_RETRIES = 5;
+
+const DELETE_RETRY_DELAY_MS = 10;
+
 function isMissing(error: unknown): boolean {
   return (
     error instanceof Error &&
@@ -81,7 +85,12 @@ export class DiskBlobStoreAdapter implements BlobStorePort {
   }
 
   public async deletePrefix(prefix: string): Promise<void> {
-    await rm(this.pathOf(prefix), { recursive: true, force: true });
+    await rm(this.pathOf(prefix), {
+      recursive: true,
+      force: true,
+      maxRetries: DELETE_RETRIES,
+      retryDelay: DELETE_RETRY_DELAY_MS,
+    });
   }
 
   public async ensureWritable(): Promise<void> {

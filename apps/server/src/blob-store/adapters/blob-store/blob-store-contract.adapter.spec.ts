@@ -49,6 +49,24 @@ describeBlobStore({
 });
 
 describe("DiskBlobStoreAdapter", () => {
+  it("deletes a folder while a blob is put in it", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "verdikt-blob-store-"));
+    directories.push(directory);
+    const store = new DiskBlobStoreAdapter({ root: join(directory, "blobs") });
+
+    for (let round = 0; round < 100; round += 1) {
+      const folder = `copies/${round}`;
+      for (const name of ["0", "1", "2"]) {
+        await store.put({ key: `${folder}/${name}`, bytes: new Uint8Array(1) });
+      }
+      const putting = store
+        .put({ key: `${folder}/3`, bytes: new Uint8Array(1) })
+        .catch(() => undefined);
+      await expect(store.deletePrefix(folder)).resolves.toBeUndefined();
+      await putting;
+    }
+  });
+
   it("refuses to list a folder that does not exist, rather than list nothing", async () => {
     const directory = await mkdtemp(join(tmpdir(), "verdikt-blob-store-"));
     directories.push(directory);

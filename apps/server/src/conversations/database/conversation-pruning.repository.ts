@@ -156,7 +156,6 @@ export class ConversationPruningRepository implements ConversationPruningReposit
       .selectFrom("conversation_copy")
       .select("id")
       .where("org_id", "=", organizationId)
-      .where("pruned_chunks", ">", 0)
       .where("stored_bytes", "=", 0)
       .execute();
     return rows.map(({ id }) => id);
@@ -166,17 +165,27 @@ export class ConversationPruningRepository implements ConversationPruningReposit
     copyId: string,
     work: () => Promise<void>,
   ): Promise<void> {
-    await this.db.transaction().execute(async (trx) => {
-      const copy = await trx
-        .selectFrom("conversation_copy")
-        .select("stored_bytes")
+    const failure = await this.db.transaction().execute(async (trx) => {
+      const empty = await trx
+        .updateTable("conversation_copy")
+        .set({ stored_bytes: 0 })
         .where("id", "=", copyId)
-        .forUpdate()
+        .where("stored_bytes", "=", 0)
+        .returning("id")
         .executeTakeFirst();
-      if (copy?.stored_bytes === 0) {
+      if (empty === undefined) {
+        return null;
+      }
+      try {
         await work();
+        return null;
+      } catch (error) {
+        return { error };
       }
     });
+    if (failure !== null) {
+      throw failure.error;
+    }
   }
 
   public emptyCopiesOfTask(copies: TaskCopies, at: Date): Promise<string[]> {
@@ -231,6 +240,7 @@ export class ConversationPruningRepository implements ConversationPruningReposit
         .selectFrom("conversation_copy")
         .select("id")
         .where("id", "=", copyId)
+        .where("deletion_asked_at", "is not", null)
         .forUpdate()
         .executeTakeFirst();
       if (copy === undefined) {
