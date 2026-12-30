@@ -40,12 +40,14 @@ function renderAt(path: string) {
   });
   const settings = createRoute({
     getParentRoute: () => rootRoute,
-    path: "/settings/$section",
+    path: "/settings/$",
     component: () => (
       <SettingsNav
         back={{ to: "/", search: {} }}
-        organization="Northwind"
-        inOrganisation
+        organisations={[
+          { orgId: "org-1", name: "Northwind" },
+          { orgId: "org-2", name: "Contoso" },
+        ]}
         onFind={onFind}
       />
     ),
@@ -58,8 +60,8 @@ function renderAt(path: string) {
   return { onFind, pathname: () => router.state.location.pathname };
 }
 
-it("groups the sections under You, Work and Organization, named after the one shown", async () => {
-  renderAt("/settings/organization");
+it("groups the general sections, then the pages of all organizations, of each organisation and of Personal", async () => {
+  renderAt("/settings/general");
 
   const nav = await screen.findByRole("navigation", { name: "Settings" });
   expect(
@@ -73,9 +75,43 @@ it("groups the sections under You, Work and Organization, named after the one sh
       ]),
   ).toEqual([
     ["You", "General", "Appearance", "Notifications", "Shortcuts"],
-    ["Work", "Agents", "Open in", "Scripts", "Secrets"],
-    ["Organization", "Northwind"],
+    ["Work", "Agents", "Open in", "Scripts"],
+    ["All organizations", "Organizations", "Secrets"],
+    ["Northwind", "Organization", "Secrets"],
+    ["Contoso", "Organization", "Secrets"],
+    ["Personal", "Secrets"],
   ]);
+});
+
+it("links the pages of each space to that space's own address", async () => {
+  renderAt("/settings/organizations/org-2/secrets");
+
+  const nav = await screen.findByRole("navigation", { name: "Settings" });
+  const hrefs = (group: string) =>
+    within(within(nav).getByRole("group", { name: group }))
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+  expect(hrefs("All organizations")).toEqual([
+    "/settings/organizations",
+    "/settings/common/secrets",
+  ]);
+  expect(hrefs("Northwind")).toEqual([
+    "/settings/organizations/org-1",
+    "/settings/organizations/org-1/secrets",
+  ]);
+  expect(hrefs("Contoso")).toEqual([
+    "/settings/organizations/org-2",
+    "/settings/organizations/org-2/secrets",
+  ]);
+  expect(hrefs("Personal")).toEqual(["/settings/personal/secrets"]);
+  const contoso = within(within(nav).getByRole("group", { name: "Contoso" }));
+  expect(contoso.getByRole("link", { name: "Secrets" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  expect(
+    contoso.getByRole("link", { name: "Organization" }),
+  ).not.toHaveAttribute("aria-current");
 });
 
 it("links each section to its own address and marks the one on display", async () => {
@@ -88,9 +124,9 @@ it("links each section to its own address and marks the one on display", async (
     "href",
     "/settings/open-in",
   );
-  expect(screen.getByRole("link", { name: "Northwind" })).not.toHaveAttribute(
-    "aria-current",
-  );
+  expect(
+    screen.getByRole("link", { name: "Organizations" }),
+  ).not.toHaveAttribute("aria-current");
 });
 
 async function searchFor(text: string): Promise<HTMLElement> {

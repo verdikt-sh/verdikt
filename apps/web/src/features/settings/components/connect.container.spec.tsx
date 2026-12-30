@@ -76,7 +76,7 @@ async function connectWith(onConnected: () => void): Promise<void> {
   });
   const organisation = createRoute({
     getParentRoute: () => root,
-    path: "/settings/organization",
+    path: "/settings/organizations/$orgId",
     component: () => <p>Organization settings</p>,
   });
   const router = createRouter({
@@ -159,10 +159,7 @@ it("says the organisation is still connected as its member, and opens its page t
   fireEvent.click(screen.getByRole("button", { name: "Disconnect it first." }));
 
   expect(await screen.findByText("Organization settings")).toBeInTheDocument();
-  expect(host.setPreference).toHaveBeenCalledWith({
-    name: "currentOrganisation",
-    value: NORTHWIND_ID,
-  });
+  expect(host.setPreference).not.toHaveBeenCalled();
 });
 
 it("says whose work this Mac holds once the organisation has no session", async () => {

@@ -49,15 +49,17 @@ export const secretOverviewSchema = z.strictObject({
 
 export const keptSecretInSpaceSchema = keptSecretSchema.extend({
   orgId: z.string().min(1).nullable(),
+  common: z.boolean(),
 });
 
-export const secretsInEverySpaceSchema = secretOverviewSchema.extend({
+export const secretsBySpaceSchema = secretOverviewSchema.extend({
   kept: z.array(keptSecretInSpaceSchema),
 });
 
 export const secretSpaceSchema = z.union([
   z.strictObject({ space: z.string().min(1).nullable() }),
   z.strictObject({ taskId: z.string().min(1).nullable() }),
+  z.strictObject({ common: z.literal(true) }),
 ]);
 
 export const listSecretsInputSchema = z.strictObject({
@@ -93,8 +95,8 @@ export const secretsInFileSchema = z.strictObject({
 });
 
 export const flowSecretContract = {
-  list: oc.input(listSecretsInputSchema).output(secretOverviewSchema),
-  listInEverySpace: oc.output(secretsInEverySpaceSchema),
+  list: oc.input(listSecretsInputSchema).output(secretsBySpaceSchema),
+  listInEverySpace: oc.output(secretsBySpaceSchema),
   set: oc.input(setSecretInputSchema).output(secretSetSchema),
   delete: oc.input(deleteSecretInputSchema).output(secretDeletedSchema),
   keepInFile: oc.output(secretsInFileSchema),
@@ -107,7 +109,7 @@ export type KeptSecret = z.infer<typeof keptSecretSchema>;
 export type ShellSecret = z.infer<typeof shellSecretSchema>;
 export type SecretOverview = z.infer<typeof secretOverviewSchema>;
 export type KeptSecretInSpace = z.infer<typeof keptSecretInSpaceSchema>;
-export type SecretsInEverySpace = z.infer<typeof secretsInEverySpaceSchema>;
+export type SecretsBySpace = z.infer<typeof secretsBySpaceSchema>;
 export type SecretSpace = z.infer<typeof secretSpaceSchema>;
 export type ListSecretsInput = z.infer<typeof listSecretsInputSchema>;
 export type SetSecretInput = z.infer<typeof setSecretInputSchema>;

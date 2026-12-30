@@ -17,11 +17,13 @@ export function renderAt({
   at = path,
   queryClient,
   screen,
+  others = {},
 }: {
   path: string;
   at?: string;
   queryClient: QueryClient;
   screen: ReactNode;
+  others?: Readonly<Record<string, ReactNode>>;
 }): { unmount: () => void; go: (path: string) => Promise<void> } {
   const root = createRootRoute({ component: Outlet });
   const router = createRouter({
@@ -32,6 +34,13 @@ export function renderAt({
         path,
         component: () => screen,
       }),
+      ...Object.entries(others).map(([otherPath, other]) =>
+        createRoute({
+          getParentRoute: () => root,
+          path: otherPath,
+          component: () => other,
+        }),
+      ),
     ]),
   });
   const { unmount } = render(

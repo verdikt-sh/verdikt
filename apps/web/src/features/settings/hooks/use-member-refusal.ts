@@ -6,7 +6,6 @@ import { useEffect, useEffectEvent } from "react";
 
 import { useRefreshMembers } from "~/api/server.queries";
 import { useReadFailure } from "~/features/settings/hooks/use-read-failure";
-import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { noticeSessionEnded, useServerCheck } from "~/hooks/use-server-check";
 import type { MessageValues } from "~/lib/messages";
 import { notify } from "~/lib/notify";
@@ -42,11 +41,13 @@ export function memberValuesOf(
   };
 }
 
-export function useMemberRefusal(list: UseQueryResult): MemberRefusal {
+export function useMemberRefusal(
+  list: UseQueryResult,
+  connection: ServerConnection | null,
+): MemberRefusal {
   const listError = list.error;
   const listFailure = useReadFailure(list);
-  const { connection } = useCurrentConnection();
-  const { check } = useServerCheck(false);
+  const { check } = useServerCheck(connection, false);
   const refreshMembers = useRefreshMembers();
 
   const settle = (error: unknown, member?: Member): boolean => {

@@ -6,56 +6,47 @@ import {
   show,
 } from "@repo/host/command/command-plan";
 import { type Column, table } from "@repo/host/command/command-text";
+import { EVERY_ORGANIZATION_SAID } from "@repo/host/command/secret-space";
 import { audienceIn, audienceNames } from "@repo/host/command/task-audience";
-import type { KeptSecret, KeptSecretInSpace, SecretOverview } from "@repo/sdk";
+import type { KeptSecretInSpace, SecretsBySpace } from "@repo/sdk";
 
-type ListedSecret = Omit<KeptSecret, "preview"> & {
-  readonly orgId: string | null;
-};
+type ListedSecret = Omit<KeptSecretInSpace, "preview">;
 
 interface ListedSecrets {
-  readonly overview: SecretOverview;
+  readonly overview: SecretsBySpace;
   readonly rows: readonly ListedSecret[];
   readonly organization: Column<ListedSecret>[];
 }
 
-function rowsOf(
-  kept: readonly (KeptSecret | KeptSecretInSpace)[],
-): ListedSecret[] {
-  return kept.map(({ preview: _, ...secret }) => ({
-    ...secret,
-    orgId: "orgId" in secret ? secret.orgId : null,
-  }));
-}
-
-async function secretsOf(at: RunnerPlace): Promise<ListedSecrets> {
-  if (at.actor.kind !== "person") {
-    const overview = await at.host.flowSecret.list({
-      from: { taskId: at.own.taskId },
-    });
-    return { overview, rows: rowsOf(overview.kept), organization: [] };
-  }
-  const [overview, names] = await Promise.all([
-    at.host.flowSecret.listInEverySpace(),
-    audienceNames(at.host),
-  ]);
+function organizationColumn(
+  names: ReadonlyMap<string, string>,
+): Column<ListedSecret> {
   return {
-    overview,
-    rows: rowsOf(overview.kept),
-    organization:
-      names.size === 0
-        ? []
-        : [
-            {
-              head: "organization",
-              cell: ({ orgId }) => audienceIn(names, orgId),
-              spare: true,
-            },
-          ],
+    head: "organization",
+    cell: ({ orgId, common }) =>
+      common ? EVERY_ORGANIZATION_SAID : audienceIn(names, orgId),
+    spare: true,
   };
 }
 
-function placeText({ place, file, fileOffered }: SecretOverview): string {
+async function secretsOf(at: RunnerPlace): Promise<ListedSecrets> {
+  const [overview, names] = await Promise.all([
+    at.actor.kind === "person"
+      ? at.host.flowSecret.listInEverySpace()
+      : at.host.flowSecret.list({ from: { taskId: at.own.taskId } }),
+    audienceNames(at.host),
+  ]);
+  const rows = overview.kept.map(({ preview: _, ...secret }) => secret);
+  const common = rows.some((secret) => secret.common);
+  const shown = at.actor.kind === "person" ? names.size > 0 || common : common;
+  return {
+    overview,
+    rows,
+    organization: shown ? [organizationColumn(names)] : [],
+  };
+}
+
+function placeText({ place, file, fileOffered }: SecretsBySpace): string {
   if (place === null) {
     return fileOffered
       ? `There is no keychain here. To keep secrets in ${file}, readable by you only: verdikt secret keep-in-file`
@@ -67,9 +58,9 @@ function placeText({ place, file, fileOffered }: SecretOverview): string {
 export class SecretListRunner implements CommandRunner<"secret list"> {
   public async plan({ at }: RunnerInput<"secret list">): Promise<CommandPlan> {
     const { overview, rows, organization } = await secretsOf(at);
-    const { kept, shell, unreadable } = overview;
+    const { shell, unreadable } = overview;
     return show(
-      { ...overview, kept: kept.map(({ preview: _, ...secret }) => secret) },
+      { ...overview, kept: rows },
       [
         unreadable
           ? "The secrets it keeps cannot be read now: unlock your keychain."

@@ -83,7 +83,7 @@ async function disconnected(page: Page): Promise<void> {
     "Your tasks are back in Personal, on this device.",
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Organization",
+    "Organizations",
   );
   await expect(connectForm(page)).toBeVisible();
 

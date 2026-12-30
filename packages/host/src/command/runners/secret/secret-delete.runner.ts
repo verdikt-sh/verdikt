@@ -20,7 +20,10 @@ export class SecretDeleteRunner implements CommandRunner<"secret delete"> {
       asked: options.organization,
       help: "verdikt help secret delete",
     });
-    const { kept } = await at.host.flowSecret.list({ from });
+    const common = "common" in from;
+    const kept = (await at.host.flowSecret.list({ from })).kept.filter(
+      (secret) => secret.common === common,
+    );
     const { id: name } = objectNamed(words.name, {
       kind: "secret",
       list: "verdikt secret list",

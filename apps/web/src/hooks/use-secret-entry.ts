@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { useSetSecret } from "~/api/secret.mutations";
 import { useShortestSecret } from "~/api/secret.queries";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { formatCount } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
 import {
@@ -24,7 +25,8 @@ type SecretEntry = {
 };
 
 export function useSecretEntry(asked: readonly StartSecret[]): SecretEntry {
-  const set = useSetSecret();
+  const shown = useShownSpace();
+  const set = useSetSecret({ space: shown.current });
   const shortest = useShortestSecret(asked.length > 0);
   const [values, setValues] = useState<ByName>({});
   const [errors, setErrors] = useState<ByName>({});

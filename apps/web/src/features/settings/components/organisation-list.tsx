@@ -1,20 +1,20 @@
 import type { ServerConnection } from "@repo/sdk";
+import { Link } from "@tanstack/react-router";
 
 import { OrganisationTile } from "~/components/organisation-tile";
 import { Button } from "~/components/ui/button";
 import { SettingGroup } from "~/features/settings/components/setting-group";
 import { SettingLine } from "~/features/settings/components/setting-line";
+import { organisationLink } from "~/lib/settings-section";
 
 type OrganisationListProps = {
   organisations: readonly ServerConnection[];
   leaving: ReadonlySet<string>;
-  onOpen: (orgId: string) => void;
 };
 
 export function OrganisationList({
   organisations,
   leaving,
-  onOpen,
 }: OrganisationListProps) {
   return (
     <SettingGroup title="Your organizations">
@@ -32,17 +32,25 @@ export function OrganisationList({
                 </span>
               }
             >
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label={`Open ${organisation.name}`}
-                disabled={leaving.has(orgId)}
-                onClick={() => {
-                  onOpen(orgId);
-                }}
-              >
-                Open
-              </Button>
+              {leaving.has(orgId) ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Open ${organisation.name}`}
+                  disabled
+                >
+                  Open
+                </Button>
+              ) : (
+                <Button asChild variant="outline" size="sm">
+                  <Link
+                    {...organisationLink(orgId)}
+                    aria-label={`Open ${organisation.name}`}
+                  >
+                    Open
+                  </Link>
+                </Button>
+              )}
             </SettingLine>
           </li>
         ))}

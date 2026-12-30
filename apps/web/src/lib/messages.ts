@@ -187,7 +187,7 @@ const EXCEPTION_MESSAGES = {
   },
   "SERVER.ACCESS_LINK_SPENT": { text: "This link no longer works." },
   "SERVER.EMAIL_TAKEN": {
-    text: "{email} already has an account on {server}. Connect with it in Settings › Organization.",
+    text: "{email} already has an account on {server}. Connect with it in Settings › Organizations.",
   },
   "SERVER.EMAIL_REQUIRED": { text: "Enter your email." },
   "SERVER.NOT_ALLOWED": {

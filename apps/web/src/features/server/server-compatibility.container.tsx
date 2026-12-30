@@ -48,7 +48,7 @@ export function ServerCompatibilityContainer() {
     update !== null &&
     (isUpdating(update) ||
       (update.offered !== null && update.way !== "unknown"));
-  const { check, checking } = useServerCheck(pause !== null);
+  const { check, checking } = useServerCheck(connection, pause !== null);
 
   const checkOnceConnected = useEffectEvent(() => {
     if (connection?.link === "unchecked") {

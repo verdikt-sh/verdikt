@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Bell,
   Bot,
+  Building2,
   BuildingComplex,
   FileTerminal,
   Keyboard,
@@ -25,52 +26,108 @@ import type { Setting } from "~/features/settings/lib/setting";
 import type { AppScreen } from "~/lib/app-screen";
 import { hostPlatform } from "~/lib/host";
 import {
+  type OrganisationPageEntry,
+  organisationPages,
+  SETTINGS_GROUP_LABELS,
   SETTINGS_SECTION_LABELS,
+  type SettingsLink,
+  type SettingsOrganisation,
   type SettingsSection,
   settingsPath,
 } from "~/lib/settings-section";
 
 type NavItem = {
-  section: SettingsSection;
+  label: string;
+  link: SettingsLink;
   icon: React.ComponentType<{ "aria-hidden": "true" }>;
 };
 
-const GROUPS: { label: string; items: NavItem[] }[] = [
-  {
-    label: "You",
-    items: [
-      { section: "general", icon: Settings2 },
-      { section: "appearance", icon: Palette },
-      { section: "notifications", icon: Bell },
-      { section: "shortcuts", icon: Keyboard },
-    ],
-  },
-  {
-    label: "Work",
-    items: [
-      { section: "agents", icon: Bot },
-      { section: "open-in", icon: AppWindow },
-      { section: "scripts", icon: FileTerminal },
-      { section: "secrets", icon: KeyRound },
-    ],
-  },
-  {
-    label: "Organization",
-    items: [{ section: "organization", icon: BuildingComplex }],
-  },
-];
+type NavGroup = { key: string; label: string; items: NavItem[] };
+
+const ORGANISATION_PAGE_ICONS: Record<
+  OrganisationPageEntry["page"],
+  NavItem["icon"]
+> = {
+  organization: Building2,
+  secrets: KeyRound,
+};
 
 const NONE_ABSENT: readonly string[] = [];
 
 type SettingsNavProps = {
   back: AppScreen;
-  organization: string;
-  inOrganisation: boolean;
+  organisations: readonly SettingsOrganisation[];
   severalAccounts?: boolean;
   absent?: readonly string[];
   platform?: string | null;
   onFind: (setting: Setting) => void;
 };
+
+function sectionItem(section: SettingsSection, icon: NavItem["icon"]): NavItem {
+  return {
+    label: SETTINGS_SECTION_LABELS[section],
+    link: { to: settingsPath(section) },
+    icon,
+  };
+}
+
+const GENERAL_GROUPS: readonly NavGroup[] = [
+  {
+    key: "you",
+    label: "You",
+    items: [
+      sectionItem("general", Settings2),
+      sectionItem("appearance", Palette),
+      sectionItem("notifications", Bell),
+      sectionItem("shortcuts", Keyboard),
+    ],
+  },
+  {
+    key: "work",
+    label: "Work",
+    items: [
+      sectionItem("agents", Bot),
+      sectionItem("open-in", AppWindow),
+      sectionItem("scripts", FileTerminal),
+    ],
+  },
+  {
+    key: "all-organizations",
+    label: SETTINGS_GROUP_LABELS["all-organizations"],
+    items: [
+      sectionItem("organizations", BuildingComplex),
+      sectionItem("common-secrets", KeyRound),
+    ],
+  },
+];
+
+const PERSONAL_GROUP: NavGroup = {
+  key: "personal",
+  label: SETTINGS_GROUP_LABELS.personal,
+  items: [sectionItem("personal-secrets", KeyRound)],
+};
+
+function organisationGroup(organisation: SettingsOrganisation): NavGroup {
+  return {
+    key: `organization-${organisation.orgId}`,
+    label: organisation.name,
+    items: organisationPages(organisation).map(({ page, label, link }) => ({
+      label,
+      link,
+      icon: ORGANISATION_PAGE_ICONS[page],
+    })),
+  };
+}
+
+function settingsGroups(
+  organisations: readonly SettingsOrganisation[],
+): readonly NavGroup[] {
+  return [
+    ...GENERAL_GROUPS,
+    ...organisations.map(organisationGroup),
+    PERSONAL_GROUP,
+  ];
+}
 
 function BackToApp({ back }: { back: AppScreen }) {
   return (
@@ -93,8 +150,7 @@ function BackToApp({ back }: { back: AppScreen }) {
 
 export function SettingsNav({
   back,
-  organization,
-  inOrganisation,
+  organisations,
   severalAccounts = false,
   absent = NONE_ABSENT,
   platform = hostPlatform,
@@ -118,40 +174,35 @@ export function SettingsNav({
         <SettingsSearch
           scope={{
             platform,
-            organization,
-            inOrganisation,
+            organisations,
             severalAccounts,
             absent,
           }}
           onFind={onFind}
         >
-          {GROUPS.map((group) => (
+          {settingsGroups(organisations).map((group) => (
             <div
-              key={group.label}
+              key={group.key}
               role="group"
               aria-label={group.label}
               className="flex flex-col"
             >
               <div
                 aria-hidden="true"
-                className="px-2 pt-5 pb-1 text-menu-label-muted"
+                className="truncate px-2 pt-5 pb-1 text-menu-label-muted"
               >
                 {group.label}
               </div>
-              {group.items.map(({ section, icon: Icon }) => (
+              {group.items.map(({ label, link, icon: Icon }) => (
                 <Button
-                  key={section}
+                  key={link.to}
                   asChild
                   variant="sidebar-nav"
                   size="nav-row"
                 >
-                  <Link to={settingsPath(section)}>
+                  <Link {...link} activeOptions={{ exact: true }}>
                     <Icon aria-hidden="true" />
-                    <span className="truncate">
-                      {section === "organization"
-                        ? organization
-                        : SETTINGS_SECTION_LABELS[section]}
-                    </span>
+                    <span className="truncate">{label}</span>
                   </Link>
                 </Button>
               ))}

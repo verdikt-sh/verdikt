@@ -15,33 +15,34 @@ import { useWindowControlsInset } from "~/hooks/use-window-controls-inset";
 import { severalAccountsByAgent } from "~/lib/agent-accounts";
 import { lastAppScreen } from "~/lib/app-screen";
 import {
-  rememberSettingsSection,
-  settingsSectionAt,
+  rememberSettingsPage,
+  type SettingsOrganisation,
 } from "~/lib/settings-section";
+
+function useSettingsOrganisations(): readonly SettingsOrganisation[] {
+  const connections = useServer().data?.connections ?? [];
+  return connections.map(({ orgId, organisation }) => ({
+    orgId,
+    name: organisation.name,
+  }));
+}
 
 export function SettingsContainer() {
   const navigate = useNavigate();
   const windowControlsInset = useWindowControlsInset();
   const paused = useSharingPause() !== null;
-  const { orgId, connection } = useCurrentConnection();
+  const { orgId } = useCurrentConnection();
   const back = lastAppScreen(orgId);
-  const inOrganisation = (useServer().data?.connections.length ?? 0) > 0;
-  const organization =
-    connection?.organisation.name ??
-    (inOrganisation ? "Organizations" : "Connect…");
+  const organisations = useSettingsOrganisations();
   const severalAccounts =
     severalAccountsByAgent(useAgentAccounts().overview).length > 0;
   const absent = useAbsentSettings();
   const [found, setFound] = useState<Setting | null>(null);
-  const section = useLocation({
-    select: (location) => settingsSectionAt(location.pathname),
-  });
+  const pathname = useLocation({ select: (location) => location.pathname });
 
   useEffect(() => {
-    if (section !== null) {
-      rememberSettingsSection(section);
-    }
-  }, [section]);
+    rememberSettingsPage(pathname);
+  }, [pathname]);
 
   useClose(() => {
     void navigate(back);
@@ -54,8 +55,7 @@ export function SettingsContainer() {
     >
       <SettingsNav
         back={back}
-        organization={organization}
-        inOrganisation={inOrganisation}
+        organisations={organisations}
         severalAccounts={severalAccounts}
         absent={absent}
         onFind={setFound}

@@ -21,7 +21,7 @@ export function useOpenDocLink(): (link: DocLink) => Promise<void> {
         notifyWithAction("DOC_LINK.SOLO", {
           values: {},
           onAction: () => {
-            void router.navigate({ to: settingsPath("organization") });
+            void router.navigate({ to: settingsPath("organizations") });
           },
         });
         return;

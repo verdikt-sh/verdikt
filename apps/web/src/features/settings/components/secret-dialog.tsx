@@ -38,6 +38,7 @@ type SecretDialogProps = {
   flows: string[];
   tools: string[];
   keptWhere: string;
+  spaceNote?: string | undefined;
   shortest: number;
   opener: HTMLElement | null;
   pending: boolean;
@@ -88,6 +89,7 @@ export function SecretDialog({
   flows,
   tools,
   keptWhere,
+  spaceNote,
   shortest,
   opener,
   pending,
@@ -215,6 +217,9 @@ export function SecretDialog({
                 id="secret-refused"
                 text={notSetTextOf(refused, shortest)}
               />
+            )}
+            {spaceNote === undefined ? null : (
+              <p className="text-note-muted">{spaceNote}</p>
             )}
             <p className="text-note-muted">
               {keptWhere}{" "}

@@ -8,7 +8,7 @@ export function ServerBannerContainer() {
   const status = useHostConnectionStatus();
   const { connection } = useCurrentConnection();
   const shown = useShownUnreachable(connection?.link ?? null);
-  const { check, checking } = useServerCheck(shown);
+  const { check, checking } = useServerCheck(connection, shown);
 
   if (status !== "connected" || connection === null || !shown) {
     return null;

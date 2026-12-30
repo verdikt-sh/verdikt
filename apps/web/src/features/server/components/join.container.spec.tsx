@@ -118,14 +118,20 @@ function openJoin(opened?: {
   });
   const settings = createRoute({
     getParentRoute: () => root,
-    path: "/settings/organization",
+    path: "/settings/organizations/$orgId",
     loader: () => new Promise((resolve) => setTimeout(resolve, 50)),
     component: () => <p>Organization settings</p>,
+  });
+  const organizations = createRoute({
+    getParentRoute: () => root,
+    path: "/settings/organizations",
+    loader: () => new Promise((resolve) => setTimeout(resolve, 50)),
+    component: () => <p>Organizations settings</p>,
   });
   const history = createMemoryHistory({ initialEntries: ["/"] });
   history.replace("/join", opened === undefined ? {} : { accessLink: opened });
   const router = createRouter({
-    routeTree: root.addChildren([join, app, settings]),
+    routeTree: root.addChildren([join, app, settings, organizations]),
     history,
   });
   render(
@@ -219,7 +225,7 @@ it("shows under Email that the email already has an account", async () => {
 
   expect(
     await screen.findByText(
-      "sam@northwind.dev already has an account on verdikt.northwind.dev. Connect with it in Settings › Organization.",
+      "sam@northwind.dev already has an account on verdikt.northwind.dev. Connect with it in Settings › Organizations.",
     ),
   ).toBeInTheDocument();
   expect(screen.getByLabelText("Email")).toHaveAccessibleDescription(
@@ -274,10 +280,10 @@ it("forgets a used link and opens Settings, even while Settings loads", async ()
   openJoin();
 
   fireEvent.click(
-    await screen.findByRole("link", { name: "Open Settings › Organization" }),
+    await screen.findByRole("link", { name: "Open Settings › Organizations" }),
   );
 
-  expect(await screen.findByText("Organization settings")).toBeInTheDocument();
+  expect(await screen.findByText("Organizations settings")).toBeInTheDocument();
   expect(host.dismissAccessLink).toHaveBeenCalledOnce();
 });
 
@@ -445,10 +451,9 @@ it("forgets the link and opens the organisation in Settings from the already con
 
   expect(await screen.findByText("Organization settings")).toBeInTheDocument();
   expect(host.dismissAccessLink).toHaveBeenCalledOnce();
-  expect(host.setPreference).toHaveBeenCalledWith({
-    name: "currentOrganisation",
-    value: NORTHWIND_ID,
-  });
+  expect(host.setPreference).not.toHaveBeenCalledWith(
+    expect.objectContaining({ name: "currentOrganisation" }),
+  );
 });
 
 it("shows the form for a link to another server than the one this Mac is connected to", async () => {
@@ -524,7 +529,7 @@ it("keeps what was typed and says whose work this Mac holds once the core refuse
   await createPassword();
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Your account is ready, but this Mac still holds Alex Martin's work in Northwind. Remove Northwind from this Mac, then connect as sam@northwind.dev in Settings › Organization.",
+    "Your account is ready, but this Mac still holds Alex Martin's work in Northwind. Remove Northwind from this Mac, then connect as sam@northwind.dev in Settings › Organizations.",
   );
   expect(screen.getByLabelText("Email")).toHaveValue("sam@northwind.dev");
   expect(screen.getByLabelText("Your name")).toHaveValue("Sam Rivera");
@@ -557,11 +562,11 @@ it("says the new password is set when the core refuses another member's reset li
   );
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Your new password is set, but this Mac still holds Alex Martin's work in Northwind. Remove Northwind from this Mac, then connect as sam@northwind.dev in Settings › Organization.",
+    "Your new password is set, but this Mac still holds Alex Martin's work in Northwind. Remove Northwind from this Mac, then connect as sam@northwind.dev in Settings › Organizations.",
   );
 });
 
-it("removes the organisation, then forgets the link and opens Settings › Organization", async () => {
+it("removes the organisation, then forgets the link and opens Settings › Organizations", async () => {
   host.acceptAccessLink.mockRejectedValue(
     new ORPCError("SERVER.OTHER_MEMBER", { data: HELD_BY_ALEX }),
   );
@@ -581,7 +586,7 @@ it("removes the organisation, then forgets the link and opens Settings › Organ
     ).getByRole("button", { name: /^Disconnect/u }),
   );
 
-  expect(await screen.findByText("Organization settings")).toBeInTheDocument();
+  expect(await screen.findByText("Organizations settings")).toBeInTheDocument();
   expect(host.disconnect).toHaveBeenCalledExactlyOnceWith({
     orgId: NORTHWIND_ID,
   });
@@ -639,10 +644,9 @@ it("says the organisation is still connected as its member when the core refuses
   );
 
   expect(await screen.findByText("Organization settings")).toBeInTheDocument();
-  expect(host.setPreference).toHaveBeenCalledWith({
-    name: "currentOrganisation",
-    value: NORTHWIND_ID,
-  });
+  expect(host.setPreference).not.toHaveBeenCalledWith(
+    expect.objectContaining({ name: "currentOrganisation" }),
+  );
 });
 
 it("shows neither the form nor the already connected screen until it knows this Mac's connections", async () => {

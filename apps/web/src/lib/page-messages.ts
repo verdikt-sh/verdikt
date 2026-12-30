@@ -362,12 +362,12 @@ export const PAGE_MESSAGES = {
   "ACCESS_LINK.INVITATION_USED": {
     text: "This invitation was already used",
     detail:
-      "An invitation link works once. Ask an admin of {organisation} for a new one. If you already created your password, connect with it in Settings › Organization.",
+      "An invitation link works once. Ask an admin of {organisation} for a new one. If you already created your password, connect with it in Settings › Organizations.",
   },
   "ACCESS_LINK.RESET_USED": {
     text: "This reset link was already used",
     detail:
-      "A reset link works once. If you already chose your new password, connect with it in Settings › Organization. Otherwise ask an admin of {organisation} for a new link.",
+      "A reset link works once. If you already chose your new password, connect with it in Settings › Organizations. Otherwise ask an admin of {organisation} for a new link.",
   },
   "ACCESS_LINK.INVITATION_EXPIRED": {
     text: "This invitation no longer works",

@@ -309,11 +309,11 @@ it.each([
 it.each([
   [
     "OTHER_MEMBER.JOINED",
-    "Your account is ready, but this Mac still holds Alex Martin's work in Northwind. {action}, then connect as sam@northwind.dev in Settings › Organization.",
+    "Your account is ready, but this Mac still holds Alex Martin's work in Northwind. {action}, then connect as sam@northwind.dev in Settings › Organizations.",
   ],
   [
     "OTHER_MEMBER.PASSWORD_SET",
-    "Your new password is set, but this Mac still holds Alex Martin's work in Northwind. {action}, then connect as sam@northwind.dev in Settings › Organization.",
+    "Your new password is set, but this Mac still holds Alex Martin's work in Northwind. {action}, then connect as sam@northwind.dev in Settings › Organizations.",
   ],
 ] as const)(
   "says with %s that the link worked but the Mac holds another member's work, the way the mockup does",

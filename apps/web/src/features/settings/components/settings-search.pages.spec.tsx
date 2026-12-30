@@ -24,7 +24,7 @@ import { searchableSettings } from "~/features/settings/lib/settings-search";
 import { NotificationsContainer } from "~/features/settings/notifications.container";
 import { ScriptsContainer } from "~/features/settings/scripts.container";
 import { ShortcutsContainer } from "~/features/settings/shortcuts.container";
-import type { SettingsSection } from "~/lib/settings-section";
+import { settingsPath } from "~/lib/settings-section";
 
 const ABSENT = { ...CODEX, id: "absent", label: "Absent" };
 
@@ -92,19 +92,18 @@ vi.mock("~/lib/host", async () => {
   });
 });
 
-const PAGES: Partial<Record<SettingsSection, ComponentType>> = {
-  general: GeneralContainer,
-  appearance: AppearanceContainer,
-  notifications: NotificationsContainer,
-  shortcuts: ShortcutsContainer,
-  agents: AgentsContainer,
-  scripts: ScriptsContainer,
+const PAGES: Partial<Record<string, ComponentType>> = {
+  [settingsPath("general")]: GeneralContainer,
+  [settingsPath("appearance")]: AppearanceContainer,
+  [settingsPath("notifications")]: NotificationsContainer,
+  [settingsPath("shortcuts")]: ShortcutsContainer,
+  [settingsPath("agents")]: AgentsContainer,
+  [settingsPath("scripts")]: ScriptsContainer,
 };
 
 const EVERYTHING = searchableSettings({
   platform: "darwin",
-  organization: "Northwind",
-  inOrganisation: true,
+  organisations: [{ orgId: "org-1", name: "Northwind" }],
   severalAccounts: true,
   absent: [],
 });
@@ -126,11 +125,11 @@ it("gives each setting an id of its own", () => {
 });
 
 it.each(ROWS)(
-  "shows $title on the page $section when it is found",
+  "shows $title on the page $link.to when it is found",
   async (setting) => {
-    const Shown = PAGES[setting.section];
+    const Shown = PAGES[setting.link.to];
     if (Shown === undefined) {
-      throw new Error(`add the page ${setting.section} to PAGES`);
+      throw new Error(`add the page ${setting.link.to} to PAGES`);
     }
     const onShown = vi.fn();
     const router = createRouter({

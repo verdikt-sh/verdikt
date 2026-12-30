@@ -13,11 +13,11 @@ export const OTHER_MEMBER_MESSAGES = {
     action: "Disconnect it first.",
   },
   "OTHER_MEMBER.JOINED": {
-    text: "Your account is ready, but {device} still holds {name}'s work in {organisation}. {action}, then connect as {joining} in Settings › Organization.",
+    text: "Your account is ready, but {device} still holds {name}'s work in {organisation}. {action}, then connect as {joining} in Settings › Organizations.",
     action: "Remove {organisation} from {device}",
   },
   "OTHER_MEMBER.PASSWORD_SET": {
-    text: "Your new password is set, but {device} still holds {name}'s work in {organisation}. {action}, then connect as {joining} in Settings › Organization.",
+    text: "Your new password is set, but {device} still holds {name}'s work in {organisation}. {action}, then connect as {joining} in Settings › Organizations.",
     action: "Remove {organisation} from {device}",
   },
 } as const satisfies Record<OtherMemberCode, Message>;

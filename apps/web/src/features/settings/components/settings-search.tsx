@@ -11,7 +11,6 @@ import {
   settingsMatching,
 } from "~/features/settings/lib/settings-search";
 import { useClose } from "~/hooks/use-close";
-import { SETTINGS_SECTION_LABELS, settingsPath } from "~/lib/settings-section";
 
 type SettingsSearchProps = {
   scope: SearchScope;
@@ -23,7 +22,7 @@ const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
 
 function announcement(count: number, opened: Setting | null): string {
   if (opened !== null) {
-    const page = SETTINGS_SECTION_LABELS[opened.section];
+    const { page } = opened;
     return opened.title === page
       ? `${page} shown`
       : `${opened.title} shown in ${page}`;
@@ -107,10 +106,7 @@ export function SettingsSearch({
     }
     event.preventDefault();
     open(first);
-    void navigate({
-      to: settingsPath(first.section),
-      resetScroll: opensAtTop(first),
-    });
+    void navigate({ ...first.link, resetScroll: opensAtTop(first) });
   }
 
   return (
@@ -155,7 +151,7 @@ export function SettingsSearch({
               size="nav-row"
             >
               <Link
-                to={settingsPath(setting.section)}
+                {...setting.link}
                 resetScroll={opensAtTop(setting)}
                 onKeyDown={onKeyDown}
                 data-selected={index === 0}
@@ -164,9 +160,9 @@ export function SettingsSearch({
                 }}
               >
                 <span className="min-w-0 flex-1 truncate">{setting.title}</span>
-                {setting.title !== SETTINGS_SECTION_LABELS[setting.section] && (
+                {setting.title !== setting.page && (
                   <span className="shrink-0 text-label text-muted-foreground">
-                    {SETTINGS_SECTION_LABELS[setting.section]}
+                    {setting.page}
                   </span>
                 )}
               </Link>

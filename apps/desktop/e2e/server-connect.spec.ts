@@ -63,7 +63,7 @@ for (const theme of ["light", "dark"] as const) {
           ),
         );
         await expectNoAccessibilityViolations(page, { electron: true });
-        await expect(page).toHaveURL(`${APP_URL}settings/organization`);
+        await expect(page).toHaveURL(`${APP_URL}settings/organizations`);
       },
       { env: server.env },
     );
@@ -121,9 +121,9 @@ test("each refused Connect says why under the field in cause, and never blocks t
         "true",
       );
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-        "Organization",
+        "Organizations",
       );
-      await expect(page).toHaveURL(`${APP_URL}settings/organization`);
+      await expect(page).toHaveURL(`${APP_URL}settings/organizations`);
     },
     { env: server.env },
   );

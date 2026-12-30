@@ -1,4 +1,8 @@
-import { EMPTY_SHELF } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
+import {
+  EMPTY_SHELF,
+  FOR_EVERY_SPACE,
+  type SecretShelf,
+} from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
 import { SecretShelfDomainService } from "@repo/core/modules/flow-secret/domain/services/secret-shelf/secret-shelf.domain-service";
 import { describe, expect, it } from "vitest";
 
@@ -26,6 +30,24 @@ function shelfWith(
     throw new Error("refused");
   }
   return shelf;
+}
+
+function withCommon(
+  shelf: SecretShelf,
+  { flows = null }: { flows?: string[] | null } = {},
+): SecretShelf {
+  const changed = shelves.set(shelf, {
+    space: FOR_EVERY_SPACE,
+    name: "SLACK_BOT_TOKEN",
+    value: "xoxb-common-value",
+    flows,
+    tools: [],
+    at: AT,
+  });
+  if (changed.shelf === null) {
+    throw new Error("refused");
+  }
+  return changed.shelf;
 }
 
 describe("SecretShelfDomainService", () => {
@@ -183,6 +205,65 @@ describe("SecretShelfDomainService", () => {
     expect(
       shelves.forget(shelf, { space: ORG, name: "SLACK_BOT_TOKEN" }).secrets,
     ).toMatchObject([{ space: null, value: "xoxb-personal-1" }]);
+  });
+
+  describe("for every space", () => {
+    it("gives a space the common secret it keeps none of, and its own over the common one", () => {
+      const { shelf } = shelves.set(withCommon(EMPTY_SHELF), {
+        space: ORG,
+        name: "SLACK_BOT_TOKEN",
+        value: "xoxb-acme-value",
+        flows: null,
+        tools: [],
+        at: AT,
+      });
+      if (shelf === null) {
+        throw new Error("refused");
+      }
+
+      expect(
+        [null, ORG, "org-other"].map(
+          (space) =>
+            shelves.readable(shelf, { space, name: "SLACK_BOT_TOKEN" })
+              ?.value ?? null,
+        ),
+      ).toEqual(["xoxb-common-value", "xoxb-acme-value", "xoxb-common-value"]);
+      expect(
+        shelves.find(shelf, { space: null, name: "SLACK_BOT_TOKEN" }),
+      ).toBeNull();
+    });
+
+    it("lets a space's own secret limited to other flows hide the common one", () => {
+      const shelf = withCommon(
+        shelfWith("xoxb-personal-1", { flows: ["deploy"] }),
+      );
+      const access = (space: string | null) =>
+        shelves.accessOf(shelf, {
+          space,
+          name: "SLACK_BOT_TOKEN",
+          reader: { kind: "flow", name: "ship" },
+        });
+
+      expect(access(null)).toBe("limited");
+      expect(access(ORG)).toBe("kept");
+    });
+
+    it("records the use of the common secret a step got, and leaves a space's own as it was", () => {
+      const shelf = withCommon(shelfWith("xoxb-personal-1"));
+
+      const used = shelves.used(shelf, {
+        space: ORG,
+        names: ["SLACK_BOT_TOKEN"],
+        at: LATER,
+      });
+
+      expect(
+        used.secrets.map(({ space, usedAt }) => ({ space, usedAt })),
+      ).toEqual([
+        { space: null, usedAt: null },
+        { space: FOR_EVERY_SPACE, usedAt: LATER },
+      ]);
+    });
   });
 
   it("copies each secret of a shelf kept before spaces into every space", () => {

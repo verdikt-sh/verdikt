@@ -160,8 +160,8 @@ function openApp() {
   });
   const organization = createRoute({
     getParentRoute: () => root,
-    path: "/settings/organization",
-    component: () => <p>Settings › Organization</p>,
+    path: "/settings/organizations",
+    component: () => <p>Settings › Organizations</p>,
   });
   const router = createRouter({
     routeTree: root.addChildren([
@@ -282,7 +282,7 @@ describe("a document link", () => {
     expect(screen.getByText("The app")).toBeInTheDocument();
   });
 
-  it("in solo says so with a toast, naming no server, whose action opens Settings › Organization", async () => {
+  it("in solo says so with a toast, naming no server, whose action opens Settings › Organizations", async () => {
     host.getServer.mockResolvedValue(serverWith(null));
     const { router } = openApp();
     await screen.findByText("The app");
@@ -304,9 +304,9 @@ describe("a document link", () => {
     });
 
     expect(
-      await screen.findByText("Settings › Organization"),
+      await screen.findByText("Settings › Organizations"),
     ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/settings/organization");
+    expect(router.state.location.pathname).toBe("/settings/organizations");
   });
 
   it("tells there is no document at the link", async () => {

@@ -80,23 +80,56 @@ export async function openOrganization(
   app: ElectronApplication,
   page: Page,
 ): Promise<void> {
+  const shown = await shownOrganisation(page);
   await expect(async () => {
     await leaveTheTerminal(page);
     await sendKeys(app, shortcut("settings").slice(0, 1));
     await expect(page).toHaveURL(/\/settings\//u, { timeout: 1000 });
   }).toPass();
-  await openOrganizationSection(page);
+  await openOrganizationSection(page, shown);
 }
 
-async function openOrganizationSection(page: Page): Promise<void> {
-  await page
-    .getByRole("navigation", { name: "Settings" })
-    .getByRole("group", { name: "Organization" })
-    .getByRole("link")
-    .click();
-  await expect(page).toHaveURL(`${APP_URL}settings/organization`);
-  await expect(organizationCard(page).or(linkForm(page))).toBeVisible();
+async function shownOrganisation(page: Page): Promise<string | null> {
+  if (page.url().includes("/settings/")) {
+    await page.keyboard.press("Escape");
+    await expect(page).not.toHaveURL(/\/settings\//u);
+  }
+  const footer = sidebar(page).locator("footer");
+  const solo = footer.getByRole("link", { name: /Personal/u });
+  const menu = footer.locator("[aria-haspopup='menu']");
+  await expect(solo.or(menu)).toBeVisible();
+  if (await solo.isVisible()) return null;
+  const name = await menu.evaluate((trigger) =>
+    [...trigger.children]
+      .find((child) => child.getAttribute("aria-hidden") !== "true")
+      ?.textContent?.trim(),
+  );
+  return name === undefined || name === "Personal" ? null : name;
 }
+
+async function openOrganizationSection(
+  page: Page,
+  shown: string | null,
+): Promise<void> {
+  const nav = page.getByRole("navigation", { name: "Settings" });
+  if (shown === null) {
+    await nav.getByRole("link", { name: "Organizations", exact: true }).click();
+    await expect(page).toHaveURL(`${APP_URL}settings/organizations`);
+    await expect(linkForm(page)).toBeVisible();
+    return;
+  }
+  await nav
+    .getByRole("group", { name: shown, exact: true })
+    .getByRole("link", { name: "Organization", exact: true })
+    .click();
+  await expect(page).toHaveURL(ORGANIZATION_PAGE);
+  await expect(organizationCard(page)).toBeVisible();
+}
+
+const ORGANIZATION_PAGE = new RegExp(
+  `^${APP_URL}settings/organizations/[^/]+$`,
+  "u",
+);
 
 export async function connect(
   page: Page,
@@ -223,7 +256,7 @@ export async function openOrganizationFromFoot(
     .locator("footer")
     .getByRole("link", { name: "Settings" })
     .click();
-  await openOrganizationSection(page);
+  await openOrganizationSection(page, shown === "Personal" ? null : shown);
 }
 
 export function insightsRow(page: Page): Locator {

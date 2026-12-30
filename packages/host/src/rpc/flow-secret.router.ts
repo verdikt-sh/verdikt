@@ -6,9 +6,8 @@ import {
   toListSecretsInEverySpaceQuery,
   toListSecretsQuery,
   toSecretDeleted,
-  toSecretOverview,
   toSecretSet,
-  toSecretsInEverySpace,
+  toSecretsBySpace,
   toSecretsInFile,
   toSetSecretCommand,
 } from "@repo/host/rpc/mappers/flow-secret.mapper";
@@ -18,11 +17,11 @@ const os = implement(hostContract).$context<HostContext>();
 
 export const flowSecretRouter = {
   list: os.flowSecret.list.handler(async ({ context, input }) =>
-    toSecretOverview(await context.queryBus.execute(toListSecretsQuery(input))),
+    toSecretsBySpace(await context.queryBus.execute(toListSecretsQuery(input))),
   ),
   listInEverySpace: os.flowSecret.listInEverySpace.handler(
     async ({ context }) =>
-      toSecretsInEverySpace(
+      toSecretsBySpace(
         await context.queryBus.execute(toListSecretsInEverySpaceQuery()),
       ),
   ),

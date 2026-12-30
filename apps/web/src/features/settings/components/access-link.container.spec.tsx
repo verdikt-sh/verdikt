@@ -53,12 +53,12 @@ function openSettings() {
   const root = createRootRoute({ component: Outlet });
   const router = createRouter({
     history: createMemoryHistory({
-      initialEntries: ["/settings/organization"],
+      initialEntries: ["/settings/organizations"],
     }),
     routeTree: root.addChildren([
       createRoute({
         getParentRoute: () => root,
-        path: "/settings/organization",
+        path: "/settings/organizations",
         component: AccessLinkContainer,
       }),
       createRoute({
@@ -135,7 +135,7 @@ it.each([
     expect(field).toHaveAttribute("aria-invalid", "true");
     expect(field).toHaveAccessibleDescription(NOT_A_LINK);
     expect(host.openAccessLink).not.toHaveBeenCalled();
-    expect(router.state.location.pathname).toBe("/settings/organization");
+    expect(router.state.location.pathname).toBe("/settings/organizations");
   },
 );
 
@@ -159,7 +159,7 @@ it("says why the app could not take the link, and stays", async () => {
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
   });
-  expect(router.state.location.pathname).toBe("/settings/organization");
+  expect(router.state.location.pathname).toBe("/settings/organizations");
 });
 
 it("continues on ⌘↩ in the link field, without also confirming the Connect form", async () => {

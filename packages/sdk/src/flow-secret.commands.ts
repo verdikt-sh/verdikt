@@ -29,7 +29,7 @@ export const flowSecretCommands = {
       stdin: { help: "Read the value from standard input" },
       organization: {
         value: "organization",
-        help: "The organization the secret is kept for, the one shown by default; personal for none",
+        help: "The organization the secret is kept for, the one shown by default; personal for none, all for every organization and personal",
       },
     },
     effect: "ask",
@@ -46,7 +46,7 @@ export const flowSecretCommands = {
     options: {
       organization: {
         value: "organization",
-        help: "The organization the secret is kept for, the one shown by default; personal for none",
+        help: "The organization the secret is kept for, the one shown by default; personal for none, all for every organization and personal",
       },
     },
     effect: "ask",

@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { renderAt } from "~/__tests__/render-at";
 import { NORTHWIND_ID, serverWith } from "~/__tests__/server-state";
-import { OrganizationContainer } from "~/features/settings/organization.container";
+import { OrganizationsContainer } from "~/features/settings/organizations.container";
 import { orpc } from "~/lib/host";
 import { notify, notifyWithAction } from "~/lib/notify";
 
@@ -71,20 +71,20 @@ beforeEach(() => {
   vi.mocked(notifyWithAction).mockReset();
 });
 
-function openOrganization(): QueryClient {
+function openOrganizations(): QueryClient {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   renderAt({
-    path: "/settings/organization",
+    path: "/settings/organizations",
     queryClient,
-    screen: <OrganizationContainer upload={null} />,
+    screen: <OrganizationsContainer />,
   });
   return queryClient;
 }
 
 it("offers to sign in, then to use a link, then says this device holds the only copy", async () => {
-  openOrganization();
+  openOrganizations();
 
   await screen.findByRole("region", { name: "Sign in" });
   expect(
@@ -102,7 +102,7 @@ it("exports a copy, then shows it in Finder from the toast", async () => {
   const written = Promise.withResolvers<unknown>();
   host.run.mockReturnValue(written.promise);
   host.reveal.mockResolvedValue(null);
-  openOrganization();
+  openOrganizations();
 
   const button = await screen.findByRole("button", { name: "Export a copy" });
   fireEvent.click(button);
@@ -126,7 +126,7 @@ it("exports a copy, then shows it in Finder from the toast", async () => {
 
 it("says an export failed by its code", async () => {
   host.run.mockRejectedValue(new Error("the disk failed"));
-  openOrganization();
+  openOrganizations();
 
   fireEvent.click(await screen.findByRole("button", { name: "Export a copy" }));
 
@@ -136,7 +136,7 @@ it("says an export failed by its code", async () => {
   expect(notifyWithAction).not.toHaveBeenCalled();
 });
 
-it("in Personal, lists the organizations above the sign-in form and opens one in place", async () => {
+it("lists the organizations above the sign-in form, each a link to its page that leaves the organisation shown as it is", async () => {
   host.get.mockResolvedValue(
     serverWith(
       {
@@ -149,7 +149,7 @@ it("in Personal, lists the organizations above the sign-in form and opens one in
       null,
     ),
   );
-  openOrganization();
+  openOrganizations();
 
   const organizations = await screen.findByRole("region", {
     name: "Your organizations",
@@ -162,17 +162,15 @@ it("in Personal, lists the organizations above the sign-in form and opens one in
     screen.queryByRole("button", { name: "Disconnect" }),
   ).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("button", { name: "Open Northwind" }));
-
-  await waitFor(() => {
-    expect(host.setPreference).toHaveBeenCalledWith({
-      name: "currentOrganisation",
-      value: NORTHWIND_ID,
-    });
-  });
+  const open = screen.getByRole("link", { name: "Open Northwind" });
+  expect(open).toHaveAttribute(
+    "href",
+    `/settings/organizations/${NORTHWIND_ID}`,
+  );
+  expect(host.setPreference).not.toHaveBeenCalled();
 });
 
-it("in Personal, shows an organization being left as Leaving…, with nothing to open", async () => {
+it("shows an organization being left as Leaving…, with nothing to open", async () => {
   host.get.mockResolvedValue(
     serverWith(
       {
@@ -185,7 +183,7 @@ it("in Personal, shows an organization being left as Leaving…, with nothing to
       null,
     ),
   );
-  const queryClient = openOrganization();
+  const queryClient = openOrganizations();
   void queryClient
     .getMutationCache()
     .build(queryClient, {

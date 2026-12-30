@@ -21,7 +21,7 @@ type Attempt = {
 };
 
 type ConnectContainerProps = {
-  onConnected?: () => void;
+  onConnected?: (orgId: string) => void;
 };
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//iu;
@@ -110,8 +110,8 @@ export function ConnectContainer({ onConnected }: ConnectContainerProps) {
           }
           setAttempt(({ failed }) => ({ failure: null, failed }));
           connect.mutate(values, {
-            onSuccess: () => {
-              onConnected?.();
+            onSuccess: ({ orgId }) => {
+              onConnected?.(orgId);
             },
             onError: (error) => {
               setAttempt({

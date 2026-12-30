@@ -126,7 +126,7 @@ test("Use a link says what is wrong with a pasted link, and a spent one opens no
           "This is not a Verdikt link. It looks like https://verdikt.your-company.com/invite/…",
         ),
       ).toBeVisible();
-      await expect(page).toHaveURL(/settings\/organization$/u);
+      await expect(page).toHaveURL(/settings\/organizations$/u);
 
       await setUpWith(page, link);
 

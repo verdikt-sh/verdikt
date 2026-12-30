@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { useMembers } from "~/api/server.queries";
+import { useCurrentConnection } from "~/hooks/use-current-connection";
 import {
   useServerCheck,
   useSessionEndedNotice,
@@ -62,12 +63,16 @@ beforeEach(() => {
   host.notify.mockReset();
 });
 
+function useShownServerCheck(showsChecking: boolean) {
+  return useServerCheck(useCurrentConnection().connection, showsChecking);
+}
+
 function renderTwoChecks() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return renderHook(
-    () => [useServerCheck(true), useServerCheck(true)] as const,
+    () => [useShownServerCheck(true), useShownServerCheck(true)] as const,
     {
       wrapper: ({ children }) => (
         <QueryClientProvider client={queryClient}>
@@ -116,7 +121,7 @@ it("does not render a caller that hides the check while another one checks", asy
     defaultOptions: { queries: { retry: false } },
   });
   const renders = { hidden: 0 };
-  const { result: checker } = renderHook(() => useServerCheck(true), {
+  const { result: checker } = renderHook(() => useShownServerCheck(true), {
     wrapper: ({ children }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     ),
@@ -124,7 +129,7 @@ it("does not render a caller that hides the check while another one checks", asy
   const { result: hidden } = renderHook(
     () => {
       renders.hidden += 1;
-      return useServerCheck(false);
+      return useShownServerCheck(false);
     },
     {
       wrapper: ({ children }) => (
@@ -182,7 +187,7 @@ it("says once that the session ended when a call fails so, even after the app we
   });
   const { rerender } = renderHook(
     ({ error }: { error: unknown }) => {
-      useSessionEndedNotice(error);
+      useSessionEndedNotice(useCurrentConnection().connection, error);
     },
     {
       initialProps: { error: null as unknown },
@@ -232,7 +237,7 @@ it("reads the members again after a check", async () => {
   });
   const { result } = renderHook(
     () => ({
-      check: useServerCheck(true),
+      check: useShownServerCheck(true),
       members: useMembers(NORTHWIND, true),
     }),
     {

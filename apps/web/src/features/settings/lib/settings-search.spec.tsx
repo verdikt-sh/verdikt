@@ -7,8 +7,7 @@ import {
 
 const SETTINGS = searchableSettings({
   platform: "darwin",
-  organization: "Northwind",
-  inOrganisation: true,
+  organisations: [{ orgId: "org-1", name: "Northwind" }],
   severalAccounts: true,
   absent: [],
 });
@@ -29,7 +28,7 @@ it.each([
   ["default editor", "Open in"],
   ["invite", "Organization"],
   ["northwind", "Organization"],
-  ["join", "Organization"],
+  ["join", "Organizations"],
   ["sync", "Organization"],
   ["licence", "General"],
 ])("finds %s as %s first", (query, title) => {
@@ -59,8 +58,7 @@ it.each(["claude", "codex", "grok"])(
 it("leaves out what only an organization can tell when there is none", () => {
   const alone = searchableSettings({
     platform: "darwin",
-    organization: "Connect…",
-    inOrganisation: false,
+    organisations: [],
     severalAccounts: false,
     absent: [],
   }).map(({ title }) => title);
@@ -76,12 +74,42 @@ it("finds the account of each space only when there are several accounts", () =>
   expect(
     searchableSettings({
       platform: "darwin",
-      organization: "Northwind",
-      inOrganisation: true,
+      organisations: [{ orgId: "org-1", name: "Northwind" }],
       severalAccounts: false,
       absent: [],
     }).map(({ title }) => title),
   ).not.toContain("Account of each space");
+});
+
+it("finds the secrets of every space, each linked to its own page", () => {
+  const secrets = settingsMatching(SETTINGS, "secrets").filter(
+    ({ title }) => title === "Secrets",
+  );
+
+  expect(secrets.map(({ page, link }) => ({ page, link }))).toEqual(
+    expect.arrayContaining([
+      { page: "All organizations", link: { to: "/settings/common/secrets" } },
+      { page: "Personal", link: { to: "/settings/personal/secrets" } },
+      {
+        page: "Northwind",
+        link: {
+          to: "/settings/organizations/$orgId/secrets",
+          params: { orgId: "org-1" },
+        },
+      },
+    ]),
+  );
+});
+
+it("links an organisation's page to its own address, under the organisation's name", () => {
+  const [northwind] = settingsMatching(SETTINGS, "northwind");
+
+  expect(northwind?.title).toBe("Organization");
+  expect(northwind?.page).toBe("Northwind");
+  expect(northwind?.link).toEqual({
+    to: "/settings/organizations/$orgId",
+    params: { orgId: "org-1" },
+  });
 });
 
 it("finds nothing for what no setting is about", () => {
@@ -91,8 +119,7 @@ it("finds nothing for what no setting is about", () => {
 function titlesOn(platform: string): string[] {
   return searchableSettings({
     platform,
-    organization: "Northwind",
-    inOrganisation: true,
+    organisations: [{ orgId: "org-1", name: "Northwind" }],
     severalAccounts: true,
     absent: [],
   }).map(({ title }) => title);
@@ -107,8 +134,7 @@ it("leaves out the shortcuts the platform does not have", () => {
 it("leaves out a setting its page does not show", () => {
   const scope = {
     platform: "darwin",
-    organization: "Northwind",
-    inOrganisation: true,
+    organisations: [{ orgId: "org-1", name: "Northwind" }],
     severalAccounts: true,
   };
   const all = searchableSettings({ ...scope, absent: [] });

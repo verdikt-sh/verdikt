@@ -121,8 +121,8 @@ function Actions({
     return (
       <>
         <Button size="sm" asChild>
-          <Link to="/settings/organization" onClick={onDismiss}>
-            Open Settings › Organization
+          <Link to="/settings/organizations" onClick={onDismiss}>
+            Open Settings › Organizations
           </Link>
         </Button>
         <Button variant="ghost" size="sm" asChild>

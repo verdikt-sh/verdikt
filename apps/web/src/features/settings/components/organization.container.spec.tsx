@@ -10,6 +10,8 @@ import {
   serverWith,
 } from "~/__tests__/server-state";
 import { OrganizationContainer } from "~/features/settings/organization.container";
+import { OrganizationsContainer } from "~/features/settings/organizations.container";
+import { serverQuery } from "~/lib/host-queries";
 
 const CONNECTION = {
   organisation: { name: "Northwind" },
@@ -171,9 +173,16 @@ function renderOrganization() {
     defaultOptions: { queries: { retry: false } },
   });
   const { unmount } = renderAt({
-    path: "/settings/organization",
+    path: "/settings/organizations/$orgId",
+    at: `/settings/organizations/${NORTHWIND_ID}`,
     queryClient,
-    screen: <OrganizationContainer upload={<p>Upload slot</p>} />,
+    screen: (
+      <OrganizationContainer
+        orgId={NORTHWIND_ID}
+        uploadWhenShown={<p>Upload slot</p>}
+      />
+    ),
+    others: { "/settings/organizations": <OrganizationsContainer /> },
   });
   leavePage = unmount;
   return { queryClient };
@@ -203,7 +212,7 @@ it("renders nothing until the host says whether the app is connected", () => {
   expect(screen.queryByRole("heading")).not.toBeInTheDocument();
 });
 
-it("connects, then shows the connected view of the organisation it now shows", async () => {
+it("connects, then opens the page of the organisation it joined", async () => {
   host.current = null;
   host.connect.mockImplementation(() => {
     host.get.mockResolvedValue(serverWith(CONNECTION));
@@ -225,6 +234,40 @@ it("connects, then shows the connected view of the organisation it now shows", a
     name: "currentOrganisation",
     value: NORTHWIND_ID,
   });
+});
+
+it("waits for the server read in flight before leaving a page whose organisation it does not know yet", async () => {
+  const read = Promise.withResolvers<unknown>();
+  host.get.mockReturnValue(read.promise);
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  queryClient.setQueryData(serverQuery().queryKey, serverWith(null) as never);
+  void queryClient.query({ ...serverQuery(), staleTime: 0 });
+  renderAt({
+    path: "/settings/organizations/$orgId",
+    at: `/settings/organizations/${NORTHWIND_ID}`,
+    queryClient,
+    screen: (
+      <OrganizationContainer
+        orgId={NORTHWIND_ID}
+        uploadWhenShown={<p>Upload slot</p>}
+      />
+    ),
+    others: { "/settings/organizations": <OrganizationsContainer /> },
+  });
+  await waitFor(() => {
+    expect(host.get).toHaveBeenCalled();
+  });
+
+  read.resolve(serverWith(CONNECTION));
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Northwind" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { level: 1, name: "Organizations" }),
+  ).not.toBeInTheDocument();
 });
 
 it("accepts an email pasted with a space after it, and sends it without the space", async () => {
@@ -841,6 +884,31 @@ describe("connected", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Upload slot")).toBeInTheDocument();
+  });
+
+  it("manages an organisation that is not shown, without showing it, and leaves out what only the organisation shown syncs", async () => {
+    host.current = null;
+    host.get.mockResolvedValue(
+      serverWith({ ...CONNECTION, link: "unreachable" }, null),
+    );
+    host.syncStatus.mockResolvedValue({
+      orgId: null,
+      status: { state: "solo" },
+      next: 2,
+    });
+    renderOrganization();
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Northwind" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Mac mini (office)")).toBeInTheDocument();
+    expect(screen.getByText("Unreachable")).toBeInTheDocument();
+    expect(screen.queryByText("Upload slot")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => {
+      expect(host.check).toHaveBeenCalledOnce();
+    });
+    expect(host.setPreference).not.toHaveBeenCalled();
   });
 
   it("asks before signing a device out, and says what it does to that Mac", async () => {

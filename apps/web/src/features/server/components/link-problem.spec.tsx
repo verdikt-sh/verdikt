@@ -38,8 +38,8 @@ function renderProblem(props: Partial<LinkProblemProps> = {}) {
   });
   const settings = createRoute({
     getParentRoute: () => root,
-    path: "/settings/organization",
-    component: () => <p>Organization settings</p>,
+    path: "/settings/organizations",
+    component: () => <p>Organizations settings</p>,
   });
   const app = createRoute({
     getParentRoute: () => root,
@@ -64,7 +64,7 @@ it("says an invitation was already used, and offers Settings", async () => {
   ).toBeInTheDocument();
   expect(
     screen.getByText(
-      "An invitation link works once. Ask an admin of Northwind for a new one. If you already created your password, connect with it in Settings › Organization.",
+      "An invitation link works once. Ask an admin of Northwind for a new one. If you already created your password, connect with it in Settings › Organizations.",
     ),
   ).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Continue solo" })).toHaveAttribute(
@@ -72,10 +72,10 @@ it("says an invitation was already used, and offers Settings", async () => {
     "/",
   );
   fireEvent.click(
-    screen.getByRole("link", { name: "Open Settings › Organization" }),
+    screen.getByRole("link", { name: "Open Settings › Organizations" }),
   );
   expect(onDismiss).toHaveBeenCalledOnce();
-  expect(await screen.findByText("Organization settings")).toBeInTheDocument();
+  expect(await screen.findByText("Organizations settings")).toBeInTheDocument();
 });
 
 it("forgets the link and goes back to the app on Continue solo", async () => {
@@ -100,7 +100,7 @@ it.each([
     state: "used" as const,
     kind: "reset" as const,
     title: "This reset link was already used",
-    text: "A reset link works once. If you already chose your new password, connect with it in Settings › Organization. Otherwise ask an admin of Northwind for a new link.",
+    text: "A reset link works once. If you already chose your new password, connect with it in Settings › Organizations. Otherwise ask an admin of Northwind for a new link.",
   },
   {
     state: "expired" as const,
@@ -181,6 +181,6 @@ it("brings a connected app back to Verdikt, without Settings", async () => {
     await screen.findByRole("link", { name: "Back to Verdikt" }),
   ).toHaveAttribute("href", "/");
   expect(
-    screen.queryByRole("link", { name: "Open Settings › Organization" }),
+    screen.queryByRole("link", { name: "Open Settings › Organizations" }),
   ).not.toBeInTheDocument();
 });

@@ -21,7 +21,10 @@ export type SecretLookup =
   | "missing"
   | "unreadable";
 
-export type SecretSpace = { taskId: string | null } | { space: string | null };
+export type SecretSpace =
+  | { taskId: string | null }
+  | { space: string | null }
+  | { common: true };
 
 export interface SecretRequest {
   from: SecretSpace;
@@ -152,7 +155,8 @@ export class SecretLookupService {
     return names.map((name) => {
       const access = this.shelves.accessOf(shelf, { space, name, reader });
       if (access === "kept") {
-        const value = this.shelves.find(shelf, { space, name })?.value ?? null;
+        const value =
+          this.shelves.readable(shelf, { space, name })?.value ?? null;
         return { name, found: "device", value };
       }
       if (shelved.state === "unreadable") {

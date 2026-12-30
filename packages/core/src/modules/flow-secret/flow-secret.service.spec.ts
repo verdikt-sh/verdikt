@@ -12,6 +12,7 @@ import {
 import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
 import {
   FLOW_SECRETS,
+  FOR_EVERY_SPACE,
   FlowSecretService,
 } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { SecretMaskService } from "@repo/core/modules/flow-secret/services/secret-mask/secret-mask.service";
@@ -771,6 +772,75 @@ describe("FlowSecretService", () => {
       expect(
         (await secrets.overview(EVERY_SPACE)).secrets.map(({ space }) => space),
       ).toEqual([null, ACME]);
+    });
+
+    it("gives a step of every space a common secret its space keeps none of, its own space's of the same name first", async () => {
+      const secrets = await boot();
+      await attached(ACME, BETA);
+      tasksIn(secrets, { spaces: { "task-acme": ACME, "task-beta": BETA } });
+      await keptIn(secrets, {
+        [FOR_EVERY_SPACE]: "xoxb-common-value",
+        [ACME]: "xoxb-acme-value",
+      });
+
+      const given = await Promise.all(
+        ["task-acme", "task-beta", "task-personal"].map(async (taskId) => {
+          const { env } = await secrets.environmentFor({
+            from: { taskId },
+            flow: "ship",
+            names: ["SLACK_BOT_TOKEN"],
+          });
+          return env.SLACK_BOT_TOKEN;
+        }),
+      );
+
+      expect(given).toEqual([
+        "xoxb-acme-value",
+        "xoxb-common-value",
+        "xoxb-common-value",
+      ]);
+      await expect(
+        secrets.lookupForTool({
+          from: { space: BETA },
+          tool: "videos/search",
+          repoRoot: null,
+          names: ["SLACK_BOT_TOKEN"],
+        }),
+      ).resolves.toMatchObject({ secrets: [{ found: "device" }] });
+    });
+
+    it("keeps the common secrets apart from those of each space, under their own key", async () => {
+      const secrets = await boot();
+      await attached(ACME);
+      await expect(
+        secrets.set({
+          space: await secrets.spaceOf({ common: true }),
+          name: "SLACK_BOT_TOKEN",
+          value: "xoxb-common-value",
+          flows: null,
+          tools: [],
+        }),
+      ).resolves.toEqual({ state: "set" });
+      shell({ SLACK_BOT_TOKEN: "xoxb-from-the-shell" });
+
+      expect((await secrets.overview(oneSpace(ACME))).secrets).toEqual([]);
+      expect(
+        (await secrets.overview(oneSpace(FOR_EVERY_SPACE))).secrets,
+      ).toMatchObject([{ space: null, common: true, name: "SLACK_BOT_TOKEN" }]);
+      await expect(
+        secrets.fromShell({
+          read: oneSpace(ACME),
+          names: ["SLACK_BOT_TOKEN"],
+        }),
+      ).resolves.toEqual([]);
+      await expect(
+        secrets.forget({ space: ACME, name: "SLACK_BOT_TOKEN" }),
+      ).resolves.toBe(true);
+      expect(
+        (await secrets.overview(EVERY_SPACE)).secrets.map(
+          ({ space, common }) => ({ space, common }),
+        ),
+      ).toEqual([{ space: null, common: true }]);
     });
 
     it("copies each secret kept before spaces into Personal and every organisation, which then keep their own", async () => {

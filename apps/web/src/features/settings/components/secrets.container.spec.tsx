@@ -1,10 +1,14 @@
 import type { SecretOverview } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { SecretsContainer } from "~/features/settings/secrets.container";
+import { CommonSecretsContainer } from "~/features/settings/common-secrets.container";
+import { OrganizationSecretsContainer } from "~/features/settings/organization-secrets.container";
+import { PersonalSecretsContainer } from "~/features/settings/personal-secrets.container";
 import { THIS_DEVICE } from "~/lib/secret-place";
+import type { SecretsPageSpace } from "~/lib/settings-section";
 
 const host = vi.hoisted(() => ({
   list: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -92,13 +96,24 @@ beforeEach(() => {
   host.server.mockResolvedValue({ connections: [], shown: null });
 });
 
-function openSecrets() {
+const PERSONAL: SecretsPageSpace = { space: null };
+
+const COMMON_SECRETS_NOTE =
+  "Every organization, and Personal, reads these. A secret of its own with the same name wins.";
+
+function secretsPageOf(space: SecretsPageSpace): ReactNode {
+  if ("common" in space) return <CommonSecretsContainer />;
+  if (space.space === null) return <PersonalSecretsContainer />;
+  return <OrganizationSecretsContainer orgId={space.space} />;
+}
+
+function openSecrets(space: SecretsPageSpace = PERSONAL) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const screenWith = (page: boolean) => (
     <QueryClientProvider client={queryClient}>
-      {page && <SecretsContainer />}
+      {page && secretsPageOf(space)}
     </QueryClientProvider>
   );
   const { rerender } = render(screenWith(true));
@@ -360,15 +375,16 @@ it("deletes a secret once asked, and says the flows and tools that name it will 
   });
 });
 
-it("lists, adds and deletes the secrets of the organisation shown, not those of another", async () => {
+it("lists, adds and deletes the secrets of the organisation its page names, not those of the organisation shown", async () => {
   const acme = "0197a6f0-0000-7000-8000-00000000ac01";
-  host.server.mockResolvedValue({ connections: [], shown: acme });
+  const globex = "0197a6f0-0000-7000-8000-00000000ac02";
+  host.server.mockResolvedValue({ connections: [], shown: globex });
   host.set.mockResolvedValue({ state: "set", refusal: null });
   host.delete.mockResolvedValue({ deleted: true });
-  openSecrets();
+  openSecrets({ space: acme });
   await screen.findByText("SLACK_BOT_TOKEN");
   expect(host.list).toHaveBeenCalledWith({ from: { space: acme } });
-  expect(host.list).not.toHaveBeenCalledWith({ from: { space: null } });
+  expect(host.list).not.toHaveBeenCalledWith({ from: { space: globex } });
 
   fireEvent.click(screen.getByRole("button", { name: "Replace NPM_TOKEN" }));
   const dialog = await screen.findByRole("dialog");
@@ -392,6 +408,43 @@ it("lists, adds and deletes the secrets of the organisation shown, not those of 
       name: "SLACK_BOT_TOKEN",
     });
   });
+});
+
+it("keeps the secrets of every organisation in the common space, and says a secret of an organisation wins", async () => {
+  host.set.mockResolvedValue({ state: "set", refusal: null });
+  openSecrets({ common: true });
+  await screen.findByText("SLACK_BOT_TOKEN");
+  expect(host.list).toHaveBeenCalledWith({ from: { common: true } });
+  expect(
+    screen.getByText(COMMON_SECRETS_NOTE, { exact: false }),
+  ).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Add a secret" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText(COMMON_SECRETS_NOTE)).toBeInTheDocument();
+  fireEvent.change(within(dialog).getByLabelText("Name"), {
+    target: { value: "SENTRY_TOKEN" },
+  });
+  fireEvent.change(within(dialog).getByLabelText("Value"), {
+    target: { value: "sentry_planted_01" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: /Save/u }));
+  await vi.waitFor(() => {
+    expect(host.set).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: { common: true },
+        name: "SENTRY_TOKEN",
+      }),
+    );
+  });
+});
+
+it("does not say a secret of an organisation wins outside the common space", async () => {
+  openSecrets();
+  await screen.findByText("SLACK_BOT_TOKEN");
+  expect(
+    screen.queryByText(COMMON_SECRETS_NOTE, { exact: false }),
+  ).not.toBeInTheDocument();
 });
 
 async function confirmDeletion(name: string): Promise<void> {
