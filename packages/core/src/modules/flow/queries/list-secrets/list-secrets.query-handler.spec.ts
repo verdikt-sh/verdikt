@@ -1,5 +1,8 @@
 import { EVERY_SPACE } from "@repo/core/libs/space/space-read";
-import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
+import {
+  FlowSecretService,
+  FOR_EVERY_SPACE,
+} from "@repo/core/modules/flow-secret/flow-secret.service";
 import { ListSecretsQuery } from "@repo/core/modules/flow/queries/list-secrets/list-secrets.query";
 import {
   FakeShellEnvironmentAdapter,
@@ -155,6 +158,66 @@ describe("ListSecretsQuery", () => {
 
     expect(personal.kept).toEqual([]);
     expect(acme.kept).toMatchObject([{ name: "SLACK_BOT_TOKEN" }]);
+  });
+
+  it("lists the common secrets apart, and no shell one a space reads from them", async () => {
+    await bed.module.get(FlowSecretService).set({
+      space: FOR_EVERY_SPACE,
+      name: "GITHUB_TOKEN",
+      value: SLACK_TOKEN,
+      flows: null,
+      tools: [],
+    });
+
+    const common = await bed.queries.execute(
+      new ListSecretsQuery({ from: { common: true } }),
+    );
+    const acme = await bed.queries.execute(
+      new ListSecretsQuery({ from: { space: "org-acme" } }),
+    );
+
+    expect(common.kept).toMatchObject([
+      { space: null, common: true, name: "GITHUB_TOKEN", usedBy: ["release"] },
+    ]);
+    expect(acme).toMatchObject({ kept: [], shell: [] });
+  });
+
+  it("lists to a task its space's secrets and the common ones its space keeps none of", async () => {
+    const secrets = bed.module.get(FlowSecretService);
+    secrets.spacesWith({
+      shown: () => Promise.resolve(null),
+      spacesOf: () => Promise.resolve(new Map([["task-1", "org-acme"]])),
+    });
+    for (const [space, name] of [
+      ["org-acme", "SLACK_BOT_TOKEN"],
+      [FOR_EVERY_SPACE, "SLACK_BOT_TOKEN"],
+      [FOR_EVERY_SPACE, "GITHUB_TOKEN"],
+      [null, "SLACK_APP_TOKEN"],
+    ] as const) {
+      await secrets.set({
+        space,
+        name,
+        value: SLACK_TOKEN,
+        flows: null,
+        tools: [],
+      });
+    }
+
+    const listed = await bed.queries.execute(
+      new ListSecretsQuery({ from: { taskId: "task-1" } }),
+    );
+
+    expect(listed.kept).toMatchObject([
+      { space: "org-acme", common: false, name: "SLACK_BOT_TOKEN" },
+      {
+        space: "org-acme",
+        common: true,
+        name: "GITHUB_TOKEN",
+        usedBy: ["release"],
+      },
+    ]);
+    expect(listed.kept).toHaveLength(2);
+    expect(listed.shell).toEqual([]);
   });
 
   it("lists the secrets of every space, each with its own, and a shell one only when no space keeps it", async () => {

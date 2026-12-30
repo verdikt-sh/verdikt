@@ -86,9 +86,13 @@ function openOrganization(): void {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   renderAt({
-    path: "/settings/organization",
+    path: "/settings/organizations/$orgId",
+    at: `/settings/organizations/${NORTHWIND_ID}`,
     queryClient,
-    screen: <OrganizationContainer upload={null} />,
+    screen: (
+      <OrganizationContainer orgId={NORTHWIND_ID} uploadWhenShown={null} />
+    ),
+    others: { "/settings/organizations": <h1>Organizations</h1> },
   });
 }
 
@@ -134,7 +138,7 @@ it.each([
   },
 );
 
-it("gives the tasks back to Personal on ⌘↵, closes the dialog, says so and stays on the page", async () => {
+it("gives the tasks back to Personal on ⌘↵, closes the dialog, says so and opens the list of organizations", async () => {
   host.disconnect.mockImplementation(() => {
     host.get.mockResolvedValue(serverWith(null));
     return Promise.resolve(null);
@@ -148,7 +152,9 @@ it("gives the tasks back to Personal on ⌘↵, closes the dialog, says so and s
   });
   expect(host.disconnect).toHaveBeenCalledOnce();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+  expect(
+    await screen.findByRole("heading", { name: "Organizations" }),
+  ).toBeInTheDocument();
 });
 
 it("says in the dialog what comes back to Personal and what leaves this device", async () => {
@@ -193,4 +199,25 @@ it("asks nothing of the host when the dialog is cancelled", async () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
   expect(host.disconnect).not.toHaveBeenCalled();
+});
+
+it("disconnects an organisation that is not shown, counting what it has not sent from the others the host lists", async () => {
+  host.get.mockResolvedValue(serverWith(CONNECTION, null));
+  host.syncStatus.mockResolvedValue({
+    orgId: null,
+    status: { state: "solo" },
+    unsentElsewhere: [{ orgId: NORTHWIND_ID, count: 4 }],
+    next: 1,
+  });
+  host.disconnect.mockResolvedValue(null);
+  const dialog = await askToDisconnect();
+
+  await waitFor(() => {
+    expect(dialog).toHaveTextContent("4 changes are not on the server yet.");
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: /^Disconnect/u }));
+
+  await waitFor(() => {
+    expect(host.notify).toHaveBeenCalledWith("SYNC.DISCONNECTED");
+  });
 });

@@ -152,7 +152,7 @@ function ValidLink({
     onLeaving: onForget,
     onRemoved: () => {
       onForget();
-      void navigate({ to: "/settings/organization" });
+      void navigate({ to: "/settings/organizations" });
     },
   });
   const header = {

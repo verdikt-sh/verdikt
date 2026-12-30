@@ -333,7 +333,10 @@ test("a tool asks for the key it misses once, keeps it, and its trust is taken b
 
     const settings = page.getByRole("navigation", { name: "Settings" });
     await sendKeys(app, shortcut("settings"));
-    await settings.getByRole("link", { name: "Secrets" }).click();
+    await settings
+      .getByRole("group", { name: "Personal", exact: true })
+      .getByRole("link", { name: "Secrets", exact: true })
+      .click();
     await expect(
       page.getByRole("list", { name: /^Secrets kept on/u }),
     ).toContainText("Used by publish");

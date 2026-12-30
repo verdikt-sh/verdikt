@@ -12,7 +12,10 @@ import {
 import { CommandRefusal, mistyped } from "@repo/host/command/command-refusal";
 import { quoted } from "@repo/host/command/command-text";
 import { FlowNames } from "@repo/host/command/flow-names";
-import { secretSpaceAsked } from "@repo/host/command/secret-space";
+import {
+  EVERY_ORGANIZATION_SAID,
+  secretSpaceAsked,
+} from "@repo/host/command/secret-space";
 import type { KeptSecret, SecretSet } from "@repo/sdk";
 
 type FlowSecrets = OutputAt<"flowSecret.list">;
@@ -67,7 +70,18 @@ export class SecretSetRunner implements CommandRunner<"secret set"> {
       help: HELP,
     });
     const known = await at.host.flowSecret.list({ from });
-    const kept = known.kept.find((one) => one.name === name) ?? null;
+    const common = "common" in from;
+    const kept =
+      known.kept.find((one) => one.name === name && one.common === common) ??
+      null;
+    const wins =
+      kept === null &&
+      !common &&
+      known.kept.some((one) => one.name === name && one.common)
+        ? [
+            `This task will use it instead of the one kept for ${EVERY_ORGANIZATION_SAID}.`,
+          ]
+        : [];
     const named = await this.flowsNamed(options.flow, { at, known });
     const flows =
       named.length > 0 || options["every-flow"]
@@ -103,7 +117,7 @@ export class SecretSetRunner implements CommandRunner<"secret set"> {
             mayUse,
             ...(kept !== null
               ? ["It replaces the one kept under this name."]
-              : []),
+              : wins),
           ].join(" "),
         },
       }),
@@ -138,6 +152,7 @@ export class SecretSetRunner implements CommandRunner<"secret set"> {
               ? `${doneText(line.entry, calls)}${undo}`
               : `Replaced the value of ${quoted(name)}.`,
             mayUse,
+            ...wins,
             ...(said === null ? [] : [said]),
           ].join("\n"),
         });

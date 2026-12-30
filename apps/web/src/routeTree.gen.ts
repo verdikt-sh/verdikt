@@ -21,6 +21,8 @@ import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsSectionRouteImport } from './routes/settings/$section'
 import { Route as SettingsAgentsRouteImport } from './routes/settings/agents'
 import { Route as SettingsOpenInRouteImport } from './routes/settings/open-in'
+import { Route as SettingsOrganizationRouteImport } from './routes/settings/organization'
+import { Route as SettingsSecretsRouteImport } from './routes/settings/secrets'
 import { Route as AppArchivedIndexRouteImport } from './routes/_app/archived/index'
 import { Route as AppAutomationsIndexRouteImport } from './routes/_app/automations/index'
 import { Route as AppAutomationsAutomationIdRouteImport } from './routes/_app/automations/$automationId'
@@ -60,19 +62,30 @@ const SettingsGeneralLazyRouteImport = createFileRoute('/settings/general')()
 const SettingsNotificationsLazyRouteImport = createFileRoute(
   '/settings/notifications',
 )()
-const SettingsOrganizationLazyRouteImport = createFileRoute(
-  '/settings/organization',
-)()
 const SettingsScriptsLazyRouteImport = createFileRoute('/settings/scripts')()
-const SettingsSecretsLazyRouteImport = createFileRoute('/settings/secrets')()
 const SettingsShortcutsLazyRouteImport = createFileRoute(
   '/settings/shortcuts',
+)()
+const SettingsCommonSecretsLazyRouteImport = createFileRoute(
+  '/settings/common/secrets',
 )()
 const SettingsOrganizationConnectLazyRouteImport = createFileRoute(
   '/settings/organization_/connect',
 )()
 const SettingsOrganizationNotSentLazyRouteImport = createFileRoute(
   '/settings/organization_/not-sent',
+)()
+const SettingsOrganizationsIndexLazyRouteImport = createFileRoute(
+  '/settings/organizations/',
+)()
+const SettingsPersonalSecretsLazyRouteImport = createFileRoute(
+  '/settings/personal/secrets',
+)()
+const SettingsOrganizationsOrgIdIndexLazyRouteImport = createFileRoute(
+  '/settings/organizations/$orgId/',
+)()
+const SettingsOrganizationsOrgIdSecretsLazyRouteImport = createFileRoute(
+  '/settings/organizations/$orgId/secrets',
 )()
 
 const AppRoute = AppRouteImport.update({
@@ -160,14 +173,11 @@ const SettingsOpenInRoute = SettingsOpenInRouteImport.update({
 } as any).lazy(() =>
   import('./routes/settings/open-in.lazy').then((d) => d.Route),
 )
-const SettingsOrganizationLazyRoute =
-  SettingsOrganizationLazyRouteImport.update({
-    id: '/organization',
-    path: '/organization',
-    getParentRoute: () => SettingsRoute,
-  } as any).lazy(() =>
-    import('./routes/settings/organization.lazy').then((d) => d.Route),
-  )
+const SettingsOrganizationRoute = SettingsOrganizationRouteImport.update({
+  id: '/organization',
+  path: '/organization',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsScriptsLazyRoute = SettingsScriptsLazyRouteImport.update({
   id: '/scripts',
   path: '/scripts',
@@ -175,13 +185,11 @@ const SettingsScriptsLazyRoute = SettingsScriptsLazyRouteImport.update({
 } as any).lazy(() =>
   import('./routes/settings/scripts.lazy').then((d) => d.Route),
 )
-const SettingsSecretsLazyRoute = SettingsSecretsLazyRouteImport.update({
+const SettingsSecretsRoute = SettingsSecretsRouteImport.update({
   id: '/secrets',
   path: '/secrets',
   getParentRoute: () => SettingsRoute,
-} as any).lazy(() =>
-  import('./routes/settings/secrets.lazy').then((d) => d.Route),
-)
+} as any)
 const SettingsShortcutsLazyRoute = SettingsShortcutsLazyRouteImport.update({
   id: '/shortcuts',
   path: '/shortcuts',
@@ -239,6 +247,14 @@ const AppFlowsFlowIdRoute = AppFlowsFlowIdRouteImport.update({
 } as any).lazy(() =>
   import('./routes/_app/flows/$flowId.lazy').then((d) => d.Route),
 )
+const SettingsCommonSecretsLazyRoute =
+  SettingsCommonSecretsLazyRouteImport.update({
+    id: '/common/secrets',
+    path: '/common/secrets',
+    getParentRoute: () => SettingsRoute,
+  } as any).lazy(() =>
+    import('./routes/settings/common.secrets.lazy').then((d) => d.Route),
+  )
 const SettingsOrganizationConnectLazyRoute =
   SettingsOrganizationConnectLazyRouteImport.update({
     id: '/organization_/connect',
@@ -256,6 +272,22 @@ const SettingsOrganizationNotSentLazyRoute =
     import('./routes/settings/organization_.not-sent.lazy').then(
       (d) => d.Route,
     ),
+  )
+const SettingsOrganizationsIndexLazyRoute =
+  SettingsOrganizationsIndexLazyRouteImport.update({
+    id: '/organizations/',
+    path: '/organizations/',
+    getParentRoute: () => SettingsRoute,
+  } as any).lazy(() =>
+    import('./routes/settings/organizations.index.lazy').then((d) => d.Route),
+  )
+const SettingsPersonalSecretsLazyRoute =
+  SettingsPersonalSecretsLazyRouteImport.update({
+    id: '/personal/secrets',
+    path: '/personal/secrets',
+    getParentRoute: () => SettingsRoute,
+  } as any).lazy(() =>
+    import('./routes/settings/personal.secrets.lazy').then((d) => d.Route),
   )
 const AppArchivedFlowConversationsArchivedTaskIdRoute =
   AppArchivedFlowConversationsArchivedTaskIdRouteImport.update({
@@ -360,6 +392,26 @@ const AppTasksTaskIdWorkRoute = AppTasksTaskIdWorkRouteImport.update({
 } as any).lazy(() =>
   import('./routes/_app/tasks/$taskId/work.lazy').then((d) => d.Route),
 )
+const SettingsOrganizationsOrgIdIndexLazyRoute =
+  SettingsOrganizationsOrgIdIndexLazyRouteImport.update({
+    id: '/organizations/$orgId/',
+    path: '/organizations/$orgId/',
+    getParentRoute: () => SettingsRoute,
+  } as any).lazy(() =>
+    import('./routes/settings/organizations.$orgId.index.lazy').then(
+      (d) => d.Route,
+    ),
+  )
+const SettingsOrganizationsOrgIdSecretsLazyRoute =
+  SettingsOrganizationsOrgIdSecretsLazyRouteImport.update({
+    id: '/organizations/$orgId/secrets',
+    path: '/organizations/$orgId/secrets',
+    getParentRoute: () => SettingsRoute,
+  } as any).lazy(() =>
+    import('./routes/settings/organizations.$orgId.secrets.lazy').then(
+      (d) => d.Route,
+    ),
+  )
 const AppArchivedTasksArchivedTaskIdIndexRoute =
   AppArchivedTasksArchivedTaskIdIndexRouteImport.update({
     id: '/',
@@ -456,23 +508,26 @@ export interface FileRoutesByFullPath {
   '/settings/$section': typeof SettingsSectionRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/open-in': typeof SettingsOpenInRoute
+  '/settings/organization': typeof SettingsOrganizationRoute
+  '/settings/secrets': typeof SettingsSecretsRoute
   '/settings/appearance': typeof SettingsAppearanceLazyRoute
   '/settings/general': typeof SettingsGeneralLazyRoute
   '/settings/notifications': typeof SettingsNotificationsLazyRoute
-  '/settings/organization': typeof SettingsOrganizationLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
-  '/settings/secrets': typeof SettingsSecretsLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
   '/settings/': typeof SettingsIndexRoute
   '/automations/$automationId': typeof AppAutomationsAutomationIdRoute
   '/automations/new': typeof AppAutomationsNewRoute
   '/flows/$flowId': typeof AppFlowsFlowIdRoute
+  '/settings/common/secrets': typeof SettingsCommonSecretsLazyRoute
   '/settings/organization/connect': typeof SettingsOrganizationConnectLazyRoute
   '/settings/organization/not-sent': typeof SettingsOrganizationNotSentLazyRoute
+  '/settings/personal/secrets': typeof SettingsPersonalSecretsLazyRoute
   '/archived/': typeof AppArchivedIndexRoute
   '/automations/': typeof AppAutomationsIndexRoute
   '/board/': typeof AppBoardIndexRoute
   '/flows/': typeof AppFlowsIndexRoute
+  '/settings/organizations/': typeof SettingsOrganizationsIndexLazyRoute
   '/archived/flow-conversations/$archivedTaskId': typeof AppArchivedFlowConversationsArchivedTaskIdRoute
   '/archived/sessions/$archivedSessionId': typeof AppArchivedSessionsArchivedSessionIdRoute
   '/archived/tasks/$archivedTaskId': typeof AppArchivedTasksArchivedTaskIdRouteWithChildren
@@ -483,9 +538,11 @@ export interface FileRoutesByFullPath {
   '/flows/tools/$': typeof AppFlowsToolsSplatRoute
   '/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
+  '/settings/organizations/$orgId/secrets': typeof SettingsOrganizationsOrgIdSecretsLazyRoute
   '/flows/new/': typeof AppFlowsNewIndexRoute
   '/flows/tools/': typeof AppFlowsToolsIndexRoute
   '/tasks/$taskId/': typeof AppTasksTaskIdIndexRoute
+  '/settings/organizations/$orgId/': typeof SettingsOrganizationsOrgIdIndexLazyRoute
   '/automations/$automationId/runs/$occurrenceId': typeof AppAutomationsAutomationIdRunsOccurrenceIdRoute
   '/flows/tools/edit/$': typeof AppFlowsToolsEditSplatRoute
   '/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
@@ -505,24 +562,27 @@ export interface FileRoutesByTo {
   '/settings/$section': typeof SettingsSectionRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/open-in': typeof SettingsOpenInRoute
+  '/settings/organization': typeof SettingsOrganizationRoute
+  '/settings/secrets': typeof SettingsSecretsRoute
   '/settings/appearance': typeof SettingsAppearanceLazyRoute
   '/settings/general': typeof SettingsGeneralLazyRoute
   '/settings/notifications': typeof SettingsNotificationsLazyRoute
-  '/settings/organization': typeof SettingsOrganizationLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
-  '/settings/secrets': typeof SettingsSecretsLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
   '/': typeof AppIndexRoute
   '/settings': typeof SettingsIndexRoute
   '/automations/$automationId': typeof AppAutomationsAutomationIdRoute
   '/automations/new': typeof AppAutomationsNewRoute
   '/flows/$flowId': typeof AppFlowsFlowIdRoute
+  '/settings/common/secrets': typeof SettingsCommonSecretsLazyRoute
   '/settings/organization/connect': typeof SettingsOrganizationConnectLazyRoute
   '/settings/organization/not-sent': typeof SettingsOrganizationNotSentLazyRoute
+  '/settings/personal/secrets': typeof SettingsPersonalSecretsLazyRoute
   '/archived': typeof AppArchivedIndexRoute
   '/automations': typeof AppAutomationsIndexRoute
   '/board': typeof AppBoardIndexRoute
   '/flows': typeof AppFlowsIndexRoute
+  '/settings/organizations': typeof SettingsOrganizationsIndexLazyRoute
   '/archived/flow-conversations/$archivedTaskId': typeof AppArchivedFlowConversationsArchivedTaskIdRoute
   '/archived/sessions/$archivedSessionId': typeof AppArchivedSessionsArchivedSessionIdRoute
   '/archived/tool-conversations/$archivedTaskId': typeof AppArchivedToolConversationsArchivedTaskIdRoute
@@ -532,9 +592,11 @@ export interface FileRoutesByTo {
   '/flows/tools/$': typeof AppFlowsToolsSplatRoute
   '/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
+  '/settings/organizations/$orgId/secrets': typeof SettingsOrganizationsOrgIdSecretsLazyRoute
   '/flows/new': typeof AppFlowsNewIndexRoute
   '/flows/tools': typeof AppFlowsToolsIndexRoute
   '/tasks/$taskId': typeof AppTasksTaskIdIndexRoute
+  '/settings/organizations/$orgId': typeof SettingsOrganizationsOrgIdIndexLazyRoute
   '/automations/$automationId/runs/$occurrenceId': typeof AppAutomationsAutomationIdRunsOccurrenceIdRoute
   '/flows/tools/edit/$': typeof AppFlowsToolsEditSplatRoute
   '/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
@@ -557,24 +619,27 @@ export interface FileRoutesById {
   '/settings/$section': typeof SettingsSectionRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/open-in': typeof SettingsOpenInRoute
+  '/settings/organization': typeof SettingsOrganizationRoute
+  '/settings/secrets': typeof SettingsSecretsRoute
   '/settings/appearance': typeof SettingsAppearanceLazyRoute
   '/settings/general': typeof SettingsGeneralLazyRoute
   '/settings/notifications': typeof SettingsNotificationsLazyRoute
-  '/settings/organization': typeof SettingsOrganizationLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
-  '/settings/secrets': typeof SettingsSecretsLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
   '/_app/': typeof AppIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/_app/automations/$automationId': typeof AppAutomationsAutomationIdRoute
   '/_app/automations/new': typeof AppAutomationsNewRoute
   '/_app/flows/$flowId': typeof AppFlowsFlowIdRoute
+  '/settings/common/secrets': typeof SettingsCommonSecretsLazyRoute
   '/settings/organization_/connect': typeof SettingsOrganizationConnectLazyRoute
   '/settings/organization_/not-sent': typeof SettingsOrganizationNotSentLazyRoute
+  '/settings/personal/secrets': typeof SettingsPersonalSecretsLazyRoute
   '/_app/archived/': typeof AppArchivedIndexRoute
   '/_app/automations/': typeof AppAutomationsIndexRoute
   '/_app/board/': typeof AppBoardIndexRoute
   '/_app/flows/': typeof AppFlowsIndexRoute
+  '/settings/organizations/': typeof SettingsOrganizationsIndexLazyRoute
   '/_app/archived/flow-conversations/$archivedTaskId': typeof AppArchivedFlowConversationsArchivedTaskIdRoute
   '/_app/archived/sessions/$archivedSessionId': typeof AppArchivedSessionsArchivedSessionIdRoute
   '/_app/archived/tasks/$archivedTaskId': typeof AppArchivedTasksArchivedTaskIdRouteWithChildren
@@ -585,9 +650,11 @@ export interface FileRoutesById {
   '/_app/flows/tools/$': typeof AppFlowsToolsSplatRoute
   '/_app/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/_app/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
+  '/settings/organizations/$orgId/secrets': typeof SettingsOrganizationsOrgIdSecretsLazyRoute
   '/_app/flows/new/': typeof AppFlowsNewIndexRoute
   '/_app/flows/tools/': typeof AppFlowsToolsIndexRoute
   '/_app/tasks/$taskId/': typeof AppTasksTaskIdIndexRoute
+  '/settings/organizations/$orgId/': typeof SettingsOrganizationsOrgIdIndexLazyRoute
   '/_app/automations/$automationId_/runs/$occurrenceId': typeof AppAutomationsAutomationIdRunsOccurrenceIdRoute
   '/_app/flows/tools/edit/$': typeof AppFlowsToolsEditSplatRoute
   '/_app/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
@@ -611,23 +678,26 @@ export interface FileRouteTypes {
     | '/settings/$section'
     | '/settings/agents'
     | '/settings/open-in'
+    | '/settings/organization'
+    | '/settings/secrets'
     | '/settings/appearance'
     | '/settings/general'
     | '/settings/notifications'
-    | '/settings/organization'
     | '/settings/scripts'
-    | '/settings/secrets'
     | '/settings/shortcuts'
     | '/settings/'
     | '/automations/$automationId'
     | '/automations/new'
     | '/flows/$flowId'
+    | '/settings/common/secrets'
     | '/settings/organization/connect'
     | '/settings/organization/not-sent'
+    | '/settings/personal/secrets'
     | '/archived/'
     | '/automations/'
     | '/board/'
     | '/flows/'
+    | '/settings/organizations/'
     | '/archived/flow-conversations/$archivedTaskId'
     | '/archived/sessions/$archivedSessionId'
     | '/archived/tasks/$archivedTaskId'
@@ -638,9 +708,11 @@ export interface FileRouteTypes {
     | '/flows/tools/$'
     | '/tasks/$taskId/new-session'
     | '/tasks/$taskId/work'
+    | '/settings/organizations/$orgId/secrets'
     | '/flows/new/'
     | '/flows/tools/'
     | '/tasks/$taskId/'
+    | '/settings/organizations/$orgId/'
     | '/automations/$automationId/runs/$occurrenceId'
     | '/flows/tools/edit/$'
     | '/tasks/$taskId/sessions/$sessionId'
@@ -660,24 +732,27 @@ export interface FileRouteTypes {
     | '/settings/$section'
     | '/settings/agents'
     | '/settings/open-in'
+    | '/settings/organization'
+    | '/settings/secrets'
     | '/settings/appearance'
     | '/settings/general'
     | '/settings/notifications'
-    | '/settings/organization'
     | '/settings/scripts'
-    | '/settings/secrets'
     | '/settings/shortcuts'
     | '/'
     | '/settings'
     | '/automations/$automationId'
     | '/automations/new'
     | '/flows/$flowId'
+    | '/settings/common/secrets'
     | '/settings/organization/connect'
     | '/settings/organization/not-sent'
+    | '/settings/personal/secrets'
     | '/archived'
     | '/automations'
     | '/board'
     | '/flows'
+    | '/settings/organizations'
     | '/archived/flow-conversations/$archivedTaskId'
     | '/archived/sessions/$archivedSessionId'
     | '/archived/tool-conversations/$archivedTaskId'
@@ -687,9 +762,11 @@ export interface FileRouteTypes {
     | '/flows/tools/$'
     | '/tasks/$taskId/new-session'
     | '/tasks/$taskId/work'
+    | '/settings/organizations/$orgId/secrets'
     | '/flows/new'
     | '/flows/tools'
     | '/tasks/$taskId'
+    | '/settings/organizations/$orgId'
     | '/automations/$automationId/runs/$occurrenceId'
     | '/flows/tools/edit/$'
     | '/tasks/$taskId/sessions/$sessionId'
@@ -711,24 +788,27 @@ export interface FileRouteTypes {
     | '/settings/$section'
     | '/settings/agents'
     | '/settings/open-in'
+    | '/settings/organization'
+    | '/settings/secrets'
     | '/settings/appearance'
     | '/settings/general'
     | '/settings/notifications'
-    | '/settings/organization'
     | '/settings/scripts'
-    | '/settings/secrets'
     | '/settings/shortcuts'
     | '/_app/'
     | '/settings/'
     | '/_app/automations/$automationId'
     | '/_app/automations/new'
     | '/_app/flows/$flowId'
+    | '/settings/common/secrets'
     | '/settings/organization_/connect'
     | '/settings/organization_/not-sent'
+    | '/settings/personal/secrets'
     | '/_app/archived/'
     | '/_app/automations/'
     | '/_app/board/'
     | '/_app/flows/'
+    | '/settings/organizations/'
     | '/_app/archived/flow-conversations/$archivedTaskId'
     | '/_app/archived/sessions/$archivedSessionId'
     | '/_app/archived/tasks/$archivedTaskId'
@@ -739,9 +819,11 @@ export interface FileRouteTypes {
     | '/_app/flows/tools/$'
     | '/_app/tasks/$taskId/new-session'
     | '/_app/tasks/$taskId/work'
+    | '/settings/organizations/$orgId/secrets'
     | '/_app/flows/new/'
     | '/_app/flows/tools/'
     | '/_app/tasks/$taskId/'
+    | '/settings/organizations/$orgId/'
     | '/_app/automations/$automationId_/runs/$occurrenceId'
     | '/_app/flows/tools/edit/$'
     | '/_app/tasks/$taskId/sessions/$sessionId'
@@ -871,7 +953,7 @@ declare module '@tanstack/react-router' {
       id: '/settings/organization'
       path: '/organization'
       fullPath: '/settings/organization'
-      preLoaderRoute: typeof SettingsOrganizationLazyRouteImport
+      preLoaderRoute: typeof SettingsOrganizationRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/scripts': {
@@ -885,7 +967,7 @@ declare module '@tanstack/react-router' {
       id: '/settings/secrets'
       path: '/secrets'
       fullPath: '/settings/secrets'
-      preLoaderRoute: typeof SettingsSecretsLazyRouteImport
+      preLoaderRoute: typeof SettingsSecretsRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/shortcuts': {
@@ -944,6 +1026,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFlowsFlowIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/settings/common/secrets': {
+      id: '/settings/common/secrets'
+      path: '/common/secrets'
+      fullPath: '/settings/common/secrets'
+      preLoaderRoute: typeof SettingsCommonSecretsLazyRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/organization_/connect': {
       id: '/settings/organization_/connect'
       path: '/organization/connect'
@@ -956,6 +1045,20 @@ declare module '@tanstack/react-router' {
       path: '/organization/not-sent'
       fullPath: '/settings/organization/not-sent'
       preLoaderRoute: typeof SettingsOrganizationNotSentLazyRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/organizations/': {
+      id: '/settings/organizations/'
+      path: '/organizations'
+      fullPath: '/settings/organizations/'
+      preLoaderRoute: typeof SettingsOrganizationsIndexLazyRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/personal/secrets': {
+      id: '/settings/personal/secrets'
+      path: '/personal/secrets'
+      fullPath: '/settings/personal/secrets'
+      preLoaderRoute: typeof SettingsPersonalSecretsLazyRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/_app/archived/flow-conversations/$archivedTaskId': {
@@ -1048,6 +1151,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/tasks/$taskId/work'
       preLoaderRoute: typeof AppTasksTaskIdWorkRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/settings/organizations/$orgId/': {
+      id: '/settings/organizations/$orgId/'
+      path: '/organizations/$orgId'
+      fullPath: '/settings/organizations/$orgId/'
+      preLoaderRoute: typeof SettingsOrganizationsOrgIdIndexLazyRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/organizations/$orgId/secrets': {
+      id: '/settings/organizations/$orgId/secrets'
+      path: '/organizations/$orgId/secrets'
+      fullPath: '/settings/organizations/$orgId/secrets'
+      preLoaderRoute: typeof SettingsOrganizationsOrgIdSecretsLazyRouteImport
+      parentRoute: typeof SettingsRoute
     }
     '/_app/archived/tasks/$archivedTaskId/': {
       id: '/_app/archived/tasks/$archivedTaskId/'
@@ -1214,32 +1331,44 @@ interface SettingsRouteChildren {
   SettingsSectionRoute: typeof SettingsSectionRoute
   SettingsAgentsRoute: typeof SettingsAgentsRoute
   SettingsOpenInRoute: typeof SettingsOpenInRoute
+  SettingsOrganizationRoute: typeof SettingsOrganizationRoute
+  SettingsSecretsRoute: typeof SettingsSecretsRoute
   SettingsAppearanceLazyRoute: typeof SettingsAppearanceLazyRoute
   SettingsGeneralLazyRoute: typeof SettingsGeneralLazyRoute
   SettingsNotificationsLazyRoute: typeof SettingsNotificationsLazyRoute
-  SettingsOrganizationLazyRoute: typeof SettingsOrganizationLazyRoute
   SettingsScriptsLazyRoute: typeof SettingsScriptsLazyRoute
-  SettingsSecretsLazyRoute: typeof SettingsSecretsLazyRoute
   SettingsShortcutsLazyRoute: typeof SettingsShortcutsLazyRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
+  SettingsCommonSecretsLazyRoute: typeof SettingsCommonSecretsLazyRoute
   SettingsOrganizationConnectLazyRoute: typeof SettingsOrganizationConnectLazyRoute
   SettingsOrganizationNotSentLazyRoute: typeof SettingsOrganizationNotSentLazyRoute
+  SettingsPersonalSecretsLazyRoute: typeof SettingsPersonalSecretsLazyRoute
+  SettingsOrganizationsIndexLazyRoute: typeof SettingsOrganizationsIndexLazyRoute
+  SettingsOrganizationsOrgIdSecretsLazyRoute: typeof SettingsOrganizationsOrgIdSecretsLazyRoute
+  SettingsOrganizationsOrgIdIndexLazyRoute: typeof SettingsOrganizationsOrgIdIndexLazyRoute
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsSectionRoute: SettingsSectionRoute,
   SettingsAgentsRoute: SettingsAgentsRoute,
   SettingsOpenInRoute: SettingsOpenInRoute,
+  SettingsOrganizationRoute: SettingsOrganizationRoute,
+  SettingsSecretsRoute: SettingsSecretsRoute,
   SettingsAppearanceLazyRoute: SettingsAppearanceLazyRoute,
   SettingsGeneralLazyRoute: SettingsGeneralLazyRoute,
   SettingsNotificationsLazyRoute: SettingsNotificationsLazyRoute,
-  SettingsOrganizationLazyRoute: SettingsOrganizationLazyRoute,
   SettingsScriptsLazyRoute: SettingsScriptsLazyRoute,
-  SettingsSecretsLazyRoute: SettingsSecretsLazyRoute,
   SettingsShortcutsLazyRoute: SettingsShortcutsLazyRoute,
   SettingsIndexRoute: SettingsIndexRoute,
+  SettingsCommonSecretsLazyRoute: SettingsCommonSecretsLazyRoute,
   SettingsOrganizationConnectLazyRoute: SettingsOrganizationConnectLazyRoute,
   SettingsOrganizationNotSentLazyRoute: SettingsOrganizationNotSentLazyRoute,
+  SettingsPersonalSecretsLazyRoute: SettingsPersonalSecretsLazyRoute,
+  SettingsOrganizationsIndexLazyRoute: SettingsOrganizationsIndexLazyRoute,
+  SettingsOrganizationsOrgIdSecretsLazyRoute:
+    SettingsOrganizationsOrgIdSecretsLazyRoute,
+  SettingsOrganizationsOrgIdIndexLazyRoute:
+    SettingsOrganizationsOrgIdIndexLazyRoute,
 }
 
 const SettingsRouteWithChildren = SettingsRoute._addFileChildren(

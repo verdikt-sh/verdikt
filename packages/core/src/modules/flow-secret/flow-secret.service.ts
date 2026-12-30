@@ -5,6 +5,8 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import {
   EMPTY_SHELF,
+  FOR_EVERY_SPACE,
+  type FlowSecret,
   MIN_SECRET_LENGTH,
   type SecretKey,
   type SecretPlace,
@@ -43,7 +45,10 @@ import {
   type Shelved,
 } from "@repo/core/modules/flow-secret/services/secret-shelf-keep/secret-shelf-keep.service";
 
-export { SECRET_NAME_PATTERN } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
+export {
+  FOR_EVERY_SPACE,
+  SECRET_NAME_PATTERN,
+} from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
 export { FLOW_SECRETS } from "@repo/core/modules/flow-secret/services/secret-shelf-keep/secret-shelf-keep.service";
 export type {
   FoundSecret,
@@ -76,6 +81,7 @@ export interface ByteMask {
 
 export interface SecretSummary {
   space: string | null;
+  common: boolean;
   name: string;
   preview: string;
   flows: string[] | null;
@@ -167,6 +173,9 @@ export class FlowSecretService implements OnApplicationBootstrap {
   }
 
   public async spaceOf(from: SecretSpace): Promise<string | null> {
+    if ("common" in from) {
+      return FOR_EVERY_SPACE;
+    }
     if ("space" in from) {
       return from.space;
     }
@@ -230,11 +239,25 @@ export class FlowSecretService implements OnApplicationBootstrap {
     };
   }
 
-  public async overview(read: SpaceRead): Promise<SecretOverview> {
+  public overview(read: SpaceRead): Promise<SecretOverview> {
+    return this.overviewOf(
+      (shelf) => shelf.secrets.filter((secret) => isRead(read, secret.space)),
+      (space) => (space === FOR_EVERY_SPACE ? null : space),
+    );
+  }
+
+  public overviewReadBy(reader: string | null): Promise<SecretOverview> {
+    return this.overviewOf(
+      (shelf) => this.shelves.readableIn(shelf, reader),
+      () => reader,
+    );
+  }
+
+  private async overviewOf(
+    kept: (shelf: SecretShelf) => FlowSecret[],
+    listedIn: (space: string | null) => string | null,
+  ): Promise<SecretOverview> {
     const shelved = await this.hold.read();
-    const kept = this.keeper
-      .shelfOf(shelved)
-      .secrets.filter((secret) => isRead(read, secret.space));
     const place = await this.keeper.placeFor(shelved);
     return {
       place,
@@ -242,9 +265,10 @@ export class FlowSecretService implements OnApplicationBootstrap {
       file: this.keeper.fileLocation(),
       unreadable: shelved.state === "unreadable",
       shortest: MIN_SECRET_LENGTH,
-      secrets: kept.map(
+      secrets: kept(this.keeper.shelfOf(shelved)).map(
         ({ space, name, value, flows, tools, setAt, replacedAt, usedAt }) => ({
-          space,
+          space: listedIn(space),
+          common: space === FOR_EVERY_SPACE,
           name,
           preview: previewOf(value),
           flows,
@@ -368,7 +392,9 @@ export class FlowSecretService implements OnApplicationBootstrap {
     const kept = new Set(
       this.keeper
         .shelfOf(await this.hold.read())
-        .secrets.filter(({ space }) => isRead(read, space))
+        .secrets.filter(
+          ({ space }) => space === FOR_EVERY_SPACE || isRead(read, space),
+        )
         .map(({ name }) => name),
     );
     return [

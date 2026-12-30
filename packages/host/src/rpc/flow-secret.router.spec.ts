@@ -194,6 +194,42 @@ describe("the secret routes", () => {
     ).resolves.toMatchObject({ kept: [] });
   });
 
+  it("keeps a common secret apart from each space's, which a step reads when its space keeps none", async () => {
+    fakeFlowDiskOf(app).putScripts(ROOT, {
+      "scripts/notify.sh": "#!/bin/sh\n",
+    });
+    const launch = { repoId, prompt: "/notify the team", ...CHOICES };
+    const common = { common: true } as const;
+    await client.flowSecret.set({
+      from: common,
+      name: "SLACK_BOT_TOKEN",
+      value: TOKEN,
+      flows: null,
+      tools: [],
+    });
+
+    await expect(
+      client.flowSecret.list({ from: common }),
+    ).resolves.toMatchObject({
+      kept: [{ name: "SLACK_BOT_TOKEN", orgId: null, common: true }],
+    });
+    await expect(
+      client.flowSecret.list({ from: PERSONAL }),
+    ).resolves.toMatchObject({ kept: [], shell: [] });
+    await expect(client.flowSecret.listInEverySpace()).resolves.toMatchObject({
+      kept: [{ name: "SLACK_BOT_TOKEN", orgId: null, common: true }],
+    });
+    await expect(client.flow.prepare(launch)).resolves.toMatchObject({
+      secrets: [{ name: "SLACK_BOT_TOKEN", found: "device", ready: true }],
+    });
+    await expect(
+      client.flowSecret.delete({ from: common, name: "SLACK_BOT_TOKEN" }),
+    ).resolves.toEqual({ deleted: true });
+    await expect(client.flow.prepare(launch)).resolves.toMatchObject({
+      secrets: [{ name: "SLACK_BOT_TOKEN", found: "missing", ready: false }],
+    });
+  });
+
   it("keeps a secret of the same name apart in each organisation", async () => {
     const acme = { space: "0197a6f0-0000-7000-8000-00000000ac01" };
     const beta = { space: "0197a6f0-0000-7000-8000-00000000be01" };

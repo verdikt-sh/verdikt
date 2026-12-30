@@ -5,6 +5,7 @@ import type {
   MemberDocumentPathInput,
   RefreshOutputInput,
   ScriptName,
+  SecretSpace,
   StepScriptInput,
   StepTestTarget,
   SuggestInput,
@@ -487,6 +488,6 @@ export function outputStateQuery(input: RefreshOutputInput) {
   });
 }
 
-export function secretsQuery(space: string | null) {
-  return orpc.flowSecret.list.queryOptions({ input: { from: { space } } });
+export function secretsQuery(from: SecretSpace) {
+  return orpc.flowSecret.list.queryOptions({ input: { from } });
 }

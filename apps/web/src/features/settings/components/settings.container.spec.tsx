@@ -9,7 +9,7 @@ import {
   redirect,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -122,7 +122,7 @@ function openAt(at: string, { server = SOLO }: { server?: Server } = {}) {
       settingsRoute.addChildren([
         createRoute({
           getParentRoute: () => settingsRoute,
-          path: "$section",
+          path: "$",
           beforeLoad: ({ location }) => {
             const section = movedSettingsSection(
               location.pathname.replace("/settings/", ""),
@@ -172,9 +172,14 @@ it.each(
     await screen.findByText("The app");
     await app.openSettings();
     await userEvent.click(screen.getByRole("link", { name: "Shortcuts" }));
-    await userEvent.click(screen.getByRole("link", { name: "Secrets" }));
+    await userEvent.click(
+      within(screen.getByRole("group", { name: "Personal" })).getByRole(
+        "link",
+        { name: "Secrets" },
+      ),
+    );
     await vi.waitFor(() => {
-      expect(app.href()).toBe("/settings/secrets");
+      expect(app.href()).toBe("/settings/personal/secrets");
     });
 
     await WAYS[way]();
@@ -311,17 +316,35 @@ it("never keeps a screen of one space as the screen of the space shown after it"
 });
 
 it.each([
-  { shown: null, connections: [], label: "Connect…" },
-  { shown: null, connections: [NORTHWIND], label: "Organizations" },
-  { shown: NORTHWIND_ID, connections: [NORTHWIND], label: "Northwind" },
+  { shown: null, at: "Personal" },
+  { shown: NORTHWIND_ID, at: "Northwind" },
 ])(
-  "names the organisation section $label",
-  async ({ shown, connections, label }) => {
-    openAt("/settings/general", { server: { shown, connections } });
+  "gives each organisation its own section, whichever space is shown ($at)",
+  async ({ shown }) => {
+    openAt("/settings/general", {
+      server: { shown, connections: [NORTHWIND] },
+    });
 
-    expect(await screen.findByRole("link", { name: label })).toHaveAttribute(
+    const northwind = await screen.findByRole("group", { name: "Northwind" });
+    expect(
+      within(northwind).getByRole("link", { name: "Organization" }),
+    ).toHaveAttribute("href", `/settings/organizations/${NORTHWIND_ID}`);
+    expect(
+      within(northwind).getByRole("link", { name: "Secrets" }),
+    ).toHaveAttribute(
       "href",
-      "/settings/organization",
+      `/settings/organizations/${NORTHWIND_ID}/secrets`,
     );
   },
 );
+
+it("shows no organisation section when the user belongs to none", async () => {
+  openAt("/settings/general");
+
+  await screen.findByRole("group", { name: "All organizations" });
+  expect(
+    screen
+      .getAllByRole("group")
+      .map((group) => group.getAttribute("aria-label")),
+  ).toEqual(["You", "Work", "All organizations", "Personal"]);
+});

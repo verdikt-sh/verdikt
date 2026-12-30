@@ -3,6 +3,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useShowOrganisation } from "~/api/server.mutations";
 import { useServer } from "~/api/server.queries";
 import type { Space } from "~/lib/in-space";
+import { organisationLink } from "~/lib/settings-section";
 
 export interface ShownSpace {
   current: Space;
@@ -33,11 +34,9 @@ export function useShowSpace(): (space: Space) => void {
 }
 
 export function useOpenOrganisation(): (orgId: string) => void {
-  const showSpace = useShowSpace();
   const navigate = useNavigate();
   return (orgId) => {
-    showSpace(orgId);
-    void navigate({ to: "/settings/organization" });
+    void navigate(organisationLink(orgId));
   };
 }
 

@@ -1,13 +1,30 @@
-import type { SettingsSection } from "~/lib/settings-section";
+import {
+  SETTINGS_SECTION_GROUPS,
+  SETTINGS_SECTION_LABELS,
+  type SettingsLink,
+  type SettingsSection,
+  settingsPath,
+} from "~/lib/settings-section";
 
 export type Setting = {
   id: string;
-  section: SettingsSection;
   title: string;
   words: string;
+  page: string;
+  link: SettingsLink;
 };
 
 type SettingEntry = { title: string; words?: string };
+
+export function sectionPage(section: SettingsSection): {
+  page: string;
+  link: SettingsLink;
+} {
+  return {
+    page: SETTINGS_SECTION_GROUPS[section] ?? SETTINGS_SECTION_LABELS[section],
+    link: { to: settingsPath(section) },
+  };
+}
 
 export function settingsOf<Id extends string>(
   section: SettingsSection,
@@ -20,7 +37,7 @@ export function settingsOf(
   return Object.fromEntries(
     Object.entries(entries).map(([id, { title, words = "" }]) => [
       id,
-      { id, section, title, words },
+      { id, title, words, ...sectionPage(section) },
     ]),
   );
 }

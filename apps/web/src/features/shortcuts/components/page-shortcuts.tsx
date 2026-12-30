@@ -9,7 +9,7 @@ import { useOpenInDefault } from "~/hooks/use-open-in-task";
 import { useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { knownRunTaskIds } from "~/lib/automation-runs";
 import { onShortcut } from "~/lib/host";
-import { settingsSectionAt } from "~/lib/settings-section";
+import { isSettingsPage } from "~/lib/settings-section";
 import { tasksInSidebarOrder } from "~/lib/sidebar-sections";
 import { taskLanding } from "~/lib/task-landing";
 
@@ -32,7 +32,7 @@ export function PageShortcuts({ takeEarly }: PageShortcutsProps) {
       }
     },
     settings: () => {
-      if (settingsSectionAt(router.state.location.pathname) === null) {
+      if (!isSettingsPage(router.state.location.pathname)) {
         void router.navigate({ to: "/settings" });
       }
     },

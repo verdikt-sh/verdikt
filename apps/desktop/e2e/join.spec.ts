@@ -84,7 +84,7 @@ const CONVERSATIONS_COPIED =
   "Your conversations are copied to the server and shown to no other member. They hold what your agents read and ran. No other code or terminal output leaves this device.";
 
 const USED_TEXT =
-  "An invitation link works once. Ask an admin of Northwind for a new one. If you already created your password, connect with it in Settings › Organization.";
+  "An invitation link works once. Ask an admin of Northwind for a new one. If you already created your password, connect with it in Settings › Organizations.";
 
 async function open(
   app: ElectronApplication,
@@ -226,11 +226,11 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
       await expectNoAccessibilityViolations(page, { electron: true });
 
       await page
-        .getByRole("link", { name: "Open Settings › Organization" })
+        .getByRole("link", { name: "Open Settings › Organizations" })
         .click();
-      await expect(page).toHaveURL(`${APP_URL}settings/organization`);
+      await expect(page).toHaveURL(`${APP_URL}settings/organizations`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-        "Organization",
+        "Organizations",
       );
     });
   });

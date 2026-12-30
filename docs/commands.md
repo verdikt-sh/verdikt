@@ -1052,9 +1052,9 @@ Options:
   - `--tool <tool>`: A tool that may use it, beside those that already do
   - `--every-flow`: Let every flow use a secret kept for some
   - `--stdin`: Read the value from standard input
-  - `--organization <organization>`: The organization the secret is kept for, the one shown by default; personal for none
+  - `--organization <organization>`: The organization the secret is kept for, the one shown by default; personal for none, all for every organization and personal
 - `verdikt secret delete <name>`
-  - `--organization <organization>`: The organization the secret is kept for, the one shown by default; personal for none
+  - `--organization <organization>`: The organization the secret is kept for, the one shown by default; personal for none, all for every organization and personal
   - `--yes`: Do it without the y/N question, for a script. An agent is asked all the same
 - `verdikt mcp sign-in <server> [flow]`
   - `--repo <repo>`: The repo the flow would play in

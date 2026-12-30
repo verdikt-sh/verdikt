@@ -12,9 +12,8 @@ import type {
   KeptSecret,
   ListSecretsInput,
   SecretDeleted,
-  SecretOverview,
   SecretSet,
-  SecretsInEverySpace,
+  SecretsBySpace,
   SecretsInFile,
   SetSecretInput,
 } from "@repo/sdk";
@@ -43,9 +42,7 @@ function keptSecretOf(secret: KeptSecretResponseDto): KeptSecret {
   };
 }
 
-export function toSecretsInEverySpace(
-  secrets: SecretsResponseDto,
-): SecretsInEverySpace {
+export function toSecretsBySpace(secrets: SecretsResponseDto): SecretsBySpace {
   return {
     place: secrets.place,
     fileOffered: secrets.fileOffered,
@@ -59,34 +56,10 @@ export function toSecretsInEverySpace(
     tools: [...secrets.tools],
     shortest: secrets.shortest,
     kept: secrets.kept.map((secret) => ({
-      name: secret.name,
-      preview: secret.preview,
-      flows: secret.flows === null ? null : [...secret.flows],
-      tools: [...secret.tools],
-      setAt: secret.setAt.toISOString(),
-      replacedAt: secret.replacedAt?.toISOString() ?? null,
-      usedAt: secret.usedAt?.toISOString() ?? null,
-      usedBy: [...secret.usedBy],
-      usedByTools: [...secret.usedByTools],
+      ...keptSecretOf(secret),
       orgId: secret.space,
+      common: secret.common,
     })),
-  };
-}
-
-export function toSecretOverview(secrets: SecretsResponseDto): SecretOverview {
-  return {
-    place: secrets.place,
-    fileOffered: secrets.fileOffered,
-    file: secrets.file,
-    unreadable: secrets.unreadable,
-    kept: secrets.kept.map(keptSecretOf),
-    shell: secrets.shell.map(({ name, usedBy }) => ({
-      name,
-      usedBy: [...usedBy],
-    })),
-    flows: [...secrets.flows],
-    tools: [...secrets.tools],
-    shortest: secrets.shortest,
   };
 }
 

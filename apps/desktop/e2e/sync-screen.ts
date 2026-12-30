@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import type { ServerDump, ServerRow } from "./real-server.js";
-import { APP_URL, sidebar } from "./server-screen.js";
+import { sidebar } from "./server-screen.js";
 
 export const OWNER = {
   email: "marie@northwind.dev",
@@ -14,7 +14,7 @@ export function syncStatus(page: Page): Locator {
 
 export async function leaveSettings(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
-  await expect(page).not.toHaveURL(`${APP_URL}settings/organization`);
+  await expect(page).not.toHaveURL(/\/settings\//u);
 }
 
 export function rowsOf(dump: ServerDump, table: string): ServerRow[] {

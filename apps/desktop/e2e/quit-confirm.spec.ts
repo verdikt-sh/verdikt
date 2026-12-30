@@ -165,7 +165,7 @@ test("quitting from Settings while a session works asks first, and Keep working 
 
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Organization",
+      "Organizations",
     );
     expect(alive(claude)).toEqual(claude);
   });

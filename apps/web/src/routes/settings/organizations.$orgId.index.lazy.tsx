@@ -5,20 +5,23 @@ import { OrganizationContainer } from "~/features/settings/organization.containe
 import { RestoredCardContainer } from "~/features/settings/restored-card.container";
 import { UploadCardContainer } from "~/features/settings/upload-card.container";
 
-export const Route = createLazyFileRoute("/settings/organization")({
+export const Route = createLazyFileRoute("/settings/organizations/$orgId/")({
   component: OrganizationRoute,
 });
 
 function OrganizationRoute() {
+  const { orgId } = Route.useParams();
   return (
     <OrganizationContainer
-      upload={
+      key={orgId}
+      orgId={orgId}
+      uploadWhenShown={
         <>
           <UploadCardContainer />
           <RestoredCardContainer />
         </>
       }
-      notSent={<NotSentLineContainer />}
+      notSentWhenShown={<NotSentLineContainer />}
     />
   );
 }

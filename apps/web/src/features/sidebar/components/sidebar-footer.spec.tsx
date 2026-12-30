@@ -47,8 +47,13 @@ async function renderFooter(props: ComponentProps<typeof SidebarFooter>) {
   });
   const organization = createRoute({
     getParentRoute: () => rootRoute,
-    path: "/settings/organization",
+    path: "/settings/organizations/$orgId",
     component: () => <p>Organization settings</p>,
+  });
+  const organizations = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/settings/organizations",
+    component: () => <p>Organizations settings</p>,
   });
   const notSent = createRoute({
     getParentRoute: () => rootRoute,
@@ -56,7 +61,12 @@ async function renderFooter(props: ComponentProps<typeof SidebarFooter>) {
     component: () => <p>What is not sent</p>,
   });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([home, organization, notSent]),
+    routeTree: rootRoute.addChildren([
+      home,
+      organization,
+      organizations,
+      notSent,
+    ]),
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   render(<RouterProvider router={router} />);
@@ -103,7 +113,7 @@ it.each([
     fireEvent.click(personal);
 
     expect(
-      await screen.findByText("Organization settings"),
+      await screen.findByText("Organizations settings"),
     ).toBeInTheDocument();
   },
 );

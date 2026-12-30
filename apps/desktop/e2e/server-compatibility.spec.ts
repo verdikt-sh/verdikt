@@ -109,7 +109,7 @@ const SETTINGS_SECTIONS = [
   "Appearance",
   "Open in",
   "Shortcuts",
-  "Northwind",
+  "Organization",
 ] as const;
 
 const JOIN_LINK = {
@@ -374,11 +374,10 @@ test("the banner stays on every screen: the app, each section of Settings and Jo
       await openOrganization(app, page);
       const nav = page.getByRole("navigation", { name: "Settings" });
       for (const name of SETTINGS_SECTIONS) {
-        await nav.getByRole("link", { name }).click();
-        await expect(nav.getByRole("link", { name })).toHaveAttribute(
-          "aria-current",
-          "page",
-        );
+        await nav.getByRole("link", { name, exact: true }).click();
+        await expect(
+          nav.getByRole("link", { name, exact: true }),
+        ).toHaveAttribute("aria-current", "page");
         await expect(compatibilityBanner(page)).toHaveCount(1);
         await expect(compatibilityBanner(page)).toBeVisible();
       }
@@ -593,11 +592,10 @@ for (const theme of ["light", "dark"] as const) {
 
         const nav = page.getByRole("navigation", { name: "Settings" });
         for (const name of SETTINGS_SECTIONS) {
-          await nav.getByRole("link", { name }).click();
-          await expect(nav.getByRole("link", { name })).toHaveAttribute(
-            "aria-current",
-            "page",
-          );
+          await nav.getByRole("link", { name, exact: true }).click();
+          await expect(
+            nav.getByRole("link", { name, exact: true }),
+          ).toHaveAttribute("aria-current", "page");
           await expect
             .poll(async () => (await banner.boundingBox())?.y)
             .toBe(36);

@@ -293,7 +293,7 @@ test.describe("a document link", () => {
       await expect(solo).not.toContainText("northwind");
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await solo.getByRole("button", { name: "Open Settings" }).click();
-      await expect(page).toHaveURL(`${APP_URL}settings/organization`);
+      await expect(page).toHaveURL(`${APP_URL}settings/organizations`);
     });
   });
 

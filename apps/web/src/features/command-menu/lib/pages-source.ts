@@ -16,10 +16,12 @@ import {
   type Source,
 } from "~/features/command-menu/lib/sources";
 import {
+  SETTINGS_SECTION_GROUPS,
   SETTINGS_SECTION_LABELS,
   SETTINGS_SECTION_WORDS,
   SETTINGS_SECTIONS,
   type SettingsSection,
+  type SettingsSectionPath,
   settingsPath,
 } from "~/lib/settings-section";
 import { UNSENT_TEXTS } from "~/lib/unsent-messages";
@@ -37,7 +39,7 @@ type PageRow = {
     | "/settings/organization/not-sent"
     | "/flows/tools"
     | "/settings"
-    | `/settings/${SettingsSection}`;
+    | SettingsSectionPath;
   shortcut: ShortcutId | null;
 };
 
@@ -123,7 +125,7 @@ const PAGES: readonly PageRow[] = [...RESTING_PAGES, COSTS_PAGE, NOT_SENT_PAGE];
 
 const SETTINGS_ROWS: readonly PageRow[] = SETTINGS_SECTIONS.map((section) => ({
   id: `page:settings/${section}`,
-  title: SETTINGS_SECTION_LABELS[section],
+  title: settingsRowTitle(section),
   context: `Settings ${SETTINGS_SECTION_WORDS[section]}`,
   icon: Settings,
   to: settingsPath(section),
@@ -131,6 +133,12 @@ const SETTINGS_ROWS: readonly PageRow[] = SETTINGS_SECTIONS.map((section) => ({
 }));
 
 const NO_PAGES: readonly PageRow[] = [];
+
+function settingsRowTitle(section: SettingsSection): string {
+  const group = SETTINGS_SECTION_GROUPS[section];
+  const label = SETTINGS_SECTION_LABELS[section];
+  return group === undefined ? label : `${group} › ${label}`;
+}
 
 function pagesUnder(
   heading: string,

@@ -56,7 +56,9 @@ export class ListSecretsQueryHandler implements IQueryHandler<ListSecretsQuery> 
     const read: SpaceRead =
       "kind" in from ? from : oneSpace(await this.secrets.spaceOf(from));
     const [overview, uses, groups, tools] = await Promise.all([
-      this.secrets.overview(read),
+      "taskId" in from && read.kind === "one"
+        ? this.secrets.overviewReadBy(read.orgId)
+        : this.secrets.overview(read),
       this.catalog.every().then(secretUsesOf),
       this.catalog.groups(),
       this.tools.secretUses(),

@@ -6,6 +6,7 @@ import {
   SECRET_NAME_PATTERN,
   type SecretShelf,
 } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
+import { SecretShelfDomainService } from "@repo/core/modules/flow-secret/domain/services/secret-shelf/secret-shelf.domain-service";
 import { z } from "zod";
 
 const dateSchema = z.union([
@@ -96,8 +97,9 @@ type ShelfDetails = ReturnType<typeof DETAILS_JSON.parse>;
 const FILE_HEADER = [
   "# Verdikt flow secrets, in plain text, readable by you only (0600).",
   "# This computer has no keyring, so Verdikt keeps them here, as you agreed.",
-  "# Change them in Verdikt, Settings > Secrets. Each NAME=value line is a secret.",
+  "# Change them in Verdikt, Settings, in the section of their organisation, Personal or All organizations. Each NAME=value line is a secret.",
   "# Lines before any [organisation] line are Personal; lines after one belong to that organisation.",
+  "# Lines after [*] are kept for every organisation and Personal, which each read their own of the same name first.",
 ];
 
 const DETAILS_PREFIX = "# verdikt ";
@@ -106,13 +108,6 @@ const ASSIGNMENT = new RegExp(
   "u",
 );
 const SPACE_LINE = /^\[([^\]\s]+)\]$/u;
-
-function personalFirst(left: string | null, right: string | null): number {
-  if (left === null || right === null) {
-    return left === null ? -1 : 1;
-  }
-  return left.localeCompare(right);
-}
 
 function spaceLine(space: string | null): string[] {
   return space === null ? [] : [`[${space}]`];
@@ -144,6 +139,8 @@ function valueOf(raw: string): string | null {
 
 @Injectable()
 export class SecretShelfTextService {
+  public constructor(private readonly shelves: SecretShelfDomainService) {}
+
   public toKeychain(shelf: SecretShelf): string {
     return SHELF_JSON.stringify({
       secrets: shelf.secrets.map((secret) => ({
@@ -173,7 +170,7 @@ export class SecretShelfTextService {
     });
     const spaces = [
       ...new Set(shelf.secrets.map(({ space }) => space)),
-    ].toSorted(personalFirst);
+    ].toSorted((left, right) => this.shelves.spacesInOrder(left, right));
     const lines = spaces.flatMap((space) => [
       ...spaceLine(space),
       ...shelf.secrets

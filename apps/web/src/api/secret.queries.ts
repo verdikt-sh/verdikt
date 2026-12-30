@@ -1,3 +1,4 @@
+import type { SecretSpace } from "@repo/sdk";
 import { useQuery } from "@tanstack/react-query";
 
 import { useShownSpace } from "~/hooks/use-current-organisation";
@@ -9,8 +10,12 @@ export function useShortestSecret(enabled: boolean): number {
   const shown = useShownSpace();
   return (
     useQuery({
-      ...secretsQuery(shown.current),
+      ...secretsQuery({ space: shown.current }),
       enabled: enabled && !shown.isPending,
     }).data?.shortest ?? SHORTEST
   );
+}
+
+export function useSecrets(from: SecretSpace) {
+  return useQuery(secretsQuery(from));
 }

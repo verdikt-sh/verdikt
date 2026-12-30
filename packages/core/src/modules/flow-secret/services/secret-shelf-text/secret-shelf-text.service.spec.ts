@@ -1,9 +1,13 @@
-import type { SecretShelf } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
+import {
+  FOR_EVERY_SPACE,
+  type SecretShelf,
+} from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
+import { SecretShelfDomainService } from "@repo/core/modules/flow-secret/domain/services/secret-shelf/secret-shelf.domain-service";
 import { SecretShelfTextService } from "@repo/core/modules/flow-secret/services/secret-shelf-text/secret-shelf-text.service";
 import { describe, expect, it } from "vitest";
 
 const AT = new Date("2026-12-18T10:00:00.000Z");
-const mapper = new SecretShelfTextService();
+const mapper = new SecretShelfTextService(new SecretShelfDomainService());
 const SHELF: SecretShelf = {
   secrets: [
     {
@@ -83,6 +87,40 @@ describe("SecretShelfTextService", () => {
       retired: [],
       startedAgainAt: null,
     });
+  });
+
+  it("keeps the common secrets under [*], after Personal and before the organisations, with no new version", () => {
+    const shelf: SecretShelf = {
+      ...SHELF,
+      secrets: [
+        SHELF.secrets[0],
+        {
+          space: FOR_EVERY_SPACE,
+          name: "NPM_TOKEN",
+          value: "npm_common_value",
+          flows: null,
+          tools: [],
+          setAt: AT,
+          replacedAt: null,
+          usedAt: null,
+        },
+        SHELF.secrets[1],
+      ].flatMap((secret) => (secret === undefined ? [] : [secret])),
+    };
+
+    const text = mapper.toFile(shelf);
+
+    expect(text).toContain(
+      '\nSLACK_BOT_TOKEN="xoxb-1234 \\"quoted\\"\\nline"\n[*]\nNPM_TOKEN="npm_common_value"\n[org-acme]\n',
+    );
+    expect(mapper.fromFile(text, AT)).toEqual(shelf);
+    expect(mapper.fromKeychain(mapper.toKeychain(shelf))).toEqual(shelf);
+    expect(mapper.toKeychain(shelf).slice(0, 8)).toBe(
+      mapper.toKeychain(SHELF).slice(0, 8),
+    );
+    expect(
+      mapper.fromFile("[*]\nNPM_TOKEN=npm_by_hand_1\n", AT)?.secrets,
+    ).toMatchObject([{ space: FOR_EVERY_SPACE, name: "NPM_TOKEN" }]);
   });
 
   it("reads nothing from a keychain entry it does not know, without saying what it held", () => {

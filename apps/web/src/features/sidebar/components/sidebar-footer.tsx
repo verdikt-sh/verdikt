@@ -20,6 +20,7 @@ import {
 import { cn } from "~/lib/cn";
 import { formatPercent } from "~/lib/format";
 import { REPORT_BUTTON_ID } from "~/lib/problem-report-ask";
+import { organisationLink, settingsPath } from "~/lib/settings-section";
 import { SYNC_STATUS_LABELS } from "~/lib/sync-status-labels";
 import { formatChangesNotSent, formatNotSent } from "~/lib/unsent-item";
 
@@ -75,7 +76,11 @@ export function SidebarFooter(props: SidebarFooterProps) {
             <SpaceName>{props.shown?.name ?? "Personal"}</SpaceName>
           </OrganisationMenu>
           {props.shown !== null && props.shown.status !== null && (
-            <SyncNote status={props.shown.status} server={props.shown.server} />
+            <SyncNote
+              orgId={props.shown.orgId}
+              status={props.shown.status}
+              server={props.shown.server}
+            />
           )}
         </>
       )}
@@ -94,7 +99,10 @@ function PersonalLink({ exporting }: { exporting: boolean }) {
       size="nav-row"
       className="min-w-0 flex-1 shrink"
     >
-      <Link to="/settings/organization" title={`${status} · ${ONLY_COPY}`}>
+      <Link
+        to={settingsPath("organizations")}
+        title={`${status} · ${ONLY_COPY}`}
+      >
         <PersonalTile />
         <SpaceName>Personal</SpaceName>
         <span className="ml-auto flex shrink-0 items-center gap-1.5 text-label font-normal text-muted-foreground">
@@ -164,9 +172,11 @@ function keepTooltipClosed(event: FocusEvent): void {
 }
 
 function SyncNote({
+  orgId,
   status,
   server,
 }: {
+  orgId: string;
   status: SidebarFooterStatus;
   server: string;
 }) {
@@ -190,7 +200,7 @@ function SyncNote({
   return (
     <Button asChild variant="ghost-muted" size="note" className="shrink-0">
       <Link
-        to="/settings/organization"
+        {...organisationLink(orgId)}
         data-sync={status.state}
         title={`${percent === null ? label : `${label} ${percent}`} · ${server}`}
       >

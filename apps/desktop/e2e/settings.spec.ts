@@ -36,8 +36,9 @@ const SECTIONS = [
   { name: "Agents", path: "agents" },
   { name: "Open in", path: "open-in" },
   { name: "Scripts", path: "scripts" },
-  { name: "Secrets", path: "secrets" },
-  { name: "Organization", link: "Connect…", path: "organization" },
+  { name: "Organizations", path: "organizations" },
+  { name: "Secrets", group: "All organizations", path: "common/secrets" },
+  { name: "Secrets", group: "Personal", path: "personal/secrets" },
 ] as const;
 
 const MOVED = [
@@ -48,10 +49,17 @@ const MOVED = [
 ] as const;
 
 function linkTo(nav: Locator, section: (typeof SECTIONS)[number]): Locator {
-  return nav.getByRole("link", {
-    name: "link" in section ? section.link : section.name,
-    exact: true,
-  });
+  const within =
+    "group" in section
+      ? nav.getByRole("group", { name: section.group, exact: true })
+      : nav;
+  return within.getByRole("link", { name: section.name, exact: true });
+}
+
+function personalSecrets(nav: Locator): Locator {
+  return nav
+    .getByRole("group", { name: "Personal", exact: true })
+    .getByRole("link", { name: "Secrets", exact: true });
 }
 
 function typed(text: string): KeyEvent[] {
@@ -100,22 +108,25 @@ function fakeShell(): Record<string, string> {
   );
 }
 
-test("⌘, opens Settings on General, whose Connect… leads to the form that connects in solo", async () => {
+test("⌘, opens Settings on General, whose Organizations leads to the form that connects in solo", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await openApp(app);
 
     await openSettings(app, page, "general");
     await expect(heading(page)).toHaveText("General");
-    await page.getByRole("link", { name: "Connect…" }).click();
+    await page
+      .getByRole("navigation", { name: "Settings" })
+      .getByRole("link", { name: "Organizations", exact: true })
+      .click();
 
-    await expect(heading(page)).toHaveText("Organization");
+    await expect(heading(page)).toHaveText("Organizations");
     await expect(page.getByRole("button", { name: "Connect" })).toBeEnabled();
     await expect(
       page.getByRole("complementary", { name: "Sidebar" }),
     ).toHaveCount(0);
     await page.getByLabel("Server").fill("https://verdikt.example.com");
     await page.getByRole("button", { name: "Connect" }).click();
-    await expect(page).toHaveURL(`${APP_URL}settings/organization`);
+    await expect(page).toHaveURL(`${APP_URL}settings/organizations`);
   });
 });
 
@@ -140,13 +151,13 @@ test("each section has its link and its address, and ⌘, reopens the last one v
       );
     }
     await openSettingsKeys(app);
-    await expect(page).toHaveURL(`${APP_URL}settings/organization`);
+    await expect(page).toHaveURL(`${APP_URL}settings/personal/secrets`);
 
     await page.getByRole("link", { name: "Back to app" }).click();
     await expect(page).toHaveURL(NEW_TASK_URL);
     await expect(heading(page)).toHaveText(NEW_TASK);
 
-    await openSettings(app, page, "organization");
+    await openSettings(app, page, "personal/secrets");
     await nav.getByRole("link", { name: "Shortcuts" }).click();
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(NEW_TASK_URL);
@@ -227,10 +238,10 @@ async function visitSettings(
   const from = page.url();
   await openSettingsKeys(app);
   const nav = page.getByRole("navigation", { name: "Settings" });
-  for (const name of ["Shortcuts", "Secrets"]) {
-    await nav.getByRole("link", { name }).click();
-    await expect(heading(page)).toHaveText(name);
-  }
+  await nav.getByRole("link", { name: "Shortcuts" }).click();
+  await expect(heading(page)).toHaveText("Shortcuts");
+  await personalSecrets(nav).click();
+  await expect(heading(page)).toHaveText("Secrets");
   await leave();
   await expect(page).toHaveURL(from);
 }
@@ -387,10 +398,9 @@ test("Secrets keeps a secret without ever showing its value, until it is deleted
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await openApp(app);
     await openSettings(app, page, "general");
-    await page
-      .getByRole("navigation", { name: "Settings" })
-      .getByRole("link", { name: "Secrets" })
-      .click();
+    await personalSecrets(
+      page.getByRole("navigation", { name: "Settings" }),
+    ).click();
     const add = page.getByRole("button", { name: "Add a secret" });
     await add.click();
     await page.getByLabel("Name", { exact: true }).fill("DEPLOY_TOKEN");
@@ -558,12 +568,12 @@ test("Settings stays usable 360 px wide, with nothing scrolling sideways", async
         );
       expect(cut).toEqual([]);
     }
-    await nav.getByRole("link", { name: "Connect…" }).click();
+    await nav.getByRole("link", { name: "Organizations", exact: true }).click();
     const connect = page.getByRole("button", { name: "Connect" });
     await connect.scrollIntoViewIfNeeded();
     await expect(connect).toBeInViewport();
     await connect.click();
-    await expect(page).toHaveURL(`${APP_URL}settings/organization`);
+    await expect(page).toHaveURL(`${APP_URL}settings/organizations`);
   });
 });
 

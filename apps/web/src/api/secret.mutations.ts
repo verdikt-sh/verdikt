@@ -2,11 +2,11 @@ import type {
   KeptSecret,
   SecretOverview,
   SecretSet,
+  SecretSpace,
   SetSecretInput,
 } from "@repo/sdk";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { useShownSpace } from "~/hooks/use-current-organisation";
 import { orpc } from "~/lib/host";
 import { secretsQuery } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
@@ -34,13 +34,12 @@ function useSecretsRefresh(): () => Promise<void> {
   };
 }
 
-export function useSetSecret() {
+export function useSetSecret(from: SecretSpace) {
   const refresh = useSecretsRefresh();
-  const { current } = useShownSpace();
   const { mutateAsync, isPending, reset } = useMutation({
     mutationKey: orpc.flowSecret.set.mutationKey(),
     mutationFn: (input: SecretTyped) =>
-      orpc.flowSecret.set.call({ ...input, from: { space: current } }),
+      orpc.flowSecret.set.call({ ...input, from }),
     gcTime: 0,
     onSettled: refresh,
   });
@@ -53,16 +52,16 @@ export function useSetSecret() {
 
 export function useDeleteSecret(
   onFailed: (error: unknown, name: string) => void,
+  from: SecretSpace,
 ) {
   const queryClient = useQueryClient();
-  const { current } = useShownSpace();
   return useMutation({
     ...optimisticMutation(queryClient, {
-      queryKey: secretsQuery(current).queryKey,
+      queryKey: secretsQuery(from).queryKey,
       mutationKey: orpc.flowSecret.delete.mutationKey(),
       call: async (name: string) => {
         const { deleted } = await orpc.flowSecret.delete.call({
-          from: { space: current },
+          from,
           name,
         });
         if (!deleted) {

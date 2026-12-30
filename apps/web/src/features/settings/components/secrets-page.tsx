@@ -1,5 +1,4 @@
 import type { KeptSecret, SecretPlace } from "@repo/sdk";
-import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useRef, useState } from "react";
 
@@ -8,6 +7,7 @@ import {
   useKeepSecretsInFile,
   useSetSecret,
 } from "~/api/secret.mutations";
+import { useSecrets } from "~/api/secret.queries";
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -21,16 +21,20 @@ import {
 import { SettingGroup } from "~/features/settings/components/setting-group";
 import { SettingLine } from "~/features/settings/components/setting-line";
 import { useFocusAfterRead } from "~/features/settings/hooks/use-focus-after-read";
-import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useNow } from "~/hooks/use-now";
-import { secretsQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
 import { notifyFailure } from "~/lib/notify";
 import { THIS_DEVICE } from "~/lib/secret-place";
+import type { SecretsPageSpace } from "~/lib/settings-section";
 
 type Editing = { secret: KeptSecret | null; opener: HTMLElement | null };
 
 type Deleting = { secret: KeptSecret; opener: HTMLElement };
+
+type SecretsPageProps = { space: SecretsPageSpace; note?: string };
+
+const SECRETS_INTRO =
+  "Handed to the tools and the scripts of your flows that name them. Agents never get one.";
 
 const PLACES = {
   keychain: {
@@ -47,6 +51,12 @@ function notifyRefusal(error: unknown): void {
   notifyFailure(error, "UNEXPECTED");
 }
 
+function deletionDescription(secret: KeptSecret): string {
+  return secret.usedBy.length === 0 && secret.usedByTools.length === 0
+    ? `Its value is erased from ${THIS_DEVICE.device}. This can't be undone.`
+    : `Its value is erased from ${THIS_DEVICE.device}. Flows and tools that name it ask for it before they run. This can't be undone.`;
+}
+
 function notifyNotDeleted(error: unknown, name: string): void {
   notifyFailure(error, {
     code: "SECRET.NOT_DELETED",
@@ -54,14 +64,10 @@ function notifyNotDeleted(error: unknown, name: string): void {
   });
 }
 
-export function SecretsContainer() {
-  const shown = useShownSpace();
-  const secrets = useQuery({
-    ...secretsQuery(shown.current),
-    enabled: !shown.isPending,
-  });
-  const save = useSetSecret();
-  const remove = useDeleteSecret(notifyNotDeleted);
+export function SecretsPage({ space, note }: SecretsPageProps) {
+  const secrets = useSecrets(space);
+  const save = useSetSecret(space);
+  const remove = useDeleteSecret(notifyNotDeleted, space);
   const keepInFile = useKeepSecretsInFile(notifyRefusal);
   const now = useNow();
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -90,7 +96,9 @@ export function SecretsContainer() {
       <PageHeader
         title="Secrets"
         titleRef={pageTitle}
-        description="Handed to the tools and the scripts of your flows that name them. Agents never get one."
+        description={
+          note === undefined ? SECRETS_INTRO : `${SECRETS_INTRO} ${note}`
+        }
       />
       {secrets.isPending && !readFailed && <LoadingIndicator />}
       {readFailed && (
@@ -170,6 +178,7 @@ export function SecretsContainer() {
           flows={list.flows}
           tools={list.tools}
           keptWhere={PLACES[place].kept}
+          spaceNote={note}
           shortest={list.shortest}
           opener={editing.opener}
           pending={save.isPending}
@@ -187,12 +196,7 @@ export function SecretsContainer() {
       {deleting !== null && (
         <ConfirmDialog
           title={`Delete ${deleting.secret.name}?`}
-          description={
-            deleting.secret.usedBy.length === 0 &&
-            deleting.secret.usedByTools.length === 0
-              ? `Its value is erased from ${THIS_DEVICE.device}. This can't be undone.`
-              : `Its value is erased from ${THIS_DEVICE.device}. Flows and tools that name it ask for it before they run. This can't be undone.`
-          }
+          description={deletionDescription(deleting.secret)}
           confirmLabel="Delete"
           focus={{
             opener: deleting.opener,

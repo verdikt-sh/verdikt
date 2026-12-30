@@ -10,50 +10,58 @@ import {
   ORGANISATION_NOTIFICATION_SETTINGS,
 } from "~/features/settings/lib/notification-settings";
 import { SCRIPT_SETTINGS } from "~/features/settings/lib/script-settings";
-import type { Setting } from "~/features/settings/lib/setting";
+import { type Setting, sectionPage } from "~/features/settings/lib/setting";
 import { shortcutSettings } from "~/features/settings/lib/shortcut-settings";
 import { search } from "~/lib/match";
 import {
+  organisationPages,
   SETTINGS_SECTION_LABELS,
   SETTINGS_SECTION_WORDS,
   SETTINGS_SECTIONS,
+  type SettingsOrganisation,
 } from "~/lib/settings-section";
 
 export type SearchScope = {
   platform: string | null;
-  organization: string;
-  inOrganisation: boolean;
+  organisations: readonly SettingsOrganisation[];
   severalAccounts: boolean;
   absent: readonly string[];
 };
 
-function pageId(section: Setting["section"]): string {
-  return `page-${section}`;
+const PAGE = "page-";
+
+export function opensAtTop({ id }: Setting): boolean {
+  return id.startsWith(PAGE);
 }
 
-export function opensAtTop({ id, section }: Setting): boolean {
-  return id === pageId(section);
-}
-
-function pages(organization: string): Setting[] {
+function sectionPages(): Setting[] {
   return SETTINGS_SECTIONS.map((section) => ({
-    id: pageId(section),
-    section,
+    id: `${PAGE}${section}`,
     title: SETTINGS_SECTION_LABELS[section],
-    words:
-      section === "organization"
-        ? `${organization} ${SETTINGS_SECTION_WORDS[section]}`
-        : SETTINGS_SECTION_WORDS[section],
+    words: SETTINGS_SECTION_WORDS[section],
+    ...sectionPage(section),
   }));
+}
+
+function organisationSettings(organisation: SettingsOrganisation): Setting[] {
+  return organisationPages(organisation).map(
+    ({ page, label, link, words }) => ({
+      id: `${PAGE}${page}-${organisation.orgId}`,
+      title: label,
+      words,
+      page: organisation.name,
+      link,
+    }),
+  );
 }
 
 export function searchableSettings({
   platform,
-  organization,
-  inOrganisation,
+  organisations,
   severalAccounts,
   absent,
 }: SearchScope): readonly Setting[] {
+  const inOrganisation = organisations.length > 0;
   return [
     ...Object.values(GENERAL_SETTINGS),
     ...Object.values(APPEARANCE_SETTINGS),
@@ -66,7 +74,8 @@ export function searchableSettings({
     ...(severalAccounts ? Object.values(SPACE_ACCOUNT_SETTINGS) : []),
     ...Object.values(ADDITION_SETTINGS),
     ...Object.values(SCRIPT_SETTINGS),
-    ...pages(organization),
+    ...sectionPages(),
+    ...organisations.flatMap(organisationSettings),
   ].filter(({ id }) => !absent.includes(id));
 }
 

@@ -8,6 +8,8 @@ export const SECRET_PLACES = ["keychain", "file"] as const;
 
 export type SecretPlace = (typeof SECRET_PLACES)[number];
 
+export const FOR_EVERY_SPACE = "*";
+
 export interface FlowSecret {
   space: string | null;
   name: string;

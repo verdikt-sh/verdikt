@@ -355,6 +355,68 @@ describe("the commands of an organization, its members and its devices", () => {
     });
   });
 
+  it("keeps a secret for every organization with --organization all, and lists it as such", async () => {
+    connected = await bootConnected();
+    const { bed } = connected;
+    await bed.run(["preference", "set", "current-organization", "northwind"]);
+
+    await expect(
+      bed.run(
+        ["secret", "set", "NPM_TOKEN", "--stdin", "--organization", "all"],
+        {
+          stdin: VALUE,
+        },
+      ),
+    ).resolves.toMatchObject({
+      exit: 0,
+      out: 'Set "NPM_TOKEN". Undo: verdikt secret delete NPM_TOKEN --organization all\nEvery flow may use it.\nOrganization: all organizations',
+    });
+    const { out } = await bed.run(["secret", "list"]);
+    expect(out).toMatch(/^NPM_TOKEN +all organizations +every flow/mu);
+    await expect(
+      bed.run(["secret", "delete", "NPM_TOKEN", "--yes"]),
+    ).resolves.toMatchObject({ exit: 1 });
+    await expect(
+      bed.run([
+        "secret",
+        "delete",
+        "NPM_TOKEN",
+        "--organization",
+        "all",
+        "--yes",
+      ]),
+    ).resolves.toMatchObject({
+      exit: 0,
+      out: 'Deleted "NPM_TOKEN".\nOrganization: all organizations',
+    });
+  });
+
+  it("refuses --organization all while an organization is named all, and names it by its id", async () => {
+    connected = await bootBesideAServer();
+    const { bed } = connected;
+    await connected.serve({ organisation: "All" });
+    await bed.run([...CONNECT], { stdin: MEMBER_PASSWORD });
+    const orgId = await attachedOrgIdOf(bed);
+
+    await expect(
+      bed.run(
+        ["secret", "set", "NPM_TOKEN", "--stdin", "--organization", "all"],
+        { stdin: VALUE },
+      ),
+    ).resolves.toMatchObject({
+      exit: 2,
+      err: expect.stringContaining(
+        `An organization is named "All", so all is unclear. Name it by its id: --organization ${orgId}`,
+      ),
+    });
+    await expect(
+      bed.run(
+        ["secret", "set", "NPM_TOKEN", "--stdin", "--organization", orgId],
+        { stdin: VALUE },
+      ),
+    ).resolves.toMatchObject({ exit: 0 });
+  });
+
   it("has an agent reach the secrets of its task's organization only", async () => {
     connected = await bootConnected();
     const { bed } = connected;
@@ -376,14 +438,72 @@ describe("the commands of an organization, its members and its devices", () => {
     expect(out).toMatch(/^NPM_TOKEN /mu);
     expect(out).not.toContain("OWN_TOKEN");
     expect(out).not.toContain("ORGANIZATION");
-    await expect(
-      bed.run(["secret", "set", "OWN_TOKEN", "--organization", "personal"], {
-        actor: AGENT,
-      }),
-    ).resolves.toMatchObject({
-      exit: 2,
-      err: expect.stringContaining("Leave --organization out."),
+    for (const organization of ["personal", "all"]) {
+      await expect(
+        bed.run(
+          ["secret", "set", "OWN_TOKEN", "--organization", organization],
+          {
+            actor: AGENT,
+          },
+        ),
+      ).resolves.toMatchObject({
+        exit: 2,
+        err: expect.stringContaining("Leave --organization out."),
+      });
+    }
+  });
+
+  it("lists to an agent the common secrets its task's organization keeps none of, and adds one that wins over a common one", async () => {
+    connected = await bootConnected();
+    const { bed } = connected;
+    await bed.createTask({
+      id: TASK,
+      sessionId: SESSION,
+      prompt: "Fix the login",
     });
+    await bed.run(["task", "move-to-organization", "f001", "--yes"]);
+    for (const [name, organization] of [
+      ["NPM_TOKEN", "northwind"],
+      ["NPM_TOKEN", "all"],
+      ["SLACK_TOKEN", "all"],
+    ] as const) {
+      await bed.run(
+        ["secret", "set", name, "--stdin", "--organization", organization],
+        { stdin: VALUE },
+      );
+    }
+
+    const listed = await bed.run(["secret", "list"], { actor: AGENT });
+
+    expect(listed.out).toMatch(/^SECRET +ORGANIZATION +FOR/mu);
+    expect(
+      listed.out.match(/^NPM_TOKEN +Northwind +every flow/gmu),
+    ).toHaveLength(1);
+    expect(listed.out).toMatch(/^SLACK_TOKEN +all organizations +every flow/mu);
+    expect(listed.out).not.toContain(VALUE.slice(-4));
+    const asJson = await bed.run(["secret", "list", "--json"], {
+      actor: AGENT,
+    });
+    expect(JSON.stringify(asJson.frames)).not.toContain(VALUE.slice(-4));
+
+    await expect(
+      bed.run(["secret", "set", "SLACK_TOKEN"], { actor: AGENT }),
+    ).resolves.toMatchObject({ exit: 3 });
+    const [question] = bed.questions.open();
+    const wins =
+      "This task will use it instead of the one kept for all organizations.";
+    expect(question?.details.join(" ")).toContain(wins);
+    expect(question?.details.join(" ")).not.toContain("replaces");
+    const answered = await bed.run(
+      ["question", "answer", question?.id ?? "", "yes"],
+      { tty: true, answer: VALUE },
+    );
+    expect(answered).toMatchObject({ exit: 0 });
+    expect(answered.out).toContain(wins);
+    expect(answered.out).not.toContain("Replaced");
+    const after = await bed.run(["secret", "list"], { actor: AGENT });
+    expect(after.out).toMatch(/^SLACK_TOKEN +every flow/mu);
+    expect(after.out).not.toContain("ORGANIZATION");
   });
 
   it("says what a server does with the conversations", async () => {

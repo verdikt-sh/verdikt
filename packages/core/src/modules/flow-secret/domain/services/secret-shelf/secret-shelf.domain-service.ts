@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import {
+  FOR_EVERY_SPACE,
   type FlowSecret,
   MAX_RETIRED_VALUES,
   MIN_SECRET_LENGTH,
@@ -39,21 +40,28 @@ function isKey(secret: FlowSecret, { space, name }: SecretKey): boolean {
   return secret.space === space && secret.name === name;
 }
 
-function inOrder(left: FlowSecret, right: FlowSecret): number {
-  if (left.space !== right.space) {
-    if (left.space === null) {
-      return -1;
-    }
-    if (right.space === null) {
-      return 1;
-    }
-    return left.space.localeCompare(right.space);
+function rankOf(space: string | null): number {
+  if (space === null) {
+    return 0;
   }
-  return left.name.localeCompare(right.name);
+  return space === FOR_EVERY_SPACE ? 1 : 2;
 }
 
 @Injectable()
 export class SecretShelfDomainService {
+  public spacesInOrder(left: string | null, right: string | null): number {
+    return (
+      rankOf(left) - rankOf(right) || (left ?? "").localeCompare(right ?? "")
+    );
+  }
+
+  private inOrder(left: FlowSecret, right: FlowSecret): number {
+    return (
+      this.spacesInOrder(left.space, right.space) ||
+      left.name.localeCompare(right.name)
+    );
+  }
+
   public set(shelf: SecretShelf, change: SecretChange): ShelfChange {
     const refused = this.refusalOf(change);
     if (refused !== null) {
@@ -79,7 +87,9 @@ export class SecretShelfDomainService {
       refused: null,
       shelf: {
         ...shelf,
-        secrets: [...others, secret].toSorted(inOrder),
+        secrets: [...others, secret].toSorted((left, right) =>
+          this.inOrder(left, right),
+        ),
         retired: replaced
           ? retiring(shelf.retired, before.value)
           : shelf.retired.filter((old) => old !== value),
@@ -104,12 +114,13 @@ export class SecretShelfDomainService {
     use: { space: string | null; names: readonly string[]; at: Date },
   ): SecretShelf {
     const { space, names, at } = use;
+    const read = new Set(
+      names.map((name) => this.readable(shelf, { space, name })),
+    );
     return {
       ...shelf,
       secrets: shelf.secrets.map((secret) =>
-        secret.space === space && names.includes(secret.name)
-          ? { ...secret, usedAt: at }
-          : secret,
+        read.has(secret) ? { ...secret, usedAt: at } : secret,
       ),
     };
   }
@@ -128,7 +139,7 @@ export class SecretShelfDomainService {
         .flatMap((space) =>
           shelf.secrets.map((secret) => ({ ...secret, space })),
         )
-        .toSorted(inOrder),
+        .toSorted((left, right) => this.inOrder(left, right)),
     };
   }
 
@@ -136,7 +147,7 @@ export class SecretShelfDomainService {
     shelf: SecretShelf,
     { reader, ...key }: SecretKey & { reader: SecretReader },
   ): SecretAccess {
-    const secret = this.find(shelf, key);
+    const secret = this.readable(shelf, key);
     if (secret === null) {
       return "not-kept";
     }
@@ -149,6 +160,27 @@ export class SecretShelfDomainService {
 
   public find(shelf: SecretShelf, key: SecretKey): FlowSecret | null {
     return shelf.secrets.find((secret) => isKey(secret, key)) ?? null;
+  }
+
+  public readable(
+    shelf: SecretShelf,
+    { space, name }: SecretKey,
+  ): FlowSecret | null {
+    return (
+      this.readableIn(shelf, space).find((secret) => secret.name === name) ??
+      null
+    );
+  }
+
+  public readableIn(shelf: SecretShelf, space: string | null): FlowSecret[] {
+    const own = shelf.secrets.filter((secret) => secret.space === space);
+    const owned = new Set(own.map(({ name }) => name));
+    return [
+      ...own,
+      ...shelf.secrets.filter(
+        (secret) => secret.space === FOR_EVERY_SPACE && !owned.has(secret.name),
+      ),
+    ];
   }
 
   private refusalOf({
