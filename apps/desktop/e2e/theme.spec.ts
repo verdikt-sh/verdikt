@@ -15,6 +15,7 @@ import { firstWindowSeenBy } from "./first-document.js";
 import { sendKeys, shortcut } from "./key-events.js";
 import { type LaunchOptions, withApp } from "./launch-app.js";
 import { heading } from "./new-task-screen.js";
+import { taskShell } from "./script-tasks.js";
 import { expectTerminalText } from "./terminal-screen.js";
 
 const APP_URL = "verdikt-app://app/";
@@ -391,7 +392,7 @@ test("the terminal takes the colours of the theme chosen", async () => {
       await page.goto(APP_URL);
       await openTaskShell(app, page);
       const work = page.url();
-      const background = page.locator(".xterm-scrollable-element");
+      const background = taskShell(page).locator(".xterm-scrollable-element");
       await expect(background).toHaveCSS("background-color", LIGHT_CODE);
 
       await visitAppearance(app, page);

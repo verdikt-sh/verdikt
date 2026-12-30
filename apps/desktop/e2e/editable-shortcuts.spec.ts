@@ -27,6 +27,7 @@ import {
   taskDocumentRow,
   writeTaskDocument,
 } from "./reader-screen.js";
+import { taskShell } from "./script-tasks.js";
 
 const ON_MAC = process.platform === "darwin";
 const MAIN: Modifier[] = ON_MAC ? ["meta"] : ["control", "shift"];
@@ -157,7 +158,7 @@ test(
         await expect(commandMenu(page)).toHaveCount(0);
 
         await goBackTo(page, work);
-        const terminal = page.locator(".xterm-helper-textarea");
+        const terminal = taskShell(page).locator(".xterm-helper-textarea");
         await expect(terminal).toBeAttached();
         await terminal.focus();
         await countPageKeys(page);
@@ -221,7 +222,7 @@ test(
           );
         };
 
-        const terminal = page.locator(".xterm-helper-textarea");
+        const terminal = taskShell(page).locator(".xterm-helper-textarea");
         await terminal.focus();
         await bothAct();
 
@@ -362,7 +363,7 @@ test(
         await expect(shortcutOf(page, "Close the tab")).toHaveText("Not set");
         await goBackTo(page, work);
         await expect(tab(page, "plan.md")).toBeVisible();
-        const terminal = page.locator(".xterm-helper-textarea");
+        const terminal = taskShell(page).locator(".xterm-helper-textarea");
         await terminal.focus();
 
         await sendKeys(app, shortcut("command-menu"));

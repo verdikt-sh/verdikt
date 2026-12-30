@@ -19,6 +19,7 @@ import {
   flowOption,
   NEW_TASK_URL,
 } from "./new-task-screen.js";
+import { taskShell } from "./script-tasks.js";
 import { expectTerminalText, terminalScreen } from "./terminal-screen.js";
 
 const APP_URL = "verdikt-app://app/";
@@ -513,7 +514,9 @@ test("⌘, opens Settings while the terminal has focus, Esc goes back to the tas
       const page = await openApp(app);
       await openTaskShell(app, page);
       const work = page.url();
-      await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+      await expect(
+        taskShell(page).locator(".xterm-helper-textarea"),
+      ).toBeFocused();
       await sendKeys(app, [...typed("kept"), ...ENTER]);
       await expectTerminalText(page, "echo:kept");
 

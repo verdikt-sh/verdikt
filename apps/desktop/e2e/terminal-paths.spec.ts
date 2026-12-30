@@ -9,6 +9,7 @@ import { type FakeOpen, installFakeOpen } from "./fake-open.js";
 import { withApp } from "./launch-app.js";
 import { heading } from "./new-task-screen.js";
 import { reader } from "./reader-screen.js";
+import { taskShell } from "./script-tasks.js";
 import {
   clickHoveredLink,
   hoverLink,
@@ -91,7 +92,9 @@ test("shows a path of the worktree the program prints in the reader on a ⌘-cli
 
     await clickHoveredLink(page, OPENING_MODIFIER);
     await expect(reader(page, "a.ts, source")).toBeVisible();
-    await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+    await expect(
+      taskShell(page).locator(".xterm-helper-textarea"),
+    ).toBeFocused();
 
     await printed(page, "src/b.ts(12,5)");
     await hoverLink(page, startOf("src/b.ts(12,5)"));
@@ -126,7 +129,9 @@ test("keeps the ⌘-click on a path from a program that reports the mouse, and s
     await clickHoveredLink(page, OPENING_MODIFIER);
 
     await expect(reader(page, "a.ts, source")).toBeVisible();
-    await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+    await expect(
+      taskShell(page).locator(".xterm-helper-textarea"),
+    ).toBeFocused();
     await page.waitForTimeout(NOTHING_OPENED_MS);
     await expect(terminalScreen(page)).not.toContainText(MOUSE_REPORT);
 
