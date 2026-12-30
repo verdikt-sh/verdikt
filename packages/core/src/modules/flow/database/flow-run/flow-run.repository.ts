@@ -126,6 +126,20 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
     return this.withSteps(runs);
   }
 
+  public byIds(runIds: readonly string[]): Promise<FlowRunAggregate[]> {
+    return readList(runIds, async (asked) =>
+      this.withSteps(
+        await this.db
+          .selectFrom("flow_run")
+          .selectAll()
+          .where("id", "in", asked)
+          .orderBy("started_at")
+          .orderBy("id")
+          .execute(),
+      ),
+    );
+  }
+
   public async getById(id: AggregateID): Promise<FlowRunAggregate | null> {
     const runs = await this.db
       .selectFrom("flow_run")

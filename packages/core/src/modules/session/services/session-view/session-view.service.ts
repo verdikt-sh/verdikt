@@ -86,17 +86,22 @@ export class SessionViewService {
     return new Map(sessions.map(({ id, title }) => [id, title]));
   }
 
-  public async callerOf(sessionId: string): Promise<SessionCaller | null> {
-    const session = await this.sessions.getById(sessionId);
-    return session === null
-      ? null
-      : {
+  public async callersOf(
+    sessionIds: readonly string[],
+  ): Promise<Map<string, SessionCaller>> {
+    const sessions = await this.sessions.findByIds(sessionIds);
+    return new Map(
+      sessions.map((session) => [
+        session.id,
+        {
           taskId: session.taskId,
           laneId: session.laneId,
           agent:
             this.agents.find(session.agent)?.description.shortLabel ??
             session.agent,
-        };
+        },
+      ]),
+    );
   }
 
   public async countsFor(

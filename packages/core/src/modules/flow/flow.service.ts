@@ -709,6 +709,10 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.standingOf(runId);
   }
 
+  public tasksOfRuns(runIds: readonly string[]): Promise<Map<string, string>> {
+    return this.reads.tasksOfRuns(runIds);
+  }
+
   public waitsOnFailedStep(runId: string): Promise<boolean> {
     return this.reads.waitsOnFailedStep(runId);
   }

@@ -271,6 +271,13 @@ export class FlowRunReadService {
     return run.parent() === null ? [] : this.labelsUp(run, seq);
   }
 
+  public async tasksOfRuns(
+    runIds: readonly string[],
+  ): Promise<Map<string, string>> {
+    const runs = await this.runs.byIds(runIds);
+    return new Map(runs.map(({ id, taskId }) => [id, taskId]));
+  }
+
   public async standingOf(runId: string): Promise<RunStanding | null> {
     const run = await this.runs.getById(runId);
     return (

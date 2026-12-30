@@ -96,7 +96,8 @@ export class ToolCallerService implements OnModuleInit {
     sessionId: string,
     { words, left }: ToolArrival,
   ): Promise<ToolReply> {
-    const caller = await this.sessions.callerOf(sessionId);
+    const callers = await this.sessions.callersOf([sessionId]);
+    const caller = callers.get(sessionId) ?? null;
     if (caller === null) {
       return {
         code: TOOL_COMMAND_CODES.failed,

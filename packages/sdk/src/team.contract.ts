@@ -92,6 +92,10 @@ export const boardSpaceSchema = z
   .union([z.literal("shown"), z.object({ orgId: z.uuid().nullable() })])
   .default("shown");
 
+export const boardInputSchema = z
+  .object({ space: boardSpaceSchema })
+  .optional();
+
 export const watchBoardInputSchema = z.object({
   after: z.number().int().nonnegative(),
   space: boardSpaceSchema,
@@ -140,7 +144,7 @@ export const putDownInputSchema = z.strictObject({
 });
 
 export const teamContract = {
-  board: oc.output(boardSchema),
+  board: oc.input(boardInputSchema).output(boardSchema),
   watchBoard: oc
     .input(watchBoardInputSchema)
     .output(eventIterator(boardChangeSchema)),
@@ -161,6 +165,7 @@ export const teamContract = {
 };
 
 export type Board = z.infer<typeof boardSchema>;
+export type BoardInput = z.infer<typeof boardInputSchema>;
 export type BoardChange = z.infer<typeof boardChangeSchema>;
 export type BoardMember = z.infer<typeof boardMemberSchema>;
 export type ActivityFlow = z.infer<typeof activityFlowSchema>;

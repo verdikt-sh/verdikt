@@ -11,6 +11,7 @@ import { CommandLineReader } from "@repo/host/command/command-words";
 import { HostProcedures } from "@repo/host/command/host-procedures";
 import type { NamedObject } from "@repo/host/command/object-names";
 import { runnerOf } from "@repo/host/command/runners/index";
+import { SpaceBoundary } from "@repo/host/command/space-boundary";
 import { hostRouter } from "@repo/host/rpc/host.router";
 import { type CommandBed, bootCommands } from "@repo/host/test/command-testing";
 import { createUuidV7 } from "@repo/sdk/uuid-v7";
@@ -74,6 +75,7 @@ describe("the runners", () => {
       minted: [],
       say: () => undefined,
       procedures,
+      boundary: new SpaceBoundary(AT_THE_TERMINAL, bed.spaces),
       sessions: bed.services.sessions,
       questions: bed.questions,
     });

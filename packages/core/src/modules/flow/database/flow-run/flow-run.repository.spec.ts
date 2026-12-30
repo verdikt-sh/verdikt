@@ -510,6 +510,22 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await expect(runs.childrenOf([])).resolves.toEqual([]);
     });
 
+    it("finds many runs by their ids in one read, however long the list is, and none for an unknown id", async () => {
+      await runs.save([run(1), run(2), run(3)]);
+      const unknown = Array.from(
+        { length: 40_000 },
+        (_, index) => `unknown-${String(index)}`,
+      );
+
+      const found = await runs.byIds([idOf(1), idOf(3), ...unknown]);
+
+      expect(found.map(({ id, taskId }) => [id, taskId])).toEqual([
+        [idOf(1), "task-1"],
+        [idOf(3), "task-1"],
+      ]);
+      await expect(runs.byIds([])).resolves.toEqual([]);
+    });
+
     it("lists only the runs not over, the oldest first", async () => {
       const over = run(3);
       over.replyEnded({ seq: 0, marker: false, at: LATER });

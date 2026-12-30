@@ -9,7 +9,7 @@ import { BoardService } from "@repo/core/modules/team/services/board/board.servi
 export class GetBoardQueryHandler implements IQueryHandler<GetBoardQuery> {
   public constructor(private readonly board: BoardService) {}
 
-  public execute(_query: GetBoardQuery): Promise<GetBoardResponseDto> {
-    return this.board.board();
+  public execute({ props }: GetBoardQuery): Promise<GetBoardResponseDto> {
+    return this.board.board(props.space);
   }
 }

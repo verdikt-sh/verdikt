@@ -78,9 +78,9 @@ export class BoardService {
     this.#wholeSince = this.#version;
   }
 
-  public async board(): Promise<Board> {
+  public async board(space: BoardSpace = "shown"): Promise<Board> {
     const next = this.#version;
-    const viewer = await this.viewer();
+    const viewer = await this.viewerOf(space);
     if (viewer === null) {
       return { members: [], cards: [], next };
     }

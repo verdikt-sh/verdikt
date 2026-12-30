@@ -353,11 +353,9 @@ describe("SessionAgentService", () => {
     await expect(
       receiver.askTool(token, { words: ["list"], left }),
     ).resolves.toEqual({ code: 0, out: "list", err: SESSION });
-    await expect(sessions.callerOf(SESSION)).resolves.toEqual({
-      taskId: TASK,
-      laneId: null,
-      agent: "Codex",
-    });
+    await expect(sessions.callersOf([SESSION])).resolves.toEqual(
+      new Map([[SESSION, { taskId: TASK, laneId: null, agent: "Codex" }]]),
+    );
 
     await sessions.ended(SESSION, CLEAN);
 

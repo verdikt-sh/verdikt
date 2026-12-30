@@ -11,6 +11,7 @@ import {
   CONNECT,
   type ConnectedBed,
   MEMBER_PASSWORD,
+  attachedOrgIdOf,
 } from "@repo/host/test/connected-commands";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -19,12 +20,28 @@ const SESSION = "0190a3c2-7b1e-7c00-9000-00000000f001";
 const AGENT: Actor = { kind: "session", taskId: TASK, sessionId: SESSION };
 const MINE = "0190a3c2-7b1e-7c00-8000-00000000f002";
 const MINE_SESSION = "0190a3c2-7b1e-7c00-9000-00000000f002";
+const ORG_TASK = "0190a3c2-7b1e-7c00-8000-00000000f003";
+const ORG_AGENT: Actor = {
+  kind: "session",
+  taskId: ORG_TASK,
+  sessionId: "0190a3c2-7b1e-7c00-9000-00000000f003",
+};
 const NOTES = "# Take notes.\n";
 const VALUE = "npm_0123456789abcdef";
 const REVIEW = ["steps:", "  - id: review", "    ask: Ship it?", ""].join("\n");
 
 describe("the commands of an organization, its members and its devices", () => {
   let connected: ConnectedBed;
+
+  async function agentOfTheOrganization(): Promise<void> {
+    const { bed } = connected;
+    await bed.createTask({
+      id: ORG_TASK,
+      sessionId: ORG_AGENT.kind === "session" ? ORG_AGENT.sessionId : "",
+      prompt: "Rate limit the API",
+      orgId: await attachedOrgIdOf(bed),
+    });
+  }
 
   afterEach(async () => {
     const { errors } = connected.bed;
@@ -185,6 +202,15 @@ describe("the commands of an organization, its members and its devices", () => {
     expect(out).toMatch(/^ID +KIND +TITLE +ORGANIZATION +IN /mu);
     expect(out).toMatch(/^f001 +task +Fix the login +Northwind /mu);
     expect(out).toMatch(/^f002 +task +Write the docs +personal /mu);
+    await agentOfTheOrganization();
+    const ofTheAgent = await bed.run(["task", "list", "--archived"], {
+      actor: ORG_AGENT,
+    });
+    expect(ofTheAgent).toMatchObject({
+      exit: 0,
+      out: expect.stringMatching(/^f001 +task +Fix the login /mu),
+    });
+    expect(ofTheAgent.out).not.toContain("Write the docs");
   });
 
   it("marks each automation of archived runs with its organization", async () => {
@@ -224,6 +250,15 @@ describe("the commands of an organization, its members and its devices", () => {
 
     expect(out).toMatch(/^\w+ +Client report +1 +\S+ +no +Northwind /mu);
     expect(out).toMatch(/^\w+ +Own report +1 +\S+ +no +personal /mu);
+    await agentOfTheOrganization();
+    const ofTheAgent = await bed.run(["automation", "archived"], {
+      actor: ORG_AGENT,
+    });
+    expect(ofTheAgent).toMatchObject({
+      exit: 0,
+      out: expect.stringContaining("Client report"),
+    });
+    expect(ofTheAgent.out).not.toContain("Own report");
   });
 
   it("marks each tool call with its organization, reading every one at once", async () => {
@@ -242,6 +277,17 @@ describe("the commands of an organization, its members and its devices", () => {
     expect(out).toMatch(/^\w+ +notes +.+ +you +Northwind /mu);
     expect(out).toMatch(/^\w+ +notes +.+ +you +personal /mu);
     expect(lastCalls).toHaveBeenCalledOnce();
+    await agentOfTheOrganization();
+    const ofTheAgent = await bed.run(["tool", "calls", "--json"], {
+      actor: ORG_AGENT,
+    });
+    expect(ofTheAgent.exit).toBe(0);
+    const { calls }: { calls: { orgId: string | null }[] } = JSON.parse(
+      ofTheAgent.out,
+    );
+    expect(calls.map(({ orgId }) => orgId)).toEqual([
+      await attachedOrgIdOf(bed),
+    ]);
   });
 
   it("waits for a call of an organization other than the one shown", async () => {
@@ -392,6 +438,7 @@ describe("the commands of an organization, its members and its devices", () => {
       id: TASK,
       sessionId: SESSION,
       prompt: "Fix the login",
+      orgId: await attachedOrgIdOf(bed),
     });
     await expect(
       bed.run(["member", "invite"], { actor: AGENT }),

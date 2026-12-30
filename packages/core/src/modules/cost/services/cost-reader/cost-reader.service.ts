@@ -27,10 +27,15 @@ export class CostReaderService {
 
   public async of(space: CostReportSpace): Promise<CostReader> {
     const reader = await this.everywhere();
-    if (space.kind === "mine") {
-      return reader;
-    }
     const { attached, spaces } = reader;
+    if (space.kind === "mine") {
+      return {
+        personal: true,
+        attached,
+        spaces: new Map(),
+        everyone: new Set(),
+      };
+    }
     return {
       personal: false,
       attached,

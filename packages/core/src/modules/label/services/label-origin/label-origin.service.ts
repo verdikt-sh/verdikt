@@ -94,7 +94,8 @@ export class LabelOriginService
       const run = await this.flows.standingOf(actor.runId);
       return { origin: "flow", name: run?.flowName ?? "" };
     }
-    const caller = await this.sessions.callerOf(actor.sessionId);
+    const callers = await this.sessions.callersOf([actor.sessionId]);
+    const caller = callers.get(actor.sessionId);
     return { origin: "agent", name: caller?.agent ?? "" };
   }
 

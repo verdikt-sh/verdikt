@@ -17,6 +17,7 @@ import {
   readRequest,
 } from "@repo/host/command/command-frames";
 import type { CommandServer } from "@repo/host/command/command-server";
+import type { CommandSpaces } from "@repo/host/command/space-boundary";
 import { hostRouter, type HostServices } from "@repo/host/rpc/host.router";
 import { CommandSocket } from "@repo/host/transport/command-socket";
 
@@ -26,6 +27,7 @@ export interface CommandDoorsInput {
   readonly processes: Pick<ProcessService, "snapshot" | "peerOf">;
   readonly logger: LoggerPort;
   readonly dataFolder: string;
+  readonly spaces: CommandSpaces;
 }
 
 const LAST_WORDS_MS = 500;
@@ -95,13 +97,14 @@ export class CommandDoors {
       import("@repo/host/command/command-server"),
       import("@repo/host/command/runners/index"),
     ]);
-    const { services, app, logger } = this.input;
+    const { services, app, logger, spaces } = this.input;
     return new Server({
       router: hostRouter,
       services,
       app,
       runnerOf,
       logger,
+      spaces,
       stopping: this.stopping.signal,
     });
   }

@@ -2,8 +2,11 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import { ServerService } from "@repo/core/modules/server/server.service";
 import type { FakeSyncScriptInput } from "@repo/core/modules/sync/services/sync-session/fake-sync-session.service";
 import { bootCommands, type CommandBed } from "@repo/host/test/command-testing";
+import { vi } from "vitest";
 
 export const MEMBER_PASSWORD = "correct-horse-battery";
 
@@ -92,6 +95,19 @@ export async function bootBesideAServer({
       await rm(directory, { recursive: true, force: true });
     },
   };
+}
+
+export function attachedOrgIdOf(bed: CommandBed): Promise<string> {
+  return vi.waitFor(async () => {
+    const orgId = await bed.app.get(ServerService).shownOrganisation();
+    const attached = await bed.app
+      .get(PreferenceService)
+      .attachedOrganisations();
+    if (orgId === null || !attached.has(orgId)) {
+      throw new Error("no organization is attached yet");
+    }
+    return orgId;
+  });
 }
 
 export async function bootConnected(

@@ -301,8 +301,10 @@ export class SessionService implements OnApplicationBootstrap {
     return (await this.sessions.findAll()).map((session) => session.wording);
   }
 
-  public callerOf(sessionId: string): Promise<SessionCaller | null> {
-    return this.views.callerOf(sessionId);
+  public callersOf(
+    sessionIds: readonly string[],
+  ): Promise<Map<string, SessionCaller>> {
+    return this.views.callersOf(sessionIds);
   }
 
   public eventsOf(sessionId: string): Promise<SessionEventMoment[]> {

@@ -655,7 +655,7 @@ describe("the cost report", () => {
     });
   });
 
-  it("reads the costs of one organisation there, and of all of them in Personal", async () => {
+  it("reads the costs of one organisation there, and only what belongs to none in Personal", async () => {
     await bed.module
       .get(PreferenceService)
       .attachOrganisation({ orgId: ORG, owner: ME });
@@ -678,11 +678,8 @@ describe("the cost report", () => {
     await expect(
       total({ space: { kind: "organisation", orgId: GONE } }),
     ).resolves.toBe(0);
-    await expect(amounts("organisation")).resolves.toEqual({
-      "An organization": 2,
-      Personal: 1,
-    });
-    await expect(offered(MINE)).resolves.toContain("organisation");
+    await expect(total({ space: MINE })).resolves.toBe(1);
+    await expect(offered(MINE)).resolves.not.toContain("organisation");
     await expect(offered(there)).resolves.not.toContain("organisation");
   });
 

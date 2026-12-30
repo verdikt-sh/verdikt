@@ -112,7 +112,7 @@ function scopeText(
   scope: CostReport["scope"],
 ): string {
   if (organisation === null) {
-    return "All your work";
+    return "Personal";
   }
   return scope === "everyone" ? organisation : `${organisation} · Your work`;
 }
