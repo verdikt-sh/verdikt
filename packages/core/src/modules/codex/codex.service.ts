@@ -182,7 +182,7 @@ export class CodexService implements OnApplicationBootstrap {
     { start, effort, listed, fastMode }: PreparedLaunch,
   ): Promise<AgentSessionLaunch> {
     const variable = start.hooks?.commandVariable ?? null;
-    const waitMs = start.playsStep ? STEP_ANSWER_WAIT_MS : ANSWER_WAIT_MS;
+    const waitMs = start.playsStepPrompt ? STEP_ANSWER_WAIT_MS : ANSWER_WAIT_MS;
     const [trusted, own] = await Promise.all([
       variable === null
         ? null
@@ -192,7 +192,7 @@ export class CodexService implements OnApplicationBootstrap {
     if (trusted === null) {
       this.logger.warn("a Codex session starts without its hooks");
     }
-    if (own === null && start.playsStep) {
+    if (own === null && start.playsStepPrompt) {
       throw new AgentCannotPlayStepException(SETTINGS_UNREAD);
     }
     if (own === null) {

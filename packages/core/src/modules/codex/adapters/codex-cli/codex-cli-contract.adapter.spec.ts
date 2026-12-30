@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 interface Codex {
   signedIn: boolean;
+  ownProvider: boolean;
   trusts: boolean;
   broken: boolean;
 }
@@ -36,7 +37,12 @@ interface Opened {
   close: () => Promise<void>;
 }
 
-const SOUND: Codex = { signedIn: true, trusts: true, broken: false };
+const SOUND: Codex = {
+  signedIn: true,
+  ownProvider: false,
+  trusts: true,
+  broken: false,
+};
 const SETTINGS: CodexSettings = {
   instructions: "Answer in haiku.",
   model: "gpt-5.5",
@@ -83,7 +89,10 @@ const REVIEW = {
 
 const OFF = { ...REVIEW, name: "off", scope: "user" };
 
-function programOf({ signedIn, trusts, broken }: Codex, homes: string): string {
+function programOf(
+  { signedIn, ownProvider, trusts, broken }: Codex,
+  homes: string,
+): string {
   return `#!${process.execPath}
 const { appendFileSync } = require("node:fs");
 const { createInterface } = require("node:readline");
@@ -111,6 +120,7 @@ if (asked === "debug") {
       appendFileSync(${JSON.stringify(homes)}, JSON.stringify(["skills", process.env.CODEX_HOME ?? null]) + "\\n");
       console.log(JSON.stringify({ id, result: { data: params.cwds.map((cwd) => ({ cwd, errors: [], skills: [${JSON.stringify({ ...REVIEW, enabled: true })}, ${JSON.stringify({ ...OFF, enabled: false })}] })) } }));
     }
+    if (method === "account/read") console.log(JSON.stringify({ id, result: { account: null, requiresOpenaiAuth: ${String(!ownProvider)} } }));
     if (method === "config/read") console.log(JSON.stringify({ id, result: { config: { model: "gpt-5.5", service_tier: "fast", sandbox_mode: "read-only", default_permissions: "mine", model_provider: "openai", cli_auth_credentials_store: "keyring", shell_environment_policy: { inherit: "core", exclude: null, include_only: null, set: { PATH: "/opt/mine" } }, sandbox_workspace_write: { writable_roots: ["/opt/shared"], network_access: false }, developer_instructions: "Answer in haiku.", projects: { "/work/repo": { trust_level: "trusted" }, "/work/other": {} } } } }));
   });
 } else if (asked === "trust") {
@@ -171,7 +181,7 @@ async function onDisk(codex: Codex): Promise<Opened> {
 
 function inMemory(codex: Codex): Promise<Opened> {
   const cli = new FakeCodexCliAdapter();
-  cli.signedIn = codex.broken ? null : codex.signedIn;
+  cli.signedIn = codex.broken ? null : codex.signedIn || codex.ownProvider;
   cli.trust = Promise.resolve(
     codex.trusts && !codex.broken ? "given" : "refused",
   );
@@ -231,6 +241,15 @@ describe.each([
       await expect(cli.isSignedIn(executable)).resolves.toBe(signedIn);
     },
   );
+
+  it("counts a user whose settings name a provider that needs no sign-in as signed in", async () => {
+    const { cli, executable } = await open({
+      signedIn: false,
+      ownProvider: true,
+    });
+
+    await expect(cli.isSignedIn(executable)).resolves.toBe(true);
+  });
 
   it("gives a key and a hash for each hook of Verdikt, never for one of the user", async () => {
     const { cli, executable } = await open();

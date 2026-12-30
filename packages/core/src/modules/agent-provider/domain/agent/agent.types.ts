@@ -148,7 +148,7 @@ export interface AgentStart {
   permissionMode: AgentPermissionMode;
   instruction: string;
   isStep: boolean;
-  playsStep: boolean;
+  playsStepPrompt: boolean;
   stepInstruction: string | null;
   hasCommand: boolean;
   accountEnv: Readonly<Record<string, string>>;

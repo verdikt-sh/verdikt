@@ -50,6 +50,7 @@ import {
 import { RepoAggregate } from "@repo/core/modules/repo/domain/repo/repo.aggregate";
 import { CoreRepoModule } from "@repo/core/modules/repo/repo.module";
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
+import { SessionService } from "@repo/core/modules/session/session.service";
 import { FakeShellEnvironmentAdapter } from "@repo/core/modules/shell-environment/adapters/shell-environment/fake-shell-environment.adapter";
 import { SHELL_ENVIRONMENT_PORT } from "@repo/core/modules/shell-environment/adapters/shell-environment/shell-environment.port";
 import {
@@ -99,6 +100,15 @@ export const WITH_COMMAND = {
   VERDIKT_AGENT_COMMAND_EXECUTABLE: "/Applications/Verdikt",
   VERDIKT_COMMAND_CLIENT: "/Applications/cli/verdikt.cjs",
 };
+
+export function takesCommands(module: INestApplicationContext): void {
+  module.get(SessionService, { strict: false }).answerHooksWith({
+    commands: {
+      run: () => Promise.resolve(),
+      ended: () => Promise.resolve(),
+    },
+  });
+}
 
 export const FAKE_CLAUDE: FakeClaudeCodeFile = {
   path: "/fake/bin/claude",

@@ -26,7 +26,7 @@ const START: AgentStart = {
   permissionMode: "own",
   instruction: "Say hi.",
   isStep: false,
-  playsStep: false,
+  playsStepPrompt: false,
   stepInstruction: null,
   hasCommand: false,
   accountEnv: {},
@@ -56,7 +56,7 @@ const SERVERS = JSON.stringify({
 
 const STEP: Partial<AgentStart> = {
   isStep: true,
-  playsStep: true,
+  playsStepPrompt: true,
   stepInstruction: "Return it.",
   hasCommand: true,
   hooks: HOOKS,
@@ -393,7 +393,9 @@ describe("GrokService", () => {
           "--rules",
           "Say hi.",
           "--",
-          "Return it.\n\nFix the login",
+          expect.stringMatching(
+            /no longer applies[^]*Return it\.\n\nFix the login$/u,
+          ),
         ]);
       },
     );

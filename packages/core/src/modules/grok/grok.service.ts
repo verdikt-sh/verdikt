@@ -154,13 +154,13 @@ export class GrokService {
     command: string,
     { start, effort }: { start: AgentStart; effort: AgentEffort | null },
   ): Promise<AgentSessionLaunch> {
-    if (start.playsStep) {
+    if (start.playsStepPrompt) {
       await this.steps.requireSandbox(start);
     }
     const variable = start.hooks?.commandVariable ?? null;
     const plugin = variable === null ? null : await this.pluginOf(variable);
     const serversFolder =
-      start.mcpConfig === null && !start.playsStep
+      start.mcpConfig === null && !start.playsStepPrompt
         ? null
         : await this.steps.serversFolderOf(command, start);
     return {

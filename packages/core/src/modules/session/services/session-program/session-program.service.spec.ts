@@ -13,7 +13,10 @@ import {
   bootSessionAccounts,
   type SessionAccountBed,
 } from "@repo/core/test-utils/session-account-testing";
-import { WITH_COMMAND } from "@repo/core/test-utils/task-creation-testing";
+import {
+  takesCommands,
+  WITH_COMMAND,
+} from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
@@ -43,6 +46,7 @@ describe("SessionProgramService", () => {
   beforeEach(async () => {
     started = [];
     bed = await bootSessionAccounts({ env: WITH_COMMAND });
+    takesCommands(bed.module);
     sessions = bed.module.get(SessionService);
     await create(SESSION, null);
   });

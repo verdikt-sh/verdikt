@@ -9,6 +9,7 @@ import {
   settingsIn,
   listedModelsIn,
   listedSkillsIn,
+  needsSignIn,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.mapper";
 import type {
   CodexCliPort,
@@ -104,7 +105,9 @@ export class NodeCodexCliAdapter implements CodexCliPort {
       return true;
     }
     const said = `${textOf(ran.output)}${textOf(ran.stderr)}`;
-    return said.includes(NOT_SIGNED_IN) ? false : null;
+    return said.includes(NOT_SIGNED_IN)
+      ? !(await this.needsSignIn(executable))
+      : null;
   }
 
   public async trustOf(
@@ -181,6 +184,18 @@ export class NodeCodexCliAdapter implements CodexCliPort {
       logger.warn("the codex print could not start", { err: error });
       return { kind: "stopped" };
     }
+  }
+
+  private async needsSignIn(executable: string): Promise<boolean> {
+    const needs = await this.answered(executable, {
+      id: "account",
+      args: [],
+      env: this.options.shell.agentEnvironment({}),
+      method: "account/read",
+      params: { refreshToken: false },
+      read: needsSignIn,
+    });
+    return needs ?? true;
   }
 
   private async answered<T>(

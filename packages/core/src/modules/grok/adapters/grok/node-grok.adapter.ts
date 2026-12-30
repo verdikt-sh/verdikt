@@ -75,6 +75,7 @@ const MODELS_OUTPUT_BYTES = 8 * 1024 * 1024;
 
 const SIGNED_IN = "Logged in";
 const NOT_SIGNED_IN = "Not logged in";
+const NOT_AUTHENTICATED = "not authenticated";
 
 const SERVERS_FILE = ".mcp.json";
 const SERVERS_KEPT_MS = 30 * 24 * 60 * 60 * 1000;
@@ -141,9 +142,19 @@ export class NodeGrokAdapter implements GrokPort {
       return null;
     }
     if (said.includes(NOT_SIGNED_IN)) {
-      return false;
+      return this.hasKey(executable);
     }
     return said.includes(SIGNED_IN) ? true : null;
+  }
+
+  private async hasKey(executable: string): Promise<boolean | null> {
+    const said = await this.printedBy(executable, {
+      id: "key",
+      env: {},
+      args: ["models"],
+      timeoutMs: SIGN_IN_TIMEOUT_MS,
+    });
+    return said === null ? null : !said.includes(NOT_AUTHENTICATED);
   }
 
   public async listedModels(

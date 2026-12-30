@@ -319,7 +319,7 @@ function NotOpened({
   onRetry,
 }: NotOpenedProps) {
   const run = useFlowRun(sessionId);
-  if (ending.kind === "refused" && ending.code === "SESSION.RUNS_ONCE") {
+  if (ending.kind === "refused" && ending.code === "SESSION.CANNOT_RESUME") {
     return <RanOnceScreen sessionId={sessionId} cause={endingText(ending)} />;
   }
   if (ending.kind === "refused" && ending.code === "FLOW_START.NOT_TRUSTED") {

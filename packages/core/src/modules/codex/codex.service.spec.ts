@@ -42,7 +42,7 @@ const START: AgentStart = {
   permissionMode: "own",
   instruction: 'Say "hi".',
   isStep: false,
-  playsStep: false,
+  playsStepPrompt: false,
   stepInstruction: null,
   hasCommand: false,
   accountEnv: {},
@@ -264,7 +264,11 @@ describe("CodexService", () => {
     expect(args).toContain(MCP_OPTION);
   });
 
-  const STEP = { isStep: true, playsStep: true, stepInstruction: "Return it." };
+  const STEP = {
+    isStep: true,
+    playsStepPrompt: true,
+    stepInstruction: "Return it.",
+  };
 
   it.each([
     { conversation: { kind: "resume", id: CONVERSATION } as const },
@@ -280,7 +284,9 @@ describe("CodexService", () => {
       expect(args.slice(-3)).toEqual([
         "--",
         CONVERSATION,
-        "Return it.\n\nFix the login",
+        expect.stringMatching(
+          /no longer applies[^]*Return it\.\n\nFix the login$/u,
+        ),
       ]);
     },
   );

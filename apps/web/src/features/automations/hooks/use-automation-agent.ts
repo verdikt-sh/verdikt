@@ -41,7 +41,7 @@ export function useAutomationAgent({
   const found = lookups
     .filter(
       ({ agent, lookup }) =>
-        lookup.status === "found" && agentCan(agent, "sessions"),
+        lookup.status === "found" && agentCan(agent, "steps"),
     )
     .map(({ agent }) => agent);
   const offersAnother = found.some((agent) => agent.id !== id);

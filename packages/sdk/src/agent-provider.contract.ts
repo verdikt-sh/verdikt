@@ -11,6 +11,7 @@ export const agentCapabilitySchema = z.enum([
   "sessions",
   "models",
   "status",
+  "steps",
   "resume",
   "locks-folder",
   "command",

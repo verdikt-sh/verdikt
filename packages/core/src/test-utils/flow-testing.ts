@@ -94,6 +94,7 @@ import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   bootTaskCreation,
+  takesCommands,
   type TaskCreationBed,
   type TaskCreationBedOptions,
 } from "@repo/core/test-utils/task-creation-testing";
@@ -158,6 +159,7 @@ export async function bootFlows(
     ],
   });
   forgetsRemovedFiles(bed);
+  takesCommands(bed.module);
   const repo = await bed.addRepo({ root: FLOW_BED_ROOT, userName: "Ada" });
   return {
     ...bed,

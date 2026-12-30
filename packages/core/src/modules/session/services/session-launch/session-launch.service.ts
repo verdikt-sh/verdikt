@@ -12,7 +12,7 @@ import {
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
 import type { TaskLock } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
-import { SessionRunsOnceException } from "@repo/core/modules/session/domain/session/session.exceptions";
+import { SessionCannotResumeException } from "@repo/core/modules/session/domain/session/session.exceptions";
 import {
   AGENT_COMMAND_VARIABLE,
   HOOK_TOKEN_VARIABLE,
@@ -132,6 +132,7 @@ export class SessionLaunchService {
     });
     const { hooks, plugins, path, tools, mailbox } = opened;
     try {
+      this.requireMailbox(session, { agent, mailbox, label });
       const start = this.sessionStart.agentStartOf(session, {
         accountEnv,
         hooks: agentHooksOf(hooks, plugins.env),
@@ -159,7 +160,7 @@ export class SessionLaunchService {
           folder,
         }),
       });
-      if (start.playsStep && !launch.tellsStatus) {
+      if (start.playsStepPrompt && !launch.tellsStatus) {
         throw new AgentCannotPlayStepException(
           `Verdikt could not set up the hooks that tell when ${label} is done, so this step did not start: retry it.`,
         );
@@ -215,7 +216,7 @@ export class SessionLaunchService {
     }: { resumes: boolean; namedBy: "verdikt" | "agent"; label: string },
   ): void {
     if (session.started && !resumes) {
-      throw new SessionRunsOnceException(
+      throw new SessionCannotResumeException(
         "this agent cannot go on with a conversation it started",
         { metadata: { sessionId: session.id } },
       );
@@ -223,6 +224,26 @@ export class SessionLaunchService {
     if (session.awaitsFirstStart() && this.isLost(session, namedBy)) {
       throw new AgentCannotPlayStepException(
         `${label} did not tell Verdikt which conversation this step had, so it cannot go on from it: retry the step.`,
+      );
+    }
+  }
+
+  private requireMailbox(
+    session: SessionAggregate,
+    {
+      agent,
+      mailbox,
+      label,
+    }: Pick<SessionLaunchInput, "agent" | "label"> &
+      Pick<OpenedStart, "mailbox">,
+  ): void {
+    if (
+      session.awaitsFirstStart() &&
+      agent.commandDoor === "mailbox" &&
+      mailbox === null
+    ) {
+      throw new AgentCannotPlayStepException(
+        `Verdikt could not open the mailbox ${label} records its outputs through, so this step did not start: retry it.`,
       );
     }
   }

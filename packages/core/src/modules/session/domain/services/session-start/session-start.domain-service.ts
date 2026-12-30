@@ -10,6 +10,7 @@ import type { TaskLock } from "@repo/core/modules/session/domain/services/sessio
 import {
   AGENT_INSTRUCTION,
   COMMANDING_AGENT_INSTRUCTION,
+  WITH_COMMAND_NAME,
   WITHOUT_COMMAND_NAME,
 } from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
@@ -96,7 +97,7 @@ export class SessionStartDomainService {
       permissionMode: session.permissionMode,
       instruction: this.instructionOf(stepInstruction, options.hasCommand),
       isStep: this.isStep(session),
-      playsStep: session.awaitsFirstStart(),
+      playsStepPrompt: session.awaitsFirstStart(),
       stepInstruction,
       skillsFolder: skills?.folder ?? null,
     };
@@ -106,9 +107,9 @@ export class SessionStartDomainService {
     { stepInstruction }: SessionAggregate,
     hasCommand: boolean,
   ): string | null {
-    return stepInstruction === null || hasCommand
-      ? stepInstruction
-      : `${stepInstruction}\n\n${WITHOUT_COMMAND_NAME}`;
+    return stepInstruction === null
+      ? null
+      : `${stepInstruction}\n\n${hasCommand ? WITH_COMMAND_NAME : WITHOUT_COMMAND_NAME}`;
   }
 
   private instructionOf(

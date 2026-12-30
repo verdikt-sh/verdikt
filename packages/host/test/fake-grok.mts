@@ -287,6 +287,12 @@ if (args[0] === "agent") {
   serveModels();
 } else if (args[0] === "whoami") {
   whoAmI();
+} else if (args[0] === "models") {
+  process.stdout.write(
+    account.email() === null
+      ? "You are not authenticated.\n"
+      : "You are logged in with x.ai.\n",
+  );
 } else if (args[0] === "login") {
   process.stderr.write(
     "Opening your browser. If it does not open, visit:\n  https://example.com/grok/authorize\n",

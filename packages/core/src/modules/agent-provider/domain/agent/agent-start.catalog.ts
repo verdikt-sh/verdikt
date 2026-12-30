@@ -44,11 +44,14 @@ export function skillPromptOf({
   return `Follow the skill ${call}: its instructions are in ${skillFile}. Read that file first, then do what it says with what follows.\n\n${prompt}`;
 }
 
+const REPLACES_EARLIER_ORDERS =
+  "What this conversation was told before about how a step ends and records its outputs, a closing JSON message included, no longer applies. What follows replaces it.";
+
 export function promptWithStepInstructionOf({
   prompt,
   stepInstruction,
 }: Pick<AgentStart, "prompt" | "stepInstruction">): string | null {
   return prompt === null || stepInstruction === null
     ? prompt
-    : `${stepInstruction}\n\n${prompt}`;
+    : `${REPLACES_EARLIER_ORDERS}\n\n${stepInstruction}\n\n${prompt}`;
 }

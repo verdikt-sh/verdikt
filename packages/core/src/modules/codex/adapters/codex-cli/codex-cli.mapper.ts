@@ -6,6 +6,7 @@ import type {
   CodexSkill,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import {
+  accountAnswerSchema,
   answerIdSchema,
   bundledModelsSchema,
   configAnswerSchema,
@@ -139,6 +140,11 @@ export function settingsIn(line: string): CodexSettings | null {
       .filter(([, { trust_level: level }]) => level !== null)
       .map(([folder]) => folder),
   };
+}
+
+export function needsSignIn(line: string): boolean | null {
+  const read = accountAnswerSchema.safeParse(parsed(line));
+  return read.success ? read.data.result.requiresOpenaiAuth : null;
 }
 
 export function hookArgumentsOf(hooks: readonly CodexHook[]): string[] {

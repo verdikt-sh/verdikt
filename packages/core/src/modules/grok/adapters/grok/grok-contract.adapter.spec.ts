@@ -22,7 +22,7 @@ import { FakeShellEnvironmentAdapter } from "@repo/core/test-utils/fake-adapters
 import { bootRealProcessService } from "@repo/core/test-utils/process-testing";
 import { afterEach, describe, expect, it } from "vitest";
 
-type Told = "in" | "out" | "nothing" | "failure";
+type Told = "in" | "out" | "key" | "nothing" | "failure";
 
 interface Opened {
   grok: GrokPort;
@@ -102,6 +102,7 @@ const CALLED = [
 const SAID: Readonly<Record<Told, string>> = {
   in: "Logged in as ada@example.com",
   out: "Not logged in",
+  key: "Not logged in",
   nothing: "?",
   failure: "",
 };
@@ -109,6 +110,7 @@ const SAID: Readonly<Record<Told, string>> = {
 const SIGNED_IN: Readonly<Record<Told, boolean | null>> = {
   in: true,
   out: false,
+  key: true,
   nothing: null,
   failure: null,
 };
@@ -133,6 +135,7 @@ if (args.includes("--single")) {
   console.error("a warning");
   console.log(JSON.stringify({ text: "Answer to " + asked, is_error: asked === "refuse" }));
 }
+if (args.join(" ") === "models") console.log(${JSON.stringify(told === "key" ? "You are using XAI_API_KEY." : "You are not authenticated.")});
 if (args[0] === "whoami") console.log(${JSON.stringify(SAID[told])});
 if (args.join(" ") === "agent --no-leader stdio") {
   createInterface({ input: process.stdin }).on("line", (line) => {
@@ -264,8 +267,8 @@ describe.each([
     );
   });
 
-  it.each(["in", "out", "nothing"] as const)(
-    "says whether the user is signed in: %s",
+  it.each(["in", "out", "key", "nothing"] as const)(
+    "says whether the user is signed in, a key of their own included: %s",
     async (told) => {
       const { grok, executable } = await open(told);
 

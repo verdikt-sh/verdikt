@@ -45,8 +45,8 @@ export class SessionMemberTaskGoneException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.SESSION_MEMBER_TASK_GONE;
 }
 
-export class SessionRunsOnceException extends ExceptionBase {
-  public readonly code = EXCEPTION_CODES.SESSION_RUNS_ONCE;
+export class SessionCannotResumeException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.SESSION_CANNOT_RESUME;
 }
 
 export class SessionSkillFileMissingException extends ExceptionBase {

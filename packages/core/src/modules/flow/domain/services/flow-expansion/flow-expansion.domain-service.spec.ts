@@ -1298,7 +1298,7 @@ describe("FlowExpansionDomainService", () => {
     });
 
     expect(start.instruction).toBe(
-      'For this step, use the tools stats/.\n\nThis step of a Verdikt flow returns values to the steps after it: record each one once with `verdikt output <name>=<value>`, even if its skill says to use `"$VERDIKT_COMMAND" output`. It returns pr_url (url, required) and notes (text). The step does not end while a required one is missing.',
+      "For this step, use the tools stats/.\n\nThis step of a Verdikt flow returns values to the steps after it: record each one once with `verdikt output <name>=<value>`. It returns pr_url (url, required) and notes (text). The step does not end while a required one is missing.",
     );
   });
 

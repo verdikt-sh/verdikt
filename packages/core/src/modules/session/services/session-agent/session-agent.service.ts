@@ -62,16 +62,36 @@ export class SessionAgentService {
       return;
     }
     const { steps, conversation } = this.agents.sessionsOf(session.agent);
-    const reason = await steps.refusalIn(
-      place,
-      this.sessionStart.conversationOf(
-        session,
-        conversation?.namedBy ?? "verdikt",
+    const [signedOut, refused] = await Promise.all([
+      this.signedOutReason(session.agent, place),
+      steps.refusalIn(
+        place,
+        this.sessionStart.conversationOf(
+          session,
+          conversation?.namedBy ?? "verdikt",
+        ),
       ),
-    );
+    ]);
+    const reason = signedOut ?? refused;
     if (reason !== null) {
       throw new AgentCannotPlayStepException(reason);
     }
+  }
+
+  private async signedOutReason(
+    agent: string,
+    { accountEnv }: SessionPlace,
+  ): Promise<string | null> {
+    const { signIn } = this.agents.get(agent);
+    const isAddedAccount = Object.keys(accountEnv).length > 0;
+    if (
+      signIn === null ||
+      isAddedAccount ||
+      (await signIn.state()) !== "signed-out"
+    ) {
+      return null;
+    }
+    return `${this.labelOf(agent)} is signed out, so this step did not start. Run ${signIn.command} in a terminal, then retry the step.`;
   }
 
   public defaultAgent(): Promise<string> {
@@ -91,6 +111,11 @@ export class SessionAgentService {
     { lock, accountEnv, folderOf }: AgentStartInput,
   ): Promise<AgentSessionLaunch> {
     const sessions = this.agents.sessionsOf(session.agent);
+    if (session.awaitsFirstStart() && !this.agents.playsSteps(session.agent)) {
+      throw new AgentCannotPlayStepException(
+        `${this.labelOf(session.agent)} cannot play a step of a flow: give this step another agent.`,
+      );
+    }
     const skillFile = await this.skillFileOf(session);
     const ready = await sessions.prepare({
       model: session.model,

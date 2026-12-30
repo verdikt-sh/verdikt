@@ -92,4 +92,9 @@ export const configAnswerSchema = z.object({
   }),
 });
 
+export const accountAnswerSchema = z.object({
+  id: z.number(),
+  result: z.object({ requiresOpenaiAuth: z.boolean() }),
+});
+
 export const answerIdSchema = z.object({ id: z.number() });

@@ -106,5 +106,8 @@ export const COMMANDING_AGENT_INSTRUCTION: string = [
   ...AFTER_LABEL,
 ].join("\n");
 
+export const WITH_COMMAND_NAME =
+  'Always run `verdikt` where a text says "$VERDIKT_COMMAND", a skill included.';
+
 export const WITHOUT_COMMAND_NAME =
   'This session has no `verdikt` command: run "$VERDIKT_COMMAND" where a text says `verdikt`.';

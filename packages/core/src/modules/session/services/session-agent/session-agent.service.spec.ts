@@ -30,6 +30,7 @@ import { fakeGrokOf } from "@repo/core/test-utils/grok-testing";
 import {
   bootTaskCreation,
   FAKE_CLAUDE,
+  takesCommands,
   WITH_COMMAND,
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
@@ -83,12 +84,7 @@ describe("SessionAgentService", () => {
     sessionEnds = [];
     skillFile = SKILL_FILE;
     sessions.skillFilesWith({ fileOf: () => Promise.resolve(skillFile) });
-    sessions.answerHooksWith({
-      commands: {
-        run: () => Promise.resolve(),
-        ended: () => Promise.resolve(),
-      },
-    });
+    takesCommands(bed.module);
     bed.events.pipe(ofType(SessionReplyEndedEvent)).subscribe((event) => {
       ended.push(event);
     });
@@ -374,6 +370,75 @@ describe("SessionAgentService", () => {
     });
   });
 
+  it.each([
+    { agent: "codex", command: "codex login" },
+    { agent: "grok", command: "grok login" },
+  ] as const)(
+    "refuses a step of $agent signed out, with the command that signs in, and lets a person open a session there",
+    async ({ agent, command }) => {
+      fakeShellOf(bed.module).runnables.add("/fake/bin/grok");
+      fakeCodexCliOf(bed.module).signedIn = false;
+      fakeGrokOf(bed.module).signedIn = false;
+      await sessions.create(NEW_SESSION, stepOf(agent));
+      await sessions.create({
+        ...NEW_SESSION,
+        id: OTHER,
+        agent,
+        model: "default",
+      });
+
+      const step = await sessions.startOf(SESSION);
+      const held = await sessions.startOf(OTHER);
+
+      await expect(step.requireIn("/code/platform")).rejects.toMatchObject({
+        code: "AGENT.CANNOT_PLAY_STEP",
+        reason: expect.stringMatching(
+          new RegExp(`signed out.*${command}.* retry the step`, "u"),
+        ),
+      });
+      await expect(held.requireIn("/code/platform")).resolves.toBeUndefined();
+    },
+  );
+
+  it("starts a step whose agent does not say whether it is signed in, or has no sign-in of its own", async () => {
+    fakeCodexCliOf(bed.module).signedIn = null;
+    await sessions.create(NEW_SESSION, stepOf("codex"));
+    await sessions.create({ ...NEW_SESSION, id: OTHER }, stepOf("claude"));
+
+    for (const id of [SESSION, OTHER]) {
+      const step = await sessions.startOf(id);
+
+      await expect(step.requireIn("/code/platform")).resolves.toBeUndefined();
+    }
+  });
+
+  it("refuses a step whose mailbox could not open, since it could record no output, and still opens a session", async () => {
+    vi.spyOn(fakeMailboxOf(bed.module), "open").mockRejectedValue(
+      new Error("the disk is full"),
+    );
+
+    await expect(started("codex")).rejects.toMatchObject({
+      code: "AGENT.CANNOT_PLAY_STEP",
+      reason: expect.stringMatching(/outputs.* retry it/u),
+    });
+    await sessions.create({ ...NEW_SESSION, id: OTHER, agent: "codex" });
+    await expect(sessions.startOf(OTHER)).resolves.toBeDefined();
+  });
+
+  it("refuses a step to an agent that lacks what a step needs", async () => {
+    const { agents, claude } = agentsOf();
+    vi.spyOn(agents, "get").mockReturnValue({
+      ...claude,
+      sessions: claude.sessions && { ...claude.sessions, commandDoor: null },
+    });
+    await sessions.create(NEW_SESSION, stepOf("claude"));
+
+    await expect(sessions.startOf(SESSION)).rejects.toMatchObject({
+      code: "AGENT.CANNOT_PLAY_STEP",
+      reason: expect.stringContaining("another agent"),
+    });
+  });
+
   describe("that goes on from a conversation, or has MCP servers", () => {
     const NEXT = "0190a3c2-7b1e-7c00-9000-000000000002";
     const TOLD = "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b";
@@ -463,7 +528,9 @@ describe("SessionAgentService", () => {
         expect(args.slice(-3)).toEqual([
           "--",
           TOLD,
-          `${STEP}\n\n${SKILL_PROMPT}`,
+          expect.stringMatching(
+            new RegExp(`${STEP}[^]*/review the login$`, "u"),
+          ),
         ]);
       },
     );
@@ -487,7 +554,37 @@ describe("SessionAgentService", () => {
       const { args } = await sessions.startOf(SESSION);
 
       expect(args[0]).toBe("resume");
-      expect(args.slice(-3)).toEqual(["--", TOLD, `${STEP}\n\nGo on.`]);
+      expect(args.slice(-3)).toEqual([
+        "--",
+        TOLD,
+        expect.stringMatching(new RegExp(`${STEP}[^]*Go on\\.$`, "u")),
+      ]);
+    });
+
+    it("continues a step the version before this one had started, with the command it can run and without its closing message", async () => {
+      const written =
+        'Return values: record each one with `"$VERDIKT_COMMAND" output <name>=<value>`.';
+      await sessions.create(NEW_SESSION, {
+        ...stepOf("codex"),
+        instruction: written,
+      });
+      await sessions.start({ sessionId: SESSION }, (start) => {
+        told(start, "SessionStart");
+        return Promise.resolve(null);
+      });
+      await sessions.ended(SESSION, CRASH);
+
+      await sessions.continueStep(SESSION, "Go on.");
+      const { args } = await sessions.startOf(SESSION);
+      const prompt = args.at(-1) ?? "";
+
+      expect(prompt.indexOf(written)).toBeGreaterThan(
+        prompt.indexOf("no longer applies"),
+      );
+      expect(prompt).toContain(
+        'run `verdikt` where a text says "$VERDIKT_COMMAND"',
+      );
+      expect(prompt).toMatch(/Go on\.$/u);
     });
 
     it("refuses to continue a step whose conversation Codex never told, instead of asking the user to pick one", async () => {

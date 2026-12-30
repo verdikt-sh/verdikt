@@ -4,6 +4,9 @@ import {
 } from "@repo/core/modules/agent-provider/domain/agent/agent-start.catalog";
 import { describe, expect, it } from "vitest";
 
+const GOES_ON =
+  "What this conversation was told before about how a step ends and records its outputs, a closing JSON message included, no longer applies. What follows replaces it.";
+
 const SKILL_FILE = "/work/repo/.claude/skills/review/SKILL.md";
 
 describe("skillPromptOf", () => {
@@ -31,7 +34,11 @@ describe("skillPromptOf", () => {
 
 describe("promptWithStepInstructionOf", () => {
   it.each([
-    { prompt: "Go on.", stepInstruction: "End.", given: "End.\n\nGo on." },
+    {
+      prompt: "Go on.",
+      stepInstruction: "End.",
+      given: `${GOES_ON}\n\nEnd.\n\nGo on.`,
+    },
     { prompt: "Go on.", stepInstruction: null, given: "Go on." },
     { prompt: null, stepInstruction: "End.", given: null },
   ])("gives $given", ({ given, ...start }) => {

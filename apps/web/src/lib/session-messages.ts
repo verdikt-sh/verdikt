@@ -41,7 +41,7 @@ export const SESSION_EXCEPTION_MESSAGES = {
   "SESSION.OFF": {
     text: "This session is off. Its conversation is kept.",
   },
-  "SESSION.RUNS_ONCE": {
+  "SESSION.CANNOT_RESUME": {
     text: "This agent cannot go on with a conversation it started.",
     detail: "Start a new session, or retry the step.",
   },

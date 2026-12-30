@@ -2,6 +2,7 @@ export type AgentCapability =
   | "sessions"
   | "models"
   | "status"
+  | "steps"
   | "resume"
   | "locks-folder"
   | "command"

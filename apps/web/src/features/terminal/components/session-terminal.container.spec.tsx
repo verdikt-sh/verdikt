@@ -1000,7 +1000,9 @@ it("tries again a session refused as still running once its status changes, and 
 
 it("shows the last screen the host kept of an agent that cannot go on with its conversation, says so, and offers nothing that would start it again", async () => {
   host.open.mockRejectedValueOnce(
-    new ORPCError("SESSION.RUNS_ONCE", { message: "SESSION.RUNS_ONCE" }),
+    new ORPCError("SESSION.CANNOT_RESUME", {
+      message: "SESSION.CANNOT_RESUME",
+    }),
   );
   host.lastScreen.mockResolvedValue({ screen: "Reviewed." });
   await openSessionRoute("on");

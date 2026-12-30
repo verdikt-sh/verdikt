@@ -65,10 +65,19 @@ export type AgentPrinter = Pick<AgentProviderPort, "description"> & {
   print: AgentPrint;
 };
 
+function playsSteps(sessions: AgentSessions | null): boolean {
+  return (
+    sessions !== null &&
+    sessions.status !== null &&
+    sessions.commandDoor !== null
+  );
+}
+
 const CAPABILITIES: readonly AgentCapability[] = [
   "sessions",
   "models",
   "status",
+  "steps",
   "resume",
   "locks-folder",
   "command",
@@ -121,6 +130,10 @@ export class AgentProviderService {
     return sessions;
   }
 
+  public playsSteps(id: string): boolean {
+    return playsSteps(this.get(id).sessions);
+  }
+
   public requireSessions(id: string): void {
     this.sessionsOf(id);
   }
@@ -163,6 +176,7 @@ export class AgentProviderService {
       sessions: sessions !== null,
       models: models !== null,
       status: sessions !== null && sessions.status !== null,
+      steps: playsSteps(sessions),
       resume: sessions?.resumes ?? false,
       "locks-folder": sessions?.locksFolder ?? false,
       command: (sessions?.commandDoor ?? null) !== null,
