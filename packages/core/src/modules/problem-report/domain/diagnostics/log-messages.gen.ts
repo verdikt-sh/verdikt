@@ -594,4 +594,5 @@ export const GENERATED_LOG_MESSAGES: readonly string[] = [
   "whether the user is at this computer could not be read",
   "whether the user is away could not be told",
   "whether to keep the computer awake was not read",
+  "writing to a terminal failed",
 ];

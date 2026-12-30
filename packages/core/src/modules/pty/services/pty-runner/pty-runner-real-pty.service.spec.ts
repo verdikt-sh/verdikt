@@ -29,7 +29,7 @@ describe("PtyRunnerService on real terminals", () => {
     });
     logger = new FakeLoggerAdapter();
     served = new PtyRunnerService(
-      new NodePtyAdapter(),
+      new NodePtyAdapter(logger),
       new FakePtyScreenAdapter(),
       logger,
     ).serve(link.port2);

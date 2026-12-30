@@ -35,7 +35,7 @@ function failingFake(): PtyPort {
 }
 
 function failingNode(): PtyPort {
-  return new NodePtyAdapter(() => ({
+  return new NodePtyAdapter(new FakeLoggerAdapter(), () => ({
     spawn: () => {
       throw new Error(SPAWN_FAILURE);
     },
@@ -140,7 +140,7 @@ describe.each([
   },
   {
     name: "FakePtyRuntimeAdapter on NodePtyAdapter",
-    ptyPort: (): PtyPort => new NodePtyAdapter(),
+    ptyPort: (): PtyPort => new NodePtyAdapter(new FakeLoggerAdapter()),
     failing: failingNode,
     runtimeOf: inProcess,
   },
@@ -152,7 +152,7 @@ describe.each([
   },
   {
     name: "ChannelPtyRuntimeAdapter on NodePtyAdapter",
-    ptyPort: (): PtyPort => new NodePtyAdapter(),
+    ptyPort: (): PtyPort => new NodePtyAdapter(new FakeLoggerAdapter()),
     failing: failingNode,
     runtimeOf: overChannel,
   },
