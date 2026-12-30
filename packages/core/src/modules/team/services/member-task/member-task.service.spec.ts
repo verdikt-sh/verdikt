@@ -149,7 +149,7 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
   it("sends the task first, then each change a pull brings, and stops when its signal aborts", async () => {
     const controller = new AbortController();
     const stream = bed.team.watchTask(
-      { taskId: theirTaskId(1), after: 0 },
+      { taskId: theirTaskId(1), after: 0, space: "shown" },
       { signal: controller.signal },
     );
 
@@ -160,7 +160,7 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
     });
     const second = await stream.next();
     const read = await bed.queries.execute(
-      new GetMemberTaskQuery({ taskId: theirTaskId(1) }),
+      new GetMemberTaskQuery({ taskId: theirTaskId(1), space: "shown" }),
     );
     const ended = stream.next();
     controller.abort();
@@ -173,10 +173,50 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
     await expect(ended).resolves.toEqual({ done: true, value: undefined });
   });
 
+  it("reads a task in the space it is asked for, not in the one the app shows", async () => {
+    const personal = await bed.queries.execute(
+      new GetMemberTaskQuery({
+        taskId: theirTaskId(1),
+        space: { orgId: null },
+      }),
+    );
+    const team = await bed.queries.execute(
+      new GetMemberTaskQuery({
+        taskId: theirTaskId(1),
+        space: { orgId: CONNECTED_ORGANISATION_ID },
+      }),
+    );
+
+    expect(personal).toBeNull();
+    expect(team).toMatchObject({ task: { taskId: theirTaskId(1) } });
+  });
+
+  it("keeps the watch of a task in one space apart from its watch in another", async () => {
+    const controller = new AbortController();
+    const team = bed.team.watchTask(
+      {
+        taskId: theirTaskId(1),
+        after: 0,
+        space: { orgId: CONNECTED_ORGANISATION_ID },
+      },
+      { signal: controller.signal },
+    );
+    await team.next();
+    const personal = bed.team.watchTask(
+      { taskId: theirTaskId(1), after: 0, space: { orgId: null } },
+      { signal: controller.signal },
+    );
+
+    const first = await personal.next();
+    controller.abort();
+
+    expect(first.value).toBeNull();
+  });
+
   it("sends null once the task is gone", async () => {
     const controller = new AbortController();
     const stream = bed.team.watchTask(
-      { taskId: theirTaskId(1), after: 0 },
+      { taskId: theirTaskId(1), after: 0, space: "shown" },
       { signal: controller.signal },
     );
     await stream.next();
@@ -194,7 +234,7 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
     const reads = countReads(bed);
     const controller = new AbortController();
     const stream = bed.team.watchTask(
-      { taskId: theirTaskId(1), after: 0 },
+      { taskId: theirTaskId(1), after: 0, space: "shown" },
       { signal: controller.signal },
     );
 
@@ -221,7 +261,7 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
 
     await shelveAll(bed);
     await bed.queries.execute(
-      new GetMemberTaskQuery({ taskId: theirTaskId(1) }),
+      new GetMemberTaskQuery({ taskId: theirTaskId(1), space: "shown" }),
     );
     await new Promise((resolve) => setTimeout(resolve, SERVER_DELAY_MS * 5));
 
@@ -235,7 +275,7 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
       .mockRejectedValue(new Error("the server cannot be read"));
     const controller = new AbortController();
     const stream = bed.team.watchTask(
-      { taskId: theirTaskId(1), after: 0 },
+      { taskId: theirTaskId(1), after: 0, space: "shown" },
       { signal: controller.signal },
     );
     await stream.next();
@@ -275,7 +315,7 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
     const reads = countReads(bed);
     const controller = new AbortController();
     const stream = bed.team.watchTask(
-      { taskId: theirTaskId(1), after: 0 },
+      { taskId: theirTaskId(1), after: 0, space: "shown" },
       { signal: controller.signal },
     );
     const titled = await untilTitled(stream, PATHS.length + 1);
@@ -287,7 +327,7 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
 
     for (let send = 0; send < 3; send += 1) {
       await bed.queries.execute(
-        new GetMemberTaskQuery({ taskId: theirTaskId(1) }),
+        new GetMemberTaskQuery({ taskId: theirTaskId(1), space: "shown" }),
       );
     }
     await settle();
@@ -309,7 +349,7 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
     const { release } = holdReads(bed);
     const controller = new AbortController();
     const stream = bed.team.watchTask(
-      { taskId: theirTaskId(1), after: 0 },
+      { taskId: theirTaskId(1), after: 0, space: "shown" },
       { signal: controller.signal },
     );
     await stream.next();
@@ -334,7 +374,7 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
     const reads = failReads(bed);
     const controller = new AbortController();
     const stream = bed.team.watchTask(
-      { taskId: theirTaskId(1), after: 0 },
+      { taskId: theirTaskId(1), after: 0, space: "shown" },
       { signal: controller.signal },
     );
     await stream.next();
@@ -364,7 +404,7 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
     const reads = holdReads(bed);
     const controller = new AbortController();
     const stream = bed.team.watchTask(
-      { taskId: theirTaskId(1), after: 0 },
+      { taskId: theirTaskId(1), after: 0, space: "shown" },
       { signal: controller.signal },
     );
     await stream.next();

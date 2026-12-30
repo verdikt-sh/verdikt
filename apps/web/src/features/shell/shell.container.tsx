@@ -37,6 +37,7 @@ type ShellContainerProps = {
   rightPanel: React.ReactNode;
   list: boolean;
   script?: boolean;
+  elsewhere?: boolean;
 };
 
 const HIT_TARGET = { coarse: 20, fine: 8 };
@@ -53,6 +54,7 @@ export function ShellContainer({
   rightPanel,
   list,
   script = false,
+  elsewhere = false,
 }: ShellContainerProps) {
   const actions = usePanelsActions();
   const windowControlsInset = useWindowControlsInset();
@@ -72,7 +74,13 @@ export function ShellContainer({
       fullPage: isFullPage({ taskId, search }),
     }),
   });
-  const mode = rightPanelMode({ taskId, tabs: panel.tabs, list, script });
+  const mode = rightPanelMode({
+    taskId,
+    tabs: panel.tabs,
+    list,
+    script,
+    elsewhere,
+  });
   const layout = usePanelLayout({
     mode,
     width: panel.width,

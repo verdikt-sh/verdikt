@@ -508,12 +508,17 @@ it("names the organisation to connect to when its server holds the documents and
   ).not.toBeInTheDocument();
 });
 
-it("says there is nothing here when the task belongs to another space than the one shown", async () => {
+it("says which space holds the task when it belongs to another space than the one shown", async () => {
   host.server.mockResolvedValue(CONNECTED_TO_NORTHWIND);
 
   openTask();
 
-  expect(await screen.findByText("Page not found")).toBeVisible();
+  expect(
+    await screen.findByText("This archived task is in Personal"),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Switch to Personal" }),
+  ).toBeVisible();
   expect(screen.queryByText(ARCHIVED_TASK.title)).not.toBeInTheDocument();
 });
 

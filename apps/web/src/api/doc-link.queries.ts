@@ -16,6 +16,7 @@ import {
 } from "~/lib/doc-link";
 import { orpc } from "~/lib/host";
 import {
+  loadShownSpace,
   memberTaskQuery,
   preferencesQuery,
   serverQuery,
@@ -46,7 +47,9 @@ async function resolveMember(
   queryClient: QueryClient,
   link: DocLink,
 ): Promise<Searched> {
-  const view = await queryClient.query(memberTaskQuery(link.taskId));
+  const view = await queryClient.query(
+    memberTaskQuery(link.taskId, await loadShownSpace(queryClient)),
+  );
   if (
     view === null ||
     !view.documents.some((document) => document.path === link.path)

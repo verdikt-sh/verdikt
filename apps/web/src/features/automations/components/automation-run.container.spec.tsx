@@ -52,6 +52,9 @@ vi.mock("~/lib/notify", async (original) => {
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost({
+    server: {
+      get: () => Promise.resolve({ connections: [], shown: null }),
+    },
     automation: {
       get: () =>
         Promise.resolve({

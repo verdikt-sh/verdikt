@@ -5,7 +5,7 @@ import { redirect } from "@tanstack/react-router";
 
 import { automationListQuery } from "~/lib/automation-queries";
 import { runTaskIdsOf } from "~/lib/automation-runs";
-import { serverQuery, taskListQuery } from "~/lib/host-queries";
+import { loadShownSpace, taskListQuery } from "~/lib/host-queries";
 import { inSpace, type Space } from "~/lib/in-space";
 import { loadQuery } from "~/lib/load-query";
 import { type Place, rememberPlace } from "~/lib/recent-places";
@@ -76,20 +76,12 @@ async function tasksToLandOn(
   );
 }
 
-async function spaceToLandIn(queryClient: QueryClient): Promise<Space> {
-  const server = await loadQuery(queryClient, {
-    ...serverQuery(),
-    staleTime: Infinity,
-  }).catch(() => null);
-  return server?.shown ?? null;
-}
-
 export async function landOnLastTask({
   context,
 }: {
   context: { queryClient: QueryClient };
 }): Promise<never> {
-  const space = await spaceToLandIn(context.queryClient);
+  const space = await loadShownSpace(context.queryClient);
   const tasks = await tasksToLandOn(context.queryClient, space);
   const lastTaskId = remembered(taskKey(space));
   const task = await landingTaskOf(context.queryClient, {

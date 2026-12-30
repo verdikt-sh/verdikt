@@ -83,7 +83,7 @@ describe("CatalogBoardService, chosen by VERDIKT_FAKE_TEAM", () => {
     const [, card] = (await board(bed)).cards;
 
     const task = await bed.queries.execute(
-      new GetMemberTaskQuery({ taskId: card?.taskId ?? "" }),
+      new GetMemberTaskQuery({ taskId: card?.taskId ?? "", space: "shown" }),
     );
 
     expect(task).toMatchObject({
@@ -99,7 +99,7 @@ describe("CatalogBoardService, chosen by VERDIKT_FAKE_TEAM", () => {
     const clock = vi.spyOn(bed.module.get(ClockService), "now");
     const controller = new AbortController();
     const stream = bed.team.watchBoard(
-      { after: next },
+      { after: next, space: "shown" },
       { signal: controller.signal },
     );
 

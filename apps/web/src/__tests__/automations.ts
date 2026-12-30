@@ -27,6 +27,7 @@ export function occurrence(changes: Partial<Occurrence> = {}): Occurrence {
 export function automation(changes: Partial<Automation> = {}): Automation {
   return {
     id: "00000000-0000-4000-8000-000000000001",
+    orgId: null,
     name: "Client report",
     flow: {
       id: "project:/code/client-reports:client-report",

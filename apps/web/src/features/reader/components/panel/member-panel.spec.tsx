@@ -223,7 +223,10 @@ function openPanel(
     preferencesShowing(NORTHWIND),
   );
   if (shown !== null) {
-    queryClient.setQueryData(memberTaskQuery(MEMBER_TASK_ID).queryKey, shown);
+    queryClient.setQueryData(
+      memberTaskQuery(MEMBER_TASK_ID, NORTHWIND).queryKey,
+      shown,
+    );
   }
   const rootRoute = createRootRoute({
     component: () => (
@@ -419,7 +422,7 @@ it("reads a colleague's document again when the task says it was written since",
 
   act(() => {
     queryClient.setQueryData(
-      memberTaskQuery(MEMBER_TASK_ID).queryKey,
+      memberTaskQuery(MEMBER_TASK_ID, NORTHWIND).queryKey,
       view([
         memberDocument("task.md"),
         memberDocument("plan.md", { updatedAt: "2026-11-24T11:00:00.000Z" }),
@@ -439,7 +442,7 @@ it("reads a colleague's document again when it was written while no reader showe
   closePanel();
   host.files["plan.md"] = "# The new plan\n";
   queryClient.setQueryData(
-    memberTaskQuery(MEMBER_TASK_ID).queryKey,
+    memberTaskQuery(MEMBER_TASK_ID, NORTHWIND).queryKey,
     view([
       memberDocument("task.md"),
       memberDocument("plan.md", { updatedAt: "2026-11-24T11:00:00.000Z" }),

@@ -16,6 +16,7 @@ import { useMissingWorktree } from "~/api/worktree-presence.queries";
 import { AccountLabel } from "~/components/app-shell/account-label";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { NotFound } from "~/components/app-shell/not-found";
+import { TaskInSpace } from "~/components/app-shell/other-space-page";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { NewConversationLink } from "~/components/new-conversation-link";
@@ -179,6 +180,18 @@ function endedAreaOf(
 }
 
 export function SessionWorkContainer(slots: SessionSlots) {
+  const taskId = useParams({
+    from: "/_app/tasks/$taskId/sessions/$sessionId",
+    select: (params) => params.taskId,
+  });
+  return (
+    <TaskInSpace taskId={taskId}>
+      <SessionWorkPage {...slots} />
+    </TaskInSpace>
+  );
+}
+
+function SessionWorkPage(slots: SessionSlots) {
   const { taskId, sessionId } = useParams({
     from: "/_app/tasks/$taskId/sessions/$sessionId",
   });

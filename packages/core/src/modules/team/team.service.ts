@@ -29,6 +29,7 @@ import {
   type RemoteMemberTask,
 } from "@repo/core/modules/team/mappers/member-task.mapper";
 import {
+  type BoardSpace,
   BoardService,
   type WatchBoardInput,
   type WatchBoardOptions,
@@ -42,6 +43,7 @@ import {
 
 export type {
   BoardChangeView,
+  BoardSpace,
   Card,
   CardActivity,
   MemberTaskRead,

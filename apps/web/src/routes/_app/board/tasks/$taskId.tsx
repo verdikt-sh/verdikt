@@ -1,6 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { memberTaskQuery, pickUpRepoQuery } from "~/lib/host-queries";
+import {
+  loadShownSpace,
+  memberTaskQuery,
+  pickUpRepoQuery,
+} from "~/lib/host-queries";
 import {
   taskViewSearchMiddlewares,
   validateTaskViewSearch,
@@ -12,8 +16,10 @@ export const Route = createFileRoute("/_app/board/tasks/$taskId")({
   staticData: { rightPanel: false, memberTask: true },
   shouldReload: false,
   loader: ({ context, params }) => {
-    void context.queryClient
-      .query(memberTaskQuery(params.taskId))
+    void loadShownSpace(context.queryClient)
+      .then((space) =>
+        context.queryClient.query(memberTaskQuery(params.taskId, space)),
+      )
       .catch(() => null);
     void context.queryClient
       .query(pickUpRepoQuery(params.taskId))

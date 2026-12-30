@@ -6,9 +6,11 @@ import { useUnreadCommentsByPath } from "~/api/comment.queries";
 import { useTaskCost } from "~/api/cost.queries";
 import { useTaskRuns } from "~/api/flow.queries";
 import { type MemberTask, useMemberTask } from "~/api/member-task.queries";
+import { useOtherSpaceHolding } from "~/api/other-space.queries";
 import { useTaskList } from "~/api/task.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { NotFound } from "~/components/app-shell/not-found";
+import { OtherSpacePage } from "~/components/app-shell/other-space-page";
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { TitleDetails } from "~/components/app-shell/title-details";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -24,6 +26,7 @@ import { TaskViewColumns } from "~/features/task-view/components/task-view-colum
 import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useNow } from "~/hooks/use-now";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
+import { memberTaskQuery } from "~/lib/host-queries";
 import { firstNameOf } from "~/lib/member-document";
 import { MESSAGES } from "~/lib/messages";
 import { memberTaskNoteOf, pickedUpEndingOf } from "~/lib/picked-up-task";
@@ -39,9 +42,21 @@ export function MemberTaskContainer() {
   const memberTask = useMemberTask(taskId, {
     follow: organisation && pause === null,
   });
+  const elsewhere = useOtherSpaceHolding({
+    wanted: !organisation || memberTask.data === null,
+    query: (other) => memberTaskQuery(taskId, other),
+    holds: (view) => view !== null,
+    personal: false,
+  });
 
   if (space.isPending) {
     return null;
+  }
+  if (elsewhere.space !== undefined) {
+    return <OtherSpacePage what="task" space={elsewhere.space} />;
+  }
+  if (elsewhere.isPending) {
+    return <LoadingIndicator />;
   }
   if (!organisation) {
     return <NotFound />;

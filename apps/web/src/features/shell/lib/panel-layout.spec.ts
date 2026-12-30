@@ -217,6 +217,15 @@ it("reads the right panel's mode from the task, its tabs and the screen", () => 
   ).toBe("script");
 });
 
+it("shows no right panel for a task of another space than the one shown", () => {
+  expect(
+    rightPanelMode({ taskId: "one", tabs: 2, list: true, elsewhere: true }),
+  ).toBe("none");
+  expect(
+    rightPanelMode({ taskId: "one", tabs: 0, list: true, elsewhere: true }),
+  ).toBe("none");
+});
+
 it("turns pixel widths into the group's percentages and back", () => {
   const layout = toGroupLayout({ sidebar: 200, right: 0 }, 800);
 

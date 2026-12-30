@@ -3,6 +3,7 @@ import { useParams } from "@tanstack/react-router";
 import { useTaskList } from "~/api/task.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { NotFound } from "~/components/app-shell/not-found";
+import { TaskInSpace } from "~/components/app-shell/other-space-page";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { WorkTitle } from "~/components/work-title";
 import {
@@ -13,6 +14,18 @@ import {
 import { MESSAGES } from "~/lib/messages";
 
 export function TaskWorkContainer({ shell }: { shell: React.ReactNode }) {
+  const taskId = useParams({
+    from: "/_app/tasks/$taskId/work",
+    select: (params) => params.taskId,
+  });
+  return (
+    <TaskInSpace taskId={taskId}>
+      <TaskWork shell={shell} />
+    </TaskInSpace>
+  );
+}
+
+function TaskWork({ shell }: { shell: React.ReactNode }) {
   const taskId = useParams({
     from: "/_app/tasks/$taskId/work",
     select: (params) => params.taskId,

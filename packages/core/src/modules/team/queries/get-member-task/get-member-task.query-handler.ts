@@ -12,6 +12,6 @@ export class GetMemberTaskQueryHandler implements IQueryHandler<GetMemberTaskQue
   public execute({
     props,
   }: GetMemberTaskQuery): Promise<GetMemberTaskResponseDto | null> {
-    return this.memberTasks.read(props.taskId);
+    return this.memberTasks.read(props.taskId, props.space);
   }
 }

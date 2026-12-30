@@ -242,6 +242,32 @@ describe("the team over the host router", () => {
     });
   });
 
+  it("reads a member's task in the space the page names, not in the one the app shows", async () => {
+    await boot();
+    await connect();
+    await pull([theirTask("Their task", CREATED)]);
+    const controller = new AbortController();
+
+    const personal = await client.team.task({
+      taskId: THEIR_TASK,
+      space: { orgId: null },
+    });
+    const team = await client.team.task({
+      taskId: THEIR_TASK,
+      space: { orgId: CONNECTED_ORGANISATION_ID },
+    });
+    const watched = await client.team.watchTask(
+      { taskId: THEIR_TASK, after: 0, space: { orgId: null } },
+      { signal: controller.signal },
+    );
+    const first = await watched.next();
+    controller.abort();
+
+    expect(personal).toBeNull();
+    expect(team).toMatchObject({ task: { title: "Their task" } });
+    expect(first.value).toBeNull();
+  });
+
   it("streams a delta of one card when a row of a member changes, and the task it shows", async () => {
     await boot();
     await connect();

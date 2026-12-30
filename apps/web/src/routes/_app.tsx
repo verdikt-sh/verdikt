@@ -3,8 +3,10 @@ import {
   Outlet,
   redirect,
   useMatches,
+  useParams,
 } from "@tanstack/react-router";
 
+import { useTaskOfOtherSpace } from "~/components/app-shell/other-space-page";
 import { ArchiveConfirmContainer } from "~/features/archive/archive-confirm.container";
 import { DocumentCommentsContainer } from "~/features/comments/document-comments.container";
 import { MoveConfirmContainer } from "~/features/move-task/move-confirm.container";
@@ -57,6 +59,9 @@ function AppLayout() {
     select: (matches) => matches.at(-1)?.staticData,
   });
   const script = screen?.toolScript === true;
+  const elsewhere = useTaskOfOtherSpace(
+    useParams({ strict: false, select: (params) => params.taskId ?? null }),
+  );
   useRememberLastPlace();
   useRememberAppScreen();
 
@@ -82,6 +87,7 @@ function AppLayout() {
           )
         }
         script={script}
+        elsewhere={elsewhere}
         list={screen?.rightPanel !== false}
       >
         <ReopenTabContainer />
