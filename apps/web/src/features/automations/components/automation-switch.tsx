@@ -8,8 +8,9 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { useTurn } from "~/features/automations/hooks/use-turn";
+import { troubleOf } from "~/features/automations/lib/trigger-words";
 import { isSaved } from "~/lib/automation-cache";
-import { needOf, pauseNeed, secretsToType } from "~/lib/automation-state";
+import { pauseNeed, secretsToType } from "~/lib/automation-state";
 
 type AutomationSwitchProps = { automation: Automation };
 
@@ -39,7 +40,7 @@ export function AutomationSwitch({ automation }: AutomationSwitchProps) {
   return (
     <Switch
       aria-label={name}
-      aria-description={needOf(automation) ?? undefined}
+      aria-description={troubleOf(automation) ?? undefined}
       checked={enabled}
       disabled={!isSaved(automation)}
       onCheckedChange={(on) => {

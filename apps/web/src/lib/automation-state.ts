@@ -1,4 +1,4 @@
-import type { Automation, AutomationPause } from "@repo/sdk";
+import type { Automation, AutomationPause, TriggerStop } from "@repo/sdk";
 
 import { formatNames } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
@@ -103,6 +103,17 @@ export function shownPauseOf({
   return enabled ? pause : null;
 }
 
+export function stopOf({
+  enabled,
+  repoMissing,
+  reading,
+}: Pick<
+  Automation,
+  "enabled" | "repoMissing" | "reading"
+>): TriggerStop | null {
+  return enabled && !repoMissing ? (reading?.stop ?? null) : null;
+}
+
 export function secretsToType({
   enabled,
   repoMissing,
@@ -127,10 +138,14 @@ export function needOf(automation: Automation): string | null {
 }
 
 export function needsUser(
-  automation: Pick<Automation, "enabled" | "pause" | "repoMissing" | "runs">,
+  automation: Pick<
+    Automation,
+    "enabled" | "pause" | "repoMissing" | "reading" | "runs"
+  >,
 ): boolean {
   return (
     (automation.enabled && shownPauseOf(automation) !== null) ||
+    stopOf(automation) !== null ||
     automation.runs.some((run) => {
       const mark = occurrenceMark(run);
       return mark === "asks" || mark === "failed";

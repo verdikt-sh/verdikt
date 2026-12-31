@@ -162,7 +162,7 @@ export const AUTOMATION_MESSAGES = {
   "RUN.SKIPPED_REPLACED": { text: "Skipped: a newer run took its place" },
   "RUN.SKIPPED_PAUSED": { text: "Skipped: this automation was paused" },
   "RUN.SKIPPED_UNFIT": {
-    text: "Skipped: what the tool found does not fit the flow",
+    text: "Skipped: what the tool found does not fit the flow. Check what fills its inputs.",
   },
   "MARK.PAUSED": { text: "Paused: {need}" },
   "MARK.PAUSED_ONE": { text: "An automation is paused" },

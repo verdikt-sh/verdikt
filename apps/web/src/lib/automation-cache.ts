@@ -159,6 +159,27 @@ export function withRunStatus(
       };
 }
 
+export function withRunSkipped<Cursor>(
+  { pages, pageParams }: InfiniteData<OccurrencePage, Cursor>,
+  { id, skipped }: { id: string; skipped: boolean },
+): InfiniteData<OccurrencePage, Cursor> {
+  return {
+    pages: pages.map((page) => ({
+      ...page,
+      occurrences: page.occurrences.map((run) =>
+        run.id === id
+          ? {
+              ...run,
+              status: skipped ? "skipped" : "queued",
+              skipReason: skipped ? "by-you" : null,
+            }
+          : run,
+      ),
+    })),
+    pageParams,
+  };
+}
+
 function isOlder(run: Occurrence, last: Occurrence): boolean {
   return (
     run.namedAt < last.namedAt ||
@@ -200,6 +221,40 @@ function rereadsFor(queryClient: QueryClient, automationId: string): Rereads {
   return rereads;
 }
 
+function queuedIn(
+  runs: InfiniteData<OccurrencePage> | undefined,
+): ReadonlySet<string> {
+  return new Set(
+    runs?.pages.flatMap(({ occurrences }) =>
+      occurrences.flatMap(({ id, status }) => (status === "queued" ? id : [])),
+    ),
+  );
+}
+
+async function readPastQueued(
+  automationId: string,
+  queued: ReadonlySet<string>,
+): Promise<OccurrencePage> {
+  const left = new Set(queued);
+  const occurrences: Occurrence[] = [];
+  let after: OccurrencePage["next"] = null;
+  for (;;) {
+    const read: OccurrencePage = await orpc.automation.occurrences.call({
+      automationId,
+      after,
+      limit: RUNS_PER_PAGE,
+    });
+    occurrences.push(...read.occurrences);
+    for (const { id } of read.occurrences) {
+      left.delete(id);
+    }
+    after = read.next;
+    if (left.size === 0 || after === null) {
+      return { ...read, occurrences };
+    }
+  }
+}
+
 async function readNewest(
   queryClient: QueryClient,
   automationId: string,
@@ -214,11 +269,10 @@ async function readNewest(
   const rereads = rereadsFor(queryClient, automationId);
   rereads.begun += 1;
   const turn = rereads.begun;
-  const newest = await orpc.automation.occurrences.call({
+  const newest = await readPastQueued(
     automationId,
-    after: null,
-    limit: RUNS_PER_PAGE,
-  });
+    queuedIn(queryClient.getQueryData(queryKey)),
+  );
   if (turn < rereads.shown) {
     return;
   }

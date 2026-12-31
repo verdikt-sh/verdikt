@@ -1,6 +1,7 @@
 import type { ToolInput } from "@repo/sdk";
 
 import { ErrorLine } from "~/components/error-line";
+import { FilePicker } from "~/components/tool-fields/file-picker";
 import { Field, FieldDescription, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import {
@@ -17,9 +18,8 @@ import {
 } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
-import { FilePicker } from "~/features/tools/components/file-picker";
-import { rangeText } from "~/features/tools/lib/tool-text";
 import { formatNames } from "~/lib/format";
+import { rangeText } from "~/lib/tool-values";
 
 const NOTHING = "nothing-chosen";
 

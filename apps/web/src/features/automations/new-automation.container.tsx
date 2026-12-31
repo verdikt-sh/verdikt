@@ -3,11 +3,10 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCreateAutomation } from "~/api/automation.mutations";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { AutomationsBreadcrumb } from "~/components/automations-breadcrumb";
-import {
-  type AutomationFields,
-  AutomationForm,
-} from "~/features/automations/components/automation-form";
+import { AutomationForm } from "~/features/automations/components/automation-form";
 import { useAutomationForm } from "~/features/automations/hooks/use-automation-form";
+import type { AutomationFields } from "~/features/automations/hooks/use-form-save";
+import { NEW_TRIGGER } from "~/features/automations/lib/trigger-draft";
 import {
   type AutomationDraft,
   useDraftActions,
@@ -27,7 +26,8 @@ function startOf(flowId: string | null): AutomationDraft {
     repoId: null,
     values: {},
     agent: null,
-    trigger: null,
+    startsBy: "schedule",
+    trigger: NEW_TRIGGER,
     cron: DEFAULT_CRON,
     at: DEFAULT_AT,
     custom: false,

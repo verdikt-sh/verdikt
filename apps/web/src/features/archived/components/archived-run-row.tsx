@@ -1,7 +1,4 @@
-import {
-  automationRunTitle,
-  automationStampOf,
-} from "@repo/sdk/automation-title";
+import { automationStampOf } from "@repo/sdk/automation-title";
 import { Link } from "@tanstack/react-router";
 
 import { useArchivedRun } from "~/api/archive.queries";
@@ -18,6 +15,7 @@ import { useNow } from "~/hooks/use-now";
 import { formatAge } from "~/lib/age";
 import { archivedTaskLink } from "~/lib/archived-link";
 import { MESSAGES } from "~/lib/messages";
+import { occurrenceTitle } from "~/lib/occurrence-title";
 
 type RunRow = Extract<ArchivedRow, { kind: "run" }>;
 
@@ -80,7 +78,10 @@ export function ArchivedRunRow({
             onRestore={() => {
               restore.onRestoreRun({
                 id: task.id,
-                title: automationRunTitle(automation.name, at),
+                title: occurrenceTitle({
+                  ...run.occurrence,
+                  automationName: automation.name,
+                }),
               });
             }}
           />

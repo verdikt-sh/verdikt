@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   cronOf,
+  isUnknownStart,
   pickOf,
   type Repeat,
   scheduleWords,
@@ -88,5 +89,19 @@ describe("the words of a schedule", () => {
   it("shows any other cron as it is written", () => {
     expect(scheduleWords("*/5  8-18 * * 1-5")).toBe("*/5 8-18 * * 1-5");
     expect(scheduleWords("0 8 1 * 1")).toBe("0 8 1 * 1");
+  });
+});
+
+describe("what a later version of Verdikt wrote", () => {
+  it("asks for a newer Verdikt rather than showing a date that never comes", () => {
+    const starts = { kind: "schedule", cron: "0 0 30 2 *" } as const;
+    expect(isUnknownStart(starts)).toBe(true);
+    expect(startWords(starts)).toBe("Needs a newer Verdikt");
+  });
+
+  it("does not mistake a schedule for it", () => {
+    expect(isUnknownStart({ kind: "schedule", cron: "0 0 28 2 *" })).toBe(
+      false,
+    );
   });
 });

@@ -21,7 +21,7 @@ import { cn } from "~/lib/cn";
 
 const ROW_HEIGHT = 52;
 
-const HEADINGS = ["When", "Last run", "Next run"] as const;
+const HEADINGS = ["Starts", "Last run", "Next"] as const;
 
 function keyOf({ id }: Automation): string {
   return id;
@@ -47,7 +47,8 @@ function NoAutomations() {
             </Link>
           }
         >
-          Run a flow on a schedule, while Verdikt is open.
+          Run a flow on a schedule, or each time a tool finds something, while
+          Verdikt is open.
         </Empty>
       </div>
     </Page>

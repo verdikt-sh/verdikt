@@ -6,9 +6,10 @@ import {
   givenOf,
   givenText,
   leftEmptyOf,
+  rangeText,
   typedOf,
   valueProblem,
-} from "~/features/tools/lib/tool-values";
+} from "~/lib/tool-values";
 
 const NOTHING_MASKED = { masked: { values: [], arguments: false } };
 
@@ -128,4 +129,11 @@ it("shows the values of a run on one line", () => {
     givenText({ values: { name: ["Acme"], tag: ["a", "b"] }, arguments: [] }),
   ).toBe("Acme, a, b");
   expect(givenText({ values: {}, arguments: ["-x", "1"] })).toBe("-x, 1");
+});
+
+it("says the limits of a number, whichever are there", () => {
+  expect(rangeText({ min: 1, max: 100 })).toBe("From 1 to 100");
+  expect(rangeText({ min: 0, max: null })).toBe("At least 0");
+  expect(rangeText({ min: null, max: 9 })).toBe("At most 9");
+  expect(rangeText({ min: null, max: null })).toBeNull();
 });

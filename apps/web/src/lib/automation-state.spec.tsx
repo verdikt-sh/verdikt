@@ -1,7 +1,11 @@
 import type { Automation, AutomationPause } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
-import { automation, occurrence } from "~/__tests__/automations";
+import {
+  automation,
+  occurrence,
+  triggeredAutomation,
+} from "~/__tests__/automations";
 import {
   needOf,
   needsUser,
@@ -113,5 +117,18 @@ describe("whether an automation needs the user", () => {
     const { pause } = paused({ inputs: [WEEK] });
     expect(needsUser(automation({ pause }))).toBe(true);
     expect(needsUser(automation({ pause, enabled: false }))).toBe(false);
+  });
+
+  it("counts a trigger that stopped only while the automation is on", () => {
+    const stopped = triggeredAutomation({
+      stop: {
+        reason: "key-refused",
+        since: "2026-12-26T08:00:00.000Z",
+        problem: null,
+      },
+    });
+    expect(needsUser(stopped)).toBe(true);
+    expect(needsUser({ ...stopped, enabled: false })).toBe(false);
+    expect(needsUser(triggeredAutomation())).toBe(false);
   });
 });

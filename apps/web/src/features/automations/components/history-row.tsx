@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 
 import { OccurrenceMark } from "~/components/occurrence-mark";
+import { EventCell } from "~/features/automations/components/event-cell";
 import { runDestination } from "~/features/automations/lib/run-destination";
 import { useNow } from "~/hooks/use-now";
 import { cn } from "~/lib/cn";
@@ -14,7 +15,7 @@ import {
   occurrenceText,
 } from "~/lib/occurrence-words";
 
-type HistoryRowProps = { occurrence: Occurrence };
+type HistoryRowProps = { occurrence: Occurrence; byEvent: boolean };
 
 const NOW_MS = 60_000;
 
@@ -27,7 +28,11 @@ const TEXT_COLOURS = {
 } as const satisfies Record<Mark, string>;
 
 const ROW =
-  "grid min-h-10 grid-cols-[14px_minmax(0,1fr)_auto_14px] items-center gap-x-3 border-b px-3 text-item @2xl:grid-cols-[14px_148px_minmax(0,1fr)_48px_14px]";
+  "grid min-h-10 grid-cols-[14px_minmax(0,1fr)_auto_14px] items-center gap-x-3 border-b px-3 text-item";
+
+const BY_DATE = "@2xl:grid-cols-[14px_148px_minmax(0,1fr)_48px_14px]";
+
+const BY_EVENT = "@2xl:grid-cols-[14px_minmax(0,3fr)_minmax(0,2fr)_48px_14px]";
 
 function durationOf({ startedAt, endedAt }: Occurrence): string | null {
   return startedAt === null || endedAt === null
@@ -43,7 +48,7 @@ function whenOf(occurrence: Occurrence, now: Date): string {
     : momentWords(at, now);
 }
 
-function Cells({ occurrence }: HistoryRowProps) {
+function Cells({ occurrence, byEvent }: HistoryRowProps) {
   const now = useNow();
   const mark = occurrenceMark(occurrence);
   const text = occurrenceText(occurrence);
@@ -51,8 +56,20 @@ function Cells({ occurrence }: HistoryRowProps) {
     <>
       <OccurrenceMark mark={mark} />
       <span className="flex min-w-0 flex-col py-1.5 @2xl:contents">
-        <span className="truncate tabular-nums">{whenOf(occurrence, now)}</span>
-        <span className={cn("truncate", TEXT_COLOURS[mark])} title={text}>
+        {byEvent ? (
+          <EventCell run={occurrence} />
+        ) : (
+          <span className="truncate tabular-nums">
+            {whenOf(occurrence, now)}
+          </span>
+        )}
+        <span
+          className={cn(
+            occurrence.skipReason === "unfit" ? "@2xl:py-1.5" : "truncate",
+            TEXT_COLOURS[mark],
+          )}
+          title={text}
+        >
           {text}
         </span>
       </span>
@@ -63,12 +80,13 @@ function Cells({ occurrence }: HistoryRowProps) {
   );
 }
 
-export function HistoryRow({ occurrence }: HistoryRowProps) {
+export function HistoryRow({ occurrence, byEvent }: HistoryRowProps) {
+  const row = cn(ROW, byEvent ? BY_EVENT : BY_DATE);
   const destination = runDestination(occurrence);
   if (destination === null) {
     return (
-      <div role="listitem" className={ROW}>
-        <Cells occurrence={occurrence} />
+      <div role="listitem" className={row}>
+        <Cells occurrence={occurrence} byEvent={byEvent} />
         <span />
       </div>
     );
@@ -78,11 +96,11 @@ export function HistoryRow({ occurrence }: HistoryRowProps) {
       <Link
         {...destination}
         className={cn(
-          ROW,
+          row,
           "outline-none hover:bg-accent/50 focus-visible:bg-accent/50",
         )}
       >
-        <Cells occurrence={occurrence} />
+        <Cells occurrence={occurrence} byEvent={byEvent} />
         <ChevronRight
           aria-hidden="true"
           className="size-3.5 text-muted-foreground"

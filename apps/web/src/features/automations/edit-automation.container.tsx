@@ -7,14 +7,16 @@ import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { AutomationsBreadcrumb } from "~/components/automations-breadcrumb";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
-import {
-  type AutomationFields,
-  AutomationForm,
-} from "~/features/automations/components/automation-form";
+import { AutomationForm } from "~/features/automations/components/automation-form";
 import { NotLoaded } from "~/features/automations/components/not-loaded";
 import { useAutomationForm } from "~/features/automations/hooks/use-automation-form";
+import type { AutomationFields } from "~/features/automations/hooks/use-form-save";
 import { useLeft } from "~/features/automations/hooks/use-left";
 import { useTurn } from "~/features/automations/hooks/use-turn";
+import {
+  NEW_TRIGGER,
+  triggerDraftOf,
+} from "~/features/automations/lib/trigger-draft";
 import {
   type AutomationDraft,
   LAUNCH_TEXT,
@@ -25,7 +27,12 @@ import { AutomationRefusedError } from "~/lib/automation-cache";
 import { flowTokenOf } from "~/lib/automation-state";
 import { MESSAGES } from "~/lib/messages";
 import { notifyFailure, notifyWithAction } from "~/lib/notify";
-import { DEFAULT_AT, DEFAULT_CRON, pickOf } from "~/lib/schedule";
+import {
+  DEFAULT_AT,
+  DEFAULT_CRON,
+  isUnknownStart,
+  pickOf,
+} from "~/lib/schedule";
 
 function startOf({
   automation,
@@ -35,7 +42,8 @@ function startOf({
 }: AutomationDetail): AutomationDraft {
   const { name, flow, repo, starts } = automation;
   const isScheduled = starts.kind === "schedule";
-  const cron = isScheduled ? starts.cron : DEFAULT_CRON;
+  const cron =
+    isScheduled && !isUnknownStart(starts) ? starts.cron : DEFAULT_CRON;
   return {
     name,
     flowId: flow.id,
@@ -45,7 +53,15 @@ function startOf({
         ? {}
         : { [flow.id]: { ...inputs, [LAUNCH_TEXT]: launchText ?? "" } },
     agent,
-    trigger: isScheduled ? null : starts,
+    startsBy: isScheduled ? "schedule" : "tool",
+    trigger: isScheduled
+      ? NEW_TRIGGER
+      : triggerDraftOf(starts, {
+          flowId: flow.id,
+          repoId: repo.id,
+          agent,
+          launchText: LAUNCH_TEXT,
+        }),
     cron,
     at: pickOf(cron, DEFAULT_AT).at,
     custom: false,
@@ -118,6 +134,7 @@ function EditForm({
       submitLabel={turnOn ? "Save and turn on" : "Save"}
       form={form}
       fill={fill ?? null}
+      unknownStart={isUnknownStart(automation.starts)}
       goneFlow={form.draft.flowId === flow.id ? token : null}
       saving={update.isPending}
       onSave={save}

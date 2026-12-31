@@ -128,7 +128,7 @@ const TEXTS: readonly [string, Partial<Occurrence>][] = [
   ],
   ["Queued", { status: "queued", trigger: "event" }],
   [
-    "Skipped: what the tool found does not fit the flow",
+    "Skipped: what the tool found does not fit the flow. Check what fills its inputs.",
     { status: "skipped", skipReason: "unfit" },
   ],
   ["Skipped by you", { status: "skipped", skipReason: "by-you" }],

@@ -1,0 +1,228 @@
+import { chmodSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+import {
+  type ElectronApplication,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from "@playwright/test";
+import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
+
+import { withApp } from "./launch-app.js";
+import {
+  addGitRepository,
+  openNewTask,
+  scanBothThemes,
+} from "./new-task-screen.js";
+import {
+  commitAll,
+  homeOf,
+  repoWithoutLaunch,
+  type ScriptRepo,
+} from "./script-tasks.js";
+import { resize } from "./shots.js";
+
+const TOOL = "ready-tickets";
+
+const TOOL_SCRIPT = `#!/bin/sh
+# Finds the tickets that are ready.
+#
+# trigger: true
+# outputs: [by, url]
+cat "$HOME/found.json"
+`;
+
+const FLOW = `version: 2
+description: Fix a ticket
+inputs:
+  ticket:
+    type: text
+    label: Ticket
+    required: true
+steps:
+  - run: ./scripts/collect.sh
+    id: collect
+  - ask: Is the fix right?
+    id: approve
+`;
+
+const ME = "u1";
+
+const BURST = 21;
+
+type Found = { id: string; title: string; by?: string };
+
+const scratch: ScriptRepo[] = [];
+
+test.afterEach(() => {
+  for (const made of scratch.splice(0)) made.remove();
+});
+
+function put(path: string, text: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  const draft = `${path}.draft`;
+  writeFileSync(draft, text);
+  chmodSync(draft, 0o755);
+  renameSync(draft, path);
+}
+
+function toolFinds(home: string, found: readonly Found[]): void {
+  put(
+    join(home, "found.json"),
+    JSON.stringify({
+      me: ME,
+      events: found.map(({ id, title, by = ME }) => ({
+        id,
+        title,
+        at: new Date().toISOString(),
+        by: { id: by, name: by },
+        url: `https://tickets.test/${id}`,
+      })),
+    }),
+  );
+}
+
+function repoWithFixFlow(): ScriptRepo {
+  const platform = repoWithoutLaunch();
+  scratch.push(platform);
+  put(
+    join(platform.root, "scripts", "collect.sh"),
+    "#!/bin/sh\necho collected\n",
+  );
+  put(join(platform.root, ".verdikt", "flows", "fix.yaml"), FLOW);
+  commitAll(platform.root, "add the fix flow");
+  return platform;
+}
+
+function runs(page: Page): Locator {
+  return page.getByRole("list", { name: "Runs" }).getByRole("link");
+}
+
+async function trust(page: Page, title: RegExp | string): Promise<void> {
+  const dialog = page.getByRole("dialog", { name: title });
+  await expect(dialog).toBeVisible();
+  await expectNoAccessibilityViolations(page, { electron: true });
+  await dialog.getByRole("button", { name: /^Trust/u }).click();
+}
+
+async function narrow(app: ElectronApplication, page: Page): Promise<void> {
+  await resize(app, 360);
+  await page.setViewportSize({ width: 360, height: 820 });
+}
+
+async function widen(app: ElectronApplication, page: Page): Promise<void> {
+  await resize(app, 1280);
+  await page.setViewportSize({ width: 1280, height: 820 });
+}
+
+async function expectNoSidewaysScroll(main: Locator): Promise<void> {
+  const overflow = await main.evaluate(
+    (shown) => shown.scrollWidth - shown.clientWidth,
+  );
+  expect(overflow).toBe(0);
+}
+
+test("a tool starts an automation: one run for each event, and it stops to ask when its script changes or too much comes at once", async () => {
+  const platform = repoWithFixFlow();
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    const home = await homeOf(app);
+    const script = join(home, ".verdikt", "tools", `${TOOL}.sh`);
+    const old = { id: "old", title: "Already there" };
+    put(script, TOOL_SCRIPT);
+    toolFinds(home, [old]);
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Automations" })
+      .click();
+
+    await page.getByRole("link", { name: "New automation" }).click();
+    await page.getByRole("button", { name: "From a tool" }).click();
+    await expect(page.getByRole("combobox", { name: "Tool" })).toHaveText(TOOL);
+    await page.getByRole("combobox", { name: "Flow" }).click();
+    await page.getByRole("option", { name: /^\/fix/u }).click();
+    await expect(page.getByRole("combobox", { name: /^Ticket/u })).toHaveText(
+      "Title",
+    );
+    await scanBothThemes(page);
+    await narrow(app, page);
+    await expectNoSidewaysScroll(page.getByTestId("main"));
+    await widen(app, page);
+    await page.getByRole("button", { name: "Create" }).click();
+    await trust(page, "Let Verdikt run this tool by itself?");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Trust and save/u })
+      .click();
+
+    await page
+      .getByTestId("main")
+      .getByRole("link", { name: "Fix", exact: true })
+      .click();
+    const status = page.getByRole("group", { name: "What starts it" });
+    const look = status.getByRole("button", { name: "Look now" });
+    await expect(status).toContainText("Last look");
+    await expect(runs(page)).toHaveCount(0);
+
+    const mine = { id: "t1", title: "Fix the login page" };
+    const theirs = { id: "t2", title: "Written by someone else", by: "u2" };
+    toolFinds(home, [old, mine, theirs]);
+    await look.click();
+    await expect(runs(page)).toHaveCount(1);
+    await expect(runs(page)).toContainText(mine.title);
+    await expect(runs(page)).toContainText("Waits for you");
+    await scanBothThemes(page);
+
+    put(script, `${TOOL_SCRIPT}# changed\n`);
+    await look.click();
+    const banner = page
+      .getByTestId("main")
+      .getByRole("status")
+      .filter({ hasText: TOOL });
+    await expect(banner).toBeVisible();
+    await scanBothThemes(page);
+
+    const many = Array.from({ length: BURST }, (_, index) => ({
+      id: `many-${String(index)}`,
+      title: `Ticket number ${String(index)}`,
+    }));
+    toolFinds(home, [old, mine, ...many]);
+    await banner.getByRole("button").click();
+    await trust(page, "Trust this change?");
+    await expect(banner).toBeHidden();
+    const burst = page
+      .getByTestId("main")
+      .getByRole("status")
+      .filter({ hasText: String(BURST) });
+    await burst.getByRole("button").click();
+    const dialog = page.getByRole("dialog", {
+      name: `${String(BURST)} new events at once`,
+    });
+    await dialog
+      .locator("label")
+      .filter({ hasText: /^Ticket number 7\b/u })
+      .click();
+    await expect(
+      dialog.getByRole("checkbox", { name: /^Ticket number 7\b/u }),
+    ).toBeChecked();
+    await scanBothThemes(page);
+    await dialog.getByRole("button", { name: /^Start 1 chosen/u }).click();
+    await expect(burst).toBeHidden();
+    await expect(runs(page)).toHaveCount(2);
+    await expect(runs(page).first()).toContainText("Ticket number 7");
+
+    await narrow(app, page);
+    await expectNoSidewaysScroll(
+      page.getByRole("main", { name: "Automation" }),
+    );
+    await runs(page).first().click();
+    await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}/u);
+    await expect(
+      page.getByRole("heading", { level: 1, name: /Ticket number 7/u }),
+    ).toBeVisible();
+  });
+});

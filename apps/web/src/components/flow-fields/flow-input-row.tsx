@@ -63,10 +63,14 @@ type FlowInputRowProps = {
   flowLevel: FlowSummary["level"];
   kept?: boolean;
   onEdited?: (() => void) | undefined;
+  hidesLabel?: boolean;
   note: ReactNode;
 };
 
-type ControlProps = Omit<FlowInputRowProps, "id" | "error" | "note"> & {
+type ControlProps = Omit<
+  FlowInputRowProps,
+  "id" | "error" | "note" | "hidesLabel"
+> & {
   id: string;
   described: string;
   invalid: boolean;
@@ -303,7 +307,7 @@ function Control(props: ControlProps) {
   return <LineControl {...props} shared={shared} />;
 }
 
-function NeedMark({ input }: { input: FlowInput }) {
+export function NeedMark({ input }: { input: FlowInput }) {
   switch (inputNeedOf(input).kind) {
     case "required":
       return (
@@ -326,6 +330,7 @@ export function FlowInputRow({
   id: given,
   error,
   note,
+  hidesLabel = false,
   ...props
 }: FlowInputRowProps) {
   const own = useId();
@@ -346,6 +351,7 @@ export function FlowInputRow({
     );
   }
   const label = labelOf(input);
+  const labelClass = hidesLabel ? "sr-only" : undefined;
   const described = [
     input.description === null ? null : `${id}-about`,
     error === undefined ? null : `${id}-error`,
@@ -369,7 +375,9 @@ export function FlowInputRow({
     return (
       <Field orientation="horizontal">
         <FieldContent>
-          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          <FieldLabel htmlFor={id} className={labelClass}>
+            {label}
+          </FieldLabel>
           {about}
         </FieldContent>
         {control}
@@ -378,7 +386,7 @@ export function FlowInputRow({
   }
   return (
     <Field data-invalid={error !== undefined || undefined}>
-      <FieldLabel htmlFor={id}>
+      <FieldLabel htmlFor={id} className={labelClass}>
         {label}
         <NeedMark input={input} />
       </FieldLabel>

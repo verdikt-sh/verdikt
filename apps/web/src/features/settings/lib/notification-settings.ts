@@ -56,7 +56,7 @@ const EVENT_SETTINGS = settingsOf("notifications", {
   "flow-finished": { title: "A flow finished", words: "run ended done" },
   "automation-finished": {
     title: "An automation finished",
-    words: "scheduled run done",
+    words: "scheduled run event tool done",
   },
 });
 
@@ -161,7 +161,7 @@ const EVENT_GROUPS: readonly EventGroup[] = [
       { name: "flow-finished", detail: "The whole run ended well." },
       {
         name: "automation-finished",
-        detail: "A scheduled run ended well, with nobody waiting.",
+        detail: "A run it started by itself ended well, with nobody waiting.",
       },
     ],
   },

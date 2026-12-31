@@ -4,19 +4,25 @@ import { TriangleAlert } from "lucide-react";
 
 import { OccurrenceMark } from "~/components/occurrence-mark";
 import { AutomationSwitch } from "~/features/automations/components/automation-switch";
+import { StartText } from "~/features/automations/components/start-text";
+import {
+  looksWords,
+  nextLookWords,
+  troubleOf,
+} from "~/features/automations/lib/trigger-words";
 import { useNow } from "~/hooks/use-now";
 import { isSaved } from "~/lib/automation-cache";
-import { flowTokenOf, needOf } from "~/lib/automation-state";
+import { flowTokenOf } from "~/lib/automation-state";
 import { cn } from "~/lib/cn";
+import { formatCount } from "~/lib/format";
 import { momentWords } from "~/lib/moment";
 import { lastRunText, occurrenceMark } from "~/lib/occurrence-words";
-import { startWords } from "~/lib/schedule";
 import { THIS_DEVICE } from "~/lib/secret-place";
 
 type AutomationRowProps = { automation: Automation };
 
 export const AUTOMATION_COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_32px] items-center gap-x-3 px-3 @3xl:grid-cols-[minmax(0,1fr)_176px_208px_136px_32px]";
+  "grid grid-cols-[minmax(0,1fr)_32px] items-center gap-x-3 px-3 @3xl:grid-cols-[minmax(0,1fr)_176px_192px_192px_32px]";
 
 function LastRun({
   automation: { lastRun, enabled, runsHere },
@@ -45,26 +51,53 @@ function LastRun({
   );
 }
 
-function NextRun({ automation }: AutomationRowProps) {
+function nextWords(
+  { enabled, starts, reading, nextRunAt }: Automation,
+  now: Date,
+): string | null {
+  if (!enabled) {
+    return "Off";
+  }
+  if (starts.kind === "schedule") {
+    return nextRunAt === null ? null : momentWords(new Date(nextRunAt), now);
+  }
+  const nextLookAt = reading?.nextLookAt ?? null;
+  return (reading?.failure ?? null) === null || nextLookAt === null
+    ? looksWords(starts.everyMinutes)
+    : `Next look ${nextLookWords(nextLookAt, now)}`;
+}
+
+function Next({ automation }: AutomationRowProps) {
   const now = useNow();
-  const { enabled, nextRunAt } = automation;
-  const need = needOf(automation);
-  if (need !== null) {
-    return (
-      <span className="flex min-w-0 items-center gap-2 text-item">
-        <TriangleAlert
-          aria-hidden="true"
-          className="size-3.5 shrink-0 text-warning"
-        />
-        <span className="truncate">{need}</span>
-      </span>
-    );
+  const trouble = troubleOf(automation);
+  const queued = automation.enabled ? (automation.reading?.queued ?? 0) : 0;
+  const next = nextWords(automation, now);
+  if (trouble === null && next === null) {
+    return null;
   }
   return (
-    <span className="block truncate text-intro-muted tabular-nums">
-      {!enabled
-        ? "Off"
-        : nextRunAt !== null && momentWords(new Date(nextRunAt), now)}
+    <span className="flex min-w-0 flex-wrap gap-x-4 @3xl:flex-col @3xl:flex-nowrap">
+      {trouble === null ? (
+        <span className="block truncate text-intro-muted tabular-nums">
+          {next}
+        </span>
+      ) : (
+        <span
+          title={trouble}
+          className="flex min-w-0 items-center gap-2 text-item"
+        >
+          <TriangleAlert
+            aria-hidden="true"
+            className="size-3.5 shrink-0 text-warning"
+          />
+          <span className="truncate">{trouble}</span>
+        </span>
+      )}{" "}
+      {queued > 0 && (
+        <span className="block truncate text-detail-muted tabular-nums">
+          {formatCount(queued)} queued
+        </span>
+      )}
     </span>
   );
 }
@@ -99,22 +132,22 @@ export function AutomationRow({ automation }: AutomationRowProps) {
         </span>
         <span className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 @3xl:hidden">
           <LastRun automation={automation} />
-          {(enabled || needOf(automation) !== null) && (
-            <NextRun automation={automation} />
+          {(enabled || troubleOf(automation) !== null) && (
+            <Next automation={automation} />
           )}
-          <span className="truncate text-intro-muted">
-            {startWords(starts)}
+          <span className="min-w-0">
+            <StartText starts={starts} />
           </span>
         </span>
       </span>
-      <span className="hidden truncate text-intro-muted @3xl:block">
-        {startWords(starts)}
+      <span className="hidden min-w-0 @3xl:block">
+        <StartText starts={starts} />
       </span>
       <span className="hidden min-w-0 @3xl:block">
         <LastRun automation={automation} />
       </span>
       <span className="hidden min-w-0 @3xl:block">
-        <NextRun automation={automation} />
+        <Next automation={automation} />
       </span>
       <span className="relative flex">
         {!repoMissing && <AutomationSwitch automation={automation} />}

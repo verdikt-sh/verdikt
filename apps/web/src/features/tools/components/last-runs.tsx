@@ -8,10 +8,10 @@ import { ShowMore } from "~/components/show-more";
 import { Button } from "~/components/ui/button";
 import { UploadingSpinner } from "~/components/uploading-spinner";
 import { callerName, callStateOf } from "~/features/tools/lib/tool-call-text";
-import { givenText } from "~/features/tools/lib/tool-values";
 import { useNow } from "~/hooks/use-now";
 import { formatAge } from "~/lib/age";
 import type { ListedTool } from "~/lib/tool-ref";
+import { givenText } from "~/lib/tool-values";
 
 const SHOWN = 5;
 

@@ -70,6 +70,14 @@ import {
   TOOL_MESSAGES,
   type ToolCode,
 } from "~/lib/tool-messages";
+import {
+  TRIGGER_FORM_MESSAGES,
+  type TriggerFormCode,
+} from "~/lib/trigger-form-messages";
+import {
+  TRIGGER_STOP_MESSAGES,
+  type TriggerStopCode,
+} from "~/lib/trigger-stop-messages";
 
 export type { Message };
 
@@ -135,7 +143,9 @@ export type MessageCode =
   | ServerUpdateCode
   | CommandQuestionCode
   | NotificationCode
-  | ToolCode;
+  | ToolCode
+  | TriggerFormCode
+  | TriggerStopCode;
 
 export type MessageValues = Readonly<Record<string, string>>;
 
@@ -434,6 +444,8 @@ export const MESSAGES = {
   ...SERVER_UPDATE_MESSAGES,
   ...COMMAND_QUESTION_MESSAGES,
   ...TOOL_MESSAGES,
+  ...TRIGGER_FORM_MESSAGES,
+  ...TRIGGER_STOP_MESSAGES,
   ...NOTIFICATION_MESSAGES,
   ...OTHER_MEMBER_MESSAGES,
   ...LABEL_MESSAGES,

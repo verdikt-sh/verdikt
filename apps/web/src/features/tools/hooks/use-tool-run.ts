@@ -3,15 +3,15 @@ import { useEffect, useRef, useState } from "react";
 
 import { useRunTool, useStopTool } from "~/api/tool.mutations";
 import { useToolCall, useToolCalls } from "~/api/tool.queries";
+import { notifyFailure } from "~/lib/notify";
+import type { FollowedCall } from "~/lib/tool-queries";
+import { type ListedTool, toolKeyOf } from "~/lib/tool-ref";
 import {
   givenOf,
   leftEmptyOf,
   typedOf,
   type ToolValues,
-} from "~/features/tools/lib/tool-values";
-import { notifyFailure } from "~/lib/notify";
-import type { FollowedCall } from "~/lib/tool-queries";
-import { type ListedTool, toolKeyOf } from "~/lib/tool-ref";
+} from "~/lib/tool-values";
 
 type Shown = { callId: string; typed: ToolValues };
 

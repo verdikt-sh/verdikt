@@ -1,10 +1,7 @@
-import type {
-  AutomationAgent,
-  AutomationErrors,
-  AutomationTrigger,
-} from "@repo/sdk";
+import type { AutomationAgent, AutomationErrors } from "@repo/sdk";
 import { create } from "zustand";
 
+import type { TriggerDraft } from "~/features/automations/lib/trigger-draft";
 import type { FormValues } from "~/lib/flow-form";
 
 export const LAUNCH_TEXT = ":text";
@@ -15,7 +12,8 @@ export type AutomationDraft = {
   repoId: string | null;
   values: Readonly<Record<string, FormValues>>;
   agent: AutomationAgent | null;
-  trigger: AutomationTrigger | null;
+  startsBy: "schedule" | "tool";
+  trigger: TriggerDraft;
   cron: string;
   at: string;
   custom: boolean;

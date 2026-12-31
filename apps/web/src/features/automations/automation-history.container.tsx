@@ -20,6 +20,8 @@ import { HistoryList } from "~/features/automations/components/history-list";
 import { NotLoaded } from "~/features/automations/components/not-loaded";
 import { PauseBanner } from "~/features/automations/components/pause-banner";
 import { SecretsBanner } from "~/features/automations/components/secrets-banner";
+import { StopBanner } from "~/features/automations/components/stop-banner";
+import { TriggerStatus } from "~/features/automations/components/trigger-status";
 import { useClose } from "~/hooks/use-close";
 import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useNow } from "~/hooks/use-now";
@@ -27,17 +29,24 @@ import {
   flowTokenOf,
   secretsToType,
   shownPauseOf,
+  stopOf,
 } from "~/lib/automation-state";
 import { cn } from "~/lib/cn";
 import { inputValueWords } from "~/lib/flow-input";
 import { MESSAGES } from "~/lib/messages";
 import { isAroundToday, momentWords } from "~/lib/moment";
 import { notifyFailure } from "~/lib/notify";
-import { startWords } from "~/lib/schedule";
+import { isUnknownStart, startWords } from "~/lib/schedule";
 
 const VALUE_AT_MOST = 40;
 
-function nextWords({ enabled, pause, nextRunAt }: Automation, now: Date) {
+function nextWords(
+  { enabled, pause, nextRunAt, starts }: Automation,
+  now: Date,
+) {
+  if (starts.kind === "tool") {
+    return null;
+  }
   if (!enabled) {
     return "Off";
   }
@@ -83,6 +92,7 @@ function useInputWords({
 
 function About({ detail }: { detail: AutomationDetail }) {
   const { automation } = detail;
+  const { starts } = automation;
   const now = useNow();
   const next = nextWords(automation, now);
   const token = flowTokenOf(automation.flow);
@@ -91,7 +101,13 @@ function About({ detail }: { detail: AutomationDetail }) {
   const facts = [
     ...useInputWords(detail),
     ...(detail.agent === null ? [] : [`with ${nameOf(detail.agent.id)}`]),
-    startWords(automation.starts),
+    ...(starts.kind === "tool"
+      ? []
+      : [
+          isUnknownStart(starts)
+            ? MESSAGES["TRIGGER.UNKNOWN"].text
+            : startWords(starts),
+        ]),
     ...(next === null ? [] : [next]),
   ];
   return (
@@ -184,7 +200,7 @@ function HistoryActions({
 function History({ detail }: { detail: AutomationDetail }) {
   const [scroll, setScroll] = useState<HTMLElement | null>(null);
   const { automation } = detail;
-  const { runsHere } = automation;
+  const { runsHere, starts } = automation;
   const [ranHere, setRanHere] = useState(runsHere);
   if (runsHere && !ranHere) {
     setRanHere(true);
@@ -192,6 +208,7 @@ function History({ detail }: { detail: AutomationDetail }) {
   const moved = !runsHere && (ranHere || automation.lastRun !== null);
   const pause = shownPauseOf(automation);
   const secrets = secretsToType(automation);
+  const stop = stopOf(automation);
   return (
     <>
       <HeaderPortal slot="actions">
@@ -202,15 +219,22 @@ function History({ detail }: { detail: AutomationDetail }) {
         <SecretsBanner automation={automation} secrets={secrets} />
       )}
       {pause !== null && <PauseBanner automation={automation} pause={pause} />}
+      {starts.kind === "tool" && stop !== null && (
+        <StopBanner
+          key={stop.since}
+          detail={detail}
+          starts={starts}
+          stop={stop}
+        />
+      )}
       <div ref={setScroll} className="min-h-0 flex-1 overflow-y-auto">
         <Page width="wide">
           <PageHeader scale="view" title={automation.name} />
           <About detail={detail} />
-          <HistoryList
-            automationId={automation.id}
-            runsHere={runsHere}
-            scrollParent={scroll}
-          />
+          {starts.kind === "tool" && (
+            <TriggerStatus automation={automation} starts={starts} />
+          )}
+          <HistoryList automation={automation} scrollParent={scroll} />
         </Page>
       </div>
     </>
@@ -218,7 +242,7 @@ function History({ detail }: { detail: AutomationDetail }) {
 }
 
 function useShownAutomation(id: string) {
-  const { detail, ...read } = useAutomation(id);
+  const { detail, ...read } = useAutomation(id, { followsLooks: true });
   const listed = useAutomations(useShownSpace().current).automations?.find(
     (automation) => automation.id === id,
   );
@@ -227,7 +251,10 @@ function useShownAutomation(id: string) {
     detail:
       detail === null || listed === undefined
         ? detail
-        : { ...detail, automation: listed },
+        : {
+            ...detail,
+            automation: { ...listed, reading: detail.automation.reading },
+          },
   };
 }
 
