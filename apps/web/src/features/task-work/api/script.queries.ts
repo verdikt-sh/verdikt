@@ -44,19 +44,26 @@ async function follow({
   signal,
 }: Follow): Promise<void> {
   const { queryKey } = scriptRunQuery(taskId, script);
-  const after = queryClient.getQueryData(queryKey)?.next ?? 0;
+  const read = queryClient.getQueryData(queryKey);
+  if (read === undefined) {
+    return;
+  }
+  let followed = read;
   const changes = await orpc.script.watchRun.call(
-    { taskId, script, after },
+    { taskId, script, after: followed.next },
     { signal },
   );
   for await (const change of changes) {
+    if (signal.aborted) {
+      return;
+    }
+    followed = applied(followed, change);
+    if (queryClient.getQueryData(queryKey) === undefined) {
+      continue;
+    }
     const updatedAt =
       queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? Date.now();
-    queryClient.setQueryData(
-      queryKey,
-      (run) => (run === undefined ? run : applied(run, change)),
-      { updatedAt },
-    );
+    queryClient.setQueryData(queryKey, followed, { updatedAt });
   }
 }
 
@@ -108,18 +115,20 @@ async function followStep({
   signal: AbortSignal;
 }): Promise<void> {
   const { queryKey } = stepScriptRunQuery(input);
-  const read = queryClient.getQueryData(queryKey);
-  const after = read?.status === "running" ? read.log.next : 0;
+  let followed = queryClient.getQueryData(queryKey);
+  const after = followed?.status === "running" ? followed.log.next : 0;
   const changes = await orpc.script.watchStep.call(
     { ...input, after },
     { signal },
   );
   for await (const change of changes) {
+    if (signal.aborted) {
+      return;
+    }
+    followed = stepApplied(followed, change);
     const updatedAt =
       queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? Date.now();
-    queryClient.setQueryData(queryKey, (step) => stepApplied(step, change), {
-      updatedAt,
-    });
+    queryClient.setQueryData(queryKey, followed, { updatedAt });
   }
 }
 
