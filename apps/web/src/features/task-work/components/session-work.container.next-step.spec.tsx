@@ -26,7 +26,10 @@ const SECOND = "0190a4c0-0000-7000-9000-000000000002";
 const host = vi.hoisted(() => ({
   list: vi.fn<() => Promise<TaskList>>(),
   run: vi.fn<(input: { sessionId: string }) => Promise<FlowRun | null>>(),
-  watchRuns: vi.fn<() => Promise<AsyncGenerator<{ sessionId: string }>>>(),
+  watchRuns:
+    vi.fn<
+      () => Promise<AsyncGenerator<{ sessionId: string; taskId: string }>>
+    >(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -209,8 +212,8 @@ it("keeps the session on screen while it follows the flow into one the task list
   host.watchRuns.mockResolvedValue(
     (async function* moving() {
       await moved.promise;
-      yield { sessionId: FIRST };
-      yield { sessionId: SECOND };
+      yield { sessionId: FIRST, taskId: TASK_ID };
+      yield { sessionId: SECOND, taskId: TASK_ID };
       await new Promise(() => undefined);
     })(),
   );

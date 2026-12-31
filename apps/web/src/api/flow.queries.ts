@@ -50,6 +50,7 @@ import {
   taskRunsQuery,
   workflowPhasesQuery,
 } from "~/lib/host-queries";
+import { movedRunRounds } from "~/lib/moved-runs";
 import { rereadEvenIfPreloading } from "~/lib/reread";
 import { type Rounds, roundsOf } from "~/lib/rounds";
 import {
@@ -393,20 +394,21 @@ export function useFlowRunAt(target: StepTarget): FlowRunAt {
     : flowRunAt(byStep.data?.run ?? null, byStep);
 }
 
-function rereadsOfRun(queryClient: QueryClient, signal: AbortSignal): Rounds {
-  const rereads = [
+function rereadsOfRun(
+  queryClient: QueryClient,
+  { runs, signal }: { runs: Rounds; signal: AbortSignal },
+): Rounds {
+  const others = [
     orpc.flow.run.key(),
     orpc.flow.runStep.key(),
-    orpc.flow.taskRuns.key(),
     orpc.flow.stepsOfRun.key(),
     orpc.script.runs.key(),
     orpc.script.step.key(),
     orpc.variant.key(),
     orpc.checkpoint.runCodes.key(),
     orpc.checkpoint.runCodeCounts.key(),
-  ].map((queryKey) =>
-    roundsOf(() => queryClient.invalidateQueries({ queryKey }), signal),
-  );
+  ].map((queryKey) => () => queryClient.invalidateQueries({ queryKey }));
+  const rereads = [runs, ...others.map((reread) => roundsOf(reread, signal))];
   return roundsOf(async () => {
     await queryClient.invalidateQueries({ queryKey: taskListQuery().queryKey });
     for (const reread of rereads) {
@@ -419,13 +421,20 @@ async function follow(
   queryClient: QueryClient,
   signal: AbortSignal,
 ): Promise<void> {
-  const runs = await orpc.flow.watchRuns.call(undefined, { signal });
-  const rounds = rereadsOfRun(queryClient, signal);
+  const changes = await orpc.flow.watchRuns.call(undefined, { signal });
+  const runs = movedRunRounds(queryClient, signal);
+  const rounds = rereadsOfRun(queryClient, { runs, signal });
   try {
-    while ((await runs.next()).done !== true) {
+    for (;;) {
+      const change = await changes.next();
+      if (change.done === true) {
+        break;
+      }
+      runs.add(change.value);
       rounds.ask();
     }
   } finally {
+    runs.leave();
     await rounds.settled();
   }
 }

@@ -182,7 +182,7 @@ export class FlowKeptRunService implements OnModuleDestroy {
       });
     } else {
       await this.sessions.turn(sessionId, "on");
-      this.notice.changed(sessionId);
+      this.notice.changed(run, sessionId);
     }
   }
 

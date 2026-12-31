@@ -155,7 +155,7 @@ export class FlowSessionStartService {
       });
       throw error;
     }
-    this.notice.changed(session.id);
+    this.notice.changed(run, session.id);
     this.notice.stepStarted(run, { step: head.seq, at });
     return { session: created, flowStep: null };
   }

@@ -124,14 +124,14 @@ export class FlowScriptStepService {
         run.path().stop() !== null
       ) {
         await this.runs.save(run);
-        this.notice.changed(from);
+        this.notice.changed(run, from);
         this.notice.variantRequested(run);
       }
       return variants;
     }
     await this.runs.save(run);
     await this.opened(run, { from, next, at });
-    this.notice.changed(from);
+    this.notice.changed(run, from);
     return true;
   }
 
@@ -270,7 +270,7 @@ export class FlowScriptStepService {
     if (next.isIn("failed")) {
       return;
     }
-    this.changedIn(next);
+    this.changedIn(run, next);
     this.notice.stepStarted(run, { step: next.seq, at });
   }
 
@@ -328,7 +328,7 @@ export class FlowScriptStepService {
       await this.suspendedAgain(run, next.seq);
       throw error;
     }
-    this.changedIn(next);
+    this.changedIn(run, next);
     this.notice.scriptStarted(run, next.seq);
   }
 
@@ -389,9 +389,9 @@ export class FlowScriptStepService {
     this.notice.runChanged(run);
   }
 
-  private changedIn(step: StepRunEntity): void {
+  private changedIn(run: FlowRunAggregate, step: StepRunEntity): void {
     if (step.sessionId !== null) {
-      this.notice.changed(step.sessionId);
+      this.notice.changed(run, step.sessionId);
     }
   }
 

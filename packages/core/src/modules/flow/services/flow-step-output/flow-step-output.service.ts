@@ -105,7 +105,7 @@ export class FlowStepOutputService implements OnModuleInit {
       await this.turns.turnedOnFor(run);
       await this.runs.save(run);
       if (from !== null) {
-        this.notice.changed(from);
+        this.notice.changed(run, from);
       }
       const isStartingVariants = run.variantRequest()?.kind === "starting";
       for (const next of openedAgain(run, step)) {
@@ -181,7 +181,7 @@ export class FlowStepOutputService implements OnModuleInit {
       }
       if (run.recordOutput({ seq, output, at: this.clock.now() })) {
         await this.runs.save(run);
-        this.notice.changed(sessionId);
+        this.notice.changed(run, sessionId);
       }
     });
   }

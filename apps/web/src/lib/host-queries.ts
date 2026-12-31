@@ -30,6 +30,7 @@ import {
 } from "~/lib/start-ask";
 
 const PRESENCE_OF = "worktreePresenceOf";
+const RUNS_OF = "taskRunsOf";
 
 const NEWER_RELEASE_STALE_MS = 24 * 60 * 60 * 1000;
 const DETECTED_APPS_STALE_MS = 5 * 60 * 1000;
@@ -41,6 +42,11 @@ const OUTPUT_REFRESH_MS = 60_000;
 type PresenceRead = Query & {
   state: { data: WorktreePresence | undefined };
   meta: Record<typeof PRESENCE_OF, string>;
+};
+
+export type TaskRunsRead = Query & {
+  state: { data: TaskRuns | undefined };
+  meta: Record<typeof RUNS_OF, readonly string[]>;
 };
 
 export function taskListQuery() {
@@ -335,22 +341,35 @@ export function flowRunQuery(sessionId: string) {
   });
 }
 
+export async function readTaskRuns(
+  taskIds: readonly string[],
+): Promise<TaskRuns> {
+  const calls: Promise<TaskRuns>[] = [];
+  for (let from = 0; from < taskIds.length; from += TASK_RUNS_AT_MOST) {
+    calls.push(
+      orpc.flow.taskRuns.call({
+        taskIds: taskIds.slice(from, from + TASK_RUNS_AT_MOST),
+      }),
+    );
+  }
+  return { runs: (await Promise.all(calls)).flatMap(({ runs }) => runs) };
+}
+
 export function taskRunsQuery(taskIds: readonly string[]) {
   return queryOptions({
     queryKey: orpc.flow.taskRuns.queryKey({ input: { taskIds: [...taskIds] } }),
-    queryFn: async () => {
-      const calls: Promise<TaskRuns>[] = [];
-      for (let from = 0; from < taskIds.length; from += TASK_RUNS_AT_MOST) {
-        calls.push(
-          orpc.flow.taskRuns.call({
-            taskIds: taskIds.slice(from, from + TASK_RUNS_AT_MOST),
-          }),
-        );
-      }
-      return { runs: (await Promise.all(calls)).flatMap(({ runs }) => runs) };
-    },
+    queryFn: () => readTaskRuns(taskIds),
     staleTime: Infinity,
+    meta: { [RUNS_OF]: taskIds },
   });
+}
+
+export function isTaskRunsRead(query: Query): query is TaskRunsRead {
+  return Array.isArray(query.meta?.[RUNS_OF]);
+}
+
+export function tasksReadBy({ meta }: TaskRunsRead): readonly string[] {
+  return meta[RUNS_OF];
 }
 
 export function runAgainQuery(runId: string, from: RunAgainFrom | null) {

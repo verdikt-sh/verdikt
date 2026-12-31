@@ -34,8 +34,13 @@ import {
   requireNumberField,
   waitForLine,
 } from "./log-files.js";
-import { heading } from "./new-task-screen.js";
-import { taskShell } from "./script-tasks.js";
+import {
+  addGitRepository,
+  heading,
+  openNewTask,
+  prompt,
+} from "./new-task-screen.js";
+import { homeOf, repoWithoutLaunch, taskShell } from "./script-tasks.js";
 
 const CRASH_TIMEOUT_MS = 5000;
 const NO_ANSWER_AFTER_MS = 5000;
@@ -118,6 +123,30 @@ async function killTheHostUntilItIsBack(userData: string): Promise<void> {
   const count = readyPids(userData).length;
   await killTheHost(userData);
   await expect.poll(() => readyPids(userData)).toHaveLength(count + 1);
+}
+
+function writeWaitingFlow(home: string, gate: string): void {
+  const verdikt = join(home, ".verdikt");
+  mkdirSync(join(verdikt, "flows"), { recursive: true });
+  mkdirSync(join(verdikt, "scripts"), { recursive: true });
+  writeFileSync(
+    join(verdikt, "flows", "wait.yaml"),
+    `description: Wait between two steps
+steps:
+  - run: ./scripts/wait.sh
+    id: slow
+  - run: ./scripts/after.sh
+    id: after
+`,
+  );
+  for (const [name, body] of [
+    ["wait.sh", `echo waiting; while [ ! -f '${gate}' ]; do sleep 0.1; done`],
+    ["after.sh", "echo after"],
+  ] as const) {
+    writeFileSync(join(verdikt, "scripts", name), `#!/bin/sh\n${body}\n`, {
+      mode: 0o755,
+    });
+  }
 }
 
 async function recordReconnectingBanner(page: Page): Promise<void> {
@@ -314,6 +343,47 @@ test.describe("a host that fails", () => {
       },
       { env: rejectionWhen(trigger) },
     );
+  });
+
+  test("a host killed while a flow runs a step leaves that step stopped in the sidebar, which then follows its Retry to the end", async () => {
+    const userData = test.info().outputPath("user-data");
+    const gate = test.info().outputPath("slow-may-end");
+    const platform = repoWithoutLaunch();
+    try {
+      await withApp(userData, async (app) => {
+        const page = await app.firstWindow();
+        await openNewTask(app, page);
+        await addGitRepository(app, page, platform.root);
+        writeWaitingFlow(await homeOf(app), gate);
+        await prompt(page).fill("/wait");
+        await page.keyboard.press("ControlOrMeta+Enter");
+        const step = page.getByRole("region", { name: "Step" });
+        await expect(step).toContainText("waiting");
+        const tree = page.getByRole("tree", { name: "Tasks" });
+        const slow = tree.getByRole("treeitem", { level: 3, name: "slow" });
+        const running = await slow.ariaSnapshot();
+
+        await killTheHostUntilItIsBack(userData);
+
+        const stopped = page
+          .getByRole("alert")
+          .filter({ hasText: "Step 1 was stopped" });
+        await expect(stopped).toBeVisible();
+        await expect.poll(() => slow.ariaSnapshot()).not.toBe(running);
+        const shown = await slow.ariaSnapshot();
+        await page.reload();
+        await expect(stopped).toBeVisible();
+        await expect.poll(() => slow.ariaSnapshot()).toBe(shown);
+
+        writeFileSync(gate, "");
+        await stopped.getByRole("button", { name: "Retry" }).click();
+        await expect(
+          tree.getByRole("treeitem", { level: 2, name: /^Flow \/wait/u }),
+        ).toContainText("done");
+      });
+    } finally {
+      platform.remove();
+    }
   });
 
   test("invalid frames from the page are dropped, and the host keeps answering", async () => {

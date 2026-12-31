@@ -2515,7 +2515,7 @@ describe("FlowService", () => {
 
     await expect(changes.next()).resolves.toEqual({
       done: false,
-      value: { sessionId: SESSION_ID },
+      value: { sessionId: SESSION_ID, taskId: TASK_ID },
     });
     stop.abort();
     await changes.return(undefined);
@@ -2537,12 +2537,12 @@ describe("FlowService", () => {
     );
     await expect(changes.next()).resolves.toEqual({
       done: false,
-      value: { sessionId: SESSION_ID },
+      value: { sessionId: SESSION_ID, taskId: TASK_ID },
     });
     bus.publish(new LaneWorktreeRemovedEvent("lane-1", TASK_ID, runId));
     await expect(changes.next()).resolves.toEqual({
       done: false,
-      value: { sessionId: SESSION_ID },
+      value: { sessionId: SESSION_ID, taskId: TASK_ID },
     });
     stop.abort();
     await changes.return(undefined);
@@ -2587,8 +2587,8 @@ describe("FlowService", () => {
     const nextId = await nextSessionOf();
 
     await expect(firstChanges(2)).resolves.toEqual([
-      { sessionId: SESSION_ID },
-      { sessionId: nextId },
+      { sessionId: SESSION_ID, taskId: TASK_ID },
+      { sessionId: nextId, taskId: TASK_ID },
     ]);
   });
 
