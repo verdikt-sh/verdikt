@@ -22,7 +22,7 @@ One row the server could not save stopped everything. The push that carried it f
 
 **The numbers keep their rule.** Pushes still go one at a time, with consecutive numbers, and an unanswered one keeps its number and its digest. A push that failed is sent again in two halves, and so on down to the one row at fault, which steps aside with its reason; the others go on. A push whose answer was lost is sent again once as it was before it is halved, and one pull of a single row then tells a server that is down from one that chokes on this push. When a row turns out to have been applied already, the pull starts again from the cursor that proved it.
 
-**The time limit follows the size.** A push or a document gets the base limit plus one second per 64 KiB sent, 290 s at most, under the 300 s after which Node closes a request. Only the calls of the sync use it.
+**The time limit follows the size.** A push or a document gets the base limit plus one second per 64 KiB sent, 290 s at most, under the 300 s after which Node closes a request. Only the calls of the sync and a chunk of a conversation copy use it.
 
 **A write that is not taken is kept, with one rule per reason.** The outbox entry stays, and a row of `sync_unsent_write` says at which revision it failed, why, how many times and when to try again. `UNSENT_RULES` is that table; the compiler refuses a refusal code without a reason, and a reason without a rule.
 

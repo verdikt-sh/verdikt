@@ -2,10 +2,12 @@ import type { ClientContext } from "@orpc/client";
 import type { ContractRouterClient } from "@orpc/contract";
 import type { JsonifiedClient } from "@orpc/openapi-client";
 import {
+  type CallLimits,
   callLimits,
   type HttpLoss,
   type SendOptions,
 } from "@repo/core/modules/server/adapters/server-api/call-limits.mapper";
+import { notTheServer } from "@repo/core/modules/server/adapters/server-api/not-the-server.mapper";
 import type { Account, Member } from "@repo/server-contract/account.contract";
 import type { Compatibility } from "@repo/server-contract/compatibility.contract";
 import type { Devices } from "@repo/server-contract/devices.contract";
@@ -62,6 +64,7 @@ export interface ServerHttpClientOptions {
 
 interface CallContext extends ClientContext {
   token: string | null;
+  limits: CallLimits;
 }
 
 interface CallOptions {
@@ -89,8 +92,6 @@ export interface ServerHttpModules {
 
 const doneSchema = z.object({}).transform(() => null);
 
-const NOT_FOUND_STATUS = 404;
-
 const TUNNEL_ERROR_HEADER = "ngrok-error-code";
 
 const NOT_THE_SERVER: unique symbol = Symbol("an answer not from the server");
@@ -116,25 +117,6 @@ function codeOf(body: unknown): string | null {
   }
   const code: unknown = Reflect.get(body, "code");
   return typeof code === "string" ? code : null;
-}
-
-interface ErrorAnswer {
-  status: number;
-  alwaysServed: boolean;
-  tunnelMarked: boolean;
-  serverShaped: boolean;
-}
-
-function notTheServer({
-  status,
-  alwaysServed,
-  tunnelMarked,
-  serverShaped,
-}: ErrorAnswer): boolean {
-  return (
-    status === NOT_FOUND_STATUS &&
-    (alwaysServed || tunnelMarked || !serverShaped)
-  );
 }
 
 function loadClient(): Promise<ServerHttpModules> {
@@ -368,9 +350,9 @@ export class ServerHttpClient {
     input: HttpSignInInput,
   ): Promise<HttpOutcome<SignInResponse>> {
     const { signIn } = await this.load();
-    const { signal, lossOf } = callLimits(this.options.timeoutMs);
+    const limits = callLimits(this.options.timeoutMs);
     try {
-      const response = await fetch(new URL(signIn.SIGN_IN_PATH, origin), {
+      const answered = await fetch(new URL(signIn.SIGN_IN_PATH, origin), {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -383,8 +365,9 @@ export class ServerHttpClient {
           ),
         },
         body: JSON.stringify({ email: input.email, password: input.password }),
-        signal,
+        signal: limits.signal,
       });
+      const response = limits.whileReading(answered);
       const body: unknown = await response.json().catch(() => null);
       if (
         notTheServer({
@@ -409,7 +392,9 @@ export class ServerHttpClient {
         ? { kind: "answered", value: parsed.data }
         : { kind: "lost", cause: "unreadable" };
     } catch (error) {
-      return { kind: "lost", cause: lossOf(error) };
+      return { kind: "lost", cause: limits.lossOf(error) };
+    } finally {
+      limits.end();
     }
   }
 
@@ -418,11 +403,11 @@ export class ServerHttpClient {
     { alwaysServed = false, ...sending }: RouteOptions = {},
   ): Promise<HttpOutcome<Value>> {
     const loaded = await this.load();
-    const { signal, lossOf } = callLimits(this.options.timeoutMs, sending);
+    const limits = callLimits(this.options.timeoutMs, sending);
     try {
       const raw = await send(this.clientFor(loaded, key.origin), {
-        context: { token: key.token },
-        signal,
+        context: { token: key.token, limits },
+        signal: limits.signal,
       });
       const parsed = schemaOf(loaded).safeParse(raw);
       return parsed.success
@@ -449,7 +434,9 @@ export class ServerHttpClient {
           data: error.data,
         };
       }
-      return { kind: "lost", cause: lossOf(error) };
+      return { kind: "lost", cause: limits.lossOf(error) };
+    } finally {
+      limits.end();
     }
   }
 
@@ -465,6 +452,10 @@ export class ServerHttpClient {
           context.token === null
             ? {}
             : { authorization: `Bearer ${context.token}` },
+        adapterInterceptors: [
+          async (sending) =>
+            sending.context.limits.whileReading(await sending.next()),
+        ],
         customErrorResponseBodyDecoder: (body, response) =>
           notTheServer({
             status: response.status,

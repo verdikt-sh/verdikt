@@ -33,26 +33,29 @@ export class HttpServerConversationUploadsClient implements ServerConversationUp
     const body = new File([Buffer.from(chunk.gzip)], "chunk.gz", {
       type: "application/gzip",
     });
-    const outcome = await this.http.call({
-      key,
-      send: (client, options) =>
-        client.conversations.appendChunk(
-          {
-            query: {
-              copy: chunk.copyId,
-              conversation: chunk.conversationId,
-              session: chunk.sessionId,
-              task: chunk.taskId,
-              seq: chunk.seq,
-              start: chunk.start,
-              hash: chunk.hash,
+    const outcome = await this.http.call(
+      {
+        key,
+        send: (client, options) =>
+          client.conversations.appendChunk(
+            {
+              query: {
+                copy: chunk.copyId,
+                conversation: chunk.conversationId,
+                session: chunk.sessionId,
+                task: chunk.taskId,
+                seq: chunk.seq,
+                start: chunk.start,
+                hash: chunk.hash,
+              },
+              body,
             },
-            body,
-          },
-          options,
-        ),
-      schemaOf: () => doneSchema,
-    });
+            options,
+          ),
+        schemaOf: () => doneSchema,
+      },
+      { sentBytes: chunk.gzip.byteLength },
+    );
     return answerOf(
       {
         procedure: "conversations.appendChunk",
