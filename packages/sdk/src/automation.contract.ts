@@ -69,6 +69,7 @@ export const occurrenceHoldSchema = z.strictObject({
 });
 
 export const occurrenceStatusSchema = z.enum([
+  "queued",
   "starting",
   "held",
   "missed",
@@ -85,12 +86,12 @@ export const occurrenceSchema = z.strictObject({
   id: z.uuid(),
   automationId: z.uuid(),
   automationName: z.string(),
-  trigger: z.enum(["schedule", "catch-up", "manual"]),
+  trigger: z.enum(["schedule", "catch-up", "manual", "event"]),
   scheduledFor: z.string().nullable(),
   namedAt: z.string(),
   status: occurrenceStatusSchema,
   skipReason: z
-    .enum(["still-working", "by-you", "replaced", "paused"])
+    .enum(["still-working", "by-you", "replaced", "paused", "unfit"])
     .nullable(),
   lateReason: z.enum(["asleep", "closed"]).nullable(),
   missed: z
@@ -224,6 +225,7 @@ export const automationErrorsSchema = z.strictObject({
   launchText: z.enum(["missing", "too-long"]).nullable(),
   inputs: z.array(automationInputFaultSchema),
   secrets: z.enum(["not-kept"]).nullable(),
+  tool: z.enum(["not-personal"]).nullable(),
   cron: scheduleProblemSchema.nullable(),
 });
 

@@ -7,11 +7,14 @@ import {
 import type { SyncUploadPhase } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.types";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import {
+  giveSyncedAutomationATool,
   nameOfSyncedAutomation,
   removeSyncedAutomation,
   renameSyncedAutomation,
+  startOfSyncedAutomation,
   writeSyncedAutomation,
 } from "@repo/core/test-utils/automation-copy-testing";
+import { TOOL_START } from "@repo/core/test-utils/automation-testing";
 import { documentTaskId } from "@repo/core/test-utils/document-testing";
 import { seeServerFeatures } from "@repo/core/test-utils/server-testing";
 import {
@@ -279,5 +282,33 @@ describe("SyncEngineService, an automation changed while signed out", () => {
     await synced();
 
     await expect(names()).resolves.toEqual(MINE);
+  });
+
+  it("holds what starts it while the server keeps no trigger, through a pull of an older change, and sends it once it does", async () => {
+    await giveSyncedAutomationATool({ bed: bed.core, index: REPORT, writer });
+    changeOnAnotherDevice(REPORT, { name: "Theirs" });
+    changeOnAnotherDevice(UNTOUCHED, { name: "Theirs too" });
+    await synced();
+    await expect(names()).resolves.toEqual({
+      device: "Client report",
+      server: "Theirs",
+    });
+    await expect(names(UNTOUCHED)).resolves.toMatchObject({
+      device: "Theirs too",
+    });
+    await expect(
+      startOfSyncedAutomation({ bed: bed.core, index: REPORT }),
+    ).resolves.toEqual(TOOL_START);
+
+    seeServerFeatures(bed.core.module, {
+      orgId: bed.orgId,
+      features: [...FEATURES, "automation-triggers"],
+    });
+    await synced();
+
+    expect(onServer(REPORT)).toMatchObject({
+      name: "Client report",
+      trigger: TOOL_START,
+    });
   });
 });

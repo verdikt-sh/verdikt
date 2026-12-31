@@ -63,7 +63,14 @@ export interface ToolStart {
 
 export type AutomationTrigger = ToolStart;
 
+export type ReadingChange = "goes-on" | "starts-again" | "ends";
+
 export type AutomationStart = ScheduleStart | AutomationTrigger;
+
+export interface CronAlone {
+  kind: "cron-alone";
+  cron: string;
+}
 
 export interface AutomationCopy extends AutomationOwner {
   id: string;
@@ -73,7 +80,7 @@ export interface AutomationCopy extends AutomationOwner {
   launchText: string | null;
   inputs: AutomationInputs;
   agent: AutomationAgent | null;
-  starts: AutomationStart;
+  starts: AutomationStart | CronAlone;
   enabled: boolean;
   deviceId: string | null;
   takeOvers: number;
@@ -127,5 +134,6 @@ export interface AutomationErrors {
   launchText: "missing" | "too-long" | null;
   inputs: AutomationInputFault[];
   secrets: "not-kept" | null;
+  tool: "not-personal" | null;
   cron: ScheduleProblem | null;
 }

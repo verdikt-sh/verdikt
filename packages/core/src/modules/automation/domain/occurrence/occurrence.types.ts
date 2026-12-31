@@ -1,8 +1,14 @@
-export const OCCURRENCE_TRIGGERS = ["schedule", "catch-up", "manual"] as const;
+export const OCCURRENCE_TRIGGERS = [
+  "schedule",
+  "catch-up",
+  "manual",
+  "event",
+] as const;
 
 export type OccurrenceTrigger = (typeof OCCURRENCE_TRIGGERS)[number];
 
 export const OCCURRENCE_STATES = [
+  "queued",
   "starting",
   "held",
   "started",
@@ -28,6 +34,7 @@ export const SKIP_REASONS = [
   "by-you",
   "replaced",
   "paused",
+  "unfit",
 ] as const;
 
 export type SkipReason = (typeof SKIP_REASONS)[number];

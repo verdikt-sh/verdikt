@@ -16,6 +16,7 @@ export type RunStatusView =
   | "canceled";
 
 export type OccurrenceStatus =
+  | "queued"
   | "starting"
   | "held"
   | "missed"

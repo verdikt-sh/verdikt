@@ -126,6 +126,11 @@ const TEXTS: readonly [string, Partial<Occurrence>][] = [
     "Not started: The disk is full",
     held({ reason: "error", problem: "The disk is full" }),
   ],
+  ["Queued", { status: "queued", trigger: "event" }],
+  [
+    "Skipped: what the tool found does not fit the flow",
+    { status: "skipped", skipReason: "unfit" },
+  ],
   ["Skipped by you", { status: "skipped", skipReason: "by-you" }],
   [
     "Skipped by you: fetch.sh changed",

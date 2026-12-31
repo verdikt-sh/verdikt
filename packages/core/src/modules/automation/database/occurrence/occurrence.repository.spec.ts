@@ -65,6 +65,16 @@ function occurrenceOf(
   });
 }
 
+function endedAs(
+  occurrence: OccurrenceAggregate,
+  result: "success" | "failed",
+): OccurrenceAggregate {
+  const at = occurrence.namedAt;
+  occurrence.started(at);
+  occurrence.settled({ result, endedAt: at, failedStep: null }, at);
+  return occurrence;
+}
+
 describe.runIf(testDatabaseKind() === "sqlite")(
   "OccurrenceRepository, on SQLite only: the automation tables exist in the host's database alone",
   () => {
@@ -279,6 +289,70 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       ]);
       expect(await automations.findAll()).toEqual([kept]);
       expect(await automations.getById(removed.id)).toEqual(removed);
+    });
+
+    describe("the runs an event starts", () => {
+      const TICKETS = { id: idOf(901), name: "Fix tickets" };
+
+      function runOf(
+        index: number,
+        given: { namedAt?: Date; onEvent?: boolean } = {},
+      ): OccurrenceAggregate {
+        const { namedAt = AT, onEvent = true } = given;
+        return onEvent
+          ? OccurrenceAggregate.queue({
+              id: idOf(index),
+              taskId: idOf(100 + index),
+              automation: TICKETS,
+              eventId: idOf(200 + index),
+              at: namedAt,
+            })
+          : occurrenceOf(index, { automation: TICKETS, namedAt });
+      }
+
+      beforeEach(async () => {
+        await automations.save(
+          AutomationAggregate.create({
+            id: TICKETS.id,
+            owner: { orgId: idOf(800), owner: "me" },
+            draft: {
+              name: TICKETS.name,
+              flow: { level: "project", name: "fix" },
+              repo: { id: null, name: "platform", remote: null },
+              launchText: null,
+              agent: null,
+              inputs: { values: {}, secrets: [] },
+              starts: { kind: "schedule", cron: "0 8 * * *" },
+            },
+            at: AT,
+          }),
+        );
+      });
+
+      const later = new Date(AT.getTime() + 60_000);
+
+      it("are no last run while they are queued", async () => {
+        const ran = endedAs(runOf(1), "failed");
+        await occurrences.save([ran, runOf(2, { namedAt: later })]);
+
+        const last = await occurrences.findLastOfEach();
+        expect(last.map(({ id }) => id)).toEqual([ran.id]);
+      });
+
+      it("are never archived as an older failed run, and archive none", async () => {
+        const failed = endedAs(runOf(1), "failed");
+        const failedByHand = endedAs(runOf(2, { onEvent: false }), "failed");
+        const done = endedAs(runOf(3, { namedAt: later }), "success");
+        await occurrences.save([
+          failed,
+          failedByHand,
+          done,
+          runOf(4, { namedAt: later }),
+        ]);
+
+        const finished = await occurrences.findToArchive();
+        expect(finished.map(({ id }) => id)).toEqual([done.id]);
+      });
     });
   },
 );

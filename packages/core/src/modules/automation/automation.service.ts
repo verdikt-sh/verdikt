@@ -55,6 +55,7 @@ import { OccurrenceViewService } from "@repo/core/modules/automation/services/oc
 import { ScheduleFollowService } from "@repo/core/modules/automation/services/schedule-follow/schedule-follow.service";
 import { ScheduleService } from "@repo/core/modules/automation/services/schedule/schedule.service";
 import { ShownTaskService } from "@repo/core/modules/automation/services/shown-task/shown-task.service";
+import { TriggerFollowService } from "@repo/core/modules/automation/services/trigger-follow/trigger-follow.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type {
   ShownFlowTrust,
@@ -132,6 +133,7 @@ export class AutomationService {
     private readonly shown: ShownTaskService,
     private readonly schedule: ScheduleService,
     private readonly follow: ScheduleFollowService,
+    private readonly triggers: TriggerFollowService,
     private readonly outbox: AutomationOutboxService,
     private readonly copies: AutomationCopyService,
     private readonly clock: ClockService,
@@ -153,7 +155,7 @@ export class AutomationService {
       const launched = Promise.all(
         left.map((occurrence) => this.launches.launch(occurrence)),
       );
-      await this.follow.start();
+      await Promise.all([this.follow.start(), this.triggers.start()]);
       await launched;
     }
   }
@@ -176,8 +178,8 @@ export class AutomationService {
     }
   }
 
-  public woke(): Promise<void> {
-    return this.follow.woke();
+  public async woke(): Promise<void> {
+    await Promise.all([this.follow.woke(), this.triggers.woke()]);
   }
 
   public watch(
@@ -193,6 +195,7 @@ export class AutomationService {
   public async receive(received: ReceivedAutomations): Promise<void> {
     await this.copies.receive(received);
     void this.follow.look();
+    void this.triggers.follow();
   }
 
   public async leaveOrganisation(
@@ -201,6 +204,7 @@ export class AutomationService {
   ): Promise<void> {
     await this.copies.leaveOrganisation(orgId, personal);
     void this.follow.look();
+    void this.triggers.follow();
   }
 
   public list(orgId: string | null): Promise<AutomationResponseDto[]> {
@@ -216,6 +220,7 @@ export class AutomationService {
   ): Promise<SavedAutomationResponseDto> {
     const saved = await this.changes.create(input);
     void this.follow.look();
+    void this.triggers.follow();
     return this.savedView(saved);
   }
 
@@ -224,6 +229,7 @@ export class AutomationService {
   ): Promise<SavedAutomationResponseDto> {
     const saved = await this.changes.update(input);
     void this.follow.look();
+    void this.triggers.lookNow(input.id);
     return this.savedView(saved);
   }
 
@@ -233,7 +239,16 @@ export class AutomationService {
   }: TurnAutomationInput): Promise<AutomationDetailResponseDto | null> {
     await this.changes.turn(id, enabled);
     void this.follow.look();
+    void this.triggers.follow();
     return this.views.get(id);
+  }
+
+  public lookNow(id: string): Promise<void> {
+    return this.triggers.lookNow(id);
+  }
+
+  public resume(id: string): Promise<void> {
+    return this.triggers.resume(id);
   }
 
   public async remove(id: string): Promise<RemovedAutomationResponseDto> {

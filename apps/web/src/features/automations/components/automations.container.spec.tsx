@@ -301,6 +301,7 @@ const NO_ERRORS: AutomationErrors = {
   launchText: null,
   inputs: [],
   secrets: null,
+  tool: null,
   cron: null,
 };
 

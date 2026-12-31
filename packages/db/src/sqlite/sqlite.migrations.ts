@@ -104,6 +104,7 @@ import * as queueAutomationsChangedSignedOut from "@repo/db/sqlite/migrations/01
 import * as addCostExchangeResentAt from "@repo/db/sqlite/migrations/0103-add-cost-exchange-resent-at";
 import * as fillCostExchangeResentAt from "@repo/db/sqlite/migrations/0104-fill-cost-exchange-resent-at";
 import * as addAutomationTrigger from "@repo/db/sqlite/migrations/0105-add-automation-trigger";
+import * as readAutomationTriggersAgain from "@repo/db/sqlite/migrations/0106-read-automation-triggers-again";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -216,4 +217,5 @@ export const sqliteMigrations: Migrations = {
   "0103-add-cost-exchange-resent-at": addCostExchangeResentAt,
   "0104-fill-cost-exchange-resent-at": fillCostExchangeResentAt,
   "0105-add-automation-trigger": addAutomationTrigger,
+  "0106-read-automation-triggers-again": readAutomationTriggersAgain,
 };

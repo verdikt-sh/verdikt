@@ -8,6 +8,8 @@ import type { AutomationDetailResponseDto } from "@repo/core/modules/automation/
 import type { OccurrenceResponseDto } from "@repo/core/modules/automation/queries/list-occurrences/list-occurrences.response.dto";
 import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import type { FakeNetworkAdapter } from "@repo/core/modules/network/adapters/network/fake-network.adapter";
+import { NETWORK_PORT } from "@repo/core/modules/network/adapters/network/network.port";
 import type { FakeNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/fake-notifier.adapter";
 import { NOTIFIER_PORT } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
 import { CoreScriptModule } from "@repo/core/modules/script/script.module";
@@ -47,6 +49,7 @@ export interface AutomationBed extends FlowBed {
   automations: AutomationService;
   flows: FlowService;
   notifier: FakeNotifierAdapter;
+  network: FakeNetworkAdapter;
   putFlow: (name: string, text: string) => void;
   putScript: (text: string) => void;
 }
@@ -87,6 +90,9 @@ export async function bootAutomations(
     automations: bed.module.get(AutomationService),
     flows: bed.module.get(FlowService),
     notifier: bed.module.get<symbol, FakeNotifierAdapter>(NOTIFIER_PORT),
+    network: bed.module.get<symbol, FakeNetworkAdapter>(NETWORK_PORT, {
+      strict: false,
+    }),
     putFlow,
     putScript,
   };

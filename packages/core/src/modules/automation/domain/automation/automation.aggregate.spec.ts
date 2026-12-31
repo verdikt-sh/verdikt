@@ -69,6 +69,32 @@ const TOOL: ToolStart = {
   everyMinutes: 1,
 };
 
+function onTool(changes: Partial<ToolStart> = {}): AutomationAggregate {
+  return AutomationAggregate.create({
+    id: "automation",
+    owner: { orgId: "org", owner: "me" },
+    draft: { ...DRAFT, starts: { ...TOOL, ...changes } },
+    at: AT,
+  });
+}
+
+function off(automated: AutomationAggregate): AutomationAggregate {
+  automated.turn(false, LATER);
+  return automated;
+}
+
+function removed(automated: AutomationAggregate): AutomationAggregate {
+  automated.remove(LATER);
+  return automated;
+}
+
+function takenOver(): AutomationAggregate {
+  return AutomationAggregate.receive(
+    copyOf({ starts: TOOL, deviceId: "laptop" }),
+    { repoId: null, at: AT },
+  );
+}
+
 describe("AutomationAggregate", () => {
   it("keeps its agent when a copy names none, and takes the one a copy names", () => {
     const mine = AutomationAggregate.receive(copyOf({ agent: CODEX }), {
@@ -129,16 +155,27 @@ describe("AutomationAggregate", () => {
     expect(changed.checkedUntil).toEqual(LATER);
   });
 
-  it("keeps the tool that starts it when a copy names a schedule alone", () => {
+  it("keeps the tool that starts it when a copy names a cron alone, and loses it to a schedule", () => {
     const mine = automation();
     mine.change({ ...DRAFT, starts: TOOL }, AT);
-    expect(mine.isSameAs(copyOf())).toBe(true);
+    const starts = { kind: "cron-alone", cron: "0 8 * * *" } as const;
+    expect(mine.isSameAs(copyOf({ starts }))).toBe(true);
+    expect(mine.isSameAs(copyOf())).toBe(false);
 
-    mine.received(copyOf({ name: "Weekly" }), { repoId: "repo", at: LATER });
+    mine.received(copyOf({ name: "Weekly", starts }), {
+      repoId: "repo",
+      at: LATER,
+    });
     expect(mine).toMatchObject({
       name: "Weekly",
       starts: TOOL,
       checkedUntil: AT,
+    });
+
+    mine.received(copyOf(), { repoId: "repo", at: LATER });
+    expect(mine).toMatchObject({
+      starts: { kind: "schedule", cron: "0 8 * * *" },
+      checkedUntil: LATER,
     });
   });
 
@@ -249,6 +286,62 @@ describe("AutomationAggregate", () => {
       ...personal,
       runsHere: true,
       enabled: false,
+    });
+  });
+
+  describe("what a change does to the reading of its trigger", () => {
+    it.each([
+      {
+        what: "with other people",
+        before: onTool(),
+        after: onTool({ whose: { kind: "everyone" } }),
+      },
+      {
+        what: "at another rhythm",
+        before: onTool(),
+        after: onTool({ everyMinutes: 5 }),
+      },
+      {
+        what: "with the same values in another order",
+        before: onTool(),
+        after: onTool({ values: { state: "ready", team: "platform" } }),
+      },
+      {
+        what: "while it stays off",
+        before: off(onTool()),
+        after: off(onTool({ values: {} })),
+      },
+      { what: "with a schedule", before: automation(), after: automation() },
+    ])("goes on $what", ({ before, after }) => {
+      expect(after.readingAfter(before)).toBe("goes-on");
+    });
+
+    it.each([
+      {
+        what: "with another tool",
+        before: onTool(),
+        after: onTool({ tool: { level: "personal", name: "other" } }),
+      },
+      {
+        what: "with other values",
+        before: onTool(),
+        after: onTool({ values: { team: "web" } }),
+      },
+      { what: "once turned on", before: off(onTool()), after: onTool() },
+      { what: "once taken over", before: takenOver(), after: onTool() },
+      { what: "instead of a schedule", before: automation(), after: onTool() },
+      { what: "when it is new", before: null, after: onTool() },
+    ])("starts again $what", ({ before, after }) => {
+      expect(after.readingAfter(before)).toBe("starts-again");
+    });
+
+    it.each([
+      ["turned off", off(onTool())],
+      ["deleted", removed(onTool())],
+      ["taken over elsewhere", takenOver()],
+      ["put on a schedule", automation()],
+    ])("ends once %s", (_, after) => {
+      expect(after.readingAfter(onTool())).toBe("ends");
     });
   });
 });

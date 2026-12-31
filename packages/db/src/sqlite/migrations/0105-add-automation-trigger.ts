@@ -27,7 +27,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     )
     .addColumn("first_read_at", "text")
     .addColumn("since", "text")
-    .addColumn("looked_at", "text")
+    .addColumn("looked_at", "text", (column) => column.notNull())
     .addColumn("next_look_at", "text")
     .addColumn("failure", "text")
     .addColumn("failing_since", "text")

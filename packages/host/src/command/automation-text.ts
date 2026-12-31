@@ -27,6 +27,7 @@ const SKIPPED: Readonly<Record<NonNullable<Occurrence["skipReason"]>, string>> =
     "by-you": "skipped by you",
     replaced: "skipped: a newer run took its place",
     paused: "skipped: the automation was paused",
+    unfit: "skipped: what the tool found does not fit the flow",
   };
 
 const RANGES: Readonly<
@@ -92,6 +93,7 @@ function failedText({ failedStep }: Occurrence): string {
 const BECAME: Readonly<
   Record<Occurrence["status"], (run: Occurrence) => string>
 > = {
+  queued: () => "queued",
   starting: () => "starting",
   working: (run) => `working${atStep(run)}`,
   interrupted: (run) => `interrupted${atStep(run)}`,
@@ -213,6 +215,7 @@ export function errorTexts(
     launchText,
     inputs,
     secrets,
+    tool,
     cron,
   }: AutomationErrors,
   token: string,
@@ -251,6 +254,9 @@ export function errorTexts(
       : [
           "The keychain did not keep the secret inputs. Unlock it, then try again.",
         ]),
+    ...(tool === null
+      ? []
+      : ["Only a personal tool can start an automation for now."]),
     ...(cron === null ? [] : [scheduleProblemText(cron)]),
   ];
 }

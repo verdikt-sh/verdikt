@@ -418,6 +418,7 @@ export function toAutomationSaved(
               kind,
             })),
             secrets: saved.errors.secrets,
+            tool: saved.errors.tool,
             cron:
               saved.errors.cron === null
                 ? null

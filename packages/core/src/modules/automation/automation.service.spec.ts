@@ -201,6 +201,26 @@ describe("AutomationService", () => {
       expect(await stored(created.id)).toMatchObject({ cron: "0 0 30 2 *" });
     });
 
+    it("is started by a personal tool alone, for now", async () => {
+      await expect(
+        bed.automations.create({
+          ...DIGEST_FORM,
+          flow: { level: "project", name: "report" },
+          inputs: { client: "acme" },
+          orgId: null,
+          repoId: bed.repoId,
+          launchText: null,
+          starts: {
+            ...TOOL_START,
+            tool: { level: "project", name: "ready-tickets" },
+          },
+        }),
+      ).resolves.toMatchObject({
+        automation: null,
+        errors: { tool: "not-personal", flow: null, inputs: [] },
+      });
+    });
+
     it("writes a schedule as it always did, and drops the tool once a schedule takes its place", async () => {
       const { id } = await createAutomation(bed, { starts: TOOL_START });
 
@@ -264,6 +284,7 @@ describe("AutomationService", () => {
         ],
         launchText: null,
         secrets: null,
+        tool: null,
         cron: { reason: "never", part: null, value: "0 0 30 2 *" },
       });
       expect(await bed.automations.list(null)).toEqual([]);

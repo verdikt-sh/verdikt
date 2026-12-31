@@ -55,6 +55,14 @@ export interface MissedOccurrenceInput {
   at: Date;
 }
 
+export interface QueueOccurrenceInput {
+  id: string;
+  taskId: string;
+  automation: { id: string; name: string };
+  eventId: string;
+  at: Date;
+}
+
 export class OccurrenceAggregate extends Entity<OccurrenceProps> {
   public static reserve({
     id,
@@ -106,6 +114,24 @@ export class OccurrenceAggregate extends Entity<OccurrenceProps> {
     });
     occurrence.props.state = "missed";
     occurrence.props.missed = missed;
+    return occurrence;
+  }
+
+  public static queue({
+    eventId,
+    at,
+    ...input
+  }: QueueOccurrenceInput): OccurrenceAggregate {
+    const occurrence = OccurrenceAggregate.reserve({
+      ...input,
+      trigger: "event",
+      scheduledFor: null,
+      lateReason: null,
+      namedAt: at,
+      at,
+    });
+    occurrence.props.state = "queued";
+    occurrence.props.eventId = eventId;
     return occurrence;
   }
 

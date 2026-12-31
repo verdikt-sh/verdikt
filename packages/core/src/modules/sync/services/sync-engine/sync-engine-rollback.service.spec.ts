@@ -22,7 +22,12 @@ import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/
 import { SyncUnsentListService } from "@repo/core/modules/sync/services/sync-unsent-list/sync-unsent-list.service";
 import { SyncWithdrawalOutboxService } from "@repo/core/modules/sync/services/sync-withdrawal-outbox/sync-withdrawal-outbox.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
-import { writeSyncedAutomation } from "@repo/core/test-utils/automation-copy-testing";
+import {
+  giveSyncedAutomationATool,
+  startOfSyncedAutomation,
+  writeSyncedAutomation,
+} from "@repo/core/test-utils/automation-copy-testing";
+import { TOOL_START } from "@repo/core/test-utils/automation-testing";
 import {
   deleteComment,
   replyInThread,
@@ -468,6 +473,39 @@ describe("SyncEngineService facing a server that went back in time", () => {
     await bed.settle();
 
     expect(bed.rowsOnServer("automation_copy")).toHaveLength(1);
+  });
+
+  it("sends what starts an automation again, over the schedule a restored server had kept", async () => {
+    const features = ["automations", "automation-triggers"];
+    await bed.close();
+    await open(false, { features });
+    const { writer } = await organisation();
+    const automation = { bed: bed.core, index: 7, writer };
+    await writeSyncedAutomation(automation);
+    await bed.server.check(bed.orgId);
+    await bed.settle();
+    const restore = bed.backUpServer();
+    bed.tick(1000);
+    await giveSyncedAutomationATool(automation);
+    await bed.settle();
+    expect(bed.rowsOnServer("automation_copy")).toMatchObject([
+      { trigger: TOOL_START },
+    ]);
+    restore();
+    expect(bed.rowsOnServer("automation_copy")).toMatchObject([
+      { trigger: null },
+    ]);
+
+    await reopened();
+    await bed.server.check(bed.orgId);
+    await bed.settle();
+
+    expect(bed.rowsOnServer("automation_copy")).toMatchObject([
+      { trigger: TOOL_START },
+    ]);
+    await expect(
+      startOfSyncedAutomation({ bed: bed.core, index: 7 }),
+    ).resolves.toEqual(TOOL_START);
   });
 
   it("tells for a week that the server was restored", async () => {

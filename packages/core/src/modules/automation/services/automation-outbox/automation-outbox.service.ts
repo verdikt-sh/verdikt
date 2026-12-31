@@ -24,7 +24,10 @@ import {
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
-import { AUTOMATIONS_FEATURE } from "@repo/server-contract/protocol";
+import {
+  AUTOMATION_TRIGGERS_FEATURE,
+  AUTOMATIONS_FEATURE,
+} from "@repo/server-contract/protocol";
 import type { ExpressionBuilder, Kysely } from "kysely";
 
 const COPIED_FIELDS = COPIED_KEYS.map((key) => `automation.${key}` as const);
@@ -67,10 +70,14 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
 
   public async waiting(writer: SyncWriter): Promise<number> {
     const { orgId } = writer;
-    if (!this.isTaken(orgId) && this.server.releaseOf(orgId) !== null) {
+    const isKnown = this.server.releaseOf(orgId) !== null;
+    if (isKnown && !this.isTaken(orgId)) {
       return 0;
     }
     const row = await this.entriesOf(writer)
+      .$if(isKnown && !this.keepsTriggers(orgId), (query) =>
+        query.where(losesNoTrigger),
+      )
       .select((eb) => eb.fn.countAll<number | string>().as("waiting"))
       .executeTakeFirstOrThrow();
     return Number(row.waiting);
@@ -120,6 +127,9 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
     }
     const rows = await this.entriesOf(writer)
       .select([...COPIED_FIELDS, "automation_outbox.revision"])
+      .$if(!this.keepsTriggers(writer.orgId), (query) =>
+        query.where(losesNoTrigger),
+      )
       .$if(ids !== undefined, (query) =>
         query.where("automation.id", "in", ids ?? []),
       )
@@ -200,6 +210,10 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
     return this.server.offers(orgId, AUTOMATIONS_FEATURE);
   }
 
+  private keepsTriggers(orgId: string): boolean {
+    return this.server.offers(orgId, AUTOMATION_TRIGGERS_FEATURE);
+  }
+
   private async deviceId(): Promise<string> {
     return (await this.preferences.localIdentity(this.clock.now())).owner;
   }
@@ -221,14 +235,12 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
         "automation_outbox.automation_id",
       )
       .where("automation_outbox.org_id", "=", orgId)
-      .where("automation.owner", "=", owner)
-      .where(losesNoTrigger);
+      .where("automation.owner", "=", owner);
   }
 
   private inScope({ since, ...writer }: SyncUploadScope) {
     return this.automationsOf(writer)
       .clearSelect()
-      .where("automation.updated_at", ">=", since ?? new Date(0))
-      .where(losesNoTrigger);
+      .where("automation.updated_at", ">=", since ?? new Date(0));
   }
 }

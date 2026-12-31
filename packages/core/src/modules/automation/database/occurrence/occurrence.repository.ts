@@ -158,6 +158,7 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
             .selectFrom("automation_occurrence as later")
             .select("later.id")
             .whereRef("later.automation_id", "=", "automation.id")
+            .where("later.state", "!=", "queued")
             .orderBy("later.named_at", "desc")
             .orderBy("later.id")
             .limit(1),
@@ -309,6 +310,7 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
           where("automation_occurrence.result", "=", "success"),
           where.and([
             where("automation_occurrence.result", "=", "failed"),
+            where("automation_occurrence.trigger", "!=", "event"),
             where.exists(
               where
                 .selectFrom("automation_occurrence as later")
@@ -319,6 +321,7 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
                   "automation_occurrence.automation_id",
                 )
                 .where("later.result", "=", "success")
+                .where("later.trigger", "!=", "event")
                 .whereRef(
                   "later.named_at",
                   ">",

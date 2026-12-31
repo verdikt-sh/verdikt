@@ -142,7 +142,26 @@ describe("SecretShelfDomainService", () => {
       shelves.used(shelfWith("xoxb-12345678"), {
         names: ["SLACK_BOT_TOKEN"],
         at: LATER,
-      }).secrets[0]?.usedAt,
+      })?.secrets[0]?.usedAt,
     ).toEqual(LATER);
+  });
+
+  it("records a use once an hour at most, and again when the clock went back", () => {
+    const names = ["SLACK_BOT_TOKEN"];
+    const after = (minutes: number) =>
+      new Date(LATER.getTime() + minutes * 60_000);
+    const used = shelves.used(shelfWith("xoxb-12345678"), { names, at: LATER });
+    if (used === null) {
+      throw new Error("the first use was not recorded");
+    }
+
+    expect(shelves.used(used, { names, at: after(59) })).toBeNull();
+    expect(shelves.used(used, { names: ["OTHER"], at: after(90) })).toBeNull();
+    expect(
+      shelves.used(used, { names, at: after(60) })?.secrets[0]?.usedAt,
+    ).toEqual(after(60));
+    expect(
+      shelves.used(used, { names, at: after(-1) })?.secrets[0]?.usedAt,
+    ).toEqual(after(-1));
   });
 });

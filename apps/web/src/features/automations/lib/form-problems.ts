@@ -49,6 +49,7 @@ const NOT_REFUSED: AutomationErrors = {
   launchText: null,
   inputs: [],
   secrets: null,
+  tool: null,
   cron: null,
 };
 

@@ -1,0 +1,29 @@
+import type { AutomationDb } from "@repo/core/modules/automation/database/automation.tables";
+import type { InsertQueryBuilder, InsertResult, Kysely } from "kysely";
+
+type AutomationTables =
+  AutomationDb extends Kysely<infer Tables> ? Tables : never;
+
+type ReadingInsert = InsertQueryBuilder<
+  AutomationTables,
+  "trigger_reading",
+  InsertResult
+>;
+
+export function replacingTheReading(insert: ReadingInsert): ReadingInsert {
+  return insert.onConflict((conflict) =>
+    conflict.column("automation_id").doUpdateSet((update) => ({
+      first_read_at: update.ref("excluded.first_read_at"),
+      since: update.ref("excluded.since"),
+      looked_at: update.ref("excluded.looked_at"),
+      next_look_at: update.ref("excluded.next_look_at"),
+      failure: update.ref("excluded.failure"),
+      failing_since: update.ref("excluded.failing_since"),
+      tries: update.ref("excluded.tries"),
+      stop: update.ref("excluded.stop"),
+      stopped_at: update.ref("excluded.stopped_at"),
+      resumed_at: update.ref("excluded.resumed_at"),
+      key_owner: update.ref("excluded.key_owner"),
+    })),
+  );
+}

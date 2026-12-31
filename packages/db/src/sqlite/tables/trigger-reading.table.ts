@@ -4,7 +4,7 @@ export interface TriggerReadingTable {
   automation_id: string;
   first_read_at: Date | null;
   since: Date | null;
-  looked_at: Date | null;
+  looked_at: Date;
   next_look_at: Date | null;
   failure: string | null;
   failing_since: Date | null;
@@ -19,7 +19,7 @@ export const TRIGGER_READING_COLUMNS = {
   automation_id: { kind: "text", nullable: false, optional: false },
   first_read_at: { kind: "timestamp", nullable: true, optional: true },
   since: { kind: "timestamp", nullable: true, optional: true },
-  looked_at: { kind: "timestamp", nullable: true, optional: true },
+  looked_at: { kind: "timestamp", nullable: false, optional: false },
   next_look_at: { kind: "timestamp", nullable: true, optional: true },
   failure: { kind: "text", nullable: true, optional: true },
   failing_since: { kind: "timestamp", nullable: true, optional: true },

@@ -507,6 +507,56 @@ describe("the SQLite migrations, for several organisations (ADR-0183)", () => {
       .execute();
   });
 
+  it("reads again every organisation that holds an automation, whose trigger an older app may have dropped", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0105")).migrateToLatest();
+    const [NEVER, DAILY] = ["0 0 30 2 *", "0 8 * * *"];
+    for (const { org, owner = "marie", cron, deleted_at = null } of [
+      { org: "triggered", cron: NEVER },
+      { org: "scheduled", cron: DAILY },
+      { org: "removed", cron: NEVER, deleted_at: AT },
+      { org: "of another member", cron: NEVER, owner: "sam" },
+    ]) {
+      await db
+        .insertInto("sync_organisation")
+        .values({ ...organisation(org, true), owner: "marie", cursor: 7 })
+        .execute();
+      await db
+        .insertInto("automation")
+        .values({
+          id: `automation ${org}`,
+          org_id: org,
+          owner,
+          name: "Client report",
+          flow_level: "project",
+          flow_name: "report",
+          repo_name: "platform",
+          inputs: "{}",
+          cron,
+          enabled: 1,
+          checked_until: AT,
+          created_at: AT,
+          updated_at: AT,
+          deleted_at,
+        })
+        .execute();
+    }
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db
+        .selectFrom("sync_organisation")
+        .select(["org_id", "cursor"])
+        .orderBy("org_id")
+        .execute(),
+    ).resolves.toEqual([
+      { org_id: "of another member", cursor: 7 },
+      { org_id: "removed", cursor: 7 },
+      { org_id: "scheduled", cursor: 0 },
+      { org_id: "triggered", cursor: 0 },
+    ]);
+  });
+
   it("keeps an event once for each automation, and starts one run at most for it", async () => {
     await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
     const event = {

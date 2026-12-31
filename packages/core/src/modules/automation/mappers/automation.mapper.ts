@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import type { PersistenceMapper } from "@repo/core/libs/ddd/mapper.interface";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
@@ -48,25 +50,25 @@ const AGENT_JSON = versionedJson<AutomationAgent>(automationAgentSchema);
 
 const NEVER_DUE = "0 0 30 2 *";
 
-const TRIGGER_JSON = versionedJson<AutomationTrigger>(
-  z.discriminatedUnion("kind", [
-    z.object({
-      kind: z.literal("tool"),
-      tool: z.object({ level: z.enum(TOOL_LEVELS), name: z.string().min(1) }),
-      values: z.record(z.string(), z.string()),
-      whose: z.discriminatedUnion("kind", [
-        z.object({ kind: z.literal("mine") }),
-        z.object({ kind: z.literal("chosen"), people: z.array(z.string()) }),
-        z.object({ kind: z.literal("everyone") }),
-      ]),
-      fills: z.object({
-        inputs: z.record(z.string(), z.string()),
-        launchText: z.string().nullable(),
-      }),
-      everyMinutes: z.number().int().positive(),
+const automationTriggerSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("tool"),
+    tool: z.object({ level: z.enum(TOOL_LEVELS), name: z.string().min(1) }),
+    values: z.record(z.string(), z.string()),
+    whose: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("mine") }),
+      z.object({ kind: z.literal("chosen"), people: z.array(z.string()) }),
+      z.object({ kind: z.literal("everyone") }),
+    ]),
+    fills: z.object({
+      inputs: z.record(z.string(), z.string()),
+      launchText: z.string().nullable(),
     }),
-  ]),
-);
+    everyMinutes: z.number().int().positive(),
+  }),
+]);
+
+const TRIGGER_JSON = versionedJson<AutomationTrigger>(automationTriggerSchema);
 
 const FAULTS_JSON = versionedJson<readonly AutomationInputFault[]>(
   z.array(
@@ -78,7 +80,11 @@ const FAULTS_JSON = versionedJson<readonly AutomationInputFault[]>(
   ),
 );
 
-export type AutomationSaveArgs = {
+type SentStart =
+  | { cron: string; trigger: AutomationTrigger | null }
+  | { cron: string };
+
+export type AutomationSaveArgs = SentStart & {
   id: string;
   createdAt: string;
   updatedAt: string;
@@ -92,7 +98,6 @@ export type AutomationSaveArgs = {
   inputs: Record<string, string>;
   secretInputs: string[];
   agent: AutomationAgent | null;
-  cron: string;
   enabled: boolean;
   deviceId: string;
   takeOvers: number;
@@ -147,6 +152,7 @@ const RECEIVED = z.object({
   secretInputs: z.array(z.string()),
   agent: automationAgentSchema.nullish().catch(null),
   cron: z.string().min(1),
+  trigger: z.unknown().optional(),
   enabled: z.boolean(),
   deviceId: z.string().min(1),
   takeOvers: z.number().int().min(0),
@@ -175,6 +181,38 @@ function storedStart(
   return starts.kind === "schedule"
     ? { cron: starts.cron, trigger: null }
     : { cron: NEVER_DUE, trigger: TRIGGER_JSON.stringify(starts) };
+}
+
+function readTrigger(trigger: unknown): AutomationTrigger | null {
+  const parsed = automationTriggerSchema.safeParse(trigger);
+  return parsed.success && isDeepStrictEqual(parsed.data, trigger)
+    ? parsed.data
+    : null;
+}
+
+function copiedStart({
+  cron,
+  trigger,
+}: Pick<
+  z.infer<typeof RECEIVED>,
+  "cron" | "trigger"
+>): AutomationCopy["starts"] {
+  if (trigger === undefined) {
+    return { kind: "cron-alone", cron };
+  }
+  return trigger === null
+    ? { kind: "schedule", cron }
+    : (readTrigger(trigger) ?? { kind: "schedule", cron: NEVER_DUE });
+}
+
+function sentStart({
+  cron,
+  trigger,
+}: Pick<CopiedRow, "cron" | "trigger">): SentStart {
+  if (trigger === null) {
+    return cron === NEVER_DUE ? { cron } : { cron, trigger };
+  }
+  return { cron, trigger: TRIGGER_JSON.parse(trigger) };
 }
 
 function pauseOf(row: StoredAutomation): AutomationPause | null {
@@ -277,7 +315,7 @@ export class AutomationMapper implements PersistenceMapper<
       ),
       secretInputs: [...secrets],
       agent: row.agent === null ? null : AGENT_JSON.parse(row.agent),
-      cron: row.cron,
+      ...sentStart(row),
       enabled: row.enabled,
       deviceId: row.device_id ?? deviceId,
       takeOvers: row.take_overs,
@@ -300,7 +338,7 @@ export class AutomationMapper implements PersistenceMapper<
       launchText: data.launchText,
       inputs: { values: data.inputs, secrets: data.secretInputs },
       agent: data.agent ?? null,
-      starts: { kind: "schedule", cron: data.cron },
+      starts: copiedStart(data),
       enabled: data.enabled,
       deviceId: data.deviceId === deviceId ? null : data.deviceId,
       takeOvers: data.takeOvers,

@@ -14,7 +14,12 @@ import { AutomationRepository } from "@repo/core/modules/automation/database/aut
 import { AUTOMATION_REPOSITORY } from "@repo/core/modules/automation/database/automation/automation.repository.port";
 import { OccurrenceRepository } from "@repo/core/modules/automation/database/occurrence/occurrence.repository";
 import { OCCURRENCE_REPOSITORY } from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
+import { TriggerEventRepository } from "@repo/core/modules/automation/database/trigger-event/trigger-event.repository";
+import { TRIGGER_EVENT_REPOSITORY } from "@repo/core/modules/automation/database/trigger-event/trigger-event.repository.port";
+import { TriggerReadingRepository } from "@repo/core/modules/automation/database/trigger-reading/trigger-reading.repository";
+import { TRIGGER_READING_REPOSITORY } from "@repo/core/modules/automation/database/trigger-reading/trigger-reading.repository.port";
 import { AutomationProblemDomainService } from "@repo/core/modules/automation/domain/services/automation-problem/automation-problem.domain-service";
+import { TriggerLookDomainService } from "@repo/core/modules/automation/domain/services/trigger-look/trigger-look.domain-service";
 import { GetAutomationQueryHandler } from "@repo/core/modules/automation/queries/get-automation/get-automation.query-handler";
 import { GetFlowAsksQueryHandler } from "@repo/core/modules/automation/queries/get-flow-asks/get-flow-asks.query-handler";
 import { GetOccurrenceQueryHandler } from "@repo/core/modules/automation/queries/get-occurrence/get-occurrence.query-handler";
@@ -43,31 +48,39 @@ import { ScheduleDueService } from "@repo/core/modules/automation/services/sched
 import { ScheduleFollowService } from "@repo/core/modules/automation/services/schedule-follow/schedule-follow.service";
 import { ScheduleService } from "@repo/core/modules/automation/services/schedule/schedule.service";
 import { ShownTaskService } from "@repo/core/modules/automation/services/shown-task/shown-task.service";
+import { TriggerFollowService } from "@repo/core/modules/automation/services/trigger-follow/trigger-follow.service";
+import { TriggerLookService } from "@repo/core/modules/automation/services/trigger-look/trigger-look.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
+import { CoreNetworkModule } from "@repo/core/modules/network/network.module";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { CoreRepoModule } from "@repo/core/modules/repo/repo.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreTaskActivityModule } from "@repo/core/modules/task-activity/task-activity.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
+import { CoreToolModule } from "@repo/core/modules/tool/tool.module";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
 
 @Module({
   imports: [
     CoreFlowModule,
     CoreFlowSecretModule,
+    CoreNetworkModule,
     CorePreferenceModule,
     CoreRepoModule,
     CoreSessionModule,
     CoreTaskModule,
     CoreTaskActivityModule,
+    CoreToolModule,
     CoreWorktreeModule,
   ],
   providers: [
     CoreDatabaseModule.provideTables(AUTOMATION_DB),
     { provide: AUTOMATION_REPOSITORY, useClass: AutomationRepository },
     { provide: OCCURRENCE_REPOSITORY, useClass: OccurrenceRepository },
+    { provide: TRIGGER_EVENT_REPOSITORY, useClass: TriggerEventRepository },
+    { provide: TRIGGER_READING_REPOSITORY, useClass: TriggerReadingRepository },
     { provide: SCHEDULE_PORT, useClass: CronerScheduleAdapter },
     AutomationService,
     AutomationChangeService,
@@ -90,6 +103,9 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ScheduleDueService,
     ScheduleFollowService,
     ScheduleService,
+    TriggerFollowService,
+    TriggerLookDomainService,
+    TriggerLookService,
     CreateAutomationCommandHandler,
     UpdateAutomationCommandHandler,
     TurnAutomationCommandHandler,

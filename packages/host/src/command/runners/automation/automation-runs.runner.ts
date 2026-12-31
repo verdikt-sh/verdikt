@@ -18,6 +18,7 @@ const STARTED_BY: Readonly<Record<Occurrence["trigger"], string>> = {
   schedule: "schedule",
   "catch-up": "late",
   manual: "you",
+  event: "event",
 };
 
 export function runTable(

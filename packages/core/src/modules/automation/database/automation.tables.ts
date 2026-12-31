@@ -9,5 +9,7 @@ export type AutomationDb = Kysely<
     | "automation_occurrence"
     | "automation_outbox"
     | "automation_outbox_target"
+    | "trigger_event"
+    | "trigger_reading"
   >
 >;
