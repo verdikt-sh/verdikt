@@ -28,15 +28,6 @@ const DETACHES_A_CHILD = [
   'require("node:fs").writeFileSync("detached", String(child.pid));',
 ].join("\n");
 
-function isRunning(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function wasKilledByForce(pty: ManagedPty): Promise<boolean> {
   return (await pty.exited).signal === "SIGKILL";
 }
@@ -78,6 +69,12 @@ describe.each(SHELLS)("PtyService stopping a real %s", (shell) => {
     await rm(home, { recursive: true, force: true });
   });
 
+  async function runningAmong(pids: number[]): Promise<number[]> {
+    const { rows } = await bed.service.snapshot();
+    const running = new Set(rows.map((row) => row.pid));
+    return pids.filter((pid) => running.has(pid));
+  }
+
   async function openShell(): Promise<ManagedPty> {
     const pty = await ptys.start({
       owner: { kind: "worktree", id: "task-1" },
@@ -109,7 +106,7 @@ describe.each(SHELLS)("PtyService stopping a real %s", (shell) => {
     await expect(ptys.stop(pty)).resolves.toBe("killed");
 
     expect(await wasKilledByForce(pty)).toBe(false);
-    expect(isRunning(pty.pid)).toBe(false);
+    expect(await runningAmong([pty.pid])).toEqual([]);
     expect(await readFile(join(home, "history"), "utf8")).toContain("ready");
   });
 
@@ -119,7 +116,7 @@ describe.each(SHELLS)("PtyService stopping a real %s", (shell) => {
     await bed.service.stopAll();
 
     expect(await wasKilledByForce(pty)).toBe(false);
-    expect(isRunning(pty.pid)).toBe(false);
+    expect(await runningAmong([pty.pid])).toEqual([]);
   });
 
   it.each(["stop", "stop of the app"])(
@@ -133,7 +130,7 @@ describe.each(SHELLS)("PtyService stopping a real %s", (shell) => {
 
       await (how === "stop" ? ptys.stop(pty) : bed.service.stopAll());
 
-      expect([pty.pid, child].filter((pid) => isRunning(pid))).toEqual([]);
+      expect(await runningAmong([pty.pid, child])).toEqual([]);
       expect(await wasKilledByForce(pty)).toBe(false);
     },
   );
@@ -146,7 +143,7 @@ describe.each(SHELLS)("PtyService stopping a real %s", (shell) => {
 
     await ptys.stop(pty);
 
-    expect([pty.pid, child].filter((pid) => isRunning(pid))).toEqual([]);
+    expect(await runningAmong([pty.pid, child])).toEqual([]);
     expect(await wasKilledByForce(pty)).toBe(false);
   });
 });
