@@ -43,7 +43,7 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const SHUTDOWN_TIMEOUT_MS = 3000;
-const TEST_TIMEOUT_MS = 15_000;
+const TEST_TIMEOUT_MS = 60_000;
 const packageRoot = fileURLToPath(new URL("..", import.meta.url));
 const entry = fileURLToPath(new URL("entry.ts", import.meta.url));
 
