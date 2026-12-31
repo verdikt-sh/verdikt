@@ -70,7 +70,7 @@ export interface ShownInput {
 export type ListValues = Omit<ReferenceValues, "masked" | "item" | "variants">;
 
 export interface OutputData {
-  step: string;
+  step: string | null;
   key: string;
   value: string;
 }

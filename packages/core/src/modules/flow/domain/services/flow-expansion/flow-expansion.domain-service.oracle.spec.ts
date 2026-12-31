@@ -15,6 +15,7 @@ import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/f
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import { PromptDataDomainService } from "@repo/core/modules/flow/domain/services/prompt-data/prompt-data.domain-service";
 import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
@@ -290,11 +291,13 @@ function model({ cases }: History): Observation[] {
         serverCode: [],
         permissionMode,
         fastMode: true,
+        permissionCap: null,
       },
       skills: SKILLS,
       brought: [],
       skillVersions: [],
       toolTrust: null,
+      outside: null,
     };
     return [
       {
@@ -433,6 +436,7 @@ const service = new FlowExpansionDomainService(
     new FlowReferenceDomainService(),
     new FrozenStepDomainService(),
   ),
+  new PromptDataDomainService(new FlowReferenceDomainService()),
 );
 
 function expandedWith(tried: Case, flows: Flow[]): ExpandedLaunch | null {

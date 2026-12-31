@@ -143,6 +143,7 @@ function looped(source: FlowSource): FlowRunAggregate {
       brought: [],
       skillVersions: [],
       toolTrust: null,
+      outside: null,
     },
     at: LAUNCHED,
   });
@@ -194,6 +195,7 @@ function launchedWith(
       brought: [],
       skillVersions,
       toolTrust: null,
+      outside: null,
     },
     at: LAUNCHED,
   });
@@ -373,6 +375,7 @@ describe("FlowRunViewService", () => {
           { ...TEST, route: null },
         ],
         launch: null,
+        outside: null,
       },
       at: LAUNCHED,
     });
@@ -460,6 +463,7 @@ describe("FlowRunViewService", () => {
         brought: [],
         skillVersions: [],
         toolTrust: null,
+        outside: null,
       },
       at: LAUNCHED,
     });
@@ -540,6 +544,7 @@ describe("FlowRunViewService", () => {
           brought: [],
           skillVersions: [],
           toolTrust: null,
+          outside: null,
         },
         at: LAUNCHED,
       });
@@ -761,6 +766,7 @@ describe("FlowRunViewService, a suspended step", () => {
         brought: [],
         skillVersions: [],
         toolTrust: null,
+        outside: null,
       },
       at: LAUNCHED,
     });
@@ -833,6 +839,7 @@ function launched(
       brought: [],
       skillVersions: [],
       toolTrust: null,
+      outside: null,
     },
     at: LAUNCHED,
   });
@@ -1187,6 +1194,7 @@ describe("FlowRunViewService, a flow: step", () => {
         brought: [],
         skillVersions: [],
         toolTrust: null,
+        outside: null,
       },
       at: LAUNCHED,
     });
@@ -1219,6 +1227,7 @@ describe("FlowRunViewService, a flow: step", () => {
         brought: [],
         skillVersions: [],
         toolTrust: null,
+        outside: null,
       },
       at,
     });

@@ -62,6 +62,7 @@ import { LaunchAgentDomainService } from "@repo/core/modules/flow/domain/service
 import { LaunchAskDomainService } from "@repo/core/modules/flow/domain/services/launch-ask/launch-ask.domain-service";
 import { LaunchNoteDomainService } from "@repo/core/modules/flow/domain/services/launch-note/launch-note.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
+import { PromptDataDomainService } from "@repo/core/modules/flow/domain/services/prompt-data/prompt-data.domain-service";
 import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
 import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
 import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
@@ -234,6 +235,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     StepIdDomainService,
     StepChangeDomainService,
     FlowReferenceDomainService,
+    PromptDataDomainService,
     FlowLabelDomainService,
     FlowTaskLabelDomainService,
     FlowRouteDomainService,

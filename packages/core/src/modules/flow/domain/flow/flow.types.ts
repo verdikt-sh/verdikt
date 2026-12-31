@@ -11,6 +11,7 @@ import type {
   SnapshotMergeStep,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
 import type { OtherLabel } from "@repo/core/modules/flow/domain/flow/other-label.types";
+import type { OutsideValues } from "@repo/core/modules/flow/domain/flow/outside-values.types";
 import type {
   DefinitionPlaces,
   ProblemPlace,
@@ -467,6 +468,7 @@ export interface FlowSnapshot {
   brought: (BroughtScript | BroughtToolFile)[];
   skillVersions: SkillVersion[];
   toolTrust: ToolTrust | null;
+  outside: OutsideValues | null;
 }
 
 export interface FlowLaunch {

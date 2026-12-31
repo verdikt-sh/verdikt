@@ -127,6 +127,7 @@ describe("FlowRunReadService", () => {
       brought: [],
       skillVersions: [],
       toolTrust: null,
+      outside: null,
     });
 
     async function haveRuns(

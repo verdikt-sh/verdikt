@@ -8,6 +8,7 @@ import type {
   FlowProblem,
   FlowSnapshot,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { OutsideValues } from "@repo/core/modules/flow/domain/flow/outside-values.types";
 import type {
   FlowStep,
   FrozenFlow,
@@ -63,6 +64,21 @@ export class SubFlowDomainService {
       { stepId: step.id, text: step.argument },
       { snapshot, values },
     );
+  }
+
+  public outsideArgument(
+    { argument, foreach }: Pick<SnapshotFlowStep, "argument" | "foreach">,
+    { outside }: Pick<FlowSnapshot, "outside">,
+  ): OutsideValues | null {
+    const readsItem = this.references
+      .referencesOf(argument ?? "")
+      .some(({ ref }) => ref?.kind === "item");
+    const isOutside =
+      argument === null
+        ? outside?.launchText === true
+        : this.references.readsOutside(argument, outside) ||
+          (readsItem && this.references.readsOutside(foreach ?? "", outside));
+    return isOutside ? { inputs: [], launchText: true } : null;
   }
 
   public childOf(

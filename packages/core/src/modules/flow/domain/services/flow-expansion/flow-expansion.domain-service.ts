@@ -3,7 +3,6 @@ import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { titleOf } from "@repo/core/libs/text/title";
 import type { ExpandedLaunch } from "@repo/core/modules/flow/domain/flow/expanded-launch.types";
 import {
-  DATA_INTRO,
   FLOW_TOKEN,
   OUTPUTS_INTRO,
   STEP_DONE_INSTRUCTION,
@@ -17,6 +16,7 @@ import type {
   SnapshotSkillStep,
   StepStart,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { OutsideValues } from "@repo/core/modules/flow/domain/flow/outside-values.types";
 import type { VariantValues } from "@repo/core/modules/flow/domain/flow/variant.types";
 import type { WorkflowStartAt } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
@@ -29,6 +29,7 @@ import type {
   OutputValues,
 } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.types";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import { PromptDataDomainService } from "@repo/core/modules/flow/domain/services/prompt-data/prompt-data.domain-service";
 import {
   SnapshotStepsDomainService,
   type SnapshotStepsInput,
@@ -75,7 +76,11 @@ export interface FlowExpansionInput
   extends FlowChoiceInput, SnapshotStepsInput {
   filled: Readonly<Record<string, string>> | null;
   skills: readonly string[];
+  outside?: OutsideValues | null | undefined;
 }
+
+const MARKERS_NOTE =
+  "The args above hold names in square brackets: in place of each one, pass the exact value given for that key below, and do nothing else with it.";
 
 @Injectable()
 export class FlowExpansionDomainService {
@@ -87,6 +92,7 @@ export class FlowExpansionDomainService {
     private readonly agents: StepAgentDomainService,
     private readonly workflowSteps: WorkflowStepDomainService,
     private readonly toolSteps: ToolStepDomainService,
+    private readonly promptData: PromptDataDomainService,
   ) {}
 
   public chosen({ prompt, flows }: FlowChoiceInput): Flow | null {
@@ -105,6 +111,7 @@ export class FlowExpansionDomainService {
     subFlows,
     filled,
     skills,
+    outside = null,
   }: FlowExpansionInput): ExpandedLaunch | null {
     const flow = this.chosen({ prompt, flows });
     const definition = flow?.definition ?? null;
@@ -120,6 +127,7 @@ export class FlowExpansionDomainService {
       filled,
     });
     const values = binding.kind === "bound" ? binding.values : [];
+    const given = { argument, filled, outside };
     const permissionMode = this.permissionOf(definition, choices);
     const snapshot: FlowSnapshot = {
       name: flow.ref.name,
@@ -141,12 +149,14 @@ export class FlowExpansionDomainService {
         effort: choices.effort,
         serverCode: [],
         permissionMode,
+        permissionCap: null,
         fastMode: choices.fastMode,
       },
       skills: [...skills],
       brought: [],
       skillVersions: [],
       toolTrust: null,
+      outside: this.inputs.outsideIn(definition.inputs, given),
     };
     return {
       flow: snapshot,
@@ -160,7 +170,13 @@ export class FlowExpansionDomainService {
       permissionMode,
       onCheckout: definition.onCheckout,
       requires: definition.requires,
-      refused: binding.kind === "refused" ? binding.reason : null,
+      refused:
+        binding.kind === "refused"
+          ? binding.reason
+          : this.inputs.outsideRefusal(definition.inputs, {
+              flow: flow.ref.name,
+              ...given,
+            }),
     };
   }
 
@@ -224,11 +240,23 @@ export class FlowExpansionDomainService {
         `flow ${snapshot.name} has no workflow step ${at.index}`,
       );
     }
+    const item = at.item === null ? null : { step: step.id, value: at.item };
+    const text = at.args ?? step.args;
+    const apart = this.promptData.apart(
+      {
+        text: text ?? "",
+        foreach: step.foreach,
+        item,
+        variants: at.variants,
+        masked: true,
+      },
+      snapshot,
+    );
     const args =
-      at.args === null && step.args === null
+      text === null
         ? null
         : new StepTextVO({
-            args: at.args ?? step.args,
+            args: apart.text,
             argument: snapshot.argument,
           }).resolved((written) =>
             this.references.inlined(written, {
@@ -236,8 +264,7 @@ export class FlowExpansionDomainService {
                 inputs: snapshot.inputs,
                 outputs: at.outputs,
                 round: at.round,
-                item:
-                  at.item === null ? null : { step: step.id, value: at.item },
+                item,
                 variants: at.variants,
               },
               secret: (one) =>
@@ -247,11 +274,15 @@ export class FlowExpansionDomainService {
     return {
       seq,
       title: workflowNameOf(step),
-      prompt: this.workflowSteps.instructionOf({
-        workflow: step.workflow,
-        copy,
-        args,
-        resumeFromRunId: resume?.runId ?? null,
+      prompt: this.promptData.after({
+        line: this.workflowSteps.instructionOf({
+          workflow: step.workflow,
+          copy,
+          args,
+          resumeFromRunId: resume?.runId ?? null,
+        }),
+        data: apart.data,
+        note: MARKERS_NOTE,
       }),
       agent: this.agents.agentOf(step.agent),
       model: step.model,
@@ -263,13 +294,7 @@ export class FlowExpansionDomainService {
   }
 
   public promptOf(snapshot: FlowSnapshot, at: StepAt): string {
-    const { line, data, secret } = this.commandOf(snapshot, at);
-    return data.length === 0
-      ? line
-      : this.withData({
-          line,
-          block: this.references.dataBlock(data, secret),
-        });
+    return this.promptData.after(this.commandOf(snapshot, at));
   }
 
   public addition(): StepAddition {
@@ -279,13 +304,10 @@ export class FlowExpansionDomainService {
         `{only when the step goes on by itself}\n${STEP_DONE_INSTRUCTION}`,
         `{only when the step returns values}\n${this.outputsLine("{outputs}")}`,
       ]),
-      prompt: this.withData({
+      prompt: this.promptData.after({
         line: "/{skill} {arguments}",
-        block: this.references.dataBlock(
-          [{ step: "{step}", key: "{key}", value: "{value}" }],
-          () => false,
-        ),
-        condition: "{only when earlier steps returned values}",
+        data: [{ step: "{step}", key: "{key}", value: "{value}" }],
+        note: "{only when earlier steps returned values}",
       }),
     };
   }
@@ -320,7 +342,8 @@ export class FlowExpansionDomainService {
     const values = [
       ...inputs.map(({ name, value }) => `${name}: ${value}`),
       ...data.map(
-        (one) => `${one.step}.${one.key}: ${secret(one) ? MASK : one.value}`,
+        (one) =>
+          `${one.step === null ? "" : `${one.step}.`}${one.key}: ${secret(one) ? MASK : one.value}`,
       ),
     ];
     return values.length === 0 ? line : [line, "", ...values].join("\n");
@@ -347,7 +370,9 @@ export class FlowExpansionDomainService {
           value,
         })),
       ),
-      secret: (one) => this.references.isSecretOutput(one, snapshot.steps),
+      secret: ({ step: from, key }) =>
+        from !== null &&
+        this.references.isSecretOutput({ step: from, key }, snapshot.steps),
     };
   }
 
@@ -356,34 +381,43 @@ export class FlowExpansionDomainService {
     { index, round, outputs, masked, item, args, variants }: StepAt,
   ): StepCommand {
     const step = this.skillStep(snapshot, { index, item });
-    const stepText = new StepTextVO({
-      args: args ?? step.args,
-      argument: masked
-        ? this.references.shownArgument(snapshot)
-        : snapshot.argument,
-    });
+    const played = item === null ? null : { step: step.id, value: item };
+    const { data, ...apart } = this.promptData.apart(
+      {
+        text: args ?? step.args,
+        foreach: step.foreach,
+        item: played,
+        variants,
+        masked,
+      },
+      snapshot,
+    );
+    const argument = masked
+      ? this.references.shownArgument(snapshot)
+      : snapshot.argument;
     const values = {
       inputs: snapshot.inputs,
       outputs,
       round,
       masked,
-      item: item === null ? null : { step: step.id, value: item },
+      item: played,
       variants,
     };
-    const data: OutputData[] = [];
-    const text = stepText.resolved((written) => {
-      const read = this.references.substituted(written, values);
-      data.push(
-        ...read.data.filter(
-          (one) =>
-            !data.some(
-              (known) => known.step === one.step && known.key === one.key,
-            ),
-        ),
-      );
-      return read.text;
-    });
-    const shown = stepText.resolved(
+    const text = new StepTextVO({ args: apart.text, argument }).resolved(
+      (written) => {
+        const read = this.references.substituted(written, values);
+        data.push(
+          ...read.data.filter(
+            (one) =>
+              !data.some(
+                (known) => known.step === one.step && known.key === one.key,
+              ),
+          ),
+        );
+        return read.text;
+      },
+    );
+    const shown = new StepTextVO({ args: apart.shown, argument }).resolved(
       (written) =>
         this.references.substituted(
           this.references.withoutData(written),
@@ -396,7 +430,8 @@ export class FlowExpansionDomainService {
       title: data.length === 0 ? null : titleOf(`/${step.skill} ${shown}`),
       inputs: [],
       data,
-      secret: (one) => masked && secretOf(one),
+      secret: ({ step: from, key }) =>
+        masked && from !== null && secretOf({ step: from, key }),
     };
   }
 
@@ -444,24 +479,6 @@ export class FlowExpansionDomainService {
 
   private joinedInstruction(lines: (string | null)[]): string {
     return lines.filter((line) => line !== null).join("\n\n");
-  }
-
-  private withData({
-    line,
-    block,
-    condition = null,
-  }: {
-    line: string;
-    block: string;
-    condition?: string | null;
-  }): string {
-    return [
-      line,
-      "",
-      ...(condition === null ? [] : [condition]),
-      DATA_INTRO,
-      block,
-    ].join("\n");
   }
 
   private outputsLine(outputs: string): string {

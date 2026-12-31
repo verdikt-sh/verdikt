@@ -54,6 +54,7 @@ describe("FlowRunAggregate, the labels its steps find", () => {
         brought: [],
         skillVersions: [],
         toolTrust: null,
+        outside: null,
       },
       at: AT,
     });

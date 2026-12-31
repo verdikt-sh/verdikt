@@ -5,6 +5,7 @@ import type {
   ItemValue,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { OutsideValues } from "@repo/core/modules/flow/domain/flow/outside-values.types";
 import type { VariantValues } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { ItemListVO } from "@repo/core/modules/flow/domain/item-list/item-list.vo";
 import type {
@@ -47,8 +48,6 @@ const ITEM_EXPRESSION = /^item(?:\.(?<field>[A-Za-z_][A-Za-z0-9_]*))?$/u;
 const ITEM_LABEL_FIELD = "label";
 
 const DATA_SHOWN = "…";
-
-const DATA_CLOSE = /<\/output/giu;
 
 function added(data: OutputData[], one: OutputData): void {
   if (!data.some((known) => known.step === one.step && known.key === one.key)) {
@@ -342,18 +341,13 @@ export class FlowReferenceDomainService {
     });
   }
 
-  public dataBlock(
-    data: readonly OutputData[],
-    secret: (one: OutputData) => boolean,
-  ): string {
-    return data
-      .map((one) => {
-        const value = secret(one)
-          ? MASK
-          : one.value.replace(DATA_CLOSE, "<\\/output");
-        return `<output step="${one.step}" key="${one.key}">\n${value}\n</output>`;
-      })
-      .join("\n");
+  public readsOutside(text: string, outside: OutsideValues | null): boolean {
+    return this.referencesOf(text).some(
+      ({ ref }) =>
+        ref?.kind === "input" &&
+        ref.part === "value" &&
+        outside?.inputs.includes(ref.name) === true,
+    );
   }
 
   private variantText(

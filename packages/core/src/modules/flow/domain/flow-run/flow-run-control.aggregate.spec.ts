@@ -72,6 +72,7 @@ function snapshotOf(steps: SnapshotStep[]): FlowSnapshot {
     brought: [],
     skillVersions: [],
     toolTrust: null,
+    outside: null,
   };
 }
 

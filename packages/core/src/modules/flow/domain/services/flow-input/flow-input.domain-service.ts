@@ -4,6 +4,7 @@ import type {
   InputType,
   InputValue,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { OutsideValues } from "@repo/core/modules/flow/domain/flow/outside-values.types";
 import type { SkillPick } from "@repo/core/modules/flow/domain/skill-pick/skill-pick.types";
 import { SkillPickVO } from "@repo/core/modules/flow/domain/skill-pick/skill-pick.vo";
 
@@ -28,6 +29,13 @@ export interface InputSources {
   argument: string;
   argumentSecret: boolean;
   filled: Readonly<Record<string, string>> | null;
+}
+
+export interface OutsideSourcesOfInputs extends Pick<
+  InputSources,
+  "argument" | "filled"
+> {
+  outside: OutsideValues | null;
 }
 
 export interface InputFault {
@@ -60,7 +68,7 @@ export class FlowInputDomainService {
       if (unknown !== null) {
         return {
           kind: "refused",
-          reason: `/${flow} has no input named ${unknown}.`,
+          reason: this.unknownReason(flow, unknown),
         };
       }
     }
@@ -91,6 +99,54 @@ export class FlowInputDomainService {
       values.push(value);
     }
     return { kind: "bound", values, argumentSecret: secret };
+  }
+
+  public outsideIn(
+    inputs: readonly FlowInput[],
+    { argument, filled, outside }: OutsideSourcesOfInputs,
+  ): OutsideValues | null {
+    if (outside === null) {
+      return null;
+    }
+    const first = inputs.at(0)?.name ?? null;
+    const named = inputs
+      .map(({ name }) => name)
+      .filter((name) => outside.inputs.includes(name));
+    if (filled !== null || argument === "") {
+      return named.length === 0 ? null : { inputs: named, launchText: false };
+    }
+    const launchText =
+      outside.launchText || (first !== null && named.includes(first));
+    const marked =
+      launchText && first !== null ? [...new Set([first, ...named])] : named;
+    return launchText || marked.length > 0
+      ? { inputs: marked, launchText }
+      : null;
+  }
+
+  public outsideRefusal(
+    inputs: readonly FlowInput[],
+    { flow, ...given }: OutsideSourcesOfInputs & { flow: string },
+  ): string | null {
+    const unknown =
+      given.outside?.inputs.find(
+        (name) => !inputs.some((input) => input.name === name),
+      ) ?? null;
+    if (unknown !== null) {
+      return this.unknownReason(flow, unknown);
+    }
+    const marked = this.outsideIn(inputs, given)?.inputs ?? [];
+    const skill =
+      inputs.find(
+        ({ name, types }) => marked.includes(name) && types.includes("skill"),
+      ) ?? null;
+    return skill === null
+      ? null
+      : `/${flow} runs the skill its ${skill.label ?? skill.name} names, so a value from outside cannot fill it.`;
+  }
+
+  private unknownReason(flow: string, name: string): string {
+    return `/${flow} has no input named ${name}.`;
   }
 
   public faultsOf(

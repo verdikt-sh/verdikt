@@ -141,4 +141,8 @@ export const flowSnapshotSchema: z.ZodType<FlowSnapshot> = z.object({
     .default([]),
   skillVersions: skillVersionsSchema,
   toolTrust: toolTrustSchema,
+  outside: z
+    .object({ inputs: z.array(z.string()), launchText: z.boolean() })
+    .nullable()
+    .default(null),
 });

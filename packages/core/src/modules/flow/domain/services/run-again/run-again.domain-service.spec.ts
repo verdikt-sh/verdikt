@@ -116,6 +116,7 @@ function snapshotOf(steps: SnapshotStep[], variants = "A"): FlowSnapshot {
     brought: [],
     skillVersions: [],
     toolTrust: null,
+    outside: null,
   };
 }
 
