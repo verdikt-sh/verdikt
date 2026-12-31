@@ -36,6 +36,7 @@ import { ToolNeighbourDomainService } from "@repo/core/modules/tool/domain/servi
 import { ToolResultDomainService } from "@repo/core/modules/tool/domain/services/tool-result/tool-result.domain-service";
 import { ToolTaskEnvironmentDomainService } from "@repo/core/modules/tool/domain/services/tool-task-environment/tool-task-environment.domain-service";
 import { ToolTellingDomainService } from "@repo/core/modules/tool/domain/services/tool-telling/tool-telling.domain-service";
+import { ToolTriggerAnswerDomainService } from "@repo/core/modules/tool/domain/services/tool-trigger-answer/tool-trigger-answer.domain-service";
 import { ToolValuesDomainService } from "@repo/core/modules/tool/domain/services/tool-values/tool-values.domain-service";
 import { GetToolGuideQueryHandler } from "@repo/core/modules/tool/queries/get-tool-guide/get-tool-guide.query-handler";
 import { GetToolQueryHandler } from "@repo/core/modules/tool/queries/get-tool/get-tool.query-handler";
@@ -65,7 +66,9 @@ import { ToolQuestionViewService } from "@repo/core/modules/tool/services/tool-q
 import { ToolStandingService } from "@repo/core/modules/tool/services/tool-standing/tool-standing.service";
 import { ToolStartService } from "@repo/core/modules/tool/services/tool-start/tool-start.service";
 import { ToolTaskService } from "@repo/core/modules/tool/services/tool-task/tool-task.service";
+import { ToolTriggerService } from "@repo/core/modules/tool/services/tool-trigger/tool-trigger.service";
 import { ToolTrustService } from "@repo/core/modules/tool/services/tool-trust/tool-trust.service";
+import { UnattendedToolService } from "@repo/core/modules/tool/services/unattended-tool/unattended-tool.service";
 import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
@@ -106,6 +109,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ToolGateDomainService,
     ToolEndingDomainService,
     ToolResultDomainService,
+    ToolTriggerAnswerDomainService,
     ToolTaskEnvironmentDomainService,
     ToolFolderReadService,
     ToolCatalogService,
@@ -130,7 +134,9 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ToolCommandDomainService,
     ToolTellingDomainService,
     ToolCommandService,
+    UnattendedToolService,
     ToolNotifierService,
+    ToolTriggerService,
     ToolService,
     ListToolGroupsQueryHandler,
     GetToolQueryHandler,

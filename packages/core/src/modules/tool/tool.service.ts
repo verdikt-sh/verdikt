@@ -14,6 +14,7 @@ import type {
   ToolsCommittedAt,
   ToolsReadAt,
 } from "@repo/core/modules/tool/domain/tool/tool.types";
+import type { TriggerAnswer } from "@repo/core/modules/tool/domain/tool/trigger-tool.types";
 import type { ToolCallChangeResponseDto } from "@repo/core/modules/tool/mappers/tool-call.response.dto";
 import type { ToolQuestionsResponseDto } from "@repo/core/modules/tool/mappers/tool-question.response.dto";
 import type { GetToolResponseDto } from "@repo/core/modules/tool/queries/get-tool/get-tool.response.dto";
@@ -87,6 +88,12 @@ import {
   ToolTaskService,
 } from "@repo/core/modules/tool/services/tool-task/tool-task.service";
 import {
+  type ReadTriggerInput,
+  ToolTriggerService,
+  type TriggerTool,
+  type TriggerToolRef,
+} from "@repo/core/modules/tool/services/tool-trigger/tool-trigger.service";
+import {
   type OfferedToolsIn,
   ToolTrustService,
 } from "@repo/core/modules/tool/services/tool-trust/tool-trust.service";
@@ -111,6 +118,16 @@ export {
   TOOL_COMMAND_CODES,
   type ToolCommandAnswer,
 } from "@repo/core/modules/tool/services/tool-command/tool-command.service";
+export type {
+  FoundEvent,
+  TriggerAnswer,
+  TriggerNotRun,
+} from "@repo/core/modules/tool/domain/tool/trigger-tool.types";
+export type {
+  ReadTriggerInput,
+  TriggerTool,
+  TriggerToolRef,
+} from "@repo/core/modules/tool/services/tool-trigger/tool-trigger.service";
 export type { NotificationCall } from "@repo/core/modules/tool/services/tool-call-list/tool-call-list.service";
 export {
   CAN_REPLY_INPUT,
@@ -154,6 +171,7 @@ export class ToolService {
     private readonly trusted: ToolTrustService,
     private readonly commands: ToolCommandService,
     private readonly notifiers: ToolNotifierService,
+    private readonly triggers: ToolTriggerService,
   ) {}
 
   public projectAt(input: ToolsReadAt): Promise<OfferedTool[]> {
@@ -374,6 +392,25 @@ export class ToolService {
     limit: number,
   ): Promise<NotificationCall[]> {
     return this.notifiers.sent(name, limit);
+  }
+
+  public triggerTools(): Promise<TriggerTool[]> {
+    return this.triggers.all();
+  }
+
+  public triggerTool(ref: TriggerToolRef): Promise<TriggerTool | null> {
+    return this.triggers.named(ref);
+  }
+
+  public trustTrigger(
+    ref: TriggerToolRef,
+    fingerprint: string,
+  ): Promise<boolean> {
+    return this.triggers.trustShown(ref, fingerprint);
+  }
+
+  public readTrigger(input: ReadTriggerInput): Promise<TriggerAnswer> {
+    return this.triggers.read(input);
   }
 
   public trustedNameOf(script: string): string | null {

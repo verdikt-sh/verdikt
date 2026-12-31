@@ -5,7 +5,10 @@ import {
   type PlacedTool,
   ToolCatalogService,
 } from "@repo/core/modules/tool/services/tool-catalog/tool-catalog.service";
-import { TrustService } from "@repo/core/modules/trust/trust.service";
+import {
+  TrustService,
+  type TrustState,
+} from "@repo/core/modules/trust/trust.service";
 
 export interface OfferedToolsIn {
   root: string;
@@ -20,13 +23,17 @@ export class ToolTrustService {
     private readonly trust: TrustService,
   ) {}
 
-  public async isTrusted({ tool, root }: PlacedTool): Promise<boolean> {
+  public async isTrusted(placed: PlacedTool): Promise<boolean> {
+    return (await this.stateOf(placed)) === "trusted";
+  }
+
+  public async stateOf({ tool, root }: PlacedTool): Promise<TrustState> {
     const script = this.approvals.scriptOf(tool.name);
     const states = await this.trust.statesOf({
       root,
       scripts: [{ script, fingerprint: tool.fingerprint }],
     });
-    return states.get(script) === "trusted";
+    return states.get(script) ?? "new";
   }
 
   public async untrustedIn({

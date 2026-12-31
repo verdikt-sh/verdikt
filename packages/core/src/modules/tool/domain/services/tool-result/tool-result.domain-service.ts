@@ -17,7 +17,7 @@ export type ToolResult =
   | { outputs: ToolCallOutput[]; problem: null }
   | { outputs: null; problem: string };
 
-type Fields = Readonly<Record<string, unknown>>;
+export type ToolFields = Readonly<Record<string, unknown>>;
 
 const KIB = 1024;
 
@@ -38,30 +38,14 @@ function exactNumber(
     : value;
 }
 
-function isFields(value: unknown): value is Fields {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function looksLikeFields(text: string): boolean {
   return text.trimStart().startsWith(OBJECT_START);
-}
-
-function fieldsIn(text: string): Fields | null {
-  if (!looksLikeFields(text)) {
-    return null;
-  }
-  try {
-    const read: unknown = JSON.parse(text, exactNumber);
-    return isFields(read) ? read : null;
-  } catch {
-    return null;
-  }
 }
 
 @Injectable()
 export class ToolResultDomainService {
   public read({ printed, declared, mask }: ReadToolResultInput): ToolResult {
-    const fields = fieldsIn(printed.text);
+    const fields = this.fieldsIn(printed.text);
     if (fields === null && printed.isCut && looksLikeFields(printed.text)) {
       return this.refused(
         "It printed more than 1 MiB on stdout, so its JSON cannot be read.",
@@ -100,16 +84,23 @@ export class ToolResultDomainService {
     };
   }
 
-  private refused(problem: string): ToolResult {
-    return { outputs: null, problem };
+  public isFields(value: unknown): value is ToolFields {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
   }
 
-  private textIn(text: string): Fields {
-    const kept = text.trimEnd();
-    return kept === "" ? {} : { [TEXT_OUTPUT]: kept };
+  public fieldsIn(text: string): ToolFields | null {
+    if (!looksLikeFields(text)) {
+      return null;
+    }
+    try {
+      const read: unknown = JSON.parse(text, exactNumber);
+      return this.isFields(read) ? read : null;
+    } catch {
+      return null;
+    }
   }
 
-  private shown(
+  public shown(
     value: unknown,
     mask: ReadToolResultInput["mask"],
   ): string | null {
@@ -124,6 +115,15 @@ export class ToolResultDomainService {
         typeof inner === "string" ? mask(inner) : inner,
       ),
     );
+  }
+
+  private refused(problem: string): ToolResult {
+    return { outputs: null, problem };
+  }
+
+  private textIn(text: string): ToolFields {
+    const kept = text.trimEnd();
+    return kept === "" ? {} : { [TEXT_OUTPUT]: kept };
   }
 
   private outputOf({

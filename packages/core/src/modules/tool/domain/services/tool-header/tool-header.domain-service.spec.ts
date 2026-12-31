@@ -20,6 +20,7 @@ const EMPTY = {
   confirm: "none",
   timeoutMs: 600_000,
   notifier: false,
+  trigger: false,
   problem: null,
 };
 
@@ -88,6 +89,7 @@ describe("ToolHeaderDomainService", () => {
       confirm: "once",
       timeoutMs: 30_000,
       notifier: false,
+      trigger: false,
       problem: null,
     });
   });
@@ -148,6 +150,33 @@ describe("ToolHeaderDomainService", () => {
       problem: { line: 2 },
     });
   });
+
+  it("reads whether it finds what starts an automation", () => {
+    expect(read("# Watch.", "# trigger: true")).toMatchObject({
+      trigger: true,
+      problem: null,
+    });
+    expect(read("# Watch.", "# trigger: always")).toMatchObject({
+      trigger: false,
+      problem: { line: 2, reason: "`trigger:` is true or false." },
+    });
+  });
+
+  it.each(["true", "once"])(
+    "refuses confirm: %s beside trigger: true, since nobody is there to ask",
+    (confirm) => {
+      expect(
+        read("# Watch.", "# trigger: true", `# confirm: ${confirm}`),
+      ).toMatchObject({
+        trigger: true,
+        problem: {
+          line: 3,
+          reason:
+            "A tool that says `trigger: true` runs with nobody to ask: remove `confirm:`.",
+        },
+      });
+    },
+  );
 
   it("reads a header whose lines are all shifted", () => {
     expect(

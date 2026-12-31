@@ -269,9 +269,9 @@ export class ToolOpeningService {
     return stop.signal.aborted;
   }
 
-  private argumentsOf(
+  public argumentsOf(
     { tool: { header, problem } }: PlacedTool,
-    { given, givenShown }: OpenToolInput,
+    { given, givenShown }: Pick<OpenToolInput, "given" | "givenShown">,
   ): { args: string[]; problem: string | null } {
     if (problem !== null) {
       const where =
