@@ -114,7 +114,7 @@ export function useFormSave(
           <TriggerToolTrust
             tool={{ level: tool.level, repoId: tool.repoId, name: tool.name }}
             open={reading !== null}
-            trustLabel={reading === "to-save" ? "Trust and save" : "Trust"}
+            trustLabel={reading === "to-save" ? "Trust and continue" : "Trust"}
             onOpenChange={(open) => {
               if (!open) {
                 setReading(null);

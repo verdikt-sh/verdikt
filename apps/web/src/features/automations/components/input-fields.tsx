@@ -3,14 +3,16 @@ import type { FlowDetail, FlowInput } from "@repo/sdk";
 import { FlowFields } from "~/components/flow-fields/flow-fields";
 import { NeedMark } from "~/components/flow-fields/flow-input-row";
 import { LaunchTextField } from "~/components/flow-fields/launch-text-field";
-import { FieldError } from "~/components/ui/field";
+import { FieldError, FieldGroup } from "~/components/ui/field";
 import { FilledField } from "~/features/automations/components/filled-field";
+import { InputRow } from "~/features/automations/components/input-row";
 import type { AutomationForm } from "~/features/automations/hooks/use-automation-form";
 import type { TriggerForm } from "~/features/automations/hooks/use-trigger-form";
 import { canFill } from "~/features/automations/lib/event-fills";
 import type { FormProblems } from "~/features/automations/lib/form-problems";
 import { LAUNCH_TEXT } from "~/features/automations/stores/automation-drafts";
-import { labelOf } from "~/lib/flow-form";
+import { controlOf, type FormControl, labelOf } from "~/lib/flow-form";
+import { inputNeedOf } from "~/lib/flow-input";
 import { LAUNCH_TEXT_LABEL } from "~/lib/launch-ask";
 
 type InputFieldsProps = {
@@ -19,6 +21,13 @@ type InputFieldsProps = {
   idOf: (input: string) => string;
 };
 
+const PICKED: ReadonlySet<FormControl> = new Set([
+  "choice",
+  "switch",
+  "model",
+  "variants",
+]);
+
 const NO_STEPS: FlowDetail["steps"] = [];
 
 function OwnFields({
@@ -26,8 +35,8 @@ function OwnFields({
   inputs,
   errors,
   idOf,
-  hidesLabels = false,
-}: InputFieldsProps & { inputs: FlowInput[]; hidesLabels?: boolean }) {
+  inRow = false,
+}: InputFieldsProps & { inputs: FlowInput[]; inRow?: boolean }) {
   return flow === null ? null : (
     <FlowFields
       key={flow.id}
@@ -38,7 +47,7 @@ function OwnFields({
       skills={skills}
       called={called}
       keptSecrets={keptSecrets}
-      hidesLabels={hidesLabels}
+      inRow={inRow}
       idOf={idOf}
       onChange={changeValue}
       onEdited={() => undefined}
@@ -50,8 +59,8 @@ function LaunchText({
   form: { flow, read, values, called, changeValue },
   errors,
   idOf,
-  hidesLabel = false,
-}: InputFieldsProps & { hidesLabel?: boolean }) {
+  inRow = false,
+}: InputFieldsProps & { inRow?: boolean }) {
   return (
     <LaunchTextField
       key={flow?.id}
@@ -60,7 +69,7 @@ function LaunchText({
       value={values[LAUNCH_TEXT] ?? ""}
       error={errors.inputs[LAUNCH_TEXT]}
       called={called}
-      hidesLabel={hidesLabel}
+      inRow={inRow}
       onChange={(text) => {
         changeValue(LAUNCH_TEXT, text);
       }}
@@ -73,28 +82,45 @@ function EventInput({
   trigger,
   ...props
 }: InputFieldsProps & { input: FlowInput; trigger: TriggerForm }) {
+  const { form, errors, idOf } = props;
   const { name, description, secret } = input;
   if (!canFill(input)) {
     return (
-      <div className="flex flex-col gap-1.5">
-        <OwnFields {...props} inputs={[input]} />
+      <InputRow
+        htmlFor={null}
+        label={labelOf(input)}
+        mark={<NeedMark input={input} />}
+      >
+        <OwnFields {...props} inputs={[input]} inRow />
         <p className="text-note-muted">
           What the tool finds never fills a {secret ? "secret" : "skill"}.
         </p>
-      </div>
+      </InputRow>
     );
   }
+  const picks = PICKED.has(controlOf(input));
   return (
     <FilledField
-      id={props.idOf(name)}
+      id={idOf(name)}
       name={name}
       label={labelOf(input)}
       mark={<NeedMark input={input} />}
       about={description}
       trigger={trigger}
-      error={props.errors.inputs[name]}
+      error={errors.inputs[name]}
+      picks={picks}
+      emptied={
+        picks || inputNeedOf(input).kind !== "optional"
+          ? null
+          : {
+              isEmpty: (form.values[name] ?? "") === "",
+              onEmpty: () => {
+                form.leaveEmpty(name);
+              },
+            }
+      }
     >
-      <OwnFields {...props} inputs={[input]} hidesLabels />
+      <OwnFields {...props} inputs={[input]} inRow />
     </FilledField>
   );
 }
@@ -121,7 +147,7 @@ export function InputFields(props: InputFieldsProps) {
         trigger={trigger}
         error={errors.inputs[LAUNCH_TEXT]}
       >
-        <LaunchText {...props} hidesLabel />
+        <LaunchText {...props} inRow />
       </FilledField>
     );
   }
@@ -136,16 +162,18 @@ export function InputFields(props: InputFieldsProps) {
       {trigger === null ? (
         <OwnFields {...props} inputs={flow.inputs} />
       ) : (
-        <div key={flow.id} className="flex flex-col gap-5">
-          {flow.inputs.map((input) => (
-            <EventInput
-              key={input.name}
-              {...props}
-              input={input}
-              trigger={trigger}
-            />
-          ))}
-        </div>
+        <FieldGroup key={flow.id}>
+          <div className="divide-y *:py-2.5 *:first:pt-0 *:last:pb-0">
+            {flow.inputs.map((input) => (
+              <EventInput
+                key={input.name}
+                {...props}
+                input={input}
+                trigger={trigger}
+              />
+            ))}
+          </div>
+        </FieldGroup>
       )}
       {errors.secrets !== null && (
         <FieldError className="mt-3">{errors.secrets}</FieldError>

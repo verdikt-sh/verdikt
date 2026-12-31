@@ -1,6 +1,6 @@
 # Automation
 
-The flows the user has this device start with inputs given once, and the history of what each start became (ADR-0308). A **Schedule** or a **Trigger** says what starts one by itself while Verdikt is open, and **Run now** starts it at any time. `AutomationService` creates, changes, turns on or off and removes them, and tells the page which one changed through `watch`. `AutomationCheckService` reads the flow as it is now and decides whether an occurrence starts, is **Held** or finds its automation **Paused**, with `AutomationLookService` for what its values make of the flow and `OccurrenceCheckService` for one occurrence and its **Trigger event**; `OccurrenceLaunchService` starts it, one occurrence of an automation at a time, and `AutomationService.recovered` gives it, when the app starts, what a stop left starting; `OccurrenceResultService` writes its **Result** from the events of its run. `ScheduleService` reads schedules through `SchedulePort`, which croner implements. `ScheduleFollowService` looks at the schedules when the app starts, when the computer wakes, after a change and on a timer, one look at a time; `ScheduleDueService` writes the run that is **Due** and the **Missed** ones before it, together with **Checked until** (ADR-0309). `TriggerFollowService` has each **Trigger** looked at when the app starts, when the computer wakes, after a change and every so many minutes, one look at a time for one automation while the others go on; `TriggerLookService` runs its tool, and writes what it found, the **Queued** occurrences and the **Trigger reading** together, or nothing when the automation changed or its trigger stopped meanwhile. `TriggerQueueService` starts the next **Queued** occurrence after each look, each change of an automation or of its runs, and when the app starts; `RunPlaceService` says whether another run keeps it waiting, and `EventFillDomainService` which **Trigger event** field fills what. `TriggerAnswerService` takes what the user answers to a **Stopped trigger**: it resumes it, queues the events of a **Burst** they chose together with the resumed **Trigger reading**, once however often it is asked, or trusts the version of the tool they were shown and resumes every automation that waited for it. `TriggerViewService` says for the page how each **Trigger** stands; a **Look** that found nothing new tells no page, so the time of the last one is read again by the page that shows it. `OccurrenceArchiveService` archives the task of a **Finished occurrence** nobody is needed for, `ShownTaskService` says which tasks a window shows, and `ArchivedOccurrenceService` lists the archived runs of each automation, apart from the other archived tasks (ADR-0294). The secret inputs are kept where those of runs are, through `FlowSecretService`: the keychain, or its file on a Linux without a keyring. An input its flow declares secret later leaves the row at the next start. `AutomationProblemService` has the notification module tell the user of each **Automation problem** once, compared with what the last occurrence that was tried waited for, and take it back once it is settled; a trigger that still stops for the same reason right after the user resumed it is not told again. It also tells that module which tasks are **Quiet tasks**.
+The flows the user has this device start with inputs given once, and the history of what each start became (ADR-0308). A **Schedule** or a **Trigger** says what starts one by itself while Verdikt is open, and **Run now** starts it at any time. `AutomationService` creates, changes, turns on or off and removes them, and tells the page which one changed through `watch`. `AutomationCheckService` reads the flow as it is now and decides whether an occurrence starts, is **Held** or finds its automation **Paused**, with `AutomationFitService` for whether its values fit the flow and `OccurrenceCheckService` for one occurrence and its **Trigger event**; `OccurrenceLaunchService` starts it, one occurrence of an automation at a time, and `AutomationService.recovered` gives it, when the app starts, what a stop left starting; `OccurrenceResultService` writes its **Result** from the events of its run. `ScheduleService` reads schedules through `SchedulePort`, which croner implements. `ScheduleFollowService` looks at the schedules when the app starts, when the computer wakes, after a change and on a timer, one look at a time; `ScheduleDueService` writes the run that is **Due** and the **Missed** ones before it, together with **Checked until** (ADR-0309). `TriggerFollowService` has each **Trigger** looked at when the app starts, when the computer wakes, after a change and every so many minutes, one look at a time for one automation and four at a time in all, the longest waiting first, while one the user asks for never waits; `TriggerLookService` runs its tool, and writes what it found, the **Queued** occurrences and the **Trigger reading** together, or nothing when the automation changed or its trigger stopped meanwhile. `TriggerQueueService` starts the next **Queued** occurrence after each look, each change of an automation or of its runs, and when the app starts, and a **Paused** automation is checked again after each look; `RunPlaceService` says whether another run keeps it waiting, and `EventFillDomainService` which **Trigger event** field fills what. `TriggerAnswerService` takes what the user answers to a **Stopped trigger**: it resumes it, queues the events of a **Burst** they chose together with the resumed **Trigger reading**, once however often it is asked, or trusts the version of the tool they were shown and resumes every automation that waited for it. `TriggerViewService` says for the page how each **Trigger** stands; a **Look** that found nothing new, or no network once more, tells no page, so the time of the last one is read again by the page that shows it; the first one after the user resumed a trigger always tells. `OccurrenceArchiveService` archives the task of a **Finished occurrence** nobody is needed for, `ShownTaskService` says which tasks a window shows, and `ArchivedOccurrenceService` lists the archived runs of each automation, apart from the other archived tasks (ADR-0294). The secret inputs are kept where those of runs are, through `FlowSecretService`: the keychain, or its file on a Linux without a keyring. An input its flow declares secret later leaves the row at the next start. `AutomationProblemService` has the notification module tell the user of each **Automation problem** once, compared with what the last occurrence that was tried waited for, and take it back once it is settled; a trigger that still stops for the same reason right after the user resumed it is not told again. It also tells that module which tasks are **Quiet tasks**.
 
 An automation of an organisation has a **Private copy** on its server (ADR-0293). `AutomationOutboxService` keeps what waits for that server, what is changed while signed out included (ADR-0338), and holds it while the server does not take automations, or while a **Trigger** starts it and the server does not keep triggers (ADR-0346); `AutomationCopyService` writes what comes back, and gives the automations back to Personal when the device leaves the organisation. One that **Runs elsewhere** starts nothing here until the user turns it on, which is a **Take-over**.
 
@@ -19,11 +19,11 @@ The five-field cron expression that says when an automation is due, read in the 
 _Avoid_: recurrence, frequency, timetable
 
 **Trigger**:
-What starts an automation when something happens instead of at a scheduled time: a [Tool](../tool/GLOSSARY.md) Verdikt runs again and again, the values it is given, **Whose changes count**, and which field of a **Trigger event** fills which input or the launch text. A field is an output of the tool or the `id`, `title`, `at` or `by` of the event, and fills neither a secret nor a skill; the values the tool is given are no secret either, and go to the server as typed.
+What starts an automation when something happens instead of at a scheduled time: a [Tool](../tool/GLOSSARY.md) Verdikt runs again and again, the values it is given, **Whose changes count**, and which field of a **Trigger event** fills which input or the launch text. A field is an output of the tool or the `id`, `title`, `at` or `by` of the event, and fills neither a secret nor a skill.
 _Avoid_: hook, watcher, listener
 
 **Trigger event**:
-One change the tool of a **Trigger** found, known by the id the tool gives it and kept so that it starts one run at most, with what became of it: already there at the **First reading**, not one of **Whose changes count**, more than 24 hours old, waiting for the user's answer after a **Burst**, or given an occurrence.
+One change the tool of a **Trigger** found, known by the id the tool gives it until its tool or the values of its tool change, and kept so that it starts one run at most, with what became of it: already there at the **First reading**, not one of **Whose changes count**, more than 24 hours old or past the 20 newest of a **Look** after a **Gap**, waiting for the user's answer after a **Burst**, or given an occurrence.
 _Avoid_: item, finding, notification
 
 **Trigger reading**:
@@ -39,11 +39,15 @@ The account the key of the tool of a **Trigger** belongs to, as the tool says it
 _Avoid_: me, token user
 
 **Burst**:
-More than 20 events that count, found by one **Look** that came in its time: none starts, and the user is asked whether to queue all of them, some or none. A look that comes more than 15 minutes late, after a sleep or a closed app, starts the 20 newest instead.
+More than 20 events that count, found by one **Look** that follows no **Gap**: none starts, and the user is asked whether to queue all of them, some or none.
 _Avoid_: flood, spike, overflow
 
+**Gap**:
+A time when Verdikt did not look at a **Trigger** at all, asleep or closed, more than 15 minutes past its rhythm since the last **Look**, good or not, or since the user resumed it; a service that was down or a **Stopped trigger** makes none. A good look right after it queues the 20 newest events that count without asking.
+_Avoid_: outage, downtime, blackout
+
 **Stopped trigger**:
-A **Trigger** no longer looked at until the user acts: its key was refused, its tool is missing, changed, not trusted or lacks a secret, it found a **Burst**, or it started 20 runs in an hour, in which case the **Queued** occurrences wait too. A service that is down or a computer with no network stops nothing: it is looked at again later and later.
+A **Trigger** no longer looked at until the user acts: its key was refused, its tool is missing, changed, not trusted or lacks a secret, it found a **Burst**, or it started 20 runs in an hour, in which case the **Queued** occurrences wait too. A service that is down or a computer with no network stops nothing: a service is asked again later and later, and the network every minute.
 _Avoid_: paused trigger, broken trigger
 
 **Whose changes count**:
@@ -83,7 +87,7 @@ The task id an occurrence is written with before anything starts, so that a laun
 _Avoid_: task slot, idempotency key
 
 **Queued**:
-An occurrence of a **Trigger event** that waits for its turn, with its **Reserved task**, and is no run yet: the oldest event goes first, once no run of its automation starts, works or is **Held**, while a run that waits for the user's answer or was interrupted lets it go. It stays queued while the automation is **Paused**, and is **Skipped** when the user sets it aside or the automation is **Off** or deleted.
+An occurrence of a **Trigger event** that waits for its turn, with its **Reserved task**, and is no run yet: the oldest event goes first, then the first one the tool printed, once no run of its automation starts, works or is **Held**, while a run that waits for the user's answer or was interrupted lets it go. It stays queued while the automation is **Paused**, and is **Skipped** when the user sets it aside or the automation is **Off** or deleted.
 _Avoid_: scheduled, waiting
 
 **Held**:
@@ -115,7 +119,7 @@ What the organisation's server keeps of an automation, its **Trigger** included,
 _Avoid_: shared automation, backup, server automation
 
 **Runs elsewhere**:
-Said of an automation whose schedule belongs to another computer of its owner.
+Said of an automation that another computer of its owner starts.
 _Avoid_: remote automation, foreign, synced automation
 
 **Take-over**:
@@ -127,7 +131,7 @@ How the flow run of an occurrence ended, kept so that the history still tells it
 _Avoid_: outcome, exit status
 
 **Finished occurrence**:
-One whose run succeeded, or failed before a later run of the same automation succeeded (ADR-0294). The run of a **Trigger event** is one only once it succeeded, and finishes no other, since each has an event of its own.
+One whose run succeeded, or failed before a later run of the same automation succeeded (ADR-0294). The run of a **Trigger event** is one only once it succeeded, and finishes no other, since each has an event of its own (ADR-0348).
 _Avoid_: completed run, stale run
 
 **Shown task**:

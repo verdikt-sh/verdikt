@@ -9,6 +9,7 @@ import type {
   FinishedOccurrencesInput,
   OccurrencePageInput,
   OccurrenceRepositoryPort,
+  QueuedOccurrencesInput,
   ScheduledRangeInput,
 } from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
 import { OccurrenceAggregate } from "@repo/core/modules/automation/domain/occurrence/occurrence.aggregate";
@@ -125,7 +126,15 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
   public async findNextQueued(
     automationId: string,
   ): Promise<OccurrenceAggregate | null> {
-    const row = await this.db
+    const [next = null] = await this.findQueuedOf(automationId, { limit: 1 });
+    return next;
+  }
+
+  public async findQueuedOf(
+    automationId: string,
+    { limit }: QueuedOccurrencesInput,
+  ): Promise<OccurrenceAggregate[]> {
+    const rows = await this.db
       .selectFrom("automation_occurrence")
       .leftJoin(
         "trigger_event",
@@ -137,9 +146,9 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
       .where("automation_occurrence.state", "=", "queued")
       .orderBy("trigger_event.at")
       .orderBy("automation_occurrence.id")
-      .limit(1)
-      .executeTakeFirst();
-    return row === undefined ? null : this.#mapper.toDomain(row);
+      .limit(limit)
+      .execute();
+    return rows.map((row) => this.#mapper.toDomain(row));
   }
 
   public async findQueued(): Promise<OccurrenceAggregate[]> {
@@ -185,7 +194,7 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
         ]),
       )
       .orderBy("named_at", "desc")
-      .orderBy("id")
+      .orderBy("id", "desc")
       .limit(1)
       .executeTakeFirst();
     return row === undefined ? null : this.#mapper.toDomain(row);
@@ -202,7 +211,7 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
             .whereRef("later.automation_id", "=", "automation.id")
             .where("later.state", "!=", "queued")
             .orderBy("later.named_at", "desc")
-            .orderBy("later.id")
+            .orderBy("later.id", "desc")
             .limit(1),
         ),
       )
@@ -268,6 +277,7 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
       .selectFrom("automation_occurrence")
       .selectAll()
       .where("automation_id", "=", automationId)
+      .where("state", "!=", "queued")
       .$if(after !== null, (query) =>
         query.where((where) =>
           after === null
@@ -276,13 +286,13 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
                 where("named_at", "<=", after.namedAt),
                 where.or([
                   where("named_at", "<", after.namedAt),
-                  where("id", ">", after.id),
+                  where("id", "<", after.id),
                 ]),
               ]),
         ),
       )
       .orderBy("named_at", "desc")
-      .orderBy("id")
+      .orderBy("id", "desc")
       .limit(limit)
       .execute();
     return rows.map((row) => this.#mapper.toDomain(row));

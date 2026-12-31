@@ -1,4 +1,4 @@
-import type { OutputAt, RunnerPlace } from "@repo/host/command/command-plan";
+import type { RunnerPlace } from "@repo/host/command/command-plan";
 import { CommandRefusal, notFound } from "@repo/host/command/command-refusal";
 import { quoted, shellWord } from "@repo/host/command/command-text";
 import { objectNamed } from "@repo/host/command/object-names";
@@ -68,29 +68,9 @@ export class AutomationNames {
     );
   }
 
-  private async nextQueuedOf({
-    id,
-    reading,
-  }: Automation): Promise<Occurrence | null> {
-    const queued: Occurrence[] = [];
-    let after: OutputAt<"automation.occurrences">["next"] = null;
-    do {
-      const page: OutputAt<"automation.occurrences"> =
-        await this.at.host.automation.occurrences({
-          automationId: id,
-          after,
-          limit: RUNS_A_PAGE,
-        });
-      queued.push(
-        ...page.occurrences.filter(({ status }) => status === "queued"),
-      );
-      after = page.next;
-    } while (after !== null && queued.length < (reading?.queued ?? 0));
-    const [next = null] = queued.toSorted((one, other) => {
-      const [at, otherAt] = [one, other].map(({ event }) => event?.at ?? "");
-      return (at ?? "") < (otherAt ?? "") ? -1 : 1;
-    });
-    return next;
+  private async nextQueuedOf({ id }: Automation): Promise<Occurrence | null> {
+    const { automation } = await this.at.host.automation.get({ id });
+    return automation?.queued[0] ?? null;
   }
 
   private waitingOr(

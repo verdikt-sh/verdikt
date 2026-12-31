@@ -1,4 +1,3 @@
-import { automationStampOf } from "@repo/sdk/automation-title";
 import { Link } from "@tanstack/react-router";
 
 import { HeaderTitle } from "~/components/app-shell/page";
@@ -25,19 +24,18 @@ export function WorkTitle({
   last = false,
 }: WorkTitleProps) {
   const startedBy = useTaskAutomation(taskId);
+  const name = startedBy?.run ?? title;
   const link = (
     <Link
       to="/tasks/$taskId"
       params={{ taskId }}
-      title={`Open the task: ${title}`}
+      title={`Open the task: ${name}`}
       className={cn(
         "app-no-drag min-w-0 truncate rounded-sm",
         TONE_CLASSES[startedBy === null || last ? tone : "muted"],
       )}
     >
-      {startedBy === null
-        ? title
-        : automationStampOf(new Date(startedBy.namedAt))}
+      {name}
     </Link>
   );
   return startedBy === null ? (

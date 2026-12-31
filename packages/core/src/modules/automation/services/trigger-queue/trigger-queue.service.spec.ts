@@ -534,9 +534,59 @@ describe("TriggerQueueService", () => {
       await stay({ one: "queued", two: "queued" });
 
       bed.putFlow("report", REPORT);
-      await finds(id, event("three"));
-      await are({ one: "working", two: "queued", three: "queued" });
+      const fetches = vi.spyOn(bed.module.get(RepoService), "freshStart");
+      await queue.follow(id);
+      await stay({ one: "queued", two: "queued" });
+      expect(fetches).not.toHaveBeenCalled();
+      await finds(id);
+      await are({ one: "working", two: "queued" });
       expect((await bed.automations.get(id))?.pause).toBeNull();
+    });
+
+    it("checks a broken one again at each look, without a fetch when nothing new was queued", async () => {
+      const id = await follows();
+      bed.putFlow("report", "steps: [");
+      await finds(id, event("one"));
+      await vi.waitFor(async () => {
+        expect((await bed.automations.get(id))?.pause).not.toBeNull();
+      });
+      const fetches = vi.spyOn(bed.module.get(RepoService), "freshStart");
+      await finds(id);
+      await settled();
+      expect(fetches).not.toHaveBeenCalled();
+      expect((await bed.automations.get(id))?.pause?.reason).toBe(
+        "flow-broken",
+      );
+    });
+
+    it("gives a queued run the id its event had, once the values of the tool changed", async () => {
+      await trustScripts(bed);
+      const byId: ToolStart = {
+        ...ON_ALL,
+        fills: { inputs: { client: "id" }, launchText: null },
+      };
+      const id = await follows(byId);
+      await finds(id, event("one"), event("two"));
+      await are({ one: "working", two: "queued" });
+      const create = vi.spyOn(tasks, "create");
+      bed.clock.advance(1000);
+      await bed.automations.update({
+        id,
+        name: "Client report",
+        flow: { level: "project", name: "report" },
+        repoId: bed.repoId,
+        launchText: null,
+        inputs: {},
+        agent: null,
+        starts: { ...byId, values: { team: "web" } },
+      });
+      await ends("one");
+      await are({ two: "working" });
+
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ inputs: { client: "two" } }),
+        expect.anything(),
+      );
     });
 
     it("keeps its events until its lost secret is given again", async () => {

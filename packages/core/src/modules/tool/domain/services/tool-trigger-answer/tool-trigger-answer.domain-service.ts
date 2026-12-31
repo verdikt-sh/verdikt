@@ -105,27 +105,28 @@ export class ToolTriggerAnswerDomainService {
     { number, reading }: { number: number; reading: Reading },
   ): EventRead {
     const { declared, mask } = reading;
-    const said = `vent ${String(number)}`;
+    const event = `event ${String(number)}`;
+    const sentenceStart = `Event ${String(number)}`;
     if (!this.results.isFields(written)) {
-      return { event: null, problem: `E${said} is not an object.` };
+      return { event: null, problem: `${sentenceStart} is not an object.` };
     }
     const id = idIn(written.id);
     if (id === null) {
-      return { event: null, problem: `E${said} has no id.` };
+      return { event: null, problem: `${sentenceStart} has no id.` };
     }
     const title = idIn(written.title);
     if (title === null) {
-      return { event: null, problem: `E${said} has no title.` };
+      return { event: null, problem: `${sentenceStart} has no title.` };
     }
     const actor = this.actorIn(written.by, mask);
     if (actor === null) {
-      return { event: null, problem: `\`by\` of e${said} has no id.` };
+      return { event: null, problem: `\`by\` of ${event} has no id.` };
     }
     const at = timeIn(written.at);
     if (at === null && !isAbsent(written.at)) {
       return {
         event: null,
-        problem: `\`at\` of e${said} is not an ISO time with its zone, such as 2026-01-31T09:00:00Z.`,
+        problem: `\`at\` of ${event} is not an ISO time with its zone, such as 2026-01-31T09:00:00Z.`,
       };
     }
     const missing = declared
@@ -134,7 +135,7 @@ export class ToolTriggerAnswerDomainService {
     if (missing.length > 0) {
       return {
         event: null,
-        problem: `E${said} did not give ${missing.join(", ")}.`,
+        problem: `${sentenceStart} did not give ${missing.join(", ")}.`,
       };
     }
     return {

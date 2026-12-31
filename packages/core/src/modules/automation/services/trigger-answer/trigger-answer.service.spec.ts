@@ -153,7 +153,8 @@ describe("TriggerAnswerService", () => {
       after: null,
       limit: 50,
     });
-    return occurrences.map(({ status }) => status);
+    const { queued } = await shown(automationId);
+    return [...queued, ...occurrences].map(({ status }) => status);
   }
 
   describe("a burst", () => {
@@ -375,6 +376,59 @@ describe("TriggerAnswerService", () => {
       });
     });
 
+    it("shows the first 100 runs that wait, and counts them all", async () => {
+      const { id, burstAt } = await burst(120);
+      await bed.automations.answerBurst({
+        id,
+        burstAt,
+        start: { kind: "all" },
+      });
+
+      await vi.waitFor(async () => {
+        const { reading, queued } = await shown(id);
+        expect(reading?.queued).toBe(119);
+        expect(queued).toHaveLength(100);
+        expect(queued[0]?.event?.title).toBe("Ticket 1");
+      });
+    });
+
+    it("tells the pages what a look came to right after the user resumed, whatever it found", async () => {
+      const id = await follows();
+      await answered(id, REFUSED);
+      const seen: (string | null)[] = [];
+      const left = new AbortController();
+      const watching = (async () => {
+        for await (const _ of bed.automations.watch({ signal: left.signal })) {
+          const { reading } = await shown(id);
+          seen.push(
+            reading?.stop?.reason ??
+              (reading?.nextLookAt === null ? "looking" : "looked"),
+          );
+        }
+      })();
+      for (const [answer, last] of [
+        [REFUSED, "key-refused"],
+        [finds(0), "looked"],
+      ] as const) {
+        const look = Promise.withResolvers<TriggerAnswer>();
+        reads.mockReturnValueOnce(look.promise);
+        const answeredAtOnce = await bed.automations.resume(id);
+        expect(answeredAtOnce?.reading).toMatchObject({
+          stop: null,
+          nextLookAt: null,
+        });
+        await vi.waitFor(() => {
+          expect(seen.at(-1)).toBe("looking");
+        });
+        look.resolve(answer);
+        await vi.waitFor(() => {
+          expect(seen.at(-1)).toBe(last);
+        });
+      }
+      left.abort();
+      await watching;
+    });
+
     it("cuts a long reason", async () => {
       const id = await follows();
       await answered(id, { kind: "broken", failure: "word ".repeat(500) });
@@ -409,14 +463,30 @@ describe("TriggerAnswerService", () => {
       await vi.waitFor(async () => {
         expect((await shown(id)).reading?.queued).toBe(2);
       });
-      const { occurrences } = await bed.automations.listOccurrences({
+      const page = await bed.automations.listOccurrences({
         automationId: id,
         after: null,
         limit: 10,
       });
-      expect(new Set(occurrences.map(({ event }) => event?.title))).toEqual(
-        new Set(["Ticket 0", "Ticket 1", "Ticket 2"]),
-      );
+      expect(page).toMatchObject({
+        occurrences: [{ event: { title: "Ticket 0" } }],
+        total: 1,
+      });
+      const { queued } = await shown(id);
+      expect(queued).toMatchObject([
+        { status: "queued", event: { title: "Ticket 1" } },
+        { status: "queued", event: { title: "Ticket 2" } },
+      ]);
+      const taskId = await vi.waitFor(async () => {
+        const [run] = (await shown(id)).runs;
+        expect(run?.task).not.toBeNull();
+        return run?.task?.id ?? "";
+      });
+      await expect(
+        bed.automations.runsOfTasks([taskId]),
+      ).resolves.toMatchObject([
+        { taskId, automationName: "Client report", eventTitle: "Ticket 0" },
+      ]);
     });
 
     it("moves the pages when a look fails, and leaves them alone when it finds nothing", async () => {
@@ -442,6 +512,15 @@ describe("TriggerAnswerService", () => {
       await vi.waitFor(() => {
         expect(moved).toHaveBeenCalledTimes(2);
       });
+      bed.network.goOffline();
+      bed.clock.advance(MINUTE);
+      await answered(id, down);
+      await vi.waitFor(() => {
+        expect(moved).toHaveBeenCalledTimes(3);
+      });
+      await answered(id, down);
+      await answered(id, down);
+      expect(moved).toHaveBeenCalledTimes(3);
       left.abort();
       await watching;
     });

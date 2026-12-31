@@ -1,3 +1,4 @@
+import { isSettledByTrust } from "@repo/core/modules/automation/automation.service";
 import { AutomationLaunch } from "@repo/host/command/automation-launch";
 import { AutomationNames } from "@repo/host/command/automation-names";
 import { stopText } from "@repo/host/command/automation-text";
@@ -15,10 +16,6 @@ import { quoted, shellWord } from "@repo/host/command/command-text";
 import type { Automation, TriggerStop } from "@repo/sdk";
 
 const STARTS = ["all", "none"] as const;
-const TO_TRUST: ReadonlySet<string> = new Set([
-  "tool-changed",
-  "tool-untrusted",
-]);
 
 function stopOf(automation: Automation): TriggerStop {
   const { name, reading } = automation;
@@ -31,7 +28,7 @@ function stopOf(automation: Automation): TriggerStop {
       help: `verdikt automation show ${word}`,
     });
   }
-  if (TO_TRUST.has(stop.reason)) {
+  if (isSettledByTrust(stop.reason)) {
     throw new CommandRefusal({
       code: "COMMAND.SCRIPTS_NOT_TRUSTED",
       message: `${quoted(name)} waits for you to read and trust its tool.`,

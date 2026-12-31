@@ -49,7 +49,7 @@ A tool as a flow may run it, read at a commit or in the checkout, with the finge
 _Avoid_: available tool, resolved tool, tool version
 
 **Trigger tool**:
-A tool whose header says `trigger: true`: Verdikt runs it with nobody to ask, to find what an automation may start on. It asks for no **Confirm**, and Verdikt's own runs of it are no **Tool calls**: none is kept nor shown.
+A tool Verdikt runs with nobody to ask, to find what an automation may start on. It asks for no **Confirm**, and Verdikt's own runs of it are no **Tool calls**: none is kept nor shown.
 _Avoid_: watcher, poller, sensor
 
 **Tool problem**:

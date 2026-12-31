@@ -39,7 +39,7 @@ import { ArchivedOccurrenceService } from "@repo/core/modules/automation/service
 import { AutomationChangeService } from "@repo/core/modules/automation/services/automation-change/automation-change.service";
 import { AutomationCheckService } from "@repo/core/modules/automation/services/automation-check/automation-check.service";
 import { AutomationCopyService } from "@repo/core/modules/automation/services/automation-copy/automation-copy.service";
-import { AutomationLookService } from "@repo/core/modules/automation/services/automation-look/automation-look.service";
+import { AutomationFitService } from "@repo/core/modules/automation/services/automation-fit/automation-fit.service";
 import { AutomationNoticeService } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
 import { AutomationOutboxService } from "@repo/core/modules/automation/services/automation-outbox/automation-outbox.service";
 import { AutomationProblemService } from "@repo/core/modules/automation/services/automation-problem/automation-problem.service";
@@ -98,7 +98,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     AutomationChangeService,
     AutomationCheckService,
     AutomationCopyService,
-    AutomationLookService,
+    AutomationFitService,
     AutomationNoticeService,
     AutomationOutboxService,
     AutomationProblemDomainService,

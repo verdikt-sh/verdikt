@@ -50,7 +50,7 @@ function shown(detail: AutomationDetail): string {
     ["stopped", stopText(automation)],
     ["failing", failureText(automation)],
     ["last look", lookedAt === null ? null : momentText(lookedAt)],
-    ["waiting", queuedText(reading)],
+    ["queued", queuedText(reading)],
   ] as const;
   return [
     details([

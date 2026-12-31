@@ -80,19 +80,17 @@ describe("UnattendedToolService", { timeout: SLOW_MS }, () => {
     await expect(ran()).resolves.toMatchObject({
       status: "refused",
       ending: "refused",
-      exitCode: null,
     });
     expect(bed.tools.flowQuestions()).toEqual([]);
   });
 
-  it("gives how a call ended, with its exit code", async () => {
+  it("gives how a call ended, and why", async () => {
     await put('echo "the key is refused" >&2', "exit 77");
     await trusted();
 
     await expect(ran()).resolves.toEqual({
       status: "failed",
       ending: "code",
-      exitCode: 77,
       failure: "the key is refused",
       outputs: [],
     });

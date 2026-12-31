@@ -2,6 +2,8 @@ import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
 import {
+  forgettingTheKeys,
+  inStatements,
   queued,
   written,
 } from "@repo/core/modules/automation/database/automation-write.tables";
@@ -36,8 +38,6 @@ type AutomationTables =
 
 type AutomationRow = Selectable<AutomationTables["automation"]>;
 
-const ROWS_A_STATEMENT = 500;
-
 const WAITING_STATES = ["queued", "starting", "held"] as const;
 
 const STAMPS: ReadonlySet<string> = new Set([
@@ -71,14 +71,6 @@ function changedAmong(
       return known === undefined || !isSharedAlike(known, row);
     })
     .map(({ id }) => id);
-}
-
-function inStatements<Row>(rows: readonly Row[]): Row[][] {
-  return Array.from(
-    { length: Math.ceil(rows.length / ROWS_A_STATEMENT) },
-    (_, index) =>
-      rows.slice(index * ROWS_A_STATEMENT, (index + 1) * ROWS_A_STATEMENT),
-  );
 }
 
 function stillFollowed({ id, updatedAt }: AutomationAggregate) {
@@ -428,7 +420,13 @@ export class AutomationRepository implements AutomationRepositoryPort {
         )
         .execute();
       await trx.insertInto("automation").$call(written(rows)).execute();
-      const { reset, ended } = this.readingsAfter(before, rows);
+      const { reset, ended, forgotten } = this.readingsAfter(before, rows);
+      if (forgotten.length > 0) {
+        await trx
+          .updateTable("trigger_event")
+          .$call(forgettingTheKeys(forgotten))
+          .execute();
+      }
       if (reset.length > 0) {
         await trx
           .deleteFrom("trigger_reading")
@@ -463,7 +461,11 @@ export class AutomationRepository implements AutomationRepositoryPort {
   private readingsAfter(
     before: readonly AutomationRow[],
     rows: readonly AutomationRow[],
-  ): { reset: string[]; ended: AutomationAggregate[] } {
+  ): {
+    reset: string[];
+    ended: AutomationAggregate[];
+    forgotten: string[];
+  } {
     const kept = new Map(
       before.map((row) => [row.id, this.#mapper.toDomain(row)]),
     );
@@ -472,6 +474,7 @@ export class AutomationRepository implements AutomationRepositoryPort {
       return {
         automation,
         change: automation.readingAfter(kept.get(row.id) ?? null),
+        forgets: automation.forgetsEventsOf(kept.get(row.id) ?? null),
       };
     });
     return {
@@ -481,6 +484,9 @@ export class AutomationRepository implements AutomationRepositoryPort {
       ended: changes
         .filter(({ change }) => change === "ends")
         .map(({ automation }) => automation),
+      forgotten: changes
+        .filter(({ forgets }) => forgets)
+        .map(({ automation }) => automation.id),
     };
   }
 }

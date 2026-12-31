@@ -74,20 +74,22 @@ export function TriggerValues({
             What <span className="font-mono">{tool.name}</span> looks for
           </p>
           <FieldGroup>
-            {inputs.map((input) => (
-              <ToolField
-                key={input.name}
-                id={idOf(input.name)}
-                input={input}
-                value={valueOf(input, values)}
-                leftEmpty={false}
-                error={errors[input.name] ?? null}
-                repo={null}
-                onChange={(value) => {
-                  onChange(input.name, value);
-                }}
-              />
-            ))}
+            <div className="grid items-start gap-x-3 gap-y-5 *:last:odd:col-span-full @md/field-group:grid-cols-2">
+              {inputs.map((input) => (
+                <ToolField
+                  key={input.name}
+                  id={idOf(input.name)}
+                  input={input}
+                  value={valueOf(input, values)}
+                  leftEmpty={false}
+                  error={errors[input.name] ?? null}
+                  repo={null}
+                  onChange={(value) => {
+                    onChange(input.name, value);
+                  }}
+                />
+              ))}
+            </div>
           </FieldGroup>
           <p className="mt-3 text-note-muted">
             Not a place for a key: these values are kept as you type them, on

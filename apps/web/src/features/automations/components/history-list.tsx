@@ -1,5 +1,11 @@
 import type { Automation, Occurrence } from "@repo/sdk";
-import { type ReactNode, useEffect, useEffectEvent, useRef } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useRef,
+} from "react";
 
 import { useAutomationRuns } from "~/api/automation.queries";
 import { PageSection } from "~/components/app-shell/page";
@@ -8,13 +14,13 @@ import { VirtualList } from "~/components/virtual-list";
 import { HistoryRow } from "~/features/automations/components/history-row";
 import { NotLoaded } from "~/features/automations/components/not-loaded";
 import { QueuedRuns } from "~/features/automations/components/queued-runs";
-import { queueOf } from "~/features/automations/lib/trigger-words";
 import { RUNS_PER_PAGE } from "~/lib/automation-queries";
 import { formatCount } from "~/lib/format";
 import { THIS_DEVICE } from "~/lib/secret-place";
 
 type HistoryListProps = {
   automation: Automation;
+  queued: readonly Occurrence[];
   scrollParent: HTMLElement | null;
 };
 
@@ -60,12 +66,21 @@ function OlderRuns({
   return <div ref={mark} aria-hidden="true" className="h-px" />;
 }
 
-function Runs({ total, children }: { total: number; children: ReactNode }) {
+function Runs({
+  heading,
+  total,
+  children,
+}: {
+  heading: RefObject<HTMLHeadingElement | null>;
+  total: number;
+  children: ReactNode;
+}) {
   return (
     <div className="@container mt-7">
       <PageSection
         title="Runs"
         titleRole="heading"
+        titleRef={heading}
         description={total > RUNS_PER_PAGE ? formatCount(total) : undefined}
       >
         <div className="pt-2">{children}</div>
@@ -88,69 +103,36 @@ function NoRuns({ automation }: { automation: Automation }) {
   );
 }
 
-function useWholeQueue({
-  queued,
-  runs,
-  readOlder,
-}: {
-  queued: number;
-  runs: readonly Occurrence[] | null;
-  readOlder: (() => void) | null;
-}): readonly Occurrence[] {
-  const queue = queueOf(runs ?? []);
-  const lacksSome =
-    queue.length < queued &&
-    runs?.slice(-RUNS_PER_PAGE).some(({ status }) => status === "queued") ===
-      true;
-  const readMore = useEffectEvent(() => readOlder?.());
-  const canRead = readOlder !== null;
-  useEffect(() => {
-    if (lacksSome && canRead) {
-      readMore();
-    }
-  }, [lacksSome, canRead]);
-  return queue;
-}
-
-export function HistoryList({ automation, scrollParent }: HistoryListProps) {
+export function HistoryList({
+  automation,
+  queued: queue,
+  scrollParent,
+}: HistoryListProps) {
   const { id: automationId, starts, reading } = automation;
-  const {
-    runs: all,
-    total: found,
-    hasOlder,
-    readingOlder,
-    failed,
-    readOlder,
-    reread,
-  } = useAutomationRuns(automationId);
-  const queue = useWholeQueue({
-    queued: reading?.queued ?? 0,
-    runs: all,
-    readOlder: hasOlder && !readingOlder && !failed ? readOlder : null,
-  });
-  if (all === null) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { runs, total, hasOlder, readingOlder, failed, readOlder, reread } =
+    useAutomationRuns(automationId);
+  if (runs === null) {
     return <LoadingIndicator />;
   }
-  const runs = all.filter(({ status }) => status !== "queued");
-  const waiting = hasOlder
-    ? Math.max(queue.length, reading?.queued ?? 0)
-    : queue.length;
-  const total = found - waiting;
   const byEvent =
     starts.kind === "tool" || runs.some(({ event }) => event !== null);
   const queued = queue.length > 0 && (
     <QueuedRuns
       automationId={automationId}
       queued={queue}
-      total={waiting}
+      total={reading?.queued ?? queue.length}
       scrollParent={scrollParent}
+      onLastSkipped={() => {
+        heading.current?.focus();
+      }}
     />
   );
   if (runs.length === 0) {
     return (
       <>
         {queued}
-        <Runs total={total}>
+        <Runs heading={heading} total={total}>
           {failed ? (
             <NotLoaded code="AUTOMATION.RUNS_NOT_LOADED" onRetry={reread} />
           ) : (
@@ -163,7 +145,7 @@ export function HistoryList({ automation, scrollParent }: HistoryListProps) {
   return (
     <>
       {queued}
-      <Runs total={total}>
+      <Runs heading={heading} total={total}>
         <VirtualList
           role="list"
           aria-label="Runs"

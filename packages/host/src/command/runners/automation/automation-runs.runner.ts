@@ -47,7 +47,10 @@ export class AutomationRunsRunner implements CommandRunner<"automation runs"> {
     at: { host },
     at,
   }: RunnerInput<"automation runs">): Promise<CommandPlan> {
-    const { id, name } = await new AutomationNames(at).find(words.automation);
+    const { automation, queued } = await new AutomationNames(at).detail(
+      words.automation,
+    );
+    const { id, name, reading } = automation;
     const occurrences: Occurrence[] = [];
     let page: OutputAt<"automation.occurrences">;
     let after: OutputAt<"automation.occurrences">["next"] = null;
@@ -61,10 +64,15 @@ export class AutomationRunsRunner implements CommandRunner<"automation runs"> {
       after = page.next;
     } while (options.all && after !== null);
     const { total } = page;
+    const unlisted = (reading?.queued ?? 0) - queued.length;
     return show(
-      { occurrences, total },
+      { queued, occurrences, total },
       [
-        runTable(occurrences, `${quoted(name)} never ran.`),
+        runTable(
+          [...queued.toReversed(), ...occurrences],
+          `${quoted(name)} never ran.`,
+        ),
+        ...(unlisted > 0 ? [`${String(unlisted)} more queued.`] : []),
         ...(total > occurrences.length
           ? [
               `${String(total - occurrences.length)} older: verdikt automation runs ${shellWord(name)} --all --json`,

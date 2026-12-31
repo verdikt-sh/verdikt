@@ -8,6 +8,7 @@ const MINUTE_MS = 60_000;
 const OVERLAP_MS = 10 * MINUTE_MS;
 const FIRST_WINDOW_MS = 24 * 60 * MINUTE_MS;
 const LONGEST_RETRY_MINUTES = 15;
+const OFFLINE_RETRY_MINUTES = 1;
 const WORTH_TELLING_MS = 60 * MINUTE_MS;
 const RETRY_MINUTES = [1, 2, 4, 8, LONGEST_RETRY_MINUTES] as const;
 
@@ -142,10 +143,12 @@ export class TriggerReadingAggregate extends Entity<TriggerReadingProps> {
   }
 
   public hasGap(at: Date, everyMinutes: number): boolean {
-    const { since } = this.props;
+    const { firstReadAt, lookedAt, resumedAt } = this.props;
+    const followedUntil =
+      resumedAt !== null && resumedAt > lookedAt ? resumedAt : lookedAt;
     return (
-      since !== null &&
-      at.getTime() - plus(since, OVERLAP_MS).getTime() >
+      firstReadAt !== null &&
+      at.getTime() - followedUntil.getTime() >
         (everyMinutes + LONGEST_RETRY_MINUTES) * MINUTE_MS
     );
   }
@@ -180,9 +183,10 @@ export class TriggerReadingAggregate extends Entity<TriggerReadingProps> {
     this.props.failure = failure;
     this.props.problem = problem;
     this.props.lookedAt = at;
-    const minutes = RETRY_MINUTES[this.props.tries] ?? LONGEST_RETRY_MINUTES;
-    this.props.tries += 1;
-    this.props.nextLookAt = plus(endedAt, minutes * MINUTE_MS);
+    this.props.nextLookAt = plus(
+      endedAt,
+      this.minutesBeforeRetry(failure) * MINUTE_MS,
+    );
     this.touch(endedAt);
     const isWorthTelling =
       failure === "broken" &&
@@ -212,6 +216,16 @@ export class TriggerReadingAggregate extends Entity<TriggerReadingProps> {
     this.props.resumedAt = at;
     this.touch(at);
     return true;
+  }
+
+  private minutesBeforeRetry(failure: TriggerFailure): number {
+    if (failure === "offline") {
+      this.props.tries = 0;
+      return OFFLINE_RETRY_MINUTES;
+    }
+    const minutes = RETRY_MINUTES[this.props.tries] ?? LONGEST_RETRY_MINUTES;
+    this.props.tries += 1;
+    return minutes;
   }
 
   private settles(): void {

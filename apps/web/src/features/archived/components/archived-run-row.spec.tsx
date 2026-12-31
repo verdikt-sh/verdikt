@@ -1,6 +1,6 @@
 import type { ArchivedRunPage } from "@repo/sdk";
 import { QueryClient } from "@tanstack/react-query";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 
@@ -23,7 +23,7 @@ vi.mock("~/lib/host", async () => {
   return fakeHost({ automation: { archivedRuns: () => host.runs() } });
 });
 
-it("restores a run under the title of its event", async () => {
+it("names a run by its event, and restores it under that name", async () => {
   host.runs.mockResolvedValue({
     runs: [
       {
@@ -58,7 +58,14 @@ it("restores a run under the title of its event", async () => {
     ),
   });
 
-  await userEvent.click(await screen.findByRole("button", { name: "Restore" }));
+  const link = await screen.findByRole("link", {
+    name: "Refund sent twice on retry",
+  });
+  expect(within(link).getByText("Refund sent twice on retry")).toHaveAttribute(
+    "title",
+    "Refund sent twice on retry",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Restore" }));
 
   expect(onRestoreRun).toHaveBeenCalledWith({
     id: TASK,

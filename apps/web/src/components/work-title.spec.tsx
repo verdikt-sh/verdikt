@@ -9,7 +9,7 @@ import {
 import { render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { automation, occurrence } from "~/__tests__/automations";
+import { automation, occurrence, triggerEvent } from "~/__tests__/automations";
 import { WorkHere, WorkTitle } from "~/components/work-title";
 
 const TASK_ID = "0190a4c0-0000-7000-8000-0000000000aa";
@@ -70,6 +70,26 @@ it("leads from a page of a run up to its task, its automation and the list", asy
     ["2026-12-25 08h00m", `/tasks/${TASK_ID}`],
   ]);
   expect(screen.getByRole("heading", { name: "approve" })).toBeVisible();
+});
+
+it("names the run of an event by its title, in full on hover", async () => {
+  host.automations.mockResolvedValue({
+    automations: [
+      automation({
+        runs: [
+          occurrence({
+            event: triggerEvent(),
+            task: { id: TASK_ID, place: "live" },
+          }),
+        ],
+      }),
+    ],
+  });
+  renderCrumbs();
+
+  expect(
+    await screen.findByRole("link", { name: "Refund sent twice on retry" }),
+  ).toHaveAttribute("title", "Open the task: Refund sent twice on retry");
 });
 
 it("names any other task by its title", async () => {

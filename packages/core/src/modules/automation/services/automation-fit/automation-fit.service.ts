@@ -30,7 +30,7 @@ export interface Unfit {
   kind: "unfit";
 }
 
-interface FineLook {
+interface Fitting {
   kind: "fine";
   prompt: string;
   inputs: Record<string, string> | null;
@@ -38,13 +38,13 @@ interface FineLook {
   nowSecret: string[];
 }
 
-export type Look =
+export type AutomationFit =
   | Paused
   | Unfit
   | { kind: "unreadable"; secrets: readonly string[] }
-  | FineLook;
+  | Fitting;
 
-interface LookInput {
+interface FitInput {
   flow: NamedFlow;
   kept: KeptInputs;
   inputs: Record<string, string>;
@@ -53,7 +53,7 @@ interface LookInput {
 
 type FoundFlow = Extract<NamedFlow, { kind: "found" }>;
 
-type FoundInput = LookInput & { flow: FoundFlow };
+type FoundInput = FitInput & { flow: FoundFlow };
 
 export const UNFIT: Unfit = { kind: "unfit" };
 
@@ -79,10 +79,10 @@ export function launchPromptOf(
 }
 
 @Injectable()
-export class AutomationLookService {
+export class AutomationFitService {
   public constructor(private readonly fills: EventFillDomainService) {}
 
-  public of(automation: AutomationAggregate, read: LookInput): Look {
+  public of(automation: AutomationAggregate, read: FitInput): AutomationFit {
     const { flow, kept, inputs } = read;
     if (flow.kind === "missing") {
       return pausedFor("flow-missing");
@@ -151,7 +151,7 @@ export class AutomationLookService {
   private givenOf(
     { flow: named, launchText, starts }: AutomationAggregate,
     { flow, filled }: FoundInput,
-  ): Pick<FineLook, "outside" | "prompt"> | null {
+  ): Pick<Fitting, "outside" | "prompt"> | null {
     const fills = fillsOf(starts).inputs;
     const text =
       flow.launchAsk === "text" ? (filled?.launchText ?? launchText) : null;

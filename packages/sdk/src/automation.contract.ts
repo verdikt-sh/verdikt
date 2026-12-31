@@ -9,12 +9,7 @@ import {
   toolLevelSchema,
   toolNameSchema,
 } from "./flow-local.js";
-import {
-  agentIdSchema,
-  effortSchema,
-  modelSchema,
-  permissionModeSchema,
-} from "./preference.contract.js";
+import { automationAgentSchema } from "./preference.contract.js";
 import { PROMPT_MAX_LENGTH } from "./task-title.js";
 import {
   shownToolSchema,
@@ -208,14 +203,6 @@ export const automationSchema = z.strictObject({
   runs: z.array(occurrenceSchema),
 });
 
-export const automationAgentSchema = z.strictObject({
-  id: agentIdSchema,
-  model: modelSchema,
-  effort: effortSchema,
-  permissionMode: permissionModeSchema,
-  fastMode: z.boolean(),
-});
-
 export const automationDetailSchema = z.strictObject({
   automation: automationSchema,
   launchText: z.string().nullable(),
@@ -226,6 +213,7 @@ export const automationDetailSchema = z.strictObject({
   agent: automationAgentSchema.nullable(),
   needsEvent: z.boolean(),
   askedEvents: z.array(triggerEventSchema),
+  queued: z.array(occurrenceSchema).max(100),
 });
 
 export const automationListInputSchema = z.strictObject({
@@ -350,6 +338,7 @@ export const runsOfTasksSchema = z.strictObject({
       occurrenceId: z.uuid(),
       automationId: z.uuid(),
       automationName: z.string(),
+      eventTitle: z.string().nullable(),
       namedAt: z.string(),
       automationRemoved: z.boolean(),
     }),

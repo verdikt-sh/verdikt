@@ -1,5 +1,6 @@
 import type {
   Automation,
+  AutomationDetail,
   AutomationErrors,
   AutomationList,
   CreateAutomationInput,
@@ -11,7 +12,11 @@ import type {
 } from "@repo/sdk";
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 
-import { automationRunsQuery, RUNS_PER_PAGE } from "~/lib/automation-queries";
+import {
+  automationQuery,
+  automationRunsQuery,
+  RUNS_PER_PAGE,
+} from "~/lib/automation-queries";
 import { orpc } from "~/lib/host";
 
 export type AutomationCreation = {
@@ -159,25 +164,26 @@ export function withRunStatus(
       };
 }
 
-export function withRunSkipped<Cursor>(
-  { pages, pageParams }: InfiniteData<OccurrencePage, Cursor>,
-  { id, skipped }: { id: string; skipped: boolean },
-): InfiniteData<OccurrencePage, Cursor> {
-  return {
-    pages: pages.map((page) => ({
-      ...page,
-      occurrences: page.occurrences.map((run) =>
-        run.id === id
-          ? {
-              ...run,
-              status: skipped ? "skipped" : "queued",
-              skipReason: skipped ? "by-you" : null,
-            }
-          : run,
-      ),
-    })),
-    pageParams,
-  };
+export function withoutQueued(
+  detail: AutomationDetail,
+  ids: ReadonlySet<string>,
+): AutomationDetail {
+  const { automation, queued } = detail;
+  const left = queued.filter(({ id }) => !ids.has(id));
+  const gone = queued.length - left.length;
+  return gone === 0 || automation.reading === null
+    ? detail
+    : {
+        ...detail,
+        queued: left,
+        automation: {
+          ...automation,
+          reading: {
+            ...automation.reading,
+            queued: automation.reading.queued - gone,
+          },
+        },
+      };
 }
 
 function isOlder(run: Occurrence, last: Occurrence): boolean {
@@ -221,40 +227,6 @@ function rereadsFor(queryClient: QueryClient, automationId: string): Rereads {
   return rereads;
 }
 
-function queuedIn(
-  runs: InfiniteData<OccurrencePage> | undefined,
-): ReadonlySet<string> {
-  return new Set(
-    runs?.pages.flatMap(({ occurrences }) =>
-      occurrences.flatMap(({ id, status }) => (status === "queued" ? id : [])),
-    ),
-  );
-}
-
-async function readPastQueued(
-  automationId: string,
-  queued: ReadonlySet<string>,
-): Promise<OccurrencePage> {
-  const left = new Set(queued);
-  const occurrences: Occurrence[] = [];
-  let after: OccurrencePage["next"] = null;
-  for (;;) {
-    const read: OccurrencePage = await orpc.automation.occurrences.call({
-      automationId,
-      after,
-      limit: RUNS_PER_PAGE,
-    });
-    occurrences.push(...read.occurrences);
-    for (const { id } of read.occurrences) {
-      left.delete(id);
-    }
-    after = read.next;
-    if (left.size === 0 || after === null) {
-      return { ...read, occurrences };
-    }
-  }
-}
-
 async function readNewest(
   queryClient: QueryClient,
   automationId: string,
@@ -269,10 +241,11 @@ async function readNewest(
   const rereads = rereadsFor(queryClient, automationId);
   rereads.begun += 1;
   const turn = rereads.begun;
-  const newest = await readPastQueued(
+  const newest = await orpc.automation.occurrences.call({
     automationId,
-    queuedIn(queryClient.getQueryData(queryKey)),
-  );
+    after: null,
+    limit: RUNS_PER_PAGE,
+  });
   if (turn < rereads.shown) {
     return;
   }
@@ -281,6 +254,16 @@ async function readNewest(
   queryClient.setQueryData(queryKey, (data) =>
     data === undefined ? data : withNewestRuns(data, newest),
   );
+}
+
+export async function rereadAutomation(
+  queryClient: QueryClient,
+  id: string,
+): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: automationQuery(id).queryKey }),
+    queryClient.invalidateQueries({ queryKey: orpc.automation.list.key() }),
+  ]);
 }
 
 export async function rereadRuns(

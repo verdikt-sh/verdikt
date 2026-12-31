@@ -63,14 +63,11 @@ type FlowInputRowProps = {
   flowLevel: FlowSummary["level"];
   kept?: boolean;
   onEdited?: (() => void) | undefined;
-  hidesLabel?: boolean;
+  inRow?: boolean;
   note: ReactNode;
 };
 
-type ControlProps = Omit<
-  FlowInputRowProps,
-  "id" | "error" | "note" | "hidesLabel"
-> & {
+type ControlProps = Omit<FlowInputRowProps, "id" | "error" | "note"> & {
   id: string;
   described: string;
   invalid: boolean;
@@ -295,7 +292,9 @@ function Control(props: ControlProps) {
       <Textarea
         {...shared}
         text="body"
-        className="min-h-32 resize-y"
+        className={
+          props.inRow === true ? "min-h-8 resize-y" : "min-h-32 resize-y"
+        }
         autoComplete="off"
         onKeyDown={submitOnEnter}
         onChange={(event) => {
@@ -330,12 +329,11 @@ export function FlowInputRow({
   id: given,
   error,
   note,
-  hidesLabel = false,
   ...props
 }: FlowInputRowProps) {
   const own = useId();
   const id = given ?? own;
-  const { input } = props;
+  const { input, inRow = false } = props;
   if (controlOf(input) === "variants") {
     return (
       <Field data-invalid={error !== undefined || undefined}>
@@ -351,7 +349,7 @@ export function FlowInputRow({
     );
   }
   const label = labelOf(input);
-  const labelClass = hidesLabel ? "sr-only" : undefined;
+  const labelClass = inRow ? "sr-only" : undefined;
   const described = [
     input.description === null ? null : `${id}-about`,
     error === undefined ? null : `${id}-error`,
@@ -374,13 +372,14 @@ export function FlowInputRow({
   if (controlOf(input) === "switch") {
     return (
       <Field orientation="horizontal">
+        {inRow && control}
         <FieldContent>
           <FieldLabel htmlFor={id} className={labelClass}>
             {label}
           </FieldLabel>
           {about}
         </FieldContent>
-        {control}
+        {!inRow && control}
       </Field>
     );
   }

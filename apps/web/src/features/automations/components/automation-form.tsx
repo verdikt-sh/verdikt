@@ -87,9 +87,18 @@ function whereItRuns({ repo, branch }: Form): string | null {
     : `Runs in ${repo.name}, from ${branch}.`;
 }
 
-function namesRuns({ name, preview, trigger }: Form): string | null {
+function namesRuns({
+  name,
+  preview,
+  trigger,
+  inOrganisation,
+}: Form): string | null {
   if (trigger !== null) {
-    return "Each run is a task named after what the tool found.";
+    const named =
+      "Each run is a task named after the title of what the tool finds.";
+    return inOrganisation
+      ? `${named} Your organization sees it, like the name of any task.`
+      : named;
   }
   const [next] = preview?.next ?? [];
   return next === undefined

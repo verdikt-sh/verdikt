@@ -32,7 +32,7 @@ async function listed(at: RunnerPlace): Promise<CommandOutput> {
         { head: "flow", cell: ({ flow }) => flow.name },
         { head: "cron", cell: ({ starts }) => startText(starts), whole: true },
         { head: "next", cell: nextText },
-        { head: "waiting", cell: ({ reading }) => queuedText(reading) },
+        { head: "queued", cell: ({ reading }) => queuedText(reading) },
         {
           head: "last run",
           cell: ({ lastRun }) =>

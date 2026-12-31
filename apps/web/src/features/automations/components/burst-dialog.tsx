@@ -67,16 +67,16 @@ function EventChoice({
         tone="item"
         className="min-w-0 flex-1 cursor-pointer after:absolute after:inset-0"
       >
-        <span className="min-w-0 flex-1 truncate" title={event.title}>
-          {event.title}
-        </span>{" "}
-        {who !== null && (
-          <span className="max-w-32 shrink-0 truncate text-note-muted">
-            {who}
+        <span className="flex min-w-0 flex-1 flex-col @md:flex-row @md:items-baseline @md:gap-3">
+          <span className="min-w-0 truncate @md:flex-1" title={event.title}>
+            {event.title}
+          </span>{" "}
+          <span className="flex min-w-0 gap-2 text-note-muted @md:shrink-0">
+            {who !== null && <span className="max-w-40 truncate">{who}</span>}{" "}
+            <span className="shrink-0 tabular-nums">
+              {momentWords(new Date(event.at), now)}
+            </span>
           </span>
-        )}{" "}
-        <span className="shrink-0 text-note-muted tabular-nums">
-          {momentWords(new Date(event.at), now)}
         </span>
       </FieldLabel>
     </div>
@@ -205,7 +205,7 @@ export function BurstDialog({
             leave out never come back.
           </DialogDescription>
         </DialogHeader>
-        <div className="min-h-0 overflow-y-auto px-5">
+        <div className="@container min-h-0 overflow-y-auto px-5">
           <Card edge="border" size="list">
             <EventChoices
               events={events}

@@ -13,7 +13,7 @@ const NAMES = {
   working: "MARK.WORKING",
 } as const;
 
-export function PausedMark({ name }: { name: string }) {
+export function WarningMark({ name }: { name: string }) {
   return (
     <span title={name} className="flex size-3.5 shrink-0">
       <TriangleAlert
@@ -27,7 +27,10 @@ export function PausedMark({ name }: { name: string }) {
 
 export function AutomationMark({ mark }: { mark: AutomationsMark }) {
   if (mark === "paused") {
-    return <PausedMark name={messageOf("MARK.PAUSED_ONE").text} />;
+    return <WarningMark name={messageOf("MARK.PAUSED_ONE").text} />;
+  }
+  if (mark === "stopped") {
+    return <WarningMark name={messageOf("MARK.STOPPED_ONE").text} />;
   }
   return (
     <StatusGlyph

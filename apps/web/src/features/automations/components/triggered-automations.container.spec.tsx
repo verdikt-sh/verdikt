@@ -94,7 +94,10 @@ const MINUTE = 60_000;
 
 function detailOf(
   shown: Automation,
-  askedEvents: TriggerEvent[] = [],
+  {
+    askedEvents = [],
+    queued = [],
+  }: Partial<Pick<AutomationDetail, "askedEvents" | "queued">> = {},
 ): AutomationDetail {
   return {
     automation: shown,
@@ -104,12 +107,21 @@ function detailOf(
     secretInputs: [],
     needsEvent: true,
     askedEvents,
+    queued,
   };
 }
 
 function hostHas(shown: Automation, askedEvents: TriggerEvent[] = []): void {
   host.list.mockResolvedValue({ automations: [shown] });
-  host.get.mockResolvedValue({ automation: detailOf(shown, askedEvents) });
+  host.get.mockResolvedValue({
+    automation: detailOf(shown, { askedEvents }),
+  });
+}
+
+function hostQueued(...queued: Occurrence[]): void {
+  const shown = triggeredAutomation({ queued: queued.length });
+  host.list.mockResolvedValue({ automations: [shown] });
+  host.get.mockResolvedValue({ automation: detailOf(shown, { queued }) });
 }
 
 function stopped(
@@ -191,7 +203,7 @@ function openAt(path: string) {
     ]),
     history: createMemoryHistory({ initialEntries: [path] }),
   });
-  render(
+  return render(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -295,10 +307,32 @@ describe("the list", () => {
     );
     openAt("/automations");
 
-    expect(await screen.findByRole("listitem")).toHaveTextContent(
-      "Next look 09:20",
-    );
+    const row = await screen.findByRole("listitem");
+    expect(row).toHaveTextContent("Not working");
+    expect(row).toHaveTextContent("Next look 09:20");
+    expect(row).not.toHaveTextContent("Stopped");
   });
+
+  it.each([
+    ["offline", "Offline"],
+    ["down", "Service down"],
+  ] as const)(
+    "says briefly why its looks fail when %s",
+    async (reason, words) => {
+      hostHas(
+        triggeredAutomation({
+          failure: { reason, since: SINCE, problem: null },
+          nextLookAt: new Date(2026, 11, 26, 9, 20).toISOString(),
+          queued: 2,
+        }),
+      );
+      openAt("/automations");
+
+      const row = await screen.findByRole("listitem");
+      expect(row).toHaveTextContent(words);
+      expect(row).toHaveTextContent("Next look 09:20 · 2 queued");
+    },
+  );
 
   it("never shows as a schedule what a later version wrote", async () => {
     hostHas(
@@ -368,6 +402,44 @@ describe("what the page says of the trigger", () => {
         tool: "tickets/ready",
       });
     });
+  });
+
+  it.each([
+    ["offline", "Offline, next look 09:20"],
+    ["down", "Service down, next look 09:20"],
+  ] as const)(
+    "says next to the next look that it is %s, without a banner",
+    async (reason, words) => {
+      hostHas(
+        triggeredAutomation({
+          failure: { reason, since: SINCE, problem: null },
+          nextLookAt: new Date(2026, 11, 26, 9, 20).toISOString(),
+        }),
+      );
+      openAt(PAGE);
+
+      expect(await trigger()).toHaveTextContent(words);
+      await screen.findByRole("heading", { name: "Runs" });
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    },
+  );
+
+  it("claims no look when the script could not run", async () => {
+    for (const reading of [
+      stopped("secret-missing"),
+      stopped("tool-changed"),
+      triggeredAutomation({
+        failure: { reason: "offline", since: SINCE, problem: null },
+      }),
+    ]) {
+      hostHas(reading);
+      const { unmount } = openAt(PAGE);
+      expect(await trigger()).not.toHaveTextContent("Last look");
+      unmount();
+    }
+    hostHas(stopped("key-refused"));
+    openAt(PAGE);
+    expect(await trigger()).toHaveTextContent("Last look 09:11");
   });
 
   it("offers no look while it is off", async () => {
@@ -528,6 +600,28 @@ describe("a stopped trigger", () => {
     await waitFor(() => {
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
     });
+  });
+
+  it("still says it stopped when the look that follows Resume finds it so, before the answer comes", async () => {
+    hostHas(stopped("secret-missing"));
+    host.resume.mockResolvedValue({
+      automation: detailOf(triggeredAutomation({ nextLookAt: null })),
+    });
+    openAt(PAGE);
+    const banner = await findBanner();
+
+    await userEvent.click(
+      within(banner).getByRole("button", { name: "Resume" }),
+    );
+
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole("status")).getByRole("button", {
+          name: "Resume",
+        }),
+      ).toBeEnabled();
+    });
+    expect(await trigger()).toHaveTextContent("Stopped");
   });
 
   it("says it could not resume, and stays", async () => {
@@ -705,62 +799,36 @@ describe("the history", () => {
     ).toBeVisible();
   });
 
-  it("puts what is queued apart, the next to start first", async () => {
-    hostHas(triggeredAutomation({ queued: 3 }));
-    hostRan(
-      eventRun(30, { title: "Third", status: "queued" }),
+  it("puts what is queued apart, in the order the host gives, with how many more wait", async () => {
+    const queued = [
       eventRun(10, { title: "First", status: "queued" }),
       eventRun(20, { title: "Second", status: "queued" }),
-      eventRun(5, { title: "Under way", status: "working" }),
-    );
+    ];
+    const shown = triggeredAutomation({ queued: 130 });
+    host.list.mockResolvedValue({ automations: [shown] });
+    host.get.mockResolvedValue({ automation: detailOf(shown, { queued }) });
+    hostRan(eventRun(5, { title: "Under way", status: "working" }));
     openAt(PAGE);
 
     const queue = await screen.findByRole("list", { name: "Queued" });
-    const titles = within(queue)
-      .getAllByRole("listitem")
-      .map((row) => row.textContent);
-    expect(titles).toEqual([
+    expect(
+      within(queue)
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toEqual([
       expect.stringContaining("First"),
       expect.stringContaining("Second"),
-      expect.stringContaining("Third"),
     ]);
+    expect(screen.getByText("and 128 more")).toBeVisible();
     const runs = screen.getByRole("list", { name: "Runs" });
     expect(within(runs).getAllByRole("listitem")).toHaveLength(1);
-  });
-
-  it("reads on until it holds the whole queue, whose next run may be on a later page", async () => {
-    hostHas(triggeredAutomation({ queued: 2 }));
-    const later = eventRun(20, { title: "Second", status: "queued" });
-    const page = { total: 3, next: { namedAt: later.namedAt, id: later.id } };
-    host.occurrences.mockResolvedValueOnce({ ...page, occurrences: [later] });
-    host.occurrences.mockResolvedValue({
-      occurrences: [
-        eventRun(30, { title: "Started" }),
-        eventRun(10, { title: "First", status: "queued" }),
-      ],
-      total: 3,
-      next: null,
-    });
-    openAt(PAGE);
-
-    await waitFor(() => {
-      expect(
-        within(screen.getByRole("list", { name: "Queued" }))
-          .getAllByRole("listitem")
-          .map((row) => row.textContent),
-      ).toEqual([
-        expect.stringContaining("First"),
-        expect.stringContaining("Second"),
-      ]);
-    });
-    expect(host.occurrences).toHaveBeenCalledTimes(2);
+    expect(host.occurrences).toHaveBeenCalledOnce();
   });
 
   it("sets a queued run aside at once, and puts it back when the host refuses", async () => {
     const answer = Promise.withResolvers<{ occurrence: null }>();
     host.skip.mockReturnValue(answer.promise);
-    hostHas(triggeredAutomation({ queued: 1 }));
-    hostRan(eventRun(10, { title: "First", status: "queued" }));
+    hostQueued(eventRun(10, { title: "First", status: "queued" }));
     openAt(PAGE);
 
     await userEvent.click(
@@ -770,12 +838,66 @@ describe("the history", () => {
     expect(
       screen.queryByRole("list", { name: "Queued" }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Runs" })).toHaveTextContent(
-      "Skipped by you",
-    );
+    expect(await trigger()).not.toHaveTextContent("queued");
     expect(host.skip).toHaveBeenCalledWith({ id: idOf(10) });
     answer.reject(new Error("no"));
     expect(await screen.findByRole("list", { name: "Queued" })).toBeVisible();
     expect(host.notice).toHaveBeenCalledWith("HELD.NOT_SKIPPED");
+  });
+
+  it("keeps a skipped run out of the queue and shows it in the history", async () => {
+    hostQueued(eventRun(10, { title: "First", status: "queued" }));
+    host.skip.mockImplementation(() => {
+      hostQueued();
+      hostRan(
+        eventRun(10, {
+          title: "First",
+          status: "skipped",
+          skipReason: "by-you",
+        }),
+      );
+      return Promise.resolve({ occurrence: null });
+    });
+    openAt(PAGE);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Skip First" }),
+    );
+
+    expect(await screen.findByText("Skipped by you")).toBeVisible();
+    expect(
+      screen.queryByRole("list", { name: "Queued" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("moves the keyboard to the next run to skip, then to the runs", async () => {
+    host.skip.mockReturnValue(new Promise(() => undefined));
+    hostQueued(
+      eventRun(10, { title: "First", status: "queued" }),
+      eventRun(20, { title: "Second", status: "queued" }),
+    );
+    openAt(PAGE);
+    (await screen.findByRole("button", { name: "Skip First" })).focus();
+
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Skip Second" })).toHaveFocus();
+
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("heading", { name: "Runs" })).toHaveFocus();
+    expect(host.skip).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips one run however long the key is held", async () => {
+    host.skip.mockReturnValue(new Promise(() => undefined));
+    hostQueued(
+      eventRun(10, { title: "First", status: "queued" }),
+      eventRun(20, { title: "Second", status: "queued" }),
+    );
+    openAt(PAGE);
+    (await screen.findByRole("button", { name: "Skip First" })).focus();
+
+    await userEvent.keyboard("{Enter>4/}");
+
+    expect(host.skip).toHaveBeenCalledOnce();
   });
 });

@@ -3,15 +3,15 @@ import type {
   AutomationTrigger,
   Occurrence,
   TriggerEvent,
+  TriggerFailure,
   TriggerReading,
   TriggerStop,
 } from "@repo/sdk";
 
-import { needOf, stopOf } from "~/lib/automation-state";
-import { formatCount } from "~/lib/format";
+import { rhythmWords } from "~/features/automations/lib/trigger-rhythm";
+import { needOf, stopWords } from "~/lib/automation-state";
+import { messageOf } from "~/lib/messages";
 import { clockOf, isToday, momentWords } from "~/lib/moment";
-
-const HOUR = 60;
 
 const WHOSE = {
   mine: "from you only",
@@ -26,44 +26,45 @@ const UNNAMED = {
   "catch-up": "On schedule",
 } as const satisfies Record<Occurrence["trigger"], string>;
 
-function stopReason(
-  { reason }: Pick<TriggerStop, "reason">,
-  { asked }: Pick<TriggerReading, "asked">,
-): string {
-  switch (reason) {
-    case "key-refused":
-      return "key refused";
-    case "secret-missing":
-      return "secret missing";
-    case "tool-missing":
-      return "tool missing";
-    case "tool-changed":
-      return "tool changed";
-    case "tool-untrusted":
-      return "tool not trusted";
-    case "burst":
-      return `${formatCount(asked)} at once`;
-    case "too-many-runs":
-      return "too many runs";
-  }
-}
+const RUNS_THE_SCRIPT = {
+  "key-refused": true,
+  "secret-missing": false,
+  "tool-missing": false,
+  "tool-changed": false,
+  "tool-untrusted": false,
+  burst: true,
+  "too-many-runs": true,
+} as const satisfies Record<TriggerStop["reason"], boolean>;
+
+const FAILURES = {
+  offline: "FAILURE.OFFLINE",
+  down: "FAILURE.DOWN",
+  broken: "FAILURE.BROKEN",
+} as const satisfies Record<TriggerFailure["reason"], string>;
 
 export function troubleOf(automation: Automation): string | null {
-  const need = needOf(automation);
-  const { reading } = automation;
-  const stop = stopOf(automation);
-  return need !== null || stop === null || reading === null
-    ? need
-    : `Stopped: ${stopReason(stop, reading)}`;
+  return needOf(automation) ?? stopWords(automation);
+}
+
+export function failureWords({
+  failure,
+}: Pick<TriggerReading, "failure">): string | null {
+  return failure === null ? null : messageOf(FAILURES[failure.reason]).text;
+}
+
+export function lastLookOf({
+  lookedAt,
+  failure,
+  stop,
+}: Pick<TriggerReading, "lookedAt" | "failure" | "stop">): string | null {
+  const ran =
+    failure?.reason !== "offline" &&
+    (stop === null || RUNS_THE_SCRIPT[stop.reason]);
+  return ran ? lookedAt : null;
 }
 
 export function looksWords(everyMinutes: number): string {
-  if (everyMinutes === 1) {
-    return "Looks every minute";
-  }
-  return everyMinutes === HOUR
-    ? "Looks every hour"
-    : `Looks every ${formatCount(everyMinutes)} minutes`;
+  return `Looks ${rhythmWords(everyMinutes)}`;
 }
 
 export function lookMoment(instant: string, now: Date): string {
@@ -83,16 +84,6 @@ export function whoseWords({
 
 export function whoOf({ by }: Pick<TriggerEvent, "by">): string | null {
   return by === null ? null : (by.name ?? by.id);
-}
-
-export function queueOf(runs: readonly Occurrence[]): readonly Occurrence[] {
-  return runs
-    .filter(({ status }) => status === "queued")
-    .toSorted(
-      (one, other) =>
-        (one.event?.at ?? "").localeCompare(other.event?.at ?? "") ||
-        one.id.localeCompare(other.id),
-    );
 }
 
 export function runName({ event, trigger }: Occurrence): string {

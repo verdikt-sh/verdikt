@@ -1,15 +1,28 @@
 import type { AutomationDb } from "@repo/core/modules/automation/database/automation.tables";
+import { FORGOTTEN_KEY_SEPARATOR } from "@repo/core/modules/automation/mappers/trigger-event.mapper";
 import type {
   InsertQueryBuilder,
   InsertResult,
   Kysely,
   Selectable,
+  UpdateQueryBuilder,
+  UpdateResult,
 } from "kysely";
 
 type AutomationTables =
   AutomationDb extends Kysely<infer Tables> ? Tables : never;
 
 type AutomationRow = Selectable<AutomationTables["automation"]>;
+
+const ROWS_A_STATEMENT = 500;
+
+export function inStatements<Row>(rows: readonly Row[]): Row[][] {
+  return Array.from(
+    { length: Math.ceil(rows.length / ROWS_A_STATEMENT) },
+    (_, index) =>
+      rows.slice(index * ROWS_A_STATEMENT, (index + 1) * ROWS_A_STATEMENT),
+  );
+}
 
 export function queued(
   ids: readonly string[],
@@ -82,4 +95,33 @@ export function written(
         deleted_at: update.ref("excluded.deleted_at"),
       })),
     );
+}
+
+type EventUpdate = UpdateQueryBuilder<
+  AutomationTables,
+  "trigger_event",
+  "trigger_event",
+  UpdateResult
+>;
+
+export function forgettingTheKeys(
+  ids: readonly string[],
+): (update: EventUpdate) => EventUpdate {
+  return (update) =>
+    update
+      .set((event) => ({
+        event_key: event(
+          event("id", "||", FORGOTTEN_KEY_SEPARATOR),
+          "||",
+          event.ref("event_key"),
+        ),
+      }))
+      .where("automation_id", "in", ids)
+      .where((event) =>
+        event(
+          "event_key",
+          "not like",
+          event("id", "||", `${FORGOTTEN_KEY_SEPARATOR}%`),
+        ),
+      );
 }

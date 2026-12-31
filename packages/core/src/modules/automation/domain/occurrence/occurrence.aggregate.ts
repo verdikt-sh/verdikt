@@ -1,4 +1,5 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
+import { uuidsV7InOrder, uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import {
   type FailedStep,
   type LateReason,
@@ -133,6 +134,22 @@ export class OccurrenceAggregate extends Entity<OccurrenceProps> {
     occurrence.props.state = "queued";
     occurrence.props.eventId = eventId;
     return occurrence;
+  }
+
+  public static queueAll(
+    events: readonly { id: string }[],
+    { automation, at }: Pick<QueueOccurrenceInput, "automation" | "at">,
+  ): OccurrenceAggregate[] {
+    const ids = uuidsV7InOrder(events.length, at);
+    return events.map(({ id: eventId }, index) =>
+      OccurrenceAggregate.queue({
+        id: ids[index] ?? uuidV7(at),
+        taskId: uuidV7(at),
+        automation,
+        eventId,
+        at,
+      }),
+    );
   }
 
   public get automationId(): string {

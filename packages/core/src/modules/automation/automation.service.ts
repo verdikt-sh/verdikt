@@ -73,6 +73,7 @@ import type {
 } from "@repo/core/modules/flow/flow.service";
 
 export { AutomationSavedEvent } from "@repo/core/modules/automation/domain/automation/automation-saved.event";
+export { isSettledByTrust } from "@repo/core/modules/automation/domain/trigger-reading/trigger-reading.types";
 
 export type {
   AnswerBurstInput,
@@ -328,7 +329,7 @@ export class AutomationService {
   }: ListOccurrencesInput): Promise<OccurrencePageResponseDto> {
     const [found, total] = await Promise.all([
       this.occurrences.findPage(automationId, { after, limit: limit + 1 }),
-      this.counts.of(automationId),
+      this.counts.listedOf(automationId),
     ]);
     const page = found.slice(0, limit);
     const last = page.at(-1) ?? null;

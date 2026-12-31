@@ -13,7 +13,11 @@ import { TriggerValues } from "~/features/automations/components/trigger-values"
 import { WhoseField } from "~/features/automations/components/whose-field";
 import type { TriggerForm } from "~/features/automations/hooks/use-trigger-form";
 import type { TriggerProblems } from "~/features/automations/lib/trigger-problems";
-import { formatCount } from "~/lib/format";
+import {
+  RHYTHMS,
+  rhythmWords,
+} from "~/features/automations/lib/trigger-rhythm";
+import { capitalized } from "~/lib/capitalized";
 
 type TriggerFieldsProps = {
   ids: {
@@ -26,19 +30,6 @@ type TriggerFieldsProps = {
   problems: TriggerProblems;
   onRead: () => void;
 };
-
-const HOUR = 60;
-
-const RHYTHMS = [1, 5, 15, HOUR] as const;
-
-function rhythmLabel(minutes: number): string {
-  if (minutes === 1) {
-    return "Every minute";
-  }
-  return minutes === HOUR
-    ? "Every hour"
-    : `Every ${formatCount(minutes)} minutes`;
-}
 
 function LooksField({
   everyMinutes,
@@ -70,7 +61,7 @@ function LooksField({
         <SelectContent position="popper">
           {offered.map((minutes) => (
             <SelectItem key={minutes} value={String(minutes)}>
-              {rhythmLabel(minutes)}
+              {capitalized(rhythmWords(minutes))}
             </SelectItem>
           ))}
         </SelectContent>

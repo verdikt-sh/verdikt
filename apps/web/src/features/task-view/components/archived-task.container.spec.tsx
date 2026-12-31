@@ -616,7 +616,10 @@ it("says once in a run that the organisation no longer has some of its conversat
 
 const AUTOMATION_ID = "00000000-0000-4000-8000-000000000001";
 
-function startedByAutomation({ removed = false } = {}): RunsOfTasks {
+function startedByAutomation({
+  removed = false,
+  eventTitle = null,
+}: { removed?: boolean; eventTitle?: string | null } = {}): RunsOfTasks {
   return {
     runs: [
       {
@@ -624,6 +627,7 @@ function startedByAutomation({ removed = false } = {}): RunsOfTasks {
         occurrenceId: "00000000-0000-4000-8000-0000000000a1",
         automationId: AUTOMATION_ID,
         automationName: "Client report",
+        eventTitle,
         automationRemoved: removed,
         namedAt: new Date(2026, 11, 24, 8, 0).toISOString(),
       },
@@ -645,6 +649,19 @@ it("names the run of an automation by its date, and leads back to Archived", asy
       name: "Started by the Client report automation",
     }),
   ).toHaveAttribute("href", `/automations/${AUTOMATION_ID}`);
+});
+
+it("names the run of an event by its title, in full on hover", async () => {
+  host.runsOfTasks.mockResolvedValue(
+    startedByAutomation({ eventTitle: "Refund sent twice" }),
+  );
+  openTask();
+
+  const crumbs = await screen.findByRole("navigation", { name: "Breadcrumb" });
+  expect(within(crumbs).getByText("Refund sent twice")).toHaveAttribute(
+    "title",
+    "Refund sent twice",
+  );
 });
 
 it("leads back to the automations when the run was opened from its history", async () => {

@@ -62,7 +62,6 @@ export interface UnattendedCall {
 export interface UnattendedCallEnded {
   status: ToolCallStatus;
   ending: ToolCallEnding | null;
-  exitCode: number | null;
   failure: string | null;
   outputs: ToolCallOutput[];
 }
@@ -169,7 +168,6 @@ export class UnattendedToolService {
     return {
       status: last?.status ?? "failed",
       ending: last?.ending ?? null,
-      exitCode: last?.exitCode ?? null,
       failure: last?.failure ?? null,
       outputs: last?.outputs ?? [],
     };

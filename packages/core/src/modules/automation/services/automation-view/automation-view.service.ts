@@ -29,6 +29,8 @@ import { PreferenceService } from "@repo/core/modules/preference/preference.serv
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 
+const QUEUED_RUNS_SHOWN = 100;
+
 interface Surroundings {
   runs: Runs | null;
   roots: ReadonlyMap<string, string>;
@@ -94,7 +96,7 @@ export class AutomationViewService {
       return null;
     }
     const { inputs } = automation;
-    const [runs, roots, kept, needsEvent, readings, askedEvents] =
+    const [runs, roots, kept, needsEvent, readings, askedEvents, queued] =
       await Promise.all([
         this.runsOf(new Set([id])),
         this.rootsOfRepos(),
@@ -102,6 +104,7 @@ export class AutomationViewService {
         this.checks.needsEvent(automation),
         this.triggers.readingsOf([automation]),
         this.triggers.askedEvents(id),
+        this.occurrences.findQueuedOf(id, { limit: QUEUED_RUNS_SHOWN }),
       ]);
     return {
       ...this.viewOf(automation, {
@@ -119,6 +122,7 @@ export class AutomationViewService {
       })),
       needsEvent,
       askedEvents,
+      queued: await this.views.of(queued),
     };
   }
 
@@ -129,6 +133,7 @@ export class AutomationViewService {
       this.occurrences.findOfTasks(taskIds),
       this.automations.findAll(),
     ]);
+    const titles = await this.triggers.titlesOf(found);
     const names = new Map(automations.map(({ id, name }) => [id, name]));
     return found.map((occurrence) => ({
       taskId: occurrence.taskId,
@@ -136,6 +141,7 @@ export class AutomationViewService {
       automationId: occurrence.automationId,
       automationName:
         names.get(occurrence.automationId) ?? occurrence.automationName,
+      eventTitle: titles.get(occurrence.eventId ?? "") ?? null,
       namedAt: occurrence.namedAt,
       automationRemoved: !names.has(occurrence.automationId),
     }));
@@ -180,7 +186,11 @@ export class AutomationViewService {
           last: runs.find(({ id }) => lastIds.has(id)) ?? null,
           visible: runs
             .filter(({ id }) => visibleIds.has(id))
-            .toSorted((a, b) => b.namedAt.getTime() - a.namedAt.getTime()),
+            .toSorted(
+              (a, b) =>
+                b.namedAt.getTime() - a.namedAt.getTime() ||
+                (a.id < b.id ? 1 : -1),
+            ),
         },
       ]),
     );

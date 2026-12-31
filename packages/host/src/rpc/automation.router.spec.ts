@@ -238,7 +238,9 @@ describe("the automation routes", () => {
       await client.automation.runsOfTasks({
         taskIds: [started?.task?.id ?? ""],
       }),
-    ).toMatchObject({ runs: [{ automationId: id, automationRemoved: false }] });
+    ).toMatchObject({
+      runs: [{ automationId: id, automationRemoved: false, eventTitle: null }],
+    });
     expect(await client.task.list()).toMatchObject({
       tasks: [{ id: started?.task?.id }],
       automationRuns: [started?.task?.id],

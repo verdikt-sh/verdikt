@@ -341,6 +341,7 @@ function detailOf(
     secretInputs: [{ name: "token", kept: true }],
     needsEvent: false,
     askedEvents: [],
+    queued: [],
     ...more,
   };
 }

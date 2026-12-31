@@ -37,7 +37,7 @@ function foundText(automation: Automation): string {
     `Looked for ${quoted(name)}:`,
     stop === null
       ? failure === null
-        ? `${queuedText(reading) ?? "nothing is queued"}. See: verdikt automation runs ${shellWord(name)}`
+        ? `${queuedText(reading) ?? "nothing is"} queued. See: verdikt automation runs ${shellWord(name)}`
         : `it failed, ${failure}`
       : `it stopped, ${stop}`,
   ].join(" ");

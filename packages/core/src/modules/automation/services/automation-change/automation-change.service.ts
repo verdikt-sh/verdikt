@@ -19,7 +19,7 @@ import {
 } from "@repo/core/modules/automation/domain/automation/automation.types";
 import { EventFillDomainService } from "@repo/core/modules/automation/domain/services/event-fill/event-fill.domain-service";
 import { AutomationCheckService } from "@repo/core/modules/automation/services/automation-check/automation-check.service";
-import { launchPromptOf } from "@repo/core/modules/automation/services/automation-look/automation-look.service";
+import { launchPromptOf } from "@repo/core/modules/automation/services/automation-fit/automation-fit.service";
 import { AutomationNoticeService } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
 import { AutomationRecheckService } from "@repo/core/modules/automation/services/automation-recheck/automation-recheck.service";
 import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";

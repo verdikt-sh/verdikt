@@ -42,6 +42,7 @@ import {
   useCalledSkills,
   useSkillSignOf,
 } from "~/hooks/use-called-skills";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { playedAgents, promptAgentOf } from "~/lib/agents";
 import { capitalized } from "~/lib/capitalized";
 import { repoOfFlow } from "~/lib/chosen-repo";
@@ -88,11 +89,13 @@ export type AutomationForm = {
   preview: SchedulePreview | null;
   trigger: TriggerForm | null;
   asksAt: number | null;
+  inOrganisation: boolean;
   problems: FormProblems;
   ownProblems: FormProblems;
   refused: AutomationErrors | null;
   change: (changed: Partial<AutomationDraft>) => void;
   changeValue: (input: string, value: string) => void;
+  leaveEmpty: (input: string) => void;
 };
 
 const NO_GROUPS: readonly FlowGroup[] = [];
@@ -259,6 +262,7 @@ export function useAutomationForm(
   const isScheduled = draft.startsBy === "schedule";
   const preview = useSchedulePreview(isScheduled ? draft.cron : null);
   const asksAt = useAsksAt(flow, repo);
+  const inOrganisation = useShownSpace().current !== null;
   const secrets = secretsOf({ flow, repo, start, edited });
   const name = draft.name ?? nameOfFlow(flow);
 
@@ -267,6 +271,16 @@ export function useAutomationForm(
     const typed = agent ? { values: valuesFor(agent.id) } : {};
     keep(form, { draft: { ...draft, ...typed, ...changed }, errors: null });
   };
+  const valuesWith = (
+    input: string,
+    value: string,
+  ): AutomationDraft["values"] =>
+    flow === null
+      ? draft.values
+      : {
+          ...draft.values,
+          [flow.id]: { ...draft.values[flow.id], [input]: value },
+        };
   const trigger = useTriggerForm({
     flow,
     draft: draft.trigger,
@@ -311,19 +325,19 @@ export function useAutomationForm(
     preview: isScheduled ? preview : null,
     trigger: isScheduled ? null : trigger,
     asksAt,
+    inOrganisation,
     problems: problemsWith(refused),
     ownProblems: problemsWith(null),
     refused,
     change,
     changeValue: (input, value) => {
-      if (flow !== null) {
-        change({
-          values: {
-            ...draft.values,
-            [flow.id]: { ...draft.values[flow.id], [input]: value },
-          },
-        });
-      }
+      change({ values: valuesWith(input, value) });
+    },
+    leaveEmpty: (input) => {
+      change({
+        values: valuesWith(input, ""),
+        trigger: trigger.filledBy(input, null),
+      });
     },
   };
 }

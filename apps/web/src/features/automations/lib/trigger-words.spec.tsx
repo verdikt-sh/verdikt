@@ -22,7 +22,7 @@ const STOPS: readonly [TriggerStop["reason"], string][] = [
   ["tool-missing", "Stopped: tool missing"],
   ["tool-changed", "Stopped: tool changed"],
   ["tool-untrusted", "Stopped: tool not trusted"],
-  ["burst", "Stopped: 87 at once"],
+  ["burst", "Stopped: 87 new events"],
   ["too-many-runs", "Stopped: too many runs"],
 ];
 

@@ -13,3 +13,12 @@ export const TRIGGER_STOPS = [
 ] as const;
 
 export type TriggerStop = (typeof TRIGGER_STOPS)[number];
+
+const SETTLED_BY_TRUST: ReadonlySet<TriggerStop> = new Set([
+  "tool-changed",
+  "tool-untrusted",
+]);
+
+export function isSettledByTrust(stop: TriggerStop): boolean {
+  return SETTLED_BY_TRUST.has(stop);
+}

@@ -256,7 +256,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         await readings.save(goodReading());
         const late = found({ reading: goodReading() });
 
-        await readings.insertStop(automation.id, {
+        await readings.saveStop(automation.id, {
           stop: "too-many-runs",
           at: LATER,
         });
@@ -420,6 +420,51 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         });
       });
 
+      it("knows its old events no longer once the tool or its values changed, however often, and keeps what they say", async () => {
+        const keys = ["ticket-1", "ticket-2"];
+        const known = () => events.findKnown(automation.id, keys);
+        const before = await events.findOf([idOf(201), idOf(202)]);
+        for (const [index, team] of ["web", "mobile"].entries()) {
+          automation.change(
+            { ...DRAFT, starts: { ...TOOL, values: { team } } },
+            new Date(LATER.getTime() + index),
+          );
+          await automations.save(automation);
+          await expect(known()).resolves.toEqual([]);
+        }
+        const [first] = await events.findOf([idOf(201)]);
+        expect(first).toMatchObject({
+          key: "ticket-1",
+          title: before[0]?.title,
+          isForgotten: true,
+        });
+
+        const again = TriggerEventAggregate.find({
+          id: idOf(251),
+          automationId: automation.id,
+          key: "ticket-1",
+          title: "Ticket 1 of web",
+          at: LATER,
+          by: null,
+          fields: {},
+          state: "known",
+          foundAt: LATER,
+        });
+        await events.save([again, ...(first === undefined ? [] : [first])]);
+        await expect(known()).resolves.toEqual([again]);
+      });
+
+      it("still knows its events once turned off then on", async () => {
+        automation.turn(false, LATER);
+        await automations.save(automation);
+        automation.turn(true, new Date(LATER.getTime() + 1));
+        await automations.save(automation);
+
+        await expect(
+          events.findKnown(automation.id, ["ticket-1", "ticket-2"]),
+        ).resolves.toHaveLength(2);
+      });
+
       it("touches nothing when only its name changed", async () => {
         automation.change({ ...DRAFT, name: "Other" }, LATER);
         await automations.save(automation);
@@ -549,7 +594,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         await expect(occurrences.findQueued()).resolves.toHaveLength(1500);
       });
 
-      it("reads what is asked about newest first, up to a limit", async () => {
+      it("reads what is asked about newest first, the last found first at the same time, up to a limit", async () => {
         const newer = TriggerEventAggregate.find({
           id: idOf(250),
           automationId: automation.id,
@@ -566,9 +611,9 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         const every = await events.findAsked(automation.id, { limit: null });
         expect(every.map(({ key }) => key)).toEqual([
           "newer",
-          "ticket-1",
-          "ticket-2",
           "ticket-3",
+          "ticket-2",
+          "ticket-1",
         ]);
         await expect(
           events.findAsked(automation.id, { limit: 1 }),

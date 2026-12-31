@@ -39,6 +39,7 @@ export class TriggerLookDomainService {
     const { events, foundAt, isFirst, hasGap } = input;
     const dated = events
       .map((event) => ({ event, at: this.dateOf(event, foundAt) }))
+      .toReversed()
       .toSorted((one, other) => other.at.getTime() - one.at.getTime());
     if (isFirst) {
       return { found: this.as("known", dated), isBurst: false };

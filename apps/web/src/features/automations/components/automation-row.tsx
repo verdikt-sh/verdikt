@@ -6,6 +6,7 @@ import { OccurrenceMark } from "~/components/occurrence-mark";
 import { AutomationSwitch } from "~/features/automations/components/automation-switch";
 import { StartText } from "~/features/automations/components/start-text";
 import {
+  failureWords,
   looksWords,
   nextLookWords,
   troubleOf,
@@ -20,6 +21,8 @@ import { lastRunText, occurrenceMark } from "~/lib/occurrence-words";
 import { THIS_DEVICE } from "~/lib/secret-place";
 
 type AutomationRowProps = { automation: Automation };
+
+type NextWords = { text: string; muted: boolean; notes: string[] };
 
 export const AUTOMATION_COLUMNS =
   "grid grid-cols-[minmax(0,1fr)_32px] items-center gap-x-3 px-3 @3xl:grid-cols-[minmax(0,1fr)_176px_192px_192px_32px]";
@@ -51,35 +54,61 @@ function LastRun({
   );
 }
 
-function nextWords(
+function lookWords(
+  everyMinutes: number,
+  { reading, now }: { reading: Automation["reading"]; now: Date },
+): NextWords {
+  const failure = reading === null ? null : failureWords(reading);
+  const nextLookAt = reading?.nextLookAt ?? null;
+  return failure === null
+    ? { text: looksWords(everyMinutes), muted: true, notes: [] }
+    : {
+        text: failure,
+        muted: false,
+        notes:
+          nextLookAt === null
+            ? []
+            : [`Next look ${nextLookWords(nextLookAt, now)}`],
+      };
+}
+
+function nextOf(
   { enabled, starts, reading, nextRunAt }: Automation,
   now: Date,
-): string | null {
+): NextWords | null {
   if (!enabled) {
-    return "Off";
+    return { text: "Off", muted: true, notes: [] };
   }
-  if (starts.kind === "schedule") {
-    return nextRunAt === null ? null : momentWords(new Date(nextRunAt), now);
+  if (starts.kind === "tool") {
+    return lookWords(starts.everyMinutes, { reading, now });
   }
-  const nextLookAt = reading?.nextLookAt ?? null;
-  return (reading?.failure ?? null) === null || nextLookAt === null
-    ? looksWords(starts.everyMinutes)
-    : `Next look ${nextLookWords(nextLookAt, now)}`;
+  return nextRunAt === null
+    ? null
+    : { text: momentWords(new Date(nextRunAt), now), muted: true, notes: [] };
 }
 
 function Next({ automation }: AutomationRowProps) {
   const now = useNow();
   const trouble = troubleOf(automation);
   const queued = automation.enabled ? (automation.reading?.queued ?? 0) : 0;
-  const next = nextWords(automation, now);
+  const next = nextOf(automation, now);
   if (trouble === null && next === null) {
     return null;
   }
+  const notes = [
+    ...(trouble === null ? (next?.notes ?? []) : []),
+    ...(queued === 0 ? [] : [`${formatCount(queued)} queued`]),
+  ].join(" · ");
   return (
-    <span className="flex min-w-0 flex-wrap gap-x-4 @3xl:flex-col @3xl:flex-nowrap">
+    <span className="flex min-w-0 flex-wrap items-baseline gap-x-4 @3xl:flex-col @3xl:flex-nowrap @3xl:items-stretch">
       {trouble === null ? (
-        <span className="block truncate text-intro-muted tabular-nums">
-          {next}
+        <span
+          className={cn(
+            "block truncate tabular-nums",
+            next?.muted === true ? "text-intro-muted" : "text-item",
+          )}
+        >
+          {next?.text}
         </span>
       ) : (
         <span
@@ -93,9 +122,9 @@ function Next({ automation }: AutomationRowProps) {
           <span className="truncate">{trouble}</span>
         </span>
       )}{" "}
-      {queued > 0 && (
+      {notes !== "" && (
         <span className="block truncate text-detail-muted tabular-nums">
-          {formatCount(queued)} queued
+          {notes}
         </span>
       )}
     </span>

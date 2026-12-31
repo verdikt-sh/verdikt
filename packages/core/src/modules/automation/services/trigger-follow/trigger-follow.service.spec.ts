@@ -178,6 +178,30 @@ describe("TriggerFollowService", () => {
     );
   }
 
+  async function keysOf(
+    found: readonly { event: { id: string } | null }[],
+  ): Promise<(string | null)[]> {
+    const known = new Map(
+      (await events.findAll()).map(({ id, key }) => [id, key]),
+    );
+    return found.map((one) => known.get(one.event?.id ?? "") ?? null);
+  }
+
+  async function savedWith(id: string, starts: ToolStart): Promise<void> {
+    bed.clock.advance(1000);
+    await bed.automations.update({
+      id,
+      name: "Client report",
+      flow: { level: "project", name: "report" },
+      repoId: bed.repoId,
+      launchText: null,
+      inputs: { client: "acme" },
+      agent: null,
+      starts,
+    });
+    await lookedAt(id);
+  }
+
   describe("a look", () => {
     it("notes what is there at the first reading, then queues one run for each new event, launching none", async () => {
       reads.mockResolvedValueOnce(finds("old"));
@@ -205,15 +229,9 @@ describe("TriggerFollowService", () => {
       await settled();
       expect(await runs()).toHaveLength(1);
       expect((await bed.automations.get(id))?.lastRun).toBeNull();
-      expect(
-        (
-          await bed.automations.listOccurrences({
-            automationId: id,
-            after: null,
-            limit: 10,
-          })
-        ).occurrences,
-      ).toMatchObject([{ status: "queued", task: null }]);
+      expect((await bed.automations.get(id))?.queued).toMatchObject([
+        { status: "queued", task: null },
+      ]);
     });
 
     it("gives the tool its values, and since when: 24 hours at first, then 10 minutes before the last good look", async () => {
@@ -298,7 +316,144 @@ describe("TriggerFollowService", () => {
     });
   });
 
+  describe("more than 20 after a time it could not look", () => {
+    it("asks once a service is back that was down for hours", async () => {
+      const id = await follows();
+      for (const wait of [1, 1, 2, 4, 8, 15, 15, 15]) {
+        await answered(id, {
+          kind: "down",
+          failure: "Down.",
+          after: wait * MINUTE,
+        });
+      }
+
+      const reading = await answered(id, {
+        ...finds(...many(25)),
+        after: 15 * MINUTE,
+      });
+
+      expect(reading.stop).toBe("burst");
+      expect(await runs()).toEqual([]);
+    });
+
+    it("asks once the user resumed it, however late", async () => {
+      const id = await follows();
+      await answered(id, { kind: "key-refused", failure: "Refused." });
+      bed.clock.advance(5 * HOUR);
+      reads.mockResolvedValueOnce(finds(...many(25)));
+      await bed.automations.resume(id);
+
+      expect(await lookedAt(id)).toMatchObject({ stop: "burst" });
+      expect(await runs()).toEqual([]);
+    });
+
+    it("asks again once a burst is answered late", async () => {
+      const id = await follows();
+      const { stoppedAt } = await answered(id, finds(...many(21)));
+      bed.clock.advance(5 * HOUR);
+      reads.mockResolvedValueOnce(finds(...many(25, "later")));
+      await bed.automations.answerBurst({
+        id,
+        burstAt: stoppedAt ?? START,
+        start: { kind: "none" },
+      });
+
+      expect(await lookedAt(id)).toMatchObject({ stop: "burst" });
+      expect(await runs()).toEqual([]);
+    });
+  });
+
+  describe("events of the same time", () => {
+    it("wait in the order the tool printed them, and the history lists the last one first", async () => {
+      const id = await follows();
+      const keys = many(12);
+      await answered(id, finds(...keys));
+
+      expect(
+        await keysOf((await bed.automations.get(id))?.queued ?? []),
+      ).toEqual(keys);
+      const all = await occurrences.findAll();
+      for (const run of all) {
+        run.skipped("by-you", bed.clock.now());
+      }
+      await occurrences.save(all);
+      const seen: (string | null)[] = [];
+      let after: { namedAt: Date; id: string } | null = null;
+      do {
+        const page: Awaited<
+          ReturnType<typeof bed.automations.listOccurrences>
+        > = await bed.automations.listOccurrences({
+          automationId: id,
+          after,
+          limit: 5,
+        });
+        seen.push(...(await keysOf(page.occurrences)));
+        after = page.next;
+      } while (after !== null);
+      expect(seen).toEqual(keys.toReversed());
+      expect(
+        await keysOf([
+          (await bed.automations.get(id))?.lastRun ?? { event: null },
+        ]),
+      ).toEqual([keys.at(-1)]);
+    });
+
+    it("are asked about with the last one first, and queued as printed", async () => {
+      const id = await follows();
+      const keys = many(24);
+      const { stoppedAt } = await answered(id, finds(...keys));
+      const asked = (await bed.automations.get(id))?.askedEvents ?? [];
+      expect(await keysOf(asked.map((event_) => ({ event: event_ })))).toEqual(
+        keys.toReversed(),
+      );
+
+      await bed.automations.answerBurst({
+        id,
+        burstAt: stoppedAt ?? START,
+        start: { kind: "all" },
+      });
+      expect(
+        await keysOf((await bed.automations.get(id))?.queued ?? []),
+      ).toEqual(keys);
+    });
+
+    it("keep the 20 printed last after the computer slept", async () => {
+      const id = await follows();
+      const keys = many(25);
+      reads.mockResolvedValueOnce(finds(...keys));
+      bed.clock.advance(5 * HOUR);
+      await bed.automations.woke();
+      await lookedAt(id);
+
+      expect(
+        await keysOf((await bed.automations.get(id))?.queued ?? []),
+      ).toEqual(keys.slice(5));
+    });
+  });
+
   describe("a look that fails", () => {
+    it("tries again every minute while there is no network, and soon after it is back", async () => {
+      const id = await follows();
+      for (const wait of [1, 1, 2, 4]) {
+        await answered(id, {
+          kind: "down",
+          failure: "Down.",
+          after: wait * MINUTE,
+        });
+      }
+      bed.network.goOffline();
+      await passes(id, 8 * MINUTE);
+      for (let minute = 0; minute < 5; minute += 1) {
+        expect(await passes(id)).toMatchObject({ failure: "offline" });
+      }
+
+      bed.network.goOnline();
+      const down = await answered(id, { kind: "down", failure: "Down." });
+      expect(down.nextLookAt).toEqual(
+        new Date(bed.clock.now().getTime() + MINUTE),
+      );
+    });
+
     it("runs no tool while there is no network, and looks again later", async () => {
       const id = await follows();
       reads.mockClear();
@@ -505,7 +660,158 @@ describe("TriggerFollowService", () => {
     });
   });
 
+  describe("many triggers at once", () => {
+    const names = Array.from(
+      { length: 7 },
+      (_, index) => `tool-${String(index)}`,
+    );
+
+    it("runs 4 looks at a time when the app starts or wakes, and one the user asks for at once", async () => {
+      const ids = new Map<string, string>();
+      for (const name of names) {
+        const { id } = await createAutomation(bed, {
+          name,
+          starts: { ...MINE, tool: { level: "personal", name } },
+        });
+        ids.set(name, id);
+        bed.clock.advance(1);
+      }
+      const running = new Map<string, PromiseWithResolvers<TriggerAnswer>>();
+      const looked: string[] = [];
+      reads.mockReset().mockImplementation(({ tool }) => {
+        const answer = Promise.withResolvers<TriggerAnswer>();
+        running.set(tool.name, answer);
+        looked.push(tool.name);
+        return answer.promise.finally(() => running.delete(tool.name));
+      });
+      const finish = (name: string) => {
+        running.get(name)?.resolve(NONE);
+      };
+
+      await bed.automations.recovered();
+      await settled();
+      expect([...running.keys()]).toEqual(names.slice(0, 4));
+
+      const last = names.at(-1) ?? "";
+      const now = bed.automations.lookNow(ids.get(last) ?? "");
+      await vi.waitFor(() => {
+        expect(running.has(last)).toBe(true);
+      });
+      finish(last);
+      await now;
+      await settled();
+      expect(running.size).toBe(4);
+
+      finish("tool-0");
+      await vi.waitFor(() => {
+        expect([...running.keys()]).toEqual([
+          "tool-1",
+          "tool-2",
+          "tool-3",
+          "tool-4",
+        ]);
+      });
+      for (const name of names.slice(1, 6)) {
+        await vi.waitFor(() => {
+          expect(running.has(name)).toBe(true);
+        });
+        finish(name);
+      }
+      await settled();
+      expect(looked.toSorted()).toEqual(names);
+
+      looked.length = 0;
+      bed.clock.advance(1000);
+      await bed.automations.woke();
+      await settled();
+      expect(running.size).toBe(4);
+      while (running.size > 0) {
+        for (const name of running.keys()) {
+          finish(name);
+        }
+        await settled();
+      }
+      expect(looked.toSorted()).toEqual(names);
+    });
+
+    it("lets the one that waited longest go first, so that quick rhythms starve none", async () => {
+      await bed.automations.recovered();
+      const slow = await createAutomation(bed, {
+        name: "Slow",
+        starts: { ...MINE, tool: { level: "personal", name: "slow" } },
+      });
+      await lookedAt(slow.id);
+      bed.clock.advance(1000);
+      for (const name of names) {
+        const { id } = await createAutomation(bed, {
+          name,
+          starts: { ...MINE, tool: { level: "personal", name } },
+        });
+        await lookedAt(id);
+      }
+      const looked: string[] = [];
+      reads.mockReset().mockImplementation(({ tool }) => {
+        looked.push(tool.name);
+        return Promise.withResolvers<TriggerAnswer>().promise;
+      });
+      bed.clock.advance(MINUTE);
+      await settled();
+
+      expect(looked).toHaveLength(4);
+      expect(looked[0]).toBe("slow");
+    });
+  });
+
   describe("an automation that changes", () => {
+    it.each<[string, ToolStart]>([
+      ["its tool", { ...MINE, tool: { level: "personal", name: "other" } }],
+      ["the values of its tool", { ...MINE, values: { team: "web" } }],
+    ])(
+      "takes an event for a new one after a change of %s, even with the id of an old one",
+      async (_what, starts) => {
+        const id = await follows();
+        await answered(id, finds("1", "2"));
+        const before = (await bed.automations.get(id))?.queued ?? [];
+
+        await savedWith(id, starts);
+        await answered(id, finds("1", "3"));
+
+        const queued = (await bed.automations.get(id))?.queued ?? [];
+        expect(queued.map(({ event: about }) => about?.title)).toEqual([
+          "Ticket 1",
+          "Ticket 2",
+          "Ticket 1",
+          "Ticket 3",
+        ]);
+        expect(queued.slice(0, 2)).toEqual(before);
+      },
+    );
+
+    it("takes an event for a new one when the values changed while it was off", async () => {
+      const id = await follows();
+      await answered(id, finds("1"));
+      await bed.automations.turn({ id, enabled: false });
+      bed.clock.advance(1000);
+      await bed.automations.update({
+        id,
+        name: "Client report",
+        flow: { level: "project", name: "report" },
+        repoId: bed.repoId,
+        launchText: null,
+        inputs: { client: "acme" },
+        agent: null,
+        starts: { ...MINE, values: { team: "web" } },
+      });
+      bed.clock.advance(1000);
+      await bed.automations.turn({ id, enabled: true });
+      await lookedAt(id);
+      await answered(id, finds("1"));
+
+      expect((await bed.automations.get(id))?.queued).toMatchObject([
+        { event: { title: "Ticket 1" } },
+      ]);
+    });
+
     it("reads for the first time again once turned off then on, and sets its queue aside", async () => {
       const id = await follows();
       await answered(id, finds("queued"));

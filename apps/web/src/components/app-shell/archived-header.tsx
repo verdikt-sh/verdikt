@@ -1,5 +1,4 @@
 import type { RunsOfTasks } from "@repo/sdk";
-import { automationStampOf } from "@repo/sdk/automation-title";
 import { Link, useSearch } from "@tanstack/react-router";
 import { Fragment } from "react";
 
@@ -21,6 +20,7 @@ import {
 import { archivedTaskLink } from "~/lib/archived-link";
 import { keptArchivedSearch } from "~/lib/archived-place";
 import { cn } from "~/lib/cn";
+import { runStamp } from "~/lib/occurrence-title";
 
 type Named = { id: string; title: string };
 
@@ -128,7 +128,8 @@ export function ArchivedHeader({
     strict: false,
     select: ({ from }) => from === "automation",
   });
-  const stamp = run ? automationStampOf(new Date(run.namedAt)) : null;
+  const stamp = run ? runStamp(run) : null;
+  const here = within === undefined ? (stamp ?? title) : title;
   const crumbs = [
     fromHistory && run ? (
       <Link key="automations" to="/automations" className={SHORT_CRUMB}>
@@ -151,6 +152,7 @@ export function ArchivedHeader({
           <Link
             key="task"
             {...archivedTaskLink(within.id)}
+            title={stamp ?? within.title}
             className={cn(CRUMB, "min-w-6 shrink-8 truncate")}
           >
             {stamp ?? within.title}
@@ -173,12 +175,13 @@ export function ArchivedHeader({
             ))}
             <span
               aria-current="page"
+              title={here}
               className={cn(
                 "min-w-0 truncate text-item-title",
                 mono && "font-mono",
               )}
             >
-              {within === undefined ? (stamp ?? title) : title}
+              {here}
             </span>
           </nav>
         )}

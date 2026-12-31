@@ -16,11 +16,12 @@ export class OccurrenceCountService {
     @Inject(AUTOMATION_DB) private readonly db: AutomationDb,
   ) {}
 
-  public async of(automationId: string): Promise<number> {
+  public async listedOf(automationId: string): Promise<number> {
     const { total } = await this.db
       .selectFrom("automation_occurrence")
       .select((select) => select.fn.countAll<number | string>().as("total"))
       .where("automation_id", "=", automationId)
+      .where("state", "!=", "queued")
       .executeTakeFirstOrThrow();
     return Number(total);
   }

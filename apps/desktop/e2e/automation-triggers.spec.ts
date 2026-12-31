@@ -34,6 +34,15 @@ const TOOL_SCRIPT = `#!/bin/sh
 cat "$HOME/found.json"
 `;
 
+const KEYED_SCRIPT = `#!/bin/sh
+# Finds the tickets that are ready.
+#
+# trigger: true
+# secrets: [E2E_TICKETS_KEY]
+# outputs: [by]
+cat "$HOME/found.json"
+`;
+
 const FLOW = `version: 2
 description: Fix a ticket
 inputs:
@@ -51,6 +60,8 @@ steps:
 const ME = "u1";
 
 const BURST = 21;
+
+const LOOK_ENDS_MS = 1500;
 
 type Found = { id: string; title: string; by?: string };
 
@@ -175,6 +186,12 @@ test("a tool starts an automation: one run for each event, and it stops to ask w
     await expect(runs(page)).toHaveCount(1);
     await expect(runs(page)).toContainText(mine.title);
     await expect(runs(page)).toContainText("Waits for you");
+    await expect(
+      page
+        .getByRole("complementary", { name: "Sidebar" })
+        .getByText(mine.title, { exact: true })
+        .first(),
+    ).toBeVisible();
     await scanBothThemes(page);
 
     put(script, `${TOOL_SCRIPT}# changed\n`);
@@ -224,5 +241,52 @@ test("a tool starts an automation: one run for each event, and it stops to ask w
     await expect(
       page.getByRole("heading", { level: 1, name: /Ticket number 7/u }),
     ).toBeVisible();
+  });
+});
+
+test("a trigger that lacks its secret stays stopped after Resume, on its page and in the sidebar", async () => {
+  const platform = repoWithFixFlow();
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    const home = await homeOf(app);
+    put(join(home, ".verdikt", "tools", `${TOOL}.sh`), KEYED_SCRIPT);
+    toolFinds(home, []);
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    const main = page.getByRole("navigation", { name: "Main" });
+    await main.getByRole("link", { name: "Automations" }).click();
+    await page.getByRole("link", { name: "New automation" }).click();
+    await page.getByRole("button", { name: "From a tool" }).click();
+    await page.getByRole("combobox", { name: "Flow" }).click();
+    await page.getByRole("option", { name: /^\/fix/u }).click();
+    await expect(
+      page.getByRole("list", { name: "Secrets of this tool" }),
+    ).toContainText("Missing");
+    await page.getByRole("button", { name: "Create" }).click();
+    await trust(page, "Let Verdikt run this tool by itself?");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Trust and save/u })
+      .click();
+
+    const toLookAt = main.getByRole("link", {
+      name: "Automations 1 to look at",
+    });
+    await expect(toLookAt).toBeVisible();
+    await page
+      .getByTestId("main")
+      .getByRole("link", { name: "Fix", exact: true })
+      .click();
+    const banner = page
+      .getByTestId("main")
+      .getByRole("status")
+      .filter({ hasText: "Settings › Secrets" });
+    await expect(banner).toBeVisible();
+    for (let resumed = 0; resumed < 3; resumed += 1) {
+      await banner.getByRole("button", { name: "Resume" }).click();
+      await page.waitForTimeout(LOOK_ENDS_MS);
+      await expect(banner).toBeVisible();
+      await expect(toLookAt).toBeVisible();
+    }
   });
 });

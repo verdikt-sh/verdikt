@@ -8,6 +8,7 @@ import {
   type TriggerReadingRepositoryPort,
 } from "@repo/core/modules/automation/database/trigger-reading/trigger-reading.repository.port";
 import type { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
+import type { OccurrenceAggregate } from "@repo/core/modules/automation/domain/occurrence/occurrence.aggregate";
 import type { TriggerReadingAggregate } from "@repo/core/modules/automation/domain/trigger-reading/trigger-reading.aggregate";
 import { toTriggerEventResponse } from "@repo/core/modules/automation/mappers/trigger-event.mapper";
 import type {
@@ -59,6 +60,15 @@ export class TriggerViewService {
       limit: ASKED_EVENTS_SHOWN,
     });
     return asked.map(toTriggerEventResponse);
+  }
+
+  public async titlesOf(
+    occurrences: readonly OccurrenceAggregate[],
+  ): Promise<Map<string, string>> {
+    const found = await this.events.findOf(
+      occurrences.flatMap(({ eventId }) => eventId ?? []),
+    );
+    return new Map(found.map(({ id, title }) => [id, title]));
   }
 
   private viewOf(

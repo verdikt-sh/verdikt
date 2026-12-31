@@ -245,7 +245,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(await occurrences.findUnsettled()).toEqual([]);
     });
 
-    it("pages from the newest, by id for runs of the same time, without a gap or a repeat", async () => {
+    it("pages from the newest, the last written first for runs of the same time, without a gap or a repeat", async () => {
       const later = new Date(AT.getTime() + 60_000);
       await occurrences.save([
         occurrenceOf(1),
@@ -266,7 +266,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       });
 
       expect([...first, ...second].map(({ id }) => id)).toEqual(
-        [4, 1, 2, 3].map(idOf),
+        [4, 3, 2, 1].map(idOf),
       );
     });
 
@@ -349,6 +349,9 @@ describe.runIf(testDatabaseKind() === "sqlite")(
 
         const last = await occurrences.findLastOfEach();
         expect(last.map(({ id }) => id)).toEqual([ran.id]);
+        await expect(
+          occurrences.findPage(TICKETS.id, { after: null, limit: 10 }),
+        ).resolves.toEqual([ran]);
       });
 
       it("are never archived as an older failed run, and archive none", async () => {
@@ -406,6 +409,16 @@ describe.runIf(testDatabaseKind() === "sqlite")(
 
         expect(order).toEqual([idOf(2), idOf(3), idOf(1)]);
         expect(await occurrences.findNextQueued(REPORT.id)).toBeNull();
+      });
+
+      it("give the next event of each automation in one read", async () => {
+        await happened(1, later);
+        await happened(2, AT);
+        await happened(3, AT);
+        await occurrences.save([runOf(1), runOf(2), runOf(3)]);
+
+        const next = await events.findNextQueuedOf([TICKETS.id, REPORT.id]);
+        expect(next.map(({ key }) => key)).toEqual(["ticket-2"]);
       });
 
       it("are open while they start, are held or did not end", async () => {

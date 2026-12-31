@@ -145,7 +145,7 @@ export class ArchivedOccurrenceService
         query.where("automation_id", "=", automationId ?? ""),
       )
       .orderBy("named_at", "desc")
-      .orderBy("id")
+      .orderBy("id", "desc")
       .execute();
     return rows.map((row) => ({
       id: row.id,

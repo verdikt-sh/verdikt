@@ -16,11 +16,12 @@ interface TriggerEventProps {
   fields: TriggerEventFields;
   state: TriggerEventState;
   lastSeenAt: Date;
+  isForgotten: boolean;
 }
 
 export interface FindTriggerEventInput extends Omit<
   TriggerEventProps,
-  "lastSeenAt"
+  "lastSeenAt" | "isForgotten"
 > {
   id: string;
   foundAt: Date;
@@ -34,7 +35,7 @@ export class TriggerEventAggregate extends Entity<TriggerEventProps> {
   }: FindTriggerEventInput): TriggerEventAggregate {
     return new TriggerEventAggregate({
       id,
-      props: { ...props, lastSeenAt: foundAt },
+      props: { ...props, lastSeenAt: foundAt, isForgotten: false },
       createdAt: foundAt,
       updatedAt: foundAt,
     });
@@ -74,6 +75,10 @@ export class TriggerEventAggregate extends Entity<TriggerEventProps> {
 
   public get lastSeenAt(): Date {
     return this.props.lastSeenAt;
+  }
+
+  public get isForgotten(): boolean {
+    return this.props.isForgotten;
   }
 
   public seenAgain(at: Date): boolean {

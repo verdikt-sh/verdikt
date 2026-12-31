@@ -399,6 +399,7 @@ export function toAutomationDetail(
     })),
     needsEvent: detail.needsEvent,
     askedEvents: detail.askedEvents.map(toTriggerEvent),
+    queued: detail.queued.map(toOccurrence),
   };
 }
 
@@ -458,6 +459,7 @@ export function toRunsOfTasks(runs: RunOfTaskResponseDto[]): RunsOfTasks {
       occurrenceId: run.occurrenceId,
       automationId: run.automationId,
       automationName: run.automationName,
+      eventTitle: run.eventTitle,
       namedAt: run.namedAt.toISOString(),
       automationRemoved: run.automationRemoved,
     })),

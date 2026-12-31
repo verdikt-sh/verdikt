@@ -44,7 +44,7 @@ function SuggestedInputRow({
   skills,
   called,
   kept,
-  hidesLabel,
+  inRow,
   onChange,
   onEdited,
 }: {
@@ -57,7 +57,7 @@ function SuggestedInputRow({
   skills: OfferedSkills;
   called: CalledSkills;
   kept: boolean;
-  hidesLabel: boolean;
+  inRow: boolean;
   onChange: (value: string) => void;
   onEdited: () => void;
 }) {
@@ -93,7 +93,7 @@ function SuggestedInputRow({
       called={called}
       flowLevel={flow.level}
       kept={kept}
-      hidesLabel={hidesLabel}
+      inRow={inRow}
       onEdited={onEdited}
       note={
         <>
@@ -113,7 +113,7 @@ export function FlowFields({
   skills,
   called,
   keptSecrets = NOTHING_KEPT,
-  hidesLabels = false,
+  inRow = false,
   idOf,
   onChange,
   onEdited,
@@ -125,7 +125,7 @@ export function FlowFields({
   skills: OfferedSkills;
   called: CalledSkills;
   keptSecrets?: readonly string[];
-  hidesLabels?: boolean;
+  inRow?: boolean;
   idOf: (input: string) => string;
   onChange: (input: string, value: string) => void;
   onEdited: () => void;
@@ -144,7 +144,7 @@ export function FlowFields({
           skills={skills}
           called={called}
           kept={keptSecrets.includes(input.name)}
-          hidesLabel={hidesLabels}
+          inRow={inRow}
           onEdited={onEdited}
           onChange={(value) => {
             onChange(input.name, value);

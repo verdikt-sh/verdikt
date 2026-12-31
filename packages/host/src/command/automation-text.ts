@@ -205,17 +205,18 @@ const FAILED: Readonly<
   broken: (tool) => `the tool ${tool} does not work`,
 };
 
-function toolOf({ starts }: Automation): string {
-  return quoted(starts.kind === "tool" ? starts.tool.name : "");
+function toolOf({ starts }: Automation): string | null {
+  return starts.kind === "tool" ? quoted(starts.tool.name) : null;
 }
 
 export function stopText(automation: Automation): string | null {
   const { name, reading } = automation;
   const stop = reading?.stop ?? null;
-  return stop === null
+  const tool = toolOf(automation);
+  return stop === null || tool === null
     ? null
     : STOPPED[stop.reason]({
-        tool: toolOf(automation),
+        tool,
         word: shellWord(name),
         problem: stop.problem,
         asked: reading?.asked ?? 0,
@@ -224,9 +225,10 @@ export function stopText(automation: Automation): string | null {
 
 export function failureText(automation: Automation): string | null {
   const failure = automation.reading?.failure ?? null;
-  return failure === null
+  const tool = toolOf(automation);
+  return failure === null || tool === null
     ? null
-    : `since ${momentText(failure.since)}, ${FAILED[failure.reason](toolOf(automation))}${failure.problem === null ? "" : `: ${failure.problem}`}`;
+    : `since ${momentText(failure.since)}, ${FAILED[failure.reason](tool)}${failure.problem === null ? "" : `: ${failure.problem}`}`;
 }
 
 export function nextText({ nextRunAt, reading }: Automation): string | null {
@@ -240,7 +242,7 @@ export function nextText({ nextRunAt, reading }: Automation): string | null {
 
 export function queuedText(reading: TriggerReading | null): string | null {
   const queued = reading?.queued ?? 0;
-  return queued === 0 ? null : `${String(queued)} queued`;
+  return queued === 0 ? null : String(queued);
 }
 
 export function stateText(automation: Automation): string {

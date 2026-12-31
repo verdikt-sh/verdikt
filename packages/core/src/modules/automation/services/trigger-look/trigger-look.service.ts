@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
+import { uuidsV7InOrder, uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { cutOnWord, onOneLine } from "@repo/core/libs/text/short-text";
 import {
   AUTOMATION_REPOSITORY,
@@ -137,7 +137,7 @@ export class TriggerLookService {
     answer: KeptAnswer,
   ): Promise<boolean> {
     const { automation, reading, at } = looked;
-    const { failure, stop, isFirst, toldAt } = reading;
+    const { failure, stop, problem, nextLookAt, toldAt } = reading;
     const endedAt = this.clock.now();
     let found = NOTHING_FOUND;
     switch (answer.kind) {
@@ -171,7 +171,15 @@ export class TriggerLookService {
       this.tellMoved(looked, answer);
     }
     const queues = found.occurrences.length > 0;
-    if (isMoved || isFirst || queues || answer.kind !== "found") {
+    const isStillOffline =
+      failure === "offline" && !isMoved && reading.problem === problem;
+    const isAwaited = nextLookAt === null;
+    if (
+      isMoved ||
+      isAwaited ||
+      queues ||
+      (answer.kind !== "found" && !isStillOffline)
+    ) {
       this.notice.changed(automation.id);
     }
     await this.problems.triggerLooked(automation, {
@@ -208,33 +216,29 @@ export class TriggerLookService {
       foundAt,
     });
     reading.read({ at, everyMinutes, keyOwner, isBurst });
-    const fresh = found.map(({ event, at: happenedAt, state }) =>
-      TriggerEventAggregate.find({
-        id: uuidV7(foundAt),
-        automationId: automation.id,
-        key: event.id,
-        title: event.title,
-        at: happenedAt,
-        by: event.by,
-        fields: event.fields,
-        state,
-        foundAt,
-      }),
-    );
+    const ids = uuidsV7InOrder(found.length, foundAt);
+    const fresh = found
+      .toReversed()
+      .map(({ event, at: happenedAt, state }, index) =>
+        TriggerEventAggregate.find({
+          id: ids[index] ?? uuidV7(foundAt),
+          automationId: automation.id,
+          key: event.id,
+          title: event.title,
+          at: happenedAt,
+          by: event.by,
+          fields: event.fields,
+          state,
+          foundAt,
+        }),
+      );
     const kept = [...fresh, ...known.filter((one) => one.seenAgain(foundAt))];
     return {
       events: kept,
-      occurrences: fresh
-        .filter(({ state }) => state === "counted")
-        .map(({ id }) =>
-          OccurrenceAggregate.queue({
-            id: uuidV7(foundAt),
-            taskId: uuidV7(foundAt),
-            automation,
-            eventId: id,
-            at: foundAt,
-          }),
-        ),
+      occurrences: OccurrenceAggregate.queueAll(
+        fresh.filter(({ state }) => state === "counted"),
+        { automation, at: foundAt },
+      ),
       forgetsSeenBefore:
         kept.length === 0
           ? null

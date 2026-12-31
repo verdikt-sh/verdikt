@@ -13,6 +13,9 @@ export interface TriggerEventRepositoryPort extends RepositoryPort<TriggerEventA
     keys: readonly string[],
   ): Promise<TriggerEventAggregate[]>;
   findOf(ids: readonly string[]): Promise<TriggerEventAggregate[]>;
+  findNextQueuedOf(
+    automationIds: readonly string[],
+  ): Promise<TriggerEventAggregate[]>;
   findAsked(
     automationId: string,
     input: FindAskedInput,

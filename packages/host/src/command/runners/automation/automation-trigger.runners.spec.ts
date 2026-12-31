@@ -220,7 +220,7 @@ describe("the commands of an automation a tool starts", () => {
     await vi.waitFor(async () => {
       await expect(shown()).resolves.toMatch(/^state +paused$/mu);
     });
-    await expect(shown()).resolves.toMatch(/^waiting +2 queued$/mu);
+    await expect(shown()).resolves.toMatch(/^queued +2$/mu);
 
     await expect(
       bed.run(["automation", "skip", "Fix tickets"]),

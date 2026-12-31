@@ -157,12 +157,11 @@ export class TriggerQueueService implements OnModuleInit, OnModuleDestroy {
     if (!this.rules.isTooMany(started)) {
       return false;
     }
-    if (
-      await this.readings.insertStop(automationId, {
-        stop: "too-many-runs",
-        at,
-      })
-    ) {
+    const stopped = await this.readings.saveStop(automationId, {
+      stop: "too-many-runs",
+      at,
+    });
+    if (stopped !== null) {
       this.#logger.warn("an automation started too many runs in an hour", {
         automationId,
         started,

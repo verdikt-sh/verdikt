@@ -1,3 +1,4 @@
+import { isSettledByTrust } from "@repo/core/modules/automation/automation.service";
 import { AutomationLaunch } from "@repo/host/command/automation-launch";
 import {
   type CommandPlan,
@@ -16,22 +17,25 @@ import {
 } from "@repo/host/command/script-review";
 import type { Automation, AutomationDetail, StartTool } from "@repo/sdk";
 
-const STOPS: ReadonlySet<string> = new Set(["tool-changed", "tool-untrusted"]);
-
 export class AutomationToolTrust {
   public constructor(private readonly at: RunnerPlace) {}
 
   public isAsked({ reading }: Automation): boolean {
-    return STOPS.has(reading?.stop?.reason ?? "");
+    const stop = reading?.stop ?? null;
+    return stop !== null && isSettledByTrust(stop.reason);
   }
 
   public async plan(detail: AutomationDetail): Promise<CommandPlan> {
     const { id, name, starts } = detail.automation;
     const see = `verdikt automation show ${shellWord(name)}`;
-    const tool = await this.toolNamed(
-      starts.kind === "tool" ? starts.tool.name : "",
-      see,
-    );
+    if (starts.kind !== "tool") {
+      throw new CommandRefusal({
+        code: "COMMAND.NOT_READY",
+        message: `${quoted(name)} starts on a schedule, so it has no tool to trust.`,
+        help: see,
+      });
+    }
+    const tool = await this.toolNamed(starts.tool.name, see);
     const asked: TrustAsked = {
       questions: [],
       tools: [tool],

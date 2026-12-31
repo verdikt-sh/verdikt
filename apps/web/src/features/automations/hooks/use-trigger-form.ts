@@ -31,6 +31,7 @@ export type TriggerForm = {
   fills: EventFills;
   change: (changed: Partial<TriggerDraft>) => void;
   changeValue: (input: string, value: string) => void;
+  filledBy: (input: string, field: string | null) => TriggerDraft;
   changeFill: (input: string, field: string | null) => void;
 };
 
@@ -92,6 +93,16 @@ export function useTriggerForm({
   const change = (changed: Partial<TriggerDraft>): void => {
     onChange({ ...draft, ...changed });
   };
+  const filledBy = (input: string, field: string | null): TriggerDraft => {
+    if (ref === null || flow === null) {
+      return draft;
+    }
+    const at = fillsKeyOf(ref, flow.id);
+    return {
+      ...draft,
+      fills: { ...draft.fills, [at]: { ...draft.fills[at], [input]: field } },
+    };
+  };
   return {
     draft,
     tools,
@@ -110,16 +121,9 @@ export function useTriggerForm({
         });
       }
     },
+    filledBy,
     changeFill: (input, field) => {
-      if (ref !== null && flow !== null) {
-        const at = fillsKeyOf(ref, flow.id);
-        change({
-          fills: {
-            ...draft.fills,
-            [at]: { ...draft.fills[at], [input]: field },
-          },
-        });
-      }
+      onChange(filledBy(input, field));
     },
   };
 }

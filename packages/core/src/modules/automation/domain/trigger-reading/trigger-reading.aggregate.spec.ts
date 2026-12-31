@@ -80,6 +80,23 @@ describe("TriggerReadingAggregate", () => {
       expect(waits).toEqual([2, 3, 5, 9, 16, 16]);
     });
 
+    it("comes every minute while there is no network, then grows afresh", () => {
+      const reading = readAt(AT);
+      const fails = (failure: "down" | "offline"): Date | null => {
+        reading.failed(failure, { at: AT, endedAt: AT, problem: null });
+        return reading.nextLookAt;
+      };
+
+      expect([fails("down"), fails("down"), fails("down")]).toEqual(
+        [1, 2, 4].map((minutes) => after(minutes)),
+      );
+      expect([fails("offline"), fails("offline")]).toEqual([
+        after(1),
+        after(1),
+      ]);
+      expect([fails("down"), fails("down")]).toEqual([after(1), after(2)]);
+    });
+
     it("waits one minute again once a look was good, or the user or a wake asked for one", () => {
       const reading = readAt(AT);
       reading.failed("down", { at: AT, endedAt: AT, problem: null });
@@ -194,13 +211,38 @@ describe("TriggerReadingAggregate", () => {
       { everyMinutes: 30, minutes: 45, hasGap: false },
       { everyMinutes: 30, minutes: 46, hasGap: true },
     ])(
-      "is $hasGap $minutes minutes after the last good look, at one look every $everyMinutes",
+      "is $hasGap $minutes minutes after the last look, at one look every $everyMinutes",
       ({ everyMinutes, minutes, hasGap }) => {
         expect(
           readAt(AT, everyMinutes).hasGap(after(minutes), everyMinutes),
         ).toBe(hasGap);
       },
     );
+
+    it("is none while looks fail, however long the service is out", () => {
+      const reading = readAt(AT);
+      reading.failed("down", {
+        at: after(300),
+        endedAt: after(300),
+        problem: null,
+      });
+
+      expect(reading.hasGap(after(315), 1)).toBe(false);
+      expect(reading.hasGap(after(317), 1)).toBe(true);
+    });
+
+    it("is none when the user took hours to resume it", () => {
+      const reading = readAt(AT);
+      reading.stopped("key-refused", {
+        at: after(1),
+        endedAt: after(1),
+        problem: null,
+      });
+      reading.resume(after(600));
+
+      expect(reading.hasGap(after(600), 1)).toBe(false);
+      expect(reading.hasGap(after(617), 1)).toBe(true);
+    });
 
     it("is none before the first reading", () => {
       expect(begun().hasGap(after(600), 1)).toBe(false);

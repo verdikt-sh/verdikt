@@ -1,7 +1,11 @@
 import type { Automation, Occurrence, Task } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
-import { automation, occurrence } from "~/__tests__/automations";
+import {
+  automation,
+  occurrence,
+  triggeredAutomation,
+} from "~/__tests__/automations";
 import {
   automationRows,
   rowShowing,
@@ -196,6 +200,24 @@ describe("the marks", () => {
       kind: "automation",
       pause: { reason: "repo-missing" },
     });
+  });
+
+  it("tell of a trigger that stopped, on its row and on the group folded over it", () => {
+    const stopped = triggeredAutomation({
+      stop: {
+        reason: "key-refused",
+        since: "2026-12-26T08:00:00Z",
+        problem: null,
+      },
+    });
+
+    expect(rowsOf([stopped])[1]).toMatchObject({
+      kind: "automation",
+      stop: { reason: "key-refused" },
+    });
+    expect(marksOf(rowsOf([stopped], ["label:automations"]))).toEqual([
+      "stopped",
+    ]);
   });
 
   it("say nothing of a pause while the automation is off", () => {

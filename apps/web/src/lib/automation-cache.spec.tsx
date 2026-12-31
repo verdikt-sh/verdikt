@@ -179,36 +179,3 @@ describe("an automation turned on before the host answers", () => {
     ).toEqual(before);
   });
 });
-
-describe("the queued runs beyond the first page", () => {
-  it("are read again too, so a run that started is not still shown as queued", async () => {
-    const { queryClient } = reading();
-    const { queryKey } = automationRunsQuery(ID);
-    queryClient.setQueryData(queryKey, {
-      pages: [
-        page([run(9), run(8)], { total: 5, older: true }),
-        page([run(7, { status: "queued" }), run(6)], { total: 5, older: true }),
-      ],
-      pageParams: [null, null],
-    });
-    host.occurrences.mockResolvedValueOnce(
-      page([run(9), run(8)], { total: 5, older: true }),
-    );
-    host.occurrences.mockResolvedValueOnce(
-      page([run(7, { status: "working" }), run(6)], { total: 5, older: true }),
-    );
-
-    await rereadRuns(queryClient, ID);
-
-    const runs = queryClient
-      .getQueryData(queryKey)
-      ?.pages.flatMap(({ occurrences }) => occurrences);
-    expect(runs?.map(({ status }) => status)).toEqual([
-      "done",
-      "done",
-      "working",
-      "done",
-    ]);
-    expect(host.occurrences).toHaveBeenCalledTimes(2);
-  });
-});

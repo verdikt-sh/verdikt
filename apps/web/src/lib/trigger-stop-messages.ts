@@ -9,6 +9,18 @@ export type TriggerStopCode =
   | "STOP.BURST"
   | "STOP.TOO_MANY_RUNS"
   | "STOP.NOT_RESUMED"
+  | "FAILURE.OFFLINE"
+  | "FAILURE.DOWN"
+  | "FAILURE.BROKEN"
+  | "MARK.STOPPED"
+  | "MARK.STOPPED_ONE"
+  | "STOPPED.KEY_REFUSED"
+  | "STOPPED.SECRET_MISSING"
+  | "STOPPED.TOOL_MISSING"
+  | "STOPPED.TOOL_CHANGED"
+  | "STOPPED.TOOL_UNTRUSTED"
+  | "STOPPED.BURST"
+  | "STOPPED.TOO_MANY_RUNS"
   | "BURST.GONE"
   | "BURST.NOT_ANSWERED"
   | "TRIGGER.BROKEN"
@@ -45,6 +57,18 @@ export const TRIGGER_STOP_MESSAGES = {
     action: "Resume",
   },
   "STOP.NOT_RESUMED": { text: "{name} could not resume" },
+  "FAILURE.OFFLINE": { text: "Offline" },
+  "FAILURE.DOWN": { text: "Service down" },
+  "FAILURE.BROKEN": { text: "Not working" },
+  "MARK.STOPPED": { text: "Stopped: {reason}" },
+  "MARK.STOPPED_ONE": { text: "An automation stopped" },
+  "STOPPED.KEY_REFUSED": { text: "key refused" },
+  "STOPPED.SECRET_MISSING": { text: "secret missing" },
+  "STOPPED.TOOL_MISSING": { text: "tool missing" },
+  "STOPPED.TOOL_CHANGED": { text: "tool changed" },
+  "STOPPED.TOOL_UNTRUSTED": { text: "tool not trusted" },
+  "STOPPED.BURST": { text: "{count} new events" },
+  "STOPPED.TOO_MANY_RUNS": { text: "too many runs" },
   "BURST.GONE": {
     text: "Nothing changed: these events were already answered",
   },

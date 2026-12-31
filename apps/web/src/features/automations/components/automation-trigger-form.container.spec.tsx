@@ -8,6 +8,7 @@ import type {
   Preferences,
   PreparedStart,
   SchedulePreview,
+  Server,
   ToolDetailRead,
   ToolTrusted,
   TriggerTool,
@@ -38,6 +39,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { INSTALLATION } from "~/__tests__/agents";
 import { triggeredAutomation } from "~/__tests__/automations";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { CONNECTED_TO_NORTHWIND } from "~/__tests__/server-state";
 import { toolDetail, toolInput, toolSummary } from "~/__tests__/tools";
 import {
   HeaderSlot,
@@ -56,6 +58,7 @@ const host = vi.hoisted(() => ({
   groups: vi.fn<() => Promise<FlowGroups>>(),
   triggers: vi.fn<() => Promise<TriggerTools>>(),
   tool: vi.fn<() => Promise<ToolDetailRead>>(),
+  server: vi.fn<() => Promise<Server>>(),
   trust: vi.fn<(input: TrustToolInput) => Promise<ToolTrusted>>(),
   action: vi.fn<(code: string, options: { onAction: () => void }) => void>(),
 }));
@@ -78,7 +81,7 @@ vi.mock("~/lib/host", async () => {
       trustTool: (input) => host.trust(input),
     },
     tool: { triggers: () => host.triggers(), get: () => host.tool() },
-    server: { get: () => Promise.resolve({ connections: [], shown: null }) },
+    server: { get: () => host.server() },
     preference: { get: () => Promise.resolve(PREFERENCES) },
     flow: {
       groups: () => host.groups(),
@@ -163,6 +166,8 @@ const TICKET: FlowEntry["inputs"][number] = {
 };
 
 const DETAILS = { ...TICKET, name: "details", label: "Details" };
+
+const NOTES = { ...TICKET, name: "notes", label: "Notes", required: false };
 
 const TEAM = {
   ...TICKET,
@@ -273,6 +278,7 @@ function detailOf(
     secretInputs: [],
     needsEvent: true,
     askedEvents: [],
+    queued: [],
     ...more,
   };
 }
@@ -381,6 +387,7 @@ beforeEach(() => {
   host.get.mockResolvedValue({ automation: detailOf() });
   host.triggers.mockResolvedValue({ tools: [READY, BUILDS] });
   host.tool.mockResolvedValue(null);
+  host.server.mockResolvedValue({ connections: [], shown: null });
   host.prepare.mockResolvedValue(NOTHING_TO_ASK);
   host.preview.mockResolvedValue({ problem: null, next: [] });
   host.create.mockResolvedValue({ automation: detailOf(), errors: null });
@@ -641,7 +648,7 @@ describe("the tool that starts it", () => {
     expect(await within(dialog).findByText("echo tickets")).toBeVisible();
     expect(host.create).not.toHaveBeenCalled();
     await userEvent.click(
-      within(dialog).getByRole("button", { name: /^Trust and save/u }),
+      within(dialog).getByRole("button", { name: /^Trust and continue/u }),
     );
 
     await startsSent();
@@ -777,6 +784,115 @@ describe("what fills the inputs of the flow", () => {
     });
   });
 
+  it("shows what the tool finds as a chip, never as typed text", async () => {
+    openAt(NEW);
+    await startFromTool(/^tickets\/ready/u);
+    await chooseIn(/^Details/u, /^A value you type$/u);
+
+    expect(
+      within(screen.getByRole("combobox", { name: /^Ticket/u })).getByText(
+        "Ticket",
+      ),
+    ).toHaveAttribute("data-slot", "badge");
+    expect(
+      within(screen.getByRole("combobox", { name: /^Details/u })).getByText(
+        "A value you type",
+      ),
+    ).not.toHaveAttribute("data-slot", "badge");
+  });
+
+  it("says that nothing fills an optional input, and opens a box only once asked", async () => {
+    flowWith({ inputs: [TICKET, DETAILS, NOTES] });
+    openAt(NEW);
+    await startFromTool(/^tickets\/ready/u);
+    const notes = screen.getByRole("combobox", { name: /^Notes/u });
+    expect(notes).toHaveTextContent("Nothing");
+    expect(
+      screen.queryByRole("textbox", { name: /^Notes/u }),
+    ).not.toBeInTheDocument();
+
+    await chooseIn(/^Notes/u, /^A value you type$/u);
+    const typed = screen.getByRole("textbox", { name: /^Notes/u });
+    expect(typed).toHaveFocus();
+    await userEvent.type(typed, "Hi");
+    await userEvent.clear(typed);
+    expect(typed).toBeInTheDocument();
+    await userEvent.type(typed, "Be brief");
+    await press("Create");
+
+    await startsSent();
+    expect(host.create.mock.calls[0]?.[0].inputs).toEqual({
+      notes: "Be brief",
+    });
+  });
+
+  it("keeps the box of a saved value open while it is erased", async () => {
+    flowWith({ inputs: [TICKET, NOTES] });
+    host.get.mockResolvedValue({
+      automation: detailOf(
+        { fills: { inputs: { ticket: "id" }, launchText: null } },
+        { inputs: { notes: "Be brief" } },
+      ),
+    });
+    openAt(`/automations/${ID}/edit`);
+    const typed = await screen.findByRole("textbox", { name: /^Notes/u });
+    await userEvent.clear(typed);
+
+    expect(typed).toBeInTheDocument();
+    expect(typed).toHaveFocus();
+  });
+
+  it("forgets the typed value of an input left with nothing", async () => {
+    flowWith({ inputs: [TICKET, NOTES] });
+    openAt(NEW);
+    await startFromTool(/^tickets\/ready/u);
+    await chooseIn(/^Notes/u, /^A value you type$/u);
+    await userEvent.type(
+      screen.getByRole("textbox", { name: /^Notes/u }),
+      "Be brief",
+    );
+    await chooseIn(/^Notes/u, /^Title$/u);
+    await chooseIn(/^Notes/u, /^Nothing$/u);
+    expect(
+      screen.queryByRole("textbox", { name: /^Notes/u }),
+    ).not.toBeInTheDocument();
+    await press("Create");
+
+    expect(await startsSent()).toMatchObject({
+      fills: { inputs: { ticket: "ticket" }, launchText: null },
+    });
+    expect(host.create.mock.calls[0]?.[0].inputs).toEqual({});
+  });
+
+  it("offers nothing only where the flow can do without", async () => {
+    openAt(NEW);
+    await startFromTool(/^tickets\/ready/u);
+    const ticket = screen.getByRole("combobox", { name: /^Ticket/u });
+    ticket.focus();
+    await userEvent.keyboard("{Enter}");
+
+    expect(
+      await screen.findByRole("option", { name: "A value you type" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("option", { name: "Nothing" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps the buttons of an optional choice in sight", async () => {
+    flowWith({ inputs: [TICKET, { ...TEAM, required: false }] });
+    openAt(NEW);
+    await startFromTool(/^tickets\/ready/u);
+
+    expect(screen.getByRole("combobox", { name: /^Team/u })).toHaveTextContent(
+      "A value you choose",
+    );
+    await userEvent.click(screen.getByRole("radio", { name: "api" }));
+    await press("Create");
+    await startsSent();
+    expect(host.create.mock.calls[0]?.[0].inputs).toEqual({ team: "api" });
+  });
+
   it("still asks for a value nothing fills", async () => {
     flowWith({ inputs: [TICKET, TEAM] });
     openAt(NEW);
@@ -837,6 +953,34 @@ describe("what fills the inputs of the flow", () => {
     ).toBeVisible();
     expect(screen.getByRole("combobox", { name: /^Ticket/u })).toHaveFocus();
     expect(host.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("what names its tasks", () => {
+  const NAMED =
+    "Each run is a task named after the title of what the tool finds.";
+
+  it("says the title does, and nothing of an organization in Personal", async () => {
+    openAt(NEW);
+    await startFromTool(/^tickets\/ready/u);
+
+    expect(screen.getByText(NAMED)).toBeVisible();
+  });
+
+  it("says that the organization in sight sees it", async () => {
+    host.server.mockResolvedValue(CONNECTED_TO_NORTHWIND);
+    openAt(NEW);
+    await startFromTool(/^tickets\/ready/u);
+
+    expect(
+      await screen.findByText(
+        `${NAMED} Your organization sees it, like the name of any task.`,
+      ),
+    ).toBeVisible();
+    await press("On a schedule");
+    expect(
+      screen.queryByText(/Your organization sees/u),
+    ).not.toBeInTheDocument();
   });
 });
 

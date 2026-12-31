@@ -1,12 +1,13 @@
 import type { Automation, AutomationDetail } from "@repo/sdk";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { CalendarClock, LoaderCircle, Play } from "lucide-react";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 
 import { useAgentNames } from "~/api/agent.queries";
 import { useRunAutomation } from "~/api/automation.mutations";
 import { useAutomation, useAutomations } from "~/api/automation.queries";
 import { useFlow } from "~/api/flow.queries";
+import { useRunsBeingSkipped } from "~/api/trigger.mutations";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { AutomationsBreadcrumb } from "~/components/automations-breadcrumb";
@@ -16,6 +17,7 @@ import { Empty } from "~/components/ui/empty";
 import { AutomationMenu } from "~/features/automations/components/automation-menu";
 import { AutomationSwitch } from "~/features/automations/components/automation-switch";
 import { MovedBanner } from "~/features/automations/components/elsewhere-banner";
+import { FactLine } from "~/features/automations/components/fact-line";
 import { HistoryList } from "~/features/automations/components/history-list";
 import { NotLoaded } from "~/features/automations/components/not-loaded";
 import { PauseBanner } from "~/features/automations/components/pause-banner";
@@ -25,6 +27,7 @@ import { TriggerStatus } from "~/features/automations/components/trigger-status"
 import { useClose } from "~/hooks/use-close";
 import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useNow } from "~/hooks/use-now";
+import { withoutQueued } from "~/lib/automation-cache";
 import {
   flowTokenOf,
   secretsToType,
@@ -111,25 +114,27 @@ function About({ detail }: { detail: AutomationDetail }) {
     ...(next === null ? [] : [next]),
   ];
   return (
-    <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-row-muted">
-      {flowId === null ? (
-        <span className="font-mono">{token}</span>
-      ) : (
-        <Link
-          to="/flows/$flowId"
-          params={{ flowId }}
-          className="rounded-sm font-mono outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-        >
-          {token}
-        </Link>
-      )}
-      {facts.map((fact) => (
-        <Fragment key={fact}>
-          <span aria-hidden="true">·</span>
-          <span className="tabular-nums">{fact}</span>
-        </Fragment>
-      ))}
-    </p>
+    <div className="mt-3">
+      <FactLine
+        facts={[
+          flowId === null ? (
+            <span key="flow" className="font-mono">
+              {token}
+            </span>
+          ) : (
+            <Link
+              key="flow"
+              to="/flows/$flowId"
+              params={{ flowId }}
+              className="rounded-sm font-mono outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              {token}
+            </Link>
+          ),
+          ...facts.map((fact) => <span key={fact}>{fact}</span>),
+        ]}
+      />
+    </div>
   );
 }
 
@@ -234,7 +239,11 @@ function History({ detail }: { detail: AutomationDetail }) {
           {starts.kind === "tool" && (
             <TriggerStatus automation={automation} starts={starts} />
           )}
-          <HistoryList automation={automation} scrollParent={scroll} />
+          <HistoryList
+            automation={automation}
+            queued={detail.queued}
+            scrollParent={scroll}
+          />
         </Page>
       </div>
     </>
@@ -242,7 +251,9 @@ function History({ detail }: { detail: AutomationDetail }) {
 }
 
 function useShownAutomation(id: string) {
-  const { detail, ...read } = useAutomation(id, { followsLooks: true });
+  const { detail: found, ...read } = useAutomation(id, { followsLooks: true });
+  const skipping = useRunsBeingSkipped();
+  const detail = found === null ? null : withoutQueued(found, skipping);
   const listed = useAutomations(useShownSpace().current).automations?.find(
     (automation) => automation.id === id,
   );

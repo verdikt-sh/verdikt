@@ -4,12 +4,15 @@ import type { TriggerStop } from "@repo/core/modules/automation/domain/trigger-r
 
 export const TRIGGER_READING_REPOSITORY = Symbol("TRIGGER_READING_REPOSITORY");
 
-export interface InsertStopInput {
+export interface SaveStopInput {
   stop: TriggerStop;
   at: Date;
 }
 
 export interface TriggerReadingRepositoryPort extends RepositoryPort<TriggerReadingAggregate> {
   findOf(automationIds: readonly string[]): Promise<TriggerReadingAggregate[]>;
-  insertStop(automationId: string, input: InsertStopInput): Promise<boolean>;
+  saveStop(
+    automationId: string,
+    input: SaveStopInput,
+  ): Promise<TriggerReadingAggregate | null>;
 }

@@ -6,18 +6,27 @@ import {
 
 type Named = Pick<Occurrence, "event" | "automationName" | "namedAt">;
 
-function eventTitleOf({ event }: Pick<Named, "event">): string | null {
-  const title = event?.title.trim() ?? "";
+type Stamped = { eventTitle: string | null; namedAt: string };
+
+function shownTitleOf(eventTitle: string | null): string | null {
+  const title = eventTitle?.trim() ?? "";
   return title === "" ? null : title;
+}
+
+export function runStamp({ eventTitle, namedAt }: Stamped): string {
+  return shownTitleOf(eventTitle) ?? automationStampOf(new Date(namedAt));
 }
 
 export function occurrenceTitle(run: Named): string {
   return (
-    eventTitleOf(run) ??
+    shownTitleOf(run.event?.title ?? null) ??
     automationRunTitle(run.automationName, new Date(run.namedAt))
   );
 }
 
-export function occurrenceStamp(run: Pick<Named, "event" | "namedAt">): string {
-  return eventTitleOf(run) ?? automationStampOf(new Date(run.namedAt));
+export function occurrenceStamp({
+  event,
+  namedAt,
+}: Pick<Named, "event" | "namedAt">): string {
+  return runStamp({ eventTitle: event?.title ?? null, namedAt });
 }

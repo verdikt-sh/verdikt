@@ -288,6 +288,15 @@ export class AutomationAggregate extends Entity<AutomationProps> {
       : "starts-again";
   }
 
+  public forgetsEventsOf(before: AutomationAggregate | null): boolean {
+    const known = before?.starts ?? null;
+    const { starts } = this.props;
+    return (
+      known?.kind === "tool" &&
+      (starts.kind !== "tool" || !readsAlike(known, starts))
+    );
+  }
+
   public isAsRead(read: AutomationAggregate): boolean {
     return this.updatedAt.getTime() === read.updatedAt.getTime();
   }

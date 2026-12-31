@@ -1,5 +1,4 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import type { TrustTriggerToolResponseDto } from "@repo/core/modules/automation/commands/trust-trigger-tool/trust-trigger-tool.response.dto";
 import {
   AUTOMATION_REPOSITORY,
@@ -13,12 +12,11 @@ import {
   TRIGGER_READING_REPOSITORY,
   type TriggerReadingRepositoryPort,
 } from "@repo/core/modules/automation/database/trigger-reading/trigger-reading.repository.port";
-import type { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
 import type { AutomationToolLevel } from "@repo/core/modules/automation/domain/automation/automation.types";
 import { OccurrenceAggregate } from "@repo/core/modules/automation/domain/occurrence/occurrence.aggregate";
 import type { TriggerEventAggregate } from "@repo/core/modules/automation/domain/trigger-event/trigger-event.aggregate";
 import {
-  TRIGGER_STOPS,
+  isSettledByTrust,
   type TriggerStop,
 } from "@repo/core/modules/automation/domain/trigger-reading/trigger-reading.types";
 import { AutomationNoticeService } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
@@ -29,14 +27,9 @@ import { TriggerFollowService } from "@repo/core/modules/automation/services/tri
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { ToolService } from "@repo/core/modules/tool/tool.service";
 
-const RESUMED: ReadonlySet<TriggerStop> = new Set(
-  TRIGGER_STOPS.filter((stop) => stop !== "burst"),
-);
-
-const SETTLED_BY_TRUST: ReadonlySet<TriggerStop> = new Set([
-  "tool-changed",
-  "tool-untrusted",
-]);
+function isSettledByResuming(stop: TriggerStop): boolean {
+  return stop !== "burst";
+}
 
 export type BurstStart =
   | { kind: "all" }
@@ -76,7 +69,7 @@ export class TriggerAnswerService {
 
   public async resume(id: string): Promise<void> {
     await this.turns.live(id);
-    await this.resumeFrom(id, RESUMED);
+    await this.resumeFrom(id, isSettledByResuming);
     void this.follow.lookNow(id);
   }
 
@@ -127,7 +120,7 @@ export class TriggerAnswerService {
     );
     await Promise.all(
       started.map(async ({ id }) => {
-        if (await this.resumeFrom(id, SETTLED_BY_TRUST)) {
+        if (await this.resumeFrom(id, isSettledByTrust)) {
           void this.follow.lookNow(id);
         }
       }),
@@ -136,12 +129,12 @@ export class TriggerAnswerService {
 
   private async resumeFrom(
     id: string,
-    stops: ReadonlySet<TriggerStop>,
+    isSettled: (stop: TriggerStop) => boolean,
   ): Promise<boolean> {
     const settled = await this.turns.alone(id, async () => {
       const reading = await this.readings.getById(id);
       const stop = reading?.stop ?? null;
-      if (reading === null || stop === null || !stops.has(stop)) {
+      if (reading === null || stop === null || !isSettled(stop)) {
         return null;
       }
       reading.resume(this.clock.now());
@@ -175,7 +168,10 @@ export class TriggerAnswerService {
     const isKept = await this.automations.insertAnswered(automation, {
       reading,
       burstAt,
-      occurrences: chosen.map((event) => this.runOf(event, { automation, at })),
+      occurrences: OccurrenceAggregate.queueAll(chosen.toReversed(), {
+        automation,
+        at,
+      }),
     });
     return isKept ? chosen.length : null;
   }
@@ -196,18 +192,5 @@ export class TriggerAnswerService {
       default:
         return [];
     }
-  }
-
-  private runOf(
-    event: TriggerEventAggregate,
-    { automation, at }: { automation: AutomationAggregate; at: Date },
-  ): OccurrenceAggregate {
-    return OccurrenceAggregate.queue({
-      id: uuidV7(at),
-      taskId: uuidV7(at),
-      automation,
-      eventId: event.id,
-      at,
-    });
   }
 }

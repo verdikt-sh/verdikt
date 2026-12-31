@@ -4,6 +4,7 @@ import type {
   Occurrence,
   Task,
   TaskRun,
+  TriggerStop,
 } from "@repo/sdk";
 
 import {
@@ -23,13 +24,13 @@ import {
 import type { TasksWaiting, TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { isSaved } from "~/lib/automation-cache";
 import { sidebarAutomationsOf } from "~/lib/automation-runs";
-import { shownPauseOf } from "~/lib/automation-state";
+import { shownPauseOf, stopOf } from "~/lib/automation-state";
 import { occurrenceMark } from "~/lib/occurrence-words";
 import type { SidebarGroupKey } from "~/lib/sidebar-sections";
 
 type RunsMark = "asks" | "failed" | "working";
 
-export type AutomationsMark = RunsMark | "paused";
+export type AutomationsMark = RunsMark | "paused" | "stopped";
 
 export type AutomationTreeRow =
   | {
@@ -38,6 +39,7 @@ export type AutomationTreeRow =
       automation: Automation;
       saved: boolean;
       pause: AutomationPause | null;
+      stop: TriggerStop | null;
       mark: RunsMark | null;
       waits: TasksWaiting | null;
       expanded: boolean | null;
@@ -84,7 +86,7 @@ const AUTOMATIONS_KEY: SidebarGroupKey = "label:automations";
 
 const RUNS_URGENCY = ["asks", "failed", "working"] as const;
 
-const URGENCY = ["asks", "paused", "failed", "working"] as const;
+const URGENCY = ["asks", "paused", "stopped", "failed", "working"] as const;
 
 const TASK_OF_KEY =
   /^(?:task|run|session|step|variants|variant|phase|new-session):([^/]+)/u;
@@ -133,6 +135,7 @@ function mostUrgent(
     automations.flatMap((automation) => [
       mostUrgentRun(automation.runs),
       pauseOf(automation) === null ? null : ("paused" as const),
+      stopOf(automation) === null ? null : ("stopped" as const),
     ]),
   );
   return URGENCY.find((mark) => marks.has(mark)) ?? null;
@@ -162,6 +165,7 @@ function rowsOf(
     automation,
     saved: isSaved(automation),
     pause: pauseOf(automation),
+    stop: stopOf(automation),
     mark: mostUrgentRun(hidden),
     waits: tasksWaiting(hidden, { tasks, taskRuns }),
     expanded,

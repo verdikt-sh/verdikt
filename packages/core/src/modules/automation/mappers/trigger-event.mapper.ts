@@ -14,9 +14,15 @@ import { z } from "zod";
 
 type StoredEvent = Selectable<TriggerEventTable>;
 
+export const FORGOTTEN_KEY_SEPARATOR = ":";
+
 const FIELDS_JSON = versionedJson<TriggerEventFields>(
   z.record(z.string(), z.string().nullable()),
 );
+
+function forgottenKeyPrefix(id: string): string {
+  return `${id}${FORGOTTEN_KEY_SEPARATOR}`;
+}
 
 function stateOf(stored: string): TriggerEventState {
   const state = TRIGGER_EVENT_STATES.find((one) => one === stored);
@@ -42,17 +48,20 @@ export class TriggerEventMapper implements PersistenceMapper<
   StoredEvent
 > {
   public toDomain(row: StoredEvent): TriggerEventAggregate {
+    const prefix = forgottenKeyPrefix(row.id);
+    const isForgotten = row.event_key.startsWith(prefix);
     return new TriggerEventAggregate({
       id: row.id,
       props: {
         automationId: row.automation_id,
-        key: row.event_key,
+        key: isForgotten ? row.event_key.slice(prefix.length) : row.event_key,
         title: row.title,
         at: row.at,
         by: row.by_id === null ? null : { id: row.by_id, name: row.by_name },
         fields: FIELDS_JSON.parse(row.fields),
         state: stateOf(row.state),
         lastSeenAt: row.last_seen_at,
+        isForgotten,
       },
       createdAt: row.found_at,
       updatedAt: row.last_seen_at,
@@ -63,7 +72,9 @@ export class TriggerEventMapper implements PersistenceMapper<
     return {
       id: event.id,
       automation_id: event.automationId,
-      event_key: event.key,
+      event_key: event.isForgotten
+        ? `${forgottenKeyPrefix(event.id)}${event.key}`
+        : event.key,
       title: event.title,
       at: event.at,
       by_id: event.by?.id ?? null,

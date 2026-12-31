@@ -1,8 +1,18 @@
-import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
+import { uuidsV7InOrder, uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { describe, expect, it } from "vitest";
 
 const UUID_V7 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+
+describe("uuidsV7InOrder", () => {
+  it("gives ids that sort in the order they are given, at one same time", () => {
+    const ids = uuidsV7InOrder(50, new Date("2026-11-14T10:00:00.000Z"));
+
+    expect(new Set(ids).size).toBe(50);
+    expect(ids.every((id) => UUID_V7.test(id))).toBe(true);
+    expect(ids.toSorted()).toEqual(ids);
+  });
+});
 
 describe("uuidV7", () => {
   it("writes a version 7 UUID with the RFC variant", () => {

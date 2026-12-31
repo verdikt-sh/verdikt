@@ -1,4 +1,3 @@
-import { automationStampOf } from "@repo/sdk/automation-title";
 import { Link } from "@tanstack/react-router";
 
 import { OccurrenceMark } from "~/components/occurrence-mark";
@@ -7,6 +6,7 @@ import { AttentionMarks } from "~/features/sidebar/components/attention-marks";
 import { useTasksAttention } from "~/features/sidebar/hooks/use-tasks-attention";
 import { RUNS_MARK_STATUS } from "~/features/sidebar/lib/automation-rows";
 import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
+import { occurrenceStamp } from "~/lib/occurrence-title";
 import { occurrenceMark, occurrenceText } from "~/lib/occurrence-words";
 import { waitingName } from "~/lib/unread-label";
 
@@ -21,17 +21,22 @@ const NAME =
 
 export function OccurrenceRow({ row, selected, menu }: OccurrenceRowProps) {
   const { occurrence, task } = row;
-  const at = automationStampOf(new Date(occurrence.namedAt));
+  const run = occurrenceStamp(occurrence);
   const mark = occurrenceMark(occurrence);
   const text = occurrenceText(occurrence);
   const attention = useTasksAttention(row.waits);
   const name = [
-    at,
+    run,
     text,
     ...(row.off ? ["off"] : []),
     ...(attention.waitCount > 0 ? [waitingName(attention.waiting)] : []),
   ];
-  const link = { tabIndex: -1, draggable: false, className: NAME } as const;
+  const link = {
+    title: run,
+    tabIndex: -1,
+    draggable: false,
+    className: NAME,
+  } as const;
   return (
     <div
       id={`row-${row.key}`}
@@ -62,11 +67,11 @@ export function OccurrenceRow({ row, selected, menu }: OccurrenceRowProps) {
           }}
           {...link}
         >
-          {at}
+          {run}
         </Link>
       ) : (
         <Link to="/tasks/$taskId" params={{ taskId: task.id }} {...link}>
-          {at}
+          {run}
         </Link>
       )}
       {row.off && (

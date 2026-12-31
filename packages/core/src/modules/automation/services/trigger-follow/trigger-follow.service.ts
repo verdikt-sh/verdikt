@@ -22,12 +22,15 @@ import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logg
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
 const AFTER_AN_ERROR_MS = 60_000;
+const MOST_LOOKS_AT_A_TIME = 4;
 
 @Injectable()
 export class TriggerFollowService implements OnModuleDestroy {
   readonly #passes = new CoalescedRun(() => this.pass());
   readonly #logger: LoggerPort;
   readonly #looks = new Map<string, Promise<void>>();
+  readonly #unasked = new Set<string>();
+  readonly #afresh = new Set<string>();
   readonly #writes = new Set<Promise<void>>();
   readonly #notBefore = new Map<string, Date>();
   #asked = new Set<string>();
@@ -98,6 +101,7 @@ export class TriggerFollowService implements OnModuleDestroy {
     this.#asksAll = false;
     const at = this.clock.now();
     const waits: Date[] = [];
+    const lookedAtNow = new Set(this.#looks.keys());
     try {
       const automations = await this.automations.findTriggered();
       const readings = new Map(
@@ -108,11 +112,14 @@ export class TriggerFollowService implements OnModuleDestroy {
       if (!this.isFollowing()) {
         return;
       }
+      const due: LookedAutomation[] = [];
       for (const automation of automations) {
         const { id, followedTrigger: starts } = automation;
-        const isAsked = asksAll || asked.has(id);
-        if (this.#looks.has(id)) {
-          if (isAsked) {
+        if (asksAll) {
+          this.#afresh.add(id);
+        }
+        if (lookedAtNow.has(id) || this.#looks.has(id)) {
+          if (asked.has(id)) {
             this.#asked.add(id);
           }
           continue;
@@ -120,17 +127,21 @@ export class TriggerFollowService implements OnModuleDestroy {
         const reading =
           readings.get(id) ?? TriggerReadingAggregate.begin(id, at);
         if (starts === null || reading.stop !== null) {
+          this.#afresh.delete(id);
           continue;
         }
+        const looked = { automation, starts, reading, at };
         const next = this.nextOf(reading, at);
-        if (isAsked) {
-          reading.triesAfresh();
-        } else if (next > at) {
+        if (asked.has(id)) {
+          this.#afresh.add(id);
+          this.startLook(looked);
+        } else if (this.#afresh.has(id) || next <= at) {
+          due.push(looked);
+        } else {
           waits.push(next);
-          continue;
         }
-        this.startLook({ automation, starts, reading, at });
       }
+      this.startUnasked(due);
     } catch (error) {
       this.#logger.error("the triggers of automations were not followed", {
         err: error,
@@ -148,13 +159,35 @@ export class TriggerFollowService implements OnModuleDestroy {
     return reading.isDue(at) ? at : (reading.nextLookAt ?? at);
   }
 
+  private startUnasked(due: readonly LookedAutomation[]): void {
+    const longestWaitFirst = due.toSorted(
+      (one, other) => this.dueSince(one) - this.dueSince(other),
+    );
+    const places = Math.max(0, MOST_LOOKS_AT_A_TIME - this.#unasked.size);
+    for (const looked of longestWaitFirst.slice(0, places)) {
+      this.#unasked.add(looked.automation.id);
+      this.startLook(looked);
+    }
+  }
+
+  private dueSince({ reading: { id, nextLookAt } }: LookedAutomation): number {
+    return Math.max(
+      this.#notBefore.get(id)?.getTime() ?? 0,
+      nextLookAt?.getTime() ?? 0,
+    );
+  }
+
   private startLook(looked: LookedAutomation): void {
     const { id } = looked.automation;
+    if (this.#afresh.delete(id)) {
+      looked.reading.triesAfresh();
+    }
     this.#notBefore.delete(id);
     this.#looks.set(
       id,
       this.look(looked).then(() => {
         this.#looks.delete(id);
+        this.#unasked.delete(id);
         return this.follow();
       }),
     );
@@ -187,8 +220,10 @@ export class TriggerFollowService implements OnModuleDestroy {
     const { id } = looked.automation;
     const queues = await this.looks.keep(looked, answer);
     const pause = (await this.automations.getById(id))?.pause ?? null;
-    if (queues && pause !== null) {
-      void this.rechecks.recheckDue(id);
+    if (pause !== null) {
+      void (queues
+        ? this.rechecks.recheckDue(id)
+        : this.rechecks.recheckOne(id));
     }
     void this.queue.follow(id);
   }

@@ -162,6 +162,17 @@ describe("TriggerLookDomainService", () => {
       ).toHaveLength(20);
     });
 
+    it("takes the events printed last for the newest ones when they have the same date", () => {
+      const same = Array.from({ length: 22 }, (_, index) =>
+        event(String(index)),
+      );
+      const { states } = judged(same, { hasGap: true });
+
+      expect(
+        Object.keys(states).filter((id) => states[id] === "too-old"),
+      ).toEqual(["0", "1"]);
+    });
+
     it("counts only the events that would start a run", () => {
       const { states, isBurst } = judged([
         ...many(20),

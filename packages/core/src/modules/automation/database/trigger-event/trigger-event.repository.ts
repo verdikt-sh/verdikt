@@ -58,6 +58,32 @@ export class TriggerEventRepository implements TriggerEventRepositoryPort {
     return rows.map((row) => this.#mapper.toDomain(row));
   }
 
+  public async findNextQueuedOf(
+    automationIds: readonly string[],
+  ): Promise<TriggerEventAggregate[]> {
+    const rows = await readList(automationIds, (ids) =>
+      this.db
+        .selectFrom("automation")
+        .innerJoin("trigger_event", (join) =>
+          join.on("trigger_event.id", "=", (next) =>
+            next
+              .selectFrom("automation_occurrence as run")
+              .innerJoin("trigger_event as event", "event.id", "run.event_id")
+              .select("event.id")
+              .whereRef("run.automation_id", "=", "automation.id")
+              .where("run.state", "=", "queued")
+              .orderBy("event.at")
+              .orderBy("run.id")
+              .limit(1),
+          ),
+        )
+        .selectAll("trigger_event")
+        .where("automation.id", "in", ids)
+        .execute(),
+    );
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
   public async findAsked(
     automationId: string,
     { limit }: FindAskedInput,
@@ -68,7 +94,7 @@ export class TriggerEventRepository implements TriggerEventRepositoryPort {
       .where("automation_id", "=", automationId)
       .where("state", "=", "asked")
       .orderBy("at", "desc")
-      .orderBy("id")
+      .orderBy("id", "desc")
       .$if(limit !== null, (query) => query.limit(limit ?? 0))
       .execute();
     return rows.map((row) => this.#mapper.toDomain(row));

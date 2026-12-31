@@ -13,6 +13,7 @@ import { useShownSpace } from "~/hooks/use-current-organisation";
 import {
   type AutomationCreation,
   AutomationRefusedError,
+  rereadAutomation,
   rereadRuns,
   withCreated,
   withRunStatus,
@@ -75,6 +76,7 @@ export function useUpdateAutomation() {
         { queryKey: orpc.automation.list.key() },
         (list) => (list === undefined ? list : withSaved(list, saved)),
       );
+      void rereadAutomation(queryClient, saved.id);
     },
   });
 }

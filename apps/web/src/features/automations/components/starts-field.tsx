@@ -8,6 +8,7 @@ import {
 } from "~/components/ui/segmented-control";
 import { CautionNote } from "~/features/automations/components/caution-note";
 import type { AutomationDraft } from "~/features/automations/stores/automation-drafts";
+import { MESSAGES } from "~/lib/messages";
 
 type StartsBy = AutomationDraft["startsBy"];
 
@@ -66,8 +67,7 @@ export function StartsField({
       </FieldDescription>
       {unknown && (
         <CautionNote>
-          Started by something this version of Verdikt does not know. Saving
-          replaces it with what you choose here.
+          {`${MESSAGES["TRIGGER.UNKNOWN"].text}. Saving replaces it with what you choose here.`}
         </CautionNote>
       )}
     </Field>
