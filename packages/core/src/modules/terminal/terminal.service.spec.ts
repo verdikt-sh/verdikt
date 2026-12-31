@@ -46,6 +46,18 @@ const GRACE_MS = 150;
 const LIMIT = 64;
 const CLAUDE = { program: "agent", taskId: null, sessionId: null } as const;
 
+function holdTime(): void {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+}
+
+async function leave(page: MessageChannel["port1"]): Promise<void> {
+  const waiting = vi.getTimerCount();
+  page.close();
+  while (vi.getTimerCount() === waiting) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
 describe("TerminalService", () => {
   let bed: ProcessTestBed;
   let scripts: ScriptBed;
@@ -530,14 +542,15 @@ describe("TerminalService", () => {
     it("keeps the program for the grace period, and gives it to a new port that attaches", async () => {
       const { terminalId, page } = offer();
       await open(terminalId);
-      page.close();
-      await pause(GRACE_MS / 3);
+      holdTime();
+      await leave(page);
+      await vi.advanceTimersByTimeAsync(GRACE_MS - 1);
       const again = new MessageChannel();
       const frames = framesOf(again.port1);
       terminals.offerTerminalPort(terminalId, again.port2);
 
       expect(terminals.attach({ terminalId })).toBeUndefined();
-      await pause(GRACE_MS * 2);
+      await vi.advanceTimersByTimeAsync(GRACE_MS * 2);
 
       expect(bed.registry.state?.processes).toHaveLength(1);
       expect(bed.ptys.spawned[0]?.disposed).toBe(false);
@@ -571,17 +584,18 @@ describe("TerminalService", () => {
     it("starts the grace period again each time the attached port closes", async () => {
       const { terminalId, page } = offer();
       await open(terminalId);
-      page.close();
-      await pause(GRACE_MS / 2);
+      holdTime();
+      await leave(page);
+      await vi.advanceTimersByTimeAsync(GRACE_MS - 1);
       const again = new MessageChannel();
       terminals.offerTerminalPort(terminalId, again.port2);
       terminals.attach({ terminalId });
-      await pause(GRACE_MS / 2);
 
-      again.port1.close();
-      await pause(GRACE_MS / 2);
+      await leave(again.port1);
+      await vi.advanceTimersByTimeAsync(GRACE_MS - 1);
 
       expect(bed.registry.state?.processes).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1);
       await vi.waitFor(() => {
         expect(bed.registry.state?.processes).toEqual([]);
       });
@@ -776,10 +790,10 @@ describe("TerminalService", () => {
     it("keeps a program that exited while away for one attach within the grace period: its final screen, its exit, then the port closes", async () => {
       const { terminalId, page } = offer();
       await open(terminalId);
-      page.close();
-      await pause(GRACE_MS / 3);
+      holdTime();
+      await leave(page);
       bed.ptys.spawned[0]?.exit({ code: 3, signal: null, error: null });
-      await pause(GRACE_MS / 3);
+      await vi.advanceTimersByTimeAsync(GRACE_MS - 1);
       const again = attachAgain(terminalId);
 
       expect(again.attach()).toBeUndefined();
@@ -893,8 +907,9 @@ describe("TerminalService", () => {
 
     it("counts a detached terminal, and frees its place once it is closed", async () => {
       const first = await openFull();
-      first.page.close();
-      await pause(GRACE_MS / 3);
+      holdTime();
+      await leave(first.page);
+      await vi.advanceTimersByTimeAsync(GRACE_MS - 1);
 
       await expect(oneMore().opening).rejects.toBeInstanceOf(
         TerminalLimitReachedException,
@@ -918,10 +933,11 @@ describe("TerminalService", () => {
 
     it("counts a terminal whose program ended while detached until its grace period ends", async () => {
       const first = await openFull();
-      first.page.close();
-      await pause(GRACE_MS / 3);
+      holdTime();
+      await leave(first.page);
       bed.ptys.spawned[0]?.exit({ code: 0, signal: null, error: null });
       await bed.ptys.spawned[0]?.exited;
+      await vi.advanceTimersByTimeAsync(GRACE_MS - 1);
 
       await expect(oneMore().opening).rejects.toBeInstanceOf(
         TerminalLimitReachedException,
