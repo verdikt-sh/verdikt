@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -1003,8 +1003,8 @@ describe("CliGitAdapter's detached worktree add, while another git writes the en
       GIT_COMMITTER_NAME: "Test",
       GIT_COMMITTER_EMAIL: "test@example.invalid",
     };
-    spawnSync("git", ["init", "--quiet", root], { env });
-    spawnSync("git", ["commit", "--quiet", "--allow-empty", "-m", "first"], {
+    execFileSync("git", ["init", "--quiet", root], { env });
+    execFileSync("git", ["commit", "--quiet", "--allow-empty", "-m", "first"], {
       cwd: root,
       env,
     });

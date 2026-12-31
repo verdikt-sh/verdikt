@@ -43,6 +43,7 @@ export const MAX_BYTES = 1024 * 1024;
 const FAILURES_TOLD_MAX_LENGTH = 1024 * 1024;
 const XCODE_SELECT = "/usr/bin/xcode-select";
 const NO_MATCH_EXIT = 1;
+const FATAL_EXIT = 128;
 const TRIES_WHEN_CROSSED = 4;
 
 export type GitFilters = string[] | "timed-out" | null;
@@ -151,19 +152,21 @@ export class GitExecutableClient {
   }
 
   public async uncrossed<T extends RunOutput | null>(
-    run: (tried: number) => Promise<T>,
+    run: () => Promise<T>,
   ): Promise<T> {
-    let ran = await run(0);
+    let ran = await run();
     for (
       let tried = 1;
       tried < TRIES_WHEN_CROSSED &&
-      ran !== null &&
-      !succeeded(ran) &&
-      !ran.timedOut &&
+      ran?.exit.code === FATAL_EXIT &&
       isCrossedByAnotherWorktree(text(ran.stderr));
       tried += 1
     ) {
-      ran = await run(tried);
+      this.options.logger.warn(
+        "git runs again: it met the entry of a worktree another git was writing",
+        { tried },
+      );
+      ran = await run();
     }
     return ran;
   }

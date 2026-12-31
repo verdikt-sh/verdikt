@@ -2,6 +2,7 @@ import { homedir } from "node:os";
 import { MessageChannel } from "node:worker_threads";
 
 import { postMessagePortMessage } from "@orpc/client/message-port";
+import { eventLoopTurn } from "@repo/core/libs/async/event-loop-turn";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
@@ -54,7 +55,7 @@ async function leave(page: MessageChannel["port1"]): Promise<void> {
   const waiting = vi.getTimerCount();
   page.close();
   while (vi.getTimerCount() === waiting) {
-    await new Promise((resolve) => setImmediate(resolve));
+    await eventLoopTurn();
   }
 }
 

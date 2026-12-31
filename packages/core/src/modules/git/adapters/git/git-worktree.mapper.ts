@@ -126,8 +126,7 @@ export function filterOverridesOf(printed: string): string[] {
   ]);
 }
 
-const CROSSED =
-  /(?:failed to read|could not create (?:leading directories|directory) of) .*worktrees\//u;
+const CROSSED = /^fatal: failed to read .*\/worktrees\/[^/]+\/commondir\b/mu;
 
 export function isCrossedByAnotherWorktree(stderr: string): boolean {
   return CROSSED.test(stderr);

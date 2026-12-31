@@ -43,6 +43,7 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const SHUTDOWN_TIMEOUT_MS = 3000;
+const EXIT_AT_MOST_MS = 20_000;
 const TEST_TIMEOUT_MS = 60_000;
 const packageRoot = fileURLToPath(new URL("..", import.meta.url));
 const entry = fileURLToPath(new URL("entry.ts", import.meta.url));
@@ -904,6 +905,7 @@ describe("host process lifecycle", () => {
 
       expect(exit).toMatchObject({ code: 1, signal: null });
       expect(exit.ms).toBeGreaterThanOrEqual(SHUTDOWN_TIMEOUT_MS - 200);
+      expect(exit.ms).toBeLessThan(EXIT_AT_MOST_MS);
     },
     TEST_TIMEOUT_MS,
   );
