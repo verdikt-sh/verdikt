@@ -1,6 +1,7 @@
 import { AutomationLaunch } from "@repo/host/command/automation-launch";
 import { AutomationNames } from "@repo/host/command/automation-names";
 import { holdText } from "@repo/host/command/automation-text";
+import { AutomationToolTrust } from "@repo/host/command/automation-tool-trust";
 import {
   type CommandPlan,
   type CommandRunner,
@@ -23,6 +24,10 @@ export class AutomationApproveRunner implements CommandRunner<"automation approv
     at,
   }: RunnerInput<"automation approve">): Promise<CommandPlan> {
     const names = new AutomationNames(at);
+    const found = await names.detail(words.automation);
+    if (new AutomationToolTrust(at).isAsked(found.automation)) {
+      return new AutomationToolTrust(at).plan(found);
+    }
     const { automation, occurrence: held } = await names.held(words.automation);
     const { questions, tools, flowTrusts } =
       await at.host.automation.occurrence({ id: held.id });

@@ -56,6 +56,8 @@ When what it finds starts an automation
   one at each run, and the next change of the same thing has another. One that
   moves starts the same work twice.
   Name by under outputs:, and each other field an event holds.
+  A value of an input is no secret: it is kept as it is typed, on the server of
+  the organisation too. Ask for a key under secrets:.
   Exit with ${String(KEY_REFUSED_CODE)} when the key is refused, ${SERVICE_DOWN_CODES.join(" or ")} when the service is down.
 
 Then run ${TOOL_COMMAND} check <tool> until it passes.`;

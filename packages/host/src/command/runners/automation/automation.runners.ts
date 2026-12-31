@@ -5,9 +5,11 @@ import { AutomationChangeRunner } from "@repo/host/command/runners/automation/au
 import { AutomationCreateRunner } from "@repo/host/command/runners/automation/automation-create.runner";
 import { AutomationDeleteRunner } from "@repo/host/command/runners/automation/automation-delete.runner";
 import { AutomationListRunner } from "@repo/host/command/runners/automation/automation-list.runner";
+import { AutomationLookRunner } from "@repo/host/command/runners/automation/automation-look.runner";
 import { AutomationOffRunner } from "@repo/host/command/runners/automation/automation-off.runner";
 import { AutomationOnRunner } from "@repo/host/command/runners/automation/automation-on.runner";
 import { AutomationPreviewRunner } from "@repo/host/command/runners/automation/automation-preview.runner";
+import { AutomationResumeRunner } from "@repo/host/command/runners/automation/automation-resume.runner";
 import { AutomationRunRunner } from "@repo/host/command/runners/automation/automation-run.runner";
 import { AutomationRunsRunner } from "@repo/host/command/runners/automation/automation-runs.runner";
 import { AutomationShowRunner } from "@repo/host/command/runners/automation/automation-show.runner";
@@ -25,6 +27,8 @@ export const automationRunners: RunnersOf<"automation"> = {
   "automation runs": new AutomationRunsRunner(),
   "automation approve": new AutomationApproveRunner(),
   "automation skip": new AutomationSkipRunner(),
+  "automation look": new AutomationLookRunner(),
+  "automation resume": new AutomationResumeRunner(),
   "automation preview": new AutomationPreviewRunner(),
   "automation archived": new AutomationArchivedRunner(),
 };

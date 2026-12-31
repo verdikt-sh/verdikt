@@ -9,9 +9,7 @@ import {
   type TriggerReadingRepositoryPort,
 } from "@repo/core/modules/automation/database/trigger-reading/trigger-reading.repository.port";
 import { TriggerReadingAggregate } from "@repo/core/modules/automation/domain/trigger-reading/trigger-reading.aggregate";
-import { AutomationNoticeService } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
 import { AutomationRecheckService } from "@repo/core/modules/automation/services/automation-recheck/automation-recheck.service";
-import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
 import {
   type KeptAnswer,
   type LookedAutomation,
@@ -45,8 +43,6 @@ export class TriggerFollowService implements OnModuleDestroy {
     private readonly looks: TriggerLookService,
     private readonly queue: TriggerQueueService,
     private readonly rechecks: AutomationRecheckService,
-    private readonly turns: AutomationTurnService,
-    private readonly notice: AutomationNoticeService,
     private readonly clock: ClockService,
     logging: LoggingService,
   ) {
@@ -79,16 +75,6 @@ export class TriggerFollowService implements OnModuleDestroy {
     ) {
       await look;
     }
-  }
-
-  public async resume(id: string): Promise<void> {
-    await this.turns.live(id);
-    const reading = await this.readings.getById(id);
-    if (reading?.resume(this.clock.now()) === true) {
-      await this.readings.save(reading);
-      this.notice.changed(id);
-    }
-    void this.lookNow(id);
   }
 
   public async onModuleDestroy(): Promise<void> {

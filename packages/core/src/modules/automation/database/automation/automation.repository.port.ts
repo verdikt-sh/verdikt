@@ -18,6 +18,12 @@ export interface InsertFoundInput {
   forgetsSeenBefore: Date | null;
 }
 
+export interface InsertAnsweredInput {
+  reading: TriggerReadingAggregate;
+  burstAt: Date;
+  occurrences: readonly OccurrenceAggregate[];
+}
+
 export interface AutomationRepositoryPort extends RepositoryPort<AutomationAggregate> {
   findOfRepo(repoId: string): Promise<AutomationAggregate[]>;
   findFollowed(): Promise<AutomationAggregate[]>;
@@ -38,5 +44,9 @@ export interface AutomationRepositoryPort extends RepositoryPort<AutomationAggre
   insertFound(
     automation: AutomationAggregate,
     input: InsertFoundInput,
+  ): Promise<boolean>;
+  insertAnswered(
+    automation: AutomationAggregate,
+    input: InsertAnsweredInput,
   ): Promise<boolean>;
 }

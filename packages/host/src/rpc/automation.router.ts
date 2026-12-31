@@ -1,6 +1,12 @@
 import { implement } from "@orpc/server";
 import type { HostContext } from "@repo/host/rpc/host.router";
 import {
+  toAnswerBurstCommand,
+  toBurstAnswered,
+  toLookAtTriggerCommand,
+  toResumeTriggerCommand,
+  toTriggerToolTrusted,
+  toTrustTriggerToolCommand,
   toApproveOccurrenceCommand,
   toArchivedAutomations,
   toArchivedRunPage,
@@ -83,6 +89,26 @@ export const automationRouter = {
   skip: os.automation.skip.handler(async ({ context, input }) =>
     toFoundOccurrence(
       await context.commandBus.execute(toSkipOccurrenceCommand(input)),
+    ),
+  ),
+  look: os.automation.look.handler(async ({ context, input }) =>
+    toFoundAutomation(
+      await context.commandBus.execute(toLookAtTriggerCommand(input)),
+    ),
+  ),
+  resume: os.automation.resume.handler(async ({ context, input }) =>
+    toFoundAutomation(
+      await context.commandBus.execute(toResumeTriggerCommand(input)),
+    ),
+  ),
+  answerBurst: os.automation.answerBurst.handler(async ({ context, input }) =>
+    toBurstAnswered(
+      await context.commandBus.execute(toAnswerBurstCommand(input)),
+    ),
+  ),
+  trustTool: os.automation.trustTool.handler(async ({ context, input }) =>
+    toTriggerToolTrusted(
+      await context.commandBus.execute(toTrustTriggerToolCommand(input)),
     ),
   ),
   runsOfTasks: os.automation.runsOfTasks.handler(async ({ context, input }) =>

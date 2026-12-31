@@ -340,6 +340,7 @@ function detailOf(
     inputs: { client: "acme" },
     secretInputs: [{ name: "token", kept: true }],
     needsEvent: false,
+    askedEvents: [],
     ...more,
   };
 }

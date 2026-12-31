@@ -2,15 +2,21 @@ import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
 import {
+  queued,
+  written,
+} from "@repo/core/modules/automation/database/automation-write.tables";
+import {
   AUTOMATION_DB,
   type AutomationDb,
 } from "@repo/core/modules/automation/database/automation.tables";
 import type {
   AutomationRepositoryPort,
+  InsertAnsweredInput,
   InsertDueInput,
   InsertFoundInput,
 } from "@repo/core/modules/automation/database/automation/automation.repository.port";
 import {
+  burstStillAsked,
   readingUnmoved,
   replacingTheReading,
 } from "@repo/core/modules/automation/database/trigger-reading.tables";
@@ -23,20 +29,14 @@ import {
 import { OccurrenceMapper } from "@repo/core/modules/automation/mappers/occurrence.mapper";
 import { TriggerEventMapper } from "@repo/core/modules/automation/mappers/trigger-event.mapper";
 import { TriggerReadingMapper } from "@repo/core/modules/automation/mappers/trigger-reading.mapper";
-import type {
-  ExpressionBuilder,
-  InsertQueryBuilder,
-  InsertResult,
-  Kysely,
-  Selectable,
-} from "kysely";
+import type { ExpressionBuilder, Kysely, Selectable } from "kysely";
 
 type AutomationTables =
   AutomationDb extends Kysely<infer Tables> ? Tables : never;
 
 type AutomationRow = Selectable<AutomationTables["automation"]>;
 
-const EVENTS_A_STATEMENT = 500;
+const ROWS_A_STATEMENT = 500;
 
 const WAITING_STATES = ["queued", "starting", "held"] as const;
 
@@ -73,69 +73,12 @@ function changedAmong(
     .map(({ id }) => id);
 }
 
-function queued(ids: readonly string[]) {
-  return (
-    insert: InsertQueryBuilder<
-      AutomationTables,
-      "automation_outbox",
-      InsertResult
-    >,
-  ) =>
-    insert
-      .columns(["org_id", "automation_id", "revision"])
-      .expression((builder) =>
-        builder
-          .selectFrom("automation")
-          .innerJoin(
-            "automation_outbox_target",
-            "automation_outbox_target.org_id",
-            "automation.org_id",
-          )
-          .select([
-            "automation.org_id",
-            "automation.id",
-            builder.lit(1).as("revision"),
-          ])
-          .where("automation.id", "in", ids),
-      )
-      .onConflict((conflict) =>
-        conflict.columns(["org_id", "automation_id"]).doUpdateSet((update) => ({
-          revision: update("automation_outbox.revision", "+", 1),
-        })),
-      )
-      .returning("org_id");
-}
-
-function written(rows: readonly AutomationRow[]) {
-  return (
-    insert: InsertQueryBuilder<AutomationTables, "automation", InsertResult>,
-  ) =>
-    insert.values(rows).onConflict((conflict) =>
-      conflict.column("id").doUpdateSet((update) => ({
-        org_id: update.ref("excluded.org_id"),
-        owner: update.ref("excluded.owner"),
-        name: update.ref("excluded.name"),
-        flow_level: update.ref("excluded.flow_level"),
-        flow_name: update.ref("excluded.flow_name"),
-        repo_id: update.ref("excluded.repo_id"),
-        repo_name: update.ref("excluded.repo_name"),
-        repo_remote: update.ref("excluded.repo_remote"),
-        launch_text: update.ref("excluded.launch_text"),
-        inputs: update.ref("excluded.inputs"),
-        agent: update.ref("excluded.agent"),
-        cron: update.ref("excluded.cron"),
-        trigger: update.ref("excluded.trigger"),
-        enabled: update.ref("excluded.enabled"),
-        device_id: update.ref("excluded.device_id"),
-        take_overs: update.ref("excluded.take_overs"),
-        checked_until: update.ref("excluded.checked_until"),
-        paused_reason: update.ref("excluded.paused_reason"),
-        paused_inputs: update.ref("excluded.paused_inputs"),
-        paused_problem: update.ref("excluded.paused_problem"),
-        updated_at: update.ref("excluded.updated_at"),
-        deleted_at: update.ref("excluded.deleted_at"),
-      })),
-    );
+function inStatements<Row>(rows: readonly Row[]): Row[][] {
+  return Array.from(
+    { length: Math.ceil(rows.length / ROWS_A_STATEMENT) },
+    (_, index) =>
+      rows.slice(index * ROWS_A_STATEMENT, (index + 1) * ROWS_A_STATEMENT),
+  );
 }
 
 function stillFollowed({ id, updatedAt }: AutomationAggregate) {
@@ -335,10 +278,10 @@ export class AutomationRepository implements AutomationRepositoryPort {
       if (followed === undefined) {
         return;
       }
-      for (let from = 0; from < found.length; from += EVENTS_A_STATEMENT) {
+      for (const some of inStatements(found)) {
         await trx
           .insertInto("trigger_event")
-          .values(found.slice(from, from + EVENTS_A_STATEMENT))
+          .values(some)
           .onConflict((conflict) =>
             conflict.column("id").doUpdateSet((update) => ({
               last_seen_at: update.ref("excluded.last_seen_at"),
@@ -371,6 +314,52 @@ export class AutomationRepository implements AutomationRepositoryPort {
       if (runs.length > 0) {
         await trx.insertInto("automation_occurrence").values(runs).execute();
       }
+      await trx
+        .insertInto("trigger_reading")
+        .values(this.#readings.toPersistence(reading))
+        .$call(replacingTheReading)
+        .execute();
+      kept = true;
+    });
+    return kept;
+  }
+
+  public async insertAnswered(
+    automation: AutomationAggregate,
+    { reading, burstAt, occurrences }: InsertAnsweredInput,
+  ): Promise<boolean> {
+    let kept = false;
+    await this.db.transaction().execute(async (trx) => {
+      const asked = await trx
+        .selectFrom("automation")
+        .select("id")
+        .where(stillFollowed(automation))
+        .where(burstStillAsked(automation.id, burstAt))
+        .executeTakeFirst();
+      if (asked === undefined) {
+        return;
+      }
+      for (const some of inStatements(occurrences)) {
+        const runs = some.map((run) => this.#occurrences.toPersistence(run));
+        await trx.insertInto("automation_occurrence").values(runs).execute();
+        await trx
+          .updateTable("trigger_event")
+          .set({ state: "counted" })
+          .where("automation_id", "=", automation.id)
+          .where("state", "=", "asked")
+          .where(
+            "id",
+            "in",
+            runs.flatMap(({ event_id: eventId }) => eventId ?? []),
+          )
+          .execute();
+      }
+      await trx
+        .updateTable("trigger_event")
+        .set({ state: "known" })
+        .where("automation_id", "=", automation.id)
+        .where("state", "=", "asked")
+        .execute();
       await trx
         .insertInto("trigger_reading")
         .values(this.#readings.toPersistence(reading))

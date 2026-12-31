@@ -7,6 +7,7 @@ import {
   type TriggerEventFields,
   type TriggerEventState,
 } from "@repo/core/modules/automation/domain/trigger-event/trigger-event.types";
+import type { TriggerEventResponseDto } from "@repo/core/modules/automation/queries/list-occurrences/list-occurrences.response.dto";
 import type { TriggerEventTable } from "@repo/db/sqlite/tables/trigger-event.table";
 import type { Selectable } from "kysely";
 import { z } from "zod";
@@ -25,6 +26,15 @@ function stateOf(stored: string): TriggerEventState {
     );
   }
   return state;
+}
+
+export function toTriggerEventResponse({
+  id,
+  title,
+  by,
+  at,
+}: TriggerEventAggregate): TriggerEventResponseDto {
+  return { id, title, by, at };
 }
 
 export class TriggerEventMapper implements PersistenceMapper<

@@ -25,6 +25,10 @@ import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { fakeFlowDiskOf } from "@repo/core/test-utils/flow-testing";
 import { fakeSkillDiskOf } from "@repo/core/test-utils/skill-testing";
 import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
+import {
+  fakeToolDiskOf,
+  PERSONAL_TOOLS,
+} from "@repo/core/test-utils/tool-testing";
 import { CommandQuestionFeed } from "@repo/host/command/command-question-feed";
 import { CommandWrites } from "@repo/host/command/command-writes";
 import { HostModule } from "@repo/host/host.module";
@@ -269,6 +273,89 @@ describe("the automation routes", () => {
     await expect(
       client.automation.runNow({ id: automation?.automation.id ?? "" }),
     ).rejects.toMatchObject({ code: "AUTOMATION.NEEDS_EVENT" });
+  });
+
+  it("offers a tool that starts automations, says that nobody trusted it, and trusts only what was shown", async () => {
+    fakeToolDiskOf(app).put(
+      `${PERSONAL_TOOLS}/ready-tickets.py`,
+      "# Finds the tickets.\n# trigger: true\n# secrets: [TICKET_KEY]\n# outputs: [by, url]\n",
+    );
+    const { tools } = await client.tool.triggers();
+    expect(tools).toMatchObject([
+      {
+        level: "personal",
+        repoId: null,
+        name: "ready-tickets",
+        description: "Finds the tickets.",
+        fields: [{ name: "url" }],
+        saysWhoActed: true,
+        secrets: [{ name: "TICKET_KEY", found: "missing", ready: false }],
+        trust: "new",
+        problem: null,
+      },
+    ]);
+    await app.get(AutomationService).recovered();
+    const { automation } = await client.automation.create({
+      ...form({ client: "acme" }),
+      starts: {
+        kind: "tool",
+        tool: { level: "personal", name: "ready-tickets" },
+        values: {},
+        whose: { kind: "everyone" },
+        fills: { inputs: {}, launchText: null },
+        everyMinutes: 1,
+      },
+    });
+    const id = automation?.automation.id ?? "";
+    const { automation: looked } = await client.automation.look({ id });
+    expect(looked).toMatchObject({
+      automation: {
+        reading: {
+          stop: { reason: "tool-untrusted" },
+          failure: null,
+          nextLookAt: null,
+          queued: 0,
+          asked: 0,
+        },
+      },
+      askedEvents: [],
+    });
+    expect(
+      await client.automation.answerBurst({
+        id,
+        burstAt: new Date().toISOString(),
+        start: { kind: "all" },
+      }),
+    ).toMatchObject({ outcome: "gone", queued: 0 });
+
+    const ref = {
+      level: "personal",
+      repoId: null,
+      name: "ready-tickets",
+    } as const;
+    expect(
+      await client.automation.trustTool({ ...ref, fingerprint: "another" }),
+    ).toMatchObject({ outcome: "changed", tool: { trust: "new" } });
+    expect(
+      await client.automation.trustTool({
+        level: "project",
+        repoId,
+        name: ref.name,
+        fingerprint: tools[0]?.fingerprint ?? "",
+      }),
+    ).toEqual({ outcome: "not-personal", tool: null });
+    expect(
+      await client.automation.trustTool({
+        ...ref,
+        fingerprint: tools[0]?.fingerprint ?? "",
+      }),
+    ).toMatchObject({ outcome: "trusted", tool: { trust: "trusted" } });
+    await vi.waitFor(async () => {
+      const { automation: now } = await client.automation.get({ id });
+      expect(now?.automation.reading?.stop?.reason).toBe("secret-missing");
+    });
+    const { automation: resumed } = await client.automation.resume({ id });
+    expect(resumed?.automation.reading).not.toBeNull();
   });
 
   it("skips a held run, turns the automation off, and removes it", async () => {

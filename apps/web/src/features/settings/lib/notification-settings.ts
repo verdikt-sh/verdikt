@@ -114,7 +114,7 @@ const EVENT_GROUPS: readonly EventGroup[] = [
       { name: "tool-ask", detail: "Before it runs, when it says so." },
       {
         name: "automation-held",
-        detail: "It is paused or held until you act.",
+        detail: "It is paused, held or stopped until you act.",
       },
       {
         name: "flow-stuck",

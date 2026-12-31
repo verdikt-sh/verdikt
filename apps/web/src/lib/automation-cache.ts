@@ -6,6 +6,7 @@ import type {
   Occurrence,
   OccurrenceDetail,
   OccurrencePage,
+  TriggerReading,
   TurnAutomationInput,
 } from "@repo/sdk";
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
@@ -22,6 +23,15 @@ export type AutomationCreation = {
 type Rereads = { begun: number; shown: number };
 
 const NOT_SAVED_YET = "new:";
+
+const NOT_LOOKED_YET: TriggerReading = {
+  lookedAt: null,
+  nextLookAt: null,
+  failure: null,
+  stop: null,
+  queued: 0,
+  asked: 0,
+};
 
 const rereadsOf = new WeakMap<QueryClient, Map<string, Rereads>>();
 
@@ -61,6 +71,7 @@ export function withCreated(
         runsHere: true,
         repoMissing: false,
         missingSecrets: [],
+        reading: starts.kind === "schedule" ? null : NOT_LOOKED_YET,
         lastRun: null,
         runs: [],
       },

@@ -8,6 +8,8 @@ export interface TriggerReadingTable {
   next_look_at: Date | null;
   failure: string | null;
   failing_since: Date | null;
+  problem: string | null;
+  told_at: Date | null;
   tries: number;
   stop: string | null;
   stopped_at: Date | null;
@@ -23,6 +25,8 @@ export const TRIGGER_READING_COLUMNS = {
   next_look_at: { kind: "timestamp", nullable: true, optional: true },
   failure: { kind: "text", nullable: true, optional: true },
   failing_since: { kind: "timestamp", nullable: true, optional: true },
+  problem: { kind: "text", nullable: true, optional: true },
+  told_at: { kind: "timestamp", nullable: true, optional: true },
   tries: { kind: "number", nullable: false, optional: false },
   stop: { kind: "text", nullable: true, optional: true },
   stopped_at: { kind: "timestamp", nullable: true, optional: true },

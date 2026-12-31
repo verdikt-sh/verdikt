@@ -30,6 +30,7 @@ export function runTable(
     columns: [
       { head: "when", cell: ({ namedAt }) => momentText(namedAt), whole: true },
       { head: "by", cell: ({ trigger }) => STARTED_BY[trigger] },
+      { head: "about", cell: ({ event }) => event?.title ?? null },
       { head: "became", cell: occurrenceText },
       {
         head: "task",

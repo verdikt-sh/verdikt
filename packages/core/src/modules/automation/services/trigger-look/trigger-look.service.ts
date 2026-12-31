@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
+import { cutOnWord, onOneLine } from "@repo/core/libs/text/short-text";
 import {
   AUTOMATION_REPOSITORY,
   type AutomationRepositoryPort,
@@ -20,6 +21,7 @@ import type {
   TriggerStop,
 } from "@repo/core/modules/automation/domain/trigger-reading/trigger-reading.types";
 import { AutomationNoticeService } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
+import { AutomationProblemService } from "@repo/core/modules/automation/services/automation-problem/automation-problem.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -30,6 +32,7 @@ import {
   type TriggerNotRun,
 } from "@repo/core/modules/tool/tool.service";
 
+const PROBLEM_LENGTH = 300;
 const FORGOTTEN_AFTER_MS = 30 * 24 * 60 * 60_000;
 
 const STOPS = {
@@ -73,6 +76,7 @@ export class TriggerLookService {
     private readonly tools: ToolService,
     private readonly network: NetworkService,
     private readonly notice: AutomationNoticeService,
+    private readonly problems: AutomationProblemService,
     private readonly clock: ClockService,
     logging: LoggingService,
   ) {
@@ -133,15 +137,23 @@ export class TriggerLookService {
     answer: KeptAnswer,
   ): Promise<boolean> {
     const { automation, reading, at } = looked;
-    const { failure, stop, isFirst } = reading;
+    const { failure, stop, isFirst, toldAt } = reading;
     const endedAt = this.clock.now();
     let found = NOTHING_FOUND;
     switch (answer.kind) {
       case "failed":
-        reading.failed(answer.failure, { at, endedAt });
+        reading.failed(answer.failure, {
+          at,
+          endedAt,
+          problem: this.problemIn(answer),
+        });
         break;
       case "stopped":
-        reading.stopped(answer.stop, { at, endedAt });
+        reading.stopped(answer.stop, {
+          at,
+          endedAt,
+          problem: this.problemIn(answer),
+        });
         break;
       case "found":
         found = await this.foundIn(looked, { answer, foundAt: endedAt });
@@ -159,10 +171,19 @@ export class TriggerLookService {
       this.tellMoved(looked, answer);
     }
     const queues = found.occurrences.length > 0;
-    if (isMoved || isFirst || queues) {
+    if (isMoved || isFirst || queues || answer.kind !== "found") {
       this.notice.changed(automation.id);
     }
+    await this.problems.triggerLooked(automation, {
+      reading,
+      toldBefore: toldAt,
+      asked: found.events.filter(({ state }) => state === "asked").length,
+    });
     return queues;
+  }
+
+  private problemIn({ said }: { said: string | null }): string | null {
+    return said === null ? null : cutOnWord(onOneLine(said), PROBLEM_LENGTH);
   }
 
   private async foundIn(

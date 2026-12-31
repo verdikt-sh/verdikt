@@ -418,6 +418,16 @@ describe("TriggerQueueService", () => {
       bed.clock.advance(2 * 60 * MINUTE);
       await queue.follow(id);
       await stay({ "21st": "queued", "22nd": "queued" });
+      expect(
+        bed.notifier.notified.filter(
+          ({ subtitle }) => subtitle === "Too many runs",
+        ),
+      ).toMatchObject([
+        {
+          id: `automation-trigger:${id}`,
+          body: "It started 20 runs in one hour, so the next ones wait. Check that they do not start each other, then resume the automation.",
+        },
+      ]);
 
       await bed.automations.resume(id);
       await are({ "21st": "working", "22nd": "queued" });

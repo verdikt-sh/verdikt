@@ -7,6 +7,10 @@ import type { OccurrenceTrigger } from "@repo/core/modules/automation/domain/occ
 import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import {
+  ToolService,
+  type TriggerAnswer,
+} from "@repo/core/modules/tool/tool.service";
+import {
   type AutomationBed,
   bootAutomations,
   createAutomation,
@@ -14,6 +18,7 @@ import {
   REPORT,
   runAutomation,
   runOnceLaunched,
+  TOOL_START,
   trustScripts,
 } from "@repo/core/test-utils/automation-testing";
 import { tellFlowRunEnded } from "@repo/core/test-utils/notification-testing";
@@ -73,6 +78,14 @@ describe("AutomationProblemService", () => {
     vi.restoreAllMocks();
     await bed.module.close();
   });
+
+  function cleared(id: string): number {
+    return bed.notifier.cleared.filter(
+      (scope) =>
+        scope.kind === "notification" &&
+        scope.id === `automation-trigger:${id}`,
+    ).length;
+  }
 
   function told(): string[] {
     return bed.notifier.notified.map(({ body }) => body);
@@ -258,8 +271,185 @@ describe("AutomationProblemService", () => {
     });
   });
 
+  describe("a trigger", () => {
+    const MINUTE = 60_000;
+    const REFUSED: TriggerAnswer = { kind: "key-refused", failure: "401" };
+    const NOTHING: TriggerAnswer = { kind: "read", me: "u1", events: [] };
+    const BROKEN: TriggerAnswer = { kind: "broken", failure: "No JSON" };
+    const reads = vi.fn<() => Promise<TriggerAnswer>>();
+
+    beforeEach(() => {
+      reads.mockReset().mockResolvedValue(NOTHING);
+      const tools = bed.module.get(ToolService, { strict: false });
+      vi.spyOn(tools, "readTrigger").mockImplementation(reads);
+      vi.spyOn(tools, "triggerTool").mockResolvedValue({
+        level: "personal",
+        repoId: null,
+        name: "ready-tickets",
+        description: null,
+        inputs: [],
+        fields: [],
+        saysWhoActed: true,
+        secrets: [{ name: "TICKET_KEY", found: "device", ready: true }],
+        fingerprint: "v1",
+        trust: "trusted",
+        problem: null,
+      });
+    });
+
+    async function follows(): Promise<string> {
+      await bed.automations.recovered();
+      const { id } = await createAutomation(bed, {
+        name: "Fix tickets",
+        starts: { ...TOOL_START, whose: { kind: "everyone" } },
+        inputs: {},
+      });
+      await looks(id, 0);
+      return id;
+    }
+
+    async function looks(id: string, minutes = 1): Promise<void> {
+      bed.clock.advance(minutes * MINUTE);
+      await bed.automations.lookNow(id);
+    }
+
+    it("that stops is told once, with what to do, and opens its automation", async () => {
+      const id = await follows();
+      reads.mockResolvedValue(REFUSED);
+      await looks(id);
+      await looks(id);
+      await bed.automations.woke();
+      await bed.automations.recovered();
+
+      expect(bed.notifier.notified).toEqual([
+        {
+          id: `automation-trigger:${id}`,
+          kind: "needs-you",
+          title: "Fix tickets",
+          subtitle: "Key refused",
+          body: "TICKET_KEY was refused. Change it, then resume the automation.",
+          target: { kind: "automation", automationId: id },
+          sound: true,
+        },
+      ]);
+    });
+
+    it.each<{ answer: TriggerAnswer; says: string }>([
+      {
+        answer: { kind: "not-run", reason: "changed", failure: "x" },
+        says: "ready-tickets changed since you trusted it. Read the change and trust it to go on.",
+      },
+      {
+        answer: { kind: "not-run", reason: "untrusted", failure: "x" },
+        says: "ready-tickets is not trusted yet. Read it and trust it to start.",
+      },
+      {
+        answer: { kind: "not-run", reason: "missing", failure: "x" },
+        says: "ready-tickets is no longer one of your tools that start automations. Put it back or choose another one.",
+      },
+      {
+        answer: {
+          kind: "not-run",
+          reason: "secret-missing",
+          failure: "TICKET_KEY is missing.",
+        },
+        says: "TICKET_KEY is missing. Once it is set, resume the automation.",
+      },
+      {
+        answer: {
+          kind: "read",
+          me: "u1",
+          events: Array.from({ length: 21 }, (_, index) => ({
+            id: `new-${String(index)}`,
+            title: "New",
+            at: null,
+            by: null,
+            fields: {},
+          })),
+        },
+        says: "ready-tickets found 21 new events at once, and none was started. Choose which ones to start.",
+      },
+    ])("says: $says", async ({ answer, says }) => {
+      const id = await follows();
+      reads.mockResolvedValueOnce(answer);
+      await looks(id);
+
+      expect(told()).toEqual([says]);
+    });
+
+    it("takes its notification back once resumed, and does not tell the same refusal again", async () => {
+      const id = await follows();
+      reads.mockResolvedValue(REFUSED);
+      await looks(id);
+      const before = cleared(id);
+      await bed.automations.resume(id);
+      expect(cleared(id)).toBe(before + 1);
+
+      await looks(id);
+      expect(told()).toHaveLength(1);
+
+      reads.mockResolvedValueOnce(NOTHING);
+      await bed.automations.resume(id);
+      await looks(id);
+      await looks(id);
+      expect(told()).toHaveLength(2);
+    });
+
+    it("whose tool is broken for an hour is told once, and taken back when it works", async () => {
+      const id = await follows();
+      reads.mockResolvedValue(BROKEN);
+      await looks(id);
+      await looks(id, 30);
+      expect(told()).toEqual([]);
+
+      await looks(id, 30);
+      await looks(id, 60);
+      expect(told()).toEqual([
+        "ready-tickets has failed for an hour, so nothing starts. Fix it: No JSON.",
+      ]);
+
+      const before = cleared(id);
+      reads.mockResolvedValue(NOTHING);
+      await looks(id);
+      expect(cleared(id)).toBe(before + 1);
+    });
+
+    it("whose service is down, or that has no network, says nothing", async () => {
+      const id = await follows();
+      reads.mockResolvedValue({ kind: "down", failure: "503" });
+      await looks(id);
+      await looks(id, 90);
+      bed.network.goOffline();
+      await looks(id, 90);
+
+      expect(told()).toEqual([]);
+    });
+
+    it("keeps its notification while the automation is renamed, and takes it back once turned off", async () => {
+      const id = await follows();
+      reads.mockResolvedValue(REFUSED);
+      await looks(id);
+      const before = cleared(id);
+      const { repo } = (await bed.automations.get(id)) ?? {};
+      await bed.automations.update({
+        id,
+        name: "Fix the tickets",
+        flow: { level: "project", name: "report" },
+        repoId: repo?.id ?? "",
+        launchText: null,
+        inputs: {},
+        agent: null,
+        starts: { ...TOOL_START, whose: { kind: "everyone" } },
+      });
+      expect(cleared(id)).toBe(before);
+
+      await bed.automations.turn({ id, enabled: false });
+      expect(cleared(id)).toBe(before + 1);
+    });
+  });
+
   describe("the end of a flow run", () => {
-    it.each(["schedule", "catch-up"] as const)(
+    it.each(["schedule", "catch-up", "event"] as const)(
       "is not told when a %s run succeeds",
       async (trigger) => {
         await ended(bed, { trigger, status: "success" });
@@ -292,10 +482,13 @@ describe("AutomationProblemService", () => {
       expect(told()).toEqual(["The run finished."]);
     });
 
-    it("is told when a scheduled run fails", async () => {
-      await ended(bed, { trigger: "schedule", status: "failed" });
-      expect(told()).toEqual(["The run ended failed."]);
-    });
+    it.each(["schedule", "event"] as const)(
+      "is told when a run on a %s fails",
+      async (trigger) => {
+        await ended(bed, { trigger, status: "failed" });
+        expect(told()).toEqual(["The run ended failed."]);
+      },
+    );
 
     it("is told when a run the user started by hand succeeds", async () => {
       await ended(bed, { trigger: "manual", status: "success" });

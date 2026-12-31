@@ -30,6 +30,8 @@ import type {
   ToolProblemResponseDto,
   ToolResponseDto,
 } from "@repo/core/modules/tool/queries/list-tool-groups/list-tool-groups.response.dto";
+import { ListTriggerToolsQuery } from "@repo/core/modules/tool/queries/list-trigger-tools/list-trigger-tools.query";
+import type { TriggerTool as TriggerToolDto } from "@repo/core/modules/tool/tool.service";
 import type { CallingActor } from "@repo/host/command/actor";
 import { toSecretSet } from "@repo/host/rpc/mappers/flow-secret.mapper";
 import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
@@ -64,6 +66,8 @@ import type {
   ToolQuestionAnswered,
   ToolSummary,
   ToolUses,
+  TriggerTool,
+  TriggerTools,
 } from "@repo/sdk";
 
 export function toToolDiff(diff: ToolDiffDto): ToolDiff {
@@ -187,6 +191,34 @@ export function toToolGroups(list: ListToolGroupsResponseDto): ToolGroups {
     groups: list.groups.map(toToolGroup),
     personal: list.personal.map(toToolSummary),
   };
+}
+
+export function toListTriggerToolsQuery(): ListTriggerToolsQuery {
+  return new ListTriggerToolsQuery();
+}
+
+export function toTriggerTool(tool: TriggerToolDto): TriggerTool {
+  return {
+    level: tool.level,
+    repoId: tool.repoId,
+    name: tool.name,
+    description: tool.description,
+    inputs: tool.inputs.map(toToolInput),
+    fields: tool.fields.map(toToolOutput),
+    saysWhoActed: tool.saysWhoActed,
+    secrets: tool.secrets.map(({ name, found, ready }) => ({
+      name,
+      found,
+      ready,
+    })),
+    trust: tool.trust,
+    fingerprint: tool.fingerprint,
+    problem: tool.problem,
+  };
+}
+
+export function toTriggerTools(tools: TriggerToolDto[]): TriggerTools {
+  return { tools: tools.map(toTriggerTool) };
 }
 
 export function toToolDetailRead(

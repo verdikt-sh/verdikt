@@ -26,6 +26,8 @@ import {
   toToolGroups,
   toToolGuide,
   toToolUses,
+  toListTriggerToolsQuery,
+  toTriggerTools,
 } from "@repo/host/rpc/mappers/tool.mapper";
 import { hostContract } from "@repo/sdk";
 
@@ -48,6 +50,9 @@ export const toolRouter = {
     toToolFileShown(
       await context.commandBus.execute(toCreateToolFileCommand(input)),
     ),
+  ),
+  triggers: os.tool.triggers.handler(async ({ context }) =>
+    toTriggerTools(await context.queryBus.execute(toListTriggerToolsQuery())),
   ),
   uses: os.tool.uses.handler(async ({ context }) =>
     toToolUses(await context.queryBus.execute(toListToolUsesQuery())),

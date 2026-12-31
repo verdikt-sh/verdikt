@@ -1,8 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { leftOf } from "@repo/core/libs/async/versioned-stream";
 import type { SyncOutbox } from "@repo/core/libs/sync/sync-outbox";
+import type { AnswerBurstResponseDto } from "@repo/core/modules/automation/commands/answer-burst/answer-burst.response.dto";
 import type { SavedAutomationResponseDto } from "@repo/core/modules/automation/commands/create-automation/create-automation.response.dto";
 import type { RemovedAutomationResponseDto } from "@repo/core/modules/automation/commands/remove-automation/remove-automation.response.dto";
+import type { TrustTriggerToolResponseDto } from "@repo/core/modules/automation/commands/trust-trigger-tool/trust-trigger-tool.response.dto";
 import {
   OCCURRENCE_REPOSITORY,
   type OccurrencePlace,
@@ -56,6 +58,12 @@ import { OccurrenceViewService } from "@repo/core/modules/automation/services/oc
 import { ScheduleFollowService } from "@repo/core/modules/automation/services/schedule-follow/schedule-follow.service";
 import { ScheduleService } from "@repo/core/modules/automation/services/schedule/schedule.service";
 import { ShownTaskService } from "@repo/core/modules/automation/services/shown-task/shown-task.service";
+import {
+  type AnswerBurstInput,
+  type BurstStart,
+  TriggerAnswerService,
+  type TrustTriggerToolInput,
+} from "@repo/core/modules/automation/services/trigger-answer/trigger-answer.service";
 import { TriggerFollowService } from "@repo/core/modules/automation/services/trigger-follow/trigger-follow.service";
 import { TriggerQueueService } from "@repo/core/modules/automation/services/trigger-queue/trigger-queue.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
@@ -67,9 +75,12 @@ import type {
 export { AutomationSavedEvent } from "@repo/core/modules/automation/domain/automation/automation-saved.event";
 
 export type {
+  AnswerBurstInput,
   AutomationChange,
+  BurstStart,
   CreateAutomationInput,
   ShownScript,
+  TrustTriggerToolInput,
   UnattendedArchiver,
   UpdateAutomationInput,
   WatchAutomationsOptions,
@@ -137,6 +148,7 @@ export class AutomationService {
     private readonly schedule: ScheduleService,
     private readonly follow: ScheduleFollowService,
     private readonly triggers: TriggerFollowService,
+    private readonly answers: TriggerAnswerService,
     private readonly queue: TriggerQueueService,
     private readonly outbox: AutomationOutboxService,
     private readonly copies: AutomationCopyService,
@@ -251,12 +263,34 @@ export class AutomationService {
     return this.views.get(id);
   }
 
-  public lookNow(id: string): Promise<void> {
-    return this.triggers.lookNow(id);
+  public async lookNow(
+    id: string,
+  ): Promise<AutomationDetailResponseDto | null> {
+    await this.turns.live(id);
+    await this.triggers.lookNow(id);
+    return this.views.get(id);
   }
 
-  public resume(id: string): Promise<void> {
-    return this.triggers.resume(id);
+  public async resume(id: string): Promise<AutomationDetailResponseDto | null> {
+    await this.answers.resume(id);
+    return this.views.get(id);
+  }
+
+  public async answerBurst(
+    input: AnswerBurstInput,
+  ): Promise<AnswerBurstResponseDto> {
+    const queued = await this.answers.answerBurst(input);
+    return {
+      outcome: queued === null ? "gone" : "answered",
+      queued: queued ?? 0,
+      automation: await this.views.get(input.id),
+    };
+  }
+
+  public trustTool(
+    input: TrustTriggerToolInput,
+  ): Promise<TrustTriggerToolResponseDto> {
+    return this.answers.trustTool(input);
   }
 
   public async remove(id: string): Promise<RemovedAutomationResponseDto> {

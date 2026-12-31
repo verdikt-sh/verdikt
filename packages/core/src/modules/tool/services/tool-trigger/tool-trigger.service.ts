@@ -3,7 +3,10 @@ import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { CappedOutput } from "@repo/core/libs/process/capped-output";
 import { type LogLimits, OutputLog } from "@repo/core/libs/process/output-log";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
+import {
+  FlowSecretService,
+  type FoundSecret,
+} from "@repo/core/modules/flow-secret/flow-secret.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ToolEndingDomainService } from "@repo/core/modules/tool/domain/services/tool-ending/tool-ending.domain-service";
@@ -49,8 +52,13 @@ export interface TriggerToolRef {
   name: string;
 }
 
-export interface TriggerTool
-  extends TriggerToolRef, Omit<UnattendedTool, "name" | "outputs"> {
+export interface TriggerTool extends Omit<
+  UnattendedTool,
+  "outputs" | "secrets"
+> {
+  level: ToolLevel;
+  repoId: string | null;
+  secrets: FoundSecret[];
   fields: ToolOutput[];
   saysWhoActed: boolean;
 }
@@ -97,7 +105,7 @@ export class ToolTriggerService implements OnModuleDestroy {
 
   public async all(): Promise<TriggerTool[]> {
     const tools = await this.unattended.all("trigger");
-    return tools.map((tool) => this.shownOf(tool));
+    return Promise.all(tools.map((tool) => this.shownOf(tool)));
   }
 
   public async named({ name }: TriggerToolRef): Promise<TriggerTool | null> {
@@ -138,10 +146,20 @@ export class ToolTriggerService implements OnModuleDestroy {
     }
   }
 
-  private shownOf({ outputs, ...tool }: UnattendedTool): TriggerTool {
+  private async shownOf({
+    outputs,
+    ...tool
+  }: UnattendedTool): Promise<TriggerTool> {
+    const { secrets } = await this.secrets.lookupForTool({
+      tool: tool.name,
+      repoRoot: null,
+      names: tool.secrets,
+    });
     return {
       ...tool,
+      secrets,
       level: "personal",
+      repoId: null,
       fields: this.answers.fieldsOf(outputs),
       saysWhoActed: this.answers.saysWhoActed(outputs),
     };

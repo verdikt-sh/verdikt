@@ -184,6 +184,19 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       };
     }
 
+    async function answer(
+      chosen: readonly TriggerEventAggregate[],
+      burstAt = AT,
+    ): Promise<boolean> {
+      const reading = goodReading(true);
+      reading.resume(LATER);
+      return automations.insertAnswered(automation, {
+        reading,
+        burstAt,
+        occurrences: chosen.map(runOf),
+      });
+    }
+
     async function written(): Promise<number[]> {
       return [
         (await readings.findAll()).length,
@@ -429,6 +442,140 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           asked: "known",
           readings: 1,
         });
+      });
+    });
+
+    describe("the answer to a burst", () => {
+      const asked = [1, 2, 3].map((index) =>
+        eventOf(index, { state: "asked" }),
+      );
+      const [first, second] = asked;
+
+      beforeEach(async () => {
+        await automations.insertFound(
+          automation,
+          found({ reading: goodReading(true), events: asked, occurrences: [] }),
+        );
+      });
+
+      async function states(): Promise<string[]> {
+        const known = await events.findKnown(
+          automation.id,
+          asked.map(({ key }) => key),
+        );
+        return known
+          .toSorted((one, other_) => (one.key < other_.key ? -1 : 1))
+          .map(({ state }) => state);
+      }
+
+      it("queues a run for each event chosen, leaves the others and resumes, all at once", async () => {
+        await expect(answer(first === undefined ? [] : [first])).resolves.toBe(
+          true,
+        );
+
+        await expect(states()).resolves.toEqual(["counted", "known", "known"]);
+        await expect(occurrences.findAll()).resolves.toMatchObject([
+          { state: "queued", eventId: first?.id },
+        ]);
+        await expect(readings.getById(automation.id)).resolves.toMatchObject({
+          stop: null,
+          resumedAt: LATER,
+        });
+      });
+
+      it("is taken once, and never for another burst", async () => {
+        await expect(answer(asked, LATER)).resolves.toBe(false);
+        await expect(answer(asked)).resolves.toBe(true);
+        await expect(answer(asked)).resolves.toBe(false);
+
+        await expect(occurrences.findAll()).resolves.toHaveLength(3);
+      });
+
+      it("is refused once the automation was turned off or changed", async () => {
+        const read = automation;
+        const now = await automations.getById(automation.id);
+        now?.turn(false, LATER);
+        await automations.save(now ?? []);
+
+        await expect(
+          automations.insertAnswered(read, {
+            reading: goodReading(),
+            burstAt: AT,
+            occurrences: asked.map(runOf),
+          }),
+        ).resolves.toBe(false);
+        await expect(written()).resolves.toEqual([0, 3, 0]);
+      });
+
+      it("writes nothing when one part of it cannot be written", async () => {
+        const run = runOf(second ?? eventOf(2));
+
+        await expect(
+          automations.insertAnswered(automation, {
+            reading: goodReading(),
+            burstAt: AT,
+            occurrences: [run, run],
+          }),
+        ).rejects.toThrow("UNIQUE");
+
+        await expect(states()).resolves.toEqual(["asked", "asked", "asked"]);
+        await expect(readings.getById(automation.id)).resolves.toMatchObject({
+          stop: "burst",
+        });
+      });
+
+      it("takes more events than one statement holds", async () => {
+        const many = Array.from({ length: 1500 }, (_, index) =>
+          eventOf(1000 + index, { state: "asked" }),
+        );
+        await events.save(many.slice(0, 700));
+        await events.save(many.slice(700));
+
+        await expect(
+          automations.insertAnswered(automation, {
+            reading: goodReading(),
+            burstAt: AT,
+            occurrences: many.map((event, index) =>
+              OccurrenceAggregate.queue({
+                id: idOf(10_000 + index),
+                taskId: idOf(20_000 + index),
+                automation,
+                eventId: event.id,
+                at: AT,
+              }),
+            ),
+          }),
+        ).resolves.toBe(true);
+        await expect(occurrences.findQueued()).resolves.toHaveLength(1500);
+      });
+
+      it("reads what is asked about newest first, up to a limit", async () => {
+        const newer = TriggerEventAggregate.find({
+          id: idOf(250),
+          automationId: automation.id,
+          key: "newer",
+          title: "Newer",
+          at: LATER,
+          by: null,
+          fields: {},
+          state: "asked",
+          foundAt: LATER,
+        });
+        await events.save([newer, eventOf(9, { state: "known" })]);
+
+        const every = await events.findAsked(automation.id, { limit: null });
+        expect(every.map(({ key }) => key)).toEqual([
+          "newer",
+          "ticket-1",
+          "ticket-2",
+          "ticket-3",
+        ]);
+        await expect(
+          events.findAsked(automation.id, { limit: 1 }),
+        ).resolves.toEqual([newer]);
+        await expect(events.findOf([newer.id, idOf(777)])).resolves.toEqual([
+          newer,
+        ]);
       });
     });
 

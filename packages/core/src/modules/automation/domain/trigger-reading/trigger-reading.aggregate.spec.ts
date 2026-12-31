@@ -36,8 +36,16 @@ describe("TriggerReadingAggregate", () => {
 
     it("keeps asking from the last good look while looks fail", () => {
       const reading = readAt(AT);
-      reading.failed("down", { at: after(1), endedAt: after(2) });
-      reading.failed("offline", { at: after(3), endedAt: after(3) });
+      reading.failed("down", {
+        at: after(1),
+        endedAt: after(2),
+        problem: null,
+      });
+      reading.failed("offline", {
+        at: after(3),
+        endedAt: after(3),
+        problem: null,
+      });
 
       expect(reading.sinceAt(after(60))).toEqual(
         new Date("2027-01-04T05:50:00.000Z"),
@@ -65,7 +73,7 @@ describe("TriggerReadingAggregate", () => {
     it("comes later and later while looks fail: 1, 2, 4, 8, then 15 minutes", () => {
       const reading = readAt(AT);
       const waits = Array.from({ length: 6 }, () => {
-        reading.failed("down", { at: AT, endedAt: after(1) });
+        reading.failed("down", { at: AT, endedAt: after(1), problem: null });
         return ((reading.nextLookAt?.getTime() ?? 0) - AT.getTime()) / MINUTE;
       });
 
@@ -74,10 +82,10 @@ describe("TriggerReadingAggregate", () => {
 
     it("waits one minute again once a look was good, or the user or a wake asked for one", () => {
       const reading = readAt(AT);
-      reading.failed("down", { at: AT, endedAt: AT });
-      reading.failed("down", { at: AT, endedAt: AT });
+      reading.failed("down", { at: AT, endedAt: AT, problem: null });
+      reading.failed("down", { at: AT, endedAt: AT, problem: null });
       reading.triesAfresh();
-      reading.failed("down", { at: AT, endedAt: AT });
+      reading.failed("down", { at: AT, endedAt: AT, problem: null });
       expect(reading.nextLookAt).toEqual(after(1));
 
       reading.read({
@@ -97,8 +105,16 @@ describe("TriggerReadingAggregate", () => {
   describe("since when it fails", () => {
     it("counts from the first failure in a row, whether the service is down or the answer broken", () => {
       const reading = readAt(AT);
-      reading.failed("down", { at: after(1), endedAt: after(1) });
-      reading.failed("broken", { at: after(3), endedAt: after(3) });
+      reading.failed("down", {
+        at: after(1),
+        endedAt: after(1),
+        problem: null,
+      });
+      reading.failed("broken", {
+        at: after(3),
+        endedAt: after(3),
+        problem: null,
+      });
 
       expect(reading).toMatchObject({
         failure: "broken",
@@ -108,8 +124,16 @@ describe("TriggerReadingAggregate", () => {
 
     it("does not count the time with no network against the tool", () => {
       const reading = readAt(AT);
-      reading.failed("offline", { at: after(1), endedAt: after(1) });
-      reading.failed("broken", { at: after(90), endedAt: after(90) });
+      reading.failed("offline", {
+        at: after(1),
+        endedAt: after(1),
+        problem: null,
+      });
+      reading.failed("broken", {
+        at: after(90),
+        endedAt: after(90),
+        problem: null,
+      });
 
       expect(reading.failingSince).toEqual(after(90));
     });
@@ -118,7 +142,11 @@ describe("TriggerReadingAggregate", () => {
   describe("stopped", () => {
     it("has no next look until it is resumed, and keeps where it was", () => {
       const reading = readAt(AT);
-      reading.stopped("key-refused", { at: after(1), endedAt: after(2) });
+      reading.stopped("key-refused", {
+        at: after(1),
+        endedAt: after(2),
+        problem: null,
+      });
 
       expect(reading).toMatchObject({
         stop: "key-refused",
@@ -176,6 +204,83 @@ describe("TriggerReadingAggregate", () => {
 
     it("is none before the first reading", () => {
       expect(begun().hasGap(after(600), 1)).toBe(false);
+    });
+  });
+
+  describe("what it says went wrong", () => {
+    const BROKEN = "It printed no JSON.";
+
+    function brokenAt(reading: TriggerReadingAggregate, minutes: number) {
+      const at = after(minutes);
+      return reading.failed("broken", { at, endedAt: at, problem: BROKEN });
+    }
+
+    it("keeps the last reason, until a look is good or the user resumes it", () => {
+      const reading = readAt(AT);
+      brokenAt(reading, 1);
+      expect(reading.problem).toBe(BROKEN);
+
+      reading.read({
+        at: after(2),
+        everyMinutes: 1,
+        keyOwner: "u1",
+        isBurst: false,
+      });
+      expect(reading.problem).toBeNull();
+
+      reading.stopped("key-refused", {
+        at: after(3),
+        endedAt: after(3),
+        problem: "401",
+      });
+      expect(reading.problem).toBe("401");
+      reading.resume(after(4));
+      expect(reading.problem).toBeNull();
+    });
+
+    it("is worth telling once, after an hour of failing on a broken tool", () => {
+      const reading = readAt(AT);
+
+      expect(brokenAt(reading, 1)).toBe(false);
+      expect(brokenAt(reading, 60)).toBe(false);
+      expect(brokenAt(reading, 61)).toBe(true);
+      expect(brokenAt(reading, 76)).toBe(false);
+      expect(reading.toldAt).toEqual(after(61));
+    });
+
+    it("is not worth telling while the service is down or there is no network", () => {
+      const reading = readAt(AT);
+      for (const failure of ["down", "offline"] as const) {
+        for (const minutes of [1, 90]) {
+          const at = after(minutes);
+          expect(
+            reading.failed(failure, { at, endedAt: at, problem: null }),
+          ).toBe(false);
+        }
+      }
+    });
+
+    it("stays told while the network comes and goes, and is told anew once it worked", () => {
+      const reading = readAt(AT);
+      brokenAt(reading, 1);
+      brokenAt(reading, 61);
+      reading.failed("offline", {
+        at: after(62),
+        endedAt: after(62),
+        problem: null,
+      });
+      brokenAt(reading, 63);
+      expect(brokenAt(reading, 200)).toBe(false);
+
+      reading.read({
+        at: after(201),
+        everyMinutes: 1,
+        keyOwner: "u1",
+        isBurst: false,
+      });
+      expect(reading.toldAt).toBeNull();
+      brokenAt(reading, 202);
+      expect(brokenAt(reading, 262)).toBe(true);
     });
   });
 });

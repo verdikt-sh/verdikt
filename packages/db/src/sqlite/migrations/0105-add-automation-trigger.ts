@@ -31,6 +31,8 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addColumn("next_look_at", "text")
     .addColumn("failure", "text")
     .addColumn("failing_since", "text")
+    .addColumn("problem", "text")
+    .addColumn("told_at", "text")
     .addColumn("tries", "integer", (column) => column.notNull())
     .addColumn("stop", "text")
     .addColumn("stopped_at", "text")

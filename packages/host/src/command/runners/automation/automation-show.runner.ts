@@ -1,11 +1,15 @@
 import { AutomationNames } from "@repo/host/command/automation-names";
 import { printedDetail } from "@repo/host/command/automation-saved";
 import {
+  failureText,
   momentText,
+  nextText,
   occurrenceText,
   pauseText,
+  queuedText,
   startText,
   stateText,
+  stopText,
 } from "@repo/host/command/automation-text";
 import type {
   CommandOutput,
@@ -38,15 +42,22 @@ function nextOf({ automation }: AutomationDetail): string[] {
 
 function shown(detail: AutomationDetail): string {
   const { automation, launchText, inputs, secretInputs, agent } = detail;
-  const { id, name, flow, repo, starts, nextRunAt, lastRun, missingSecrets } =
+  const { id, name, flow, repo, starts, reading, lastRun, missingSecrets } =
     automation;
-  const pause = pauseText(automation);
+  const lookedAt = reading?.lookedAt ?? null;
+  const said = [
+    ["needs", pauseText(automation)],
+    ["stopped", stopText(automation)],
+    ["failing", failureText(automation)],
+    ["last look", lookedAt === null ? null : momentText(lookedAt)],
+    ["waiting", queuedText(reading)],
+  ] as const;
   return [
     details([
       ["automation", shortIdOf(id)],
       ["name", name],
       ["state", stateText(automation)],
-      ...(pause === null ? [] : [["needs", pause] as const]),
+      ...said.filter(([, text]) => text !== null),
       ["flow", flow.name],
       ["repo", repo.name],
       starts.kind === "schedule"
@@ -55,7 +66,7 @@ function shown(detail: AutomationDetail): string {
       ...(agent === null
         ? []
         : [["agent", `${agent.id}, ${agent.model}, ${agent.effort}`] as const]),
-      ["next", nextRunAt === null ? null : momentText(nextRunAt)],
+      ["next", nextText(automation)],
       [
         "last run",
         lastRun === null

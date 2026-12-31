@@ -8,6 +8,7 @@ const MINUTE_MS = 60_000;
 const OVERLAP_MS = 10 * MINUTE_MS;
 const FIRST_WINDOW_MS = 24 * 60 * MINUTE_MS;
 const LONGEST_RETRY_MINUTES = 15;
+const WORTH_TELLING_MS = 60 * MINUTE_MS;
 const RETRY_MINUTES = [1, 2, 4, 8, LONGEST_RETRY_MINUTES] as const;
 
 interface TriggerReadingProps {
@@ -17,6 +18,8 @@ interface TriggerReadingProps {
   nextLookAt: Date | null;
   failure: TriggerFailure | null;
   failingSince: Date | null;
+  problem: string | null;
+  toldAt: Date | null;
   tries: number;
   stop: TriggerStop | null;
   stoppedAt: Date | null;
@@ -31,9 +34,10 @@ export interface GoodLook {
   isBurst: boolean;
 }
 
-export interface LookTimes {
+export interface BadLook {
   at: Date;
   endedAt: Date;
+  problem: string | null;
 }
 
 function plus(at: Date, ms: number): Date {
@@ -51,6 +55,8 @@ export class TriggerReadingAggregate extends Entity<TriggerReadingProps> {
         nextLookAt: null,
         failure: null,
         failingSince: null,
+        problem: null,
+        toldAt: null,
         tries: 0,
         stop: null,
         stoppedAt: null,
@@ -84,6 +90,14 @@ export class TriggerReadingAggregate extends Entity<TriggerReadingProps> {
 
   public get failingSince(): Date | null {
     return this.props.failingSince;
+  }
+
+  public get problem(): string | null {
+    return this.props.problem;
+  }
+
+  public get toldAt(): Date | null {
+    return this.props.toldAt;
   }
 
   public get tries(): number {
@@ -153,22 +167,37 @@ export class TriggerReadingAggregate extends Entity<TriggerReadingProps> {
     this.touch(at);
   }
 
-  public failed(failure: TriggerFailure, { at, endedAt }: LookTimes): void {
+  public failed(
+    failure: TriggerFailure,
+    { at, endedAt, problem }: BadLook,
+  ): boolean {
     const before = this.props.failure;
+    const { failingSince } = this.props;
     const goesOn =
       before !== null && (before === "offline") === (failure === "offline");
-    this.props.failingSince = goesOn ? this.props.failingSince : at;
+    const since = goesOn && failingSince !== null ? failingSince : at;
+    this.props.failingSince = since;
     this.props.failure = failure;
+    this.props.problem = problem;
     this.props.lookedAt = at;
     const minutes = RETRY_MINUTES[this.props.tries] ?? LONGEST_RETRY_MINUTES;
     this.props.tries += 1;
     this.props.nextLookAt = plus(endedAt, minutes * MINUTE_MS);
     this.touch(endedAt);
+    const isWorthTelling =
+      failure === "broken" &&
+      this.props.toldAt === null &&
+      endedAt.getTime() - since.getTime() >= WORTH_TELLING_MS;
+    if (isWorthTelling) {
+      this.props.toldAt = endedAt;
+    }
+    return isWorthTelling;
   }
 
-  public stopped(stop: TriggerStop, { at, endedAt }: LookTimes): void {
+  public stopped(stop: TriggerStop, { at, endedAt, problem }: BadLook): void {
     this.props.lookedAt = at;
     this.settles();
+    this.props.problem = problem;
     this.stops(stop, endedAt);
     this.touch(endedAt);
   }
@@ -179,6 +208,7 @@ export class TriggerReadingAggregate extends Entity<TriggerReadingProps> {
     }
     this.props.stop = null;
     this.props.stoppedAt = null;
+    this.props.problem = null;
     this.props.resumedAt = at;
     this.touch(at);
     return true;
@@ -187,6 +217,8 @@ export class TriggerReadingAggregate extends Entity<TriggerReadingProps> {
   private settles(): void {
     this.props.failure = null;
     this.props.failingSince = null;
+    this.props.problem = null;
+    this.props.toldAt = null;
     this.props.tries = 0;
   }
 

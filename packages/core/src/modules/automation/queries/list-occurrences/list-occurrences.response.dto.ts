@@ -7,6 +7,7 @@ import type {
   RunStatus,
   SkipReason,
 } from "@repo/core/modules/automation/domain/occurrence/occurrence.types";
+import type { TriggerEventActor } from "@repo/core/modules/automation/domain/trigger-event/trigger-event.types";
 
 export type RunStatusView = RunStatus;
 
@@ -23,11 +24,19 @@ export interface OccurrenceTask {
   place: "live" | "archived";
 }
 
+export interface TriggerEventResponseDto {
+  id: string;
+  title: string;
+  by: TriggerEventActor | null;
+  at: Date;
+}
+
 export interface OccurrenceResponseDto {
   id: string;
   automationId: string;
   automationName: string;
   trigger: OccurrenceTrigger;
+  event: TriggerEventResponseDto | null;
   scheduledFor: Date | null;
   namedAt: Date;
   status: OccurrenceStatus;

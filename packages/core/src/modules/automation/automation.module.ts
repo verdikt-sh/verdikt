@@ -2,11 +2,15 @@ import { Module } from "@nestjs/common";
 import { CronerScheduleAdapter } from "@repo/core/modules/automation/adapters/schedule/croner-schedule.adapter";
 import { SCHEDULE_PORT } from "@repo/core/modules/automation/adapters/schedule/schedule.port";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
+import { AnswerBurstCommandHandler } from "@repo/core/modules/automation/commands/answer-burst/answer-burst.command-handler";
 import { ApproveOccurrenceCommandHandler } from "@repo/core/modules/automation/commands/approve-occurrence/approve-occurrence.command-handler";
 import { CreateAutomationCommandHandler } from "@repo/core/modules/automation/commands/create-automation/create-automation.command-handler";
+import { LookAtTriggerCommandHandler } from "@repo/core/modules/automation/commands/look-at-trigger/look-at-trigger.command-handler";
 import { RemoveAutomationCommandHandler } from "@repo/core/modules/automation/commands/remove-automation/remove-automation.command-handler";
+import { ResumeTriggerCommandHandler } from "@repo/core/modules/automation/commands/resume-trigger/resume-trigger.command-handler";
 import { RunAutomationCommandHandler } from "@repo/core/modules/automation/commands/run-automation/run-automation.command-handler";
 import { SkipOccurrenceCommandHandler } from "@repo/core/modules/automation/commands/skip-occurrence/skip-occurrence.command-handler";
+import { TrustTriggerToolCommandHandler } from "@repo/core/modules/automation/commands/trust-trigger-tool/trust-trigger-tool.command-handler";
 import { TurnAutomationCommandHandler } from "@repo/core/modules/automation/commands/turn-automation/turn-automation.command-handler";
 import { UpdateAutomationCommandHandler } from "@repo/core/modules/automation/commands/update-automation/update-automation.command-handler";
 import { AUTOMATION_DB } from "@repo/core/modules/automation/database/automation.tables";
@@ -53,9 +57,11 @@ import { ScheduleDueService } from "@repo/core/modules/automation/services/sched
 import { ScheduleFollowService } from "@repo/core/modules/automation/services/schedule-follow/schedule-follow.service";
 import { ScheduleService } from "@repo/core/modules/automation/services/schedule/schedule.service";
 import { ShownTaskService } from "@repo/core/modules/automation/services/shown-task/shown-task.service";
+import { TriggerAnswerService } from "@repo/core/modules/automation/services/trigger-answer/trigger-answer.service";
 import { TriggerFollowService } from "@repo/core/modules/automation/services/trigger-follow/trigger-follow.service";
 import { TriggerLookService } from "@repo/core/modules/automation/services/trigger-look/trigger-look.service";
 import { TriggerQueueService } from "@repo/core/modules/automation/services/trigger-queue/trigger-queue.service";
+import { TriggerViewService } from "@repo/core/modules/automation/services/trigger-view/trigger-view.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
@@ -111,10 +117,12 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ScheduleDueService,
     ScheduleFollowService,
     ScheduleService,
+    TriggerAnswerService,
     TriggerFollowService,
     TriggerLookDomainService,
     TriggerLookService,
     TriggerQueueService,
+    TriggerViewService,
     EventFillDomainService,
     EventQueueDomainService,
     RunPlaceService,
@@ -125,6 +133,10 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     RunAutomationCommandHandler,
     ApproveOccurrenceCommandHandler,
     SkipOccurrenceCommandHandler,
+    LookAtTriggerCommandHandler,
+    ResumeTriggerCommandHandler,
+    AnswerBurstCommandHandler,
+    TrustTriggerToolCommandHandler,
     ListArchivedAutomationsQueryHandler,
     ListArchivedRunsQueryHandler,
     ListAutomationsQueryHandler,

@@ -5,7 +5,10 @@ import {
   AUTOMATION_DB,
   type AutomationDb,
 } from "@repo/core/modules/automation/database/automation.tables";
-import type { TriggerEventRepositoryPort } from "@repo/core/modules/automation/database/trigger-event/trigger-event.repository.port";
+import type {
+  FindAskedInput,
+  TriggerEventRepositoryPort,
+} from "@repo/core/modules/automation/database/trigger-event/trigger-event.repository.port";
 import { TriggerEventAggregate } from "@repo/core/modules/automation/domain/trigger-event/trigger-event.aggregate";
 import { TriggerEventMapper } from "@repo/core/modules/automation/mappers/trigger-event.mapper";
 
@@ -39,6 +42,35 @@ export class TriggerEventRepository implements TriggerEventRepositoryPort {
         .where("event_key", "in", some)
         .execute(),
     );
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
+  public async findOf(
+    ids: readonly string[],
+  ): Promise<TriggerEventAggregate[]> {
+    const rows = await readList(ids, (some) =>
+      this.db
+        .selectFrom("trigger_event")
+        .selectAll()
+        .where("id", "in", some)
+        .execute(),
+    );
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
+  public async findAsked(
+    automationId: string,
+    { limit }: FindAskedInput,
+  ): Promise<TriggerEventAggregate[]> {
+    const rows = await this.db
+      .selectFrom("trigger_event")
+      .selectAll()
+      .where("automation_id", "=", automationId)
+      .where("state", "=", "asked")
+      .orderBy("at", "desc")
+      .orderBy("id")
+      .$if(limit !== null, (query) => query.limit(limit ?? 0))
+      .execute();
     return rows.map((row) => this.#mapper.toDomain(row));
   }
 

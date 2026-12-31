@@ -27,6 +27,8 @@ export function replacingTheReading(insert: ReadingInsert): ReadingInsert {
       next_look_at: update.ref("excluded.next_look_at"),
       failure: update.ref("excluded.failure"),
       failing_since: update.ref("excluded.failing_since"),
+      problem: update.ref("excluded.problem"),
+      told_at: update.ref("excluded.told_at"),
       tries: update.ref("excluded.tries"),
       stop: update.ref("excluded.stop"),
       stopped_at: update.ref("excluded.stopped_at"),
@@ -39,6 +41,18 @@ export function replacingTheReading(insert: ReadingInsert): ReadingInsert {
 type OnAnAutomation = (
   where: ExpressionBuilder<AutomationTables, "automation">,
 ) => Expression<SqlBool>;
+
+export function burstStillAsked(id: string, burstAt: Date): OnAnAutomation {
+  return (row) =>
+    row.exists(
+      row
+        .selectFrom("trigger_reading")
+        .select("automation_id")
+        .where("automation_id", "=", id)
+        .where("stop", "=", "burst")
+        .where("stopped_at", "=", burstAt),
+    );
+}
 
 export function readingUnmoved({
   id,

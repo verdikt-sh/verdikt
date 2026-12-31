@@ -86,7 +86,16 @@ export class TriggerReadingRepository implements TriggerReadingRepositoryPort {
   ): Promise<boolean> {
     const { numUpdatedRows } = await this.db
       .updateTable("trigger_reading")
-      .set({ stop, stopped_at: at, next_look_at: null })
+      .set({
+        stop,
+        stopped_at: at,
+        next_look_at: null,
+        failure: null,
+        failing_since: null,
+        problem: null,
+        told_at: null,
+        tries: 0,
+      })
       .where("automation_id", "=", automationId)
       .where("stop", "is", null)
       .executeTakeFirst();

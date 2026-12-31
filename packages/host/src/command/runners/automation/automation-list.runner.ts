@@ -1,8 +1,9 @@
 import { AutomationNames } from "@repo/host/command/automation-names";
 import { printedAutomation } from "@repo/host/command/automation-saved";
 import {
-  momentText,
+  nextText,
   occurrenceText,
+  queuedText,
   startText,
   stateText,
 } from "@repo/host/command/automation-text";
@@ -30,11 +31,8 @@ async function listed(at: RunnerPlace): Promise<CommandOutput> {
         { head: "state", cell: stateText },
         { head: "flow", cell: ({ flow }) => flow.name },
         { head: "cron", cell: ({ starts }) => startText(starts), whole: true },
-        {
-          head: "next",
-          cell: ({ nextRunAt }) =>
-            nextRunAt === null ? null : momentText(nextRunAt),
-        },
+        { head: "next", cell: nextText },
+        { head: "waiting", cell: ({ reading }) => queuedText(reading) },
         {
           head: "last run",
           cell: ({ lastRun }) =>

@@ -11,7 +11,7 @@ export class AutomationSkipRunner implements CommandRunner<"automation skip"> {
     words,
     at,
   }: RunnerInput<"automation skip">): Promise<CommandPlan> {
-    const { automation, occurrence } = await new AutomationNames(at).held(
+    const { automation, occurrence } = await new AutomationNames(at).waiting(
       words.automation,
     );
     return {
@@ -19,7 +19,14 @@ export class AutomationSkipRunner implements CommandRunner<"automation skip"> {
       calls: [
         planned("automation.skip", {
           input: { id: occurrence.id },
-          about: { title: automation.name, id: automation.id },
+          about: {
+            title: automation.name,
+            id: automation.id,
+            detail:
+              occurrence.event === null
+                ? null
+                : `Event: ${occurrence.event.title}`,
+          },
         }),
       ],
     };

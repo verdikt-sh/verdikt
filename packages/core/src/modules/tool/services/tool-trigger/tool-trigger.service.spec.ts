@@ -118,6 +118,20 @@ describe("ToolTriggerService", { timeout: SLOW_MS }, () => {
   }
 
   describe("the tools it offers", () => {
+    it("says whether each secret it needs is there, and never its value", async () => {
+      await keepSecret();
+      await put([PRINTS_NONE], ["# secrets: [WATCH_KEY, OTHER_KEY]"]);
+
+      const [tool] = await bed.tools.triggerTools();
+
+      expect(tool?.secrets).toEqual([
+        { name: "WATCH_KEY", found: "device", ready: true },
+        { name: "OTHER_KEY", found: "missing", ready: false },
+      ]);
+      expect((await found()).secrets).toEqual(tool?.secrets);
+      expect(JSON.stringify(tool)).not.toContain(SECRET);
+    });
+
     it("lists the personal tools that say trigger: true, with the fields of an event", async () => {
       await put(
         [PRINTS_NONE],

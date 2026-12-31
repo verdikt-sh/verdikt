@@ -3,9 +3,18 @@ import type { TriggerEventAggregate } from "@repo/core/modules/automation/domain
 
 export const TRIGGER_EVENT_REPOSITORY = Symbol("TRIGGER_EVENT_REPOSITORY");
 
+export interface FindAskedInput {
+  limit: number | null;
+}
+
 export interface TriggerEventRepositoryPort extends RepositoryPort<TriggerEventAggregate> {
   findKnown(
     automationId: string,
     keys: readonly string[],
+  ): Promise<TriggerEventAggregate[]>;
+  findOf(ids: readonly string[]): Promise<TriggerEventAggregate[]>;
+  findAsked(
+    automationId: string,
+    input: FindAskedInput,
   ): Promise<TriggerEventAggregate[]>;
 }

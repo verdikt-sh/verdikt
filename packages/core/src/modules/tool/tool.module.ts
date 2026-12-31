@@ -45,6 +45,7 @@ import { ListTaskToolCallsQueryHandler } from "@repo/core/modules/tool/queries/l
 import { ListToolCallsQueryHandler } from "@repo/core/modules/tool/queries/list-tool-calls/list-tool-calls.query-handler";
 import { ListToolFilesQueryHandler } from "@repo/core/modules/tool/queries/list-tool-files/list-tool-files.query-handler";
 import { ListToolGroupsQueryHandler } from "@repo/core/modules/tool/queries/list-tool-groups/list-tool-groups.query-handler";
+import { ListTriggerToolsQueryHandler } from "@repo/core/modules/tool/queries/list-trigger-tools/list-trigger-tools.query-handler";
 import { ToolCallListService } from "@repo/core/modules/tool/services/tool-call-list/tool-call-list.service";
 import { ToolCallTurnService } from "@repo/core/modules/tool/services/tool-call-turn/tool-call-turn.service";
 import { ToolCallWatchService } from "@repo/core/modules/tool/services/tool-call-watch/tool-call-watch.service";
@@ -139,6 +140,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ToolTriggerService,
     ToolService,
     ListToolGroupsQueryHandler,
+    ListTriggerToolsQueryHandler,
     GetToolQueryHandler,
     GetToolGuideQueryHandler,
     CreateToolFileCommandHandler,

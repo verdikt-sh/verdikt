@@ -62,6 +62,7 @@ vi.mock("~/lib/host", async () => {
             inputs: {},
             secretInputs: [{ name: "token", kept: true }],
             needsEvent: false,
+            askedEvents: [],
           },
         }),
       occurrence: () => host.occurrence(),

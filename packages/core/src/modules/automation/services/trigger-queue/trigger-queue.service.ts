@@ -17,9 +17,11 @@ import {
   TRIGGER_READING_REPOSITORY,
   type TriggerReadingRepositoryPort,
 } from "@repo/core/modules/automation/database/trigger-reading/trigger-reading.repository.port";
+import type { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
 import type { OccurrenceAggregate } from "@repo/core/modules/automation/domain/occurrence/occurrence.aggregate";
 import { EventQueueDomainService } from "@repo/core/modules/automation/domain/services/event-queue/event-queue.domain-service";
 import { AutomationNoticeService } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
+import { AutomationProblemService } from "@repo/core/modules/automation/services/automation-problem/automation-problem.service";
 import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
 import { OccurrenceCountService } from "@repo/core/modules/automation/services/occurrence-count/occurrence-count.service";
 import { OccurrenceLaunchService } from "@repo/core/modules/automation/services/occurrence-launch/occurrence-launch.service";
@@ -48,6 +50,7 @@ export class TriggerQueueService implements OnModuleInit, OnModuleDestroy {
     private readonly launches: OccurrenceLaunchService,
     private readonly turns: AutomationTurnService,
     private readonly notice: AutomationNoticeService,
+    private readonly problems: AutomationProblemService,
     private readonly clock: ClockService,
     logging: LoggingService,
   ) {
@@ -128,10 +131,11 @@ export class TriggerQueueService implements OnModuleInit, OnModuleDestroy {
     if (
       !this.isFollowing() ||
       next === null ||
+      automation === null ||
       trigger === null ||
       pause !== null ||
       (await this.places.isTaken(automationId)) ||
-      (await this.isStopped(automationId))
+      (await this.isStopped(automation))
     ) {
       return null;
     }
@@ -140,7 +144,8 @@ export class TriggerQueueService implements OnModuleInit, OnModuleDestroy {
     return next;
   }
 
-  private async isStopped(automationId: string): Promise<boolean> {
+  private async isStopped(automation: AutomationAggregate): Promise<boolean> {
+    const { id: automationId } = automation;
     const reading = await this.readings.getById(automationId);
     if (reading?.stop === "too-many-runs") {
       return true;
@@ -163,6 +168,11 @@ export class TriggerQueueService implements OnModuleInit, OnModuleDestroy {
         started,
       });
       this.notice.changed(automationId);
+      await this.problems.triggerStopped(automation, {
+        stop: "too-many-runs",
+        problem: null,
+        asked: 0,
+      });
     }
     return true;
   }
