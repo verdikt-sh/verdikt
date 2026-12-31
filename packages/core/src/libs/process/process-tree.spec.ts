@@ -1,6 +1,7 @@
 import {
   expandTree,
   orphanParents,
+  orphansIn,
   protectedProcesses,
   signalTargets,
   type ProcessRow,
@@ -179,6 +180,29 @@ describe("orphanParents", () => {
 
   it("still counts launchd when the process is missing from the table", () => {
     expect(orphanParents(protectedProcesses([], 7), 7)).toEqual(new Set([1]));
+  });
+});
+
+describe("orphansIn", () => {
+  it("names what lost its parent, with what runs under it, and nothing the root still holds", () => {
+    const rows = [
+      row(10),
+      row(11, { ppid: 10, pgid: 10 }),
+      row(12, { ppid: 11 }),
+      row(20, { pgid: 10 }),
+      row(21, { ppid: 20, pgid: 10 }),
+    ];
+
+    expect(pidsOf(orphansIn({ rows, tree: tree(10) }))).toEqual([20, 21]);
+  });
+
+  it.each([
+    { title: "is gone", root: [] },
+    { title: "left its pid to another process", root: [row(10, { start: 9 })] },
+  ])("names nothing when the root $title", ({ root }) => {
+    const rows = [...root, row(20, { pgid: 10 })];
+
+    expect(orphansIn({ rows, tree: tree(10) })).toEqual([]);
   });
 });
 

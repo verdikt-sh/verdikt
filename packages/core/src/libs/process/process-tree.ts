@@ -132,6 +132,19 @@ export function expandTree({
   };
 }
 
+export function orphansIn({
+  rows,
+  tree,
+}: Pick<ExpandedTree, "rows" | "tree">): ProcessRow[] {
+  const root = rows.find((row) => isSameProcess(row, tree.root)) ?? null;
+  if (root === null) {
+    return [];
+  }
+  const underRoot = new Map([[root.pid, root]]);
+  addDescendants({ rows, found: underRoot, isFree: () => true });
+  return rows.filter((row) => !underRoot.has(row.pid));
+}
+
 export function signalTargets({ groups, rows }: ExpandedTree): SignalTarget[] {
   const inGroups = new Set(groups);
   return [

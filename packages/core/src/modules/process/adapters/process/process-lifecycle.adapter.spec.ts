@@ -56,6 +56,13 @@ const OBEYS_HANGUP =
   'trap \'echo hangup >> "$0"; exit 0\' HUP; trap \'echo term >> "$0"\' TERM; echo ready > "$0"; while :; do /bin/sleep 1; done';
 const IGNORES_HANGUP_AND_TERM =
   "trap '' HUP TERM; echo ready > \"$0\"; exec /bin/sleep 30";
+const SAVES_ON_HANGUP =
+  'trap \'echo hangup >> "$0"; /bin/sleep 0.2; echo saved >> "$0"; exit 0\' HUP; trap \'echo term >> "$0"\' TERM; echo ready > "$0"; while :; do /bin/sleep 0.05; done';
+const WRAPS_AN_AGENT_AND_LEAVES_AN_ORPHAN = [
+  `/bin/sh -c '(trap "" HUP; exec /bin/sleep 30) & echo $! > "$0"' "$1"`,
+  '/bin/sh -c "$2" "$0"',
+  ":",
+].join("; ");
 const OPENER = { kind: "open-in" as const, id: "zed" };
 const STAND_IN = [
   'const { spawn } = require("node:child_process");',
@@ -139,6 +146,7 @@ describe.each(TABLES)("ProcessService on real processes, with %s", (table) => {
   let port: NodeProcessAdapter;
   let service: ProcessService;
   let captured: number[];
+  let hangupMs: number;
 
   async function boot(
     registry: ProcessRegistryPort = new InMemoryProcessRegistryAdapter(),
@@ -157,7 +165,7 @@ describe.each(TABLES)("ProcessService on real processes, with %s", (table) => {
           watchdogArgs: [],
           timings: {
             scanMs: SCAN_MS,
-            hangupMs: HANGUP_MS,
+            hangupMs,
             graceMs: GRACE_MS,
             shutdownGraceMs: 1000,
             cleanupGraceMs: 1000,
@@ -282,6 +290,7 @@ describe.each(TABLES)("ProcessService on real processes, with %s", (table) => {
   }
 
   beforeEach(() => {
+    hangupMs = HANGUP_MS;
     directory = realpathSync(
       mkdtempSync(join(tmpdir(), "verdikt-real-table-")),
     );
@@ -503,6 +512,35 @@ describe.each(TABLES)("ProcessService on real processes, with %s", (table) => {
       HANGUP_MS + GRACE_MS,
     );
     expect(await isRunning(pid)).toBe(false);
+  });
+
+  it("lets the agent behind a wrapper save its state, then ends the wait for the orphan it left", async () => {
+    hangupMs = 600_000;
+    await boot();
+    const file = join(directory, "wrapped");
+    const orphanFile = join(directory, "wrapped-orphan");
+    const { id, pid } = await service.start({
+      owner: OWNER,
+      command: "/bin/sh",
+      args: [
+        "-c",
+        WRAPS_AN_AGENT_AND_LEAVES_AN_ORPHAN,
+        file,
+        orphanFile,
+        SAVES_ON_HANGUP,
+      ],
+      cwd: directory,
+      afterExit: "keep",
+    });
+    captured.push(pid);
+    await trapsSet(file);
+    const orphan = Number(readFileSync(orphanFile, "utf8").trim());
+    captured.push(orphan);
+
+    await expect(service.reap(id)).resolves.toBe("killed");
+
+    expect(readFileSync(file, "utf8")).toBe("ready\nhangup\nsaved\n");
+    expect(await isRunning(orphan)).toBe(false);
   });
 
   describe("a released tree", () => {
