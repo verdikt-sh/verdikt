@@ -25,6 +25,7 @@ import {
   taskListQuery,
 } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
+import { startWithoutItsPage } from "~/lib/session-start";
 import {
   creatingSession,
   everyTask,
@@ -182,7 +183,11 @@ export function useCreateSession() {
   const write = optimisticMutation(queryClient, {
     queryKey,
     mutationKey: orpc.session.create.mutationKey(),
-    call: (input: CreateSessionInput) => orpc.session.create.call(input),
+    call: async (input: CreateSessionInput) => {
+      const session = await orpc.session.create.call(input);
+      startWithoutItsPage(input.id);
+      return session;
+    },
     apply: created,
     revert: uncreated,
   });

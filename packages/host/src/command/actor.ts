@@ -20,6 +20,10 @@ export const AT_THE_WINDOW: CallingActor = {
 
 export const AT_THE_TERMINAL: PersonActor = { kind: "person", via: "terminal" };
 
+export function isAtTheWindow(actor: Actor): boolean {
+  return actor.kind === "person" && actor.via === "window";
+}
+
 export function actorKeyOf(actor: Actor): string {
   return actor.kind === "person" ? "person" : commandActorKeyOf(actor);
 }

@@ -19,6 +19,7 @@ import { SendToSessionCommand } from "@repo/core/modules/terminal/commands/send-
 import { StartSessionCommand } from "@repo/core/modules/terminal/commands/start-session/start-session.command";
 import { AwaitSessionStartQuery } from "@repo/core/modules/terminal/queries/await-session-start/await-session-start.query";
 import type { AwaitSessionStartResponseDto } from "@repo/core/modules/terminal/queries/await-session-start/await-session-start.response.dto";
+import { type CallingActor, isAtTheWindow } from "@repo/host/command/actor";
 import {
   toSessionTarget,
   toStepRunTarget,
@@ -165,8 +166,12 @@ export function toInterruptSessionCommand(
 
 export function toStartSessionCommand(
   input: StartSessionInput,
+  actor: CallingActor,
 ): StartSessionCommand {
-  return new StartSessionCommand({ sessionId: input.sessionId });
+  return new StartSessionCommand({
+    sessionId: input.sessionId,
+    kept: !isAtTheWindow(actor),
+  });
 }
 
 export function toAwaitSessionStartQuery(

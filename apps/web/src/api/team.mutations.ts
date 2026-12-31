@@ -5,6 +5,7 @@ import { useShownSpace } from "~/hooks/use-current-organisation";
 import { orpc } from "~/lib/host";
 import { taskListQuery } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
+import { startWithoutItsPage } from "~/lib/session-start";
 import {
   creatingSession,
   type PickUp,
@@ -25,7 +26,9 @@ export function useStartMemberSession() {
       mutationKey: orpc.team.pickUp.mutationKey(),
       call: async ({ taskId, repoId, session }: MemberSessionStart) => {
         await orpc.team.pickUp.call({ taskId, repoId });
-        return orpc.session.create.call(session);
+        const created = await orpc.session.create.call(session);
+        startWithoutItsPage(session.id);
+        return created;
       },
       apply: (list: TaskList, { session, ...pickUp }) =>
         withTaskOnTop(list, {

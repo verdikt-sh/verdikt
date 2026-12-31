@@ -29,6 +29,7 @@ vi.mock("~/lib/host", async () => {
     repo: { list: () => new Promise(() => undefined) },
     server: { get: () => new Promise(() => undefined) },
     team: { pickUp: () => new Promise(() => undefined) },
+    session: { start: () => Promise.resolve({}) },
     task: {
       list: () => host.list(),
       create: (input: unknown) => host.create(input),

@@ -352,6 +352,7 @@ async function main({
     void services.automations.woke();
   };
   connectPage = (port) => {
+    terminals.pageCame();
     rpc.connect(port, services);
   };
   for (const port of pendingPorts.splice(0)) {

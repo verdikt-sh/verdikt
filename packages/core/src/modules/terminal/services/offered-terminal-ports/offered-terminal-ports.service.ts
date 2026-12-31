@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { onMessagePortClose } from "@repo/core/libs/process/message-port";
 import type { TerminalPort } from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
 
@@ -33,6 +34,16 @@ export class OfferedTerminalPortsService {
     clearTimeout(offered.expiry);
     this.offered.delete(terminalId);
     return offered.port;
+  }
+
+  public taken(terminalId: string): TerminalPort {
+    const port = this.take(terminalId);
+    if (port === null) {
+      throw new ArgumentInvalidException(
+        "no port was offered for the terminal",
+      );
+    }
+    return port;
   }
 
   public kept(

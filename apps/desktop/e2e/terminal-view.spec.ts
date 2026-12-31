@@ -8,7 +8,7 @@ import {
   test,
 } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
-import { alive, reportedAgents } from "@repo/host/test/process-probe";
+import { alive, reportedArgv } from "@repo/host/test/process-probe";
 
 import { recordPerfFigure } from "../../../scripts/test-env/perf-figures.mts";
 import {
@@ -71,14 +71,14 @@ function agentState(): string {
   return test.info().outputPath("agents.ndjson");
 }
 
-function agentPid(): number {
-  const reported = reportedAgents(agentState()).findLast(
-    (entry) => entry.name === "pty",
+function shellPid(): number {
+  const shell = reportedArgv(agentState()).findLast(({ args }) =>
+    args.includes("-l"),
   );
-  if (reported === undefined) {
-    throw new Error("the fake claude never reported its pid");
+  if (shell === undefined) {
+    throw new Error("the shell of the task never reported its pid");
   }
-  return reported.pid;
+  return shell.pid;
 }
 
 test.afterEach(() => {
@@ -393,7 +393,7 @@ test.describe("the terminal on the page", () => {
       await openTaskShell(app, page);
       await typeLine(page, "before");
       await expectTerminalText(page, "echo:before");
-      const agent = agentPid();
+      const shell = shellPid();
       await typeLine(page, `later ${String(WRITTEN_WHILE_AWAY_MS)} away`);
 
       await page.reload();
@@ -404,7 +404,7 @@ test.describe("the terminal on the page", () => {
       expect((await screenText(page)).match(BANNER)).toHaveLength(1);
       await typeLine(page, "after");
       await expectTerminalText(page, "echo:after");
-      expect(agentPid()).toBe(agent);
+      expect(shellPid()).toBe(shell);
     });
   });
 
@@ -412,17 +412,17 @@ test.describe("the terminal on the page", () => {
     test.setTimeout(GRACE_MS * 6);
     await withFakeShell("echo", async (app, page) => {
       await openTaskShell(app, page);
-      const agent = agentPid();
+      const shell = shellPid();
 
       const url = await navigateWindow(app, "about:blank");
       await expect
-        .poll(() => alive([agent]), { timeout: GRACE_MS * 2 })
+        .poll(() => alive([shell]), { timeout: GRACE_MS * 2 })
         .toEqual([]);
       await navigateWindow(app, url);
 
       await expectTerminalText(page, "fake claude");
       expect((await screenText(page)).match(BANNER)).toHaveLength(1);
-      await expect.poll(() => agentPid()).not.toBe(agent);
+      await expect.poll(() => shellPid()).not.toBe(shell);
       await expect(page.getByText("The terminal was lost.")).toHaveCount(0);
       await expect(openShellButton(page)).toHaveCount(0);
     });
@@ -433,7 +433,7 @@ test.describe("the terminal on the page", () => {
       await openTaskShell(app, page);
       await typeLine(page, "before");
       await expectTerminalText(page, "echo:before");
-      const agent = agentPid();
+      const shell = shellPid();
 
       await withPageAfterCrash(app, async (reloaded) => {
         await expect(terminalScreen(reloaded)).toContainText("echo:before", {
@@ -445,8 +445,8 @@ test.describe("the terminal on the page", () => {
         await typeLine(reloaded, "after");
         await expectTerminalText(reloaded, "echo:after");
       });
-      expect(alive([agent])).toEqual([agent]);
-      expect(agentPid()).toBe(agent);
+      expect(alive([shell])).toEqual([shell]);
+      expect(shellPid()).toBe(shell);
     });
   });
 

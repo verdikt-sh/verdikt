@@ -18,7 +18,10 @@ vi.mock("~/lib/host", async () => {
   const client = {
     task: { list: () => host.list() },
     team: { pickUp: (input: unknown) => host.pickUp(input) },
-    session: { create: (input: unknown) => host.createSession(input) },
+    session: {
+      create: (input: unknown) => host.createSession(input),
+      start: () => Promise.resolve({}),
+    },
     server: { get: () => new Promise(() => undefined) },
     preference: { get: () => new Promise(() => undefined) },
   };

@@ -32,6 +32,7 @@ vi.mock("~/lib/host", async () => {
     session: {
       turn: (input: unknown) => host.turn(input),
       create: (input: unknown) => host.create(input),
+      start: () => Promise.resolve({}),
     },
     script: { get: () => host.list() },
     agentProvider: {
