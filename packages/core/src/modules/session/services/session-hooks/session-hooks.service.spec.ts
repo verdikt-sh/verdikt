@@ -1,5 +1,5 @@
-import { request } from "node:http";
-import { setTimeout as sleep } from "node:timers/promises";
+import { once } from "node:events";
+import { type ClientRequest, type IncomingMessage, request } from "node:http";
 
 import { ofType } from "@nestjs/cqrs";
 import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
@@ -48,7 +48,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
 const SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
 const STEP_SESSION = "0190a3c2-7b1e-7c00-9000-000000000002";
-const ARRIVAL_SETTLES_MS = 50;
+
+async function ends(slow: ClientRequest, body: string): Promise<void> {
+  const answered = once(slow, "response");
+  slow.end(body);
+  const [response] = (await answered) as [IncomingMessage];
+  response.resume();
+  await once(response, "end");
+}
 
 describe("SessionHooksService, with the real receiver", () => {
   let bed: TaskCreationBed;
@@ -98,6 +105,17 @@ describe("SessionHooksService, with the real receiver", () => {
       body: JSON.stringify(body),
     });
     return answer.status;
+  }
+
+  async function arrives(event: string, body: string): Promise<ClientRequest> {
+    const slow = request(urlOf(event), {
+      method: "POST",
+      headers: { ...headers(), expect: "100-continue" },
+    });
+    const numbered = once(slow, "continue");
+    slow.write(body);
+    await numbered;
+    return slow;
   }
 
   async function storedStatus(): Promise<string | undefined> {
@@ -175,27 +193,17 @@ describe("SessionHooksService, with the real receiver", () => {
     });
 
     it("records a report older than one already applied, without changing the status", async () => {
-      const slow = request(urlOf("PreToolUse"), {
-        method: "POST",
-        headers: headers(),
-      });
-      const answered = new Promise<void>((resolve) => {
-        slow.on("response", (response) => {
-          response.resume();
-          response.on("end", resolve);
-        });
-      });
-      slow.write('{"tool_name":');
-      await sleep(ARRIVAL_SETTLES_MS);
+      const slow = await arrives("PreToolUse", '{"tool_name":');
       await post("UserPromptSubmit");
       await post("Stop");
       await vi.waitFor(async () => {
         await expect(storedStatus()).resolves.toBe("unread");
       });
 
-      slow.end('"Bash","tool_use_id":"a"}');
-      await answered;
-      await sleep(ARRIVAL_SETTLES_MS);
+      await ends(slow, '"Bash","tool_use_id":"a"}');
+      await bed.module
+        .get(SessionWriteService)
+        .run(SESSION, () => Promise.resolve());
 
       await expect(storedStatus()).resolves.toBe("unread");
       await expect(recorded()).resolves.toEqual([
@@ -659,25 +667,13 @@ describe("SessionHooksService, with the real receiver", () => {
     });
 
     it("says nothing for a prompt reported after a later hook", async () => {
-      const slow = request(urlOf("UserPromptSubmit"), {
-        method: "POST",
-        headers: headers(),
-      });
-      const answered = new Promise<void>((resolve) => {
-        slow.on("response", (response) => {
-          response.resume();
-          response.on("end", resolve);
-        });
-      });
-      slow.write('{"prompt":');
-      await sleep(ARRIVAL_SETTLES_MS);
+      const slow = await arrives("UserPromptSubmit", '{"prompt":');
       await post("Stop");
       await bed.module
         .get(SessionWriteService)
         .run(STEP_SESSION, () => Promise.resolve());
 
-      slow.end('"/review"}');
-      await answered;
+      await ends(slow, '"/review"}');
       await bed.module
         .get(SessionWriteService)
         .run(STEP_SESSION, () => Promise.resolve());
