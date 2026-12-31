@@ -5,6 +5,7 @@ import type {
   LoggerPort,
 } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import type { ServerDocument } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ShareableDocumentService } from "@repo/core/modules/shareable-document/shareable-document.service";
 import { SyncDocumentService } from "@repo/core/modules/sync/services/sync-document/sync-document.service";
 import {
@@ -15,7 +16,10 @@ import {
 
 const READS_AT_ONCE = 4;
 
-export type RestoreDocuments = Pick<ShareableDocumentService, "restorable">;
+export type RestoreDocuments = Pick<
+  ShareableDocumentService,
+  "accepts" | "readKept" | "restorable"
+>;
 
 export type RestoreWorktrees = Pick<
   WorktreeService,
@@ -74,6 +78,10 @@ export class SyncRestoreService {
     const read = await inBatches(missing, {
       size: READS_AT_ONCE,
       map: async (document): Promise<PutBackFile[]> => {
+        const kept = await this.keptAsListed(taskId, document);
+        if (kept !== null) {
+          return [{ path: document.path, content: kept }];
+        }
         const answer = await this.server.read({ identity, taskId, document });
         return answer.kind === "read"
           ? [{ path: document.path, content: answer.bytes }]
@@ -94,6 +102,19 @@ export class SyncRestoreService {
       ...placed.putBack,
       ...placed.alreadyThere,
     ];
+  }
+
+  private async keptAsListed(
+    taskId: string,
+    document: ServerDocument,
+  ): Promise<Uint8Array | null> {
+    const { path } = document;
+    const bytes = await this.documents
+      .readKept({ taskId, path })
+      .catch(() => null);
+    return bytes !== null && (await this.documents.accepts(document, bytes))
+      ? bytes
+      : null;
   }
 
   private warnUnwritten(
