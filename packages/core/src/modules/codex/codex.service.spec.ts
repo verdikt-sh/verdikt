@@ -46,6 +46,7 @@ const START: AgentStart = {
   lockedFolder: null,
   hooks: null,
   requestsFolder: null,
+  mailboxCommand: null,
   pluginFolders: [],
   mcpConfig: null,
   workflowScript: null,
@@ -61,6 +62,7 @@ const OWN: CodexSettings = {
   writableRoots: [],
   ownServer: false,
   credentialStore: null,
+  shellEnvironment: { narrows: false, path: null, includeOnly: [] },
 };
 
 const SERVERS = JSON.stringify({
@@ -246,6 +248,27 @@ describe("CodexService", () => {
     );
     expect(args.join(" ")).not.toContain("53124");
     expect(args.join(" ")).not.toContain("bypass");
+  });
+
+  it("keeps the verdikt command within reach of a Codex whose settings give its shells fewer variables", async () => {
+    bed.cli.settings = {
+      ...OWN,
+      shellEnvironment: { narrows: true, path: "/opt/mine", includeOnly: [] },
+    };
+
+    const { args } = await launched({
+      mailboxCommand: {
+        folder: "/plugin/bin",
+        env: { VERDIKT_COMMAND: "/plugin/verdikt" },
+      },
+    });
+
+    expect(args).toContain(
+      'shell_environment_policy.set.VERDIKT_COMMAND="/plugin/verdikt"',
+    );
+    expect(args).toContain(
+      'shell_environment_policy.set.PATH="/plugin/bin:/opt/mine"',
+    );
   });
 
   it("gives the MCP servers of a session as options, with the name of the variable that holds the token", async () => {

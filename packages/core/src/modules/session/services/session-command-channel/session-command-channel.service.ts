@@ -75,7 +75,7 @@ export class SessionCommandChannelService {
     return {
       env: {
         ...command,
-        ...path,
+        ...path?.env,
         [HOOK_URL_VARIABLE]: url,
         [HOOK_TOKEN_VARIABLE]: token,
       },

@@ -24,6 +24,7 @@ export interface MailboxOwner {
 
 export interface SessionMailbox {
   requestsFolder: string;
+  commandFolder: string;
   env: Record<string, string>;
 }
 
@@ -67,8 +68,9 @@ export class SessionMailboxService implements OnApplicationBootstrap {
       );
       return {
         requestsFolder,
+        commandFolder: path.folder,
         env: {
-          ...path,
+          ...path.env,
           [COMMAND_REQUESTS_VARIABLE]: requestsFolder,
           [COMMAND_ANSWERS_VARIABLE]: answersFolder,
         },

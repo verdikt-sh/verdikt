@@ -164,6 +164,13 @@ export class SessionLaunchService {
         hooks: agentHooksOf(hooks, plugins.env),
         lockedFolder,
         requestsFolder: mailbox?.requestsFolder ?? null,
+        mailboxCommand:
+          mailbox === null
+            ? null
+            : {
+                folder: mailbox.commandFolder,
+                env: { ...plugins.env, ...mailbox.env },
+              },
         pluginFolders: plugins.folders,
         mcpConfig: tools?.config ?? null,
         workflowScript: tools?.workflowScript ?? null,

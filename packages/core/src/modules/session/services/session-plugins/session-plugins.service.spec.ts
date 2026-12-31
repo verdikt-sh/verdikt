@@ -34,7 +34,7 @@ describe("SessionPluginsService", () => {
     await new Promise((resolve) => setImmediate(resolve));
     read.resolve({ ok: true, env: { PATH: "/shell/bin" } });
 
-    const path = (await starting)?.PATH?.split(":") ?? [];
+    const path = (await starting)?.env.PATH?.split(":") ?? [];
     expect(path[0]).toMatch(/^\/plugin\//u);
     expect(path[1]).toBe("/shell/bin");
   });

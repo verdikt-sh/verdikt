@@ -74,6 +74,7 @@ const builder = {
         ...options,
         hasCommand,
         requestsFolder: null,
+        mailboxCommand: null,
         pluginFolders: pluginDirs,
         conversationNamedBy: "verdikt",
         hooks:

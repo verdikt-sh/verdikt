@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type {
   AgentHooks,
+  AgentMailboxCommand,
   AgentStart,
   AgentStartConversation,
   AgentUnattendedRun,
@@ -26,6 +27,7 @@ export interface StartOptions {
   hooks: AgentHooks | null;
   lockedFolder: string | null;
   requestsFolder: string | null;
+  mailboxCommand: AgentMailboxCommand | null;
   pluginFolders: readonly string[];
   mcpConfig: string | null;
   workflowScript: string | null;

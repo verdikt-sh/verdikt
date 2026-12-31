@@ -198,7 +198,7 @@ export class CodexService implements OnApplicationBootstrap {
     }
     if (own === null) {
       this.logger.warn(
-        "a Codex session starts without the Verdikt instruction",
+        "a Codex session starts with its settings unread: without the Verdikt instruction, and maybe without the verdikt command",
       );
     }
     const tier = this.speeds.tierOf({
@@ -214,6 +214,7 @@ export class CodexService implements OnApplicationBootstrap {
         trusted,
         tier,
         ownSandbox: own,
+        ownEnvironment: own?.shellEnvironment ?? null,
         instruction:
           own === null
             ? null

@@ -19,6 +19,7 @@ import { CODEX_TOKEN_SOURCE } from "@repo/core/modules/codex/adapters/token-sour
 import { FakeCodexTokenSourceAdapter } from "@repo/core/modules/codex/adapters/token-source/fake-codex-token-source.adapter";
 import { CodexService } from "@repo/core/modules/codex/codex.service";
 import { CodexSandboxDomainService } from "@repo/core/modules/codex/domain/services/codex-sandbox/codex-sandbox.domain-service";
+import { CodexShellEnvironmentDomainService } from "@repo/core/modules/codex/domain/services/codex-shell-environment/codex-shell-environment.domain-service";
 import { CodexSpeedDomainService } from "@repo/core/modules/codex/domain/services/codex-speed/codex-speed.domain-service";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
@@ -86,6 +87,7 @@ const PRINT_FOLDER = "codex-print";
     CodexStartDomainService,
     CodexSpeedDomainService,
     CodexSandboxDomainService,
+    CodexShellEnvironmentDomainService,
     CodexHomeService,
     CodexInstallationService,
     CodexLaunchService,
