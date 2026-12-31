@@ -209,9 +209,11 @@ describe("WatchdogRunner", () => {
   it("does not kill a process that ends within its grace", async () => {
     const test = harness({ rows: [row(10)], stubborn: [10] });
     test.send([tree(10)]);
-    setTimeout(() => {
-      test.remove(10);
-    }, 12);
+    test.afterSignal(1, () => {
+      setImmediate(() => {
+        test.remove(10);
+      });
+    });
 
     test.input.end();
 
