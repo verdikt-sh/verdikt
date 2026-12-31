@@ -37,6 +37,7 @@ import * as createSyncEpoch from "@repo/db/postgres/migrations/0035-create-sync-
 import * as addFrictionAgent from "@repo/db/postgres/migrations/0036-add-friction-agent";
 import * as addAutomationCopyAgent from "@repo/db/postgres/migrations/0037-add-automation-copy-agent";
 import * as indexDocumentContentHash from "@repo/db/postgres/migrations/0038-index-document-content-hash";
+import * as addAutomationCopyTrigger from "@repo/db/postgres/migrations/0039-add-automation-copy-trigger";
 
 export const postgresMigrations: Migrations = {
   "0001-create-auth-tables": createAuthTables,
@@ -77,4 +78,5 @@ export const postgresMigrations: Migrations = {
   "0036-add-friction-agent": addFrictionAgent,
   "0037-add-automation-copy-agent": addAutomationCopyAgent,
   "0038-index-document-content-hash": indexDocumentContentHash,
+  "0039-add-automation-copy-trigger": addAutomationCopyTrigger,
 };

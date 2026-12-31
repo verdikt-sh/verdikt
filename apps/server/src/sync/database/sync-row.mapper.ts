@@ -9,30 +9,13 @@ import {
   commentAnchorSchema,
 } from "@repo/server-contract/sync.contract";
 import type { Insertable, Selectable } from "kysely";
-import { z } from "zod";
 
+import { AutomationRowMapper } from "~/sync/database/automation-row.mapper";
 import type { SyncTables } from "~/sync/database/sync.tables";
 import type { Mutation } from "~/sync/domain/mutation/mutation";
 import type { TaskLabelMutation } from "~/sync/domain/mutation/task-label.mutation";
 
 const ANCHOR = versionedJson(commentAnchorSchema);
-
-const AUTOMATION_INPUTS = versionedJson(
-  z.object({
-    values: z.record(z.string(), z.string()),
-    secrets: z.array(z.string()),
-  }),
-);
-
-const AUTOMATION_AGENT = versionedJson(
-  z.object({
-    id: z.string(),
-    model: z.string(),
-    effort: z.string(),
-    permissionMode: z.string(),
-    fastMode: z.boolean(),
-  }),
-);
 
 export const PRUNED_ANCHOR = ANCHOR.stringify({
   unit: "block",
@@ -170,6 +153,8 @@ export function writtenRow(
 }
 
 export class SyncRowMapper {
+  readonly #automations = new AutomationRowMapper();
+
   public toWrite(mutation: Mutation, stamp: RowStamp): SyncedWrite {
     const key = {
       id: mutation.args.id,
@@ -288,27 +273,12 @@ export class SyncRowMapper {
       }
       case "automation_copy": {
         const { row } = synced;
-        const { values, secrets } = AUTOMATION_INPUTS.parse(row.inputs);
         return {
           seq,
           table: "automation_copy",
           row: {
             ...syncedArgs(row),
-            name: row.name,
-            flowLevel: row.flow_level,
-            flowName: row.flow_name,
-            repoName: row.repo_name,
-            repoRemote: row.repo_remote,
-            launchText: row.launch_text,
-            inputs: values,
-            secretInputs: secrets,
-            ...(row.agent === null
-              ? {}
-              : { agent: AUTOMATION_AGENT.parse(row.agent) }),
-            cron: row.cron,
-            enabled: row.enabled,
-            deviceId: row.device_id,
-            takeOvers: row.take_overs,
+            ...this.#automations.toArgs(row),
           },
         };
       }
@@ -376,24 +346,7 @@ export class SyncRowMapper {
         fields: {
           ...stamps,
           visibility: VISIBILITY.PRIVATE,
-          name: mutation.args.name,
-          flow_level: mutation.args.flowLevel,
-          flow_name: mutation.args.flowName,
-          repo_name: mutation.args.repoName,
-          repo_remote: mutation.args.repoRemote,
-          launch_text: mutation.args.launchText,
-          inputs: AUTOMATION_INPUTS.stringify({
-            values: mutation.args.inputs,
-            secrets: mutation.args.secretInputs,
-          }),
-          agent:
-            mutation.args.agent === undefined || mutation.args.agent === null
-              ? null
-              : AUTOMATION_AGENT.stringify(mutation.args.agent),
-          cron: mutation.args.cron,
-          enabled: mutation.args.enabled,
-          device_id: mutation.args.deviceId,
-          take_overs: mutation.args.takeOvers,
+          ...this.#automations.toFields(mutation.args),
         },
       };
     }

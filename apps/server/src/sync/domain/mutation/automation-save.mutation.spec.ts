@@ -2,6 +2,7 @@ import {
   SYNC_AUTOMATION_INPUT_MAX,
   SYNC_LAUNCH_TEXT_MAX,
   SYNC_NAME_MAX,
+  SYNC_TRIGGER_MAX,
 } from "@repo/server-contract/sync.contract";
 import { describe, expect, it } from "vitest";
 
@@ -61,6 +62,36 @@ describe("an automation.save mutation", () => {
     expect(
       reader.read(automation({ flowLevel: "organisation" }))?.args.flowLevel,
     ).toBe("organisation");
+  });
+
+  it("tells a trigger that was removed from one an older app does not name", () => {
+    expect(reader.read(automation({ trigger: null }))?.args).toHaveProperty(
+      "trigger",
+      null,
+    );
+    expect(reader.read(automation())?.args).not.toHaveProperty("trigger");
+  });
+
+  it("keeps a trigger as it came, one of a kind only later apps know included", () => {
+    for (const trigger of [
+      { kind: "tool", tool: { level: "personal", name: "ready" }, later: 1 },
+      { kind: "webhook", path: "/ready" },
+    ]) {
+      expect(reader.read(automation({ trigger }))?.args.trigger).toEqual(
+        trigger,
+      );
+    }
+  });
+
+  it("refuses a trigger that names no kind or is longer than the server keeps", () => {
+    expect(reader.read(automation({ trigger: { tool: "ready" } }))).toBeNull();
+    expect(
+      reader.read(
+        automation({
+          trigger: { kind: "tool", values: "v".repeat(SYNC_TRIGGER_MAX) },
+        }),
+      ),
+    ).toBeNull();
   });
 
   it("refuses a value for an input its own arguments call secret", () => {

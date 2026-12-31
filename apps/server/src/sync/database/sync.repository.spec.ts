@@ -369,6 +369,21 @@ describe("SyncRepository.changesAfter", () => {
     }
   });
 
+  it("counts what starts an automation in the size of a page", async () => {
+    for (const seq of [1, 2]) await place({ table: "automation_copy", seq });
+    await db
+      .updateTable("automation_copy")
+      .set({
+        trigger: JSON.stringify({ v: 1, value: { kind: "tool", LARGE } }),
+      })
+      .execute();
+    await reach(2);
+
+    const pages = await drain({ largestBytes: 100 });
+
+    expect(pages.map(({ changes }) => changes.length)).toEqual([1, 1]);
+  });
+
   it("gives a row larger than a page alone, rather than none", async () => {
     await place({ table: "comment", seq: 1 });
     await place({ table: "comment_thread", seq: 2, text: LARGE });

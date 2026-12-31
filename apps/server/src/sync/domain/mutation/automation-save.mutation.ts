@@ -2,6 +2,7 @@ import {
   type AutomationSaveArgs,
   automationSaveArgsSchema,
   SYNC_MUTATION_NAMES,
+  SYNC_TRIGGER_MAX,
 } from "@repo/server-contract/sync.contract";
 
 export interface AutomationSaveMutation {
@@ -15,10 +16,18 @@ function holdsASecret({ inputs, secretInputs }: AutomationSaveArgs): boolean {
   return secretInputs.some((name) => Object.hasOwn(inputs, name));
 }
 
+function isTriggerTooLong({ trigger }: AutomationSaveArgs): boolean {
+  return JSON.stringify(trigger ?? null).length > SYNC_TRIGGER_MAX;
+}
+
 export class AutomationSaveReader {
   public read(args: unknown): AutomationSaveMutation | null {
     const parsed = automationSaveArgsSchema.safeParse(args);
-    if (!parsed.success || holdsASecret(parsed.data)) {
+    if (
+      !parsed.success ||
+      holdsASecret(parsed.data) ||
+      isTriggerTooLong(parsed.data)
+    ) {
       return null;
     }
     return {

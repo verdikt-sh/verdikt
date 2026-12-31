@@ -1,3 +1,5 @@
+import { randomUUIDv7 } from "node:crypto";
+
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { ScheduleFollowService } from "@repo/core/modules/automation/services/schedule-follow/schedule-follow.service";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
@@ -12,6 +14,7 @@ import {
   bootAutomations,
   createAutomation,
   REPORT,
+  TOOL_START,
   trustScripts,
 } from "@repo/core/test-utils/automation-testing";
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
@@ -41,6 +44,7 @@ import {
   serverClient,
   useServerEnvironment,
 } from "./server-under-test";
+import { automationSave, numbered } from "./sync-fixtures";
 
 const ALEX = "alex.martin@example.com";
 const SAM = "sam.petit@example.com";
@@ -248,6 +252,82 @@ describe("the automations of a member, across the computers and the members of a
       runsHere: true,
       enabled: true,
     });
+  });
+
+  it("carries the tool that starts one to the other computer, which may take it over, and keeps it through a save of an older app", async () => {
+    const first = await install(ALEX);
+    const { id } = await createAutomation(first, {
+      orgId: first.orgId,
+      name: NAME,
+      repoId: await addWebsite(first, "/code/website"),
+      inputs: { client: "acme" },
+      starts: TOOL_START,
+    });
+    await first.sync();
+    const second = await install(ALEX);
+    const cloned = await addWebsite(second, "/work/site");
+    await vi.waitFor(async () => {
+      expect(await second.automations.get(id)).toMatchObject({
+        starts: TOOL_START,
+        runsHere: false,
+        repoMissing: false,
+      });
+    });
+
+    await second.automations.turn({ id, enabled: true });
+    await second.sync();
+    await first.sync();
+    expect(await first.automations.get(id)).toMatchObject({
+      starts: TOOL_START,
+      runsHere: false,
+      enabled: false,
+    });
+
+    const onServer = async () =>
+      (await alex.client.sync.pull({ after: 0 })).changes.find(
+        ({ row }) => row.id === id,
+      )?.row;
+    const {
+      owner: _owner,
+      visibility: _visibility,
+      trigger: _trigger,
+      ...older
+    } = (await onServer()) ?? {};
+    await alex.client.sync.push({
+      clientId: randomUUIDv7(),
+      mutations: numbered([
+        automationSave(id, { ...older, name: "Renamed", cron: "0 9 * * *" }),
+      ]),
+    });
+    await second.sync();
+    expect(await second.automations.get(id)).toMatchObject({
+      name: "Renamed",
+      starts: TOOL_START,
+      runsHere: true,
+      enabled: true,
+    });
+
+    await second.automations.update({
+      id,
+      name: "Renamed",
+      flow: { level: "project", name: "report" },
+      repoId: cloned,
+      launchText: null,
+      inputs: { client: "acme" },
+      agent: null,
+      starts: { kind: "schedule", cron: "0 9 * * *" },
+    });
+    await second.sync();
+    await first.sync();
+    expect(await onServer()).toMatchObject({ trigger: null });
+    expect(await first.automations.get(id)).toMatchObject({
+      starts: { kind: "schedule", cron: "0 9 * * *" },
+    });
+
+    await second.automations.remove(id);
+    await second.sync();
+    await first.sync();
+    expect(await first.automations.get(id)).toBeNull();
   });
 
   it("gives nothing of it to another member, an admin included, and keeps no secret answer on the server", async () => {
