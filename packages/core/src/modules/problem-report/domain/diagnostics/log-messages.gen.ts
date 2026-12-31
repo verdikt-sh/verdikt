@@ -222,6 +222,7 @@ export const GENERATED_LOG_MESSAGES: readonly string[] = [
   "git could not list the worktrees of a repository",
   "git could not snapshot a worktree",
   "git failed while creating a worktree",
+  "git runs again: it met the entry of a worktree another git was writing",
   "git worktree add --detach failed",
   "git worktree add failed",
   "git worktree add failed after its checkout",
