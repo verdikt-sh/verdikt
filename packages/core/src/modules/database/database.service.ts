@@ -1,4 +1,5 @@
 import type { OnApplicationShutdown } from "@nestjs/common";
+import type { SlowLaneService } from "@repo/core/modules/database/services/slow-lane/slow-lane.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type { DatabaseKind } from "@repo/db/table-columns/table-columns";
 import { Kysely } from "kysely";
@@ -7,6 +8,7 @@ export interface DatabaseConnection {
   db: Kysely<unknown>;
   kind: DatabaseKind;
   logger: LoggerPort;
+  slowLane: SlowLaneService;
   migrate: (() => Promise<string[]>) | null;
   pending: (() => Promise<string[]>) | null;
 }
@@ -36,6 +38,13 @@ export class DatabaseService implements OnApplicationShutdown {
       throw new TypeError("the database connection is not a Kysely instance");
     }
     return db;
+  }
+
+  public inSlowLane<Result>(
+    signal: AbortSignal | null,
+    work: () => Promise<Result>,
+  ): Promise<Result> {
+    return this.connection.slowLane.run(signal, work);
   }
 
   public migrate(): Promise<string[]> {

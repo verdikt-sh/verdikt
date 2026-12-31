@@ -131,6 +131,7 @@ describe("ServerRpcHandler", () => {
       queryBus: {} as QueryBus,
       commandBus: {} as CommandBus,
       migrations: gate,
+      slowReads: { inSlowLane: (_signal, work) => work() },
       access: new AccessPolicy(),
       viewers: {
         resolveViewer: (headers) => {
