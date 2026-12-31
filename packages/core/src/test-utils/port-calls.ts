@@ -7,7 +7,7 @@ import {
   type DatabaseGate,
   gatedDialect,
 } from "@repo/core/test-utils/port-calls-database";
-import { PORT_METHODS } from "@repo/core/test-utils/port-methods";
+import { PORT_METHODS, PORT_PARTS } from "@repo/core/test-utils/port-methods";
 import type { Driver } from "kysely";
 import { vi } from "vitest";
 
@@ -161,8 +161,19 @@ export class PortCalls {
             adapter: instance,
             ...(methods === undefined ? {} : { methods }),
           });
+          this.#watchParts(port, instance);
         }
       }
+    }
+  }
+
+  #watchParts(port: string, instance: object): void {
+    for (const [part, methods] of PORT_PARTS.get(port) ?? []) {
+      const adapter: unknown = Reflect.get(instance, part);
+      if (typeof adapter !== "object" || adapter === null) {
+        throw new Error(`${port} has no ${part}`);
+      }
+      this.watch({ port: `${port}.${part}`, adapter, methods });
     }
   }
 

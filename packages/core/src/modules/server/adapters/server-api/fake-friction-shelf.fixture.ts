@@ -1,3 +1,4 @@
+import type { Unidentified } from "@repo/core/modules/server/adapters/server-api/fake-server-api.constants";
 import { memberIdOf } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import type { Granted } from "@repo/core/modules/server/adapters/server-api/fake-server-api.types";
 import type {
@@ -5,16 +6,29 @@ import type {
   FrictionUpload,
   PutFrictionsRefusal,
   ServerAnswer,
+  ServerFrictionsPort,
+  SessionKey,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { frictionsReportInputSchema } from "@repo/server-contract/frictions.contract";
 
-export class FakeFrictionShelf {
+export class FakeFrictionShelf implements ServerFrictionsPort {
   private readonly held = new Set<string>();
 
-  public put(
-    { script, account }: Granted,
+  public constructor(
+    private readonly member: (
+      session: SessionKey,
+    ) => Promise<Granted | Unidentified>,
+  ) {}
+
+  public async report(
+    session: SessionKey,
     frictions: readonly FrictionUpload[],
-  ): ServerAnswer<FrictionsStored, PutFrictionsRefusal> {
+  ): Promise<ServerAnswer<FrictionsStored, PutFrictionsRefusal>> {
+    const granted = await this.member(session);
+    if ("failure" in granted) {
+      return granted;
+    }
+    const { script, account } = granted;
     const orgId = script.organisationId;
     const owner = memberIdOf(account.email);
     if (!frictionsReportInputSchema.safeParse({ frictions }).success) {

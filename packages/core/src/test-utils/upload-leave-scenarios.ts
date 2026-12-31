@@ -97,7 +97,7 @@ export const UPLOAD_LEAVE_LAWS: readonly ServiceLaw<UploadLeaveSeen>[] = [
 ];
 
 class ShelvingServer extends ChunkServer {
-  public override putConversationChunk(
+  protected override putChunk(
     _session: SessionKey,
     chunk: ConversationChunkUpload,
   ): Promise<{ ok: true; value: null }> {
@@ -179,9 +179,9 @@ function lastByteOf({ api }: UploadBed): number {
 }
 
 function countWhatIsSent(world: UploadLeaveWorld): void {
-  const { api } = world.bed;
-  const put = api.putConversationChunk.bind(api);
-  api.putConversationChunk = (session, chunk) => {
+  const { conversationUploads } = world.bed.api;
+  const put = conversationUploads.putChunk.bind(conversationUploads);
+  conversationUploads.putChunk = (session, chunk) => {
     world.sent += 1;
     return put(session, chunk);
   };

@@ -2,7 +2,6 @@ import type {
   AppendedSkillUses,
   AppendSkillUsesRefusal,
   ConversationChunkContent,
-  ConversationCopiesDeletion,
   ConversationCopiesPage,
   DeleteConversationCopiesRefusal,
   DocumentContent,
@@ -15,9 +14,7 @@ import type {
   PutDocumentRefusal,
   ReadConversationChunkRefusal,
   ReadDocumentRefusal,
-  SentConversationChunk,
   SentDocument,
-  SentFrictions,
   ServerConversationCopy,
   SetStoragePolicyRefusal,
   SignInRefusal,
@@ -95,7 +92,6 @@ export type {
   AppendedSkillUses,
   AppendSkillUsesRefusal,
   ConversationChunkContent,
-  ConversationCopiesDeletion,
   ConversationCopiesPage,
   DeleteConversationCopiesRefusal,
   DocumentContent,
@@ -121,9 +117,7 @@ export type {
   PutDocumentRefusal,
   ReadConversationChunkRefusal,
   ReadDocumentRefusal,
-  SentConversationChunk,
   SentDocument,
-  SentFrictions,
   ServerConversationCopy,
   SignInRefusal,
   SignOutDeviceRefusal,
@@ -346,6 +340,39 @@ export interface ServerSkillUsesPort {
   ): Promise<SkillUsesAnswer>;
 }
 
+export interface ServerDocumentsPort {
+  put(
+    session: SessionKey,
+    upload: UploadCall,
+  ): Promise<ServerAnswer<null, PutDocumentRefusal>>;
+  list(
+    session: SessionKey,
+    taskId: string,
+  ): Promise<ServerAnswer<ServerDocument[]>>;
+  read(
+    session: SessionKey,
+    id: string,
+  ): Promise<ServerAnswer<DocumentContent, ReadDocumentRefusal>>;
+}
+
+export interface ServerFrictionsPort {
+  report(
+    session: SessionKey,
+    frictions: readonly FrictionUpload[],
+  ): Promise<ServerAnswer<FrictionsStored, PutFrictionsRefusal>>;
+}
+
+export interface ServerConversationUploadsPort {
+  putChunk(
+    session: SessionKey,
+    chunk: ConversationChunkUpload,
+  ): Promise<ServerAnswer<null, PutConversationChunkRefusal>>;
+  deleteCopies(
+    session: SessionKey,
+    taskId: string,
+  ): Promise<ServerAnswer<null, DeleteConversationCopiesRefusal>>;
+}
+
 export interface ServerConversationCopiesPort {
   list(
     session: SessionKey,
@@ -408,6 +435,9 @@ export interface ServerApiPort {
   readonly insights: ServerInsightsPort;
   readonly load: ServerLoadPort;
   readonly skillUses: ServerSkillUsesPort;
+  readonly documents: ServerDocumentsPort;
+  readonly frictions: ServerFrictionsPort;
+  readonly conversationUploads: ServerConversationUploadsPort;
   readonly conversationCopies: ServerConversationCopiesPort;
   compatibility(origin: string): Promise<ServerAnswer<ServerCompatibility>>;
   signIn(
@@ -464,28 +494,4 @@ export interface ServerApiPort {
     window: PullCall,
   ): Promise<ServerAnswer<PullResult>>;
   watchPokes(session: SessionKey, listener: PokeListener): PokeWatch;
-  putDocument(
-    session: SessionKey,
-    upload: UploadCall,
-  ): Promise<ServerAnswer<null, PutDocumentRefusal>>;
-  listDocuments(
-    session: SessionKey,
-    taskId: string,
-  ): Promise<ServerAnswer<ServerDocument[]>>;
-  readDocument(
-    session: SessionKey,
-    id: string,
-  ): Promise<ServerAnswer<DocumentContent, ReadDocumentRefusal>>;
-  putConversationChunk(
-    session: SessionKey,
-    chunk: ConversationChunkUpload,
-  ): Promise<ServerAnswer<null, PutConversationChunkRefusal>>;
-  deleteConversationCopies(
-    session: SessionKey,
-    taskId: string,
-  ): Promise<ServerAnswer<null, DeleteConversationCopiesRefusal>>;
-  putFrictions(
-    session: SessionKey,
-    frictions: readonly FrictionUpload[],
-  ): Promise<ServerAnswer<FrictionsStored, PutFrictionsRefusal>>;
 }

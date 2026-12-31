@@ -8,11 +8,11 @@ import {
   type ServerAnswer,
   type ServerApiPort,
   type ServerInsightsPort,
-  type SessionKey,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   keyOf,
   type OrganisationCall,
+  type RefusablePortCall,
   type Turn,
 } from "@repo/core/modules/server/domain/server/server-call.types";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
@@ -32,10 +32,7 @@ import type {
   ServerSession,
 } from "@repo/core/modules/server/domain/server/server.types";
 import { CompatibilityDomainService } from "@repo/core/modules/server/domain/services/compatibility/compatibility.domain-service";
-import {
-  type Refusals,
-  ServerAnswerDomainService,
-} from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
+import { ServerAnswerDomainService } from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
 import { appCompatibility } from "@repo/core/modules/server/server.config";
 import { MemberDirectoryService } from "@repo/core/modules/server/services/member-directory/member-directory.service";
 import { ServerConnectionsService } from "@repo/core/modules/server/services/server-connections/server-connections.service";
@@ -43,16 +40,7 @@ import { ServerFeaturesService } from "@repo/core/modules/server/services/server
 import { SessionSecretService } from "@repo/core/modules/server/services/session-secret/session-secret.service";
 import { INSIGHTS_FEATURE } from "@repo/server-contract/protocol";
 
-interface OfferedCall<Port, Value, Refusal extends string> {
-  orgId: string;
-  send: (
-    port: Port,
-    session: SessionKey,
-  ) => Promise<ServerAnswer<Value, Refusal>>;
-  refusals: Refusals<Value, Refusal>;
-}
-
-export type InsightsCall<Value, Refusal extends string> = OfferedCall<
+export type InsightsCall<Value, Refusal extends string> = RefusablePortCall<
   ServerInsightsPort,
   Value,
   Refusal
@@ -293,7 +281,7 @@ export class ServerCallsService {
   }
 
   private callOffered<Port, Value, Refusal extends string>(
-    { orgId, send, refusals }: OfferedCall<Port, Value, Refusal>,
+    { orgId, send, refusals }: RefusablePortCall<Port, Value, Refusal>,
     { feature, port, missing }: OfferedFeature<Port>,
   ): Promise<Value> {
     return this.call({

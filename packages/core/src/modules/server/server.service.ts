@@ -10,15 +10,11 @@ import {
   type DeviceNamePort,
 } from "@repo/core/modules/server/adapters/device-name/device-name.port";
 import {
-  type ConversationChunkUpload,
-  type ConversationCopiesDeletion,
   type Device,
   type DirectoryMember,
   type DocumentContent,
   type AppendedSkillUses,
   type AppendSkillUsesRefusal,
-  type FrictionUpload,
-  type SentFrictions,
   type PokeListener,
   type PokeWatch,
   type PullResult,
@@ -27,9 +23,10 @@ import {
   type PushBatch,
   SERVER_API_PORT,
   type ServerApiPort,
-  type SentConversationChunk,
   type SentDocument,
   type ServerDocument,
+  type ServerConversationUploadsPort,
+  type ServerFrictionsPort,
   type ServerLoadPort,
   type ServerSkillUsesPort,
   type SessionKey,
@@ -47,6 +44,7 @@ import {
   type OrgCall,
   type OriginCall,
   type PortCall,
+  type RefusablePortCall,
   type SyncCall,
 } from "@repo/core/modules/server/domain/server/server-call.types";
 import type { ServerCosts } from "@repo/core/modules/server/domain/server/server-costs.types";
@@ -61,9 +59,6 @@ import type {
 } from "@repo/core/modules/server/domain/server/server.types";
 import {
   APPEND_SKILL_USES_REFUSALS,
-  FRICTIONS_REFUSALS,
-  CONVERSATION_CHUNK_REFUSALS,
-  CONVERSATION_DELETION_REFUSALS,
   PUT_DOCUMENT_REFUSALS,
   READ_DOCUMENT_REFUSALS,
   ServerAnswerDomainService,
@@ -257,7 +252,7 @@ export class ServerService {
     return this.call({
       orgId,
       send: async (session) => {
-        const put = await this.api.putDocument(session, {
+        const put = await this.api.documents.put(session, {
           ...upload,
           signal,
           sentTogether,
@@ -279,7 +274,7 @@ export class ServerService {
   }): Promise<ServerDocument[]> {
     return this.call({
       orgId,
-      send: (session) => this.api.listDocuments(session, taskId),
+      send: (session) => this.api.documents.list(session, taskId),
       refusals: {},
     });
   }
@@ -293,7 +288,7 @@ export class ServerService {
   }): Promise<DocumentContent | null> {
     return this.call({
       orgId,
-      send: (session) => this.api.readDocument(session, id),
+      send: (session) => this.api.documents.read(session, id),
       refusals: READ_DOCUMENT_REFUSALS,
     });
   }
@@ -310,40 +305,10 @@ export class ServerService {
     return this.features.releaseOf(orgId);
   }
 
-  public putConversationChunk({
-    orgId,
-    chunk,
-  }: OrgCall<{
-    chunk: ConversationChunkUpload;
-  }>): Promise<SentConversationChunk> {
-    return this.call({
-      orgId,
-      send: async (session) => {
-        const put = await this.api.putConversationChunk(session, chunk);
-        return put.ok ? { ok: true, value: "stored" as const } : put;
-      },
-      refusals: CONVERSATION_CHUNK_REFUSALS,
-    });
-  }
-
-  public deleteConversationCopies({
-    orgId,
-    taskId,
-    beforeSend,
-  }: OrgCall<{
-    taskId: string;
-    beforeSend: () => Promise<boolean>;
-  }>): Promise<ConversationCopiesDeletion> {
-    return this.call({
-      orgId,
-      send: async (session) => {
-        if (!(await beforeSend()))
-          return { ok: true, value: "not-asked" as const };
-        const asked = await this.api.deleteConversationCopies(session, taskId);
-        return asked.ok ? { ok: true, value: "deleted" as const } : asked;
-      },
-      refusals: CONVERSATION_DELETION_REFUSALS,
-    });
+  public callConversationUploads<Value, Refusal extends string>(
+    call: RefusablePortCall<ServerConversationUploadsPort, Value, Refusal>,
+  ): Promise<Value> {
+    return this.callPart(this.api.conversationUploads, call);
   }
 
   public conversationCopies(
@@ -358,54 +323,33 @@ export class ServerService {
     return this.copies.readChunk(chunk);
   }
 
-  public callLoad<Value>({
-    orgId,
-    send,
-  }: PortCall<ServerLoadPort, Value>): Promise<Value> {
-    return this.call({
-      orgId,
-      send: (session) => send(this.api.load, session),
-      refusals: {},
-    });
+  public callLoad<Value>(
+    call: PortCall<ServerLoadPort, Value>,
+  ): Promise<Value> {
+    return this.callPart(this.api.load, { ...call, refusals: {} });
   }
 
-  public callCosts<Value>({
-    orgId,
-    send,
-  }: PortCall<ServerCosts, Value>): Promise<Value> {
-    return this.call({
-      orgId,
-      send: (session) => send(this.api.costs, session),
-      refusals: {},
-    });
+  public callCosts<Value>(call: PortCall<ServerCosts, Value>): Promise<Value> {
+    return this.callPart(this.api.costs, { ...call, refusals: {} });
   }
 
-  public callSkillUses({
-    orgId,
-    send,
-  }: PortCall<
-    ServerSkillUsesPort,
-    AppendedSkillUses,
-    AppendSkillUsesRefusal
-  >): Promise<AppendedSkillUses> {
-    return this.call({
-      orgId,
-      send: (session) => send(this.api.skillUses, session),
+  public callSkillUses(
+    call: PortCall<
+      ServerSkillUsesPort,
+      AppendedSkillUses,
+      AppendSkillUsesRefusal
+    >,
+  ): Promise<AppendedSkillUses> {
+    return this.callPart(this.api.skillUses, {
+      ...call,
       refusals: APPEND_SKILL_USES_REFUSALS,
     });
   }
 
-  public putFrictions({
-    orgId,
-    frictions,
-  }: OrgCall<{
-    frictions: readonly FrictionUpload[];
-  }>): Promise<SentFrictions> {
-    return this.call({
-      orgId,
-      send: (session) => this.api.putFrictions(session, frictions),
-      refusals: FRICTIONS_REFUSALS,
-    });
+  public callFrictions<Value, Refusal extends string>(
+    call: RefusablePortCall<ServerFrictionsPort, Value, Refusal>,
+  ): Promise<Value> {
+    return this.callPart(this.api.frictions, call);
   }
 
   public async watchPokes({
@@ -491,5 +435,16 @@ export class ServerService {
     call: OrganisationCall<Value, Refusal>,
   ): Promise<Value> {
     return this.calls.call(call);
+  }
+
+  private callPart<Port, Value, Refusal extends string>(
+    part: Port,
+    { orgId, send, refusals }: RefusablePortCall<Port, Value, Refusal>,
+  ): Promise<Value> {
+    return this.call({
+      orgId,
+      send: (session) => send(part, session),
+      refusals,
+    });
   }
 }

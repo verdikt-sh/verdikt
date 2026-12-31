@@ -23,7 +23,7 @@ export function documentsRouterOf(
     upload: os.upload.handler(async ({ context, input, errors }) => {
       const bytes = new Uint8Array(await input.body.arrayBuffer());
       refusedOr(
-        await api.putDocument(keyOf(context), {
+        await api.documents.put(keyOf(context), {
           hash: input.query.hash,
           kind: input.query.kind ?? "markdown",
           bytes,
@@ -38,11 +38,13 @@ export function documentsRouterOf(
       return { stored: true };
     }),
     list: os.list.handler(async ({ context, input }) => ({
-      documents: valueOf(await api.listDocuments(keyOf(context), input.taskId)),
+      documents: valueOf(
+        await api.documents.list(keyOf(context), input.taskId),
+      ),
     })),
     read: os.read.handler(async ({ context, input, errors }) => {
       const { kind, bytes } = refusedOr(
-        await api.readDocument(keyOf(context), input.id),
+        await api.documents.read(keyOf(context), input.id),
         { "document-gone": errors["DOCUMENTS.NOT_FOUND"] },
       );
       if (!documentKindsRead(input.kinds).includes(kind)) {

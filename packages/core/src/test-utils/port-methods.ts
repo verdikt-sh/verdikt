@@ -26,14 +26,52 @@ const SERVER_API = {
   pushMutations: true,
   pullChanges: true,
   watchPokes: true,
-  putDocument: true,
-  listDocuments: true,
-  readDocument: true,
-  putConversationChunk: true,
-  deleteConversationCopies: true,
-  putFrictions: true,
 } satisfies Record<MethodOf<ServerApiPort>, true>;
+
+const SERVER_API_PARTS = {
+  updates: { read: true, start: true },
+  costs: { append: true, forget: true, pull: true },
+  insights: {
+    filters: true,
+    frictions: true,
+    conversations: true,
+    comments: true,
+    skills: true,
+    overview: true,
+    load: true,
+    storage: true,
+    storageStatus: true,
+    previewStoragePolicy: true,
+    setStoragePolicy: true,
+  },
+  load: { putHours: true, share: true },
+  skillUses: { append: true, appendFlowStepStarts: true },
+  documents: { put: true, list: true, read: true },
+  frictions: { report: true },
+  conversationUploads: { putChunk: true, deleteCopies: true },
+  conversationCopies: { list: true, readChunk: true },
+} satisfies {
+  [Part in Exclude<keyof ServerApiPort, MethodOf<ServerApiPort>>]: Record<
+    MethodOf<ServerApiPort[Part]>,
+    true
+  >;
+};
 
 export const PORT_METHODS: ReadonlyMap<string, readonly string[]> = new Map([
   ["SERVER_API", Object.keys(SERVER_API)],
+]);
+
+export const PORT_PARTS: ReadonlyMap<
+  string,
+  ReadonlyMap<string, readonly string[]>
+> = new Map([
+  [
+    "SERVER_API",
+    new Map(
+      Object.entries(SERVER_API_PARTS).map(([part, methods]) => [
+        part,
+        Object.keys(methods),
+      ]),
+    ),
+  ],
 ]);

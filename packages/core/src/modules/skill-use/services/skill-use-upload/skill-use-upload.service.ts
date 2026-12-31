@@ -7,12 +7,8 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import {
-  ServerAppTooOldException,
-  ServerSessionEndedException,
+  isServerWide,
   ServerSkillUsesRefusedException,
-  ServerTooManyAttemptsException,
-  ServerTooOldException,
-  ServerUnreachableException,
 } from "@repo/core/modules/server/domain/server/server.exceptions";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import {
@@ -39,14 +35,6 @@ import {
   FLOW_STEP_STARTS_FEATURE,
   SKILL_USES_FEATURE,
 } from "@repo/server-contract/protocol";
-
-const SERVER_WIDE = [
-  ServerUnreachableException,
-  ServerSessionEndedException,
-  ServerTooManyAttemptsException,
-  ServerAppTooOldException,
-  ServerTooOldException,
-];
 
 const MOST_ASKS = 64;
 
@@ -390,7 +378,7 @@ export class SkillUseUploadService implements IEventHandler<UploadEvent> {
         }
         return "refused";
       }
-      if (!SERVER_WIDE.some((exception) => error instanceof exception)) {
+      if (!isServerWide(error)) {
         throw error;
       }
       this.logger.info(`${kind.name} wait for the server`, { err: error });

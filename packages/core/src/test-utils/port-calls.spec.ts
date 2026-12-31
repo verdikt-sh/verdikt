@@ -165,6 +165,22 @@ describe("PortCalls over a module", () => {
     await app.close();
   });
 
+  it("watches the calls of each part of the port", async () => {
+    const { server, ports, app } = await watchedServer();
+    await server.documents.list(SESSION, "task");
+    await server.frictions.report(SESSION, []);
+    ports.control(() => RUN);
+
+    await server.documents.list(SESSION, "task");
+    await server.frictions.report(SESSION, []);
+
+    expect(ports.calls.map(({ name }) => name)).toEqual([
+      "SERVER_API.documents.list",
+      "SERVER_API.frictions.report",
+    ]);
+    await app.close();
+  });
+
   it("still stops the host at a call of the port", async () => {
     const { server, ports, app } = await watchedServer();
     ports.control(() => {

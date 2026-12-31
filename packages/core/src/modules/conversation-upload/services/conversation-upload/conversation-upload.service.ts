@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
-import { CoalescedRun } from "@repo/core/libs/async/coalesced-run";
+import { ClosableRun } from "@repo/core/libs/async/closable-run";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
@@ -87,7 +87,14 @@ function keyOf({ orgId, owner }: ConversationUploadOwner): string {
 @Injectable()
 export class ConversationUploadService implements IEventHandler<UploadEvent> {
   private readonly logger: LoggerPort;
-  private readonly rounds = new CoalescedRun(() => this.drain());
+  private readonly rounds = new ClosableRun({
+    work: () => this.drain(),
+    onFailure: (error) => {
+      this.logger.error("a round of conversation uploads failed", {
+        err: error,
+      });
+    },
+  });
   private readonly kept: Kept[] = [];
   private readonly moved = new Set<string>();
   private readonly due = new Map<string, string>();
@@ -96,8 +103,6 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
   private readonly returned = new Map<string, string>();
   private swept = false;
   private readonly storeFull = new Set<string>();
-  private closed = false;
-  private latest: Promise<void> = Promise.resolve();
 
   public constructor(
     @Inject(CONVERSATION_UPLOAD_REPOSITORY)
@@ -120,7 +125,7 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
   }
 
   public handle(event: UploadEvent): Promise<void> {
-    if (this.closed) {
+    if (this.rounds.isClosed) {
       return Promise.resolve();
     }
     if (event instanceof ConversationKeptEvent) {
@@ -138,31 +143,15 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     if (event instanceof TaskReturnedToPersonalEvent) {
       this.returned.set(event.taskId, event.orgId);
     }
-    return this.nextRound();
+    return this.rounds.run();
   }
 
   public onApplicationBootstrap(): void {
-    void this.nextRound();
-  }
-
-  private nextRound(): Promise<void> {
-    this.latest = this.rounds.run().catch((error: unknown) => {
-      this.logger.error("a round of conversation uploads failed", {
-        err: error,
-      });
-    });
-    return this.latest;
+    void this.rounds.run();
   }
 
   public async beforeApplicationShutdown(): Promise<void> {
-    this.closed = true;
-    const { promise: late, resolve } = Promise.withResolvers<void>();
-    const timer = setTimeout(resolve, SHUTDOWN_WAIT_MS);
-    try {
-      await Promise.race([this.latest, late]);
-    } finally {
-      clearTimeout(timer);
-    }
+    await this.rounds.close(SHUTDOWN_WAIT_MS);
   }
 
   private async keep(event: Kept): Promise<void> {
@@ -223,7 +212,7 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     if (owner === null) {
       return;
     }
-    await this.copies.deleteReturned(owner, () => this.closed);
+    await this.copies.deleteReturned(owner, () => this.rounds.isClosed);
     if (!(await this.mayUpload(orgId))) {
       return;
     }
@@ -347,7 +336,7 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
 
   private async upload(upload: ConversationUploadAggregate): Promise<Round> {
     let conflicted = false;
-    while (!this.closed && !this.storeFull.has(upload.orgId)) {
+    while (!this.rounds.isClosed && !this.storeFull.has(upload.orgId)) {
       const step = await this.stepOf(upload);
       if (step.kind === "caught-up") {
         return "go-on";
@@ -473,7 +462,7 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
 
   private async mayUpload(orgId: string): Promise<boolean> {
     return (
-      !this.closed &&
+      !this.rounds.isClosed &&
       !this.storeFull.has(orgId) &&
       (await this.server.connection(orgId))?.link === "reachable" &&
       this.server.offers(orgId, CONVERSATIONS_FEATURE)

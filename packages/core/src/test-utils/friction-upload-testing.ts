@@ -14,6 +14,7 @@ import type { Friction } from "@repo/core/modules/friction/domain/friction/frict
 import { CoreFrictionModule } from "@repo/core/modules/friction/friction.module";
 import { FrictionService } from "@repo/core/modules/friction/friction.service";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
+import { FakeFrictionShelf } from "@repo/core/modules/server/adapters/server-api/fake-friction-shelf.fixture";
 import {
   FAKE_ORGANISATION_ID,
   type FakeServerScriptInput,
@@ -24,7 +25,7 @@ import {
   type PutFrictionsRefusal,
   SERVER_API_PORT,
   type ServerAnswer,
-  type SessionKey,
+  type ServerFrictionsPort,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
@@ -63,15 +64,15 @@ export class FrictionServer extends RecordingServer {
   public readonly batches: FrictionUpload[][] = [];
   public readonly answers = new Map<number, FrictionsAnswer>();
 
-  public override async putFrictions(
-    session: SessionKey,
-    frictions: readonly FrictionUpload[],
-  ): Promise<FrictionsAnswer> {
-    const index = this.batches.push([...frictions]) - 1;
-    return (
-      this.answers.get(index) ?? (await super.putFrictions(session, frictions))
-    );
-  }
+  private readonly kept = new FakeFrictionShelf((key) => this.member(key));
+  public override readonly frictions: ServerFrictionsPort = {
+    report: async (session, frictions) => {
+      const index = this.batches.push([...frictions]) - 1;
+      return (
+        this.answers.get(index) ?? (await this.kept.report(session, frictions))
+      );
+    },
+  };
 }
 
 export interface FrictionOwner {

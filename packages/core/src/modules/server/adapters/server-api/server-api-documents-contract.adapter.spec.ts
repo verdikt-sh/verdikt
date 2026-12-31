@@ -107,7 +107,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
     });
 
     it("gives back the bytes of a document once its row is saved", async () => {
-      const put = await api.putDocument(session, {
+      const put = await api.documents.put(session, {
         hash: hashOf(PLAN),
         kind: "markdown",
         bytes: PLAN,
@@ -122,7 +122,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
         ok: true,
         value: { kind: "pushed", lastMutationId: 2 },
       });
-      expect(await api.listDocuments(session, TASK_ID)).toEqual({
+      expect(await api.documents.list(session, TASK_ID)).toEqual({
         ok: true,
         value: [
           {
@@ -134,7 +134,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
           },
         ],
       });
-      expect(await api.readDocument(session, DOCUMENT_ID)).toEqual({
+      expect(await api.documents.read(session, DOCUMENT_ID)).toEqual({
         ok: true,
         value: { kind: "markdown", bytes: PLAN },
       });
@@ -147,9 +147,9 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
         bytes: PLAN,
       };
 
-      await api.putDocument(session, upload);
+      await api.documents.put(session, upload);
 
-      expect(await api.putDocument(session, upload)).toEqual({
+      expect(await api.documents.put(session, upload)).toEqual({
         ok: true,
         value: null,
       });
@@ -157,7 +157,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
 
     it("refuses content that does not match its hash", async () => {
       expect(
-        await api.putDocument(session, {
+        await api.documents.put(session, {
           hash: "a".repeat(64),
           kind: "markdown",
           bytes: PLAN,
@@ -169,7 +169,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       const bytes = Uint8Array.from([0x23, 0x00, 0xff]);
 
       expect(
-        await api.putDocument(session, {
+        await api.documents.put(session, {
           hash: hashOf(bytes),
           kind: "markdown",
           bytes,
@@ -180,7 +180,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
     it("keeps the bytes of a PDF, which need not be text, and gives them back as a PDF", async () => {
       const pdf = Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x00, 0xff]);
 
-      const put = await api.putDocument(session, {
+      const put = await api.documents.put(session, {
         hash: hashOf(pdf),
         kind: "pdf",
         bytes: pdf,
@@ -197,7 +197,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       });
 
       expect(put).toEqual({ ok: true, value: null });
-      expect(await api.readDocument(session, DOCUMENT_ID)).toEqual({
+      expect(await api.documents.read(session, DOCUMENT_ID)).toEqual({
         ok: true,
         value: { kind: "pdf", bytes: pdf },
       });
@@ -205,7 +205,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
 
     it("pulls the row of a PDF, which the server holds back from an app of before the document kinds", async () => {
       const pdf = Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x00, 0xfe]);
-      await api.putDocument(session, {
+      await api.documents.put(session, {
         hash: hashOf(pdf),
         kind: "pdf",
         bytes: pdf,
@@ -243,14 +243,14 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       const large = new Uint8Array(25 * 1024 * 1024 + 1);
 
       expect(
-        await api.putDocument(session, {
+        await api.documents.put(session, {
           hash: hashOf(archive),
           kind: "other-file",
           bytes: archive,
         }),
       ).toEqual({ ok: false, failure: "refused", reason: "kind-not-kept" });
       expect(
-        await api.putDocument(session, {
+        await api.documents.put(session, {
           hash: hashOf(large),
           kind: "image",
           bytes: large,
@@ -279,12 +279,12 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
     });
 
     it("says a document it does not know is gone", async () => {
-      expect(await api.readDocument(session, DOCUMENT_ID)).toEqual({
+      expect(await api.documents.read(session, DOCUMENT_ID)).toEqual({
         ok: false,
         failure: "refused",
         reason: "document-gone",
       });
-      expect(await api.listDocuments(session, TASK_ID)).toEqual({
+      expect(await api.documents.list(session, TASK_ID)).toEqual({
         ok: true,
         value: [],
       });
@@ -294,13 +294,13 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       const stranger = { origin: session.origin, token: "unknown" };
 
       expect(
-        await api.putDocument(stranger, {
+        await api.documents.put(stranger, {
           hash: hashOf(PLAN),
           kind: "markdown",
           bytes: PLAN,
         }),
       ).toEqual({ ok: false, failure: "unauthorized" });
-      expect(await api.listDocuments(stranger, TASK_ID)).toEqual({
+      expect(await api.documents.list(stranger, TASK_ID)).toEqual({
         ok: false,
         failure: "unauthorized",
       });

@@ -4,17 +4,11 @@ import type {
   AppendedSkillUses,
   AppendSkillUsesRefusal,
   DocumentContent,
-  ConversationCopiesDeletion,
-  DeleteConversationCopiesRefusal,
-  PutConversationChunkRefusal,
   ReadConversationChunk,
   ReadConversationChunkRefusal,
   PutDocumentRefusal,
-  PutFrictionsRefusal,
   ReadDocumentRefusal,
-  SentConversationChunk,
   SentDocument,
-  SentFrictions,
   SignInRefusal,
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/domain/server/server-answer.types";
@@ -39,21 +33,6 @@ export type Refusals<Value, Refusal extends string> = Record<
   () => ExceptionBase | { value: Value }
 >;
 
-export const CONVERSATION_CHUNK_REFUSALS: Refusals<
-  SentConversationChunk,
-  PutConversationChunkRefusal
-> = {
-  "hash-mismatch": () => ({ value: "hash-mismatch" }),
-  "too-large": () => ({ value: "too-large" }),
-  conflict: () => ({ value: "conflict" }),
-  "store-full": () => ({ value: "store-full" }),
-};
-
-export const CONVERSATION_DELETION_REFUSALS: Refusals<
-  ConversationCopiesDeletion,
-  DeleteConversationCopiesRefusal
-> = { unfinished: () => ({ value: "unfinished" }) };
-
 export const READ_CONVERSATION_CHUNK_REFUSALS: Refusals<
   ReadConversationChunk,
   ReadConversationChunkRefusal
@@ -76,11 +55,6 @@ export const PUT_DOCUMENT_REFUSALS: Refusals<SentDocument, PutDocumentRefusal> =
     "not-text": () => ({ value: "not-text" }),
     "kind-not-kept": () => ({ value: "kind-not-kept" }),
     "too-large": () => ({ value: "too-large" }),
-  };
-
-export const FRICTIONS_REFUSALS: Refusals<SentFrictions, PutFrictionsRefusal> =
-  {
-    invalid: () => ({ value: "invalid" }),
   };
 
 export const READ_DOCUMENT_REFUSALS: Refusals<

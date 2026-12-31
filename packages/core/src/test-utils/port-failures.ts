@@ -9,6 +9,7 @@ import type { ServerApiPort } from "@repo/core/modules/server/adapters/server-ap
 import { ServerUnreachableException } from "@repo/core/modules/server/domain/server/server.exceptions";
 import type { WorktreeDiskPort } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
 import type { Failure } from "@repo/core/test-utils/port-faults";
+import { PORT_PARTS } from "@repo/core/test-utils/port-methods";
 
 type Answer<Method> = Method extends (
   ...args: never[]
@@ -81,13 +82,19 @@ const SERVER_API: Answers<ServerApiPort> = {
   me: [UNREACHABLE, UNAUTHORIZED],
   signOut: [UNREACHABLE, UNAUTHORIZED],
   listMemberDirectory: [UNREACHABLE, UNAUTHORIZED],
-  putDocument: [UNREACHABLE, UNAUTHORIZED],
-  listDocuments: [UNREACHABLE, UNAUTHORIZED],
-  readDocument: [UNREACHABLE, UNAUTHORIZED],
 };
 
-const ANSWERS = new Map<string, readonly unknown[]>(
-  Object.entries({
+const SERVER_PART_ANSWERS = [...(PORT_PARTS.get("SERVER_API") ?? [])].flatMap(
+  ([part, methods]) =>
+    methods.map((method): [string, readonly unknown[]] => [
+      `SERVER_API.${part}.${method}`,
+      [UNREACHABLE, UNAUTHORIZED],
+    ]),
+);
+
+const ANSWERS = new Map<string, readonly unknown[]>([
+  ...SERVER_PART_ANSWERS,
+  ...Object.entries({
     GIT,
     WORKTREE_DISK,
     SCRIPT_DISK,
@@ -101,7 +108,7 @@ const ANSWERS = new Map<string, readonly unknown[]>(
       ],
     ),
   ),
-);
+]);
 
 const ONLY_ANSWERS: ReadonlySet<string> = new Set([
   "GIT",
