@@ -18,13 +18,16 @@ import {
   type PokeAccounts,
   PokeGateway,
   type PokeNumbers,
+  pokeSpacingMs,
 } from "~/sync/poke/poke.gateway";
 
 const ORGANIZATION = "organization-a";
 
-const PING_INTERVAL_MS = 40;
+const PING_INTERVAL_MS = 30_000;
 
 const WAIT_MS = 5000;
+
+const realSetTimeout = setTimeout;
 
 function viewerOf(sessionId: string): Viewer {
   return { memberId: "member-1", role: "member", sessionId, permissions: [] };
@@ -89,13 +92,17 @@ function pingRound(): void {
   vi.advanceTimersByTime(PING_INTERVAL_MS);
 }
 
+function spacingPasses(): void {
+  vi.advanceTimersByTime(pokeSpacingMs(1));
+}
+
 async function until(found: () => boolean): Promise<void> {
   const deadline = Date.now() + WAIT_MS;
   while (!found()) {
     if (Date.now() > deadline) {
       throw new Error("the condition never held");
     }
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await new Promise((resolve) => realSetTimeout(resolve, 5));
   }
 }
 
@@ -119,6 +126,19 @@ class Client {
   }
 }
 
+describe("pokeSpacingMs", () => {
+  it.each([
+    [0, 100],
+    [10, 100],
+    [20, 100],
+    [100, 500],
+    [200, 1000],
+    [5000, 1000],
+  ])("leaves time for the pulls of %i sockets: %i ms", (sockets, ms) => {
+    expect(pokeSpacingMs(sockets)).toBe(ms);
+  });
+});
+
 describe("PokeGateway", () => {
   let server: Server;
   let url: string;
@@ -130,7 +150,9 @@ describe("PokeGateway", () => {
   let gateway: PokeGateway;
 
   beforeEach(async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    vi.useFakeTimers({
+      toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+    });
     feed = new InMemoryChangeFeedAdapter();
     viewers = new FakeViewers();
     accounts = new FakeAccounts();
@@ -266,13 +288,125 @@ describe("PokeGateway", () => {
       const client = await connect("device-1");
       await until(() => client.seqs.length === 1);
 
-      feed.emit({ organizationId: ORGANIZATION, seq: 3 });
-      feed.emit({ organizationId: ORGANIZATION, seq: 4 });
       feed.emit({ organizationId: "organization-b", seq: 9 });
-      feed.emit({ organizationId: ORGANIZATION, seq: 5 });
+      for (const seq of [3, 4, 5]) {
+        feed.emit({ organizationId: ORGANIZATION, seq });
+        spacingPasses();
+      }
 
       await until(() => client.seqs.length === 2);
       expect(client.seqs).toEqual([4, 5]);
+    });
+
+    describe("while changes follow each other", () => {
+      it("pokes at once for the first, then once for all that came meanwhile, with the last", async () => {
+        const client = await connect("device-1");
+        await until(() => client.seqs.length === 1);
+
+        for (let seq = 1; seq <= 1000; seq += 1) {
+          feed.emit({ organizationId: ORGANIZATION, seq });
+        }
+        await until(() => client.seqs.length === 2);
+        expect(client.seqs).toEqual([0, 1]);
+
+        spacingPasses();
+        await until(() => client.seqs.length === 3);
+        expect(client.seqs).toEqual([0, 1, 1000]);
+      });
+
+      it("keeps the pokes apart as long as changes come, then announces the last", async () => {
+        const client = await connect("device-1");
+        await until(() => client.seqs.length === 1);
+
+        feed.emit({ organizationId: ORGANIZATION, seq: 1 });
+        feed.emit({ organizationId: ORGANIZATION, seq: 2 });
+        spacingPasses();
+        feed.emit({ organizationId: ORGANIZATION, seq: 4 });
+        feed.emit({ organizationId: ORGANIZATION, seq: 3 });
+        await until(() => client.seqs.length === 3);
+        expect(client.seqs).toEqual([0, 1, 2]);
+
+        spacingPasses();
+        await until(() => client.seqs.length === 4);
+        expect(client.seqs).toEqual([0, 1, 2, 4]);
+      });
+
+      it("pokes at once again after a quiet spell, and keeps no timer", async () => {
+        const client = await connect("device-1");
+        await until(() => client.seqs.length === 1);
+        const timers = vi.getTimerCount();
+
+        feed.emit({ organizationId: ORGANIZATION, seq: 1 });
+        spacingPasses();
+        expect(vi.getTimerCount()).toBe(timers);
+
+        feed.emit({ organizationId: ORGANIZATION, seq: 2 });
+        await until(() => client.seqs.length === 3);
+        expect(client.seqs).toEqual([0, 1, 2]);
+      });
+
+      it("holds back no poke of another organization", async () => {
+        const client = await connect("device-1");
+        await until(() => client.seqs.length === 1);
+
+        feed.emit({ organizationId: "organization-b", seq: 9 });
+        feed.emit({ organizationId: ORGANIZATION, seq: 1 });
+
+        await until(() => client.seqs.length === 2);
+        expect(client.seqs).toEqual([0, 1]);
+      });
+
+      it("tells a socket opened meanwhile the reached number at once, and pokes it with the last", async () => {
+        const early = await connect("device-1");
+        await until(() => early.seqs.length === 1);
+        feed.emit({ organizationId: ORGANIZATION, seq: 1 });
+        feed.emit({ organizationId: ORGANIZATION, seq: 2 });
+
+        numbers.reachedSeq = 2;
+        const late = await connect("device-2");
+        await until(() => late.seqs.length === 1);
+        feed.emit({ organizationId: ORGANIZATION, seq: 3 });
+        spacingPasses();
+
+        await until(() => late.seqs.length === 2 && early.seqs.length === 3);
+        expect(late.seqs).toEqual([2, 3]);
+        expect(early.seqs).toEqual([0, 1, 3]);
+      });
+
+      it("pokes the others when a socket left while a poke waited", async () => {
+        const gone = await connect("device-1");
+        const signedOut = await connect("device-2");
+        const kept = await connect("device-3");
+        await until(() =>
+          [gone, signedOut, kept].every(({ seqs }) => seqs.length === 1),
+        );
+        vi.advanceTimersByTime(PING_INTERVAL_MS - 1);
+        feed.emit({ organizationId: ORGANIZATION, seq: 1 });
+        feed.emit({ organizationId: ORGANIZATION, seq: 2 });
+
+        gone.socket.terminate();
+        accounts.signedIn.delete("device-2");
+        vi.advanceTimersByTime(1);
+        await signedOut.closed();
+        spacingPasses();
+
+        await until(() => kept.seqs.length === 3);
+        expect(kept.seqs).toEqual([0, 1, 2]);
+        expect(signedOut.seqs).toEqual([0, 1]);
+      });
+
+      it("forgets the poke that waited when it closes", async () => {
+        const client = await connect("device-1");
+        await until(() => client.seqs.length === 1);
+        feed.emit({ organizationId: ORGANIZATION, seq: 1 });
+        feed.emit({ organizationId: ORGANIZATION, seq: 2 });
+
+        gateway.close();
+        feed.emit({ organizationId: ORGANIZATION, seq: 3 });
+
+        await client.closed();
+        expect(vi.getTimerCount()).toBe(0);
+      });
     });
 
     it("pokes every socket of the organization", async () => {
@@ -347,6 +481,7 @@ describe("PokeGateway", () => {
       } finally {
         buffered.mockRestore();
       }
+      spacingPasses();
       feed.emit({ organizationId: ORGANIZATION, seq: 2 });
 
       await until(() => client.seqs.length === 2);

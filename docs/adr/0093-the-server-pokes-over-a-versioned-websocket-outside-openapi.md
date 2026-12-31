@@ -23,3 +23,5 @@ status: accepted
 Set aside: `@nestjs/platform-ws` and Nest gateways, which replace the HTTP adapter's upgrade handling and add decorators for a channel with one frame and no inbound message; Socket.IO, which brings its own protocol on top of WebSocket; Server-Sent Events, which cannot carry the bearer header from a browser `EventSource` and gain nothing over a socket here; polling the pull alone, which costs a request per app per interval and delays every change by up to that interval.
 
 [ADR-0119](0119-the-app-recovers-its-poke-socket-from-silence-proxies-and-restarts.md) adds that a request on the poke path without its `Upgrade` header answers 426, and that the app terminates a socket silent for 75 s. [ADR-0120](0120-the-server-waits-for-its-database-and-probes-its-listen-client.md) adds that the `LISTEN` client is probed with `select 1` every 30 s.
+
+[ADR-0344](0344-the-pokes-of-a-burst-are-merged.md) replaces "after each commit that moves it" in "A frame carries only the reached number": pokes that follow each other are merged.

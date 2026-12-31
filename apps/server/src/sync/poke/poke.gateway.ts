@@ -31,6 +31,8 @@ export const POKE_ROUTE = `${SERVER_API_PREFIX}${POKE_PATH}`;
 
 const POKE_BUFFER_LIMIT_BYTES = 64 * 1024;
 
+const POKE_SPACING_MS = { least: 100, perSocket: 5, most: 1000 } as const;
+
 export type PokeNumbers = Pick<SyncRepositoryPort, "reached">;
 
 export type PokeAccounts = Pick<
@@ -56,6 +58,16 @@ interface Peer {
   organizationId: string;
   alive: boolean;
   sent: number;
+}
+
+interface Spacing {
+  timer: NodeJS.Timeout;
+  waiting: ReachedChange | null;
+}
+
+export function pokeSpacingMs(sockets: number): number {
+  const { least, perSocket, most } = POKE_SPACING_MS;
+  return Math.min(Math.max(sockets * perSocket, least), most);
 }
 
 function pathOf(request: IncomingMessage): string | null {
@@ -85,6 +97,8 @@ export class PokeGateway {
 
   readonly #peers = new Set<Peer>();
 
+  readonly #spacings = new Map<string, Spacing>();
+
   #round: NodeJS.Timeout | null = null;
 
   #open = false;
@@ -101,7 +115,7 @@ export class PokeGateway {
     private readonly logger: LoggingService,
   ) {
     feed.onReached((reached) => {
-      this.broadcast(reached);
+      this.announce(reached);
     });
   }
 
@@ -131,6 +145,10 @@ export class PokeGateway {
       clearInterval(this.#round);
       this.#round = null;
     }
+    for (const { timer } of this.#spacings.values()) {
+      clearTimeout(timer);
+    }
+    this.#spacings.clear();
     for (const peer of this.#peers) {
       peer.socket.terminate();
     }
@@ -209,12 +227,40 @@ export class PokeGateway {
     }
   }
 
-  private broadcast(reached: ReachedChange): void {
+  private announce(reached: ReachedChange): void {
+    if (!this.#open) {
+      return;
+    }
+    const spacing = this.#spacings.get(reached.organizationId);
+    if (spacing === undefined) {
+      this.space(reached.organizationId, this.broadcast(reached));
+    } else if (spacing.waiting === null || reached.seq > spacing.waiting.seq) {
+      spacing.waiting = reached;
+    }
+  }
+
+  private space(organizationId: string, sockets: number): void {
+    const spacing: Spacing = {
+      waiting: null,
+      timer: setTimeout(() => {
+        this.#spacings.delete(organizationId);
+        if (spacing.waiting !== null) {
+          this.announce(spacing.waiting);
+        }
+      }, pokeSpacingMs(sockets)),
+    };
+    this.#spacings.set(organizationId, spacing);
+  }
+
+  private broadcast(reached: ReachedChange): number {
+    let sockets = 0;
     for (const peer of this.#peers) {
       if (peer.organizationId === reached.organizationId) {
+        sockets += 1;
         this.send(peer, reached.seq);
       }
     }
+    return sockets;
   }
 
   private send(peer: Peer, seq: number): void {
