@@ -172,6 +172,29 @@ function InputFields({
   );
 }
 
+function StartFields({
+  cronId,
+  form: { draft, preview, change },
+}: {
+  cronId: string;
+  form: Form;
+}) {
+  return draft.trigger === null ? (
+    <ScheduleFields
+      cronId={cronId}
+      schedule={draft}
+      problem={preview?.problem ?? null}
+      next={preview?.next ?? []}
+      onChange={change}
+    />
+  ) : (
+    <p className="text-item">
+      Starts on what{" "}
+      <span className="font-mono">{draft.trigger.tool.name}</span> finds.
+    </p>
+  );
+}
+
 export function AutomationForm({
   title,
   submitLabel,
@@ -314,13 +337,7 @@ export function AutomationForm({
               change({ agent });
             }}
           />
-          <ScheduleFields
-            cronId={ids.cron}
-            schedule={draft}
-            problem={preview?.problem ?? null}
-            next={preview?.next ?? []}
-            onChange={change}
-          />
+          <StartFields cronId={ids.cron} form={form} />
           {asksAt !== null && (
             <p className="flex items-center gap-2 text-note-muted">
               <MessageSquare

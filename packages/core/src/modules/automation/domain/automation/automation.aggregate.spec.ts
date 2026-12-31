@@ -3,6 +3,7 @@ import type {
   AutomationAgent,
   AutomationCopy,
   AutomationDraft,
+  ToolStart,
 } from "@repo/core/modules/automation/domain/automation/automation.types";
 import { describe, expect, it } from "vitest";
 
@@ -15,7 +16,7 @@ const DRAFT: AutomationDraft = {
   launchText: null,
   agent: null,
   inputs: { values: { client: "acme" }, secrets: [] },
-  cron: " 0  8 * * * ",
+  starts: { kind: "schedule", cron: " 0  8 * * * " },
 };
 
 function automation(): AutomationAggregate {
@@ -28,7 +29,7 @@ function automation(): AutomationAggregate {
 }
 
 function copyOf(changes: Partial<AutomationCopy> = {}): AutomationCopy {
-  const { createdAt, updatedAt, name, flow, repo, launchText, inputs, cron } =
+  const { createdAt, updatedAt, name, flow, repo, launchText, inputs, starts } =
     automation();
   return {
     id: "automation",
@@ -43,7 +44,7 @@ function copyOf(changes: Partial<AutomationCopy> = {}): AutomationCopy {
     launchText,
     inputs,
     agent: null,
-    cron,
+    starts,
     enabled: true,
     deviceId: null,
     takeOvers: 0,
@@ -57,6 +58,15 @@ const CODEX: AutomationAgent = {
   effort: "high",
   permissionMode: "ask",
   fastMode: false,
+};
+
+const TOOL: ToolStart = {
+  kind: "tool",
+  tool: { level: "personal", name: "ready-tickets" },
+  values: { team: "platform", state: "ready" },
+  whose: { kind: "mine" },
+  fills: { inputs: { ticket: "id" }, launchText: null },
+  everyMinutes: 1,
 };
 
 describe("AutomationAggregate", () => {
@@ -81,7 +91,7 @@ describe("AutomationAggregate", () => {
   it("starts on, with a tidy name and schedule, and nothing of the past to run", () => {
     expect(automation()).toMatchObject({
       name: "Client report",
-      cron: "0 8 * * *",
+      starts: { kind: "schedule", cron: "0 8 * * *" },
       enabled: true,
       checkedUntil: AT,
       pause: null,
@@ -93,8 +103,43 @@ describe("AutomationAggregate", () => {
     changed.change({ ...DRAFT, name: "Weekly" }, LATER);
     expect(changed.checkedUntil).toEqual(AT);
 
-    changed.change({ ...DRAFT, cron: "0 9 * * *" }, LATER);
+    changed.change(
+      { ...DRAFT, starts: { kind: "schedule", cron: "0 9 * * *" } },
+      LATER,
+    );
     expect(changed.checkedUntil).toEqual(LATER);
+  });
+
+  it("follows no schedule once a tool starts it, and forgets the times before when that changes", () => {
+    const changed = automation();
+    changed.change({ ...DRAFT, starts: TOOL }, AT);
+    expect(changed).toMatchObject({ starts: TOOL, cron: null });
+
+    const { state, team } = { state: "ready", team: "platform" };
+    changed.change(
+      { ...DRAFT, starts: { ...TOOL, values: { state, team } } },
+      LATER,
+    );
+    expect(changed.checkedUntil).toEqual(AT);
+
+    changed.change(
+      { ...DRAFT, starts: { ...TOOL, whose: { kind: "everyone" } } },
+      LATER,
+    );
+    expect(changed.checkedUntil).toEqual(LATER);
+  });
+
+  it("keeps the tool that starts it when a copy names a schedule alone", () => {
+    const mine = automation();
+    mine.change({ ...DRAFT, starts: TOOL }, AT);
+    expect(mine.isSameAs(copyOf())).toBe(true);
+
+    mine.received(copyOf({ name: "Weekly" }), { repoId: "repo", at: LATER });
+    expect(mine).toMatchObject({
+      name: "Weekly",
+      starts: TOOL,
+      checkedUntil: AT,
+    });
   });
 
   it("forgets the times it was off for once turned on again", () => {
@@ -182,7 +227,10 @@ describe("AutomationAggregate", () => {
     mine.received(copyOf({ name: "Weekly" }), { repoId: "repo", at: LATER });
     expect(mine).toMatchObject({ name: "Weekly", checkedUntil: AT });
 
-    mine.received(copyOf({ cron: "0 9 * * *" }), { repoId: "repo", at: LATER });
+    mine.received(copyOf({ starts: { kind: "schedule", cron: "0 9 * * *" } }), {
+      repoId: "repo",
+      at: LATER,
+    });
     expect(mine.checkedUntil).toEqual(LATER);
   });
 

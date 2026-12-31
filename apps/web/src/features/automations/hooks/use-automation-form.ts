@@ -234,7 +234,9 @@ export function useAutomationForm(
     read,
   });
   const values = valuesOf(flow, { draft, read });
-  const preview = useSchedulePreview(draft.cron);
+  const preview = useSchedulePreview(
+    draft.trigger === null ? draft.cron : null,
+  );
   const asksAt = useAsksAt(flow, repo);
   const secrets = secretsOf({ flow, repo, start, edited });
   const name = draft.name ?? nameOfFlow(flow);
@@ -299,6 +301,9 @@ export function fieldsOf({ flow, repo, name, values, draft }: AutomationForm) {
           flow.launchAsk === "text" ? (values[LAUNCH_TEXT] ?? "").trim() : null,
         inputs: filledOf(flow.inputs, values),
         ...(draft.agent === null ? {} : { agent: draft.agent }),
-        cron: draft.cron.trim(),
+        starts: draft.trigger ?? {
+          kind: "schedule" as const,
+          cron: draft.cron.trim(),
+        },
       };
 }

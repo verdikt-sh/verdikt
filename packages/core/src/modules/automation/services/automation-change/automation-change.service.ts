@@ -4,13 +4,17 @@ import {
   AUTOMATION_REPOSITORY,
   type AutomationRepositoryPort,
 } from "@repo/core/modules/automation/database/automation/automation.repository.port";
-import { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
+import {
+  AutomationAggregate,
+  fillsOf,
+} from "@repo/core/modules/automation/domain/automation/automation.aggregate";
 import { AutomationRepoNotConnectedException } from "@repo/core/modules/automation/domain/automation/automation.exceptions";
 import {
   type AutomationAgent,
   type AutomationDraft,
   type AutomationErrors,
   type AutomationFlow,
+  type AutomationStart,
 } from "@repo/core/modules/automation/domain/automation/automation.types";
 import {
   AutomationCheckService,
@@ -43,7 +47,7 @@ export interface AutomationInput {
   launchText: string | null;
   inputs: Values;
   agent: AutomationAgent | null;
-  cron: string;
+  starts: AutomationStart;
 }
 
 export interface CreateAutomationInput extends AutomationInput {
@@ -90,16 +94,17 @@ function notKept(errors: AutomationErrors): AutomationErrors {
   return { ...errors, secrets: "not-kept" };
 }
 
-function withoutDropped(
+function withoutExcused(
   flow: NamedFlow,
-  { kept, given }: { kept: Values; given: Values },
+  { kept, given, fills }: { kept: Values; given: Values; fills: Values },
 ): NamedFlow {
   return flow.kind === "found"
     ? {
         ...flow,
         faults: flow.faults.filter(
           ({ name, kind }) =>
-            kind !== "unknown" || !(name in kept) || name in given,
+            !(kind === "missing" && Object.hasOwn(fills, name)) &&
+            (kind !== "unknown" || !(name in kept) || name in given),
         ),
       }
     : flow;
@@ -308,14 +313,21 @@ export class AutomationChangeService {
     const flow =
       named === null
         ? null
-        : withoutDropped(named, { kept, given: input.inputs });
+        : withoutExcused(named, {
+            kept,
+            given: input.inputs,
+            fills: fillsOf(input.starts).inputs,
+          });
     const errors: AutomationErrors = {
       ...this.flowErrors(flow),
       name: this.nameError(input.name),
       repo: repo === null ? "missing" : null,
       launchText: this.launchTextError(input, flow),
       secrets: null,
-      cron: this.schedule.problemOf(input.cron),
+      cron:
+        input.starts.kind === "schedule"
+          ? this.schedule.problemOf(input.starts.cron)
+          : null,
     };
     return repo === null || flow === null || isRefused(errors)
       ? { errors, draft: null, secrets: NO_VALUES }
@@ -339,7 +351,7 @@ export class AutomationChangeService {
   }
 
   private launchTextError(
-    { flow: named, launchText }: AutomationInput,
+    { flow: named, launchText, starts }: AutomationInput,
     flow: NamedFlow | null,
   ): AutomationErrors["launchText"] {
     if (!takesLaunchText(flow)) {
@@ -347,7 +359,7 @@ export class AutomationChangeService {
     }
     const text = launchText?.trim() ?? "";
     if (text === "") {
-      return "missing";
+      return fillsOf(starts).launchText === null ? "missing" : null;
     }
     return launchPromptOf(named, text).length > PROMPT_MAX_LENGTH
       ? "too-long"
@@ -375,7 +387,7 @@ export class AutomationChangeService {
   }
 
   private async draftOf(
-    { name, flow: ref, launchText, cron }: AutomationInput,
+    { name, flow: ref, launchText, starts }: AutomationInput,
     { flow, repo, filled, agent }: CheckedFlow,
   ): Promise<{ draft: AutomationDraft; secrets: Values }> {
     const inputs = flow.kind === "found" ? flow.inputs : [];
@@ -391,7 +403,7 @@ export class AutomationChangeService {
       secrets: Object.fromEntries(secrets),
       draft: {
         name,
-        cron,
+        starts,
         flow: { level: ref.level, name: ref.name },
         repo: {
           id: repo.id,

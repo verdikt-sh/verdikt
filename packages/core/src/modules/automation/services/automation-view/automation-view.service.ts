@@ -169,11 +169,11 @@ export class AutomationViewService {
     automation: AutomationAggregate,
     { runs, roots, kept }: Surroundings,
   ): AutomationResponseDto {
-    const { flow, repo, cron, pause, runsHere } = automation;
+    const { flow, repo, starts, cron, pause, runsHere } = automation;
     const enabled = runsHere && automation.enabled;
     const repoPath = repo.id === null ? null : (roots.get(repo.id) ?? null);
     const [next = null] =
-      enabled && pause === null
+      enabled && pause === null && cron !== null
         ? this.schedule.next(cron, { after: this.clock.now(), count: 1 })
         : [];
     return {
@@ -191,7 +191,7 @@ export class AutomationViewService {
         name: flow.name,
       },
       repo,
-      cron,
+      starts,
       enabled,
       pause,
       nextRunAt: next,

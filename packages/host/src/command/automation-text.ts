@@ -3,6 +3,7 @@ import type {
   Automation,
   AutomationErrors,
   AutomationPause,
+  AutomationStart,
   Occurrence,
   OccurrenceHold,
   ScheduleProblem,
@@ -173,6 +174,12 @@ export function stateText(automation: Automation): string {
     return "off";
   }
   return pauseText(automation) === null ? "on" : "paused";
+}
+
+export function startText(starts: AutomationStart): string {
+  return starts.kind === "schedule"
+    ? starts.cron
+    : `the tool ${starts.tool.name}`;
 }
 
 function fieldText({ part, value }: Cron): string {

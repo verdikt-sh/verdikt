@@ -27,6 +27,7 @@ function startOf(flowId: string | null): AutomationDraft {
     repoId: null,
     values: {},
     agent: null,
+    trigger: null,
     cron: DEFAULT_CRON,
     at: DEFAULT_AT,
     custom: false,

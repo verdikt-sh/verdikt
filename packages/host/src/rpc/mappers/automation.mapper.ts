@@ -45,6 +45,7 @@ import type {
   AutomationListInput,
   AutomationRemoved,
   AutomationSaved,
+  AutomationTrigger,
   CreateAutomationInput,
   FlowAsks,
   FlowAsksInput,
@@ -86,7 +87,7 @@ export function toCreateAutomationCommand(
     launchText: input.launchText,
     agent: input.agent ?? null,
     inputs: input.inputs,
-    cron: input.cron,
+    starts: input.starts,
   });
 }
 
@@ -101,7 +102,7 @@ export function toUpdateAutomationCommand(
     launchText: input.launchText,
     agent: input.agent ?? null,
     inputs: input.inputs,
-    cron: input.cron,
+    starts: input.starts,
   });
 }
 
@@ -307,6 +308,27 @@ export function toArchivedRunPage(
   };
 }
 
+type StartDto = AutomationResponseDto["starts"];
+
+type ToolStartDto = Extract<StartDto, { kind: "tool" }>;
+
+function toToolStart(starts: ToolStartDto): AutomationTrigger {
+  return {
+    kind: starts.kind,
+    tool: { level: starts.tool.level, name: starts.tool.name },
+    values: { ...starts.values },
+    whose:
+      starts.whose.kind === "chosen"
+        ? { kind: starts.whose.kind, people: [...starts.whose.people] }
+        : { kind: starts.whose.kind },
+    fills: {
+      inputs: { ...starts.fills.inputs },
+      launchText: starts.fills.launchText,
+    },
+    everyMinutes: starts.everyMinutes,
+  };
+}
+
 export function toAutomation(automation: AutomationResponseDto): Automation {
   return {
     id: automation.id,
@@ -321,7 +343,10 @@ export function toAutomation(automation: AutomationResponseDto): Automation {
       name: automation.repo.name,
       remote: automation.repo.remote,
     },
-    cron: automation.cron,
+    starts:
+      automation.starts.kind === "schedule"
+        ? { kind: automation.starts.kind, cron: automation.starts.cron }
+        : toToolStart(automation.starts),
     enabled: automation.enabled,
     pause:
       automation.pause === null

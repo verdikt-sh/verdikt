@@ -23,7 +23,7 @@ const DRAFT: AutomationDraft = {
   launchText: null,
   agent: null,
   inputs: { values: { client: "acme" }, secrets: ["token"] },
-  cron: "0 8 * * *",
+  starts: { kind: "schedule", cron: "0 8 * * *" },
 };
 
 function automationsOf({

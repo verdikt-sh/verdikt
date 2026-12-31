@@ -579,7 +579,7 @@ it("creates an automation at once, in the list, before the host answers", async 
     repoId: REPO.id,
     launchText: null,
     inputs: { client: "acme", token: "s3cret" },
-    cron: "0 8 * * 1-5",
+    starts: { kind: "schedule", cron: "0 8 * * 1-5" },
   });
 });
 
@@ -693,6 +693,42 @@ it("says plainly that the agent of an automation is not on this device", async (
       "Needs Codex, which is not installed on this device.",
     ),
   ).toBeVisible();
+});
+
+it("keeps the tool that starts an automation through an edit, and names it on its page", async () => {
+  const starts: Automation["starts"] = {
+    kind: "tool",
+    tool: { level: "personal", name: "ready-tickets" },
+    values: { team: "platform" },
+    whose: { kind: "chosen", people: ["u1"] },
+    fills: { inputs: {}, launchText: null },
+    everyMinutes: 5,
+  };
+  const id = "00000000-0000-4000-8000-000000000002";
+  const triggered = { id, starts, nextRunAt: null };
+  shown(triggered);
+  host.update.mockResolvedValue({
+    automation: detailOf(triggered),
+    errors: null,
+  });
+  const at = openAt(`/automations/${id}/edit`);
+
+  expect(await screen.findByText("ready-tickets")).toBeVisible();
+  expect(
+    screen.queryByRole("textbox", { name: "Cron" }),
+  ).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  await waitFor(() => {
+    expect(host.update).toHaveBeenCalledWith(
+      expect.objectContaining({ starts }),
+    );
+  });
+  await waitFor(() => {
+    expect(at.pathname()).toBe(`/automations/${id}`);
+  });
+  expect(await screen.findByText("ready-tickets")).toBeVisible();
+  expect(host.preview).not.toHaveBeenCalled();
 });
 
 it("takes a refused automation out of the list, and the notice opens the form as it was", async () => {

@@ -1,4 +1,5 @@
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
+import { RepoService } from "@repo/core/modules/repo/repo.service";
 import {
   type FakeShellEnvironmentAdapter,
   SHELL_ENVIRONMENT_PORT,
@@ -19,6 +20,14 @@ const AGENT: Actor = { kind: "session", taskId: TASK, sessionId: SESSION };
 const OPEN_KEYCHAIN = {
   encrypt: (plain: string) => Promise.resolve(plain),
   decrypt: (cipher: string) => Promise.resolve(cipher),
+};
+const TOOL_START = {
+  kind: "tool" as const,
+  tool: { level: "personal" as const, name: "ready-tickets" },
+  values: { team: "platform" },
+  whose: { kind: "chosen" as const, people: ["u1"] },
+  fills: { inputs: {}, launchText: null },
+  everyMinutes: 5,
 };
 const REPORT = [
   "inputs:",
@@ -157,6 +166,66 @@ describe("the automation commands", () => {
       automation: { cron: "0 9 * * 1" },
       inputs: { client: "acme" },
       secretInputs: [{ name: "token", kept: true }],
+    });
+  });
+
+  it("prints one that follows a schedule with its cron alone, as it always did", async () => {
+    await create();
+
+    const { automation } = await shown();
+
+    expect(Object.keys(automation).slice(0, 6)).toEqual([
+      "id",
+      "name",
+      "flow",
+      "repo",
+      "cron",
+      "enabled",
+    ]);
+    expect(automation).toMatchObject({ cron: "0 8 * * 1-5" });
+    expect(automation).not.toHaveProperty("starts");
+  });
+
+  it("says which tool starts one, keeps it through a change, and drops it for a cron", async () => {
+    const [repo] = await bed.app
+      .get(RepoService, { strict: false })
+      .connected();
+    await bed.app.get(AutomationService).create({
+      orgId: null,
+      agent: null,
+      name: "Fix tickets",
+      flow: { level: "project", name: "report" },
+      repoId: repo?.id ?? "",
+      launchText: null,
+      inputs: { client: "acme" },
+      starts: TOOL_START,
+    });
+
+    const { out } = await bed.run(["automation", "list"]);
+    expect(out).toMatch(/Fix tickets +on +report +the tool ready-tickets/u);
+    const show = await bed.run(["automation", "show", "Fix tickets"]);
+    expect(show.out).toMatch(/^starts on +the tool ready-tickets$/mu);
+    expect((await shown("Fix tickets")).automation).toMatchObject({
+      cron: null,
+      starts: TOOL_START,
+    });
+
+    const renamed = await bed.run([
+      "automation",
+      "change",
+      "Fix tickets",
+      "--name",
+      "Tickets",
+    ]);
+    expect(renamed.out).toContain(
+      "It starts on what the tool ready-tickets finds, if Verdikt is open.",
+    );
+    expect((await shown("Tickets")).automation).toMatchObject({
+      starts: TOOL_START,
+    });
+    await bed.run(["automation", "change", "Tickets", "--cron", "0 9 * * 1"]);
+    expect((await shown("Tickets")).automation).toMatchObject({
+      cron: "0 9 * * 1",
     });
   });
 

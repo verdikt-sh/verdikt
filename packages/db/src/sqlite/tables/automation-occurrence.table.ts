@@ -5,6 +5,7 @@ export interface AutomationOccurrenceTable {
   automation_id: string;
   automation_name: string;
   trigger: string;
+  event_id: string | null;
   scheduled_for: Date | null;
   named_at: Date;
   state: string;
@@ -30,6 +31,7 @@ export const AUTOMATION_OCCURRENCE_COLUMNS = {
   automation_id: { kind: "text", nullable: false, optional: false },
   automation_name: { kind: "text", nullable: false, optional: false },
   trigger: { kind: "text", nullable: false, optional: false },
+  event_id: { kind: "text", nullable: true, optional: true },
   scheduled_for: { kind: "timestamp", nullable: true, optional: true },
   named_at: { kind: "timestamp", nullable: false, optional: false },
   state: { kind: "text", nullable: false, optional: false },

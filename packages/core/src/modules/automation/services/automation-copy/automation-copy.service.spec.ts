@@ -18,6 +18,7 @@ import {
   createAutomation,
   REPORT,
   runAutomation,
+  TOOL_START,
   trustScripts,
 } from "@repo/core/test-utils/automation-testing";
 import { disconnectBedRepo } from "@repo/core/test-utils/flow-testing";
@@ -228,6 +229,45 @@ describe("AutomationCopyService", () => {
       await expect(sent()).resolves.toMatchObject([{ id }]);
     });
 
+    it("holds one a tool starts, says nothing waits, and sends it once it follows a schedule", async () => {
+      const { id } = await createAutomation(bed, {
+        orgId: MEMBER.orgId,
+        starts: TOOL_START,
+      });
+      const all = { ...MEMBER, since: new Date(0), again: true, limit: 10 };
+
+      await expect(sent()).resolves.toEqual([]);
+      await expect(outbox.waiting(MEMBER)).resolves.toBe(0);
+      await expect(automations.isWaiting(id)).resolves.toBe(true);
+      await expect(outbox.uploadPage({ ...all, after: null })).resolves.toEqual(
+        [],
+      );
+
+      await bed.automations.update({
+        id,
+        name: "Client report",
+        flow: { level: "project", name: "report" },
+        repoId: bed.repoId,
+        launchText: null,
+        inputs: { client: "acme" },
+        agent: null,
+        starts: { kind: "schedule", cron: "0 9 * * *" },
+      });
+      await expect(sent()).resolves.toMatchObject([{ id, cron: "0 9 * * *" }]);
+    });
+
+    it("sends the removal of one a tool started, which has no trigger left to lose", async () => {
+      const { id } = await createAutomation(bed, {
+        orgId: MEMBER.orgId,
+        starts: TOOL_START,
+      });
+      await bed.automations.remove(id);
+
+      await expect(sent()).resolves.toMatchObject([
+        { id, deletedAt: expect.any(String) },
+      ]);
+    });
+
     it("queues what is written once the session ended, for a server that was too old too", async () => {
       offers([]);
       await outbox.close(MEMBER.orgId);
@@ -415,7 +455,7 @@ describe("AutomationCopyService", () => {
         launchText: null,
         inputs: { client: "acme" },
         agent: null,
-        cron: "0 8 * * 1",
+        starts: { kind: "schedule", cron: "0 8 * * 1" },
       });
 
       expect(errors).toBeNull();
@@ -557,9 +597,9 @@ describe("AutomationCopyService", () => {
 
       const automation = await automations.getById(AUTOMATION_ID);
       if (automation === null) throw new Error("the automation is not here");
-      const { name, flow, repo, inputs, agent, cron } = automation;
+      const { name, flow, repo, inputs, agent, starts } = automation;
       automation.change(
-        { name, flow, repo, inputs, agent, cron, launchText: "this week" },
+        { name, flow, repo, inputs, agent, starts, launchText: "this week" },
         bed.clock.now(),
       );
       await automations.save(automation);
@@ -638,6 +678,34 @@ describe("AutomationCopyService", () => {
         enabled: false,
       });
       await expect(sent()).resolves.toMatchObject([{ enabled: false }]);
+    });
+
+    it("keeps what starts it when the server gives back the schedule it had before", async () => {
+      const mine = await myRow();
+      const id = String(mine.id);
+      await bed.automations.update({
+        id,
+        name: "Client report",
+        flow: { level: "project", name: "report" },
+        repoId: bed.repoId,
+        launchText: null,
+        inputs: { client: "acme" },
+        agent: null,
+        starts: TOOL_START,
+      });
+
+      await receiveRow({ ...mine, name: "Renamed elsewhere" });
+      expect(await found(id)).toMatchObject({
+        name: "Client report",
+        starts: TOOL_START,
+      });
+
+      await outbox.drop(MEMBER, [id]);
+      await receiveRow({ ...mine, name: "Renamed elsewhere" });
+      expect(await found(id)).toMatchObject({
+        name: "Renamed elsewhere",
+        starts: TOOL_START,
+      });
     });
 
     it("tells nothing when the server gives back what it was sent", async () => {

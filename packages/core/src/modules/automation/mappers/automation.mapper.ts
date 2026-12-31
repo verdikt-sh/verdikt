@@ -9,6 +9,9 @@ import {
   type AutomationInputFault,
   type AutomationInputs,
   type AutomationPause,
+  type AutomationStart,
+  type AutomationToolLevel,
+  type AutomationTrigger,
   INPUT_FAULT_KINDS,
   PAUSE_REASONS,
 } from "@repo/core/modules/automation/domain/automation/automation.types";
@@ -23,6 +26,8 @@ import { z } from "zod";
 type StoredAutomation = Selectable<AutomationTable>;
 
 const FLOW_LEVELS: readonly AutomationFlowLevel[] = ["project", "personal"];
+
+const TOOL_LEVELS: readonly AutomationToolLevel[] = ["project", "personal"];
 
 const INPUTS_JSON = versionedJson<AutomationInputs>(
   z.object({
@@ -40,6 +45,28 @@ const automationAgentSchema = z.object({
 });
 
 const AGENT_JSON = versionedJson<AutomationAgent>(automationAgentSchema);
+
+const NEVER_DUE = "0 0 30 2 *";
+
+const TRIGGER_JSON = versionedJson<AutomationTrigger>(
+  z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("tool"),
+      tool: z.object({ level: z.enum(TOOL_LEVELS), name: z.string().min(1) }),
+      values: z.record(z.string(), z.string()),
+      whose: z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("mine") }),
+        z.object({ kind: z.literal("chosen"), people: z.array(z.string()) }),
+        z.object({ kind: z.literal("everyone") }),
+      ]),
+      fills: z.object({
+        inputs: z.record(z.string(), z.string()),
+        launchText: z.string().nullable(),
+      }),
+      everyMinutes: z.number().int().positive(),
+    }),
+  ]),
+);
 
 const FAULTS_JSON = versionedJson<readonly AutomationInputFault[]>(
   z.array(
@@ -85,6 +112,7 @@ export const COPIED_KEYS = [
   "inputs",
   "agent",
   "cron",
+  "trigger",
   "enabled",
   "device_id",
   "take_overs",
@@ -132,6 +160,23 @@ function levelOf(stored: string): AutomationFlowLevel {
   return level;
 }
 
+function startsOf({
+  cron,
+  trigger,
+}: Pick<StoredAutomation, "cron" | "trigger">): AutomationStart {
+  return trigger === null
+    ? { kind: "schedule", cron }
+    : TRIGGER_JSON.parse(trigger);
+}
+
+function storedStart(
+  starts: AutomationStart,
+): Pick<StoredAutomation, "cron" | "trigger"> {
+  return starts.kind === "schedule"
+    ? { cron: starts.cron, trigger: null }
+    : { cron: NEVER_DUE, trigger: TRIGGER_JSON.stringify(starts) };
+}
+
 function pauseOf(row: StoredAutomation): AutomationPause | null {
   const reason = PAUSE_REASONS.find((each) => each === row.paused_reason);
   return reason === undefined
@@ -166,7 +211,7 @@ export class AutomationMapper implements PersistenceMapper<
         launchText: row.launch_text,
         inputs: INPUTS_JSON.parse(row.inputs),
         agent: row.agent === null ? null : AGENT_JSON.parse(row.agent),
-        cron: row.cron,
+        starts: startsOf(row),
         enabled: row.enabled,
         deviceId: row.device_id,
         takeOvers: row.take_overs,
@@ -197,7 +242,7 @@ export class AutomationMapper implements PersistenceMapper<
         automation.agent === null
           ? null
           : AGENT_JSON.stringify(automation.agent),
-      cron: automation.cron,
+      ...storedStart(automation.starts),
       enabled: automation.enabled,
       device_id: automation.deviceId,
       take_overs: automation.takeOvers,
@@ -255,7 +300,7 @@ export class AutomationMapper implements PersistenceMapper<
       launchText: data.launchText,
       inputs: { values: data.inputs, secrets: data.secretInputs },
       agent: data.agent ?? null,
-      cron: data.cron,
+      starts: { kind: "schedule", cron: data.cron },
       enabled: data.enabled,
       deviceId: data.deviceId === deviceId ? null : data.deviceId,
       takeOvers: data.takeOvers,

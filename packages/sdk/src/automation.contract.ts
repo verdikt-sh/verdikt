@@ -6,6 +6,7 @@ import {
   shownFlowTrustsSchema,
   startFlowTrustSchema,
   startQuestionSchema,
+  toolNameSchema,
 } from "./flow-local.js";
 import {
   agentIdSchema,
@@ -14,7 +15,11 @@ import {
   permissionModeSchema,
 } from "./preference.contract.js";
 import { PROMPT_MAX_LENGTH } from "./task-title.js";
-import { shownToolSchema, startToolSchema } from "./tool.contract.js";
+import {
+  shownToolSchema,
+  startToolSchema,
+  toolLevelSchema,
+} from "./tool.contract.js";
 
 export const schedulePartSchema = z.enum([
   "minute",
@@ -112,6 +117,32 @@ export const occurrenceDetailSchema = z.strictObject({
   flowTrusts: z.array(startFlowTrustSchema),
 });
 
+export const automationTriggerSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("tool"),
+    tool: z.strictObject({ level: toolLevelSchema, name: toolNameSchema }),
+    values: z.record(z.string(), z.string().max(100_000)),
+    whose: z.discriminatedUnion("kind", [
+      z.strictObject({ kind: z.literal("mine") }),
+      z.strictObject({
+        kind: z.literal("chosen"),
+        people: z.array(z.string().min(1)),
+      }),
+      z.strictObject({ kind: z.literal("everyone") }),
+    ]),
+    fills: z.strictObject({
+      inputs: z.record(z.string(), z.string().min(1)),
+      launchText: z.string().min(1).nullable(),
+    }),
+    everyMinutes: z.number().int().min(1).max(60),
+  }),
+]);
+
+export const automationStartSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("schedule"), cron: z.string().max(200) }),
+  automationTriggerSchema,
+]);
+
 export const automationSchema = z.strictObject({
   id: z.uuid(),
   name: z.string(),
@@ -125,7 +156,7 @@ export const automationSchema = z.strictObject({
     name: z.string(),
     remote: z.string().nullable(),
   }),
-  cron: z.string(),
+  starts: automationStartSchema,
   enabled: z.boolean(),
   pause: automationPauseSchema.nullable(),
   nextRunAt: z.string().nullable(),
@@ -174,7 +205,7 @@ export const automationFieldsSchema = z.strictObject({
   launchText: z.string().max(PROMPT_MAX_LENGTH).nullable(),
   inputs: z.record(z.string(), z.string().max(100_000)),
   agent: automationAgentSchema.optional(),
-  cron: z.string().max(200),
+  starts: automationStartSchema,
 });
 
 export const createAutomationInputSchema = automationFieldsSchema.extend({
@@ -359,6 +390,8 @@ export type AutomationPause = z.infer<typeof automationPauseSchema>;
 export type OccurrenceHold = z.infer<typeof occurrenceHoldSchema>;
 export type Occurrence = z.infer<typeof occurrenceSchema>;
 export type OccurrenceDetail = z.infer<typeof occurrenceDetailSchema>;
+export type AutomationTrigger = z.infer<typeof automationTriggerSchema>;
+export type AutomationStart = z.infer<typeof automationStartSchema>;
 export type Automation = z.infer<typeof automationSchema>;
 export type AutomationAgent = z.infer<typeof automationAgentSchema>;
 

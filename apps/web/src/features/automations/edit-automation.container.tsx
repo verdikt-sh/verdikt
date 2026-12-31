@@ -25,7 +25,7 @@ import { AutomationRefusedError } from "~/lib/automation-cache";
 import { flowTokenOf } from "~/lib/automation-state";
 import { MESSAGES } from "~/lib/messages";
 import { notifyFailure, notifyWithAction } from "~/lib/notify";
-import { DEFAULT_AT, pickOf } from "~/lib/schedule";
+import { DEFAULT_AT, DEFAULT_CRON, pickOf } from "~/lib/schedule";
 
 function startOf({
   automation,
@@ -33,7 +33,9 @@ function startOf({
   launchText,
   agent,
 }: AutomationDetail): AutomationDraft {
-  const { name, flow, repo, cron } = automation;
+  const { name, flow, repo, starts } = automation;
+  const isScheduled = starts.kind === "schedule";
+  const cron = isScheduled ? starts.cron : DEFAULT_CRON;
   return {
     name,
     flowId: flow.id,
@@ -43,6 +45,7 @@ function startOf({
         ? {}
         : { [flow.id]: { ...inputs, [LAUNCH_TEXT]: launchText ?? "" } },
     agent,
+    trigger: isScheduled ? null : starts,
     cron,
     at: pickOf(cron, DEFAULT_AT).at,
     custom: false,

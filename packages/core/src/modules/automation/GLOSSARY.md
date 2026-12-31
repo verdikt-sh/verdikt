@@ -1,13 +1,13 @@
 # Automation
 
-The flows the user has this device start with inputs given once, and the history of what each start became (ADR-0308). A **Schedule** starts one by itself while Verdikt is open, and **Run now** at any time. `AutomationService` creates, changes, turns on or off and removes them, and tells the page which one changed through `watch`. `AutomationCheckService` reads the flow as it is now and decides whether an occurrence starts, is **Held** or finds its automation **Paused**; `OccurrenceLaunchService` starts it, one occurrence of an automation at a time, and `AutomationService.recovered` gives it, when the app starts, what a stop left starting; `OccurrenceResultService` writes its **Result** from the events of its run. `ScheduleService` reads schedules through `SchedulePort`, which croner implements. `ScheduleFollowService` looks at the schedules when the app starts, when the computer wakes, after a change and on a timer, one look at a time; `ScheduleDueService` writes the run that is **Due** and the **Missed** ones before it, together with **Checked until** (ADR-0309). `OccurrenceArchiveService` archives the task of a **Finished occurrence** nobody is needed for, `ShownTaskService` says which tasks a window shows, and `ArchivedOccurrenceService` lists the archived runs of each automation, apart from the other archived tasks (ADR-0294). The secret inputs are kept where those of runs are, through `FlowSecretService`: the keychain, or its file on a Linux without a keyring. An input its flow declares secret later leaves the row at the next start. `AutomationProblemService` has the notification module tell the user of each **Automation problem** once, compared with what the last occurrence that was tried waited for, and take it back once it is settled; it also tells that module which tasks are **Quiet tasks**.
+The flows the user has this device start with inputs given once, and the history of what each start became (ADR-0308). A **Schedule** or a **Trigger** says what starts one by itself while Verdikt is open, and **Run now** starts it at any time. `AutomationService` creates, changes, turns on or off and removes them, and tells the page which one changed through `watch`. `AutomationCheckService` reads the flow as it is now and decides whether an occurrence starts, is **Held** or finds its automation **Paused**; `OccurrenceLaunchService` starts it, one occurrence of an automation at a time, and `AutomationService.recovered` gives it, when the app starts, what a stop left starting; `OccurrenceResultService` writes its **Result** from the events of its run. `ScheduleService` reads schedules through `SchedulePort`, which croner implements. `ScheduleFollowService` looks at the schedules when the app starts, when the computer wakes, after a change and on a timer, one look at a time; `ScheduleDueService` writes the run that is **Due** and the **Missed** ones before it, together with **Checked until** (ADR-0309). `OccurrenceArchiveService` archives the task of a **Finished occurrence** nobody is needed for, `ShownTaskService` says which tasks a window shows, and `ArchivedOccurrenceService` lists the archived runs of each automation, apart from the other archived tasks (ADR-0294). The secret inputs are kept where those of runs are, through `FlowSecretService`: the keychain, or its file on a Linux without a keyring. An input its flow declares secret later leaves the row at the next start. `AutomationProblemService` has the notification module tell the user of each **Automation problem** once, compared with what the last occurrence that was tried waited for, and take it back once it is settled; it also tells that module which tasks are **Quiet tasks**.
 
-An automation of an organisation has a **Private copy** on its server (ADR-0293). `AutomationOutboxService` keeps what waits for that server, what is changed while signed out included (ADR-0338), and holds it while the server does not take automations; `AutomationCopyService` writes what comes back, and gives the automations back to Personal when the device leaves the organisation. One that **Runs elsewhere** starts nothing here until the user turns it on, which is a **Take-over**.
+An automation of an organisation has a **Private copy** on its server (ADR-0293). `AutomationOutboxService` keeps what waits for that server, what is changed while signed out included (ADR-0338), and holds it while the server does not take automations, or while a **Trigger** the server could not keep starts it; `AutomationCopyService` writes what comes back, and gives the automations back to Personal when the device leaves the organisation. One that **Runs elsewhere** starts nothing here until the user turns it on, which is a **Take-over**.
 
 ## Language
 
 **Automation**:
-A flow, the inputs or the launch text it is given and a **Schedule**, which one person has one of their computers start on one repo. Its flow is known by its level and its name, and is read again at each start.
+A flow, the inputs or the launch text it is given and what starts it, a **Schedule** or a **Trigger**, which one person has one of their computers run on one repo. Its flow is known by its level and its name, and is read again at each start.
 _Avoid_: routine, scheduled task, recurring task, cron job
 
 **Automation agent**:
@@ -17,6 +17,18 @@ _Avoid_: runner, executor
 **Schedule**:
 The five-field cron expression that says when an automation is due, read in the time zone this device is in.
 _Avoid_: recurrence, frequency, timetable
+
+**Trigger**:
+What starts an automation when something happens instead of at a scheduled time: a [Tool](../tool/GLOSSARY.md) Verdikt runs again and again, the values it is given, **Whose changes count**, and which field of an **Event** fills which input or the launch text.
+_Avoid_: hook, watcher, listener
+
+**Event**:
+One thing the tool of a **Trigger** found, known by the id the tool gives it.
+_Avoid_: item, finding, notification
+
+**Whose changes count**:
+Whose **Event** may start a run: the user's own, those of the people they chose, or everyone's.
+_Avoid_: author filter, audience
 
 **Schedule problem**:
 Why a cron expression is no **Schedule**: the reason, with the field and the part of it at fault.

@@ -2,6 +2,7 @@ import type {
   AutomationFlowLevel,
   AutomationPause,
   AutomationRepo,
+  AutomationStart,
 } from "@repo/core/modules/automation/domain/automation/automation.types";
 import type { OccurrenceResponseDto } from "@repo/core/modules/automation/queries/list-occurrences/list-occurrences.response.dto";
 
@@ -16,7 +17,7 @@ export interface AutomationResponseDto {
   name: string;
   flow: AutomationFlowResponseDto;
   repo: AutomationRepo;
-  cron: string;
+  starts: AutomationStart;
   enabled: boolean;
   pause: AutomationPause | null;
   nextRunAt: Date | null;

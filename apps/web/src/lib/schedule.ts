@@ -1,3 +1,5 @@
+import type { AutomationStart } from "@repo/sdk";
+
 export const REPEATS = [
   "hour",
   "day",
@@ -139,4 +141,10 @@ export function scheduleWords(cron: string): string {
   return timed === null || days === null
     ? tidy(cron)
     : `${days} at ${timed.at}`;
+}
+
+export function startWords(starts: AutomationStart): string {
+  return starts.kind === "schedule"
+    ? scheduleWords(starts.cron)
+    : starts.tool.name;
 }

@@ -1,5 +1,9 @@
 import { AutomationLaunch } from "@repo/host/command/automation-launch";
-import { savedOr, savedText } from "@repo/host/command/automation-saved";
+import {
+  printedDetail,
+  savedOr,
+  savedText,
+} from "@repo/host/command/automation-saved";
 import {
   type CommandOutput,
   type CommandPlan,
@@ -47,7 +51,7 @@ export class AutomationCreateRunner implements CommandRunner<"automation create"
           input: {
             name,
             orgId,
-            cron,
+            starts: { kind: "schedule", cron },
             inputs,
             flow: { level, name: flowName },
             repoId: repo.id,
@@ -75,7 +79,7 @@ export class AutomationCreateRunner implements CommandRunner<"automation create"
         }
         const created = savedOr(saved, { flowName, help: HELP });
         return {
-          data: created,
+          data: printedDetail(created),
           text: `${await savedText(at, { saved: created, done: "Created" })} Undo: verdikt automation delete ${shortIdOf(created.automation.id)}`,
         };
       },

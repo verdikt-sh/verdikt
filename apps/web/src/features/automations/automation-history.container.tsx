@@ -33,7 +33,7 @@ import { inputValueWords } from "~/lib/flow-input";
 import { MESSAGES } from "~/lib/messages";
 import { isAroundToday, momentWords } from "~/lib/moment";
 import { notifyFailure } from "~/lib/notify";
-import { scheduleWords } from "~/lib/schedule";
+import { startWords } from "~/lib/schedule";
 
 const VALUE_AT_MOST = 40;
 
@@ -91,7 +91,7 @@ function About({ detail }: { detail: AutomationDetail }) {
   const facts = [
     ...useInputWords(detail),
     ...(detail.agent === null ? [] : [`with ${nameOf(detail.agent.id)}`]),
-    scheduleWords(automation.cron),
+    startWords(automation.starts),
     ...(next === null ? [] : [next]),
   ];
   return (

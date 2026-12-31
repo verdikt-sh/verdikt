@@ -1,11 +1,15 @@
 import { Injectable } from "@nestjs/common";
-import type { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
+import {
+  type AutomationAggregate,
+  fillsOf,
+} from "@repo/core/modules/automation/domain/automation/automation.aggregate";
 import type {
   AutomationAgent,
   AutomationFlow,
   AutomationFlowLevel,
   AutomationInputFault,
   AutomationPause,
+  EventFills,
   PauseReason,
 } from "@repo/core/modules/automation/domain/automation/automation.types";
 import {
@@ -82,7 +86,15 @@ interface LookInput {
   flow: NamedFlow;
   kept: KeptInputs;
   inputs: Record<string, string>;
+  fills: EventFills;
 }
+
+interface LookedAt {
+  automations: readonly AutomationAggregate[];
+  awaitsEvents: boolean;
+}
+
+const NO_FILLS: EventFills = { inputs: {}, launchText: null };
 
 const NO_SECRET: KeptInputs = { state: "kept", values: {} };
 
@@ -99,6 +111,11 @@ function pausedFor(
 function scriptsIn(metadata: Record<string, unknown> | null): string {
   const scripts = metadata?.scripts;
   return Array.isArray(scripts) ? scripts.join(", ") : "";
+}
+
+function waitsForAnEvent({ starts }: AutomationAggregate): boolean {
+  const { inputs, launchText } = fillsOf(starts);
+  return launchText !== null || Object.keys(inputs).length > 0;
 }
 
 export function launchPromptOf(
@@ -130,9 +147,10 @@ export class AutomationCheckService {
     if (repo === null) {
       return pausedFor("repo-missing");
     }
-    const [look = pausedFor("flow-missing")] = await this.looksAt(repo, [
-      automation,
-    ]);
+    const [look = pausedFor("flow-missing")] = await this.looksAt(repo, {
+      automations: [automation],
+      awaitsEvents: false,
+    });
     return this.follow(look, { repo, agent: automation.agent });
   }
 
@@ -143,7 +161,10 @@ export class AutomationCheckService {
     if (repo === null) {
       return automations.map(() => pausedFor("repo-missing").pause);
     }
-    const looks = await this.looksAt(repo, automations);
+    const looks = await this.looksAt(repo, {
+      automations,
+      awaitsEvents: true,
+    });
     return Promise.all(
       automations.map(async (automation, index) => {
         const look = looks[index] ?? pausedFor("flow-missing");
@@ -152,6 +173,9 @@ export class AutomationCheckService {
         }
         if (look.kind === "unreadable" || automation.pause === null) {
           return automation.pause;
+        }
+        if (waitsForAnEvent(automation)) {
+          return null;
         }
         const check = await this.follow(look, {
           repo,
@@ -215,7 +239,7 @@ export class AutomationCheckService {
 
   private async looksAt(
     repo: RepoView,
-    automations: readonly AutomationAggregate[],
+    { automations, awaitsEvents }: LookedAt,
   ): Promise<Look[]> {
     const asked = await Promise.all(
       automations.map(async ({ id, flow, inputs }) => {
@@ -243,6 +267,7 @@ export class AutomationCheckService {
         flow: named[index] ?? { kind: "missing" },
         kept: asked[index]?.kept ?? NO_SECRET,
         inputs: asked[index]?.inputs ?? {},
+        fills: awaitsEvents ? fillsOf(automation.starts) : NO_FILLS,
       }),
     );
   }
@@ -253,7 +278,7 @@ export class AutomationCheckService {
       launchText,
       inputs: { values, secrets },
     }: AutomationAggregate,
-    { flow, kept, inputs }: LookInput,
+    { flow, kept, inputs, fills }: LookInput,
   ): Look {
     if (flow.kind === "missing") {
       return pausedFor("flow-missing");
@@ -273,14 +298,16 @@ export class AutomationCheckService {
         kind: "missing",
       }));
     const others = flow.faults.filter(
-      ({ name }) => !lost.some((fault) => fault.name === name),
+      ({ name, kind }) =>
+        !lost.some((fault) => fault.name === name) &&
+        !(kind === "missing" && Object.hasOwn(fills.inputs, name)),
     );
     const faults = unread ? others : [...lost, ...others];
     if (faults.length > 0) {
       return pausedFor("input-missing", { inputs: faults });
     }
     const takesText = flow.launchAsk === "text";
-    if (takesText && launchText === null) {
+    if (takesText && launchText === null && fills.launchText === null) {
       return pausedFor("launch-text-missing");
     }
     return unread

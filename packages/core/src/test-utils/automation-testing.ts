@@ -3,6 +3,7 @@ import {
   AutomationService,
   type CreateAutomationInput,
 } from "@repo/core/modules/automation/automation.service";
+import type { ToolStart } from "@repo/core/modules/automation/domain/automation/automation.types";
 import type { AutomationDetailResponseDto } from "@repo/core/modules/automation/queries/get-automation/get-automation.response.dto";
 import type { OccurrenceResponseDto } from "@repo/core/modules/automation/queries/list-occurrences/list-occurrences.response.dto";
 import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
@@ -30,6 +31,15 @@ steps:
   - id: review
     ask: Send the report?
 `;
+
+export const TOOL_START: ToolStart = {
+  kind: "tool",
+  tool: { level: "personal", name: "ready-tickets" },
+  values: { team: "platform" },
+  whose: { kind: "chosen", people: ["u1", "u2"] },
+  fills: { inputs: { client: "customer" }, launchText: null },
+  everyMinutes: 1,
+};
 
 const FETCH = "#!/bin/sh\necho fetch\n";
 
@@ -94,7 +104,7 @@ export async function createAutomation(
     launchText: null,
     inputs: { client: "acme" },
     agent: null,
-    cron: "0 8 * * *",
+    starts: { kind: "schedule", cron: "0 8 * * *" },
     ...input,
   });
   if (automation === null) {

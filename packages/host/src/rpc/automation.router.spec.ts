@@ -117,7 +117,7 @@ describe("the automation routes", () => {
     repoId,
     launchText: null,
     inputs,
-    cron: "0 8 * * *",
+    starts: { kind: "schedule" as const, cron: "0 8 * * *" },
   });
 
   async function created(): Promise<string> {
@@ -133,7 +133,7 @@ describe("the automation routes", () => {
   it("creates an automation without giving its secret answer back, and answers with the error of each field", async () => {
     const refused = await client.automation.create({
       ...form({}),
-      cron: "@daily",
+      starts: { kind: "schedule", cron: "@daily" },
     });
     expect(refused).toMatchObject({
       automation: null,

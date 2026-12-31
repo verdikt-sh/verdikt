@@ -15,6 +15,7 @@ export interface AutomationTable {
   inputs: string;
   agent: string | null;
   cron: string;
+  trigger: string | null;
   enabled: boolean;
   device_id: string | null;
   take_overs: Generated<number>;
@@ -41,6 +42,7 @@ export const AUTOMATION_COLUMNS = {
   inputs: { kind: "text", nullable: false, optional: false },
   agent: { kind: "text", nullable: true, optional: true },
   cron: { kind: "text", nullable: false, optional: false },
+  trigger: { kind: "text", nullable: true, optional: true },
   enabled: { kind: "boolean", nullable: false, optional: false },
   device_id: { kind: "text", nullable: true, optional: true },
   take_overs: { kind: "number", nullable: false, optional: true },

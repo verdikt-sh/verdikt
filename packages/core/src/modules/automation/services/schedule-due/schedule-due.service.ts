@@ -118,6 +118,9 @@ export class ScheduleDueService {
     { id, cron, checkedUntil }: AutomationAggregate,
     until: Date,
   ): Promise<ScheduleRange | null> {
+    if (cron === null) {
+      return null;
+    }
     const range = this.schedule.within(cron, { after: checkedUntil, until });
     if (range === null) {
       return null;

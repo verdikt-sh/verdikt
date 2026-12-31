@@ -1,8 +1,10 @@
 import { AutomationNames } from "@repo/host/command/automation-names";
+import { printedDetail } from "@repo/host/command/automation-saved";
 import {
   momentText,
   occurrenceText,
   pauseText,
+  startText,
   stateText,
 } from "@repo/host/command/automation-text";
 import type {
@@ -36,7 +38,7 @@ function nextOf({ automation }: AutomationDetail): string[] {
 
 function shown(detail: AutomationDetail): string {
   const { automation, launchText, inputs, secretInputs, agent } = detail;
-  const { id, name, flow, repo, cron, nextRunAt, lastRun, missingSecrets } =
+  const { id, name, flow, repo, starts, nextRunAt, lastRun, missingSecrets } =
     automation;
   const pause = pauseText(automation);
   return [
@@ -47,7 +49,9 @@ function shown(detail: AutomationDetail): string {
       ...(pause === null ? [] : [["needs", pause] as const]),
       ["flow", flow.name],
       ["repo", repo.name],
-      ["cron", cron],
+      starts.kind === "schedule"
+        ? ["cron", starts.cron]
+        : ["starts on", startText(starts)],
       ...(agent === null
         ? []
         : [["agent", `${agent.id}, ${agent.model}, ${agent.effort}`] as const]),
@@ -86,7 +90,7 @@ function shown(detail: AutomationDetail): string {
 
 async function read(at: RunnerPlace, word: string): Promise<CommandOutput> {
   const detail = await new AutomationNames(at).detail(word);
-  return { data: detail, text: shown(detail) };
+  return { data: printedDetail(detail), text: shown(detail) };
 }
 
 export class AutomationShowRunner implements CommandRunner<"automation show"> {

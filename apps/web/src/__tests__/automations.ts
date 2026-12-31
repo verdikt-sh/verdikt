@@ -38,7 +38,7 @@ export function automation(changes: Partial<Automation> = {}): Automation {
       name: "client-reports",
       remote: null,
     },
-    cron: "0 8 * * 1-5",
+    starts: { kind: "schedule", cron: "0 8 * * 1-5" },
     enabled: true,
     pause: null,
     nextRunAt: new Date(2026, 11, 28, 8, 0).toISOString(),

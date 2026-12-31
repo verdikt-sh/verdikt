@@ -131,7 +131,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           launchText: null,
           agent: null,
           inputs: { values: {}, secrets: [] },
-          cron: "0 8 * * *",
+          starts: { kind: "schedule", cron: "0 8 * * *" },
         },
         at: AT,
       });
@@ -171,7 +171,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           launchText: null,
           agent: null,
           inputs: { values: {}, secrets: [] },
-          cron: "0 8 * * *",
+          starts: { kind: "schedule", cron: "0 8 * * *" },
         },
         at: AT,
       });
@@ -260,7 +260,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
             launchText: null,
             agent: null,
             inputs: { values: {}, secrets: [] },
-            cron: "0 8 * * *",
+            starts: { kind: "schedule", cron: "0 8 * * *" },
           },
           at: AT,
         });

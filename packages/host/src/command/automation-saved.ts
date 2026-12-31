@@ -1,9 +1,46 @@
-import { errorTexts, momentText } from "@repo/host/command/automation-text";
+import {
+  errorTexts,
+  momentText,
+  startText,
+} from "@repo/host/command/automation-text";
 import type { RunnerPlace } from "@repo/host/command/command-plan";
 import { CommandRefusal } from "@repo/host/command/command-refusal";
 import { quoted, shellWord } from "@repo/host/command/command-text";
 import { shortIdOf } from "@repo/host/command/object-names";
-import type { AutomationDetail, AutomationSaved } from "@repo/sdk";
+import type {
+  Automation,
+  AutomationDetail,
+  AutomationSaved,
+  AutomationTrigger,
+} from "@repo/sdk";
+
+type PrintedAutomation = Omit<Automation, "starts"> &
+  ({ cron: string } | { cron: null; starts: AutomationTrigger });
+
+type PrintedDetail = Omit<AutomationDetail, "automation"> & {
+  automation: PrintedAutomation;
+};
+
+export function printedAutomation(automation: Automation): PrintedAutomation {
+  const { id, name, flow, repo, starts, ...rest } = automation;
+  return {
+    id,
+    name,
+    flow,
+    repo,
+    ...(starts.kind === "schedule"
+      ? { cron: starts.cron }
+      : { cron: null, starts }),
+    ...rest,
+  };
+}
+
+export function printedDetail({
+  automation,
+  ...rest
+}: AutomationDetail): PrintedDetail {
+  return { automation: printedAutomation(automation), ...rest };
+}
 
 export function savedOr(
   { automation, errors }: AutomationSaved,
@@ -23,6 +60,10 @@ export function savedOr(
   return automation;
 }
 
+function startsOnEvents({ starts, enabled, pause }: Automation): boolean {
+  return starts.kind !== "schedule" && enabled && pause === null;
+}
+
 export async function savedText(
   { host }: Pick<RunnerPlace, "host">,
   {
@@ -30,7 +71,7 @@ export async function savedText(
     done,
   }: { saved: AutomationDetail; done: string },
 ): Promise<string> {
-  const { id, name, flow, repo, nextRunAt } = automation;
+  const { id, name, flow, repo, starts, nextRunAt } = automation;
   const { step } =
     repo.id === null
       ? { step: null }
@@ -41,9 +82,11 @@ export async function savedText(
         });
   return [
     `${done} ${quoted(name)} (${shortIdOf(id)}): it starts ${flow.name} in ${repo.name}${launchText === null ? "" : ` with ${quoted(launchText)}`}.`,
-    nextRunAt === null
-      ? `It starts nothing by itself now. See: verdikt automation show ${shellWord(name)}`
-      : `Next run: ${momentText(nextRunAt)}, if Verdikt is open.`,
+    startsOnEvents(automation)
+      ? `It starts on what ${startText(starts)} finds, if Verdikt is open.`
+      : nextRunAt === null
+        ? `It starts nothing by itself now. See: verdikt automation show ${shellWord(name)}`
+        : `Next run: ${momentText(nextRunAt)}, if Verdikt is open.`,
     ...(step === null
       ? []
       : [

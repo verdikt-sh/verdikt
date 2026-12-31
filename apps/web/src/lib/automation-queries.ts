@@ -78,9 +78,9 @@ export function runOfTaskQuery(taskId: string) {
   });
 }
 
-export function schedulePreviewQuery(cron: string) {
+export function schedulePreviewQuery(cron: string | null) {
   return orpc.automation.preview.queryOptions({
-    input: { cron },
+    input: cron === null ? skipToken : { cron },
     staleTime: 0,
     placeholderData: keepPreviousData,
   });

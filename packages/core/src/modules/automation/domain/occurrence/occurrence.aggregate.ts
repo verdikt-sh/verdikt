@@ -17,6 +17,7 @@ interface OccurrenceProps {
   automationId: string;
   automationName: string;
   trigger: OccurrenceTrigger;
+  eventId: string | null;
   scheduledFor: Date | null;
   namedAt: Date;
   state: OccurrenceState;
@@ -71,6 +72,7 @@ export class OccurrenceAggregate extends Entity<OccurrenceProps> {
         automationId: automation.id,
         automationName: automation.name,
         trigger,
+        eventId: null,
         scheduledFor,
         namedAt,
         state: "starting",
@@ -117,6 +119,10 @@ export class OccurrenceAggregate extends Entity<OccurrenceProps> {
 
   public get trigger(): OccurrenceTrigger {
     return this.props.trigger;
+  }
+
+  public get eventId(): string | null {
+    return this.props.eventId;
   }
 
   public get scheduledFor(): Date | null {

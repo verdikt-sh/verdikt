@@ -125,7 +125,9 @@ export function useRunsOfTasks(
   return data ?? new Map(isError ? taskIds.map((id) => [id, null]) : []);
 }
 
-export function useSchedulePreview(cron: string): SchedulePreview | null {
+export function useSchedulePreview(
+  cron: string | null,
+): SchedulePreview | null {
   return useQuery(schedulePreviewQuery(cron)).data ?? null;
 }
 

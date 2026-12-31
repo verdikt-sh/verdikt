@@ -450,6 +450,110 @@ describe("the SQLite migrations, for several organisations (ADR-0183)", () => {
     ).resolves.toEqual([{ org_id: NORTHWIND }]);
   });
 
+  it("leaves an automation that follows a schedule and its runs as they were, and takes one a tool starts", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0105")).migrateToLatest();
+    const automation = {
+      id: "scheduled",
+      org_id: NORTHWIND,
+      owner: "marie",
+      name: "Client report",
+      flow_level: "project",
+      flow_name: "report",
+      repo_name: "platform",
+      inputs: "{}",
+      cron: "0 8 * * *",
+      enabled: 1,
+      checked_until: AT,
+      created_at: AT,
+      updated_at: AT,
+    };
+    const run = {
+      automation_id: "scheduled",
+      automation_name: "Client report",
+      trigger: "schedule",
+      named_at: AT,
+      state: "skipped",
+      approved: 0,
+      created_at: AT,
+      updated_at: AT,
+    };
+    await db.insertInto("automation").values(automation).execute();
+    await db
+      .insertInto("automation_occurrence")
+      .values([
+        { ...run, id: "first", task_id: "first task" },
+        { ...run, id: "second", task_id: "second task" },
+      ])
+      .execute();
+    const rows = (table: "automation" | "automation_occurrence") =>
+      db.selectFrom(table).selectAll().orderBy("id").execute();
+    const automations = await rows("automation");
+    const runs = await rows("automation_occurrence");
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(rows("automation")).resolves.toEqual(
+      automations.map((row) => ({ ...row, trigger: null })),
+    );
+    await expect(rows("automation_occurrence")).resolves.toEqual(
+      runs.map((row) => ({ ...row, event_id: null })),
+    );
+    await expect(
+      db.selectFrom("automation_outbox").selectAll().execute(),
+    ).resolves.toEqual([]);
+    await db
+      .insertInto("automation")
+      .values({ ...automation, id: "triggered", trigger: "{}" })
+      .execute();
+  });
+
+  it("keeps an event once for each automation, and starts one run at most for it", async () => {
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+    const event = {
+      event_key: "ticket-1",
+      title: "A ticket is ready",
+      at: AT,
+      fields: "{}",
+      state: "known",
+      found_at: AT,
+      last_seen_at: AT,
+    };
+    const run = {
+      automation_name: "Fix tickets",
+      trigger: "event",
+      event_id: "event",
+      named_at: AT,
+      state: "queued",
+      approved: 0,
+      created_at: AT,
+      updated_at: AT,
+    };
+    await db
+      .insertInto("trigger_event")
+      .values([
+        { ...event, id: "event", automation_id: "one" },
+        { ...event, id: "same for another", automation_id: "another" },
+      ])
+      .execute();
+    await db
+      .insertInto("automation_occurrence")
+      .values({ ...run, id: "run", automation_id: "one", task_id: "task" })
+      .execute();
+
+    await expect(
+      db
+        .insertInto("trigger_event")
+        .values({ ...event, id: "again", automation_id: "one" })
+        .execute(),
+    ).rejects.toThrow("UNIQUE");
+    await expect(
+      db
+        .insertInto("automation_occurrence")
+        .values({ ...run, id: "twice", automation_id: "one", task_id: "other" })
+        .execute(),
+    ).rejects.toThrow("UNIQUE");
+  });
+
   it("knows which resend each cost exchange was last opened for (ADR-0324)", async () => {
     await new DatabaseMigrator(db, migrationsBefore("0103")).migrateToLatest();
     const resentAt = "2026-11-14T09:00:00.000Z";

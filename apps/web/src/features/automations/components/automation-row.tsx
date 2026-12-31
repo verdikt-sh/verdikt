@@ -10,7 +10,7 @@ import { flowTokenOf, needOf } from "~/lib/automation-state";
 import { cn } from "~/lib/cn";
 import { momentWords } from "~/lib/moment";
 import { lastRunText, occurrenceMark } from "~/lib/occurrence-words";
-import { scheduleWords } from "~/lib/schedule";
+import { startWords } from "~/lib/schedule";
 import { THIS_DEVICE } from "~/lib/secret-place";
 
 type AutomationRowProps = { automation: Automation };
@@ -70,7 +70,7 @@ function NextRun({ automation }: AutomationRowProps) {
 }
 
 export function AutomationRow({ automation }: AutomationRowProps) {
-  const { id, name, flow, cron, enabled, repoMissing } = automation;
+  const { id, name, flow, starts, enabled, repoMissing } = automation;
   const saved = isSaved(automation);
   return (
     <div
@@ -103,12 +103,12 @@ export function AutomationRow({ automation }: AutomationRowProps) {
             <NextRun automation={automation} />
           )}
           <span className="truncate text-intro-muted">
-            {scheduleWords(cron)}
+            {startWords(starts)}
           </span>
         </span>
       </span>
       <span className="hidden truncate text-intro-muted @3xl:block">
-        {scheduleWords(cron)}
+        {startWords(starts)}
       </span>
       <span className="hidden min-w-0 @3xl:block">
         <LastRun automation={automation} />

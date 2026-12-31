@@ -16,7 +16,7 @@ import { isSaved } from "~/lib/automation-cache";
 import { needOf } from "~/lib/automation-state";
 import { cn } from "~/lib/cn";
 import { lastRunText, occurrenceMark } from "~/lib/occurrence-words";
-import { scheduleWords } from "~/lib/schedule";
+import { startWords } from "~/lib/schedule";
 
 const NONE: readonly Automation[] = [];
 
@@ -48,7 +48,7 @@ function AutomationLine({ automation }: { automation: Automation }) {
     <>
       <span className="min-w-0 flex-1 truncate">{automation.name}</span>
       <span className="shrink-0 text-note-muted">
-        {scheduleWords(automation.cron)}
+        {startWords(automation.starts)}
       </span>
       <span className="flex min-w-3.5 shrink-0 justify-end">
         <State automation={automation} />

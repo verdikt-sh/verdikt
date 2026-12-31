@@ -99,6 +99,7 @@ function written(rows: readonly AutomationRow[]) {
         inputs: update.ref("excluded.inputs"),
         agent: update.ref("excluded.agent"),
         cron: update.ref("excluded.cron"),
+        trigger: update.ref("excluded.trigger"),
         enabled: update.ref("excluded.enabled"),
         device_id: update.ref("excluded.device_id"),
         take_overs: update.ref("excluded.take_overs"),
@@ -151,6 +152,7 @@ export class AutomationRepository implements AutomationRepositoryPort {
       .selectAll()
       .where("enabled", "=", true)
       .where("device_id", "is", null)
+      .where("trigger", "is", null)
       .where("deleted_at", "is", null)
       .orderBy("created_at")
       .orderBy("id")

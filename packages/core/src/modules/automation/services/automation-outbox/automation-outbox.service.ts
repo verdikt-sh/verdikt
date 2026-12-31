@@ -25,8 +25,21 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { AUTOMATIONS_FEATURE } from "@repo/server-contract/protocol";
+import type { ExpressionBuilder, Kysely } from "kysely";
 
 const COPIED_FIELDS = COPIED_KEYS.map((key) => `automation.${key}` as const);
+
+type AutomationTables =
+  AutomationDb extends Kysely<infer Tables> ? Tables : never;
+
+function losesNoTrigger(
+  where: ExpressionBuilder<AutomationTables, "automation">,
+) {
+  return where.or([
+    where("automation.trigger", "is", null),
+    where("automation.deleted_at", "is not", null),
+  ]);
+}
 
 @Injectable()
 export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
@@ -208,12 +221,14 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
         "automation_outbox.automation_id",
       )
       .where("automation_outbox.org_id", "=", orgId)
-      .where("automation.owner", "=", owner);
+      .where("automation.owner", "=", owner)
+      .where(losesNoTrigger);
   }
 
   private inScope({ since, ...writer }: SyncUploadScope) {
     return this.automationsOf(writer)
       .clearSelect()
-      .where("automation.updated_at", ">=", since ?? new Date(0));
+      .where("automation.updated_at", ">=", since ?? new Date(0))
+      .where(losesNoTrigger);
   }
 }

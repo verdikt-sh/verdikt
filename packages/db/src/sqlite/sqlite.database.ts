@@ -301,6 +301,14 @@ import {
   type ToolCallTable,
 } from "@repo/db/sqlite/tables/tool-call.table";
 import {
+  TRIGGER_EVENT_COLUMNS,
+  type TriggerEventTable,
+} from "@repo/db/sqlite/tables/trigger-event.table";
+import {
+  TRIGGER_READING_COLUMNS,
+  type TriggerReadingTable,
+} from "@repo/db/sqlite/tables/trigger-reading.table";
+import {
   TRUSTED_SCRIPT_COLUMNS,
   type TrustedScriptTable,
 } from "@repo/db/sqlite/tables/trusted-script.table";
@@ -343,6 +351,8 @@ export interface HostTables {
   session_account_choice: SessionAccountChoiceTable;
   automation: AutomationTable;
   automation_occurrence: AutomationOccurrenceTable;
+  trigger_reading: TriggerReadingTable;
+  trigger_event: TriggerEventTable;
   automation_outbox: AutomationOutboxTable;
   automation_outbox_target: AutomationOutboxTargetTable;
   sync_unsent_write: SyncUnsentWriteTable;
@@ -430,6 +440,8 @@ export const SQLITE_COLUMNS = {
   session_account_choice: SESSION_ACCOUNT_COLUMNS,
   automation: AUTOMATION_COLUMNS,
   automation_occurrence: AUTOMATION_OCCURRENCE_COLUMNS,
+  trigger_reading: TRIGGER_READING_COLUMNS,
+  trigger_event: TRIGGER_EVENT_COLUMNS,
   automation_outbox: AUTOMATION_OUTBOX_COLUMNS,
   automation_outbox_target: AUTOMATION_OUTBOX_TARGET_COLUMNS,
   sync_unsent_write: SYNC_UNSENT_WRITE_COLUMNS,

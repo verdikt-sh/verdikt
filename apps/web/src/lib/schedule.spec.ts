@@ -5,6 +5,7 @@ import {
   pickOf,
   type Repeat,
   scheduleWords,
+  startWords,
   takesTime,
 } from "~/lib/schedule";
 
@@ -66,6 +67,22 @@ describe("the words of a schedule", () => {
     expect(scheduleWords("0 6 * * 5")).toBe("Fridays at 06:00");
     expect(scheduleWords("0 6 * * 0")).toBe("Sundays at 06:00");
     expect(scheduleWords("0 6 * * 7")).toBe("Sundays at 06:00");
+  });
+
+  it("names the tool that starts an automation in place of a schedule", () => {
+    expect(startWords({ kind: "schedule", cron: "0 6 * * 5" })).toBe(
+      "Fridays at 06:00",
+    );
+    expect(
+      startWords({
+        kind: "tool",
+        tool: { level: "personal", name: "ready-tickets" },
+        values: {},
+        whose: { kind: "mine" },
+        fills: { inputs: {}, launchText: null },
+        everyMinutes: 1,
+      }),
+    ).toBe("ready-tickets");
   });
 
   it("shows any other cron as it is written", () => {
