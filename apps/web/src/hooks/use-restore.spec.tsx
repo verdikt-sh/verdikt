@@ -276,6 +276,26 @@ it("takes the row out of Archived at the click, then puts the task first in the 
   expect(idsShown()).toEqual([RESTORED, OTHER]);
 });
 
+it("opens the session of a restored task as soon as the task is back in the list, while Archived is still read again", async () => {
+  host.restore.mockResolvedValue(answer(SESSION));
+  const router = await mount("/archived");
+  observe(() => useQuery(archivedQuery()));
+
+  restore(TARGET);
+
+  await vi.waitFor(() => {
+    expect(idsShown()).toEqual([RESTORED, OTHER]);
+  });
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${RESTORED}/sessions/${SESSION}`,
+    );
+  });
+  expect(queryClient.isFetching({ queryKey: archivedQuery().queryKey })).toBe(
+    1,
+  );
+});
+
 it("opens the work of a task that has no session to resume, then its page once it is restored", async () => {
   const held = Promise.withResolvers<RestoreOutcome>();
   host.restoreSettled.mockReturnValue(held.promise);
@@ -643,6 +663,23 @@ describe("restoring a session", () => {
       task: "billing",
     });
     expect(host.restore).not.toHaveBeenCalled();
+  });
+
+  it("opens the restored session as soon as it is back under its task, while Archived is still read again", async () => {
+    host.restoreSession.mockResolvedValue(RESTORED_SESSION);
+    const router = await mount("/archived");
+    observe(() => useQuery(archivedQuery()));
+
+    restore(SESSION_TARGET);
+
+    await vi.waitFor(() => {
+      expect(router.state.location.pathname).toBe(
+        `/tasks/${OTHER}/sessions/${ARCHIVED_SESSION}`,
+      );
+    });
+    expect(queryClient.isFetching({ queryKey: archivedQuery().queryKey })).toBe(
+      1,
+    );
   });
 
   it("drops a read of Archived started before the click, so it cannot bring the row back", async () => {

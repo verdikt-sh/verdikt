@@ -238,7 +238,9 @@ export function useRestoreSession() {
         queryKey: taskListQuery().queryKey,
       });
     },
-    onSettled: () => invalidateArchived(queryClient),
+    onSettled: () => {
+      void invalidateArchived(queryClient);
+    },
   });
 }
 
