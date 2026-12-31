@@ -13,6 +13,7 @@ import {
 } from "@repo/core/modules/pty/adapters/pty/fake-pty.adapter";
 import { PtyRunnerService } from "@repo/core/modules/pty/services/pty-runner/pty-runner.service";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
+import { portsSettled } from "@repo/core/test-utils/ports-settled";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const WINDOW = 131_072;
@@ -40,12 +41,6 @@ function snapshotsIn(frames: unknown[]): string[] {
         ? Reflect.get(frame, "snapshot")
         : undefined;
     return typeof snapshot === "string" ? [snapshot] : [];
-  });
-}
-
-function settle(): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, 20);
   });
 }
 
@@ -332,7 +327,7 @@ describe("PtyRunnerService for a terminal whose page went away", () => {
     await vi.waitFor(() => {
       expect(first.closed()).toBe(true);
     });
-    await settle();
+    await portsSettled();
 
     expect(portClosed).not.toHaveBeenCalled();
   });
@@ -340,11 +335,11 @@ describe("PtyRunnerService for a terminal whose page went away", () => {
   it("keeps the screen reading once the port closed, and never holds the program back", async () => {
     const { pty, first } = open();
     first.page.close();
-    await settle();
+    await portsSettled();
 
     pty.emit("x".repeat(WINDOW + ABOVE_PAUSE));
     pty.emit("\nwhile away\n");
-    await settle();
+    await portsSettled();
 
     expect(pty.paused).toBe(false);
     expect(screen().text()).toContain("while away");
@@ -354,7 +349,7 @@ describe("PtyRunnerService for a terminal whose page went away", () => {
     const { pty, first, spawned } = open();
     pty.emit("before\n");
     first.page.close();
-    await settle();
+    await portsSettled();
     pty.emit("while away\n");
     const second = pagePort();
 
@@ -375,9 +370,9 @@ describe("PtyRunnerService for a terminal whose page went away", () => {
   it("counts what the new page acknowledges from zero", async () => {
     const { pty, first, spawned } = open();
     pty.emit("a".repeat(WINDOW));
-    await settle();
+    await portsSettled();
     first.page.close();
-    await settle();
+    await portsSettled();
     const second = pagePort();
     spawned.attach(second.terminalPort);
     await vi.waitFor(() => {
@@ -497,11 +492,11 @@ describe("PtyRunnerService for a terminal whose page went away", () => {
     const { pty, first, spawned } = open();
     pty.emit("before\n");
     first.page.close();
-    await settle();
+    await portsSettled();
     pty.emit("last words\n");
     pty.exit({ code: 3, signal: null, error: null });
     await spawned.exited;
-    await settle();
+    await portsSettled();
     return { pty, spawned };
   }
 
@@ -556,7 +551,7 @@ describe("PtyRunnerService for a terminal whose page went away", () => {
   it("lets go of the screen of a program disposed while away once it exits", async () => {
     const { pty, first, spawned } = open();
     first.page.close();
-    await settle();
+    await portsSettled();
 
     spawned.dispose();
     expect(screen().disposed).toBe(false);
