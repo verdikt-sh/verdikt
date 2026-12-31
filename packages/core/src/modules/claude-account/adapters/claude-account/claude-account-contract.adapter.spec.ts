@@ -28,7 +28,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 const ACCOUNT = "0193f5a0-7c1e-7a00-8000-0000000000a1";
 const EMAIL = "test@verdikt.invalid";
-const TIMEOUT_MS = 400;
+const LONG_CALL_MS = 60_000;
+const SHORT_CALL_MS = 400;
 
 const BROWSER_URL =
   "https://claude.com/cai/oauth/authorize?code=true&state=spec";
@@ -86,6 +87,7 @@ interface Login {
 }
 
 interface BenchOptions {
+  timeoutMs: number;
   signInTimeoutMs: number;
 }
 
@@ -101,7 +103,10 @@ interface Bench {
 const LINK_WAIT_MS = 1500;
 const LONG_SIGN_IN_MS = 60_000;
 
-async function onDisk({ signInTimeoutMs }: BenchOptions): Promise<Bench> {
+async function onDisk({
+  timeoutMs,
+  signInTimeoutMs,
+}: BenchOptions): Promise<Bench> {
   const base = await mkdtemp(join(tmpdir(), "verdikt auth "));
   const root = join(base, "app data", "claude-accounts");
   const folder = join(root, ACCOUNT);
@@ -113,7 +118,7 @@ async function onDisk({ signInTimeoutMs }: BenchOptions): Promise<Bench> {
   return {
     port: new NodeClaudeAccountAdapter(bed.service, {
       signInFolder: join(root, ".sign-in"),
-      timeoutMs: TIMEOUT_MS,
+      timeoutMs,
       signInTimeoutMs,
       linkWaitMs: LINK_WAIT_MS,
     }),
@@ -195,9 +200,9 @@ describe.each(ADAPTERS)(
 
     async function open(
       marker: Marker,
-      signInTimeoutMs = LONG_SIGN_IN_MS,
+      { timeoutMs = LONG_CALL_MS, signInTimeoutMs = LONG_SIGN_IN_MS } = {},
     ): Promise<Bench> {
-      const bench = await create({ signInTimeoutMs });
+      const bench = await create({ timeoutMs, signInTimeoutMs });
       opened.push(bench);
       await bench.mark(marker);
       return bench;
@@ -207,7 +212,7 @@ describe.each(ADAPTERS)(
       login: Login,
       signInTimeoutMs = LONG_SIGN_IN_MS,
     ): Promise<{ bench: Bench; run: SignInRun; links: SignInLink[] }> {
-      const bench = await open("signed-out", signInTimeoutMs);
+      const bench = await open("signed-out", { signInTimeoutMs });
       await bench.login(login);
       const links: SignInLink[] = [];
       const run = await bench.port.signIn(bench.input, {
@@ -372,7 +377,7 @@ describe.each(ADAPTERS)(
     });
 
     it("answers unreadable when claude does not answer in time", async () => {
-      const bench = await open("slow");
+      const bench = await open("slow", { timeoutMs: SHORT_CALL_MS });
 
       expect(await bench.port.status(bench.input)).toStrictEqual({
         kind: "unreadable",
