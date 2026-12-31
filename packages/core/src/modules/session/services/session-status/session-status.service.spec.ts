@@ -38,6 +38,7 @@ const NO_FACTS: HookFacts = {
   interrupted: false,
   writtenFile: null,
   lastAssistantMessage: null,
+  signInCommand: null,
   promptId: null,
   skillCall: null,
   typedSkills: [],

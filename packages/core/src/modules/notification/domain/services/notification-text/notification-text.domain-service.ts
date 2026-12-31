@@ -92,6 +92,7 @@ export interface AgentFailedText {
   session: string;
   variant: string | null;
   exit: SessionExit | null;
+  signInCommand: string | null;
   sound: boolean;
 }
 
@@ -142,6 +143,12 @@ export interface StorageText {
   consequence: string;
   since: string;
   sound: boolean;
+}
+
+function replyFailureOf(signInCommand: string | null): string {
+  return signInCommand === null
+    ? REPLY_FAILED
+    : `Type ${signInCommand} in its session, then send a message to go on. The agent is signed out.`;
 }
 
 function startOf(flat: string): string {
@@ -376,7 +383,7 @@ export class NotificationTextDomainService {
   }
 
   public agentFailed(text: AgentFailedText): Notification {
-    const { taskId, sessionId, task, session, exit } = text;
+    const { taskId, sessionId, task, session, exit, signInCommand } = text;
     return {
       id: this.agentFailedId(sessionId),
       kind: "step-failed",
@@ -386,7 +393,7 @@ export class NotificationTextDomainService {
         task,
         session,
       }),
-      body: exit === null ? REPLY_FAILED : crashOf(exit),
+      body: exit === null ? replyFailureOf(signInCommand) : crashOf(exit),
       target: { kind: "session", taskId, sessionId },
       sound: text.sound,
     };

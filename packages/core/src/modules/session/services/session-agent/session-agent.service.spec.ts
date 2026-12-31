@@ -599,7 +599,7 @@ describe("SessionAgentService", () => {
 
       await expect(start.requireIn("/code/platform")).rejects.toMatchObject({
         code: "AGENT.CANNOT_PLAY_STEP",
-        reason: expect.stringMatching(/earlier version.*Retry the step/u),
+        reason: expect.stringMatching(/^Retry the step.*earlier version/u),
       });
     });
 

@@ -22,6 +22,10 @@ const CLEARED = "clear";
 
 const RUNNING_TASK = "running";
 
+const NOT_SIGNED_IN = "authentication_failed";
+
+const SIGN_IN_COMMAND = "/login";
+
 const text = z.string().nullable().catch(null);
 
 const hookBodySchema = z.object({
@@ -37,6 +41,7 @@ const hookBodySchema = z.object({
   notification_type: text,
   is_interrupt: z.boolean().catch(false),
   last_assistant_message: text,
+  error: text,
   prompt_id: text,
   effort: z.object({ level: text }).nullable().catch(null),
   expansion_type: text,
@@ -91,6 +96,7 @@ const NO_FACTS: BodyFacts = {
   interrupted: false,
   writtenFile: null,
   lastAssistantMessage: null,
+  signInCommand: null,
   promptId: null,
   skillCall: null,
   typedSkills: [],
@@ -128,6 +134,7 @@ export function hookFactsOf(body: unknown): BodyFacts {
     interrupted: data.is_interrupt,
     writtenFile: writtenFileOf(data.tool_name, data.tool_input),
     lastAssistantMessage: data.last_assistant_message,
+    signInCommand: signInCommandOf(data),
     promptId: data.prompt_id,
     skillCall: skillCallOf(data),
     typedSkills: [],
@@ -135,6 +142,15 @@ export function hookFactsOf(body: unknown): BodyFacts {
     effortLevel: data.effort?.level ?? null,
     ...workflowFactsOf(data),
   };
+}
+
+function signInCommandOf({
+  error,
+  last_assistant_message: said,
+}: z.infer<typeof hookBodySchema>): string | null {
+  return error === NOT_SIGNED_IN && said?.includes(SIGN_IN_COMMAND) === true
+    ? SIGN_IN_COMMAND
+    : null;
 }
 
 function workflowFactsOf(

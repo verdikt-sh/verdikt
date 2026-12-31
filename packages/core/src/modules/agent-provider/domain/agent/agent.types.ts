@@ -83,6 +83,7 @@ export interface HookFacts {
   interrupted: boolean;
   writtenFile: string | null;
   lastAssistantMessage: string | null;
+  signInCommand: string | null;
   promptId: string | null;
   skillCall: SkillCallFacts | null;
   typedSkills: readonly string[];

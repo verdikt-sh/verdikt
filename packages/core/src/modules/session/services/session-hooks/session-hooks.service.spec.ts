@@ -640,10 +640,15 @@ describe("SessionHooksService, with the real receiver", () => {
       });
 
       await post("StopFailure");
+      await post("StopFailure", {
+        error: "authentication_failed",
+        last_assistant_message: "Not logged in · Please run /login",
+      });
 
       await vi.waitFor(() => {
         expect(failed).toEqual([
-          new SessionReplyFailedEvent(TASK, STEP_SESSION, 1),
+          new SessionReplyFailedEvent(TASK, STEP_SESSION, 1, null),
+          new SessionReplyFailedEvent(TASK, STEP_SESSION, 1, "/login"),
         ]);
       });
     });

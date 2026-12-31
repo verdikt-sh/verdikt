@@ -10,7 +10,11 @@ import {
   CodexModelNotListedException,
 } from "@repo/core/modules/codex/adapters/codex/codex.port";
 import { type CodexBed, codexBed } from "@repo/core/test-utils/codex-testing";
+import { shownInNotification } from "@repo/core/test-utils/notification-body";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const LONG_FOLDER =
+  "/Users/ada/Documents/clients/northwind-traders/platform/repositories/storefront-and-back-office-monorepo-main";
 
 const CONVERSATION = "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b";
 
@@ -343,8 +347,8 @@ describe("CodexService", () => {
 
         bed.files.ranOnce = [CONVERSATION];
 
-        await expect(refusal(from)).resolves.toMatch(
-          /earlier version of Verdikt.*[Rr]etry the step/u,
+        await expect(refusal(from)).resolves.toBe(
+          "Retry the step, or start the flow again when the step goes on from the one before it. This conversation began in an earlier version of Verdikt, which played the steps of Codex another way, so this step cannot go on from it.",
         );
       },
     );
@@ -372,7 +376,19 @@ describe("CodexService", () => {
         mainFolder: "/work/repo",
       });
 
-      await expect(refusal()).resolves.toContain('cd "/work/repo" && codex');
+      await expect(refusal()).resolves.toBe(
+        'Once, in a terminal, run cd "/work/repo" && codex, answer its question, close Codex, then retry the step. Codex asks whether you trust this folder before it starts, so this step did not start.',
+      );
+    });
+
+    it("keeps that command whole in a notification, which cuts a long sentence, with a long folder path", async () => {
+      bed.files.trusts({ folders: [LONG_FOLDER], mainFolder: LONG_FOLDER });
+
+      const said = await refusal();
+
+      expect(shownInNotification(said ?? "")).toContain(
+        `cd "${LONG_FOLDER}" && codex, `,
+      );
     });
 
     it.each(["/work/repo/lane", "/work/repo"])(

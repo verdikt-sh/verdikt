@@ -152,6 +152,8 @@ export class SessionNotificationService implements IEventHandler<SessionNews> {
     const notification = this.texts.agentFailed({
       ...(await this.named({ taskId, sessionId })),
       exit: crash?.exit ?? null,
+      signInCommand:
+        event instanceof SessionReplyFailedEvent ? event.signInCommand : null,
     });
     await this.failureCleared(sessionId);
     this.toldFailed.add(sessionId);

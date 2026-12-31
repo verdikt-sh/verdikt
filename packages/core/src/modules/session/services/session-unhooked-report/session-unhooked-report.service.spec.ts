@@ -147,7 +147,9 @@ describe("SessionUnhookedReportService, in a session of Codex", () => {
     transcript.append(fileOf(CONVERSATION), endOf("turn-1", REFUSED));
 
     await expectStatus("failed");
-    expect(failed).toEqual([new SessionReplyFailedEvent(TASK, SESSION, null)]);
+    expect(failed).toEqual([
+      new SessionReplyFailedEvent(TASK, SESSION, null, null),
+    ]);
 
     tell("UserPromptSubmit", { turn_id: "turn-2" });
     await expectStatus("working");
