@@ -22,6 +22,7 @@ const LONG_TIMEOUT_MS = 20_000;
 const SHORT_TIMEOUT_MS = 100;
 const LONG_GRACE_MS = 10_000;
 const FILE_WAIT_MS = 15_000;
+const LONGER_THAN_THE_DRAIN_MS = 150;
 
 function isAlive(pid: number): boolean {
   try {
@@ -375,6 +376,34 @@ exit 7
       reason: "exited-without-output",
       detail: "exit code 7",
     });
+  });
+
+  it("reads what the shell wrote before its end, even when the host was too busy to read it", async () => {
+    const pidFile = join(directory, "pid");
+    const asked = join(directory, "asked");
+    const written = join(directory, "written");
+    writeShell(`
+echo $$ > ${pidFile}
+(while [ ! -e ${asked} ]; do sleep 0.01; done
+${RUN_COMMAND}
+: > ${written}) &
+exit 0
+`);
+    const watch = setInterval(() => {
+      if (!existsSync(pidFile)) return;
+      const pid = Number(readFileSync(pidFile, "utf8"));
+      if (pid === 0 || isAlive(pid)) return;
+      clearInterval(watch);
+      setImmediate(() => {
+        writeFileSync(asked, "");
+        const drained = performance.now() + LONGER_THAN_THE_DRAIN_MS;
+        while (!existsSync(written) || performance.now() < drained);
+      });
+    }, 1);
+
+    const env = expectEnv(await read(adapter()));
+
+    expect(env.PATH).toBe("/usr/bin:/bin");
   });
 
   it("stops the shell when the read is cancelled", async () => {

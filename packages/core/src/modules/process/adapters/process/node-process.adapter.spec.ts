@@ -1,4 +1,11 @@
-import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -8,6 +15,16 @@ import { SysctlProcessTableClient } from "@repo/core/modules/process/adapters/pr
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { hostPlatform } from "@repo/core/test-utils/platform-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const LONGER_THAN_THE_DRAIN_MS = 200;
+
+function isRunning(pid: number): boolean {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+}
 
 describe("NodeProcessAdapter", () => {
   let directory: string;
@@ -100,6 +117,38 @@ describe("NodeProcessAdapter", () => {
       expect(rows.some((row) => row.pid === process.pid)).toBe(true);
     },
   );
+
+  it("hands over what was written before the end of a followed process, even when the host was too busy to read it", async () => {
+    const asked = join(directory, "asked");
+    const written = join(directory, "written");
+    const pieces: string[] = [];
+    const { pid, exited } = await adapter.spawnFollowing({
+      command: "/bin/sh",
+      args: [
+        "-c",
+        `(while [ ! -e "$ASKED" ]; do sleep 0.01; done; echo last; : > "$WRITTEN") & exit 3`,
+      ],
+      cwd: directory,
+      env: {
+        PATH: process.env.PATH ?? "",
+        ASKED: asked,
+        WRITTEN: written,
+      },
+      onOutput: (piece) => pieces.push(new TextDecoder().decode(piece.bytes)),
+    });
+    const watch = setInterval(() => {
+      if (isRunning(pid)) return;
+      clearInterval(watch);
+      setImmediate(() => {
+        writeFileSync(asked, "");
+        const drained = performance.now() + LONGER_THAN_THE_DRAIN_MS;
+        while (!existsSync(written) || performance.now() < drained);
+      });
+    }, 1);
+
+    await expect(exited).resolves.toMatchObject({ code: 3 });
+    expect(pieces.join("")).toBe("last\n");
+  });
 
   it("keeps reading after a followed process ends, so a child it left can still write", async () => {
     const marker = join(directory, "child-done");
