@@ -8,8 +8,12 @@ import { FAKE_ORGANISATION_ID } from "@repo/core/modules/server/adapters/server-
 import type { FakeServerScriptInput } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import type {
   ConversationChunkUpload,
+  FrictionsStored,
   FrictionUpload,
+  PutConversationChunkRefusal,
+  PutFrictionsRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import type { Refusals } from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
 import {
   bootServerService,
   type BootedServer,
@@ -23,6 +27,21 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 const ORG = FAKE_ORGANISATION_ID;
 
 const RAW = new TextEncoder().encode('{"type":"user"}\n');
+
+const CHUNK_REFUSED_AS: Refusals<
+  PutConversationChunkRefusal | null,
+  PutConversationChunkRefusal
+> = {
+  "hash-mismatch": () => ({ value: "hash-mismatch" }),
+  "too-large": () => ({ value: "too-large" }),
+  conflict: () => ({ value: "conflict" }),
+  "store-full": () => ({ value: "store-full" }),
+};
+
+const FRICTIONS_REFUSED_AS: Refusals<
+  FrictionsStored | PutFrictionsRefusal,
+  PutFrictionsRefusal
+> = { invalid: () => ({ value: "invalid" }) };
 
 const CHUNK: ConversationChunkUpload = {
   copyId: "0190a3c2-7b1e-7c00-8000-0000000000a1",
@@ -120,37 +139,39 @@ describe("ServerFeaturesService, through ServerService", () => {
     expect(booted.service.offers(ORG, CONVERSATIONS_FEATURE)).toBe(false);
   });
 
-  it("says a conversation chunk was stored, and turns a refusal into its reason", async () => {
+  function chunkSent(chunk: ConversationChunkUpload) {
+    return booted.service.callConversationUploads({
+      orgId: ORG,
+      send: (uploads, session) => uploads.putChunk(session, chunk),
+      refusals: CHUNK_REFUSED_AS,
+    });
+  }
+
+  function frictionSent() {
+    return booted.service.callFrictions({
+      orgId: ORG,
+      send: (frictions, session) => frictions.report(session, [FRICTION]),
+      refusals: FRICTIONS_REFUSED_AS,
+    });
+  }
+
+  it("sends a conversation chunk, and turns a refusal into what its caller names for it", async () => {
     await booted.service.connect(CONNECT_INPUT);
 
-    expect(
-      await booted.service.putConversationChunk({ orgId: ORG, chunk: CHUNK }),
-    ).toBe("stored");
-    expect(
-      await booted.service.putConversationChunk({
-        orgId: ORG,
-        chunk: { ...CHUNK, hash: "0".repeat(64) },
-      }),
-    ).toBe("hash-mismatch");
-    expect(
-      await booted.service.putConversationChunk({
-        orgId: ORG,
-        chunk: { ...CHUNK, seq: 5 },
-      }),
-    ).toBe("conflict");
+    expect(await chunkSent(CHUNK)).toBeNull();
+    expect(await chunkSent({ ...CHUNK, hash: "0".repeat(64) })).toBe(
+      "hash-mismatch",
+    );
+    expect(await chunkSent({ ...CHUNK, seq: 5 })).toBe("conflict");
   });
 
   it("says how many frictions of a report the server did not hold yet", async () => {
     await booted.service.connect(CONNECT_INPUT);
 
-    expect(
-      await booted.service.putFrictions({ orgId: ORG, frictions: [FRICTION] }),
-    ).toEqual({
+    expect(await frictionSent()).toEqual({
       stored: 1,
     });
-    expect(
-      await booted.service.putFrictions({ orgId: ORG, frictions: [FRICTION] }),
-    ).toEqual({
+    expect(await frictionSent()).toEqual({
       stored: 0,
     });
   });

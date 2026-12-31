@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
-import { CoalescedRun } from "@repo/core/libs/async/coalesced-run";
+import { ClosableRun } from "@repo/core/libs/async/closable-run";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
@@ -15,6 +15,7 @@ import {
   type FrictionUploadRepositoryPort,
 } from "@repo/core/modules/friction/database/friction-upload/friction-upload.repository.port";
 import { FrictionUploadAggregate } from "@repo/core/modules/friction/domain/friction-upload/friction-upload.aggregate";
+import { FRICTIONS_REFUSALS } from "@repo/core/modules/friction/domain/friction-upload/friction-upload.catalog";
 import type { FrictionMember } from "@repo/core/modules/friction/domain/friction-upload/friction-upload.types";
 import type { Friction } from "@repo/core/modules/friction/domain/friction/friction.types";
 import { FrictionBatchDomainService } from "@repo/core/modules/friction/domain/services/friction-batch/friction-batch.domain-service";
@@ -23,13 +24,7 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type { FrictionUpload } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
-import {
-  ServerAppTooOldException,
-  ServerSessionEndedException,
-  ServerTooManyAttemptsException,
-  ServerTooOldException,
-  ServerUnreachableException,
-} from "@repo/core/modules/server/domain/server/server.exceptions";
+import { isServerWide } from "@repo/core/modules/server/domain/server/server.exceptions";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import {
   FrictionReportedEvent,
@@ -40,14 +35,6 @@ import { FRICTION_SENTENCE_LONGEST } from "@repo/server-contract/frictions.contr
 import { FRICTIONS_FEATURE } from "@repo/server-contract/protocol";
 
 const SHUTDOWN_WAIT_MS = 5000;
-
-const SERVER_WIDE = [
-  ServerUnreachableException,
-  ServerSessionEndedException,
-  ServerTooManyAttemptsException,
-  ServerAppTooOldException,
-  ServerTooOldException,
-];
 
 type FrictionEvent =
   | FrictionReportedEvent
@@ -62,9 +49,12 @@ type FrictionEvent =
 @Injectable()
 export class FrictionService implements IEventHandler<FrictionEvent> {
   private readonly logger: LoggerPort;
-  private readonly rounds = new CoalescedRun(() => this.send());
-  private closed = false;
-  private latest: Promise<void> = Promise.resolve();
+  private readonly rounds = new ClosableRun({
+    work: () => this.send(),
+    onFailure: (error) => {
+      this.logger.error("a round of friction uploads failed", { err: error });
+    },
+  });
   private newerAt: number | null = null;
 
   public constructor(
@@ -86,18 +76,11 @@ export class FrictionService implements IEventHandler<FrictionEvent> {
     if (event instanceof FrictionReportedEvent) {
       await this.keep(event.friction);
     }
-    return this.upload();
+    return this.rounds.run();
   }
 
   public async beforeApplicationShutdown(): Promise<void> {
-    this.closed = true;
-    const { promise: late, resolve } = Promise.withResolvers<void>();
-    const timer = setTimeout(resolve, SHUTDOWN_WAIT_MS);
-    try {
-      await Promise.race([this.latest, late]);
-    } finally {
-      clearTimeout(timer);
-    }
+    await this.rounds.close(SHUTDOWN_WAIT_MS);
   }
 
   private async keep(friction: ReportedFriction): Promise<void> {
@@ -134,16 +117,6 @@ export class FrictionService implements IEventHandler<FrictionEvent> {
         err: error,
       });
     }
-  }
-
-  private upload(): Promise<void> {
-    if (this.closed) {
-      return Promise.resolve();
-    }
-    this.latest = this.rounds.run().catch((error: unknown) => {
-      this.logger.error("a round of friction uploads failed", { err: error });
-    });
-    return this.latest;
   }
 
   private async send(): Promise<void> {
@@ -196,7 +169,11 @@ export class FrictionService implements IEventHandler<FrictionEvent> {
       return false;
     }
     try {
-      const sent = await this.server.putFrictions({ orgId, frictions: batch });
+      const sent = await this.server.callFrictions({
+        orgId,
+        send: (frictions, session) => frictions.report(session, batch),
+        refusals: FRICTIONS_REFUSALS,
+      });
       if (sent === "invalid") {
         this.logger.warn(
           "the server refused a batch of frictions, which waits for the next round",
@@ -206,7 +183,7 @@ export class FrictionService implements IEventHandler<FrictionEvent> {
       }
       return true;
     } catch (error) {
-      if (!SERVER_WIDE.some((exception) => error instanceof exception)) {
+      if (!isServerWide(error)) {
         throw error;
       }
       this.logger.info("frictions wait for the server", { err: error });
@@ -256,7 +233,7 @@ export class FrictionService implements IEventHandler<FrictionEvent> {
 
   private async mayUpload(orgId: string): Promise<boolean> {
     return (
-      !this.closed &&
+      !this.rounds.isClosed &&
       (await this.server.connection(orgId))?.link === "reachable" &&
       this.server.offers(orgId, FRICTIONS_FEATURE)
     );

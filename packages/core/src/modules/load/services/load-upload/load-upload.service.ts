@@ -5,7 +5,7 @@ import {
   type OnApplicationBootstrap,
 } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
-import { CoalescedRun } from "@repo/core/libs/async/coalesced-run";
+import { ClosableRun } from "@repo/core/libs/async/closable-run";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   ANNOTATION_REPOSITORY,
@@ -89,10 +89,15 @@ export class LoadUploadService
     BeforeApplicationShutdown
 {
   private readonly logger: LoggerPort;
-  private readonly rounds = new CoalescedRun(() => this.drain());
+  private readonly rounds = new ClosableRun({
+    work: () => this.drain(),
+    onFailure: (error) => {
+      this.logger.warn("the load could not be sent to the server", {
+        err: error,
+      });
+    },
+  });
   private timer: NodeJS.Timeout | null = null;
-  private closed = false;
-  private latest: Promise<void> = Promise.resolve();
 
   public constructor(
     @Inject(ROLL_UP_REPOSITORY) private readonly hours: RollUpRepositoryPort,
@@ -115,40 +120,22 @@ export class LoadUploadService
 
   public onApplicationBootstrap(): void {
     this.timer = setInterval(() => {
-      void this.upload();
+      void this.rounds.run();
     }, this.timings.uploadMs);
     this.timer.unref();
   }
 
   public handle(): Promise<void> {
-    return this.upload();
+    return this.rounds.run();
   }
 
   public async beforeApplicationShutdown(): Promise<void> {
-    this.closed = true;
+    const closing = this.rounds.close(SHUTDOWN_WAIT_MS);
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
     }
-    const { promise: late, resolve } = Promise.withResolvers<void>();
-    const wait = setTimeout(resolve, SHUTDOWN_WAIT_MS);
-    try {
-      await Promise.race([this.latest, late]);
-    } finally {
-      clearTimeout(wait);
-    }
-  }
-
-  private upload(): Promise<void> {
-    if (this.closed) {
-      return Promise.resolve();
-    }
-    this.latest = this.rounds.run().catch((error: unknown) => {
-      this.logger.warn("the load could not be sent to the server", {
-        err: error,
-      });
-    });
-    return this.latest;
+    await closing;
   }
 
   private async drain(): Promise<void> {
@@ -287,7 +274,7 @@ export class LoadUploadService
 
   private async mayUpload(orgId: string): Promise<boolean> {
     return (
-      !this.closed &&
+      !this.rounds.isClosed &&
       (await this.server.connection(orgId))?.link === "reachable" &&
       this.server.offers(orgId, LOAD_FEATURE)
     );

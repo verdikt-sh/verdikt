@@ -9,17 +9,12 @@ import {
   INSPECT_ACCESS_LINK_REFUSALS,
   LINK_KINDS,
   MEMBER_REFUSALS,
-  DELETE_CONVERSATION_COPIES_REFUSALS,
-  PUT_CONVERSATION_CHUNK_REFUSALS,
-  PUT_DOCUMENT_REFUSALS,
-  PUT_FRICTIONS_REFUSALS,
-  READ_DOCUMENT_REFUSALS,
   REVOKE_ACCESS_LINK_REFUSALS,
   SIGN_IN_REFUSALS,
   SIGN_OUT_DEVICE_REFUSALS,
 } from "@repo/core/modules/server/adapters/server-api/http-server-api.constants";
 import { HttpServerConversationCopiesClient } from "@repo/core/modules/server/adapters/server-api/http-server-conversation-copies.client";
-import { HttpServerConversationsClient } from "@repo/core/modules/server/adapters/server-api/http-server-conversations.client";
+import { HttpServerConversationUploadsClient } from "@repo/core/modules/server/adapters/server-api/http-server-conversation-uploads.client";
 import { HttpServerCostsClient } from "@repo/core/modules/server/adapters/server-api/http-server-costs.client";
 import { HttpServerDocumentsClient } from "@repo/core/modules/server/adapters/server-api/http-server-documents.client";
 import { HttpServerFrictionsClient } from "@repo/core/modules/server/adapters/server-api/http-server-frictions.client";
@@ -31,16 +26,10 @@ import { HttpServerUpdatesClient } from "@repo/core/modules/server/adapters/serv
 import type {
   AcceptAccessLinkInput,
   AcceptAccessLinkRefusal,
-  ConversationChunkUpload,
-  DeleteConversationCopiesRefusal,
   Device,
   DevicesSignedOut,
   DirectoryMember,
-  DocumentContent,
-  UploadCall,
   ForbiddenRefusal,
-  FrictionUpload,
-  FrictionsStored,
   InspectAccessLinkRefusal,
   InspectedAccessLink,
   IssuedAccessLink,
@@ -52,15 +41,13 @@ import type {
   PullCall,
   PushAnswer,
   PushCall,
-  PutConversationChunkRefusal,
-  PutDocumentRefusal,
-  PutFrictionsRefusal,
-  ReadDocumentRefusal,
   RevokeAccessLinkRefusal,
   ServerAnswer,
   ServerApiPort,
   ServerConversationCopiesPort,
-  ServerDocument,
+  ServerConversationUploadsPort,
+  ServerDocumentsPort,
+  ServerFrictionsPort,
   ServerInsightsPort,
   ServerLoadPort,
   ServerSkillUsesPort,
@@ -99,21 +86,24 @@ export interface HttpServerApiOptions {
 export class HttpServerApiAdapter implements ServerApiPort {
   private readonly http: ServerHttpClient;
   private readonly pokes: WsPokeClient;
-  private readonly documents: HttpServerDocumentsClient;
-  private readonly conversations: HttpServerConversationsClient;
-  private readonly frictions: HttpServerFrictionsClient;
   public readonly costs: ServerCosts;
   public readonly insights: ServerInsightsPort;
   public readonly updates: ServerUpdatesPort;
   public readonly load: ServerLoadPort;
   public readonly skillUses: ServerSkillUsesPort;
+  public readonly documents: ServerDocumentsPort;
+  public readonly frictions: ServerFrictionsPort;
+  public readonly conversationUploads: ServerConversationUploadsPort;
   public readonly conversationCopies: ServerConversationCopiesPort;
 
   public constructor(private readonly options: HttpServerApiOptions) {
     const timeoutMs = options.timeoutMs ?? CALL_TIMEOUT_MS;
     this.http = new ServerHttpClient({ ...options, timeoutMs });
-    this.documents = new HttpServerDocumentsClient(this.http);
-    this.conversations = new HttpServerConversationsClient(this.http);
+    this.documents = new HttpServerDocumentsClient(this.http, options.logger);
+    this.conversationUploads = new HttpServerConversationUploadsClient(
+      this.http,
+      options.logger,
+    );
     this.costs = new HttpServerCostsClient(this.http, options.logger);
     this.load = new HttpServerLoadClient(this.http, options.logger);
     this.skillUses = new HttpServerSkillUsesClient(this.http, options.logger);
@@ -121,7 +111,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
       this.http,
       options.logger,
     );
-    this.frictions = new HttpServerFrictionsClient(this.http);
+    this.frictions = new HttpServerFrictionsClient(this.http, options.logger);
     this.insights = new HttpServerInsightsClient(this.http, options.logger);
     this.updates = new HttpServerUpdatesClient(this.http, options.logger);
     this.pokes = new WsPokeClient({
@@ -414,81 +404,6 @@ export class HttpServerApiAdapter implements ServerApiPort {
 
   public watchPokes(session: SessionKey, listener: PokeListener): PokeWatch {
     return this.pokes.watch(session, listener);
-  }
-
-  public async putDocument(
-    session: SessionKey,
-    { sentTogether, ...upload }: UploadCall,
-  ): Promise<ServerAnswer<null, PutDocumentRefusal>> {
-    return this.answer({
-      procedure: "documents.upload",
-      outcome: await this.documents.put(session, {
-        ...upload,
-        sentBytes: sentTogether,
-      }),
-      refusals: PUT_DOCUMENT_REFUSALS,
-      toValue: () => null,
-    });
-  }
-
-  public async listDocuments(
-    session: SessionKey,
-    taskId: string,
-  ): Promise<ServerAnswer<ServerDocument[]>> {
-    return this.answer({
-      procedure: "documents.list",
-      outcome: await this.documents.list(session, taskId),
-      refusals: [],
-      toValue: ({ documents }) => documents,
-    });
-  }
-
-  public async readDocument(
-    session: SessionKey,
-    id: string,
-  ): Promise<ServerAnswer<DocumentContent, ReadDocumentRefusal>> {
-    return this.answer({
-      procedure: "documents.read",
-      outcome: await this.documents.read(session, id),
-      refusals: READ_DOCUMENT_REFUSALS,
-      toValue: (content) => content,
-    });
-  }
-
-  public async putConversationChunk(
-    session: SessionKey,
-    chunk: ConversationChunkUpload,
-  ): Promise<ServerAnswer<null, PutConversationChunkRefusal>> {
-    return this.answer({
-      procedure: "conversations.appendChunk",
-      outcome: await this.conversations.append(session, chunk),
-      refusals: PUT_CONVERSATION_CHUNK_REFUSALS,
-      toValue: () => null,
-    });
-  }
-
-  public async deleteConversationCopies(
-    session: SessionKey,
-    taskId: string,
-  ): Promise<ServerAnswer<null, DeleteConversationCopiesRefusal>> {
-    return this.answer({
-      procedure: "conversations.deleteCopies",
-      outcome: await this.conversations.deleteCopies(session, taskId),
-      refusals: DELETE_CONVERSATION_COPIES_REFUSALS,
-      toValue: () => null,
-    });
-  }
-
-  public async putFrictions(
-    session: SessionKey,
-    frictions: readonly FrictionUpload[],
-  ): Promise<ServerAnswer<FrictionsStored, PutFrictionsRefusal>> {
-    return this.answer({
-      procedure: "frictions.report",
-      outcome: await this.frictions.report(session, frictions),
-      refusals: PUT_FRICTIONS_REFUSALS,
-      toValue: ({ stored }) => ({ stored }),
-    });
   }
 
   private answer<Payload, Value, Refusal extends string = never>(

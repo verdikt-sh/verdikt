@@ -119,7 +119,7 @@ describe("HttpServerApiAdapter on the wire", () => {
     answer = json(500, { code: "INTERNAL_SERVER_ERROR", status: 500 });
 
     await expect(
-      api.deleteConversationCopies(
+      api.conversationUploads.deleteCopies(
         { origin, token: TOKEN },
         "0190a3c2-7b1e-7c00-8000-0000000000d1",
       ),
@@ -778,7 +778,7 @@ describe("HttpServerApiAdapter on the wire", () => {
 
     it("arrives when its size gives it the time", async () => {
       await expect(
-        api.putDocument({ origin, token: TOKEN }, UPLOAD_THAT_FITS),
+        api.documents.put({ origin, token: TOKEN }, UPLOAD_THAT_FITS),
       ).resolves.toEqual({
         ok: true,
         value: null,
@@ -787,7 +787,7 @@ describe("HttpServerApiAdapter on the wire", () => {
 
     it("is told as a call that lasted too long when it is too small for that time", async () => {
       await expect(
-        api.putDocument({ origin, token: TOKEN }, documentOf(1)),
+        api.documents.put({ origin, token: TOKEN }, documentOf(1)),
       ).resolves.toEqual({
         ok: false,
         failure: "unreachable",
@@ -797,7 +797,7 @@ describe("HttpServerApiAdapter on the wire", () => {
 
     it("ends at once when the sync stops", async () => {
       const stop = new AbortController();
-      const sent = api.putDocument(
+      const sent = api.documents.put(
         { origin, token: TOKEN },
         { ...UPLOAD_THAT_FITS, signal: stop.signal },
       );

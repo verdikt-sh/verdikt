@@ -518,8 +518,9 @@ describe("ConversationUploadService", () => {
       const bed = await connected();
       bed.files.write(UPLOAD_FILE, bytesOf(100));
       bed.files.write(OTHER_FILE, bytesOf(100));
-      const put = bed.api.putConversationChunk.bind(bed.api);
-      vi.spyOn(bed.api, "putConversationChunk").mockImplementation(
+      const { conversationUploads } = bed.api;
+      const put = conversationUploads.putChunk.bind(conversationUploads);
+      vi.spyOn(conversationUploads, "putChunk").mockImplementation(
         (session, chunk) =>
           chunk.conversationId === UPLOAD_CONVERSATION
             ? Promise.reject(new TypeError("not a chunk"))

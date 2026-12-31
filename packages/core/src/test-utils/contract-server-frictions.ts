@@ -14,7 +14,7 @@ export function frictionsRouterOf(
   return {
     report: os.report.handler(async ({ context, input }) =>
       valueOf(
-        await api.putFrictions(
+        await api.frictions.report(
           keyOf(context),
           input.frictions.map((friction) => ({
             ...friction,

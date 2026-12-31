@@ -1,4 +1,5 @@
 import { type BeforeApplicationShutdown, Injectable } from "@nestjs/common";
+import { inTime } from "@repo/core/libs/async/in-time";
 import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -56,13 +57,7 @@ export class CostQueueService implements BeforeApplicationShutdown {
 
   public async beforeApplicationShutdown(): Promise<void> {
     this.closed = true;
-    const { promise: late, resolve } = Promise.withResolvers<void>();
-    const timer = setTimeout(resolve, SHUTDOWN_WAIT_MS);
-    try {
-      await Promise.race([this.settled(), late]);
-    } finally {
-      clearTimeout(timer);
-    }
+    await inTime(this.settled(), SHUTDOWN_WAIT_MS);
   }
 
   private async unlessClosed(work: () => Promise<void>): Promise<void> {

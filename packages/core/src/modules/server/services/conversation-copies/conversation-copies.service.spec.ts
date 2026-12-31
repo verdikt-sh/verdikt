@@ -65,18 +65,23 @@ describe("ConversationCopiesService, through ServerService", () => {
   });
 
   function send(index: number) {
-    return booted.service.putConversationChunk({
+    return booted.service.callConversationUploads<null, never>({
       orgId: ORG,
-      chunk: {
-        copyId: idOf("8000", index),
-        conversationId: `conversation-${String(index)}`,
-        sessionId: idOf("9000", index),
-        taskId: idOf("a000", 1),
-        seq: 0,
-        start: 0,
-        hash: HASH,
-        gzip: GZIP,
+      send: async (uploads, session) => {
+        const put = await uploads.putChunk(session, {
+          copyId: idOf("8000", index),
+          conversationId: `conversation-${String(index)}`,
+          sessionId: idOf("9000", index),
+          taskId: idOf("a000", 1),
+          seq: 0,
+          start: 0,
+          hash: HASH,
+          gzip: GZIP,
+        });
+        if (!put.ok) throw new Error("the server did not take the chunk");
+        return put;
       },
+      refusals: {},
     });
   }
 

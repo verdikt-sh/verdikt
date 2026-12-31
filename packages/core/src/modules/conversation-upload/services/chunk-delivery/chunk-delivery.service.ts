@@ -1,9 +1,10 @@
 import { Injectable } from "@nestjs/common";
 import type { ConversationUploadAggregate } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.aggregate";
+import { CHUNK_REFUSALS } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.catalog";
+import type { SentConversationChunk } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.types";
 import { ConversationChunkDomainService } from "@repo/core/modules/conversation-upload/domain/services/conversation-chunk/conversation-chunk.domain-service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import type { SentConversationChunk } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { isServerWide } from "@repo/core/modules/server/domain/server/server.exceptions";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -36,17 +37,21 @@ export class ChunkDeliveryService {
       return "task-elsewhere";
     }
     try {
-      return await this.server.putConversationChunk({
+      return await this.server.callConversationUploads({
         orgId: upload.orgId,
-        chunk: {
-          copyId: upload.copyId,
-          conversationId: upload.conversationId,
-          sessionId: upload.sessionId,
-          taskId: upload.taskId,
-          seq: upload.nextSeq,
-          start,
-          ...packed,
+        send: async (uploads, session) => {
+          const put = await uploads.putChunk(session, {
+            copyId: upload.copyId,
+            conversationId: upload.conversationId,
+            sessionId: upload.sessionId,
+            taskId: upload.taskId,
+            seq: upload.nextSeq,
+            start,
+            ...packed,
+          });
+          return put.ok ? { ok: true, value: "stored" } : put;
         },
+        refusals: CHUNK_REFUSALS,
       });
     } catch (error) {
       if (!isServerWide(error)) {

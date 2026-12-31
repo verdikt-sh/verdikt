@@ -103,19 +103,19 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
     });
 
     it("stores a report and counts the frictions it did not hold yet", async () => {
-      expect(await api.putFrictions(session, [FIRST, SECOND])).toEqual(
+      expect(await api.frictions.report(session, [FIRST, SECOND])).toEqual(
         storedOf(2),
       );
-      expect(await api.putFrictions(session, [FIRST, SECOND])).toEqual(
+      expect(await api.frictions.report(session, [FIRST, SECOND])).toEqual(
         storedOf(0),
       );
     });
 
     it("keeps the frictions of each member apart", async () => {
-      await api.putFrictions(session, [FIRST]);
+      await api.frictions.report(session, [FIRST]);
       const other = await signIn(OTHER_SIGN_IN);
 
-      expect(await api.putFrictions(other, [FIRST, SECOND])).toEqual(
+      expect(await api.frictions.report(other, [FIRST, SECOND])).toEqual(
         storedOf(2),
       );
     });
@@ -123,24 +123,24 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
     it("refuses a report the contract does not accept, and stores none of it", async () => {
       const unsaid = { ...SECOND, sentence: "" };
 
-      expect(await api.putFrictions(session, [FIRST, unsaid])).toEqual({
+      expect(await api.frictions.report(session, [FIRST, unsaid])).toEqual({
         ok: false,
         failure: "refused",
         reason: "invalid",
       });
-      expect(await api.putFrictions(session, [FIRST])).toEqual(storedOf(1));
+      expect(await api.frictions.report(session, [FIRST])).toEqual(storedOf(1));
     });
 
     it("refuses a session it does not know", async () => {
       expect(
-        await api.putFrictions({ origin, token: "unknown" }, [FIRST]),
+        await api.frictions.report({ origin, token: "unknown" }, [FIRST]),
       ).toEqual({ ok: false, failure: "unauthorized" });
     });
 
     it("answers nothing while the server is out of reach", async () => {
       await script({ answers: "unreachable" });
 
-      expect(await api.putFrictions(session, [FIRST])).toEqual({
+      expect(await api.frictions.report(session, [FIRST])).toEqual({
         ok: false,
         failure: "unreachable",
       });

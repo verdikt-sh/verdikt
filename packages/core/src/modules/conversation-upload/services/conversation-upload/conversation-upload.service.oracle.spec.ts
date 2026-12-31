@@ -8,7 +8,11 @@ import {
   type ConversationUploadRepositoryPort,
 } from "@repo/core/modules/conversation-upload/database/conversation-upload/conversation-upload.repository.port";
 import type { ConversationUploadAggregate } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.aggregate";
-import type { ConversationUploadOwner } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.types";
+import type { CHUNK_REFUSALS } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.catalog";
+import type {
+  ConversationUploadOwner,
+  SentConversationChunk,
+} from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.types";
 import { ConversationChunkDomainService } from "@repo/core/modules/conversation-upload/domain/services/conversation-chunk/conversation-chunk.domain-service";
 import {
   ConversationFollowDomainService,
@@ -26,7 +30,10 @@ import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.se
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type {
   ConversationChunkUpload,
-  SentConversationChunk,
+  PutConversationChunkRefusal,
+  ServerAnswer,
+  ServerConversationUploadsPort,
+  SessionKey,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
@@ -707,6 +714,16 @@ interface HeldCopy {
   chunks: { start: number; hash: string; raw: Uint8Array }[];
 }
 
+interface ChunkCall {
+  send: (
+    uploads: ServerConversationUploadsPort,
+    session: SessionKey,
+  ) => Promise<
+    ServerAnswer<SentConversationChunk, PutConversationChunkRefusal>
+  >;
+  refusals: typeof CHUNK_REFUSALS;
+}
+
 class JudgingServer {
   public calls: object[] = [];
   public fault: Trouble["call"] = null;
@@ -747,19 +764,39 @@ class JudgingServer {
     );
   }
 
-  public async putConversationChunk({
-    chunk,
-  }: {
-    chunk: ConversationChunkUpload;
-  }): Promise<SentConversationChunk> {
+  public async callConversationUploads({ send, refusals }: ChunkCall) {
+    const session = { origin: "https://verdikt.northwind.dev", token: "token" };
+    const answer = await send(
+      {
+        putChunk: (_session, chunk) => this.putChunk(chunk),
+        deleteCopies: () => Promise.reject(new Error("no deletion is played")),
+      },
+      session,
+    );
+    if (answer.ok) return answer.value;
+    if (answer.failure !== "refused" || answer.reason === "busy") {
+      throw new ServerUnreachableException("cut");
+    }
+    return refusals[answer.reason]().value;
+  }
+
+  private async putChunk(
+    chunk: ConversationChunkUpload,
+  ): Promise<ServerAnswer<null, PutConversationChunkRefusal>> {
     this.inFlight += 1;
     this.mostInFlight = Math.max(this.mostInFlight, this.inFlight);
     await Promise.resolve();
     this.inFlight -= 1;
-    return this.answerTo(chunk);
+    const answer = this.answerTo(chunk);
+    if (answer === "unreachable") return { ok: false, failure: answer };
+    return answer === "stored"
+      ? { ok: true, value: null }
+      : { ok: false, failure: "refused", reason: answer };
   }
 
-  private answerTo(chunk: ConversationChunkUpload): SentConversationChunk {
+  private answerTo(
+    chunk: ConversationChunkUpload,
+  ): SentConversationChunk | "unreachable" {
     const raw = gunzipSync(chunk.gzip);
     if (!this.named.includes(chunk.copyId)) this.named.push(chunk.copyId);
     const at = this.calls.push({
@@ -773,11 +810,10 @@ class JudgingServer {
     if (at > MOST_CALLS) throw new Error("the upload never ends");
     const fault = this.fault?.at === at - 1 ? this.fault.answer : null;
     if (fault !== null) this.whileSending(fault);
-    if (fault === "unreachable") throw new ServerUnreachableException("cut");
+    if (fault === "unreachable") return fault;
     if (fault === "store-full" || fault === "hash-mismatch") return fault;
     const answer = this.judge(chunk, raw);
-    if (fault === "answer-lost") throw new ServerUnreachableException("cut");
-    return answer;
+    return fault === "answer-lost" ? "unreachable" : answer;
   }
 
   private judge(

@@ -3,6 +3,7 @@ import {
   CONVERSATION_UPLOAD_REPOSITORY,
   type ConversationUploadRepositoryPort,
 } from "@repo/core/modules/conversation-upload/database/conversation-upload/conversation-upload.repository.port";
+import { DELETION_REFUSALS } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.catalog";
 import type { ConversationUploadOwner } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.types";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -73,9 +74,16 @@ export class CopyDeletionService {
   }
 
   private async deleteCopies(task: ReturnedFrom): Promise<void> {
-    const answer = await this.server.deleteConversationCopies({
-      ...task,
-      beforeSend: () => this.forgetUploadsUnlessBack(task),
+    const answer = await this.server.callConversationUploads({
+      orgId: task.orgId,
+      send: async (uploads, session) => {
+        if (!(await this.forgetUploadsUnlessBack(task))) {
+          return { ok: true, value: "not-asked" };
+        }
+        const asked = await uploads.deleteCopies(session, task.taskId);
+        return asked.ok ? { ok: true, value: "deleted" } : asked;
+      },
+      refusals: DELETION_REFUSALS,
     });
     if (answer === "deleted") {
       await this.sync.markCopiesDeleted(task);

@@ -20,6 +20,7 @@ import type { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logg
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import type { SecretCipher } from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
+import { FakeConversationUploads } from "@repo/core/modules/server/adapters/server-api/fake-conversation-uploads.fixture";
 import {
   FAKE_ORGANISATION_ID,
   type FakeServerScriptInput,
@@ -30,6 +31,7 @@ import {
   type PutConversationChunkRefusal,
   SERVER_API_PORT,
   type ServerAnswer,
+  type ServerConversationUploadsPort,
   type SessionKey,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
@@ -102,6 +104,16 @@ export class ChunkServer extends RecordingServer {
   private gate: Promise<void> | null = null;
   private deletionGate: Promise<void> | null = null;
 
+  private readonly shelved = new FakeConversationUploads(
+    this.conversations,
+    (key) => this.member(key),
+  );
+  public override readonly conversationUploads: ServerConversationUploadsPort =
+    {
+      putChunk: (session, chunk) => this.putChunk(session, chunk),
+      deleteCopies: (session, taskId) => this.deleteCopies(session, taskId),
+    };
+
   public holdChunk(): () => void {
     const { promise, resolve } = Promise.withResolvers<undefined>();
     this.gate = promise;
@@ -114,7 +126,7 @@ export class ChunkServer extends RecordingServer {
     return () => resolve(undefined);
   }
 
-  public override async deleteConversationCopies(
+  private async deleteCopies(
     session: SessionKey,
     taskId: string,
   ): Promise<DeletionAnswer> {
@@ -126,14 +138,14 @@ export class ChunkServer extends RecordingServer {
     await gate;
     const answer =
       this.deletionAnswers.shift() ??
-      (await super.deleteConversationCopies(session, taskId));
+      (await this.shelved.deleteCopies(session, taskId));
     const cut = this.cutAfterDeletion;
     this.cutAfterDeletion = null;
     await cut?.();
     return cut === null ? answer : { ok: false, failure: "unreachable" };
   }
 
-  public override async putConversationChunk(
+  protected async putChunk(
     session: SessionKey,
     chunk: ConversationChunkUpload,
   ): Promise<ChunkAnswer> {
@@ -147,8 +159,7 @@ export class ChunkServer extends RecordingServer {
       this.gate = null;
       await gate;
       return (
-        this.answers.get(index) ??
-        (await super.putConversationChunk(session, chunk))
+        this.answers.get(index) ?? (await this.shelved.putChunk(session, chunk))
       );
     } finally {
       this.inFlight -= 1;

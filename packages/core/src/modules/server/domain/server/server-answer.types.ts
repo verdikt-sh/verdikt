@@ -28,14 +28,7 @@ export type PutConversationChunkRefusal =
   | "conflict"
   | "store-full";
 
-export type SentConversationChunk = "stored" | PutConversationChunkRefusal;
-
 export type DeleteConversationCopiesRefusal = "unfinished";
-
-export type ConversationCopiesDeletion =
-  | "deleted"
-  | "not-asked"
-  | DeleteConversationCopiesRefusal;
 
 export type ServerConversationCopy = {
   id: string;
@@ -80,8 +73,6 @@ export type FrictionUpload = {
 export type FrictionsStored = { stored: number };
 
 export type PutFrictionsRefusal = "invalid";
-
-export type SentFrictions = FrictionsStored | PutFrictionsRefusal;
 
 export type ForbiddenRefusal = "forbidden";
 

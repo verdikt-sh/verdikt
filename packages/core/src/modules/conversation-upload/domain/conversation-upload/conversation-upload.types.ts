@@ -1,3 +1,8 @@
+import type {
+  DeleteConversationCopiesRefusal,
+  PutConversationChunkRefusal,
+} from "@repo/core/modules/server/domain/server/server-answer.types";
+
 export type ConversationUploadState =
   | "following"
   | "refused"
@@ -25,3 +30,10 @@ export interface ConversationTail {
   start: number;
   hash: string;
 }
+
+export type SentConversationChunk = "stored" | PutConversationChunkRefusal;
+
+export type ConversationCopiesDeletion =
+  | "deleted"
+  | "not-asked"
+  | DeleteConversationCopiesRefusal;

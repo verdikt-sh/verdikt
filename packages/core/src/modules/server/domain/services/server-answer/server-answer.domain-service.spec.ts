@@ -8,8 +8,6 @@ import {
   ServerUnreachableException,
 } from "@repo/core/modules/server/domain/server/server.exceptions";
 import {
-  CONVERSATION_CHUNK_REFUSALS,
-  FRICTIONS_REFUSALS,
   PUT_DOCUMENT_REFUSALS,
   READ_DOCUMENT_REFUSALS,
   ServerAnswerDomainService,
@@ -132,16 +130,8 @@ describe("ServerAnswerDomainService", () => {
     },
   );
 
-  it.each(["hash-mismatch", "too-large", "conflict", "store-full"] as const)(
-    "tells a conversation chunk refused as %s by that name",
-    (reason) => {
-      expect(answers.refused(reason, CONVERSATION_CHUNK_REFUSALS)).toBe(reason);
-    },
-  );
-
-  it("takes a document or a device already gone as gone, and a friction batch refused as invalid", () => {
+  it("takes a document or a device already gone as gone", () => {
     expect(answers.refused("document-gone", READ_DOCUMENT_REFUSALS)).toBeNull();
     expect(answers.refused("device-gone", SIGN_OUT_DEVICE_REFUSALS)).toBeNull();
-    expect(answers.refused("invalid", FRICTIONS_REFUSALS)).toBe("invalid");
   });
 });

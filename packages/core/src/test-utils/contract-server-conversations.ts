@@ -19,7 +19,7 @@ export function conversationsRouterOf(
     appendChunk: os.appendChunk.handler(async ({ context, input, errors }) => {
       const { query, body } = input;
       refusedOr(
-        await api.putConversationChunk(keyOf(context), {
+        await api.conversationUploads.putChunk(keyOf(context), {
           copyId: query.copy,
           conversationId: query.conversation,
           sessionId: query.session,
@@ -39,7 +39,12 @@ export function conversationsRouterOf(
       return { stored: true };
     }),
     deleteCopies: os.deleteCopies.handler(async ({ context, input }) => {
-      valueOf(await api.deleteConversationCopies(keyOf(context), input.taskId));
+      valueOf(
+        await api.conversationUploads.deleteCopies(
+          keyOf(context),
+          input.taskId,
+        ),
+      );
       return {};
     }),
     listCopies: os.listCopies.handler(async ({ context, input }) => {

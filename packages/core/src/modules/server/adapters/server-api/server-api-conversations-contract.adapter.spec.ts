@@ -113,21 +113,25 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
     it("stores the chunks of a copy in turn, and takes a replay of one it holds as stored", async () => {
       const first = chunkOf(FIRST, { seq: 0, start: 0 });
 
-      expect(await api.putConversationChunk(session, first)).toEqual(STORED);
+      expect(await api.conversationUploads.putChunk(session, first)).toEqual(
+        STORED,
+      );
       expect(
-        await api.putConversationChunk(
+        await api.conversationUploads.putChunk(
           session,
           chunkOf(SECOND, { seq: 1, start: FIRST.length }),
         ),
       ).toEqual(STORED);
-      expect(await api.putConversationChunk(session, first)).toEqual(STORED);
+      expect(await api.conversationUploads.putChunk(session, first)).toEqual(
+        STORED,
+      );
     });
 
     it("refuses a chunk whose bytes do not match its hash", async () => {
       const chunk = chunkOf(FIRST, { seq: 0, start: 0 });
 
       expect(
-        await api.putConversationChunk(session, {
+        await api.conversationUploads.putChunk(session, {
           ...chunk,
           hash: "0".repeat(64),
         }),
@@ -138,7 +142,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       const raw = new Uint8Array(CONVERSATION_CHUNK_LARGEST_BYTES + 1);
 
       expect(
-        await api.putConversationChunk(
+        await api.conversationUploads.putChunk(
           session,
           chunkOf(raw, { seq: 0, start: 0 }),
         ),
@@ -146,26 +150,26 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
     });
 
     it("refuses a chunk out of turn, a different chunk at a held seq and another member's copy", async () => {
-      await api.putConversationChunk(
+      await api.conversationUploads.putChunk(
         session,
         chunkOf(FIRST, { seq: 0, start: 0 }),
       );
       const other = await signIn(OTHER_SIGN_IN);
 
       expect(
-        await api.putConversationChunk(
+        await api.conversationUploads.putChunk(
           session,
           chunkOf(SECOND, { seq: 2, start: FIRST.length }),
         ),
       ).toEqual(refusedFor("conflict"));
       expect(
-        await api.putConversationChunk(
+        await api.conversationUploads.putChunk(
           session,
           chunkOf(SECOND, { seq: 0, start: 0 }),
         ),
       ).toEqual(refusedFor("conflict"));
       expect(
-        await api.putConversationChunk(
+        await api.conversationUploads.putChunk(
           other,
           chunkOf(SECOND, { seq: 1, start: FIRST.length }),
         ),
@@ -176,7 +180,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       await script({ conversationsMaxBytes: 0 });
 
       expect(
-        await api.putConversationChunk(
+        await api.conversationUploads.putChunk(
           session,
           chunkOf(FIRST, { seq: 0, start: 0 }),
         ),
@@ -192,29 +196,29 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
         copyId: THIRD_COPY_ID,
         taskId: OTHER_TASK_ID,
       };
-      await api.putConversationChunk(session, first);
-      await api.putConversationChunk(session, elsewhere);
-      await api.putConversationChunk(other, theirs);
+      await api.conversationUploads.putChunk(session, first);
+      await api.conversationUploads.putChunk(session, elsewhere);
+      await api.conversationUploads.putChunk(other, theirs);
 
-      expect(await api.deleteConversationCopies(session, TASK_ID)).toEqual(
-        STORED,
-      );
-      expect(await api.deleteConversationCopies(session, TASK_ID)).toEqual(
-        STORED,
-      );
+      expect(
+        await api.conversationUploads.deleteCopies(session, TASK_ID),
+      ).toEqual(STORED);
+      expect(
+        await api.conversationUploads.deleteCopies(session, TASK_ID),
+      ).toEqual(STORED);
 
       const second = chunkOf(SECOND, { seq: 1, start: FIRST.length });
-      expect(await api.putConversationChunk(session, second)).toEqual(
+      expect(await api.conversationUploads.putChunk(session, second)).toEqual(
         refusedFor("conflict"),
       );
       expect(
-        await api.putConversationChunk(other, {
+        await api.conversationUploads.putChunk(other, {
           ...second,
           copyId: OTHER_COPY_ID,
         }),
       ).toEqual(STORED);
       expect(
-        await api.putConversationChunk(session, {
+        await api.conversationUploads.putChunk(session, {
           ...second,
           copyId: THIRD_COPY_ID,
           taskId: OTHER_TASK_ID,
@@ -224,14 +228,16 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
 
     it("deletes nothing for a session it does not know, nor while the server is out of reach", async () => {
       expect(
-        await api.deleteConversationCopies(
+        await api.conversationUploads.deleteCopies(
           { origin, token: "unknown" },
           TASK_ID,
         ),
       ).toEqual({ ok: false, failure: "unauthorized" });
       await script({ answers: "unreachable" });
 
-      expect(await api.deleteConversationCopies(session, TASK_ID)).toEqual({
+      expect(
+        await api.conversationUploads.deleteCopies(session, TASK_ID),
+      ).toEqual({
         ok: false,
         failure: "unreachable",
       });
@@ -240,10 +246,10 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
     it("lists a member's copies of the sessions asked, page after page, and gives each chunk as it was sent", async () => {
       const first = chunkOf(FIRST, { seq: 0, start: 0 });
       const second = chunkOf(SECOND, { seq: 1, start: FIRST.length });
-      await api.putConversationChunk(session, first);
-      await api.putConversationChunk(session, second);
+      await api.conversationUploads.putChunk(session, first);
+      await api.conversationUploads.putChunk(session, second);
       for (const copyId of [OTHER_COPY_ID, THIRD_COPY_ID]) {
-        await api.putConversationChunk(session, { ...first, copyId });
+        await api.conversationUploads.putChunk(session, { ...first, copyId });
       }
 
       const window = { sessionIds: [SESSION_ID], cursor: null };
@@ -285,7 +291,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
     });
 
     it("answers another member as for a copy that does not exist", async () => {
-      await api.putConversationChunk(
+      await api.conversationUploads.putChunk(
         session,
         chunkOf(FIRST, { seq: 0, start: 0 }),
       );
@@ -306,7 +312,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
 
     it("refuses a session it does not know", async () => {
       expect(
-        await api.putConversationChunk(
+        await api.conversationUploads.putChunk(
           { origin, token: "unknown" },
           chunkOf(FIRST, { seq: 0, start: 0 }),
         ),
@@ -317,7 +323,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       await script({ answers: "unreachable" });
 
       expect(
-        await api.putConversationChunk(
+        await api.conversationUploads.putChunk(
           session,
           chunkOf(FIRST, { seq: 0, start: 0 }),
         ),

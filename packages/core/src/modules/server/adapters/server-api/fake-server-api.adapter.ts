@@ -2,8 +2,10 @@ import { FakeAccessLinks } from "@repo/core/modules/server/adapters/server-api/f
 import { FakeAccounts } from "@repo/core/modules/server/adapters/server-api/fake-accounts.fixture";
 import { FakeConversationCopies } from "@repo/core/modules/server/adapters/server-api/fake-conversation-copies.fixture";
 import { FakeConversationShelf } from "@repo/core/modules/server/adapters/server-api/fake-conversation-shelf.fixture";
+import { FakeConversationUploads } from "@repo/core/modules/server/adapters/server-api/fake-conversation-uploads.fixture";
 import { FakeCostShelf } from "@repo/core/modules/server/adapters/server-api/fake-cost-shelf.fixture";
 import { FakeDocumentShelf } from "@repo/core/modules/server/adapters/server-api/fake-document-shelf.fixture";
+import { FakeDocuments } from "@repo/core/modules/server/adapters/server-api/fake-documents.fixture";
 import { FakeFrictionShelf } from "@repo/core/modules/server/adapters/server-api/fake-friction-shelf.fixture";
 import { FakeInsightsShelf } from "@repo/core/modules/server/adapters/server-api/fake-insights-shelf.fixture";
 import { FakeLoadShelf } from "@repo/core/modules/server/adapters/server-api/fake-load-shelf.fixture";
@@ -42,13 +44,8 @@ import type {
   AcceptAccessLinkRefusal,
   Device,
   DevicesSignedOut,
-  ConversationChunkUpload,
-  DeleteConversationCopiesRefusal,
   DirectoryMember,
-  DocumentContent,
   ForbiddenRefusal,
-  FrictionsStored,
-  FrictionUpload,
   InspectedAccessLink,
   InspectAccessLinkRefusal,
   IssuedAccessLink,
@@ -60,20 +57,16 @@ import type {
   PullWindowInput,
   PushAnswer,
   PushBatch,
-  PutConversationChunkRefusal,
-  PutDocumentRefusal,
-  PutFrictionsRefusal,
-  ReadDocumentRefusal,
   RevokeAccessLinkRefusal,
   ServerAnswer,
   ServerApiPort,
-  ServerDocument,
+  ServerConversationUploadsPort,
+  ServerFrictionsPort,
   SessionKey,
   SignInInput,
   SignInRefusal,
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
-import type { DocumentUpload } from "@repo/core/modules/server/domain/server/server-call.types";
 import type {
   ServerCompatibility,
   ServerIdentity,
@@ -90,8 +83,15 @@ export class FakeServerApiAdapter implements ServerApiPort {
   private readonly shelf = new FakeDocumentShelf((orgId) =>
     this.ledger.rowsOf(orgId, "document"),
   );
+  public readonly documents = new FakeDocuments(this.shelf, (key) =>
+    this.member(key),
+  );
   public readonly conversations = new FakeConversationShelf();
-  private readonly frictions = new FakeFrictionShelf();
+  public readonly frictions: ServerFrictionsPort = new FakeFrictionShelf(
+    (key) => this.member(key),
+  );
+  public readonly conversationUploads: ServerConversationUploadsPort =
+    new FakeConversationUploads(this.conversations, (key) => this.member(key));
   public readonly costs = new FakeCostShelf(
     (key) => this.member(key),
     this.ledger,
@@ -346,66 +346,6 @@ export class FakeServerApiAdapter implements ServerApiPort {
           : { orgId: granted.script.organisationId },
       ),
       listener,
-    );
-  }
-
-  public async putDocument(
-    session: SessionKey,
-    upload: DocumentUpload,
-  ): Promise<ServerAnswer<null, PutDocumentRefusal>> {
-    return this.asMember(session, ({ script }) =>
-      this.shelf.put({
-        orgId: script.organisationId,
-        upload,
-        settings: script.documents,
-      }),
-    );
-  }
-
-  public async listDocuments(
-    session: SessionKey,
-    taskId: string,
-  ): Promise<ServerAnswer<ServerDocument[]>> {
-    return this.asMember(session, ({ script }) => ({
-      ok: true,
-      value: this.shelf.list(script.organisationId, taskId),
-    }));
-  }
-
-  public async readDocument(
-    session: SessionKey,
-    id: string,
-  ): Promise<ServerAnswer<DocumentContent, ReadDocumentRefusal>> {
-    return this.asMember(session, ({ script }) =>
-      this.shelf.read(script.organisationId, id),
-    );
-  }
-
-  public async putConversationChunk(
-    session: SessionKey,
-    chunk: ConversationChunkUpload,
-  ): Promise<ServerAnswer<null, PutConversationChunkRefusal>> {
-    return this.asMember(session, (granted) =>
-      this.conversations.put(granted, chunk),
-    );
-  }
-
-  public async deleteConversationCopies(
-    session: SessionKey,
-    taskId: string,
-  ): Promise<ServerAnswer<null, DeleteConversationCopiesRefusal>> {
-    return this.asMember(session, (granted) => {
-      this.conversations.deleteOf(granted, taskId);
-      return { ok: true, value: null };
-    });
-  }
-
-  public async putFrictions(
-    session: SessionKey,
-    frictions: readonly FrictionUpload[],
-  ): Promise<ServerAnswer<FrictionsStored, PutFrictionsRefusal>> {
-    return this.asMember(session, (granted) =>
-      this.frictions.put(granted, frictions),
     );
   }
 

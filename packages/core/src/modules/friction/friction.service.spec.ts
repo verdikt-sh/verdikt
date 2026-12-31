@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { FRICTION_LOG_PORT } from "@repo/core/modules/friction/adapters/friction-log/friction-log.port";
 import type { InMemoryFrictionLogAdapter } from "@repo/core/modules/friction/adapters/friction-log/in-memory-friction-log.adapter";
+import type { SentFrictions } from "@repo/core/modules/friction/domain/friction-upload/friction-upload.types";
 import { CoreFrictionModule } from "@repo/core/modules/friction/friction.module";
 import { FrictionService } from "@repo/core/modules/friction/friction.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
-import type { SentFrictions } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   FrictionReportedEvent,
   type ReportedFriction,
@@ -500,7 +500,7 @@ describe("FrictionService sending frictions to the organisation's server", () =>
   it("logs a round that failed for another reason than the server, and keeps the frictions", async () => {
     await bed.connect();
     await bed.keep(await bed.member(), 1);
-    vi.spyOn(bed.server, "putFrictions").mockRejectedValueOnce(
+    vi.spyOn(bed.server, "callFrictions").mockRejectedValueOnce(
       new Error("the batch could not be built"),
     );
 
@@ -531,7 +531,7 @@ describe("FrictionService sending frictions to the organisation's server", () =>
       await bed.keep(await bed.member(), 1);
       blocked = Promise.withResolvers<SentFrictions>();
       const put = vi
-        .spyOn(bed.server, "putFrictions")
+        .spyOn(bed.server, "callFrictions")
         .mockReturnValueOnce(blocked.promise);
       void bed.settle();
       await vi.waitFor(() => {
