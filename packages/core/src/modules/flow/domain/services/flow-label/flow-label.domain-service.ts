@@ -16,6 +16,7 @@ export type LabelledStep = Pick<
 export interface StartLabels {
   labels: Label[];
   refused: string | null;
+  refusedInput: string | null;
 }
 
 interface OutputRead {
@@ -57,6 +58,7 @@ export class FlowLabelDomainService {
       Object.fromEntries(inputs.map(({ name, value }) => [name, value])),
     );
     const [wrong] = filled.refused;
+    const written = templates.find(({ key }) => key === wrong?.key)?.value;
     const secret = templates.find(
       ({ value }) =>
         value.kind === "output" && this.references.isSecretOutput(value, steps),
@@ -69,6 +71,7 @@ export class FlowLabelDomainService {
           : secret?.value.kind === "output"
             ? `The label ${secret.key} ${this.secretReason(secret.value)}`
             : null,
+      refusedInput: written?.kind === "input" ? written.name : null,
     };
   }
 

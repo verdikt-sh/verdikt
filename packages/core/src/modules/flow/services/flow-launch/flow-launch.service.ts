@@ -187,6 +187,8 @@ export class FlowLaunchService {
     });
     const started = this.flowLabels.started(launch.flow);
     const permissions = this.within(input, launch.permissionMode);
+    const flowRefusal =
+      this.agentRefusalOf(agent, { flow, listed }) ?? launch.refused;
     return {
       ...launch,
       permissionMode: permissions.permissionMode,
@@ -206,11 +208,10 @@ export class FlowLaunchService {
                 ...permissions,
               },
       },
-      refused:
-        this.agentRefusalOf(agent, { flow, listed }) ??
-        launch.refused ??
-        started.refused ??
-        skills.refusal,
+      refused: flowRefusal ?? started.refused ?? skills.refusal,
+      refusedOutside:
+        flowRefusal === null &&
+        this.isFromOutside(launch.flow, started.refusedInput),
       skills: skills.frozen,
       source:
         keepsTaskChange &&
@@ -225,6 +226,13 @@ export class FlowLaunchService {
       tools: used.tools,
       trusts,
     };
+  }
+
+  private isFromOutside(
+    { outside }: Pick<FlowLaunch["flow"], "outside">,
+    input: string | null,
+  ): boolean {
+    return input !== null && outside?.inputs.includes(input) === true;
   }
 
   private within(

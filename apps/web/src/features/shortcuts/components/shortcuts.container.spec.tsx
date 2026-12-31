@@ -121,6 +121,7 @@ const TASKS = {
   tasks: [task(FIRST, false), task(PINNED, true), task(SECOND, false)],
   flowConversations: [],
   toolConversations: [],
+  automationRuns: [],
 };
 
 async function mount(path: string, { cached = true } = {}) {

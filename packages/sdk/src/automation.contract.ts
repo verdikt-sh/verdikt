@@ -38,7 +38,7 @@ export const scheduleProblemSchema = z.strictObject({
 export const automationInputFaultSchema = z.strictObject({
   name: z.string(),
   label: z.string().nullable(),
-  kind: z.enum(["missing", "invalid", "unknown"]),
+  kind: z.enum(["missing", "invalid", "unknown", "not-for-events"]),
 });
 
 export const automationPauseSchema = z.strictObject({
@@ -184,6 +184,7 @@ export const automationDetailSchema = z.strictObject({
     z.strictObject({ name: z.string(), kept: z.boolean() }),
   ),
   agent: automationAgentSchema.nullable(),
+  needsEvent: z.boolean(),
 });
 
 export const automationListInputSchema = z.strictObject({

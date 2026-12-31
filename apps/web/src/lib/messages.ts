@@ -330,6 +330,10 @@ const EXCEPTION_MESSAGES = {
   "NOTIFIER_TOOL.NOT_FOUND": {
     text: "Verdikt no longer sends notifications to this tool.",
   },
+  "AUTOMATION.NEEDS_EVENT": {
+    text: "This automation runs only on an event",
+    detail: "Its flow needs something the event brings.",
+  },
   "AUTOMATION.REPO_NOT_CONNECTED": {
     text: "{name} was not turned on",
     detail: "Add its repository first.",

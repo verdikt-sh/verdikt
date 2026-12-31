@@ -30,6 +30,9 @@ export interface OccurrenceRepositoryPort extends RepositoryPort<OccurrenceAggre
   findHeldOf(automationId: string): Promise<OccurrenceAggregate[]>;
   findUnsettledOf(automationId: string): Promise<OccurrenceAggregate[]>;
   findNotStarted(): Promise<OccurrenceAggregate[]>;
+  findOpenOf(automationId: string): Promise<OccurrenceAggregate[]>;
+  findNextQueued(automationId: string): Promise<OccurrenceAggregate | null>;
+  findQueued(): Promise<OccurrenceAggregate[]>;
   findLastScheduled(
     automationId: string,
     input: ScheduledRangeInput,

@@ -208,6 +208,7 @@ function openView(task: Task) {
     tasks: [task],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const rootRoute = createRootRoute({
     component: () => (

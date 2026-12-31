@@ -138,6 +138,7 @@ function openPanel(path: string, view: "source" | "rendered" = "rendered") {
     tasks: [TASK],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   queryClient.setQueryDefaults(["document"], { staleTime: Infinity });
   const rootRoute = createRootRoute({

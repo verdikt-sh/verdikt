@@ -4,16 +4,11 @@ import type {
   OccurrenceHold,
   OccurrenceMissed,
   OccurrenceTrigger,
+  RunStatus,
   SkipReason,
 } from "@repo/core/modules/automation/domain/occurrence/occurrence.types";
 
-export type RunStatusView =
-  | "working"
-  | "waiting"
-  | "interrupted"
-  | "done"
-  | "failed"
-  | "canceled";
+export type RunStatusView = RunStatus;
 
 export type OccurrenceStatus =
   | "queued"

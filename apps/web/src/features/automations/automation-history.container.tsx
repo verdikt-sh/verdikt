@@ -117,8 +117,47 @@ function About({ detail }: { detail: AutomationDetail }) {
   );
 }
 
-function HistoryActions({ automation }: { automation: Automation }) {
+function RunNow({ automationId: id }: { automationId: string }) {
   const run = useRunAutomation();
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="ml-2"
+      aria-busy={run.isPending ? true : undefined}
+      onClick={() => {
+        if (run.isPending) {
+          return;
+        }
+        run.mutate(
+          { id },
+          {
+            onError: (error) => {
+              notifyFailure(error, "AUTOMATION.NOT_RUN");
+            },
+          },
+        );
+      }}
+    >
+      {run.isPending ? (
+        <LoaderCircle
+          aria-hidden="true"
+          data-icon="inline-start"
+          className="animate-spin motion-reduce:animate-pulse!"
+        />
+      ) : (
+        <Play aria-hidden="true" data-icon="inline-start" />
+      )}
+      <span className="max-md:sr-only">Run now</span>
+    </Button>
+  );
+}
+
+function HistoryActions({
+  detail: { automation, needsEvent },
+}: {
+  detail: AutomationDetail;
+}) {
   const { id, repoMissing } = automation;
   if (repoMissing) {
     return <AutomationMenu automation={automation} edit="always" />;
@@ -126,36 +165,7 @@ function HistoryActions({ automation }: { automation: Automation }) {
   return (
     <>
       <AutomationSwitch automation={automation} />
-      <Button
-        variant="outline"
-        size="sm"
-        className="ml-2"
-        aria-busy={run.isPending ? true : undefined}
-        onClick={() => {
-          if (run.isPending) {
-            return;
-          }
-          run.mutate(
-            { id },
-            {
-              onError: (error) => {
-                notifyFailure(error, "AUTOMATION.NOT_RUN");
-              },
-            },
-          );
-        }}
-      >
-        {run.isPending ? (
-          <LoaderCircle
-            aria-hidden="true"
-            data-icon="inline-start"
-            className="animate-spin motion-reduce:animate-pulse!"
-          />
-        ) : (
-          <Play aria-hidden="true" data-icon="inline-start" />
-        )}
-        <span className="max-md:sr-only">Run now</span>
-      </Button>
+      {!needsEvent && <RunNow automationId={id} />}
       <Link
         to="/automations/$automationId/edit"
         params={{ automationId: id }}
@@ -185,7 +195,7 @@ function History({ detail }: { detail: AutomationDetail }) {
   return (
     <>
       <HeaderPortal slot="actions">
-        <HistoryActions automation={automation} />
+        <HistoryActions detail={detail} />
       </HeaderPortal>
       {moved && <MovedBanner />}
       {secrets.length > 0 && (

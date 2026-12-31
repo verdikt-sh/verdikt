@@ -76,6 +76,7 @@ const LIST: TaskList = {
   tasks: [task(FIRST_ID, true), task(SECOND_ID, false), task(THIRD_ID, false)],
   flowConversations: [],
   toolConversations: [],
+  automationRuns: [],
 };
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -310,6 +311,7 @@ describe("useRestoreConversationTask", () => {
     const list: TaskList = {
       tasks: [task(FIRST_ID, true)],
       toolConversations: [],
+      automationRuns: [],
       flowConversations: [
         {
           task: back,

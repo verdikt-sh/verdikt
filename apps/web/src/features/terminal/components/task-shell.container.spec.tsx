@@ -95,6 +95,7 @@ const TASK_LIST: TaskList = {
   ],
   flowConversations: [],
   toolConversations: [],
+  automationRuns: [],
 };
 
 function fakeHandle(terminalId: string): FakeHandle {

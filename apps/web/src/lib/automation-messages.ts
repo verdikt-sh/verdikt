@@ -88,6 +88,7 @@ export type AutomationCode =
   | "AUTOMATION.CRON_UNKNOWN"
   | "AUTOMATION.CRON_NEVER"
   | "AUTOMATION.INPUT_REFUSED"
+  | "AUTOMATION.INPUT_NOT_FOR_EVENTS"
   | "AUTOMATION.NAME_BLANK"
   | "AUTOMATION.NAME_TOO_LONG"
   | "AUTOMATION.FLOW_BLANK"
@@ -315,6 +316,9 @@ export const AUTOMATION_MESSAGES = {
   },
   "AUTOMATION.CRON_NEVER": { text: "This schedule never runs." },
   "AUTOMATION.INPUT_REFUSED": { text: "{flow} does not take this value." },
+  "AUTOMATION.INPUT_NOT_FOR_EVENTS": {
+    text: "An event cannot fill {input}: it is a secret or a skill.",
+  },
   "AUTOMATION.NAME_BLANK": { text: "Give this automation a name." },
   "AUTOMATION.NAME_TOO_LONG": { text: "{limit} characters at most." },
   "AUTOMATION.FLOW_BLANK": { text: "Choose the flow to run." },

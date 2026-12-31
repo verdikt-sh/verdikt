@@ -4,7 +4,16 @@ import {
   AUTOMATION_REPOSITORY,
   type AutomationRepositoryPort,
 } from "@repo/core/modules/automation/database/automation/automation.repository.port";
+import {
+  OCCURRENCE_REPOSITORY,
+  type OccurrenceRepositoryPort,
+} from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
+import {
+  TRIGGER_EVENT_REPOSITORY,
+  type TriggerEventRepositoryPort,
+} from "@repo/core/modules/automation/database/trigger-event/trigger-event.repository.port";
 import type { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
+import type { TriggerEventAggregate } from "@repo/core/modules/automation/domain/trigger-event/trigger-event.aggregate";
 import { AutomationCheckService } from "@repo/core/modules/automation/services/automation-check/automation-check.service";
 import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
@@ -35,6 +44,10 @@ export class AutomationRecheckService implements IEventHandler<RepoEvent> {
   public constructor(
     @Inject(AUTOMATION_REPOSITORY)
     private readonly automations: AutomationRepositoryPort,
+    @Inject(OCCURRENCE_REPOSITORY)
+    private readonly occurrences: OccurrenceRepositoryPort,
+    @Inject(TRIGGER_EVENT_REPOSITORY)
+    private readonly events: TriggerEventRepositoryPort,
     private readonly checks: AutomationCheckService,
     private readonly turns: AutomationTurnService,
     private readonly repos: RepoService,
@@ -99,7 +112,12 @@ export class AutomationRecheckService implements IEventHandler<RepoEvent> {
     }
     const pauses = await this.checks.pausesOf(
       await this.checks.repoOf(first.repo.id),
-      automations,
+      await Promise.all(
+        automations.map(async (automation) => ({
+          automation,
+          event: await this.nextEventOf(automation),
+        })),
+      ),
     );
     for (const [index, checked] of automations.entries()) {
       await this.logged(async () => {
@@ -110,6 +128,19 @@ export class AutomationRecheckService implements IEventHandler<RepoEvent> {
         );
       });
     }
+  }
+
+  private async nextEventOf({
+    id,
+    pause,
+    followedTrigger,
+  }: AutomationAggregate): Promise<TriggerEventAggregate | null> {
+    if (pause === null || followedTrigger === null) {
+      return null;
+    }
+    const next = await this.occurrences.findNextQueued(id);
+    const eventId = next?.eventId ?? null;
+    return eventId === null ? null : this.events.getById(eventId);
   }
 
   private async logged(work: () => Promise<void>): Promise<void> {

@@ -29,6 +29,7 @@ const TALK = toolConversation();
 
 const TASKS: TaskList = {
   tasks: [],
+  automationRuns: [],
   flowConversations: [],
   toolConversations: [TALK],
 };

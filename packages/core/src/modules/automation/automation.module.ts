@@ -19,6 +19,8 @@ import { TRIGGER_EVENT_REPOSITORY } from "@repo/core/modules/automation/database
 import { TriggerReadingRepository } from "@repo/core/modules/automation/database/trigger-reading/trigger-reading.repository";
 import { TRIGGER_READING_REPOSITORY } from "@repo/core/modules/automation/database/trigger-reading/trigger-reading.repository.port";
 import { AutomationProblemDomainService } from "@repo/core/modules/automation/domain/services/automation-problem/automation-problem.domain-service";
+import { EventFillDomainService } from "@repo/core/modules/automation/domain/services/event-fill/event-fill.domain-service";
+import { EventQueueDomainService } from "@repo/core/modules/automation/domain/services/event-queue/event-queue.domain-service";
 import { TriggerLookDomainService } from "@repo/core/modules/automation/domain/services/trigger-look/trigger-look.domain-service";
 import { GetAutomationQueryHandler } from "@repo/core/modules/automation/queries/get-automation/get-automation.query-handler";
 import { GetFlowAsksQueryHandler } from "@repo/core/modules/automation/queries/get-flow-asks/get-flow-asks.query-handler";
@@ -33,6 +35,7 @@ import { ArchivedOccurrenceService } from "@repo/core/modules/automation/service
 import { AutomationChangeService } from "@repo/core/modules/automation/services/automation-change/automation-change.service";
 import { AutomationCheckService } from "@repo/core/modules/automation/services/automation-check/automation-check.service";
 import { AutomationCopyService } from "@repo/core/modules/automation/services/automation-copy/automation-copy.service";
+import { AutomationLookService } from "@repo/core/modules/automation/services/automation-look/automation-look.service";
 import { AutomationNoticeService } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
 import { AutomationOutboxService } from "@repo/core/modules/automation/services/automation-outbox/automation-outbox.service";
 import { AutomationProblemService } from "@repo/core/modules/automation/services/automation-problem/automation-problem.service";
@@ -40,16 +43,19 @@ import { AutomationRecheckService } from "@repo/core/modules/automation/services
 import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
 import { AutomationViewService } from "@repo/core/modules/automation/services/automation-view/automation-view.service";
 import { OccurrenceArchiveService } from "@repo/core/modules/automation/services/occurrence-archive/occurrence-archive.service";
+import { OccurrenceCheckService } from "@repo/core/modules/automation/services/occurrence-check/occurrence-check.service";
 import { OccurrenceCountService } from "@repo/core/modules/automation/services/occurrence-count/occurrence-count.service";
 import { OccurrenceLaunchService } from "@repo/core/modules/automation/services/occurrence-launch/occurrence-launch.service";
 import { OccurrenceResultService } from "@repo/core/modules/automation/services/occurrence-result/occurrence-result.service";
 import { OccurrenceViewService } from "@repo/core/modules/automation/services/occurrence-view/occurrence-view.service";
+import { RunPlaceService } from "@repo/core/modules/automation/services/run-place/run-place.service";
 import { ScheduleDueService } from "@repo/core/modules/automation/services/schedule-due/schedule-due.service";
 import { ScheduleFollowService } from "@repo/core/modules/automation/services/schedule-follow/schedule-follow.service";
 import { ScheduleService } from "@repo/core/modules/automation/services/schedule/schedule.service";
 import { ShownTaskService } from "@repo/core/modules/automation/services/shown-task/shown-task.service";
 import { TriggerFollowService } from "@repo/core/modules/automation/services/trigger-follow/trigger-follow.service";
 import { TriggerLookService } from "@repo/core/modules/automation/services/trigger-look/trigger-look.service";
+import { TriggerQueueService } from "@repo/core/modules/automation/services/trigger-queue/trigger-queue.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
@@ -86,6 +92,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     AutomationChangeService,
     AutomationCheckService,
     AutomationCopyService,
+    AutomationLookService,
     AutomationNoticeService,
     AutomationOutboxService,
     AutomationProblemDomainService,
@@ -96,6 +103,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ArchivedOccurrenceService,
     OccurrenceArchiveService,
     ShownTaskService,
+    OccurrenceCheckService,
     OccurrenceLaunchService,
     OccurrenceResultService,
     OccurrenceViewService,
@@ -106,6 +114,10 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     TriggerFollowService,
     TriggerLookDomainService,
     TriggerLookService,
+    TriggerQueueService,
+    EventFillDomainService,
+    EventQueueDomainService,
+    RunPlaceService,
     CreateAutomationCommandHandler,
     UpdateAutomationCommandHandler,
     TurnAutomationCommandHandler,

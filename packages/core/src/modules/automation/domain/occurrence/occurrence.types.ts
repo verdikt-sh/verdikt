@@ -18,6 +18,14 @@ export const OCCURRENCE_STATES = [
 
 export type OccurrenceState = (typeof OCCURRENCE_STATES)[number];
 
+export type RunStatus =
+  | "working"
+  | "waiting"
+  | "interrupted"
+  | "done"
+  | "failed"
+  | "canceled";
+
 export const HOLD_REASONS = [
   "scripts",
   "command",

@@ -126,6 +126,7 @@ async function openNewTask(models: AgentModels): Promise<void> {
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const rootRoute = createRootRoute({
     component: () => (

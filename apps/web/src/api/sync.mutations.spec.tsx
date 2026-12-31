@@ -24,6 +24,7 @@ vi.mock("~/lib/host", async () => {
           tasks: [],
           flowConversations: [],
           toolConversations: [],
+          automationRuns: [],
         }),
     },
     preference: { get: () => Promise.resolve(null) },
@@ -49,6 +50,7 @@ beforeEach(() => {
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   queryClient.setQueryData(preferencesQuery().queryKey, null as never);
 });

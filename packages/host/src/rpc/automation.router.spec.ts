@@ -235,6 +235,40 @@ describe("the automation routes", () => {
         taskIds: [started?.task?.id ?? ""],
       }),
     ).toMatchObject({ runs: [{ automationId: id, automationRemoved: false }] });
+    expect(await client.task.list()).toMatchObject({
+      tasks: [{ id: started?.task?.id }],
+      automationRuns: [started?.task?.id],
+    });
+  });
+
+  it("refuses an event for a secret, and a run without the event the flow needs", async () => {
+    const starts = {
+      kind: "tool" as const,
+      tool: { level: "personal" as const, name: "ready-tickets" },
+      values: {},
+      whose: { kind: "everyone" as const },
+      everyMinutes: 1,
+    };
+    const filledBy = (inputs: Record<string, string>) => ({
+      ...form({}),
+      starts: { ...starts, fills: { inputs, launchText: null } },
+    });
+    expect(
+      await client.automation.create(
+        filledBy({ client: "title", token: "title" }),
+      ),
+    ).toMatchObject({
+      automation: null,
+      errors: { inputs: [{ name: "token", kind: "not-for-events" }] },
+    });
+
+    const { automation } = await client.automation.create(
+      filledBy({ client: "title" }),
+    );
+    expect(automation?.needsEvent).toBe(true);
+    await expect(
+      client.automation.runNow({ id: automation?.automation.id ?? "" }),
+    ).rejects.toMatchObject({ code: "AUTOMATION.NEEDS_EVENT" });
   });
 
   it("skips a held run, turns the automation off, and removes it", async () => {

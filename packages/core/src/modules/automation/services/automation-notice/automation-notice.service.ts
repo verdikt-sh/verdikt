@@ -18,6 +18,11 @@ interface Reader {
 @Injectable()
 export class AutomationNoticeService {
   readonly #readers = new Set<Reader>();
+  readonly #listeners = new Set<(automationId: string) => void>();
+
+  public onChanged(listener: (automationId: string) => void): void {
+    this.#listeners.add(listener);
+  }
 
   public changed(automationId: string): void {
     this.tell(automationId, []);
@@ -62,6 +67,9 @@ export class AutomationNoticeService {
         known.add(taskId);
       }
       wake.resolve();
+    }
+    for (const listener of this.#listeners) {
+      listener(automationId);
     }
   }
 }

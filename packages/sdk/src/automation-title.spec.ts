@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   automationRunTitle,
   automationStampOf,
-  readsAsAutomationRun,
   isRunFound,
 } from "./automation-title.js";
 import { TASK_TITLE_LENGTH } from "./task-title.js";
@@ -34,16 +33,6 @@ describe("the title of an automation's run", () => {
     expect(automationRunTitle(name, MORNING)).toBe(
       `${name} · 2026-12-05 08h03m`,
     );
-  });
-});
-
-describe("readsAsAutomationRun", () => {
-  it("knows the title it writes, and no other", () => {
-    expect(readsAsAutomationRun(automationRunTitle("Report", MORNING))).toBe(
-      true,
-    );
-    expect(readsAsAutomationRun("Report 2026-12-05 08h03m")).toBe(false);
-    expect(readsAsAutomationRun("Fix the export")).toBe(false);
   });
 });
 

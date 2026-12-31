@@ -102,7 +102,12 @@ export type PauseReason = (typeof PAUSE_REASONS)[number];
 
 export const FLOW_FAULTS = ["missing", "broken", "on-checkout"] as const;
 
-export const INPUT_FAULT_KINDS = ["missing", "invalid", "unknown"] as const;
+export const INPUT_FAULT_KINDS = [
+  "missing",
+  "invalid",
+  "unknown",
+  "not-for-events",
+] as const;
 
 export interface AutomationInputFault {
   name: string;

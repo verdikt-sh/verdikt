@@ -513,6 +513,7 @@ describe("host router over a message port", () => {
         tasks,
         flowConversations: [],
         toolConversations: [],
+        automationRuns: [],
       });
     });
 

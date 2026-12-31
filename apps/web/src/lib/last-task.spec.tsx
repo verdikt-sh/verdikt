@@ -9,6 +9,7 @@ import {
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { automation, occurrence } from "~/__tests__/automations";
 import { taskListQuery } from "~/lib/host-queries";
 import { landOnLastTask, rememberLastPlace } from "~/lib/last-task";
 import { recentPlaces } from "~/lib/recent-places";
@@ -17,12 +18,14 @@ const host = vi.hoisted(() => ({
   list: vi.fn<() => Promise<unknown>>(),
   server: vi.fn<() => Promise<unknown>>(),
   preferences: vi.fn<() => Promise<unknown>>(),
+  automations: vi.fn<() => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
     task: { list: () => host.list() },
+    automation: { list: () => host.automations() },
     server: { get: () => host.server() },
     preference: { get: () => host.preferences() },
   };
@@ -203,6 +206,23 @@ it("opens the first task of the sidebar when the task looked at last no longer e
   rememberLastPlace({ taskId: GONE, sessionId: null }, null);
 
   await expect(openApp()).resolves.toBe(`/tasks/${FIRST}`);
+});
+
+it("opens the first task that is no run of an automation, whatever the title of the run", async () => {
+  const automations = [
+    automation({
+      runs: [occurrence({ task: { id: FIRST, place: "live" } })],
+    }),
+  ];
+  host.automations.mockResolvedValue({ automations });
+  host.list.mockResolvedValue({
+    tasks: [task(FIRST), task(SECOND)],
+    flowConversations: [],
+    toolConversations: [],
+    automationRuns: [FIRST],
+  });
+
+  await expect(openApp()).resolves.toBe(`/tasks/${SECOND}`);
 });
 
 it("opens New task when there is no task", async () => {

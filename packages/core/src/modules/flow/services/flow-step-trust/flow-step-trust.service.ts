@@ -36,6 +36,7 @@ export class FlowStepTrustService {
     return {
       flow,
       refused: null,
+      refusedOutside: false,
       missing: [],
       missingAgents: [],
       questions: await this.startCheck.questionsOf(scripts),

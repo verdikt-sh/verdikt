@@ -112,6 +112,15 @@ steps:
 steps:
   - skill: review
 `,
+  labelled: `inputs:
+  ticket: { type: prompt }
+  team: { type: prompt }
+labels:
+  ticket: \${{ inputs.ticket }}
+  team: \${{ inputs.team }}
+steps:
+  - skill: review
+`,
   own: `permissions: default
 steps:
   - skill: review
@@ -347,6 +356,27 @@ describe("FlowLaunchService, on values that came from outside", () => {
     expect(picked.refused).toBe(
       "/picks runs the skill its which names, so a value from outside cannot fill it.",
     );
+  });
+
+  it("says when what it refuses is a value from outside", async () => {
+    const long = "x".repeat(200);
+    const given = await launched("/labelled", {
+      inputs: { ticket: "AB-1", team: long },
+      outside: marked("ticket"),
+    });
+    const found = await launched("/labelled", {
+      inputs: { ticket: long, team: "core" },
+      outside: marked("ticket"),
+    });
+
+    expect(given).toMatchObject({
+      refused: expect.stringContaining("The label team"),
+      refusedOutside: false,
+    });
+    expect(found).toMatchObject({
+      refused: expect.stringContaining("The label ticket"),
+      refusedOutside: true,
+    });
   });
 
   it.each([

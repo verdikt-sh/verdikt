@@ -12,6 +12,7 @@ import type { AutomationDetailResponseDto } from "@repo/core/modules/automation/
 import type { AutomationResponseDto } from "@repo/core/modules/automation/queries/list-automations/list-automations.response.dto";
 import type { OccurrenceResponseDto } from "@repo/core/modules/automation/queries/list-occurrences/list-occurrences.response.dto";
 import type { RunOfTaskResponseDto } from "@repo/core/modules/automation/queries/list-runs-of-tasks/list-runs-of-tasks.response.dto";
+import { AutomationCheckService } from "@repo/core/modules/automation/services/automation-check/automation-check.service";
 import { OccurrenceViewService } from "@repo/core/modules/automation/services/occurrence-view/occurrence-view.service";
 import { ScheduleService } from "@repo/core/modules/automation/services/schedule/schedule.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
@@ -43,6 +44,7 @@ export class AutomationViewService {
     @Inject(OCCURRENCE_REPOSITORY)
     private readonly occurrences: OccurrenceRepositoryPort,
     private readonly views: OccurrenceViewService,
+    private readonly checks: AutomationCheckService,
     private readonly tasks: TaskService,
     private readonly preferences: PreferenceService,
     private readonly repos: RepoService,
@@ -84,10 +86,11 @@ export class AutomationViewService {
       return null;
     }
     const { inputs } = automation;
-    const [runs, roots, kept] = await Promise.all([
+    const [runs, roots, kept, needsEvent] = await Promise.all([
       this.runsOf(new Set([id])),
       this.rootsOfRepos(),
       this.keptOf(automation),
+      this.checks.needsEvent(automation),
     ]);
     return {
       ...this.viewOf(automation, { runs: runs.get(id) ?? null, roots, kept }),
@@ -98,6 +101,7 @@ export class AutomationViewService {
         name,
         kept: kept?.state === "kept" && name in kept.values,
       })),
+      needsEvent,
     };
   }
 

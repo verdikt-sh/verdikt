@@ -239,6 +239,7 @@ async function openNewTaskAt(
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const rootRoute = createRootRoute({ component: Shell });
   const appRoute = createRoute({

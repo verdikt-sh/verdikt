@@ -388,6 +388,7 @@ export function toAutomationDetail(
       name,
       kept,
     })),
+    needsEvent: detail.needsEvent,
   };
 }
 

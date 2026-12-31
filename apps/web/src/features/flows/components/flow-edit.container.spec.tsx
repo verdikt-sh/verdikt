@@ -336,6 +336,7 @@ beforeEach(() => {
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 });
 
@@ -486,6 +487,7 @@ it("opens the last conversation of the flow again", async () => {
   host.tasks.mockResolvedValue({
     tasks: [],
     toolConversations: [],
+    automationRuns: [],
     flowConversations: [
       conversationOf({
         flowId: FLOW_OF_PERSONAL,
@@ -512,6 +514,7 @@ it("keeps what is typed when a conversation of the flow comes back meanwhile", a
     view.list({
       tasks: [],
       toolConversations: [],
+      automationRuns: [],
       flowConversations: [conversationOf()],
     });
   });
@@ -524,6 +527,7 @@ it("asks for another change from New conversation, beside the last one", async (
   host.tasks.mockResolvedValue({
     tasks: [],
     toolConversations: [],
+    automationRuns: [],
     flowConversations: [conversationOf()],
   });
   renderAt(conversationAt(SHIP_ID));
@@ -632,6 +636,7 @@ it("shows what the conversation changed, each step marked, the rest dimmed", asy
   host.tasks.mockResolvedValue({
     tasks: [],
     toolConversations: [],
+    automationRuns: [],
     flowConversations: [conversationOf()],
   });
   renderAt(conversationAt(SHIP_ID));
@@ -661,6 +666,7 @@ it("shows the whole graph, down to half its size, rather than its first steps al
   host.tasks.mockResolvedValue({
     tasks: [],
     toolConversations: [],
+    automationRuns: [],
     flowConversations: [conversationOf()],
   });
   renderAt(conversationAt(SHIP_ID));
@@ -743,6 +749,7 @@ it("says Claude is writing a flow that is not there yet, and offers no other con
   host.tasks.mockResolvedValue({
     tasks: [],
     toolConversations: [],
+    automationRuns: [],
     flowConversations: [
       working(conversationOf({ purpose: "new", written: false })),
     ],
@@ -769,6 +776,7 @@ it("names the agent of the conversation, whatever agent the next one would have"
   host.tasks.mockResolvedValue({
     tasks: [],
     toolConversations: [],
+    automationRuns: [],
     flowConversations: [
       working({
         ...conversation,
@@ -792,6 +800,7 @@ it("says Claude is changing the flow while it works", async () => {
   host.tasks.mockResolvedValue({
     tasks: [],
     toolConversations: [],
+    automationRuns: [],
     flowConversations: [working(conversationOf())],
   });
   renderAt(conversationAt(SHIP_ID));
@@ -805,6 +814,7 @@ it("still opens the conversation of a flow that is gone, and says so", async () 
   host.tasks.mockResolvedValue({
     tasks: [],
     toolConversations: [],
+    automationRuns: [],
     flowConversations: [conversationOf()],
   });
   renderAt(conversationAt(SHIP_ID));
@@ -903,6 +913,7 @@ it("keeps the error in view while Claude fixes a flow that never read, without o
   host.tasks.mockResolvedValue({
     tasks: [],
     toolConversations: [],
+    automationRuns: [],
     flowConversations: [working(conversationOf())],
   });
   host.get.mockResolvedValue(UNREADABLE);
@@ -923,6 +934,7 @@ it("frames the error of a step beside the graph, with its line and Fix with Clau
   host.tasks.mockResolvedValue({
     tasks: [],
     toolConversations: [],
+    automationRuns: [],
     flowConversations: [conversationOf()],
   });
   host.get.mockResolvedValue({ ...UNREADABLE, stepCount: 2 });
@@ -943,6 +955,7 @@ it("keeps the last flow that read while Claude's file is broken, and frames the 
   host.tasks.mockResolvedValue({
     tasks: [],
     toolConversations: [],
+    automationRuns: [],
     flowConversations: [working(conversationOf())],
   });
   const view = renderAt(conversationAt(SHIP_ID));
@@ -963,6 +976,7 @@ it("keeps the last flow that read while Claude's file is broken, and frames the 
     view.list({
       tasks: [],
       toolConversations: [],
+      automationRuns: [],
       flowConversations: [conversationOf()],
     });
   });

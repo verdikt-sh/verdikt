@@ -7,6 +7,7 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   type FlowLaunch,
   FlowService,
+  type OutsideValues,
   type StepTarget,
 } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -17,6 +18,7 @@ import {
   type RepoView,
 } from "@repo/core/modules/repo/repo.service";
 import {
+  type SessionPermissionMode,
   SessionService,
   type SessionView,
 } from "@repo/core/modules/session/session.service";
@@ -55,12 +57,14 @@ import { type Label, LABEL_REFUSALS, readLabelParts } from "@repo/sdk/label";
 export interface CreateTaskOptions {
   title?: string;
   lockedCopies?: LockedCopiesProvider;
+  outside?: OutsideValues | null;
+  permissionCap?: SessionPermissionMode | null;
 }
 
 interface TaskCreation {
   props: CreateTaskProps;
   labels: readonly Label[];
-  options: Omit<CreateTaskOptions, "title">;
+  options: Pick<CreateTaskOptions, "lockedCopies">;
   givenTitle: string | null;
   repo: RepoView;
   launch: FlowLaunch | null;
@@ -135,7 +139,12 @@ export class TaskCreationService {
 
   public async create(
     props: CreateTaskProps,
-    { title, ...options }: CreateTaskOptions,
+    {
+      title,
+      outside = null,
+      permissionCap = null,
+      ...options
+    }: CreateTaskOptions,
   ): Promise<CreateTaskResponseDto> {
     const labels = props.labels.map((label) => readOrRefuse(label));
     const repo = await this.repos.get(props.repoId);
@@ -152,6 +161,8 @@ export class TaskCreationService {
       from: props.from,
       startRef,
       taskId: null,
+      outside,
+      permissionCap,
     });
     const givenTitle = titleOf(title ?? "") || null;
     const creation = { props, labels, options, givenTitle, repo, launch };

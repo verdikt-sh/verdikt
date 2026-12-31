@@ -239,6 +239,32 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         }
       });
 
+      it("is thrown away once the reading stopped or was resumed while it looked", async () => {
+        await readings.save(goodReading());
+        const late = found({ reading: goodReading() });
+
+        await readings.insertStop(automation.id, {
+          stop: "too-many-runs",
+          at: LATER,
+        });
+        await expect(automations.insertFound(automation, late)).resolves.toBe(
+          false,
+        );
+
+        const stopped = await readings.getById(automation.id);
+        expect(stopped).toMatchObject({
+          stop: "too-many-runs",
+          stoppedAt: LATER,
+          nextLookAt: null,
+        });
+        expect(stopped?.resume(LATER)).toBe(true);
+        await readings.save(stopped ?? []);
+        await expect(automations.insertFound(automation, late)).resolves.toBe(
+          false,
+        );
+        await expect(written()).resolves.toEqual([1, 0, 0]);
+      });
+
       it("leaves nothing behind when one part of it cannot be written", async () => {
         const event = eventOf(1);
         const run = runOf(event);

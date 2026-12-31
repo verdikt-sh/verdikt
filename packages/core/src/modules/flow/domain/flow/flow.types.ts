@@ -484,6 +484,7 @@ export interface FlowLaunch {
   onCheckout: boolean;
   requires: string[];
   refused: string | null;
+  refusedOutside: boolean;
   launchScript: FrozenScript | null;
   serverScripts: FrozenScript[];
   suggestScripts: FrozenScript[];

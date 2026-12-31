@@ -974,8 +974,10 @@ An **automation** starts a flow by itself, with inputs you give once. Create one
 - **Runs with**, shown when this computer has several agents, picks the agent, the model, the effort and the permission mode of the steps that name no `agent:`, and of a `merge:` step that names none. Until you pick one, these steps run with the default agent. A `model:` those steps give is kept when it is one of the agent picked, or else gives way to the model picked here. A step the agent cannot play pauses the automation; an agent this computer lacks holds the run, which names it, and no other agent starts in its place.
 - When a script of the flow changed since you approved it, the run is held until you read the script and approve it.
 - When the previous run is still working, the new one is skipped. A run that waits for you does not hold back the next one.
-- **Run now** starts it at any time, even turned off.
+- **Run now** starts it at any time, even turned off. An automation a tool starts has no **Run now** when its flow needs something an event brings.
+- When a tool starts it, each event it finds starts one run, the oldest first and one at a time. An event waits while a run works or is held. A run that waits for your answer lets the next one start. After 20 runs in an hour Verdikt stops looking until you resume it, and the events found wait.
+- **What an event says comes from outside: anyone who can write to that service writes it.** An agent gets it apart, as data to read, and the flow never has wider permissions than the ones chosen in the automation, or asks first when none was. A `run:` or a `tool:` step gets the same text raw. Its script must quote it, as in `"$TITLE"`, and never pass it to `eval` or `sh -c`. An event can fill neither a secret input nor one of `type: skill`.
 
-Each run is a task, named after the automation and the time it started. The page of the automation keeps the history of all of them.
+Each run is a task, named after the automation and the time it started, or after its event. The page of the automation keeps the history of all of them.
 
 In an organization, its server keeps a private copy of your automations, without the values of their secret inputs. On another computer they come back turned off: turning one on there moves it to that computer, and the former one stops running it once it connects.

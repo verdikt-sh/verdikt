@@ -46,6 +46,7 @@ const EMPTY_LIST: TaskList = {
   tasks: [],
   flowConversations: [],
   toolConversations: [],
+  automationRuns: [],
 };
 
 const host = vi.hoisted(() => ({

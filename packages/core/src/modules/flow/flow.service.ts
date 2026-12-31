@@ -210,6 +210,7 @@ export type {
   VariantSetAside,
   VariantsReady,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
+export type { OutsideValues } from "@repo/core/modules/flow/domain/flow/outside-values.types";
 export type { FlowConversationPurpose } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.aggregate";
 export type {
   FlowCopySource,

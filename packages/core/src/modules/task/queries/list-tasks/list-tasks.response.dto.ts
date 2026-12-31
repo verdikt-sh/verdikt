@@ -28,4 +28,5 @@ export interface ListTasksResponseDto {
   tasks: TaskResponseDto[];
   flowConversations: FlowConversationResponseDto[];
   toolConversations: ToolConversationResponseDto[];
+  automationRuns: string[];
 }

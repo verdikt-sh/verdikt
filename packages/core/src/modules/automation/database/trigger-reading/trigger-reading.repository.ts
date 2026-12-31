@@ -6,7 +6,10 @@ import {
   type AutomationDb,
 } from "@repo/core/modules/automation/database/automation.tables";
 import { replacingTheReading } from "@repo/core/modules/automation/database/trigger-reading.tables";
-import type { TriggerReadingRepositoryPort } from "@repo/core/modules/automation/database/trigger-reading/trigger-reading.repository.port";
+import type {
+  InsertStopInput,
+  TriggerReadingRepositoryPort,
+} from "@repo/core/modules/automation/database/trigger-reading/trigger-reading.repository.port";
 import { TriggerReadingAggregate } from "@repo/core/modules/automation/domain/trigger-reading/trigger-reading.aggregate";
 import { TriggerReadingMapper } from "@repo/core/modules/automation/mappers/trigger-reading.mapper";
 
@@ -75,6 +78,19 @@ export class TriggerReadingRepository implements TriggerReadingRepositoryPort {
         .where("state", "=", "asked")
         .execute();
     });
+  }
+
+  public async insertStop(
+    automationId: string,
+    { stop, at }: InsertStopInput,
+  ): Promise<boolean> {
+    const { numUpdatedRows } = await this.db
+      .updateTable("trigger_reading")
+      .set({ stop, stopped_at: at, next_look_at: null })
+      .where("automation_id", "=", automationId)
+      .where("stop", "is", null)
+      .executeTakeFirst();
+    return numUpdatedRows > 0n;
   }
 
   public async delete(reading: TriggerReadingAggregate): Promise<boolean> {

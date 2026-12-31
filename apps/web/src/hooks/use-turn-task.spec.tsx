@@ -77,6 +77,7 @@ beforeEach(() => {
     tasks: [TASK],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 });
 

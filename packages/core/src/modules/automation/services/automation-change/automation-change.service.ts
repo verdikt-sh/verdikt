@@ -14,12 +14,12 @@ import {
   type AutomationDraft,
   type AutomationErrors,
   type AutomationFlow,
+  type AutomationInputFault,
   type AutomationStart,
 } from "@repo/core/modules/automation/domain/automation/automation.types";
-import {
-  AutomationCheckService,
-  launchPromptOf,
-} from "@repo/core/modules/automation/services/automation-check/automation-check.service";
+import { EventFillDomainService } from "@repo/core/modules/automation/domain/services/event-fill/event-fill.domain-service";
+import { AutomationCheckService } from "@repo/core/modules/automation/services/automation-check/automation-check.service";
+import { launchPromptOf } from "@repo/core/modules/automation/services/automation-look/automation-look.service";
 import { AutomationNoticeService } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
 import { AutomationRecheckService } from "@repo/core/modules/automation/services/automation-recheck/automation-recheck.service";
 import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
@@ -152,6 +152,7 @@ export class AutomationChangeService {
     private readonly turns: AutomationTurnService,
     private readonly notice: AutomationNoticeService,
     private readonly checks: AutomationCheckService,
+    private readonly eventFills: EventFillDomainService,
     private readonly rechecks: AutomationRecheckService,
     private readonly schedule: ScheduleService,
     private readonly flows: FlowService,
@@ -320,7 +321,7 @@ export class AutomationChangeService {
             fills: fillsOf(input.starts).inputs,
           });
     const errors: AutomationErrors = {
-      ...this.flowErrors(flow),
+      ...this.flowErrors(flow, fillsOf(input.starts).inputs),
       name: this.nameError(input.name),
       repo: repo === null ? "missing" : null,
       launchText: this.launchTextError(input, flow),
@@ -373,6 +374,7 @@ export class AutomationChangeService {
 
   private flowErrors(
     flow: NamedFlow | null,
+    fills: Values,
   ): Pick<AutomationErrors, "flow" | "flowProblem" | "inputs"> {
     if (flow === null) {
       return { flow: null, flowProblem: null, inputs: [] };
@@ -387,8 +389,23 @@ export class AutomationChangeService {
     return {
       flow: flow.onCheckout ? "on-checkout" : null,
       flowProblem: null,
-      inputs: flow.faults,
+      inputs: [...flow.faults, ...this.fillFaults(flow, fills)],
     };
+  }
+
+  private fillFaults(
+    { inputs }: Extract<NamedFlow, { kind: "found" }>,
+    fills: Values,
+  ): AutomationInputFault[] {
+    return Object.keys(fills).flatMap((name): AutomationInputFault[] => {
+      const input = inputs.find((one) => one.name === name) ?? null;
+      if (input === null) {
+        return [{ name, label: null, kind: "unknown" }];
+      }
+      return this.eventFills.canFill(input)
+        ? []
+        : [{ name, label: input.label, kind: "not-for-events" }];
+    });
   }
 
   private async draftOf(

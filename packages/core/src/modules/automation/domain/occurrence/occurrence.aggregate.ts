@@ -211,6 +211,25 @@ export class OccurrenceAggregate extends Entity<OccurrenceProps> {
     return this.props.archivedAt;
   }
 
+  public takesTurn(at: Date): boolean {
+    if (this.props.state !== "queued") {
+      return false;
+    }
+    this.props.state = "starting";
+    this.touch(at);
+    return true;
+  }
+
+  public waitsAgain(at: Date): boolean {
+    if (this.props.state !== "starting" || this.props.eventId === null) {
+      return false;
+    }
+    this.props.state = "queued";
+    this.props.approved = false;
+    this.touch(at);
+    return true;
+  }
+
   public started(at: Date): void {
     this.props.state = "started";
     this.props.reason = null;
@@ -245,7 +264,7 @@ export class OccurrenceAggregate extends Entity<OccurrenceProps> {
   }
 
   public setAside(at: Date): boolean {
-    if (this.props.state !== "held") {
+    if (this.props.state !== "held" && this.props.state !== "queued") {
       return false;
     }
     this.skipped("by-you", at);

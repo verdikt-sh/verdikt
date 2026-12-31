@@ -55,6 +55,7 @@ it("opens on a ⌘K pressed while the menu was still loading, once it has loaded
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const post = vi.spyOn(window, "postMessage");
   render(

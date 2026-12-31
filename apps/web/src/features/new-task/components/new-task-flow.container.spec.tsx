@@ -365,6 +365,7 @@ function openNewTask({
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const rootRoute = createRootRoute({
     component: () => (

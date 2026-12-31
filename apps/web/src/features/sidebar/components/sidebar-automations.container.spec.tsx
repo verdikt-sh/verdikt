@@ -23,7 +23,7 @@ const REPORT = "00000000-0000-4000-8000-000000000001";
 const RUN_TASK = "0190a4c0-0000-7000-8000-000000000001";
 const PLAIN_TASK = "0190a4c0-0000-7000-8000-000000000002";
 const HELD = "00000000-0000-4000-8000-0000000000a2";
-const RUN_TITLE = "Client report · 2026-12-25 08h00m";
+const RUN_TITLE = "The export of a large report fails";
 
 const host = vi.hoisted(() => ({
   tasks: vi.fn<
@@ -31,6 +31,7 @@ const host = vi.hoisted(() => ({
       tasks: Task[];
       flowConversations: [];
       toolConversations: [];
+      automationRuns: string[];
     }>
   >(),
   automations: vi.fn<() => Promise<{ automations: Automation[] }>>(),
@@ -92,6 +93,7 @@ beforeEach(() => {
     tasks: TASKS,
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [RUN_TASK],
   });
   host.automations.mockReset();
   host.automations.mockResolvedValue({
@@ -352,6 +354,7 @@ it("keeps a session that waits in sight when its run is folded away", async () =
     tasks: [{ ...task(RUN_TASK, RUN_TITLE), sessions: [waiting] }],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   await renderSidebar();
 

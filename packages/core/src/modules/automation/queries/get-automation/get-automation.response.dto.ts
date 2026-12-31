@@ -6,4 +6,5 @@ export interface AutomationDetailResponseDto extends AutomationResponseDto {
   agent: AutomationAgent | null;
   inputs: Readonly<Record<string, string>>;
   secretInputs: readonly { name: string; kept: boolean }[];
+  needsEvent: boolean;
 }

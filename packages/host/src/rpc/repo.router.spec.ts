@@ -127,6 +127,7 @@ describe("the repos and the real tasks over the host router", () => {
       tasks: [],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   });
 
@@ -249,6 +250,7 @@ describe("the repos and the real tasks over the host router", () => {
       tasks: [task],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   });
 
@@ -274,6 +276,7 @@ describe("the repos and the real tasks over the host router", () => {
       tasks: [{ ...task, title: "Fix the login on Safari" }],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   });
 
@@ -293,6 +296,7 @@ describe("the repos and the real tasks over the host router", () => {
       tasks: [{ ...task, pinned: true }],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
 
     await expect(client.task.unpin({ taskId: TASK_ID })).resolves.toBeNull();
@@ -300,6 +304,7 @@ describe("the repos and the real tasks over the host router", () => {
       tasks: [task],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
 
     const unknown = await safe(
@@ -330,6 +335,7 @@ describe("the repos and the real tasks over the host router", () => {
       tasks: [{ ...task, state: "off", sessions: sessionsOff }],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
 
     await expect(
@@ -339,6 +345,7 @@ describe("the repos and the real tasks over the host router", () => {
       tasks: [{ ...task, sessions: sessionsOff }],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   });
 
@@ -399,6 +406,7 @@ describe("the repos and the real tasks over the host router", () => {
       tasks: [],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   });
 

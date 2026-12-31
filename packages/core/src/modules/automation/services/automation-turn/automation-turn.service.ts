@@ -46,6 +46,10 @@ export class AutomationTurnService {
     return automation;
   }
 
+  public alone<T>(id: string, work: () => Promise<T>): Promise<T> {
+    return this.#turns.run(id, work);
+  }
+
   public change(
     id: string,
     change: AutomationTurn,

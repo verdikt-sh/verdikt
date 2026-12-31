@@ -58,6 +58,8 @@ export type LookAnswer =
   | { kind: "stopped"; stop: TriggerStop; said: string | null }
   | { kind: "cut-short" };
 
+export type KeptAnswer = Exclude<LookAnswer, { kind: "cut-short" }>;
+
 @Injectable()
 export class TriggerLookService {
   readonly #logger: LoggerPort;
@@ -128,8 +130,8 @@ export class TriggerLookService {
 
   public async keep(
     looked: LookedAutomation,
-    answer: Exclude<LookAnswer, { kind: "cut-short" }>,
-  ): Promise<void> {
+    answer: KeptAnswer,
+  ): Promise<boolean> {
     const { automation, reading, at } = looked;
     const { failure, stop, isFirst } = reading;
     const endedAt = this.clock.now();
@@ -150,15 +152,17 @@ export class TriggerLookService {
       reading,
     });
     if (!isKept) {
-      return;
+      return false;
     }
     const isMoved = reading.failure !== failure || reading.stop !== stop;
     if (isMoved) {
       this.tellMoved(looked, answer);
     }
-    if (isMoved || isFirst || found.occurrences.length > 0) {
+    const queues = found.occurrences.length > 0;
+    if (isMoved || isFirst || queues) {
       this.notice.changed(automation.id);
     }
+    return queues;
   }
 
   private async foundIn(

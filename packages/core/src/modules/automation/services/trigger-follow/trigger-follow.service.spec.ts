@@ -16,6 +16,7 @@ import {
 } from "@repo/core/modules/automation/database/trigger-reading/trigger-reading.repository.port";
 import type { ToolStart } from "@repo/core/modules/automation/domain/automation/automation.types";
 import type { TriggerReadingAggregate } from "@repo/core/modules/automation/domain/trigger-reading/trigger-reading.aggregate";
+import { TriggerQueueService } from "@repo/core/modules/automation/services/trigger-queue/trigger-queue.service";
 import {
   type ReadTriggerInput,
   ToolService,
@@ -105,6 +106,10 @@ describe("TriggerFollowService", () => {
       bed.module.get(ToolService, { strict: false }),
       "readTrigger",
     ).mockImplementation(reads);
+    vi.spyOn(
+      bed.module.get(TriggerQueueService, { strict: false }),
+      "follow",
+    ).mockResolvedValue();
   });
 
   async function close(): Promise<void> {

@@ -10,11 +10,14 @@ import {
 } from "@repo/core/modules/automation/database/trigger-reading/trigger-reading.repository.port";
 import { TriggerReadingAggregate } from "@repo/core/modules/automation/domain/trigger-reading/trigger-reading.aggregate";
 import { AutomationNoticeService } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
+import { AutomationRecheckService } from "@repo/core/modules/automation/services/automation-recheck/automation-recheck.service";
 import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
 import {
+  type KeptAnswer,
   type LookedAutomation,
   TriggerLookService,
 } from "@repo/core/modules/automation/services/trigger-look/trigger-look.service";
+import { TriggerQueueService } from "@repo/core/modules/automation/services/trigger-queue/trigger-queue.service";
 import type { ClockTimer } from "@repo/core/modules/clock/adapters/clock/clock.port";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -40,6 +43,8 @@ export class TriggerFollowService implements OnModuleDestroy {
     @Inject(TRIGGER_READING_REPOSITORY)
     private readonly readings: TriggerReadingRepositoryPort,
     private readonly looks: TriggerLookService,
+    private readonly queue: TriggerQueueService,
+    private readonly rechecks: AutomationRecheckService,
     private readonly turns: AutomationTurnService,
     private readonly notice: AutomationNoticeService,
     private readonly clock: ClockService,
@@ -177,7 +182,7 @@ export class TriggerFollowService implements OnModuleDestroy {
         this.#notBefore.set(id, this.afterAnError());
         return;
       }
-      const writing = this.looks.keep(looked, answer);
+      const writing = this.keep(looked, answer);
       this.#writes.add(writing);
       await writing.finally(() => this.#writes.delete(writing));
     } catch (error) {
@@ -187,6 +192,19 @@ export class TriggerFollowService implements OnModuleDestroy {
         automationId: id,
       });
     }
+  }
+
+  private async keep(
+    looked: LookedAutomation,
+    answer: KeptAnswer,
+  ): Promise<void> {
+    const { id } = looked.automation;
+    const queues = await this.looks.keep(looked, answer);
+    const pause = (await this.automations.getById(id))?.pause ?? null;
+    if (queues && pause !== null) {
+      void this.rechecks.recheckDue(id);
+    }
+    void this.queue.follow(id);
   }
 
   private afterAnError(): Date {

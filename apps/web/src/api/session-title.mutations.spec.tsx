@@ -66,6 +66,7 @@ function list(
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   };
 }
 

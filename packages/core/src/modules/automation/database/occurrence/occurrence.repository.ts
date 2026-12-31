@@ -109,6 +109,48 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
     return rows.map((row) => this.#mapper.toDomain(row));
   }
 
+  public async findOpenOf(
+    automationId: string,
+  ): Promise<OccurrenceAggregate[]> {
+    const rows = await this.db
+      .selectFrom("automation_occurrence")
+      .selectAll()
+      .where("automation_id", "=", automationId)
+      .where("result", "is", null)
+      .where("state", "in", ["starting", "held", "started"])
+      .execute();
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
+  public async findNextQueued(
+    automationId: string,
+  ): Promise<OccurrenceAggregate | null> {
+    const row = await this.db
+      .selectFrom("automation_occurrence")
+      .leftJoin(
+        "trigger_event",
+        "trigger_event.id",
+        "automation_occurrence.event_id",
+      )
+      .selectAll("automation_occurrence")
+      .where("automation_occurrence.automation_id", "=", automationId)
+      .where("automation_occurrence.state", "=", "queued")
+      .orderBy("trigger_event.at")
+      .orderBy("automation_occurrence.id")
+      .limit(1)
+      .executeTakeFirst();
+    return row === undefined ? null : this.#mapper.toDomain(row);
+  }
+
+  public async findQueued(): Promise<OccurrenceAggregate[]> {
+    const rows = await this.db
+      .selectFrom("automation_occurrence")
+      .selectAll()
+      .where("state", "=", "queued")
+      .execute();
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
   public async findLastScheduled(
     automationId: string,
     { after, until }: ScheduledRangeInput,

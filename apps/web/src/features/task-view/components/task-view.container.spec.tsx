@@ -373,6 +373,7 @@ it("puts Open in before More actions in the header, and opens the task in the ch
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const banner = await screen.findByRole("banner");
@@ -402,6 +403,7 @@ it("heads the view with the repo and the title, and shows the repo and the branc
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(await titleHeading()).toHaveTextContent("Fix the login");
@@ -419,6 +421,7 @@ it("shows no flow line for a task no flow ran on", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   await titleHeading();
@@ -434,6 +437,7 @@ it("says which file of the task still has a conflict", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(
@@ -466,6 +470,7 @@ it("shows the last run of the task as a folded line", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const line = await screen.findByRole("region", { name: "Flow run" });
@@ -529,6 +534,7 @@ it("heads the view with the last run's shown outputs as chips", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const outputs = await screen.findByRole("list", { name: "Outputs" });
@@ -609,6 +615,7 @@ it("keeps the cards of a flow task plain, with no location label, no plan chip a
     tasks: [task(READY, { sessions: [flowSession, standalone] })],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const list = await screen.findByRole("list", { name: "Documents" });
@@ -640,6 +647,7 @@ it("speaks of no worktree while the task of a flow that runs in the checkout is 
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const view = await screen.findByRole("main", { name: "Task" });
@@ -654,6 +662,7 @@ it("says the worktree is being created, with no branch yet", async () => {
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const view = await screen.findByRole("main", { name: "Task" });
@@ -674,6 +683,7 @@ it("says why the worktree could not be created", async () => {
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -695,6 +705,7 @@ it("tries the worktree again, saying so meanwhile, and shows it once made", asyn
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
@@ -711,6 +722,7 @@ it("tries the worktree again, saying so meanwhile, and shows it once made", asyn
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   made.resolve(null);
   await vi.waitFor(() => {
@@ -721,7 +733,12 @@ it("tries the worktree again, saying so meanwhile, and shows it once made", asyn
 
 it("shows the page is not found for a task it does not know", async () => {
   openView(
-    { tasks: [task(READY)], flowConversations: [], toolConversations: [] },
+    {
+      tasks: [task(READY)],
+      flowConversations: [],
+      toolConversations: [],
+      automationRuns: [],
+    },
     { path: "/tasks/0190a4c0-0000-7000-8000-0000000000ff" },
   );
 
@@ -734,7 +751,12 @@ it("opens a task that was archived where it is now", async () => {
     id: "0190a4c0-0000-7000-8000-0000000000ff",
   });
   openView(
-    { tasks: [task(READY)], flowConversations: [], toolConversations: [] },
+    {
+      tasks: [task(READY)],
+      flowConversations: [],
+      toolConversations: [],
+      automationRuns: [],
+    },
     { path: "/tasks/0190a4c0-0000-7000-8000-0000000000ff" },
   );
 
@@ -760,6 +782,7 @@ it("renames the task at once, in the title and the breadcrumb", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   fireEvent.click(
@@ -789,6 +812,7 @@ it("puts the old title back and says so when the host refuses the new one", asyn
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   fireEvent.click(
@@ -809,6 +833,7 @@ it("opens the title for renaming from the menu, with the focus in it", async () 
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const menu = await openMenu();
@@ -823,7 +848,12 @@ it("opens the title for renaming from the menu, with the focus in it", async () 
 
 it("opens the title for renaming when the URL asks for it, with the focus in it, then forgets the ask", async () => {
   openView(
-    { tasks: [task(READY)], flowConversations: [], toolConversations: [] },
+    {
+      tasks: [task(READY)],
+      flowConversations: [],
+      toolConversations: [],
+      automationRuns: [],
+    },
     { path: `/tasks/${TASK_ID}/work` },
   );
   await screen.findByText("Work route");
@@ -860,6 +890,7 @@ it("copies the branch name and says so", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const menu = await openMenu();
@@ -877,6 +908,7 @@ it("says nothing when the clipboard refuses the branch name", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const menu = await openMenu();
@@ -902,6 +934,7 @@ it("lists the documents of a ready task in the order the host gives, the initial
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const list = await screen.findByRole("list", { name: "Documents" });
@@ -941,6 +974,7 @@ it("tells two documents of the same name apart by their paths, and opens each on
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const list = await screen.findByRole("list", { name: "Documents" });
@@ -993,6 +1027,7 @@ it("lists the task's sessions beside its documents, the most recently active fir
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const section = await screen.findByRole("region", { name: "Sessions" });
@@ -1018,6 +1053,7 @@ it("greys New session out in the task view when Claude Code is missing", async (
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const section = await screen.findByRole("region", { name: "Sessions" });
@@ -1036,6 +1072,7 @@ it("titles the initial prompt with the task's new title once renamed", async () 
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const [card] = await screen.findAllByRole("listitem");
 
@@ -1056,6 +1093,7 @@ it("shows the section loading, without a count, while the documents are being re
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const section = await documentsSection();
@@ -1075,6 +1113,7 @@ it("asks for no document while the worktree is not ready", async () => {
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   await screen.findByText("Creating the worktree…");
@@ -1090,6 +1129,7 @@ it("says when the documents could not be loaded", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(
@@ -1103,7 +1143,12 @@ it("shows the layout the URL names, and switches it by a link without asking the
     documents: [PLAN, PROMPT],
   });
   openView(
-    { tasks: [task(READY)], flowConversations: [], toolConversations: [] },
+    {
+      tasks: [task(READY)],
+      flowConversations: [],
+      toolConversations: [],
+      automationRuns: [],
+    },
     { path: `${VIEW_PATH}?view=list` },
   );
 
@@ -1139,6 +1184,7 @@ it("remembers the layout last picked, for the next task opened", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const layout = await screen.findByRole("group", { name: "Layout" });
 
@@ -1165,7 +1211,12 @@ it.each(["grid", "list"])(
       documents: [PLAN, PROMPT],
     });
     openView(
-      { tasks: [task(READY)], flowConversations: [], toolConversations: [] },
+      {
+        tasks: [task(READY)],
+        flowConversations: [],
+        toolConversations: [],
+        automationRuns: [],
+      },
       { path: `${VIEW_PATH}?view=${view}` },
     );
     const list = await screen.findByRole("list", { name: "Documents" });
@@ -1207,7 +1258,12 @@ it.each(["grid", "list"])(
       ],
     });
     openView(
-      { tasks: [task(READY)], flowConversations: [], toolConversations: [] },
+      {
+        tasks: [task(READY)],
+        flowConversations: [],
+        toolConversations: [],
+        automationRuns: [],
+      },
       { path: `${VIEW_PATH}?view=${view}` },
     );
 
@@ -1247,7 +1303,12 @@ it("marks the open comment count of a document with unread comments, and their t
     ],
   });
   openView(
-    { tasks: [task(READY)], flowConversations: [], toolConversations: [] },
+    {
+      tasks: [task(READY)],
+      flowConversations: [],
+      toolConversations: [],
+      automationRuns: [],
+    },
     { path: `${VIEW_PATH}?view=list` },
   );
 
@@ -1287,6 +1348,7 @@ it.each([
       tasks: [task(READY)],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
 
     expect(await screen.findAllByRole("listitem")).toHaveLength(2);
@@ -1308,6 +1370,7 @@ it("says a ready task is on, and offers to turn it off", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(await turnButton("Turn off")).toBeInTheDocument();
@@ -1332,6 +1395,7 @@ it.each([
       tasks: [task(worktree)],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
 
     await titleHeading();
@@ -1353,6 +1417,7 @@ it("offers neither to rename nor archive a picked up task, which keeps its membe
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const heading = await titleHeading();
@@ -1419,6 +1484,7 @@ it("lists the documents and comments of the member's task on a picked up task, a
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const main = await screen.findByRole("main", { name: "Task" });
@@ -1467,6 +1533,7 @@ it("says a picked up task with a session on is on, as a task of mine does, and t
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const main = await screen.findByRole("main", { name: "Task" });
@@ -1499,6 +1566,7 @@ it("says a picked up task turned off is off, offers to turn it on, and says a ne
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const main = await screen.findByRole("main", { name: "Task" });
@@ -1516,6 +1584,7 @@ it("turns a picked up task on and stays on its page once the host answered", asy
     tasks: [task(READY, { ...PICKED_UP, state: "off" })],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   fireEvent.click(await turnButton("Turn on"));
@@ -1542,6 +1611,7 @@ it("greys Turn on out on a picked up task when Claude Code is missing", async ()
     tasks: [task(READY, { ...PICKED_UP, state: "off" })],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const button = await turnButton("Turn on");
@@ -1567,6 +1637,7 @@ it("says a picked up task whose scripts stopped is on, and offers to turn it off
     tasks: [task(READY, PICKED_UP)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const main = await screen.findByRole("main", { name: "Task" });
@@ -1586,6 +1657,7 @@ it("says a picked up task whose member archived it is off, with no turn, and say
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const main = await screen.findByRole("main", { name: "Task" });
@@ -1609,6 +1681,7 @@ it("heads a picked up task with who created it", async () => {
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const main = await screen.findByRole("main", { name: "Task" });
@@ -1623,6 +1696,7 @@ it("heads a task of mine with no creator", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const main = await screen.findByRole("main", { name: "Task" });
@@ -1641,6 +1715,7 @@ it("does not open the title of a picked up task for renaming when the URL asks f
       ],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     },
     { path: `${VIEW_PATH}?rename=true` },
   );
@@ -1657,6 +1732,7 @@ it("turns the task off at once, says its worktree and branch are kept, and asks 
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   fireEvent.click(await turnButton("Turn off"));
@@ -1680,6 +1756,7 @@ it("turns an off task on at once, and says it is turning on", async () => {
     tasks: [task(READY, { state: "off" })],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   fireEvent.click(await turnButton("Turn on"));
@@ -1698,6 +1775,7 @@ it("puts the task back on and says so when the host refuses to turn it off", asy
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   fireEvent.click(await turnButton("Turn off"));
@@ -1715,11 +1793,13 @@ it("sends two quick turns to the host one after the other, and ends in the last 
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   openView({
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   fireEvent.click(await turnButton("Turn off"));
@@ -1743,6 +1823,7 @@ it("greys Turn on out when Claude Code is missing, and turns nothing on", async 
     tasks: [task(READY, { state: "off" })],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const button = await turnButton("Turn on");
@@ -1761,6 +1842,7 @@ it("forgets what it knew of the task's scripts once the host turned it off, and 
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const launch = scriptRunQuery(TASK_ID, "launch").queryKey;
   const teardown = scriptRunQuery(TASK_ID, "teardown").queryKey;
@@ -1798,6 +1880,7 @@ it("shows the question the route gives it beside the task", async () => {
       tasks: [task(READY, { state: "off" })],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     },
     { question: <p>Trust teardown?</p> },
   );
@@ -1812,6 +1895,7 @@ it("stays on the task's view once the host turned it on, where the task is on, a
     tasks: [task(READY, { state: "off" })],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   fireEvent.click(await turnButton("Turn on"));
@@ -1837,6 +1921,7 @@ it("stays on the view when the host refuses to turn the task on", async () => {
     tasks: [task(READY, { state: "off" })],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   fireEvent.click(await turnButton("Turn on"));
@@ -1854,6 +1939,7 @@ it("stays on the view once the host turned the task off", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   fireEvent.click(await turnButton("Turn off"));
@@ -1961,6 +2047,7 @@ it("adds the flow's next step and its graph to More actions, before Archive, and
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   await screen.findByRole("region", { name: "Flow run" });
 
@@ -1996,7 +2083,12 @@ it("shows the run its address names, unfolded on its graph, and the last one oth
   });
   host.flowRun.mockResolvedValue(FLOW_RUN);
   openView(
-    { tasks: [task(READY)], flowConversations: [], toolConversations: [] },
+    {
+      tasks: [task(READY)],
+      flowConversations: [],
+      toolConversations: [],
+      automationRuns: [],
+    },
     { path: `${VIEW_PATH}?graph=true&run=${FLOW_TASK_RUN.runId}` },
   );
 
@@ -2037,6 +2129,7 @@ it("moves the task's flow to its next step on the shortcut, once for two quick p
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   await vi.waitFor(() => {
     expect(host.flowRun).toHaveBeenCalledWith({ sessionId: FLOW_SESSION });
@@ -2068,6 +2161,7 @@ it("offers no next step while the task's worktree is missing, from the menu or t
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   await vi.waitFor(() => {
     expect(host.flowRun).toHaveBeenCalledWith({ sessionId: FLOW_SESSION });

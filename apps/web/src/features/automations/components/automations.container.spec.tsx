@@ -339,6 +339,7 @@ function detailOf(
     agent: null,
     inputs: { client: "acme" },
     secretInputs: [{ name: "token", kept: true }],
+    needsEvent: false,
     ...more,
   };
 }
@@ -958,6 +959,18 @@ it("starts a run on demand and shows it on top", async () => {
     "NowWorking, step 1 of 5",
   );
   expect(host.runNow).toHaveBeenCalledWith({ id: ID });
+});
+
+it("offers no run on demand when the flow needs what an event brings", async () => {
+  host.get.mockResolvedValue({
+    automation: detailOf({}, { inputs: {}, needsEvent: true }),
+  });
+  openAt(`/automations/${ID}`);
+
+  expect(await screen.findByRole("link", { name: "Edit" })).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Run now" }),
+  ).not.toBeInTheDocument();
 });
 
 it("says why a paused automation does not run, and leads to the input to fill in", async () => {

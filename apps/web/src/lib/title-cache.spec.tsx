@@ -40,6 +40,7 @@ function list(task: string, session: string): TaskList {
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   };
 }
 

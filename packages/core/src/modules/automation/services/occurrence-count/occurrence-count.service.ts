@@ -18,4 +18,18 @@ export class OccurrenceCountService {
       .executeTakeFirstOrThrow();
     return Number(total);
   }
+
+  public async startedOnEvents(
+    automationId: string,
+    { after }: { after: Date },
+  ): Promise<number> {
+    const { started } = await this.db
+      .selectFrom("automation_occurrence")
+      .select((select) => select.fn.countAll<number | string>().as("started"))
+      .where("automation_id", "=", automationId)
+      .where("trigger", "=", "event")
+      .where("started_at", ">", after)
+      .executeTakeFirstOrThrow();
+    return Number(started);
+  }
 }

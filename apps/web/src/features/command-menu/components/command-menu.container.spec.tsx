@@ -139,6 +139,7 @@ function workOn(tasks: readonly Task[]): number {
     tools: null,
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   };
   return (
     search(tasksSource(context), "rate").work +
@@ -206,6 +207,7 @@ async function renderHome(
     tasks,
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   seed(queryClient);
   render(

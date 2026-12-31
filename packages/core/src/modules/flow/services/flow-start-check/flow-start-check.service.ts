@@ -32,6 +32,7 @@ import {
   type ReceivingScript,
 } from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import type { StartedLaunch } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 import {
   type StartFlowTrust,
   FlowToolTrustService,
@@ -88,15 +89,10 @@ export interface TaskStartInput {
   tools: LaunchTools | null;
 }
 
-export interface FlowCheckInput {
-  launch: FlowLaunch;
-  withoutTools: readonly string[];
-  askToolsOf: readonly string[];
-}
-
 export interface StartCheck {
   flow: string | null;
   refused: string | null;
+  refusedOutside: boolean;
   missing: string[];
   missingAgents: MissingAgent[];
   questions: StartQuestion[];
@@ -157,6 +153,7 @@ export class FlowStartCheckService {
       flow: null,
       permissionMode: null,
       refused: null,
+      refusedOutside: false,
       missing: [],
       missingAgents: await this.providers.missing([
         agent ?? (await this.providers.defaultAgent()),
@@ -207,6 +204,7 @@ export class FlowStartCheckService {
       flow: launch.flow.name,
       permissionMode: launch.permissionMode,
       refused: launch.refused,
+      refusedOutside: launch.refusedOutside,
       missing,
       missingAgents,
       questions: this.withRoles(questions, launch.launchScript),
@@ -267,6 +265,7 @@ export class FlowStartCheckService {
     return {
       flow,
       refused: null,
+      refusedOutside: false,
       missing: [],
       missingAgents: [],
       questions,
@@ -329,7 +328,7 @@ export class FlowStartCheckService {
     launch,
     withoutTools,
     askToolsOf,
-  }: FlowCheckInput): Promise<FlowLaunch> {
+  }: StartedLaunch): Promise<FlowLaunch> {
     if (launch.refused !== null) {
       throw new FlowInputsRefusedException(launch.refused);
     }

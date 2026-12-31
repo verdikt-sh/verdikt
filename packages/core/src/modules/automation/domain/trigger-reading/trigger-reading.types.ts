@@ -9,6 +9,7 @@ export const TRIGGER_STOPS = [
   "tool-untrusted",
   "secret-missing",
   "burst",
+  "too-many-runs",
 ] as const;
 
 export type TriggerStop = (typeof TRIGGER_STOPS)[number];

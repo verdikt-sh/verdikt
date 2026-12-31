@@ -10,7 +10,10 @@ import type {
   InsertDueInput,
   InsertFoundInput,
 } from "@repo/core/modules/automation/database/automation/automation.repository.port";
-import { replacingTheReading } from "@repo/core/modules/automation/database/trigger-reading.tables";
+import {
+  readingUnmoved,
+  replacingTheReading,
+} from "@repo/core/modules/automation/database/trigger-reading.tables";
 import { AutomationSavedEvent } from "@repo/core/modules/automation/domain/automation/automation-saved.event";
 import { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
 import {
@@ -327,6 +330,7 @@ export class AutomationRepository implements AutomationRepositoryPort {
         .selectFrom("automation")
         .select("id")
         .where(stillFollowed(automation))
+        .where(readingUnmoved(reading))
         .executeTakeFirst();
       if (followed === undefined) {
         return;

@@ -1,5 +1,4 @@
-import type { Task } from "@repo/sdk";
-import { readsAsAutomationRun } from "@repo/sdk/automation-title";
+import type { Task, TaskList } from "@repo/sdk";
 import type { QueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 
@@ -10,6 +9,8 @@ import { inSpace, type Space } from "~/lib/in-space";
 import { loadQuery } from "~/lib/load-query";
 import { type Place, rememberPlace } from "~/lib/recent-places";
 import { firstInSidebar } from "~/lib/sidebar-sections";
+
+type ListToLandOn = Pick<TaskList, "automationRuns" | "tasks">;
 
 function taskKey(space: Space): string {
   return `verdikt:last-task:${space ?? "personal"}`;
@@ -45,16 +46,21 @@ export function rememberLastPlace(place: Place, space: Space): void {
 async function landingTaskOf(
   queryClient: QueryClient,
   {
-    tasks,
+    list,
     taskId,
     space,
-  }: { tasks: readonly Task[] | null; taskId: string | null; space: Space },
+  }: { list: ListToLandOn | null; taskId: string | null; space: Space },
 ): Promise<Task | null> {
-  const kept = tasks?.find((task) => task.id === taskId);
-  if (kept !== undefined || tasks === null) {
-    return kept ?? null;
+  if (list === null) {
+    return null;
   }
-  const runTaskIds = tasks.some(({ title }) => readsAsAutomationRun(title))
+  const { tasks, automationRuns } = list;
+  const kept = tasks.find((task) => task.id === taskId);
+  if (kept !== undefined) {
+    return kept;
+  }
+  const ran = new Set(automationRuns);
+  const runTaskIds = tasks.some(({ id }) => ran.has(id))
     ? await loadQuery(queryClient, automationListQuery(space)).then(
         ({ automations }) => runTaskIdsOf(automations),
         () => [],
@@ -63,15 +69,18 @@ async function landingTaskOf(
   return firstInSidebar(tasks, runTaskIds) ?? null;
 }
 
-async function tasksToLandOn(
+async function listToLandOn(
   queryClient: QueryClient,
   space: Space,
-): Promise<readonly Task[] | null> {
+): Promise<ListToLandOn | null> {
   return loadQuery(queryClient, {
     ...taskListQuery(),
     staleTime: Infinity,
   }).then(
-    (list) => list.tasks.filter((task) => inSpace(task, space)),
+    ({ tasks, automationRuns }) => ({
+      tasks: tasks.filter((task) => inSpace(task, space)),
+      automationRuns,
+    }),
     () => null,
   );
 }
@@ -90,14 +99,14 @@ export async function landOnLastTask({
   context: { queryClient: QueryClient };
 }): Promise<never> {
   const space = await spaceToLandIn(context.queryClient);
-  const tasks = await tasksToLandOn(context.queryClient, space);
+  const list = await listToLandOn(context.queryClient, space);
   const lastTaskId = remembered(taskKey(space));
   const task = await landingTaskOf(context.queryClient, {
-    tasks,
+    list,
     taskId: lastTaskId,
     space,
   });
-  const taskId = tasks === null ? lastTaskId : (task?.id ?? null);
+  const taskId = list === null ? lastTaskId : (task?.id ?? null);
   if (taskId === null) {
     throw redirect({ to: "/new-task", replace: true });
   }

@@ -233,6 +233,46 @@ describe("AutomationService", () => {
       });
     });
 
+    it("lets an event fill no secret, no skill, and nothing the flow does not ask", async () => {
+      bed.putFlow(
+        "report",
+        `inputs:
+  token: { type: text, secret: true, label: Token }
+  which: { type: skill }
+  note: { type: text }
+steps:
+  - id: review
+    ask: Send the report?
+`,
+      );
+      const { automation, errors } = await bed.automations.create({
+        ...DIGEST_FORM,
+        flow: { level: "project", name: "report" },
+        orgId: null,
+        repoId: bed.repoId,
+        launchText: null,
+        starts: {
+          ...TOOL_START,
+          fills: {
+            inputs: {
+              token: "title",
+              which: "title",
+              note: "title",
+              gone: "title",
+            },
+            launchText: null,
+          },
+        },
+      });
+
+      expect(automation).toBeNull();
+      expect(errors?.inputs).toEqual([
+        { name: "token", label: "Token", kind: "not-for-events" },
+        { name: "which", label: null, kind: "not-for-events" },
+        { name: "gone", label: null, kind: "unknown" },
+      ]);
+    });
+
     it("stays unpaused once checked again while an event fills what is missing, and is paused for any other input", async () => {
       const { id } = await createAutomation(bed, {
         inputs: {},

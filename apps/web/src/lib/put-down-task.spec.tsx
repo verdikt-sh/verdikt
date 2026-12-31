@@ -97,7 +97,12 @@ function sessionOf(id: string): Session {
 }
 
 function listOf(...tasks: Task[]): TaskList {
-  return { tasks, flowConversations: [], toolConversations: [] };
+  return {
+    tasks,
+    flowConversations: [],
+    toolConversations: [],
+    automationRuns: [],
+  };
 }
 
 function clientBehind(...tasks: Task[]): QueryClient {
@@ -165,6 +170,7 @@ it("opens the member task on the Board in place of a session of a task put down"
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   await expect(open(`/tasks/${TASK}/sessions/${SESSION}`)).resolves.toBe(
@@ -177,6 +183,7 @@ it("opens the session of a task still picked up, without asking for the member t
     tasks: [PICKED_UP],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   await expect(open(`/tasks/${TASK}/sessions/${SESSION}`)).resolves.toBe(
@@ -190,6 +197,7 @@ it("stays on the session of a task that is neither listed nor a member task", as
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   host.memberTask.mockResolvedValue(null);
 
@@ -255,6 +263,7 @@ it("sends the new session page of a picked-up task its member archived or remove
       ],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
 
     await expect(openNewSession()).resolves.toBe(`/tasks/${TASK}`);
@@ -266,6 +275,7 @@ it("opens the new session page of a task picked up and still going", async () =>
     tasks: [PICKED_UP],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   await expect(openNewSession()).resolves.toBe(`/tasks/${TASK}/new-session`);
@@ -276,6 +286,7 @@ it("opens the new session page of a member task that is not in the sidebar", asy
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   await expect(openNewSession()).resolves.toBe(`/tasks/${TASK}/new-session`);
@@ -287,6 +298,7 @@ it("sends the new session page of a member task archived meanwhile to the member
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   host.memberTask.mockResolvedValue({
     ...MEMBER_TASK,
@@ -301,6 +313,7 @@ it("stays on the session being started on a member task the list does not hold y
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const queryClient = new QueryClient();
   const start = queryClient.getMutationCache().build(queryClient, {

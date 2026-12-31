@@ -249,6 +249,7 @@ beforeEach(() => {
     tasks: [task(OTHER, "billing")],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   queryClient.setQueryData(archivedQuery().queryKey, ARCHIVED);
 });
@@ -453,6 +454,7 @@ it("drops a read of Archived started before the click, so it cannot bring the ro
     sessions: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const held = Promise.withResolvers<RestoredTask>();
   host.restore.mockReturnValue(held.promise);
@@ -502,6 +504,7 @@ it("drops a read of the task list started before the answer, so it cannot take t
     tasks: [task(OTHER, "billing")],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   await settled();
 
@@ -740,6 +743,7 @@ describe("restoring a session", () => {
       tasks: [task(OTHER, "billing")],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
     await settled();
 
@@ -753,6 +757,7 @@ describe("restoring a session", () => {
       tasks: [{ ...task(OTHER, "billing"), sessions: [earlier] }],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
     const fresh = Promise.withResolvers<TaskList>();
     host.list
@@ -775,6 +780,7 @@ describe("restoring a session", () => {
       ],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
 
     await vi.waitFor(() => {
@@ -850,6 +856,7 @@ describe("restoring the missing worktree of a task", () => {
       tasks: [task(OTHER, "billing"), task(RESTORED, "rate-limiting")],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   });
 
@@ -935,6 +942,7 @@ describe("restoring the missing worktree of a task", () => {
       tasks: [task(RESTORED, "rate-limiting")],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
     observe(() => useQuery(taskListQuery()));
     await mount(`/tasks/${RESTORED}/work`);

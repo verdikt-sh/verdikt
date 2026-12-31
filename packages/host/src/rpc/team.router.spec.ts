@@ -561,6 +561,7 @@ describe("the team over the host router", () => {
       tasks: [],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   });
 
@@ -578,6 +579,7 @@ describe("the team over the host router", () => {
       tasks: [],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   });
 
@@ -596,6 +598,7 @@ describe("the team over the host router", () => {
       tasks: [],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
     await expect(
       client.team.putDown({ taskId: THEIR_TASK }),

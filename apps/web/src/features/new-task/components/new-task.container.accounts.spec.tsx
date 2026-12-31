@@ -187,6 +187,7 @@ async function openAt(
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   if (overview !== null) {
     queryClient.setQueryData<AgentAccountOverviewSnapshot>(

@@ -230,6 +230,8 @@ export function errorTexts(
     invalid: (input: string) =>
       `The flow ${token} does not take this value of "${input}".`,
     unknown: (input: string) => `The flow ${token} has no input "${input}".`,
+    "not-for-events": (input: string) =>
+      `An event cannot fill "${input}": it is a secret or a skill.`,
   };
   return [
     ...(name === null

@@ -136,6 +136,7 @@ function listWith(...sessionIds: string[]): TaskList {
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   };
 }
 

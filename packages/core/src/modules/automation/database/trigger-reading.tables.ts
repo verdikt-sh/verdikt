@@ -1,5 +1,13 @@
 import type { AutomationDb } from "@repo/core/modules/automation/database/automation.tables";
-import type { InsertQueryBuilder, InsertResult, Kysely } from "kysely";
+import type { TriggerReadingAggregate } from "@repo/core/modules/automation/domain/trigger-reading/trigger-reading.aggregate";
+import type {
+  Expression,
+  ExpressionBuilder,
+  InsertQueryBuilder,
+  InsertResult,
+  Kysely,
+  SqlBool,
+} from "kysely";
 
 type AutomationTables =
   AutomationDb extends Kysely<infer Tables> ? Tables : never;
@@ -26,4 +34,29 @@ export function replacingTheReading(insert: ReadingInsert): ReadingInsert {
       key_owner: update.ref("excluded.key_owner"),
     })),
   );
+}
+
+type OnAnAutomation = (
+  where: ExpressionBuilder<AutomationTables, "automation">,
+) => Expression<SqlBool>;
+
+export function readingUnmoved({
+  id,
+  resumedAt,
+}: TriggerReadingAggregate): OnAnAutomation {
+  return (row) =>
+    row.not(
+      row.exists(
+        row
+          .selectFrom("trigger_reading")
+          .select("automation_id")
+          .where("automation_id", "=", id)
+          .where((where) =>
+            where.or([
+              where("stop", "is not", null),
+              where("resumed_at", "is distinct from", resumedAt),
+            ]),
+          ),
+      ),
+    );
 }

@@ -195,6 +195,7 @@ it("heads the route with the task's title, which opens the task", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const title = within(screen.getByRole("banner")).getByRole("link", {
@@ -212,6 +213,7 @@ it("says the worktree is being created", async () => {
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(screen.getByText("Creating the worktree…")).toBeInTheDocument();
@@ -222,6 +224,7 @@ it("shows the task's shell once launch passed", async () => {
     tasks: [task(READY, "ada/fix-the-login")],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(await screen.findByText("The task shell")).toBeInTheDocument();
@@ -235,6 +238,7 @@ it("shows the task's shell when the repo has no launch.sh", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(await screen.findByText("The task shell")).toBeInTheDocument();
@@ -248,6 +252,7 @@ it("waits while launch is starting", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   await vi.waitFor(() => {
@@ -277,6 +282,7 @@ it("asks to trust a new launch.sh behind the screen that waits for it, and trust
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   fireEvent.click(
     await screen.findByRole("button", { name: /Trust and run/u }),
@@ -304,6 +310,7 @@ it("reads launch.sh again, without saying it did not run, when the run waits on 
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   await vi.waitFor(() => {
@@ -337,6 +344,7 @@ it("declines from the question, and says launch did not run, with the way to rev
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   fireEvent.click(await screen.findByRole("button", { name: "Don't run" }));
 
@@ -370,6 +378,7 @@ it("closes the question and waits for launch as soon as it is trusted, before th
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   fireEvent.click(
     await screen.findByRole("button", { name: /Trust and run/u }),
@@ -391,6 +400,7 @@ it("asks again when the host refuses the trust, and says why", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   fireEvent.click(
     await screen.findByRole("button", { name: /Trust and run/u }),
@@ -415,6 +425,7 @@ it("says launch did not run as soon as it is declined, before the host answers",
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   fireEvent.click(await screen.findByRole("button", { name: "Don't run" }));
 
@@ -443,6 +454,7 @@ it("shows a script asked to run again as under way until the host answers, and a
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const again = await screen.findByRole("button", { name: "Run again" });
 
@@ -463,6 +475,7 @@ it("shows the review of a declined script as under way until the host answers", 
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const review = await screen.findByRole("button", {
     name: "Review the script",
@@ -498,6 +511,7 @@ it("shows the log of a failed launch, says the agent has not started, and runs i
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -535,6 +549,7 @@ it("says after ten minutes that launch.sh is still running, and stops it", async
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(
@@ -560,6 +575,7 @@ it("offers no stop before ten minutes", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(
@@ -580,6 +596,7 @@ it("shows a launch the host never ran on a ready worktree as failed, and runs it
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -616,6 +633,7 @@ it("shows the PATH launch.sh saw when a command was not found", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const log = await screen.findByRole("log");
@@ -656,6 +674,7 @@ it("follows what a running launch writes", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(await screen.findByText("linking")).toBeInTheDocument();
@@ -670,6 +689,7 @@ it("tells why the host refused to run launch again", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   fireEvent.click(
     await screen.findByRole("button", { name: "Review the script" }),
@@ -687,6 +707,7 @@ it("says when the scripts could not be read", async () => {
     tasks: [task(READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(
@@ -706,6 +727,7 @@ it("says why the worktree failed, and tries it again", async () => {
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(screen.getByRole("alert")).toHaveTextContent(
@@ -729,6 +751,7 @@ it("offers no other try for a worktree that was never made", async () => {
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(screen.getByRole("alert")).toBeVisible();
@@ -738,7 +761,12 @@ it("offers no other try for a worktree that was never made", async () => {
 });
 
 it("shows the page is not found for a task it does not know", async () => {
-  await openWork({ tasks: [], flowConversations: [], toolConversations: [] });
+  await openWork({
+    tasks: [],
+    flowConversations: [],
+    toolConversations: [],
+    automationRuns: [],
+  });
 
   expect(await screen.findByText("Page not found")).toBeInTheDocument();
 });
@@ -790,6 +818,7 @@ it("shows what teardown did on a task that is off, above the bar that says so, a
     tasks: [OFF_TASK],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(
@@ -816,6 +845,7 @@ it.each([["absent" as const], ["idle" as const]])(
       tasks: [OFF_TASK],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
 
     expect(await screen.findByText(OFF_BAR)).toBeInTheDocument();
@@ -832,6 +862,7 @@ it("waits while teardown is starting on a task that is off", async () => {
     tasks: [OFF_TASK],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   await vi.waitFor(() => {
@@ -864,6 +895,7 @@ it("asks to trust teardown on a task that is off, and trusts it, or says it did 
     tasks: [OFF_TASK],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   expect(
     await screen.findByText("Waiting for your decision on teardown.sh"),
@@ -903,6 +935,7 @@ it("reads teardown.sh again when its run waits on a question the host no longer 
     tasks: [OFF_TASK],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   await vi.waitFor(() => {
@@ -933,6 +966,7 @@ it("says teardown failed above the bar that still says the task is off, and runs
     tasks: [OFF_TASK],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   const failed = await screen.findByRole("alert");

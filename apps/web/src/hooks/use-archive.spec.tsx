@@ -128,6 +128,7 @@ const LIST: TaskList = {
   ],
   flowConversations: [],
   toolConversations: [],
+  automationRuns: [],
 };
 
 function Archiver() {
@@ -242,6 +243,7 @@ it("goes to New task when the last task on screen is archived", async () => {
     tasks: [task(FIRST, "rate-limiting")],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   host.archive.mockResolvedValue(null);
   const router = await mount(`/tasks/${FIRST}`);
@@ -538,6 +540,7 @@ describe("a session", () => {
       tasks: [WITH_SESSIONS, task(SECOND, "login-page")],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   });
 
@@ -732,6 +735,7 @@ describe("asking to archive", () => {
       tasks: [WITH_SESSIONS, task(SECOND, "login-page")],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   });
 

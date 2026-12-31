@@ -136,6 +136,20 @@ export function secretsErrorOf({
       });
 }
 
+function inputErrorOf(
+  kind: Exclude<AutomationErrors["inputs"][number]["kind"], "unknown">,
+  { flow, input }: { flow: string; input: string },
+): string {
+  switch (kind) {
+    case "missing":
+      return messageOf("FLOW_FORM.MISSING", { flow, input }).text;
+    case "not-for-events":
+      return textOf("AUTOMATION.INPUT_NOT_FOR_EVENTS", { input });
+    case "invalid":
+      return textOf("AUTOMATION.INPUT_REFUSED", { flow });
+  }
+}
+
 export function inputErrorsOf(
   { inputs }: Pick<AutomationErrors, "inputs">,
   flow: KnownFlow,
@@ -147,15 +161,7 @@ export function inputErrorsOf(
         return [];
       }
       return [
-        [
-          name,
-          kind === "missing"
-            ? messageOf("FLOW_FORM.MISSING", {
-                flow: flow.token,
-                input: labelOf(input),
-              }).text
-            : textOf("AUTOMATION.INPUT_REFUSED", { flow: flow.token }),
-        ],
+        [name, inputErrorOf(kind, { flow: flow.token, input: labelOf(input) })],
       ];
     }),
   );

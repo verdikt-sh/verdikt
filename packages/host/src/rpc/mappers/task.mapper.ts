@@ -174,6 +174,7 @@ export function toTaskList(list: ListTasksResponseDto): TaskList {
     toolConversations: list.toolConversations.map((conversation) =>
       toToolConversation(conversation),
     ),
+    automationRuns: [...list.automationRuns],
   };
 }
 
