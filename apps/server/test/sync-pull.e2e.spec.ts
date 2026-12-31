@@ -21,6 +21,7 @@ import {
   serverClient,
   useServerEnvironment,
 } from "./server-under-test";
+import { type ApplyWaiting, waitingPoliciesOf } from "./storage-fixtures";
 import {
   SyncFixtures,
   automationSave,
@@ -97,6 +98,7 @@ describe("the changes an app pulls after a number", () => {
   let ownerId: string;
   let owner: ServerClient;
   let alex: Joined;
+  let applyWaiting: ApplyWaiting;
 
   beforeAll(async () => {
     container = await startPostgres();
@@ -107,6 +109,7 @@ describe("the changes an app pulls after a number", () => {
     let ownerToken: string;
     ({ sessionToken: ownerToken, memberId: ownerId } =
       await fixtures.signUpOwner(serverClient(baseUrl)));
+    applyWaiting = await waitingPoliciesOf(app, fixtures);
     owner = serverClient(baseUrl, ownerToken);
     alex = await join({ baseUrl, owner, email: "alex.martin@example.com" });
   });
@@ -660,6 +663,7 @@ describe("the changes an app pulls after a number", () => {
     const before = await sync.reached();
 
     await setKeep(owner, { kind: "documents", keep: false });
+    await applyWaiting();
     await vi.waitFor(async () => {
       await expect(sync.livingOf("document")).resolves.toEqual([]);
     });

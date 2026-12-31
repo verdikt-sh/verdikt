@@ -9,6 +9,7 @@ import { CONVERSATION_COPY_LARGEST_BYTES } from "@repo/server-contract/conversat
 import {
   CONVERSATION_DELETION_FEATURE,
   CONVERSATION_READING_FEATURE,
+  CONVERSATION_SIDE_FILES_FEATURE,
 } from "@repo/server-contract/protocol";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { Kysely, PostgresDialect, sql } from "kysely";
@@ -32,6 +33,7 @@ import {
   testBlobDir,
   useServerEnvironment,
 } from "./server-under-test";
+import { type ApplyWaiting, waitingPoliciesOf } from "./storage-fixtures";
 
 const MIB = 1024 * 1024;
 
@@ -95,6 +97,37 @@ function send(
       type: "application/gzip",
     }),
   });
+}
+
+interface Side {
+  copy: string;
+  path: string;
+  content: Uint8Array;
+  file?: string;
+  isWhole?: boolean;
+}
+
+async function sendBeside(
+  client: ServerClient,
+  { copy, path, content, file = randomUUIDv7(), isWhole = true }: Side,
+): Promise<string> {
+  for (const { bytes, ...chunk } of chunksOf(content)) {
+    const isLast = chunk.start + bytes.length === content.length;
+    await client.conversations.appendSideChunk({
+      query: {
+        ...chunk,
+        copy,
+        file,
+        path,
+        hash: sha256(bytes),
+        ...(isLast && isWhole ? { whole: sha256(content) } : {}),
+      },
+      body: new File([gzipSync(bytes)], "chunk.gz", {
+        type: "application/gzip",
+      }),
+    });
+  }
+  return file;
 }
 
 function chunksOf(file: Uint8Array): Chunk[] {
@@ -184,6 +217,7 @@ describe("a conversation copied to the server chunk by chunk, read by its author
   let owner: ServerClient;
   let ownerToken: string;
   let alex: Joined;
+  let applyWaiting: ApplyWaiting;
 
   beforeAll(async () => {
     container = await startPostgres();
@@ -193,6 +227,7 @@ describe("a conversation copied to the server chunk by chunk, read by its author
     ({ sessionToken: ownerToken } = await fixtures.signUpOwner(
       serverClient(baseUrl),
     ));
+    applyWaiting = await waitingPoliciesOf(app, fixtures);
     owner = serverClient(baseUrl, ownerToken);
     alex = await join({ baseUrl, owner, email: "alex.martin@example.com" });
     db = new Kysely<ConversationsTables>({
@@ -576,6 +611,146 @@ describe("a conversation copied to the server chunk by chunk, read by its author
     });
   });
 
+  describe("with the files its agent keeps beside it", () => {
+    const PATH = "subagents/agent-1.jsonl";
+
+    it("says it keeps them", async () => {
+      const { features } = await alex.client.compatibility.get();
+
+      expect(features).toContain(CONVERSATION_SIDE_FILES_FEATURE);
+    });
+
+    it("gives each back whole to the member who sent it, apart from the conversations", async () => {
+      const main = await sent(alex.client, { file: conversationOf(500) });
+      const content = conversationOf(MIB + 700);
+
+      const file = await sendBeside(alex.client, {
+        copy: main.copy,
+        path: PATH,
+        content,
+      });
+
+      await expect(
+        alex.client.conversations.listSideFiles({ copy: main.copy }),
+      ).resolves.toEqual({
+        files: [
+          {
+            id: file,
+            path: PATH,
+            chunks: 2,
+            bytes: content.length,
+            hash: sha256(content),
+            complete: true,
+          },
+        ],
+        nextCursor: null,
+      });
+      const back = await readBack(alex.client, { copy: file, chunks: 2 });
+      expect(back.equals(content)).toBe(true);
+      const { copies } = await alex.client.conversations.listCopies({
+        sessions: [main.session],
+      });
+      expect(copies.map(({ id }) => id)).toEqual([main.copy]);
+    });
+
+    it("is not listed before its last chunk, then takes the place of the version before", async () => {
+      const main = await sent(alex.client, { file: conversationOf(500) });
+      const first = await sendBeside(alex.client, {
+        copy: main.copy,
+        path: PATH,
+        content: conversationOf(300),
+      });
+      const second = randomUUIDv7();
+      const next = {
+        copy: main.copy,
+        path: PATH,
+        file: second,
+        content: conversationOf(400),
+      };
+      const listed = async () =>
+        (
+          await alex.client.conversations.listSideFiles({ copy: main.copy })
+        ).files.map(({ id }) => id);
+
+      await sendBeside(alex.client, { ...next, isWhole: false });
+      await expect(listed()).resolves.toEqual([first]);
+      await sendBeside(alex.client, next);
+
+      await expect(listed()).resolves.toEqual([second]);
+      expect(await refusalOf(alex.client, first)).toContain(
+        "CONVERSATIONS.NOT_FOUND",
+      );
+    });
+
+    it("answers another member, an administrator included, as for a copy that does not exist", async () => {
+      const main = await sent(alex.client, { file: conversationOf(500) });
+      const content = conversationOf(300);
+      const file = await sendBeside(alex.client, {
+        copy: main.copy,
+        path: PATH,
+        content,
+      });
+      const missing = randomUUIDv7();
+
+      const refusals = await Promise.all(
+        [main.copy, missing].map((copy) =>
+          owner.conversations.listSideFiles({ copy }).then(
+            () => null,
+            (reason: unknown) => JSON.stringify(reason),
+          ),
+        ),
+      );
+
+      expect(refusals[0]).toContain("CONVERSATIONS.NOT_FOUND");
+      expect(refusals[0]).toBe(refusals[1]);
+      expect(await refusalOf(owner, file)).toBe(
+        await refusalOf(owner, missing),
+      );
+      await expect(
+        sendBeside(owner, { copy: main.copy, path: PATH, content }),
+      ).rejects.toMatchObject({ status: 409 });
+      await expect(
+        sendBeside(owner, { copy: main.copy, path: PATH, content, file }),
+      ).rejects.toMatchObject({ status: 409 });
+    });
+
+    it.each(["/etc/passwd", "../other.jsonl", "a/../../b", "a//b", "a\\b"])(
+      "refuses the path %s",
+      async (path) => {
+        const main = await sent(alex.client, { file: conversationOf(500) });
+
+        await expect(
+          sendBeside(alex.client, {
+            copy: main.copy,
+            path,
+            content: conversationOf(10),
+          }),
+        ).rejects.toMatchObject({ status: 400 });
+      },
+    );
+
+    it("leaves with the copies of its task", async () => {
+      const main = await sent(alex.client, { file: conversationOf(500) });
+      const file = await sendBeside(alex.client, {
+        copy: main.copy,
+        path: PATH,
+        content: conversationOf(300),
+      });
+      expect(await blobsOf(file)).toHaveLength(1);
+
+      await alex.client.conversations.deleteCopies({ taskId: main.task });
+
+      expect(await blobsOf(file)).toEqual([]);
+      await expect(
+        db
+          .selectFrom("conversation_copy")
+          .select("id")
+          .where("id", "in", [main.copy, file])
+          .execute(),
+      ).resolves.toEqual([]);
+    });
+  });
+
   it("hands no part of a conversation to a pull", async () => {
     const copy = newCopy();
     await send(owner, {
@@ -627,6 +802,62 @@ describe("a conversation copied to the server chunk by chunk, read by its author
     ).resolves.toEqual({});
   });
 
+  it("lets a member mark the copies only the server still has, their own only", async () => {
+    const [mine, theirs] = [newCopy(), newCopy()];
+    const first = { seq: 0, start: 0, bytes: conversationOf(500) };
+    await send(owner, { ...mine, ...first });
+    await send(alex.client, { ...theirs, ...first });
+    const copyIds = [mine.copy, theirs.copy];
+    const marked = async () => {
+      const rows = await db
+        .selectFrom("conversation_copy")
+        .select("id")
+        .where("id", "in", copyIds)
+        .where("moved_at", "is not", null)
+        .execute();
+      return rows.map(({ id }) => id);
+    };
+
+    await expect(
+      owner.conversations.markMoved({ copyIds, isMoved: true }),
+    ).resolves.toEqual({ copyIds: [mine.copy] });
+    await expect(marked()).resolves.toEqual([mine.copy]);
+
+    await owner.conversations.markMoved({ copyIds, isMoved: false });
+    await expect(marked()).resolves.toEqual([]);
+  });
+
+  it("answers stored for the chunks sent again after a prune, and restores nothing under the same copy", async () => {
+    const copy = newCopy();
+    const first = { seq: 0, start: 0, bytes: conversationOf(500) };
+    await send(owner, { ...copy, ...first });
+    const { ConversationPruningService } =
+      await import("~/conversations/conversation-pruning.service");
+    await sql`
+      insert into task (id, org_id, owner, visibility, title, repo_name,
+        position, state, created_at, updated_at, archived_at)
+      select ${copy.task}, org_id, owner, 'organization', 'Archived',
+        'shop', 1, 'on', now(), now(), now() - interval '1 day'
+      from conversation_copy where id = ${copy.copy}`.execute(db);
+    await app.get(ConversationPruningService, { strict: false }).prune({
+      keep: true,
+      maxAgeDays: null,
+      maxBytes: null,
+      archivedBefore: new Date(),
+      grant: null,
+    });
+    expect(await blobsOf(copy.copy)).toEqual([]);
+
+    await expect(send(owner, { ...copy, ...first })).resolves.toEqual({
+      stored: true,
+    });
+    expect(await blobsOf(copy.copy)).toEqual([]);
+
+    const again = { ...copy, copy: randomUUIDv7() };
+    await send(owner, { ...again, ...first });
+    expect(await blobsOf(again.copy)).toHaveLength(1);
+  });
+
   async function storedBytes(): Promise<number> {
     const rows = await db
       .selectFrom("conversation_copy")
@@ -661,6 +892,7 @@ describe("a conversation copied to the server chunk by chunk, read by its author
     });
 
     it("stores a new chunk, and removes the oldest by about what arrived, never down to the cap", async () => {
+      await fullOwner.sync.pull({ after: 0 });
       const copy = newCopy();
 
       await expect(
@@ -716,14 +948,30 @@ describe("a conversation copied to the server chunk by chunk, read by its author
       await expect(storedBytes()).resolves.toBe(before);
     });
 
-    it("turns the conversations off: what is stored leaves, what arrives is accepted and not written", async () => {
+    it("refuses that the comments stop once full, naming why", async () => {
+      await expect(
+        owner.storage.setPolicy({
+          kind: "comments",
+          keep: true,
+          maxAgeDays: null,
+          maxBytes: 1_000,
+          whenFull: "stop",
+          confirmed: true,
+          revision: 1,
+        }),
+      ).rejects.toMatchObject({ code: "STORAGE.STOP_REFUSED", status: 400 });
+    });
+
+    it("turns the conversations off once the change waited: what is stored leaves, what arrives is accepted and not written", async () => {
       const kept = newCopy();
       const first = conversationOf(500);
       await send(owner, { ...kept, seq: 0, start: 0, bytes: first });
 
       await expect(
         owner.storage.setPolicy({ ...off, confirmed: true, revision: 1 }),
-      ).resolves.toEqual({ revision: 2 });
+      ).resolves.toEqual({ revision: 2, effectiveAt: expect.any(String) });
+      expect(await blobsOf(kept.copy)).toHaveLength(1);
+      await applyWaiting();
       await vi.waitFor(async () => {
         expect(await storedBytes()).toBe(0);
         expect(await blobsOf(kept.copy)).toEqual([]);

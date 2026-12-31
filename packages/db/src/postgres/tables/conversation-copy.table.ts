@@ -15,6 +15,12 @@ export interface ConversationCopyTable {
   created_at: Date;
   updated_at: Date;
   deletion_asked_at: Generated<Date | null>;
+  moved_at: Generated<Date | null>;
+  side_of: Generated<string | null>;
+  side_path: Generated<string | null>;
+  whole_hash: Generated<string | null>;
+  replaced_ids_json: Generated<string | null>;
+  erased_at: Generated<Date | null>;
 }
 
 export const CONVERSATION_COPY_COLUMNS = {
@@ -31,4 +37,10 @@ export const CONVERSATION_COPY_COLUMNS = {
   created_at: { kind: "timestamp", nullable: false, optional: false },
   updated_at: { kind: "timestamp", nullable: false, optional: false },
   deletion_asked_at: { kind: "timestamp", nullable: true, optional: true },
+  moved_at: { kind: "timestamp", nullable: true, optional: true },
+  side_of: { kind: "text", nullable: true, optional: true },
+  side_path: { kind: "text", nullable: true, optional: true },
+  whole_hash: { kind: "text", nullable: true, optional: true },
+  replaced_ids_json: { kind: "text", nullable: true, optional: true },
+  erased_at: { kind: "timestamp", nullable: true, optional: true },
 } as const satisfies TableColumns<ConversationCopyTable>;

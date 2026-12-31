@@ -67,6 +67,18 @@ import {
   type MemberTaskLabelTable,
 } from "@repo/db/postgres/tables/member-task-label.table";
 import {
+  REPLACED_DOCUMENT_COLUMNS,
+  type ReplacedDocumentTable,
+} from "@repo/db/postgres/tables/replaced-document.table";
+import {
+  SEND_REPORT_COLUMNS,
+  type SendReportTable,
+} from "@repo/db/postgres/tables/send-report.table";
+import {
+  SEND_RULE_COLUMNS,
+  type SendRuleTable,
+} from "@repo/db/postgres/tables/send-rule.table";
+import {
   SERVER_SETTING_COLUMNS,
   type ServerSettingTable,
 } from "@repo/db/postgres/tables/server-setting.table";
@@ -78,6 +90,14 @@ import {
   STORAGE_ALERT_COLUMNS,
   type StorageAlertTable,
 } from "@repo/db/postgres/tables/storage-alert.table";
+import {
+  STORAGE_HOLD_COLUMNS,
+  type StorageHoldTable,
+} from "@repo/db/postgres/tables/storage-hold.table";
+import {
+  STORAGE_LIMIT_COLUMNS,
+  type StorageLimitTable,
+} from "@repo/db/postgres/tables/storage-limit.table";
 import {
   STORAGE_POLICY_COLUMNS,
   type StoragePolicyTable,
@@ -124,6 +144,14 @@ export interface PrunedThroughColumn {
   pruned_through: ColumnType<Date | null, Date | null | undefined, Date | null>;
 }
 
+export interface ArchiveSeenColumn {
+  archive_seen_at: ColumnType<
+    Date | null,
+    Date | null | undefined,
+    Date | null
+  >;
+}
+
 export type PrunableTableName = "document" | "comment_thread" | "comment";
 
 export interface OwnerTables {
@@ -135,7 +163,8 @@ type NumberedTables = SyncedDatabase & OwnerTables;
 export type SyncSeqTables = {
   [Table in keyof NumberedTables]: NumberedTables[Table] &
     SyncSeqColumn &
-    (Table extends PrunableTableName ? PrunedThroughColumn : unknown);
+    (Table extends PrunableTableName ? PrunedThroughColumn : unknown) &
+    (Table extends "task" ? ArchiveSeenColumn : unknown);
 };
 
 export interface ServerTables {
@@ -155,6 +184,11 @@ export interface ServerTables {
   storage_alert: StorageAlertTable;
   storage_policy: StoragePolicyTable;
   storage_snapshot: StorageSnapshotTable;
+  storage_limit: StorageLimitTable;
+  storage_hold: StorageHoldTable;
+  send_rule: SendRuleTable;
+  send_report: SendReportTable;
+  replaced_document: ReplacedDocumentTable;
   member_task_label: MemberTaskLabelTable;
   label_name: LabelNameTable;
   member_cost_slot: MemberCostSlotTable;
@@ -190,6 +224,11 @@ export const POSTGRES_COLUMNS = {
   storage_alert: STORAGE_ALERT_COLUMNS,
   storage_policy: STORAGE_POLICY_COLUMNS,
   storage_snapshot: STORAGE_SNAPSHOT_COLUMNS,
+  storage_limit: STORAGE_LIMIT_COLUMNS,
+  storage_hold: STORAGE_HOLD_COLUMNS,
+  send_rule: SEND_RULE_COLUMNS,
+  send_report: SEND_REPORT_COLUMNS,
+  replaced_document: REPLACED_DOCUMENT_COLUMNS,
   member_task_label: MEMBER_TASK_LABEL_COLUMNS,
   label_name: LABEL_NAME_COLUMNS,
   member_cost_slot: MEMBER_COST_SLOT_COLUMNS,

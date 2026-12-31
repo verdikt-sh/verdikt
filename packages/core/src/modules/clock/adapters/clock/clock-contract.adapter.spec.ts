@@ -29,6 +29,15 @@ describe.each([
     expect(clock.now().getTime()).not.toBe(0);
   });
 
+  it("counts an elapsed time that never goes back", () => {
+    const clock = create();
+
+    const first = clock.elapsed();
+
+    expect(first).toBeGreaterThanOrEqual(0);
+    expect(clock.elapsed()).toBeGreaterThanOrEqual(first);
+  });
+
   it("answers the time zone of the computer", () => {
     expect(create().timeZone()).toBe(
       new Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -63,6 +72,18 @@ describe("SystemClockAdapter", () => {
     vi.unstubAllEnvs();
   });
 
+  it("counts no elapsed time when the clock of the computer jumps", () => {
+    const clock = new SystemClockAdapter();
+    const before = clock.elapsed();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(clock.now().getTime() + 86_400_000);
+
+    const elapsed = clock.elapsed() - before;
+    vi.useRealTimers();
+
+    expect(elapsed).toBeLessThan(60_000);
+  });
+
   it("keeps the time zone the process was given", () => {
     vi.stubEnv("TZ", "Asia/Tokyo");
 
@@ -87,6 +108,15 @@ describe("FakeClockAdapter", () => {
     expect(clock.now()).toEqual(new Date("2026-03-01T08:00:05Z"));
     clock.set(new Date("2027-01-01T00:00:00Z"));
     expect(clock.now()).toEqual(new Date("2027-01-01T00:00:00Z"));
+  });
+
+  it("counts as elapsed what it advances, never where it is set", () => {
+    const clock = new FakeClockAdapter();
+
+    clock.set(new Date("2027-01-01T00:00:00Z"));
+    expect(clock.elapsed()).toBe(0);
+    clock.advance(5000);
+    expect(clock.elapsed()).toBe(5000);
   });
 
   it("fires a timer when it is set or advanced to the timer's instant, and not before", () => {

@@ -24,12 +24,16 @@ let published: unknown[];
 function tickOf({
   maxBytes = 20 * GIGABYTE,
   kinds = [],
-  pruneAll = () => Promise.resolve(),
+  pruneAll = () => Promise.resolve(false),
+  makeRoom = () => Promise.resolve(false),
+  resizePending = () => Promise.resolve(),
   refresh = () => Promise.resolve(),
 }: {
   maxBytes?: number;
   kinds?: readonly StoredKind[];
-  pruneAll?: () => Promise<void>;
+  pruneAll?: () => Promise<boolean>;
+  makeRoom?: () => Promise<boolean>;
+  resizePending?: () => Promise<void>;
   refresh?: () => Promise<void>;
 } = {}): StorageTickService {
   const registry = new StoredKindsService();
@@ -38,7 +42,12 @@ function tickOf({
   }
   return new StorageTickService(
     registry,
-    { pruneAll },
+    { pruneAll, resizePending },
+    { makeRoom },
+    {
+      start: () => Promise.resolve(),
+      markToday: () => Promise.resolve(),
+    },
     {
       seed: ({ policies }) => {
         seeded.push(...policies);
@@ -56,6 +65,7 @@ function tickOf({
     { getConversationsMaxBytes: () => maxBytes },
     new ClockService({
       now: () => new Date(),
+      elapsed: () => 0,
       timeZone: () => "UTC",
       timer: () => ({ cancel: () => {} }),
     }),
@@ -80,6 +90,7 @@ function kindOf(name: StoredKindName, sizes: readonly number[]) {
   return {
     name,
     measure,
+    shares: () => Promise.resolve([]),
     preview: () => Promise.resolve({ bytes: 0, count: 0 }),
     prune: () => Promise.resolve(),
   };
@@ -107,6 +118,9 @@ describe("StorageTickService", () => {
       maxBytes: null,
       revision: 1,
       confirmed: false,
+      afterArchiveDays: null,
+      whenFull: "delete",
+      pending: null,
     };
     expect(seeded).toEqual([
       { ...unlimited, kind: "conversations", maxBytes: 20 * GIGABYTE },
@@ -115,6 +129,7 @@ describe("StorageTickService", () => {
       { ...unlimited, kind: "frictions" },
       { ...unlimited, kind: "skill-uses" },
       { ...unlimited, kind: "load" },
+      { ...unlimited, kind: "replaced-documents" },
     ]);
   });
 
@@ -135,7 +150,12 @@ describe("StorageTickService", () => {
     await vi.advanceTimersByTimeAsync(HOUR_MS);
     await vi.advanceTimersByTimeAsync(HOUR_MS);
 
-    const snapshot = { organizationId: "org-1", kind: "documents", count: 1 };
+    const snapshot = {
+      organizationId: "org-1",
+      kind: "documents",
+      count: 1,
+      heldBytes: null,
+    };
     expect(saved).toEqual([
       { ...snapshot, day: "2026-12-10", bytes: 10 },
       { ...snapshot, day: "2026-12-10", bytes: 20 },
@@ -164,7 +184,7 @@ describe("StorageTickService", () => {
   });
 
   it("deletes nothing at startup, and prunes at every hour before it measures", async () => {
-    const pruneAll = vi.fn(() => Promise.resolve());
+    const pruneAll = vi.fn(() => Promise.resolve(false));
     const tick = tickOf({
       kinds: [kindOf("documents", [10, 20])],
       pruneAll,
@@ -175,7 +195,7 @@ describe("StorageTickService", () => {
 
     pruneAll.mockImplementationOnce(() => {
       expect(saved).toHaveLength(1);
-      return Promise.resolve();
+      return Promise.resolve(false);
     });
     await vi.advanceTimersByTimeAsync(HOUR_MS);
     expect(pruneAll).toHaveBeenCalledOnce();
@@ -222,15 +242,114 @@ describe("StorageTickService", () => {
     expect(published).toEqual([new StorageChangedEvent("org-1")]);
   });
 
+  it("measures again once room was made under the limit of the organization, then sizes what waits", async () => {
+    const steps: string[] = [];
+    const tick = tickOf({
+      kinds: [kindOf("documents", [10, 20, 5])],
+      makeRoom: () => {
+        steps.push(`room after ${String(saved.at(-1)?.bytes)}`);
+        return Promise.resolve(true);
+      },
+      resizePending: () => {
+        steps.push(`resize after ${String(saved.at(-1)?.bytes)}`);
+        return Promise.resolve();
+      },
+    });
+
+    await tick.start();
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+
+    expect(steps).toEqual(["room after 20", "resize after 5"]);
+  });
+
+  it("makes room from sizes measured after the prune, not from a measure under way", async () => {
+    const before = Promise.withResolvers<{ bytes: number; count: number }>();
+    const pruned = Promise.withResolvers<boolean>();
+    const kind = kindOf("documents", [100]);
+    kind.measure
+      .mockReturnValueOnce(before.promise)
+      .mockResolvedValueOnce({ bytes: 10, count: 1 });
+    const makeRoom = vi.fn(() => {
+      expect(saved.at(-1)).toMatchObject({ bytes: 10 });
+      return Promise.resolve(false);
+    });
+    const tick = tickOf({
+      kinds: [kind],
+      pruneAll: () => pruned.promise,
+      makeRoom,
+    });
+    await tick.start();
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+
+    const again = tick.measureAgain();
+    await vi.advanceTimersByTimeAsync(0);
+    pruned.resolve(false);
+    await vi.advanceTimersByTimeAsync(0);
+    before.resolve({ bytes: 100, count: 1 });
+    await again;
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(makeRoom).toHaveBeenCalledOnce();
+    expect(warnings).toEqual([]);
+  });
+
+  it("makes no room from sizes it could not measure", async () => {
+    const kind = kindOf("documents", [100]);
+    kind.measure
+      .mockRejectedValueOnce(new Error("busy"))
+      .mockResolvedValueOnce({ bytes: 10, count: 1 });
+    const makeRoom = vi.fn(() => Promise.resolve(false));
+    await tickOf({ kinds: [kind], makeRoom }).start();
+
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    expect(makeRoom).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    expect(makeRoom).toHaveBeenCalledOnce();
+  });
+
+  it("says the storage changed when a policy that waited applies, whatever the sizes", async () => {
+    await tickOf({ pruneAll: () => Promise.resolve(true) }).start();
+
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+
+    expect(published).toEqual([new StorageChangedEvent("org-1")]);
+  });
+
+  it("sizes what waits once a day", async () => {
+    const resizePending = vi.fn(() => Promise.resolve());
+    await tickOf({ resizePending }).start();
+
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    expect(resizePending).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(24 * HOUR_MS);
+    expect(resizePending).toHaveBeenCalledTimes(2);
+  });
+
+  it("goes on when no room could be made", async () => {
+    const resizePending = vi.fn(() => Promise.resolve());
+    await tickOf({
+      makeRoom: () => Promise.reject(new Error("the disk is gone")),
+      resizePending,
+    }).start();
+
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+
+    expect(warnings).toEqual([
+      "the storage could not be brought under its limit",
+    ]);
+    expect(resizePending).toHaveBeenCalledOnce();
+  });
+
   it("does not prune again while a prune is still running", async () => {
-    const pruned = Promise.withResolvers<void>();
+    const pruned = Promise.withResolvers<boolean>();
     const pruneAll = vi.fn(() => pruned.promise);
     await tickOf({ pruneAll }).start();
 
     await vi.advanceTimersByTimeAsync(2 * HOUR_MS);
     expect(pruneAll).toHaveBeenCalledOnce();
 
-    pruned.resolve();
+    pruned.resolve(false);
     await vi.advanceTimersByTimeAsync(HOUR_MS);
     expect(pruneAll).toHaveBeenCalledTimes(2);
   });
@@ -294,7 +413,7 @@ describe("StorageTickService", () => {
     const measured = Promise.withResolvers<{ bytes: number; count: number }>();
     const kind = kindOf("documents", []);
     kind.measure.mockReturnValueOnce(measured.promise);
-    const pruneAll = vi.fn(() => Promise.resolve());
+    const pruneAll = vi.fn(() => Promise.resolve(false));
     const tick = tickOf({ kinds: [kind], pruneAll });
     const started = tick.start();
     await vi.advanceTimersByTimeAsync(0);

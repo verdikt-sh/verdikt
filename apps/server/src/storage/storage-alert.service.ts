@@ -11,6 +11,10 @@ import {
   type StorageAlertRepositoryPort,
 } from "~/storage/database/storage-alert.repository.port";
 import {
+  STORAGE_LIMIT_REPOSITORY,
+  type StorageLimitRepositoryPort,
+} from "~/storage/database/storage-limit.repository.port";
+import {
   STORAGE_POLICY_REPOSITORY,
   type StoragePolicyRepositoryPort,
 } from "~/storage/database/storage-policy.repository.port";
@@ -31,15 +35,25 @@ import {
   bytesPerMonth,
   DAYS_IN_A_MONTH,
   firstDayOf,
+  latestSizes,
   storedPerDay,
 } from "~/storage/domain/storage-growth/storage-growth";
+import {
+  askedMaxBytes,
+  isDeletionInVain,
+} from "~/storage/domain/storage-limit/storage-limit";
+import { askedLimits } from "~/storage/domain/storage-policy";
 
 function shownOf(measured: readonly MeasuredSubject[]): string {
   return JSON.stringify(
     measured
       .filter(isLimited)
       .filter(runsOut)
-      .map((subject) => [subject.subject, percentOf(subject)]),
+      .map((subject) => [
+        subject.subject,
+        percentOf(subject),
+        subject.whenFull,
+      ]),
   );
 }
 
@@ -59,6 +73,8 @@ export class StorageAlertService {
     private readonly events: EventBus,
     private readonly config: CoreConfigService,
     private readonly blobs: BlobStoreService,
+    @Inject(STORAGE_LIMIT_REPOSITORY)
+    private readonly limits: Pick<StorageLimitRepositoryPort, "find">,
   ) {}
 
   public open(): Promise<OpenStorageAlert[]> {
@@ -67,32 +83,56 @@ export class StorageAlertService {
 
   public async measured(): Promise<MeasuredSubject[]> {
     const organizationId = this.accounts.organizationId();
-    const [policies, snapshots, disk] = await Promise.all([
+    const now = this.clock.now();
+    const [policies, snapshots, disk, limit] = await Promise.all([
       this.policies.all(organizationId),
       this.snapshots.since({
         organizationId,
-        day: firstDayOf(this.clock.now(), DAYS_IN_A_MONTH),
+        day: firstDayOf(now, DAYS_IN_A_MONTH),
       }),
       this.config.getDiskAlert() ? this.blobs.capacity() : null,
+      this.limits.find(organizationId),
     ]);
-    const kinds = policies.map(({ kind, keep, maxBytes }): MeasuredSubject => {
-      const stored = snapshots.filter((snapshot) => snapshot.kind === kind);
+    const latest = latestSizes(snapshots, now);
+    const perMonth = bytesPerMonth(storedPerDay(snapshots));
+    const kinds = policies.map((policy): MeasuredSubject => {
+      const { kind } = policy;
       return {
         subject: kind,
-        bytes: stored.at(-1)?.bytes ?? 0,
-        limit: limitOf({ keep, maxBytes }),
-        perMonth: bytesPerMonth(stored),
+        bytes: latest.of(kind)?.bytes ?? 0,
+        limit: limitOf(askedLimits(policy)),
+        perMonth: bytesPerMonth(
+          snapshots.filter((snapshot) => snapshot.kind === kind),
+        ),
+        whenFull: askedLimits(policy).whenFull,
       };
     });
+    const deletable = policies.flatMap((policy, index) =>
+      askedLimits(policy).whenFull === "delete"
+        ? [{ kind: policy.kind, bytes: kinds[index]?.bytes ?? 0 }]
+        : [],
+    );
+    const maxBytes = askedMaxBytes(limit);
+    const total: MeasuredSubject = {
+      subject: "total",
+      bytes: latest.total,
+      limit: maxBytes,
+      perMonth,
+      whenFull: isDeletionInVain({ maxBytes, total: latest.total, deletable })
+        ? "stop"
+        : "delete",
+    };
     return disk === null
-      ? kinds
+      ? [...kinds, total]
       : [
           ...kinds,
+          total,
           {
             subject: "disk",
             bytes: disk.total - disk.free,
             limit: disk.total,
-            perMonth: bytesPerMonth(storedPerDay(snapshots)),
+            perMonth,
+            whenFull: "stop",
           },
         ];
   }

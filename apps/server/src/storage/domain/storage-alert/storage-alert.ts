@@ -1,10 +1,10 @@
 import { DAYS_IN_A_MONTH } from "~/storage/domain/storage-growth/storage-growth";
-import type { StorageLimits } from "~/storage/domain/storage-policy";
+import type { StorageLimits, WhenFull } from "~/storage/domain/storage-policy";
 import { STORED_KINDS } from "~/storage/domain/stored-kind";
 
 const ALERT_PERCENT = 80;
 
-export const ALERT_SUBJECTS = [...STORED_KINDS, "disk"] as const;
+export const ALERT_SUBJECTS = [...STORED_KINDS, "total", "disk"] as const;
 
 export type AlertSubject = (typeof ALERT_SUBJECTS)[number];
 
@@ -13,6 +13,7 @@ export interface MeasuredSubject {
   bytes: number;
   limit: number | null;
   perMonth: number | null;
+  whenFull: WhenFull;
 }
 
 export interface LimitedSubject extends MeasuredSubject {
@@ -62,7 +63,7 @@ export function fullInDays({
   bytes,
   limit,
   perMonth,
-}: Omit<LimitedSubject, "subject">): number | null {
+}: Omit<LimitedSubject, "subject" | "whenFull">): number | null {
   if (perMonth === null || perMonth <= 0) {
     return null;
   }

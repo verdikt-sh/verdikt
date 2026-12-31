@@ -14,6 +14,7 @@ import type { CreateResetResponseDto } from "~/accounts/commands/create-reset/cr
 import { RevokeLinkCommand } from "~/accounts/commands/revoke-link/revoke-link.command";
 import { InspectLinkQuery } from "~/accounts/queries/inspect-link/inspect-link.query";
 import type { InspectLinkResponseDto } from "~/accounts/queries/inspect-link/inspect-link.response.dto";
+import type { GetSendRulesResponseDto } from "~/sending/queries/get-send-rules/get-send-rules.response.dto";
 
 export function toCreateInvitationCommand(
   input: { email?: string | undefined },
@@ -59,7 +60,10 @@ export function toInspectLinkQuery(input: { token: string }): InspectLinkQuery {
   return new InspectLinkQuery(input.token);
 }
 
-export function toInspectedLink(link: InspectLinkResponseDto): InspectedLink {
+export function toInspectedLink(
+  link: InspectLinkResponseDto,
+  { rules }: GetSendRulesResponseDto,
+): InspectedLink {
   return {
     kind: link.kind,
     state: link.state,
@@ -67,6 +71,7 @@ export function toInspectedLink(link: InspectLinkResponseDto): InspectedLink {
     server: { url: link.serverUrl },
     invitedBy: link.invitedBy,
     email: link.email,
+    ...(link.state === "valid" ? { sendRules: rules } : {}),
   };
 }
 

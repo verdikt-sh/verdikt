@@ -7,7 +7,7 @@ They reach it through `BlobStoreService` only. `BlobStoreModule` picks the place
 ## Language
 
 **Blob**:
-The bytes of one document content or of one conversation chunk, which never change once kept.
+The bytes of one document content, of one conversation chunk or of one **Restore mark** of the server storage, which never change once kept.
 _Avoid_: file, attachment, object
 
 **Blob store**:

@@ -33,6 +33,7 @@ function devicesOf(devices: readonly DeviceEntity[]) {
     { listDevices, signOutDevice } as unknown as AccountRepositoryPort,
     new ClockService({
       now: () => NOW,
+      elapsed: () => 0,
       timeZone: () => "UTC",
       timer: () => ({ cancel: () => undefined }),
     }),

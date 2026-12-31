@@ -17,6 +17,7 @@ describe("SyncRetryService", () => {
     clock = new ClockService({
       now: () => new Date(now),
       timer: () => ({ cancel: vi.fn() }),
+      elapsed: () => 0,
       timeZone: () => "UTC",
     });
     retries = new SyncRetryService(clock);

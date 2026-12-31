@@ -4,7 +4,7 @@ import {
 } from "@repo/server-contract/errors";
 import { sql } from "kysely";
 
-import { lockContentInUse } from "~/sync/database/content-lock.repository";
+import { lockContentsWritten } from "~/sync/database/content-lock.repository";
 import {
   forgetTaskLabels,
   saveLabelName,
@@ -15,6 +15,11 @@ import {
   staysPruned,
   upsertPruned,
 } from "~/sync/database/pruned-write";
+import {
+  type DocumentBefore,
+  givenUpBy,
+  recordReplaced,
+} from "~/sync/database/replaced-write.repository";
 import type {
   SyncedResolution,
   SyncedUpsert,
@@ -41,6 +46,27 @@ type CommentUpsert = Extract<SyncedUpsert, { table: "comment" }>;
 interface Standing {
   staysDeleted: boolean;
   prunedThrough: Date | null;
+  document: DocumentBefore | null;
+}
+
+interface PrunableToSave {
+  upsert: PrunableUpsert;
+  organizationId: string;
+  before: DocumentBefore | null;
+  isPruned: boolean;
+  at: Date;
+}
+
+interface TaskToSave {
+  upsert: Extract<SyncedUpsert, { table: "task" }>;
+  at: Date;
+}
+
+interface DocumentToLock extends Pick<
+  PrunableToSave,
+  "organizationId" | "before" | "isPruned"
+> {
+  upsert: DocumentUpsert;
 }
 
 const UNNUMBERED = "0";
@@ -63,7 +89,7 @@ export async function writeSynced(
   }
   const { upsert } = write;
   if (upsert.table === "task") {
-    const saved = await saveTask(trx, upsert);
+    const saved = await saveTask(trx, { upsert, at: toApply.at });
     if (saved && upsert.fields.deleted_at !== null) {
       await forgetTaskLabels(trx, upsert.key.id);
     }
@@ -78,24 +104,77 @@ export async function writeSynced(
   if (upsert.table === "automation_copy") {
     return writtenIf(await saveAutomation(trx, upsert));
   }
-  const { staysDeleted, prunedThrough } = await standingOf(trx, upsert);
-  if (!toApply.keep || staysDeleted) {
-    const pruned = upsertPruned(upsert, { now: toApply.at, prunedThrough });
+  const standing = await standingOf(trx, upsert);
+  const isPruned = !toApply.keep || standing.staysDeleted;
+  if (upsert.table === "document") {
+    await lockContentsOf(trx, {
+      ...toApply,
+      upsert,
+      before: standing.document,
+      isPruned,
+    });
+  }
+  if (isPruned) {
+    const pruned = upsertPruned(upsert, {
+      now: toApply.at,
+      prunedThrough: standing.prunedThrough,
+    });
     return writtenIf(
-      await save(trx, pruned),
+      await saveAndRecord(trx, {
+        ...toApply,
+        upsert: pruned,
+        before: standing.document,
+        isPruned,
+      }),
       upsert.table === "document" ? upsert.fields.content_hash : null,
     );
   }
-  if (upsert.table === "document" && upsert.fields.deleted_at === null) {
-    await lockContentInUse(trx, {
-      organizationId: toApply.organizationId,
-      hash: upsert.fields.content_hash,
-    });
-    if (!(await toApply.hasBlob(upsert.fields.content_hash))) {
-      return { status: "refused", code: SYNC_REFUSAL_CODES.BLOB_NOT_FOUND };
-    }
+  if (
+    upsert.table === "document" &&
+    upsert.fields.deleted_at === null &&
+    !(await toApply.hasBlob(upsert.fields.content_hash))
+  ) {
+    return { status: "refused", code: SYNC_REFUSAL_CODES.BLOB_NOT_FOUND };
   }
-  return writtenIf(await save(trx, upsert));
+  return writtenIf(
+    await saveAndRecord(trx, {
+      ...toApply,
+      upsert,
+      before: standing.document,
+      isPruned,
+    }),
+  );
+}
+
+async function lockContentsOf(
+  trx: SyncTransaction,
+  { upsert, organizationId, before, isPruned }: DocumentToLock,
+): Promise<void> {
+  const { content_hash: hash, deleted_at: deletedAt } = upsert.fields;
+  const isLive = !isPruned && deletedAt === null;
+  await lockContentsWritten(trx, {
+    organizationId,
+    inUse: isLive ? hash : null,
+    givenUp: givenUpBy({ before, hash, isLive, isPruned })?.hash ?? null,
+  });
+}
+
+async function saveAndRecord(
+  trx: SyncTransaction,
+  { upsert, organizationId, before, isPruned, at }: PrunableToSave,
+): Promise<boolean> {
+  const isSaved = await save(trx, upsert);
+  if (isSaved && upsert.table === "document") {
+    await recordReplaced(trx, {
+      organizationId,
+      before,
+      hash: upsert.fields.content_hash,
+      isLive: upsert.fields.deleted_at === null,
+      isPruned,
+      at,
+    });
+  }
+  return isSaved;
 }
 
 function writtenIf(
@@ -131,13 +210,30 @@ async function documentStanding(
 ): Promise<Standing> {
   const row = await trx
     .selectFrom("document")
-    .select(["content_hash", "pruned_through"])
+    .select([
+      "content_hash",
+      "size",
+      "owner",
+      "task_id",
+      "deleted_at",
+      "pruned_through",
+    ])
     .where("id", "=", key.id)
     .forUpdate()
     .executeTakeFirst();
   const prunedThrough = row?.pruned_through ?? null;
   return {
     prunedThrough,
+    document:
+      row === undefined
+        ? null
+        : {
+            hash: row.content_hash,
+            size: row.size,
+            owner: row.owner,
+            taskId: row.task_id,
+            isLive: row.deleted_at === null,
+          },
     staysDeleted:
       row !== undefined &&
       staysPruned(
@@ -158,7 +254,11 @@ async function threadStanding(
     .forUpdate()
     .executeTakeFirst();
   const prunedThrough = row?.pruned_through ?? null;
-  return { prunedThrough, staysDeleted: prunedThrough !== null };
+  return {
+    prunedThrough,
+    document: null,
+    staysDeleted: prunedThrough !== null,
+  };
 }
 
 async function commentStanding(
@@ -180,6 +280,7 @@ async function commentStanding(
   const prunedThrough = row?.pruned_through ?? null;
   return {
     prunedThrough,
+    document: null,
     staysDeleted:
       prunedThrough !== null || (thread?.pruned_through ?? null) !== null,
   };
@@ -219,15 +320,34 @@ async function resolve(
 
 async function saveTask(
   trx: SyncTransaction,
-  { key, fields }: Extract<SyncedUpsert, { table: "task" }>,
+  { upsert: { key, fields }, at }: TaskToSave,
 ): Promise<boolean> {
+  const seenAt = fields.archived_at === null ? null : at;
   const saved = await trx
     .insertInto("task")
-    .values({ ...key, ...fields, sync_seq: UNNUMBERED })
+    .values({
+      ...key,
+      ...fields,
+      sync_seq: UNNUMBERED,
+      archive_seen_at: seenAt,
+    })
     .onConflict((conflict) =>
       conflict
         .column("id")
-        .doUpdateSet(fields)
+        .doUpdateSet((update) => ({
+          ...fields,
+          archive_seen_at: update
+            .case()
+            .when("excluded.archived_at", "=", update.ref("task.archived_at"))
+            .then(
+              update.fn.coalesce(
+                "task.archive_seen_at",
+                "excluded.archive_seen_at",
+              ),
+            )
+            .else(update.ref("excluded.archive_seen_at"))
+            .end(),
+        }))
         .whereRef("task.owner", "=", "excluded.owner")
         .whereRef("task.org_id", "=", "excluded.org_id"),
     )

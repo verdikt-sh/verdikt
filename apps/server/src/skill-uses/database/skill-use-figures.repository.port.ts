@@ -1,5 +1,10 @@
 import type { FlowUse } from "~/skill-uses/domain/flow-start/flow-start.types";
-import type { RowPrune, StoredSize } from "~/storage/storage.service";
+import type {
+  RowDeletion,
+  RowPrune,
+  StoredShare,
+  StoredSize,
+} from "~/storage/storage.service";
 
 export const SKILL_USE_FIGURES_REPOSITORY = Symbol(
   "SKILL_USE_FIGURES_REPOSITORY",
@@ -47,6 +52,7 @@ export interface SkillUseFiguresRepositoryPort {
   perDay(filters: SkillUseFilters): Promise<DayUses[]>;
   flowUses(filters: FlowUseFilters): Promise<FlowUse[]>;
   stored(organizationId: string): Promise<StoredSize>;
+  shares(organizationId: string): Promise<StoredShare[]>;
   leaving(organizationId: string, prune: RowPrune): Promise<StoredSize>;
-  deleteLeaving(organizationId: string, prune: RowPrune): Promise<void>;
+  deleteLeaving(organizationId: string, prune: RowDeletion): Promise<void>;
 }

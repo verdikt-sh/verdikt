@@ -1,13 +1,18 @@
 import { implement, type Router } from "@orpc/server";
 import type { ServerApiPort } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import type { PrunableKind } from "@repo/core/modules/server/domain/server/server-insights.types";
 import {
   keyOf,
+  notCalled,
   refusedOr,
   type StubContext,
   valueOf,
 } from "@repo/core/test-utils/contract-server-answers";
 import { insightsContract } from "@repo/server-contract/insights.contract";
-import { storageContract } from "@repo/server-contract/storage.contract";
+import {
+  storageContract,
+  type StorageLimitsInput,
+} from "@repo/server-contract/storage.contract";
 
 function insightsRouterOf({
   insights,
@@ -53,6 +58,10 @@ function insightsRouterOf({
   };
 }
 
+function prunableOf(kind: StorageLimitsInput["kind"]): PrunableKind {
+  return kind === "replaced-documents" ? notCalled() : kind;
+}
+
 function storageRouterOf({
   insights,
 }: ServerApiPort): Router<typeof storageContract, StubContext> {
@@ -68,17 +77,34 @@ function storageRouterOf({
     ),
     previewPolicy: os.previewPolicy.handler(
       async ({ context, input, errors }) =>
-        refusedOr(await insights.previewStoragePolicy(keyOf(context), input), {
-          forbidden: errors["AUTH.FORBIDDEN"],
-        }),
+        refusedOr(
+          await insights.previewStoragePolicy(keyOf(context), {
+            ...input,
+            kind: prunableOf(input.kind),
+          }),
+          {
+            forbidden: errors["AUTH.FORBIDDEN"],
+          },
+        ),
     ),
     setPolicy: os.setPolicy.handler(async ({ context, input, errors }) =>
-      refusedOr(await insights.setStoragePolicy(keyOf(context), input), {
-        forbidden: errors["AUTH.FORBIDDEN"],
-        "confirmation-needed": errors["STORAGE.CONFIRMATION_NEEDED"],
-        "policy-changed": errors["STORAGE.POLICY_CHANGED"],
-      }),
+      refusedOr(
+        await insights.setStoragePolicy(keyOf(context), {
+          ...input,
+          kind: prunableOf(input.kind),
+        }),
+        {
+          forbidden: errors["AUTH.FORBIDDEN"],
+          "confirmation-needed": errors["STORAGE.CONFIRMATION_NEEDED"],
+          "policy-changed": errors["STORAGE.POLICY_CHANGED"],
+        },
+      ),
     ),
+    policies: os.policies.handler(notCalled),
+    undoPolicy: os.undoPolicy.handler(notCalled),
+    previewLimit: os.previewLimit.handler(notCalled),
+    setLimit: os.setLimit.handler(notCalled),
+    breakdown: os.breakdown.handler(notCalled),
   };
 }
 

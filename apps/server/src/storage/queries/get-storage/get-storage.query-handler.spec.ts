@@ -19,7 +19,11 @@ import type { StoragePolicyRepositoryPort } from "~/storage/database/storage-pol
 import { StorageSnapshotRepository } from "~/storage/database/storage-snapshot.repository";
 import type { StorageSnapshotRepositoryPort } from "~/storage/database/storage-snapshot.repository.port";
 import type { StorageTables } from "~/storage/database/storage.tables";
-import { firstPolicy } from "~/storage/domain/storage-policy";
+import {
+  NO_STORAGE_LIMIT,
+  type StorageLimit,
+} from "~/storage/domain/storage-limit/storage-limit";
+import { firstPolicy, limitsOf } from "~/storage/domain/storage-policy";
 import { STORED_KINDS } from "~/storage/domain/stored-kind";
 
 import { GetStorageQuery } from "./get-storage.query";
@@ -33,6 +37,8 @@ let db: Kysely<StorageTables>;
 let snapshots: StorageSnapshotRepositoryPort;
 let policies: StoragePolicyRepositoryPort;
 let blobs: InMemoryBlobStoreAdapter;
+let limit: StorageLimit;
+let heldUntil: Date | null;
 
 beforeAll(async () => {
   container = await startPostgres();
@@ -53,6 +59,8 @@ beforeEach(async () => {
   await db.deleteFrom("storage_snapshot").execute();
   await db.deleteFrom("storage_policy").execute();
   blobs = new InMemoryBlobStoreAdapter();
+  limit = NO_STORAGE_LIMIT;
+  heldUntil = null;
   await seed(20_000_000_000);
 });
 
@@ -73,11 +81,17 @@ function seed(conversationsMaxBytes: number): Promise<void> {
 
 function save(snapshot: {
   day: string;
-  kind: "conversations" | "documents";
+  kind: "conversations" | "documents" | "costs";
   bytes: number;
+  heldBytes?: number;
   organizationId?: string;
 }): Promise<void> {
-  return snapshots.save({ organizationId: "org-1", count: 2, ...snapshot });
+  return snapshots.save({
+    organizationId: "org-1",
+    count: 2,
+    heldBytes: null,
+    ...snapshot,
+  });
 }
 
 function read(period: InsightsPeriod = "30d"): Promise<GetStorageResponseDto> {
@@ -87,6 +101,11 @@ function read(period: InsightsPeriod = "30d"): Promise<GetStorageResponseDto> {
     policies,
     snapshots,
     new BlobStoreService(blobs),
+    {
+      limit: () => Promise.resolve(limit),
+      bytesPast: () => Promise.resolve(20),
+    },
+    { heldUntil: () => Promise.resolve(heldUntil) },
   ).execute(new GetStorageQuery({ period }));
 }
 
@@ -95,7 +114,19 @@ const UNLIMITED = {
   maxAgeDays: null,
   maxBytes: null,
   revision: 1,
-  confirmed: false,
+  afterArchiveDays: null,
+  whenFull: "delete",
+};
+
+const UNSET = {
+  bytes: 0,
+  count: 0,
+  heldBytes: null,
+  percent: null,
+  runningOut: false,
+  policy: UNLIMITED,
+  canStop: true,
+  pending: null,
 };
 
 describe("GetStorageQueryHandler", () => {
@@ -107,54 +138,32 @@ describe("GetStorageQueryHandler", () => {
       curve: [],
       kinds: [
         {
+          ...UNSET,
           kind: "conversations",
-          bytes: 0,
-          count: 0,
           percent: 0,
-          runningOut: false,
           policy: { ...UNLIMITED, maxBytes: 20_000_000_000 },
         },
-        {
-          kind: "documents",
-          bytes: 0,
-          count: 0,
-          percent: null,
-          runningOut: false,
-          policy: UNLIMITED,
-        },
-        {
-          kind: "comments",
-          bytes: 0,
-          count: 0,
-          percent: null,
-          runningOut: false,
-          policy: UNLIMITED,
-        },
-        {
-          kind: "frictions",
-          bytes: 0,
-          count: 0,
-          percent: null,
-          runningOut: false,
-          policy: UNLIMITED,
-        },
-        {
-          kind: "skill-uses",
-          bytes: 0,
-          count: 0,
-          percent: null,
-          runningOut: false,
-          policy: UNLIMITED,
-        },
-        {
-          kind: "load",
-          bytes: 0,
-          count: 0,
-          percent: null,
-          runningOut: false,
-          policy: UNLIMITED,
-        },
+        { ...UNSET, kind: "documents" },
+        { ...UNSET, kind: "comments", canStop: false },
+        { ...UNSET, kind: "frictions" },
+        { ...UNSET, kind: "skill-uses" },
+        { ...UNSET, kind: "load" },
+        { ...UNSET, kind: "replaced-documents", canStop: false },
       ],
+      fixedKinds: [
+        { kind: "costs", bytes: 0, count: 0 },
+        { kind: "tasks", bytes: 0, count: 0 },
+        { kind: "automations", bytes: 0, count: 0 },
+        { kind: "members", bytes: 0, count: 0 },
+      ],
+      limit: {
+        maxBytes: null,
+        percent: null,
+        runningOut: false,
+        revision: 0,
+        pending: null,
+      },
+      heldUntil: null,
     });
   });
 
@@ -195,6 +204,7 @@ describe("GetStorageQueryHandler", () => {
         { bytes: 0 },
         { bytes: 0 },
         { bytes: 0 },
+        { bytes: 0 },
       ],
     });
   });
@@ -219,6 +229,67 @@ describe("GetStorageQueryHandler", () => {
       expect(kinds[0]).toMatchObject({ bytes, percent, runningOut });
     },
   );
+
+  it("shows the policy someone asked while it waits, what it will delete and what it replaces", async () => {
+    const effectiveAt = new Date("2026-12-17T15:42:00.000Z");
+    const current = firstPolicy("conversations", 20_000_000_000);
+    const asked = { ...limitsOf(current), maxAgeDays: 90, maxBytes: 100 };
+    await policies.postpone({
+      organizationId: "org-1",
+      kind: "conversations",
+      revision: 1,
+      memberId: "member-1",
+      pending: { limits: asked, effectiveAt, bytes: 60, count: 3 },
+    });
+    await save({
+      day: "2026-12-10",
+      kind: "conversations",
+      bytes: 90,
+      heldBytes: 30,
+    });
+
+    const shown = {
+      kind: "conversations",
+      heldBytes: 30,
+      percent: 90,
+      runningOut: true,
+      policy: { ...asked, revision: 2 },
+    };
+    const pending = { bytes: 60, count: 3, replaces: limitsOf(current) };
+    expect((await read()).kinds[0]).toMatchObject({
+      ...shown,
+      pending: { ...pending, effectiveAt },
+    });
+
+    heldUntil = new Date("2026-12-20T00:00:00.000Z");
+    expect((await read()).kinds[0]).toMatchObject({
+      ...shown,
+      pending: { ...pending, effectiveAt: heldUntil },
+    });
+  });
+
+  it("counts what no policy deletes in the total, against the limit of the organization", async () => {
+    const effectiveAt = new Date("2026-12-17T15:42:00.000Z");
+    limit = {
+      maxBytes: 500,
+      revision: 4,
+      pending: { maxBytes: 100, effectiveAt },
+    };
+    await save({ day: "2026-12-10", kind: "documents", bytes: 50 });
+    await save({ day: "2026-12-10", kind: "costs", bytes: 40 });
+
+    const { total, fixedKinds, limit: shown } = await read();
+
+    expect(total).toBe(90);
+    expect(fixedKinds[0]).toEqual({ kind: "costs", bytes: 40, count: 2 });
+    expect(shown).toEqual({
+      maxBytes: 100,
+      percent: 90,
+      runningOut: true,
+      revision: 4,
+      pending: { effectiveAt, bytes: 20, replaces: 500 },
+    });
+  });
 
   it("draws the days of the period, and estimates a month from the last thirty days", async () => {
     await save({ day: "2026-11-11", kind: "documents", bytes: 100 });

@@ -4,6 +4,7 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { readsChange } from "@repo/server-contract/document-path";
 
 import { AccountsService } from "~/accounts/accounts.service";
+import { StorageService } from "~/storage/storage.service";
 import {
   SYNC_EPOCH_REPOSITORY,
   type SyncEpochRepositoryPort,
@@ -26,6 +27,8 @@ export class PullChangesQueryHandler implements IQueryHandler<PullChangesQuery> 
     private readonly epochs: SyncEpochRepositoryPort,
     private readonly accounts: AccountsService,
     private readonly logger: LoggingService,
+    @Inject(StorageService)
+    private readonly storage: Pick<StorageService, "notePull">,
   ) {}
 
   public async execute({
@@ -45,11 +48,13 @@ export class PullChangesQueryHandler implements IQueryHandler<PullChangesQuery> 
             memberId: window.memberId,
             seen,
           });
-    if (history?.follows === false) {
+    const wentBack = history?.follows === false;
+    if (wentBack) {
       this.logger.warn(
         "a device had seen more than this server holds, so it sends its work again",
       );
     }
+    await this.storage.notePull({ wentBack });
     return {
       ...page,
       history,

@@ -21,15 +21,27 @@ import { StorageChangedEvent } from "~/storage/domain/storage-changed.event";
 import { dayOf } from "~/storage/domain/storage-growth/storage-growth";
 import { firstPolicy } from "~/storage/domain/storage-policy";
 import {
-  STORED_KINDS,
-  type StoredKindName,
+  heldBytesOf,
+  type MeasuredKindName,
   type StoredSize,
+  STORED_KINDS,
 } from "~/storage/domain/stored-kind";
 import { StorageAlertService } from "~/storage/storage-alert.service";
+import { StorageHoldService } from "~/storage/storage-hold.service";
 import { StoragePruningService } from "~/storage/storage-pruning.service";
+import { StorageTotalService } from "~/storage/storage-total.service";
 import { StoredKindsService } from "~/storage/stored-kinds.service";
 
 const HOUR_MS = 3_600_000;
+
+interface Measure {
+  hasChanged: boolean;
+  isComplete: boolean;
+}
+
+interface KnownSize extends StoredSize {
+  heldBytes: number | null;
+}
 
 @Injectable()
 export class StorageTickService implements BeforeApplicationShutdown {
@@ -37,16 +49,25 @@ export class StorageTickService implements BeforeApplicationShutdown {
 
   #ticking: Promise<void> | null = null;
 
-  #measuring: Promise<boolean> | null = null;
+  #measuring: Promise<Measure> | null = null;
 
-  readonly #sizes = new Map<StoredKindName, StoredSize>();
+  readonly #sizes = new Map<MeasuredKindName, KnownSize>();
+
+  #resizedOn: string | null = null;
 
   #stopped = false;
 
   public constructor(
     private readonly kinds: StoredKindsService,
     @Inject(StoragePruningService)
-    private readonly pruning: Pick<StoragePruningService, "pruneAll">,
+    private readonly pruning: Pick<
+      StoragePruningService,
+      "pruneAll" | "resizePending"
+    >,
+    @Inject(StorageTotalService)
+    private readonly total: Pick<StorageTotalService, "makeRoom">,
+    @Inject(StorageHoldService)
+    private readonly hold: Pick<StorageHoldService, "start" | "markToday">,
     @Inject(STORAGE_POLICY_REPOSITORY)
     private readonly policies: Pick<StoragePolicyRepositoryPort, "seed">,
     @Inject(STORAGE_SNAPSHOT_REPOSITORY)
@@ -67,6 +88,7 @@ export class StorageTickService implements BeforeApplicationShutdown {
   ) {}
 
   public async start(): Promise<void> {
+    await this.hold.start();
     await this.policies.seed({
       organizationId: this.accounts.organizationId(),
       policies: STORED_KINDS.map((kind) =>
@@ -92,8 +114,7 @@ export class StorageTickService implements BeforeApplicationShutdown {
   }
 
   public async measureAgain(): Promise<void> {
-    await this.#measuring;
-    await this.measureOnce();
+    await this.measureAfresh();
   }
 
   private tick(): Promise<void> {
@@ -104,40 +125,78 @@ export class StorageTickService implements BeforeApplicationShutdown {
   }
 
   private async pruneThenMeasure(): Promise<void> {
-    await this.pruning.pruneAll();
-    const sizesChanged = await this.measureOnce();
-    if (sizesChanged) {
+    await this.hold.markToday();
+    const isApplied = await this.pruning.pruneAll();
+    const measured = await this.measureAfresh();
+    let hasChanged = measured.hasChanged || isApplied;
+    if (measured.isComplete && (await this.roomMade())) {
+      await this.measureOnce();
+      hasChanged = true;
+    }
+    await this.resizePendingToday();
+    if (hasChanged) {
       this.events.publish(
         new StorageChangedEvent(this.accounts.organizationId()),
       );
     }
   }
 
-  private measureOnce(): Promise<boolean> {
+  private async resizePendingToday(): Promise<void> {
+    const today = dayOf(this.clock.now());
+    if (this.#resizedOn !== today) {
+      await this.pruning.resizePending();
+      this.#resizedOn = today;
+    }
+  }
+
+  private async roomMade(): Promise<boolean> {
+    try {
+      return await this.total.makeRoom();
+    } catch (error) {
+      this.logger.warn("the storage could not be brought under its limit", {
+        err: error,
+      });
+      return false;
+    }
+  }
+
+  private async measureAfresh(): Promise<Measure> {
+    await this.#measuring;
+    return this.measureOnce();
+  }
+
+  private measureOnce(): Promise<Measure> {
     this.#measuring ??= this.measure().finally(() => {
       this.#measuring = null;
     });
     return this.#measuring;
   }
 
-  private async measure(): Promise<boolean> {
+  private async measure(): Promise<Measure> {
     const organizationId = this.accounts.organizationId();
     const day = dayOf(this.clock.now());
-    let sizesChanged = false;
-    for (const kind of this.kinds.all()) {
+    let hasChanged = false;
+    let isComplete = true;
+    for (const kind of [...this.kinds.all(), ...this.kinds.fixed()]) {
       try {
-        const { bytes, count } = await kind.measure();
+        const measured = await kind.measure();
+        const size = { ...measured, heldBytes: heldBytesOf(measured) };
         await this.snapshots.save({
           organizationId,
           day,
           kind: kind.name,
-          bytes,
-          count,
+          bytes: size.bytes,
+          count: size.count,
+          heldBytes: size.heldBytes,
         });
         const known = this.#sizes.get(kind.name);
-        sizesChanged ||= known?.bytes !== bytes || known.count !== count;
-        this.#sizes.set(kind.name, { bytes, count });
+        hasChanged ||=
+          known?.bytes !== size.bytes ||
+          known.count !== size.count ||
+          known.heldBytes !== size.heldBytes;
+        this.#sizes.set(kind.name, size);
       } catch (error) {
+        isComplete = false;
         this.logger.warn("the storage of a kind could not be measured", {
           kind: kind.name,
           err: error,
@@ -151,6 +210,6 @@ export class StorageTickService implements BeforeApplicationShutdown {
         err: error,
       });
     }
-    return sizesChanged;
+    return { hasChanged, isComplete };
   }
 }

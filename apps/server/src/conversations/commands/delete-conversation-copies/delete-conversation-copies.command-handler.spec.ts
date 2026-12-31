@@ -141,23 +141,27 @@ async function send({
     {
       policyOf: () =>
         Promise.resolve({
-          kind: "conversations",
           keep: true,
-          maxAgeDays: null,
           maxBytes: null,
-          revision: 1,
           confirmed: true,
+          grant: null,
         }),
     },
     pruningOf(organizationId),
+    {
+      makeRoom: () => Promise.resolve(),
+      takes: () => Promise.resolve(true),
+    },
     { warn: vi.fn() },
   ).execute(
     new AppendConversationChunkCommand({
       memberId,
       copyId,
-      taskId,
-      conversationId: "conversation-1",
-      sessionId: "session-1",
+      of: {
+        taskId,
+        conversationId: "conversation-1",
+        sessionId: "session-1",
+      },
       seq,
       start: seq * CHUNK.length,
       hash: createHash("sha256").update(CHUNK).digest("hex"),
@@ -257,6 +261,8 @@ describe("DeleteConversationCopiesCommandHandler", () => {
       keep: false,
       maxAgeDays: null,
       maxBytes: null,
+      archivedBefore: null,
+      grant: null,
     });
     expect((await kept()).copies).toEqual([COPY]);
 
@@ -298,7 +304,13 @@ describe("DeleteConversationCopiesCommandHandler", () => {
 
     it("is finished by the next prune, which leaves the copies of another organization to it", async () => {
       await cutDeletion();
-      const limits = { keep: true, maxAgeDays: null, maxBytes: null };
+      const limits = {
+        keep: true,
+        maxAgeDays: null,
+        maxBytes: null,
+        archivedBefore: null,
+        grant: null,
+      };
 
       await pruningOf(OTHERS).prune(limits);
       expect((await kept()).copies).toEqual([COPY]);

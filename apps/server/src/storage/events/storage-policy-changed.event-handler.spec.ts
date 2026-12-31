@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import type { AccountsService } from "~/accounts/accounts.service";
 import { StorageChangedEvent } from "~/storage/domain/storage-changed.event";
 import { StoragePolicyChangedEvent } from "~/storage/domain/storage-policy-changed.event";
+import type { StorageHoldService } from "~/storage/storage-hold.service";
 import type { StoragePruningService } from "~/storage/storage-pruning.service";
 import type { StorageTickService } from "~/storage/storage-tick.service";
 
@@ -25,6 +26,12 @@ it("prunes the kind whose policy changed, measures what is left, then says the s
         return Promise.resolve();
       },
     } as unknown as StorageTickService,
+    {
+      mark: () => {
+        done.push("mark");
+        return Promise.resolve();
+      },
+    } as unknown as StorageHoldService,
     { organizationId: () => "org-1" } as AccountsService,
     {
       publish: (event: unknown) => {
@@ -36,6 +43,6 @@ it("prunes the kind whose policy changed, measures what is left, then says the s
 
   await handler.handle(new StoragePolicyChangedEvent("frictions"));
 
-  expect(done).toEqual(["prune frictions", "measure", "publish"]);
+  expect(done).toEqual(["mark", "prune frictions", "measure", "publish"]);
   expect(published).toEqual([new StorageChangedEvent("org-1")]);
 });

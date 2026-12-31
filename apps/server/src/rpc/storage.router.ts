@@ -5,14 +5,24 @@ import { RolePermissions } from "~/auth/role-permissions";
 import { accessMiddleware, signedInMiddleware } from "~/rpc/access.middleware";
 import { exceptionMiddleware } from "~/rpc/exception.middleware";
 import {
+  toGetStorageBreakdownQuery,
+  toGetStoragePoliciesQuery,
   toGetStorageQuery,
   toGetStorageStatusQuery,
+  toPreviewStorageLimitQuery,
   toPreviewStoragePolicyQuery,
+  toSetStorageLimitCommand,
   toSetStoragePolicyCommand,
   toStorage,
+  toStorageBreakdown,
+  toStorageLimitPreview,
+  toStorageLimitSet,
+  toStoragePolicies,
   toStoragePolicy,
+  toStoragePolicyUndone,
   toStoragePreview,
   toStorageStatus,
+  toUndoStoragePolicyCommand,
 } from "~/rpc/mappers/storage.mapper";
 import type { ServerContext } from "~/rpc/server.context";
 
@@ -35,6 +45,11 @@ export const storageRouter = {
       ),
     ),
   ),
+  policies: os.policies.handler(async ({ context }) =>
+    toStoragePolicies(
+      await context.queryBus.execute(toGetStoragePoliciesQuery()),
+    ),
+  ),
   read: os.read.handler(async ({ context, input }) =>
     toStorage(await context.queryBus.execute(toGetStorageQuery(input))),
   ),
@@ -52,4 +67,28 @@ export const storageRouter = {
         ),
       ),
     ),
+  undoPolicy: os.undoPolicy.handler(async ({ context, input }) =>
+    toStoragePolicyUndone(
+      await context.commandBus.execute(toUndoStoragePolicyCommand(input)),
+    ),
+  ),
+  previewLimit: os.previewLimit.handler(async ({ context, input }) =>
+    toStorageLimitPreview(
+      await context.queryBus.execute(toPreviewStorageLimitQuery(input)),
+    ),
+  ),
+  setLimit: os.setLimit
+    .use(signedInMiddleware)
+    .handler(async ({ context, input }) =>
+      toStorageLimitSet(
+        await context.commandBus.execute(
+          toSetStorageLimitCommand(input, context.viewer),
+        ),
+      ),
+    ),
+  breakdown: os.breakdown.handler(async ({ context }) =>
+    toStorageBreakdown(
+      await context.queryBus.execute(toGetStorageBreakdownQuery()),
+    ),
+  ),
 };

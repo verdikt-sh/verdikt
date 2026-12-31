@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUIDv7 } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
 import { gzipSync } from "node:zlib";
 
@@ -7,7 +7,10 @@ import { FakeClockAdapter } from "@repo/core/test-utils/fake-adapters";
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
 import { DatabaseMigrator } from "@repo/db/migrator/database-migrator";
 import { postgresMigrations } from "@repo/db/postgres/postgres.migrations";
-import { CONVERSATION_COPY_LARGEST_BYTES } from "@repo/server-contract/conversations.contract";
+import {
+  CONVERSATION_COPY_LARGEST_BYTES,
+  CONVERSATION_SIDE_FILES_LARGEST_BYTES,
+} from "@repo/server-contract/conversations.contract";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool } from "pg";
@@ -27,6 +30,7 @@ import type { BlobInput } from "~/blob-store/adapters/blob-store/blob-store.port
 import { InMemoryBlobStoreAdapter } from "~/blob-store/adapters/blob-store/in-memory-blob-store.adapter";
 import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { ConversationPruningService } from "~/conversations/conversation-pruning.service";
+import { ConversationRoomService } from "~/conversations/conversation-room.service";
 import { ConversationCopyRepository } from "~/conversations/database/conversation-copy.repository";
 import type {
   LockedCopy,
@@ -45,7 +49,7 @@ import {
   ConversationTooLargeException,
 } from "~/conversations/domain/conversation-copy/conversation-copy.exceptions";
 import { ChunkDomainService } from "~/conversations/domain/services/chunk/chunk.domain-service";
-import type { StoragePolicy } from "~/storage/domain/storage-policy";
+import type { PolicyInForce } from "~/storage/storage.service";
 
 import {
   AppendConversationChunkCommand,
@@ -60,6 +64,12 @@ const OTHER_COPY = "0195f0c4-5b7a-7000-8000-0000000000c2";
 const FOREIGN_COPY = "0195f0c4-5b7a-7000-8000-0000000000c3";
 const AT = new Date("2026-11-26T10:00:00.000Z");
 const MIB = 1024 * 1024;
+
+const NAMES = {
+  conversationId: "conversation-1",
+  sessionId: "session-1",
+  taskId: "task-1",
+};
 
 let container: StartedPostgreSqlContainer;
 let db: Kysely<ConversationsTables>;
@@ -95,9 +105,7 @@ function command(
   return new AppendConversationChunkCommand({
     memberId: "member-1",
     copyId: COPY,
-    conversationId: "conversation-1",
-    sessionId: "session-1",
-    taskId: "task-1",
+    of: NAMES,
     seq: 0,
     start: 0,
     hash: sha256(raw),
@@ -106,13 +114,11 @@ function command(
   });
 }
 
-const UNLIMITED: StoragePolicy = {
-  kind: "conversations",
+const UNLIMITED: PolicyInForce = {
   keep: true,
-  maxAgeDays: null,
   maxBytes: null,
-  revision: 1,
   confirmed: false,
+  grant: null,
 };
 
 let warnings: string[] = [];
@@ -122,13 +128,23 @@ function handlerOver(
   {
     repository = new ConversationCopyRepository(db),
     ...policy
-  }: Partial<StoragePolicy> & { repository?: ConversationCopyRepository } = {},
+  }: Partial<PolicyInForce> & { repository?: ConversationCopyRepository } = {},
 ): AppendConversationChunkCommandHandler {
   const accounts = {
     organizationId: () => ORGANIZATION,
   } as unknown as AccountsService;
   const clock = new ClockService(new FakeClockAdapter());
   const store = new BlobStoreService(blobs);
+  const logger = {
+    info: () => undefined,
+    warn: (message: string) => warnings.push(message),
+  };
+  const pruning = new ConversationPruningService(
+    new ConversationPruningRepository(db),
+    store,
+    accounts,
+    clock,
+  );
   return new AppendConversationChunkCommandHandler(
     store,
     repository,
@@ -136,13 +152,9 @@ function handlerOver(
     accounts,
     clock,
     { policyOf: () => Promise.resolve({ ...UNLIMITED, ...policy }) },
-    new ConversationPruningService(
-      new ConversationPruningRepository(db),
-      store,
-      accounts,
-      clock,
-    ),
-    { warn: (message) => warnings.push(message) },
+    pruning,
+    new ConversationRoomService(pruning, logger),
+    logger,
   );
 }
 
@@ -511,9 +523,28 @@ describe("AppendConversationChunkCommandHandler", () => {
     expect(await listed()).toEqual([]);
   });
 
+  it("refuses for now, and stores nothing of it, what arrives faster than the oldest can be removed", async () => {
+    const blobs = new InMemoryBlobStoreAdapter();
+    const takes = vi
+      .spyOn(ConversationRoomService.prototype, "takes")
+      .mockResolvedValueOnce(false);
+    const handler = handlerOver(blobs, { maxBytes: 100, confirmed: true });
+
+    await expect(handler.execute(nth(0))).rejects.toBeInstanceOf(
+      ConversationStoreFullException,
+    );
+    takes.mockRestore();
+
+    expect(blobs.keys()).toEqual([]);
+    await expect(copies()).resolves.toEqual([]);
+    await expect(handler.execute(nth(0))).resolves.toEqual({ stored: true });
+  });
+
   it("keeps the chunk it stored when the room could not be made", async () => {
     const blobs = new InMemoryBlobStoreAdapter();
-    vi.spyOn(blobs, "delete").mockRejectedValue(new Error("the disk is gone"));
+    vi.spyOn(blobs, "deletePrefix").mockRejectedValue(
+      new Error("the disk is gone"),
+    );
 
     await expect(
       handlerOver(blobs, { maxBytes: 1 }).execute(nth(0)),
@@ -627,7 +658,13 @@ function sweepAsTheVersionBefore(
   });
 }
 
-const DELETE_ALL = { keep: false, maxAgeDays: null, maxBytes: null };
+const DELETE_ALL = {
+  keep: false,
+  maxAgeDays: null,
+  maxBytes: null,
+  archivedBefore: null,
+  grant: null,
+};
 
 describe("AppendConversationChunkCommandHandler, while the blob store is slow", () => {
   let blobs: SlowBlobStore;
@@ -718,7 +755,7 @@ describe("AppendConversationChunkCommandHandler, while the blob store is slow", 
     });
     blobs.meanwhile.push(() =>
       expect(pruningOver(blobs).prune(DELETE_ALL)).rejects.toThrow(
-        "the bucket stopped answering",
+        "could not be erased",
       ),
     );
 
@@ -811,7 +848,7 @@ describe("AppendConversationChunkCommandHandler, while the blob store is slow", 
       .set({ updated_at: new Date(0) })
       .execute();
     blobs.meanwhile.push(() =>
-      pruningOver(blobs).prune({ keep: true, maxAgeDays: 1, maxBytes: null }),
+      pruningOver(blobs).prune({ ...DELETE_ALL, keep: true, maxAgeDays: 1 }),
     );
 
     await expect(handler.execute(nth(1))).resolves.toEqual({ stored: true });
@@ -936,6 +973,27 @@ describe("AppendConversationChunkCommandHandler, while the blob store is slow", 
     ]);
   });
 
+  it("erases at the next prune the blob of a refused chunk it could not erase, in a folder erased meanwhile", async () => {
+    const handler = handlerOver(blobs);
+    await handler.execute(nth(0));
+    await pruningOver(blobs).prune(DELETE_ALL);
+    const other = command(LINES, { seq: 1, start: 100 });
+    blobs.meanwhile.push(async () => {
+      await handler.execute(other);
+      await pruningOver(blobs).prune(DELETE_ALL);
+      await blobs.put(blobOf(nth(1)));
+      vi.spyOn(blobs, "delete").mockRejectedValueOnce(
+        new Error("the disk is gone"),
+      );
+    });
+    await handler.execute(nth(1));
+    expect(blobs.keys()).toHaveLength(1);
+
+    await pruningOver(blobs).prune(DELETE_ALL);
+
+    expect(blobs.keys()).toEqual([]);
+  });
+
   it("does not bring back the blob of a chunk stored then pruned while it was sent again", async () => {
     const handler = handlerOver(blobs);
     blobs.meanwhile.push(async () => {
@@ -964,6 +1022,21 @@ describe("AppendConversationChunkCommandHandler, while the blob store is slow", 
           : Promise.reject(new Error("the server stopped"));
       }
     }
+
+    it("erases, at the next prune, what it left in a folder already erased once", async () => {
+      await handlerOver(blobs).execute(nth(0));
+      await pruningOver(blobs).prune(DELETE_ALL);
+      expect(blobs.keys()).toEqual([]);
+      const stopping = new StoppingRepository(db);
+      await expect(
+        handlerOver(blobs, { repository: stopping }).execute(nth(1)),
+      ).rejects.toThrow("the server stopped");
+      expect(blobs.keys()).toHaveLength(1);
+
+      await pruningOver(blobs).prune(DELETE_ALL);
+
+      expect(blobs.keys()).toEqual([]);
+    });
 
     async function stopAfterThePut(): Promise<void> {
       const stopping = new StoppingRepository(db);
@@ -1131,4 +1204,409 @@ describe("AppendConversationChunkCommandHandler, against every way a blob is era
       expect(warnings).toEqual([]);
     },
   );
+});
+
+const FILE = "0195f0c4-5b7a-7000-8000-0000000000f1";
+const NEWER_FILE = "0195f0c4-5b7a-7000-8000-0000000000f2";
+const SUBAGENT = "subagents/agent-a1.jsonl";
+
+function sideChunk(
+  text: string,
+  overrides: Partial<AppendConversationChunkProps> & { path?: string } = {},
+): AppendConversationChunkCommand {
+  const raw = new TextEncoder().encode(text);
+  const { path = SUBAGENT, ...props } = overrides;
+  return command(raw, {
+    copyId: FILE,
+    of: { sideOf: COPY, path, wholeHash: sha256(raw) },
+    ...props,
+  });
+}
+
+function sideFiles(owner = "member-1") {
+  return new ConversationCopyRepository(db).listOwnSideFiles({
+    organizationId: ORGANIZATION,
+    owner,
+    copyId: COPY,
+    before: null,
+    limit: 10,
+  });
+}
+
+describe("the side files of a conversation copy", () => {
+  it("are listed with their copy once whole, and never among the copies", async () => {
+    const handler = handlerOver(new InMemoryBlobStoreAdapter());
+    await handler.execute(nth(0));
+    const first = new TextEncoder().encode("one ");
+    const second = new TextEncoder().encode("two");
+    await handler.execute(
+      command(first, {
+        copyId: FILE,
+        of: { sideOf: COPY, path: SUBAGENT, wholeHash: null },
+      }),
+    );
+    expect(await sideFiles()).toEqual([]);
+
+    const whole = sha256(new TextEncoder().encode("one two"));
+    const last = command(second, {
+      copyId: FILE,
+      seq: 1,
+      start: first.length,
+      of: { sideOf: COPY, path: SUBAGENT, wholeHash: whole },
+    });
+    await handler.execute(last);
+    await handler.execute(last);
+
+    expect(await sideFiles()).toEqual([
+      {
+        id: FILE,
+        path: SUBAGENT,
+        chunks: 2,
+        rawBytes: 7,
+        hash: whole,
+        isComplete: true,
+      },
+    ]);
+    expect(await sideFiles("member-2")).toEqual([]);
+    expect((await listed()).map(({ id }) => id)).toEqual([COPY]);
+  });
+
+  it("keep an empty file", async () => {
+    const handler = handlerOver(new InMemoryBlobStoreAdapter());
+    await handler.execute(nth(0));
+    await handler.execute(sideChunk(""));
+
+    expect(await sideFiles()).toMatchObject([{ rawBytes: 0, chunks: 1 }]);
+  });
+
+  it("give way to a newer version of the same file once it is whole, blobs included", async () => {
+    const blobs = new InMemoryBlobStoreAdapter();
+    const handler = handlerOver(blobs);
+    await handler.execute(nth(0));
+    await handler.execute(sideChunk("before"));
+    await handler.execute(sideChunk("after!", { copyId: NEWER_FILE }));
+
+    expect(await sideFiles()).toMatchObject([{ id: NEWER_FILE }]);
+    expect(
+      await blobs.has(
+        chunkKeyOf({
+          organizationId: ORGANIZATION,
+          copyId: FILE,
+          seq: 0,
+          hash: sha256(new TextEncoder().encode("before")),
+        }),
+      ),
+    ).toBe(false);
+    expect((await copies()).length).toBe(2);
+  });
+
+  it("keep the newer version when a request for an older one arrives again", async () => {
+    const blobs = new InMemoryBlobStoreAdapter();
+    const handler = handlerOver(blobs);
+    const third = "0195f0c4-5b7a-7000-8000-0000000000f0";
+    await handler.execute(nth(0));
+    await handler.execute(sideChunk("before"));
+    await handler.execute(sideChunk("after!", { copyId: NEWER_FILE }));
+    await handler.execute(sideChunk("latest", { copyId: third }));
+
+    for (const late of [
+      sideChunk("before"),
+      sideChunk("after!", { copyId: NEWER_FILE }),
+    ]) {
+      await expect(handler.execute(late)).rejects.toThrow(
+        ConversationConflictException,
+      );
+    }
+
+    expect(await sideFiles()).toMatchObject([{ id: third }]);
+    expect((await copies()).length).toBe(2);
+    await expectBlobsToMatchRows(blobs);
+  });
+
+  it("count every version of one file whose upload never ended", async () => {
+    const handler = handlerOver(new InMemoryBlobStoreAdapter());
+    await handler.execute(nth(0));
+    await handler.execute(
+      sideChunk("half", {
+        of: { sideOf: COPY, path: SUBAGENT, wholeHash: null },
+      }),
+    );
+    await db
+      .updateTable("conversation_copy")
+      .set({ raw_bytes: CONVERSATION_SIDE_FILES_LARGEST_BYTES })
+      .where("id", "=", FILE)
+      .execute();
+
+    await expect(
+      handler.execute(sideChunk("again", { copyId: NEWER_FILE })),
+    ).rejects.toThrow(ConversationTooLargeException);
+  });
+
+  it("leave room for the newer version of a file that fills it alone", async () => {
+    const handler = handlerOver(new InMemoryBlobStoreAdapter());
+    await handler.execute(nth(0));
+    await handler.execute(sideChunk("before"));
+    await db
+      .updateTable("conversation_copy")
+      .set({ raw_bytes: CONVERSATION_SIDE_FILES_LARGEST_BYTES })
+      .where("id", "=", FILE)
+      .execute();
+
+    await expect(
+      handler.execute(sideChunk("after!", { copyId: NEWER_FILE })),
+    ).resolves.toEqual({ stored: true });
+  });
+
+  it("go when their upload did not end in seven days, and can be sent again under another id", async () => {
+    const blobs = new InMemoryBlobStoreAdapter();
+    const handler = handlerOver(blobs);
+    const now = new FakeClockAdapter().now().getTime();
+    const unfinished = {
+      of: { sideOf: COPY, path: SUBAGENT, wholeHash: null },
+    } as const;
+    await handler.execute(nth(0));
+    await handler.execute(sideChunk("whole", { path: "whole" }));
+    await handler.execute(
+      sideChunk("half", { ...unfinished, copyId: NEWER_FILE }),
+    );
+    const idleSince = (days: number) =>
+      db
+        .updateTable("conversation_copy")
+        .set({ updated_at: new Date(now - days * 86_400_000) })
+        .execute();
+
+    await idleSince(6);
+    await pruningOver(blobs).prune({ ...DELETE_ALL, keep: true });
+    expect(await copies()).toHaveLength(3);
+
+    await idleSince(8);
+    const marked = {
+      organizationId: ORGANIZATION,
+      owner: "member-1",
+      copyIds: [COPY],
+    };
+    const repository = new ConversationCopyRepository(db);
+    await repository.markMoved({ ...marked, movedAt: AT });
+    await pruningOver(blobs).prune({ ...DELETE_ALL, keep: true });
+    expect(await copies()).toHaveLength(3);
+    await repository.markMoved({ ...marked, movedAt: null });
+
+    const revoked = {
+      organizationId: ORGANIZATION,
+      kind: "conversations",
+      policyRevision: 99,
+      limitRevision: null,
+    } as const;
+    await pruningOver(blobs).prune({
+      ...DELETE_ALL,
+      keep: true,
+      grant: revoked,
+    });
+    expect(await copies()).toHaveLength(3);
+
+    await pruningOver(blobs).prune({ ...DELETE_ALL, keep: true });
+    expect((await copies()).length).toBe(2);
+    await expectBlobsToMatchRows(blobs);
+
+    await expect(
+      handler.execute(
+        sideChunk("next", {
+          ...unfinished,
+          copyId: NEWER_FILE,
+          seq: 1,
+          start: 4,
+        }),
+      ),
+    ).rejects.toThrow(ConversationConflictException);
+    await handler.execute(sideChunk("half", { copyId: randomUUIDv7() }));
+    expect(await sideFiles()).toHaveLength(2);
+  });
+
+  it("are refused without their copy, beside another member's, and beside a side file", async () => {
+    const handler = handlerOver(new InMemoryBlobStoreAdapter());
+    await expect(handler.execute(sideChunk("alone"))).rejects.toThrow(
+      ConversationConflictException,
+    );
+    await handler.execute(nth(0));
+    await expect(
+      handler.execute(sideChunk("theirs", { memberId: "member-2" })),
+    ).rejects.toThrow(ConversationConflictException);
+    await handler.execute(sideChunk("mine"));
+    await expect(
+      handler.execute(
+        sideChunk("nested", {
+          copyId: NEWER_FILE,
+          of: { sideOf: FILE, path: "a", wholeHash: null },
+        }),
+      ),
+    ).rejects.toThrow(ConversationConflictException);
+  });
+
+  it("are refused once the files beside a copy take more than they may together", async () => {
+    const handler = handlerOver(new InMemoryBlobStoreAdapter());
+    await handler.execute(nth(0));
+    await handler.execute(sideChunk("large", { path: "subagents/large" }));
+    await db
+      .updateTable("conversation_copy")
+      .set({ raw_bytes: CONVERSATION_SIDE_FILES_LARGEST_BYTES })
+      .where("id", "=", FILE)
+      .execute();
+
+    await expect(
+      handler.execute(sideChunk("more", { copyId: NEWER_FILE })),
+    ).rejects.toThrow(ConversationTooLargeException);
+  });
+
+  it("count, leave and are held with their conversation, as one", async () => {
+    const blobs = new InMemoryBlobStoreAdapter();
+    const handler = handlerOver(blobs);
+    await handler.execute(nth(0));
+    await handler.execute(sideChunk("beside"));
+    const repository = new ConversationCopyRepository(db);
+    await expect(
+      repository.markMoved({
+        organizationId: ORGANIZATION,
+        owner: "member-1",
+        copyIds: [COPY, FILE],
+        movedAt: new Date("2026-12-10T10:00:00.000Z"),
+      }),
+    ).resolves.toEqual([COPY]);
+    const { bytes } = await repository.stored(ORGANIZATION);
+
+    await expect(repository.stored(ORGANIZATION)).resolves.toEqual({
+      bytes,
+      count: 1,
+      heldBytes: bytes,
+    });
+    await expect(repository.shares(ORGANIZATION)).resolves.toMatchObject([
+      { bytes, count: 1 },
+    ]);
+    await expect(pruningOver(blobs).preview(DELETE_ALL)).resolves.toEqual({
+      bytes,
+      count: 1,
+      heldBytes: bytes,
+    });
+
+    await pruningOver(blobs).prune(DELETE_ALL);
+
+    await expect(repository.stored(ORGANIZATION)).resolves.toMatchObject({
+      bytes: 0,
+    });
+    expect(blobs.keys()).toEqual([]);
+  });
+
+  it("stay with a conversation marked as moved, the only copy of it, until it is no longer", async () => {
+    const blobs = new InMemoryBlobStoreAdapter();
+    const handler = handlerOver(blobs);
+    await handler.execute(nth(0));
+    await handler.execute(sideChunk("beside"));
+    const repository = new ConversationCopyRepository(db);
+    const marked = {
+      organizationId: ORGANIZATION,
+      owner: "member-1",
+      copyIds: [COPY],
+    };
+    const task = { memberId: "member-1", taskId: "task-1" };
+    await repository.markMoved({ ...marked, movedAt: AT });
+
+    await pruningOver(blobs).deleteCopiesOfTask(task);
+    expect(await copies()).toHaveLength(2);
+    expect(blobs.keys()).toHaveLength(2);
+
+    await repository.markMoved({ ...marked, movedAt: null });
+    await pruningOver(blobs).deleteCopiesOfTask(task);
+    expect(await copies()).toEqual([]);
+  });
+
+  it("leave with the conversations of their task", async () => {
+    const blobs = new InMemoryBlobStoreAdapter();
+    const handler = handlerOver(blobs);
+    await handler.execute(nth(0));
+    await handler.execute(sideChunk("beside"));
+
+    await pruningOver(blobs).deleteCopiesOfTask({
+      memberId: "member-1",
+      taskId: "task-1",
+    });
+
+    expect(await copies()).toEqual([]);
+    await expect(handler.execute(sideChunk("late"))).rejects.toThrow(
+      ConversationConflictException,
+    );
+  });
+});
+
+function expectConflict(error: unknown): void {
+  expect(error).toBeInstanceOf(ConversationConflictException);
+}
+
+async function repeat(times: number, work: () => Promise<void>): Promise<void> {
+  for (let time = 0; time < times; time += 1) {
+    await work();
+  }
+}
+
+describe("the counters of the copies", () => {
+  it("match the chunks and the blobs after uploads at the limit, prunes and a Return at once", async () => {
+    const blobs = new InMemoryBlobStoreAdapter();
+    const handler = handlerOver(blobs, { maxBytes: 20_000, confirmed: true });
+    const mains = Array.from({ length: 8 }, () => randomUUIDv7());
+
+    async function upload(copyId: string, taskId: string): Promise<void> {
+      for (let seq = 0; seq < 8; seq += 1) {
+        await handler
+          .execute(
+            command(randomBytes(700), {
+              copyId,
+              seq,
+              start: seq * 700,
+              of: { ...NAMES, taskId },
+            }),
+          )
+          .catch(expectConflict);
+        await Promise.all(
+          ["a", "b"].map((path) => {
+            const raw = randomBytes(300);
+            return handler
+              .execute(
+                command(raw, {
+                  copyId: randomUUIDv7(),
+                  of: { sideOf: copyId, path, wholeHash: sha256(raw) },
+                }),
+              )
+              .catch(expectConflict);
+          }),
+        );
+      }
+    }
+    const pruneToLimit = () =>
+      pruningOver(blobs).prune({ ...DELETE_ALL, keep: true, maxBytes: 12_000 });
+
+    await Promise.all([
+      ...mains.map((copyId, index) =>
+        upload(copyId, `task-${String(index % 3)}`),
+      ),
+      repeat(15, pruneToLimit),
+      repeat(15, pruneToLimit),
+      repeat(5, () =>
+        pruningOver(blobs).deleteCopiesOfTask({
+          memberId: "member-1",
+          taskId: "task-1",
+        }),
+      ),
+    ]);
+    await pruningOver(blobs).prune({ ...DELETE_ALL, keep: true });
+
+    const { rows } = await sql`
+      select copy.id from conversation_copy copy
+      left join conversation_chunk chunk on chunk.copy_id = copy.id
+      group by copy.id
+      having copy.stored_bytes <> coalesce(sum(chunk.stored_size), 0)`.execute(
+      db,
+    );
+    expect(rows).toEqual([]);
+    expect(blobs.keys().length).toBeGreaterThan(0);
+    await expectBlobsToMatchRows(blobs);
+    expect(warnings).toEqual([]);
+  });
 });

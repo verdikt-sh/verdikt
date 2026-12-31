@@ -26,6 +26,7 @@ const HEAD: CopyHead = {
   prunedChunks: 0,
   rawBytes: 2000,
   isBeingDeleted: false,
+  side: null,
 };
 
 function claim(overrides: Partial<ChunkClaim> = {}): ChunkClaim {
@@ -35,6 +36,7 @@ function claim(overrides: Partial<ChunkClaim> = {}): ChunkClaim {
     taskId: "task-1",
     sessionId: "session-1",
     conversationId: "conversation-1",
+    side: null,
     seq: 2,
     start: 2000,
     rawSize: 500,

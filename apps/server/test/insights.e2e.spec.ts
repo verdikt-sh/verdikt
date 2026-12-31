@@ -291,7 +291,7 @@ describe("the insights of the organisation", () => {
         expect.objectContaining({ taskTitle: "Fix the login" }),
       ],
       stored: {
-        bytes: 0,
+        bytes: expect.any(Number),
         disk: { total: expect.any(Number), free: expect.any(Number) },
       },
     });
@@ -303,7 +303,9 @@ describe("the insights of the organisation", () => {
     const policy = {
       keep: true,
       maxAgeDays: null,
+      afterArchiveDays: null,
       maxBytes: null,
+      whenFull: "delete",
       revision: 1,
     };
     const empty = {
@@ -312,37 +314,62 @@ describe("the insights of the organisation", () => {
       percent: null,
       runningOut: false,
       policy,
+      canStop: true,
+      pending: null,
     };
-    await expect(owner.storage.read({ period: "30d" })).resolves.toEqual({
-      total: 0,
+    const { total, curve, fixedKinds, ...stored } = await owner.storage.read({
+      period: "30d",
+    });
+    expect(stored).toEqual({
       disk: { total: expect.any(Number), free: expect.any(Number) },
       perMonth: null,
-      curve: [{ day: expect.any(String), bytes: 0 }],
       kinds: [
         {
           ...empty,
           kind: "conversations",
           percent: 0,
+          heldBytes: 0,
           policy: { ...policy, maxBytes: 20_000_000_000 },
         },
         { ...empty, kind: "documents" },
-        { ...empty, kind: "comments" },
+        { ...empty, kind: "comments", canStop: false },
         { ...empty, kind: "frictions" },
         { ...empty, kind: "skill-uses" },
         { ...empty, kind: "load" },
+        { ...empty, kind: "replaced-documents", canStop: false },
       ],
+      limit: {
+        maxBytes: null,
+        percent: null,
+        runningOut: false,
+        revision: 0,
+        pending: null,
+      },
+      heldUntil: null,
     });
+    expect(fixedKinds?.map(({ kind }) => kind)).toEqual([
+      "costs",
+      "tasks",
+      "automations",
+      "members",
+    ]);
+    const measured = fixedKinds?.reduce((sum, { bytes }) => sum + bytes, 0);
+    expect(total).toBe(measured);
+    expect(curve).toEqual([{ day: expect.any(String), bytes: total }]);
   });
 
   it("tells an owner what is running out, and a member only that something is", async () => {
-    await expect(owner.storage.status()).resolves.toEqual({
+    const quiet = {
       runningOut: false,
       since: null,
+      pending: [],
+    };
+    await expect(owner.storage.status()).resolves.toEqual({
+      ...quiet,
       detail: [],
     });
     await expect(alex.client.storage.status()).resolves.toEqual({
-      runningOut: false,
-      since: null,
+      ...quiet,
       detail: null,
     });
 
@@ -369,6 +396,7 @@ describe("the insights of the organisation", () => {
       runningOut: true,
       since: expect.any(String),
       detail: null,
+      pending: [],
     });
     await expect(owner.storage.status()).resolves.toEqual({
       runningOut: true,
@@ -382,9 +410,118 @@ describe("the insights of the organisation", () => {
           perMonth: null,
           fullInDays: null,
           since,
+          whenFull: "delete",
         },
       ],
+      pending: [],
     });
+  });
+
+  it("tells a member the rules the server deletes by, then no longer that one waits once it is undone", async () => {
+    const conversations = async () => {
+      const { kinds } = await alex.client.storage.policies();
+      return kinds.find(({ kind }) => kind === "conversations");
+    };
+    await expect(conversations()).resolves.toMatchObject({
+      policy: { revision: 2 },
+      pending: { replaces: { maxBytes: 20_000_000_000 } },
+    });
+    await expect(alex.client.storage.policies()).resolves.toMatchObject({
+      limit: { maxBytes: null, revision: 0, pending: null },
+      heldUntil: null,
+      now: expect.any(String),
+    });
+
+    await expect(
+      owner.storage.undoPolicy({ kind: "conversations", revision: 1 }),
+    ).rejects.toMatchObject({ code: "STORAGE.POLICY_CHANGED", status: 409 });
+    await expect(
+      owner.storage.undoPolicy({ kind: "conversations", revision: 2 }),
+    ).resolves.toEqual({ revision: 3 });
+
+    await expect(conversations()).resolves.toMatchObject({
+      policy: { maxBytes: 20_000_000_000, revision: 3 },
+      pending: null,
+    });
+    await expect(
+      owner.storage.undoPolicy({ kind: "conversations" }),
+    ).rejects.toMatchObject({ code: "STORAGE.NOTHING_PENDING", status: 409 });
+  });
+
+  it("sets a limit for the whole organization, a lower one waiting seven days", async () => {
+    await expect(
+      owner.storage.setLimit({ maxBytes: 1_000_000_000, revision: 0 }),
+    ).resolves.toEqual({ revision: 1, effectiveAt: expect.any(String) });
+    await expect(
+      owner.storage.setLimit({ maxBytes: null, revision: 0 }),
+    ).rejects.toMatchObject({ code: "STORAGE.POLICY_CHANGED", status: 409 });
+
+    await expect(owner.storage.read({ period: "30d" })).resolves.toMatchObject({
+      limit: { maxBytes: 1_000_000_000, pending: { replaces: null } },
+    });
+
+    await expect(
+      owner.storage.setLimit({ maxBytes: null, revision: 1 }),
+    ).resolves.toEqual({ revision: 2, effectiveAt: null });
+  });
+
+  it("shares what is stored out by member, repository and state of the task", async () => {
+    const { byMember, byRepo, byTaskState } = await owner.storage.breakdown();
+
+    const total = byMember.reduce((sum, { bytes }) => sum + bytes, 0);
+    expect(total).toBeGreaterThan(0);
+    for (const rows of [byRepo, byTaskState]) {
+      expect(rows.reduce((sum, { bytes }) => sum + bytes, 0)).toBe(total);
+    }
+    expect(byMember.map(({ memberId }) => memberId)).toContain(alex.memberId);
+  });
+
+  it("gives the rules of what each app sends, and who follows them", async () => {
+    const { rules, revision } = await alex.client.sending.rules();
+    expect(revision).toBe(0);
+    expect(rules).toContainEqual({ kind: "load", rule: "choice" });
+    await expect(
+      owner.sending.setRule({ kind: "load", rule: "required", revision }),
+    ).rejects.toMatchObject({ code: "SENDING.RULE_REFUSED", status: 400 });
+    await expect(
+      owner.sending.setRule({ kind: "side", rule: "required", revision }),
+    ).resolves.toEqual({ revision: 1 });
+    await expect(
+      owner.sending.setRule({ kind: "costs", rule: "never", revision }),
+    ).rejects.toMatchObject({ code: "SENDING.RULE_CHANGED", status: 409 });
+
+    await alex.client.sending.report({
+      sends: [
+        { kind: "documents", sends: true },
+        { kind: "side", sends: false },
+      ],
+    });
+
+    const { members } = await owner.sending.coverage();
+    const covered = members.find(({ memberId }) => memberId === alex.memberId);
+    expect(covered?.kinds).toEqual(
+      expect.arrayContaining([
+        { kind: "documents", coverage: "sends" },
+        { kind: "side", coverage: "does-not" },
+        { kind: "costs", coverage: "not-known" },
+      ]),
+    );
+  });
+
+  it("refuses a member what only an administrator sets or reads", async () => {
+    const { storage, sending } = alex.client;
+    for (const call of [
+      () => storage.undoPolicy({ kind: "documents" }),
+      () => storage.setLimit({ maxBytes: null, revision: 0 }),
+      () => storage.breakdown(),
+      () => sending.setRule({ kind: "costs", rule: "never", revision: 1 }),
+      () => sending.coverage(),
+    ]) {
+      await expect(call()).rejects.toMatchObject({
+        code: "AUTH.FORBIDDEN",
+        status: 403,
+      });
+    }
   });
 
   it.each([

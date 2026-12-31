@@ -5,14 +5,20 @@ import { z } from "zod";
 
 import {
   deleteLeavingRows,
+  sharesOfStoredRows,
   sizeOfLeavingRows,
-} from "~/libs/postgres/leaving-rows";
+} from "~/libs/postgres/leaving-rows.repository";
 import { LOAD_DB, type LoadDb } from "~/load/database/load.tables";
 import type {
   MemberLoadHour,
   MemberLoadHourRepositoryPort,
 } from "~/load/database/member-load-hour.repository.port";
-import type { RowPrune, StoredSize } from "~/storage/storage.service";
+import type {
+  RowDeletion,
+  RowPrune,
+  StoredShare,
+  StoredSize,
+} from "~/storage/storage.service";
 
 const NAMES = versionedJson(z.array(z.string()));
 
@@ -74,6 +80,14 @@ export class MemberLoadHourRepository implements MemberLoadHourRepositoryPort {
     return { bytes: Number(bytes), count: Number(count) };
   }
 
+  public shares(): Promise<StoredShare[]> {
+    return sharesOfStoredRows(this.db, {
+      table: "member_load_hour",
+      date: "hour",
+      organizationId: null,
+    });
+  }
+
   public leaving(prune: RowPrune): Promise<StoredSize> {
     return sizeOfLeavingRows(this.db, {
       rows: { table: "member_load_hour", date: "hour", organizationId: null },
@@ -81,7 +95,7 @@ export class MemberLoadHourRepository implements MemberLoadHourRepositoryPort {
     });
   }
 
-  public deleteLeaving(prune: RowPrune): Promise<void> {
+  public deleteLeaving(prune: RowDeletion): Promise<void> {
     return deleteLeavingRows(this.db, {
       rows: { table: "member_load_hour", date: "hour", organizationId: null },
       ...prune,

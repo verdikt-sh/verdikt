@@ -120,13 +120,29 @@ describe("who may call what on the server", () => {
         },
         body: new File(["{}"], "chunk.gz"),
       }),
+    "conversations.appendSideChunk": () =>
+      anonymous.conversations.appendSideChunk({
+        query: {
+          copy: SOMEONE,
+          file: SOMEONE,
+          path: "subagents/agent.jsonl",
+          seq: 0,
+          start: 0,
+          hash: "a".repeat(64),
+        },
+        body: new File(["{}"], "chunk.gz"),
+      }),
     "conversations.deleteCopies": () =>
       anonymous.conversations.deleteCopies({ taskId: SOMEONE }),
+    "conversations.markMoved": () =>
+      anonymous.conversations.markMoved({ copyIds: [SOMEONE], isMoved: true }),
     "conversations.listCopies": () =>
       anonymous.conversations.listCopies({
         sessions: [SOMEONE],
         limit: 1,
       }),
+    "conversations.listSideFiles": () =>
+      anonymous.conversations.listSideFiles({ copy: SOMEONE }),
     "conversations.readChunk": () =>
       anonymous.conversations.readChunk({ copy: SOMEONE, seq: 0 }),
     "load.putHours": () => anonymous.load.putHours({ rows: [] }),
@@ -162,6 +178,7 @@ describe("who may call what on the server", () => {
     "insights.load": () => anonymous.insights.load({ period: "30d" }),
     "insights.overview": () => anonymous.insights.overview({ period: "30d" }),
     "storage.status": () => anonymous.storage.status(),
+    "storage.policies": () => anonymous.storage.policies(),
     "storage.read": () => anonymous.storage.read({ period: "30d" }),
     "storage.previewPolicy": () =>
       anonymous.storage.previewPolicy({
@@ -179,6 +196,22 @@ describe("who may call what on the server", () => {
         confirmed: true,
         revision: 1,
       }),
+    "storage.undoPolicy": () =>
+      anonymous.storage.undoPolicy({ kind: "frictions" }),
+    "storage.previewLimit": () =>
+      anonymous.storage.previewLimit({ maxBytes: null }),
+    "storage.setLimit": () =>
+      anonymous.storage.setLimit({ maxBytes: null, revision: 0 }),
+    "storage.breakdown": () => anonymous.storage.breakdown(),
+    "sending.rules": () => anonymous.sending.rules(),
+    "sending.setRule": () =>
+      anonymous.sending.setRule({
+        kind: "documents",
+        rule: "choice",
+        revision: 0,
+      }),
+    "sending.report": () => anonymous.sending.report({ sends: [] }),
+    "sending.coverage": () => anonymous.sending.coverage(),
     "serverUpdate.read": () => anonymous.serverUpdate.read(),
     "serverUpdate.start": () =>
       anonymous.serverUpdate.start({ version: "9.0.0" }),

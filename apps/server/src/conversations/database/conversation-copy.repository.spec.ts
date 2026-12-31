@@ -45,6 +45,7 @@ const NAMES: NewCopy = {
   taskId: "task-1",
   sessionId: "session-1",
   conversationId: "conversation-1",
+  side: null,
   at: AT,
 };
 
@@ -93,6 +94,8 @@ describe("ConversationCopyRepository.withCopy", () => {
         prunedChunks: 0,
         rawBytes: 0,
         isBeingDeleted: false,
+        isFolderErased: false,
+        side: null,
         version: expect.stringMatching(/^\d+$/u),
       });
     });
@@ -196,6 +199,7 @@ describe("ConversationCopyRepository, over a copy opened for a chunk still on it
     await expect(repository.stored(ORGANIZATION)).resolves.toEqual({
       bytes: 0,
       count: 0,
+      heldBytes: 0,
     });
 
     await repository.withCopy(COPY, (copy) => copy.addChunk(nth(0)));
@@ -205,6 +209,7 @@ describe("ConversationCopyRepository, over a copy opened for a chunk still on it
     await expect(repository.stored(ORGANIZATION)).resolves.toEqual({
       bytes: 300,
       count: 1,
+      heldBytes: 0,
     });
   });
 });
@@ -225,7 +230,12 @@ describe("the version of a conversation copy", () => {
 
     for (const write of [
       () => repository.withCopy(COPY, (copy) => copy.renewVersion()),
-      () => erasing.whileEmpty(COPY, () => Promise.resolve()),
+      () =>
+        erasing.eraseEmptied({
+          copyId: COPY,
+          at: AT,
+          erase: () => Promise.resolve(),
+        }),
       () => repository.withCopy(COPY, (copy) => copy.addChunk(nth(0))),
       () => erasing.emptyCopiesOfTask(NAMES, AT),
       async () => {

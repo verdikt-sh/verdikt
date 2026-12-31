@@ -21,6 +21,7 @@ import { InsightsModule } from "~/insights/insights.module";
 import { LinkPageModule } from "~/link-page/link-page.module";
 import { LoadModule } from "~/load/load.module";
 import { RpcModule } from "~/rpc/rpc.module";
+import { SendingModule } from "~/sending/sending.module";
 import { validateEnvironment } from "~/server-environment";
 import { ServerUpdateModule } from "~/server-update/server-update.module";
 import { SkillUsesModule } from "~/skill-uses/skill-uses.module";
@@ -69,6 +70,7 @@ export class AppModule {
         CostsModule,
         InsightsModule,
         StorageModule,
+        SendingModule,
         ServerUpdateModule,
         HealthModule,
         CompatibilityModule,

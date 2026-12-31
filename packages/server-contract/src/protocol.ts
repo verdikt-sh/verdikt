@@ -36,6 +36,9 @@ export const LABELS_FEATURE = "labels";
 export const COSTS_FEATURE = "costs";
 export const INSIGHTS_MINE_FEATURE = "insights-mine";
 export const SERVER_UPDATE_FEATURE = "server-update";
+export const SEND_RULES_FEATURE = "send-rules";
+export const STORAGE_POLICIES_FEATURE = "storage-policies";
+export const CONVERSATION_SIDE_FILES_FEATURE = "conversation-side-files";
 
 export const FEATURES: readonly string[] = [
   "sync",
@@ -53,6 +56,9 @@ export const FEATURES: readonly string[] = [
   COSTS_FEATURE,
   INSIGHTS_MINE_FEATURE,
   SERVER_UPDATE_FEATURE,
+  SEND_RULES_FEATURE,
+  STORAGE_POLICIES_FEATURE,
+  CONVERSATION_SIDE_FILES_FEATURE,
 ];
 
 export const CONVERSATIONS_FEATURE = "conversations";

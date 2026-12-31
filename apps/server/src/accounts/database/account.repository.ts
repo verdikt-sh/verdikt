@@ -8,6 +8,7 @@ import type {
   MemberAt,
   SessionsAt,
   AccountRepositoryPort,
+  AccountRowsSize,
   AppVersionCount,
 } from "~/accounts/database/account.repository.port";
 import {
@@ -33,6 +34,7 @@ import type { DeviceEntity } from "~/accounts/domain/device/device.entity";
 import type { LinkAggregate } from "~/accounts/domain/link/link.aggregate";
 import type { MemberEntity } from "~/accounts/domain/member/member.entity";
 import { CREDENTIAL_PROVIDER_ID } from "~/auth/auth.constants";
+import { sizeOfTables } from "~/libs/postgres/table-size";
 
 type AcceptedMember = MemberRow & { credential_version: number };
 
@@ -184,6 +186,13 @@ export class AccountRepository implements AccountRepositoryPort {
       version: row.app_version,
       devices: Number(row.device_count),
     }));
+  }
+
+  public stored(): Promise<AccountRowsSize> {
+    return sizeOfTables(this.db, {
+      tables: ["auth_user", "auth_session", "auth_account", "link"],
+      counted: "auth_user",
+    });
   }
 
   public async liveSessions({ ids, at }: SessionsAt): Promise<string[]> {

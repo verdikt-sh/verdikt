@@ -12,6 +12,7 @@ interface FakeTimer {
 
 export class FakeClockAdapter implements ClockPort {
   #current: number;
+  #elapsed = 0;
   #timers = new Set<FakeTimer>();
   #timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -21,6 +22,10 @@ export class FakeClockAdapter implements ClockPort {
 
   public now(): Date {
     return new Date(this.#current);
+  }
+
+  public elapsed(): number {
+    return this.#elapsed;
   }
 
   public timeZone(): string {
@@ -53,6 +58,7 @@ export class FakeClockAdapter implements ClockPort {
 
   public advance(ms: number): void {
     this.#current += ms;
+    this.#elapsed += ms;
     this.firesDue();
   }
 

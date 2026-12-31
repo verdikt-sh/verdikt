@@ -19,9 +19,15 @@ import {
 } from "~/frictions/database/frictions.tables";
 import {
   deleteLeavingRows,
+  sharesOfStoredRows,
   sizeOfLeavingRows,
-} from "~/libs/postgres/leaving-rows";
-import type { RowPrune, StoredSize } from "~/storage/storage.service";
+} from "~/libs/postgres/leaving-rows.repository";
+import type {
+  RowDeletion,
+  RowPrune,
+  StoredShare,
+  StoredSize,
+} from "~/storage/storage.service";
 
 function matching(
   eb: ExpressionBuilder<FrictionsTables, "friction">,
@@ -149,6 +155,14 @@ export class FrictionRepository implements FrictionRepositoryPort {
     return { bytes: Number(bytes), count: Number(count) };
   }
 
+  public shares(organizationId: string): Promise<StoredShare[]> {
+    return sharesOfStoredRows(this.db, {
+      table: "friction",
+      date: "reported_at",
+      organizationId,
+    });
+  }
+
   public leaving(organizationId: string, prune: RowPrune): Promise<StoredSize> {
     return sizeOfLeavingRows(this.db, {
       rows: { table: "friction", date: "reported_at", organizationId },
@@ -156,7 +170,10 @@ export class FrictionRepository implements FrictionRepositoryPort {
     });
   }
 
-  public deleteLeaving(organizationId: string, prune: RowPrune): Promise<void> {
+  public deleteLeaving(
+    organizationId: string,
+    prune: RowDeletion,
+  ): Promise<void> {
     return deleteLeavingRows(this.db, {
       rows: { table: "friction", date: "reported_at", organizationId },
       ...prune,

@@ -196,6 +196,7 @@ function linksOf(members: MemberEntity[] = []) {
   );
   const clockService = new ClockService({
     now: () => clock.at,
+    elapsed: () => 0,
     timeZone: () => "UTC",
     timer: () => ({ cancel: () => undefined }),
   });

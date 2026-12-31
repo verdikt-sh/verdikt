@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bytesPerMonth, storedPerDay } from "./storage-growth";
+import { bytesPerMonth, latestSizes, storedPerDay } from "./storage-growth";
 
 describe("storedPerDay", () => {
   it("adds up the kinds of each day, the oldest day first", () => {
@@ -28,6 +28,31 @@ describe("storedPerDay", () => {
       { day: "2026-12-08", bytes: 15 },
       { day: "2026-12-10", bytes: 16 },
     ]);
+  });
+});
+
+describe("latestSizes", () => {
+  const NOW = new Date("2026-12-10T15:42:00.000Z");
+
+  it("counts a kind whose measure fails for days at its last size, never at zero", () => {
+    const { total, of } = latestSizes(
+      [
+        { day: "2026-11-11", kind: "documents", bytes: 5 },
+        { day: "2026-12-04", kind: "conversations", bytes: 10 },
+        { day: "2026-12-10", kind: "load", bytes: 6 },
+      ],
+      NOW,
+    );
+
+    expect(total).toBe(21);
+    expect(of("conversations")?.bytes).toBe(10);
+    expect(of("comments")).toBeNull();
+  });
+
+  it("forgets a size older than a month", () => {
+    expect(
+      latestSizes([{ day: "2026-11-10", kind: "documents", bytes: 5 }], NOW),
+    ).toMatchObject({ isMeasured: false, total: 0 });
   });
 });
 

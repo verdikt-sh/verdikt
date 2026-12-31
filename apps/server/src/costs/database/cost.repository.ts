@@ -24,6 +24,8 @@ import {
   reachedSequence,
   takeSequence,
 } from "~/libs/postgres/sync-sequence";
+import { sizeOfTables } from "~/libs/postgres/table-size";
+import type { StoredSize } from "~/storage/storage.service";
 
 interface BoundedWindow extends CostWindow {
   reached: number;
@@ -68,6 +70,13 @@ export class CostRepository implements CostRepositoryPort {
   readonly #rows = new CostRowMapper();
 
   public constructor(@Inject(COSTS_DB) private readonly db: CostsDb) {}
+
+  public stored(): Promise<StoredSize> {
+    return sizeOfTables(this.db, {
+      tables: COST_TABLES,
+      counted: "member_cost_slot",
+    });
+  }
 
   public async keep(toKeep: CostsToKeep): Promise<CostsAppended> {
     const slots = lastOfEach(toKeep.slots, ({ id }) => id);

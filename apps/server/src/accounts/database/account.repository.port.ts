@@ -44,6 +44,11 @@ export interface AppVersionCount {
   devices: number;
 }
 
+export interface AccountRowsSize {
+  bytes: number;
+  count: number;
+}
+
 export interface AccountRepositoryPort {
   findLinkByTokenHash(tokenHash: string): Promise<LinkAggregate | null>;
   findOpenFirstAdminLink(): Promise<LinkAggregate | null>;
@@ -51,6 +56,7 @@ export interface AccountRepositoryPort {
   listMembers(at: Date): Promise<MemberWithDevices[]>;
   listDevices(member: MemberAt): Promise<DeviceEntity[]>;
   countAppVersions(at: Date): Promise<AppVersionCount[]>;
+  stored(): Promise<AccountRowsSize>;
   liveSessions(sessions: SessionsAt): Promise<string[]>;
   saveLink(link: LinkAggregate): Promise<void>;
   replaceFirstAdminLink(link: LinkAggregate): Promise<boolean>;

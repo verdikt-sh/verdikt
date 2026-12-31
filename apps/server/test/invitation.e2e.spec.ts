@@ -111,6 +111,15 @@ describe("an invitation, from the link an owner copies to the member who signs i
       server: { url: PUBLIC_URL },
       invitedBy: ownerName,
       email: null,
+      sendRules: [
+        { kind: "documents", rule: "required" },
+        { kind: "costs", rule: "required" },
+        { kind: "conversations", rule: "required" },
+        { kind: "side", rule: "choice" },
+        { kind: "usage", rule: "required" },
+        { kind: "frictions", rule: "required" },
+        { kind: "load", rule: "choice" },
+      ],
     });
   });
 

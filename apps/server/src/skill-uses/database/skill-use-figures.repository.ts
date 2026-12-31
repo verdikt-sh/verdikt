@@ -9,9 +9,10 @@ import {
 
 import {
   deleteLeavingRows,
+  sharesOfStoredRows,
   sizeOfLeavingRows,
   sizeOfStoredRows,
-} from "~/libs/postgres/leaving-rows";
+} from "~/libs/postgres/leaving-rows.repository";
 import {
   COUNTED_LEVELS,
   type SkillUseFilters,
@@ -27,7 +28,12 @@ import {
   type SkillUsesTables,
 } from "~/skill-uses/database/skill-uses.tables";
 import type { FlowUse } from "~/skill-uses/domain/flow-start/flow-start.types";
-import type { RowPrune, StoredSize } from "~/storage/storage.service";
+import type {
+  RowDeletion,
+  RowPrune,
+  StoredShare,
+  StoredSize,
+} from "~/storage/storage.service";
 
 const STORED_TABLES = ["skill_use", "flow_step_start"] as const;
 
@@ -244,6 +250,10 @@ export class SkillUseFiguresRepository implements SkillUseFiguresRepositoryPort 
     return sizeOfStoredRows(this.db, this.storedRows(organizationId));
   }
 
+  public shares(organizationId: string): Promise<StoredShare[]> {
+    return sharesOfStoredRows(this.db, this.storedRows(organizationId));
+  }
+
   public leaving(organizationId: string, prune: RowPrune): Promise<StoredSize> {
     return sizeOfLeavingRows(this.db, {
       rows: this.storedRows(organizationId),
@@ -251,7 +261,10 @@ export class SkillUseFiguresRepository implements SkillUseFiguresRepositoryPort 
     });
   }
 
-  public deleteLeaving(organizationId: string, prune: RowPrune): Promise<void> {
+  public deleteLeaving(
+    organizationId: string,
+    prune: RowDeletion,
+  ): Promise<void> {
     return deleteLeavingRows(this.db, {
       rows: this.storedRows(organizationId),
       ...prune,

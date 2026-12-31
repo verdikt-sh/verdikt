@@ -1,4 +1,9 @@
-import type { RowPrune, StoredSize } from "~/storage/storage.service";
+import type {
+  RowDeletion,
+  RowPrune,
+  StoredShare,
+  StoredSize,
+} from "~/storage/storage.service";
 
 export const FRICTION_REPOSITORY = Symbol("FRICTION_REPOSITORY");
 
@@ -39,6 +44,7 @@ export interface FrictionRepositoryPort {
   count(filters: FrictionFilters): Promise<number>;
   repoNames(orgId: string, memberId: string | null): Promise<string[]>;
   stored(orgId: string): Promise<StoredSize>;
+  shares(orgId: string): Promise<StoredShare[]>;
   leaving(orgId: string, prune: RowPrune): Promise<StoredSize>;
-  deleteLeaving(orgId: string, prune: RowPrune): Promise<void>;
+  deleteLeaving(orgId: string, prune: RowDeletion): Promise<void>;
 }

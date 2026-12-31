@@ -20,10 +20,15 @@ export class StoredLoadService implements OnModuleInit {
     this.storage.register({
       name: "load",
       measure: () => this.hours.stored(),
+      shares: () => this.hours.shares(),
       preview: (limits) =>
         this.hours.leaving({ limits, now: this.clock.now() }),
-      prune: (limits) =>
-        this.hours.deleteLeaving({ limits, now: this.clock.now() }),
+      prune: (limits, onDeleted) =>
+        this.hours.deleteLeaving({
+          limits,
+          now: this.clock.now(),
+          onDeleted,
+        }),
     });
   }
 }

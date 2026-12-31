@@ -22,7 +22,11 @@ import { StorageSnapshotRepository } from "~/storage/database/storage-snapshot.r
 import type { StorageSnapshotRepositoryPort } from "~/storage/database/storage-snapshot.repository.port";
 import type { StorageTables } from "~/storage/database/storage.tables";
 import { StorageAlertChangedEvent } from "~/storage/domain/storage-alert/storage-alert-changed.event";
-import { firstPolicy } from "~/storage/domain/storage-policy";
+import {
+  NO_STORAGE_LIMIT,
+  type StorageLimit,
+} from "~/storage/domain/storage-limit/storage-limit";
+import { firstPolicy, limitsOf } from "~/storage/domain/storage-policy";
 import { StorageAlertService } from "~/storage/storage-alert.service";
 
 import { GetStorageStatusQuery } from "./get-storage-status.query";
@@ -40,6 +44,8 @@ let blobs: InMemoryBlobStoreAdapter;
 let clock: FakeClockAdapter;
 let published: IEvent[];
 let alerts: StorageAlertService;
+let heldUntil: Date | null;
+let total: StorageLimit;
 
 function service(config = {}): StorageAlertService {
   return new StorageAlertService(
@@ -53,6 +59,7 @@ function service(config = {}): StorageAlertService {
     } as unknown as EventBus,
     new CoreConfigService(config),
     new BlobStoreService(blobs),
+    { find: () => Promise.resolve(NO_STORAGE_LIMIT) },
   );
 }
 
@@ -60,7 +67,13 @@ function limit(kind: "conversations" | "documents", maxBytes: number | null) {
   return policies.set({
     organizationId: "org-1",
     kind,
-    limits: { keep: true, maxAgeDays: null, maxBytes },
+    limits: {
+      keep: true,
+      maxAgeDays: null,
+      afterArchiveDays: null,
+      maxBytes,
+      whenFull: "delete",
+    },
     revision: 1,
     memberId: "member-1",
     at: NOW,
@@ -81,14 +94,22 @@ function store({
     kind,
     bytes,
     count: 1,
+    heldBytes: null,
     day,
   });
 }
 
 function read(detailed = true): Promise<GetStorageStatusResponseDto> {
-  return new GetStorageStatusQueryHandler(alerts).execute(
-    new GetStorageStatusQuery({ detailed }),
-  );
+  return new GetStorageStatusQueryHandler(
+    alerts,
+    policies,
+    {
+      limit: () => Promise.resolve(total),
+      bytesPast: (maxBytes) => Promise.resolve(Math.max(0, 140 - maxBytes)),
+    },
+    { heldUntil: () => Promise.resolve(heldUntil) },
+    { organizationId: () => "org-1" } as AccountsService,
+  ).execute(new GetStorageStatusQuery({ detailed }));
 }
 
 beforeAll(async () => {
@@ -113,6 +134,8 @@ beforeEach(async () => {
   blobs = new InMemoryBlobStoreAdapter();
   clock = new FakeClockAdapter(NOW);
   published = [];
+  heldUntil = null;
+  total = NO_STORAGE_LIMIT;
   alerts = service();
   await policies.seed({
     organizationId: "org-1",
@@ -126,7 +149,14 @@ afterAll(async () => {
   await container?.stop();
 });
 
-const QUIET = { runningOut: false, since: null, detail: [] };
+const NO_DELETION = { pending: [] };
+
+const QUIET = {
+  runningOut: false,
+  since: null,
+  detail: [],
+  ...NO_DELETION,
+};
 
 describe("GetStorageStatusQueryHandler", () => {
   it("says nothing runs out below 80% of every limit", async () => {
@@ -147,6 +177,7 @@ describe("GetStorageStatusQueryHandler", () => {
     await alerts.refresh();
 
     await expect(read()).resolves.toEqual({
+      ...NO_DELETION,
       runningOut: true,
       since: NOW,
       detail: [
@@ -158,6 +189,7 @@ describe("GetStorageStatusQueryHandler", () => {
           perMonth: 120,
           fullInDays: 5,
           since: NOW,
+          whenFull: "delete",
         },
       ],
     });
@@ -170,6 +202,7 @@ describe("GetStorageStatusQueryHandler", () => {
     await alerts.refresh();
 
     await expect(read(false)).resolves.toEqual({
+      ...NO_DELETION,
       runningOut: true,
       since: NOW,
       detail: null,
@@ -238,5 +271,42 @@ describe("GetStorageStatusQueryHandler", () => {
 
     await service({ VERDIKT_DISK_ALERT: "off" }).refresh();
     await expect(read()).resolves.toEqual(QUIET);
+  });
+
+  it("tells every member what a deletion that waits takes, and when, a hold included", async () => {
+    const effectiveAt = new Date("2026-12-17T15:42:00.000Z");
+    const asked = { ...limitsOf(firstPolicy("documents", 0)), maxAgeDays: 90 };
+    await policies.postpone({
+      organizationId: "org-1",
+      kind: "documents",
+      revision: 1,
+      memberId: "member-1",
+      pending: { limits: asked, effectiveAt, bytes: 60, count: 3 },
+    });
+
+    await expect(read(false)).resolves.toMatchObject({
+      pending: [{ subject: "documents", bytes: 60, effectiveAt }],
+    });
+
+    heldUntil = new Date("2026-12-20T00:00:00.000Z");
+    await expect(read(false)).resolves.toMatchObject({
+      pending: [{ subject: "documents", bytes: 60, effectiveAt: heldUntil }],
+    });
+  });
+
+  it("tells every member what a limit of the organization that waits deletes, and nothing of one that deletes nothing", async () => {
+    const effectiveAt = new Date("2026-12-17T15:42:00.000Z");
+    total = {
+      maxBytes: null,
+      revision: 1,
+      pending: { maxBytes: 100, effectiveAt },
+    };
+
+    await expect(read(false)).resolves.toMatchObject({
+      pending: [{ subject: "total", bytes: 40, effectiveAt }],
+    });
+
+    total = { ...total, pending: { maxBytes: 200, effectiveAt } };
+    await expect(read(false)).resolves.toMatchObject({ pending: [] });
   });
 });
