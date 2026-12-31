@@ -6,7 +6,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 
 import {
   OrganisationMenu,
@@ -26,6 +26,10 @@ const ORGANISATIONS = [
   },
   { orgId: CONTOSO, name: "Contoso", unread: true, notSent: 0, leaving: false },
 ];
+
+beforeAll(async () => {
+  await import("~/features/sidebar/components/organisation-dropdown");
+}, 60_000);
 
 function pageSaying(text: string) {
   return () => <p>{text}</p>;
