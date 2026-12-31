@@ -10,19 +10,38 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { eventLoopTurn } from "@repo/core/libs/async/event-loop-turn";
 import { NodeShellEnvironmentAdapter } from "@repo/core/modules/shell-environment/adapters/shell-environment/node-shell-environment.adapter";
 import type {
   ShellReadMode,
   ShellReadResult,
 } from "@repo/core/modules/shell-environment/adapters/shell-environment/shell-environment.port";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 const RUN_COMMAND = 'for last; do :; done; eval "$last"';
 const LONG_TIMEOUT_MS = 20_000;
 const SHORT_TIMEOUT_MS = 100;
 const LONG_GRACE_MS = 10_000;
 const FILE_WAIT_MS = 15_000;
-const LONGER_THAN_THE_DRAIN_MS = 150;
+const LONGER_THAN_THE_DRAIN_MS = 1000;
+const WRITTEN_WAIT_MS = 15_000;
+
+function busyUntilWritten(path: string): void {
+  const deadline = performance.now() + WRITTEN_WAIT_MS;
+  while (!existsSync(path)) {
+    if (performance.now() > deadline) {
+      throw new Error(`nothing wrote ${path} in time`);
+    }
+  }
+}
 
 function isAlive(pid: number): boolean {
   try {
@@ -379,29 +398,31 @@ exit 7
   });
 
   it("reads what the shell wrote before its end, even when the host was too busy to read it", async () => {
-    const pidFile = join(directory, "pid");
     const asked = join(directory, "asked");
     const written = join(directory, "written");
     writeShell(`
-echo $$ > ${pidFile}
 (while [ ! -e ${asked} ]; do sleep 0.01; done
 ${RUN_COMMAND}
 : > ${written}) &
 exit 0
 `);
-    const watch = setInterval(() => {
-      if (!existsSync(pidFile)) return;
-      const pid = Number(readFileSync(pidFile, "utf8"));
-      if (pid === 0 || isAlive(pid)) return;
-      clearInterval(watch);
-      setImmediate(() => {
-        writeFileSync(asked, "");
-        const drained = performance.now() + LONGER_THAN_THE_DRAIN_MS;
-        while (!existsSync(written) || performance.now() < drained);
-      });
-    }, 1);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const reading = read(adapter());
+    while (vi.getTimerCount() === 0) {
+      await eventLoopTurn();
+    }
+    const untilItsEnd = vi.getTimerCount();
+    while (vi.getTimerCount() === untilItsEnd) {
+      await eventLoopTurn();
+    }
+    writeFileSync(asked, "");
+    busyUntilWritten(written);
+    vi.advanceTimersByTime(LONGER_THAN_THE_DRAIN_MS);
 
-    const env = expectEnv(await read(adapter()));
+    const env = expectEnv(await reading);
 
     expect(env.PATH).toBe("/usr/bin:/bin");
   });

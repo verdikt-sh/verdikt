@@ -345,6 +345,72 @@ it("keeps what the script wrote when an older read of the run lands just before 
   expect(result.current.data?.lines.map((line) => line.n)).toEqual([0, 1, 2]);
 });
 
+it("shows the log of the second run when the script runs again elsewhere while the first run is followed", async () => {
+  const again = Promise.withResolvers<unknown>();
+  const late = Promise.withResolvers<null>();
+  host.get.mockResolvedValueOnce(run({})).mockReturnValue(again.promise);
+  async function* first() {
+    yield await Promise.resolve({
+      state: null,
+      port: null,
+      lines: lines(0, 10),
+      dropped: 0,
+      next: 10,
+    });
+    await late.promise;
+    yield {
+      state: run({}).state,
+      port: null,
+      lines: [],
+      dropped: 0,
+      next: 10,
+    };
+  }
+  host.watchRun
+    .mockImplementationOnce(() => Promise.resolve(first()))
+    .mockImplementation(() =>
+      Promise.resolve(
+        changes({
+          state: null,
+          port: null,
+          lines: [{ n: 0, stream: "out", text: "second run" }],
+          dropped: 0,
+          next: 1,
+        }),
+      ),
+    );
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { result } = renderHook(
+    () => useScriptRun({ taskId: TASK_ID, script: "launch" }),
+    {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      ),
+    },
+  );
+  await vi.waitFor(() => {
+    expect(result.current.data?.lines).toHaveLength(10);
+  });
+
+  const reading = queryClient.invalidateQueries();
+  again.resolve(run({}));
+  late.resolve(null);
+  await reading;
+
+  await vi.waitFor(() => {
+    expect(result.current.data?.lines).toEqual([
+      expect.objectContaining({ n: 0, text: "second run" }),
+    ]);
+  });
+  expect(host.watchRun).toHaveBeenLastCalledWith(
+    expect.objectContaining({ after: 0 }),
+  );
+});
+
 it("keeps what the script of a step wrote when an older read of it lands just before its end", async () => {
   const step: StepScriptRun = {
     id: "0190a4c0-0000-7000-8000-0000000000aa",

@@ -8,6 +8,7 @@ import type {
 } from "@repo/sdk";
 import {
   type QueryClient,
+  type QueryKey,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -23,6 +24,10 @@ type Follow = {
   script: ScriptName;
   signal: AbortSignal;
 };
+
+function readTimeOf(queryClient: QueryClient, queryKey: QueryKey): number {
+  return queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0;
+}
 
 function isLive(run: ScriptRun | undefined): boolean {
   return run?.state.status === "starting" || run?.state.status === "running";
@@ -44,26 +49,21 @@ async function follow({
   signal,
 }: Follow): Promise<void> {
   const { queryKey } = scriptRunQuery(taskId, script);
-  const read = queryClient.getQueryData(queryKey);
-  if (read === undefined) {
-    return;
-  }
-  let followed = read;
+  const readAt = readTimeOf(queryClient, queryKey);
+  const after = queryClient.getQueryData(queryKey)?.next ?? 0;
   const changes = await orpc.script.watchRun.call(
-    { taskId, script, after: followed.next },
+    { taskId, script, after },
     { signal },
   );
   for await (const change of changes) {
-    if (signal.aborted) {
+    if (signal.aborted || readTimeOf(queryClient, queryKey) !== readAt) {
       return;
     }
-    followed = applied(followed, change);
-    if (queryClient.getQueryData(queryKey) === undefined) {
-      continue;
-    }
-    const updatedAt =
-      queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? Date.now();
-    queryClient.setQueryData(queryKey, followed, { updatedAt });
+    queryClient.setQueryData(
+      queryKey,
+      (run) => (run === undefined ? run : applied(run, change)),
+      { updatedAt: readAt },
+    );
   }
 }
 
@@ -115,20 +115,20 @@ async function followStep({
   signal: AbortSignal;
 }): Promise<void> {
   const { queryKey } = stepScriptRunQuery(input);
-  let followed = queryClient.getQueryData(queryKey);
-  const after = followed?.status === "running" ? followed.log.next : 0;
+  const readAt = readTimeOf(queryClient, queryKey);
+  const read = queryClient.getQueryData(queryKey);
+  const after = read?.status === "running" ? read.log.next : 0;
   const changes = await orpc.script.watchStep.call(
     { ...input, after },
     { signal },
   );
   for await (const change of changes) {
-    if (signal.aborted) {
+    if (signal.aborted || readTimeOf(queryClient, queryKey) !== readAt) {
       return;
     }
-    followed = stepApplied(followed, change);
-    const updatedAt =
-      queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? Date.now();
-    queryClient.setQueryData(queryKey, followed, { updatedAt });
+    queryClient.setQueryData(queryKey, (step) => stepApplied(step, change), {
+      updatedAt: readAt,
+    });
   }
 }
 

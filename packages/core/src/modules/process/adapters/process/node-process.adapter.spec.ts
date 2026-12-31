@@ -9,20 +9,31 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { eventLoopTurn } from "@repo/core/libs/async/event-loop-turn";
 import { NodeProcessAdapter } from "@repo/core/modules/process/adapters/process/node-process.adapter";
 import { ProcfsProcessTableClient } from "@repo/core/modules/process/adapters/process/procfs-process-table.client";
 import { SysctlProcessTableClient } from "@repo/core/modules/process/adapters/process/sysctl-process-table.client";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { hostPlatform } from "@repo/core/test-utils/platform-testing";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 const LONGER_THAN_THE_DRAIN_MS = 200;
+const WRITTEN_WAIT_MS = 15_000;
 
-function isRunning(pid: number): boolean {
-  try {
-    return process.kill(pid, 0);
-  } catch {
-    return false;
+function busyUntilWritten(path: string): void {
+  const deadline = performance.now() + WRITTEN_WAIT_MS;
+  while (!existsSync(path)) {
+    if (performance.now() > deadline) {
+      throw new Error(`nothing wrote ${path} in time`);
+    }
   }
 }
 
@@ -122,7 +133,11 @@ describe("NodeProcessAdapter", () => {
     const asked = join(directory, "asked");
     const written = join(directory, "written");
     const pieces: string[] = [];
-    const { pid, exited } = await adapter.spawnFollowing({
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { exited } = await adapter.spawnFollowing({
       command: "/bin/sh",
       args: [
         "-c",
@@ -136,15 +151,12 @@ describe("NodeProcessAdapter", () => {
       },
       onOutput: (piece) => pieces.push(new TextDecoder().decode(piece.bytes)),
     });
-    const watch = setInterval(() => {
-      if (isRunning(pid)) return;
-      clearInterval(watch);
-      setImmediate(() => {
-        writeFileSync(asked, "");
-        const drained = performance.now() + LONGER_THAN_THE_DRAIN_MS;
-        while (!existsSync(written) || performance.now() < drained);
-      });
-    }, 1);
+    while (vi.getTimerCount() === 0) {
+      await eventLoopTurn();
+    }
+    writeFileSync(asked, "");
+    busyUntilWritten(written);
+    vi.advanceTimersByTime(LONGER_THAN_THE_DRAIN_MS);
 
     await expect(exited).resolves.toMatchObject({ code: 3 });
     expect(pieces.join("")).toBe("last\n");
