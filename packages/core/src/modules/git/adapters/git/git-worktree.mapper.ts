@@ -125,3 +125,10 @@ export function filterOverridesOf(printed: string): string[] {
     `filter.${driver}.required=false`,
   ]);
 }
+
+const CROSSED =
+  /(?:failed to read|could not create (?:leading directories|directory) of) .*worktrees\//u;
+
+export function isCrossedByAnotherWorktree(stderr: string): boolean {
+  return CROSSED.test(stderr);
+}

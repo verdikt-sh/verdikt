@@ -7,7 +7,10 @@ import {
   text,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
 import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
-import { filterOverridesOf } from "@repo/core/modules/git/adapters/git/git-worktree.mapper";
+import {
+  filterOverridesOf,
+  isCrossedByAnotherWorktree,
+} from "@repo/core/modules/git/adapters/git/git-worktree.mapper";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type {
   ProcessService,
@@ -40,6 +43,7 @@ export const MAX_BYTES = 1024 * 1024;
 const FAILURES_TOLD_MAX_LENGTH = 1024 * 1024;
 const XCODE_SELECT = "/usr/bin/xcode-select";
 const NO_MATCH_EXIT = 1;
+const TRIES_WHEN_CROSSED = 4;
 
 export type GitFilters = string[] | "timed-out" | null;
 
@@ -144,6 +148,24 @@ export class GitExecutableClient {
       maxBytes: options.maxBytes ?? MAX_BYTES,
       ...(options.input === undefined ? {} : { input: options.input }),
     });
+  }
+
+  public async uncrossed<T extends RunOutput | null>(
+    run: (tried: number) => Promise<T>,
+  ): Promise<T> {
+    let ran = await run(0);
+    for (
+      let tried = 1;
+      tried < TRIES_WHEN_CROSSED &&
+      ran !== null &&
+      !succeeded(ran) &&
+      !ran.timedOut &&
+      isCrossedByAnotherWorktree(text(ran.stderr));
+      tried += 1
+    ) {
+      ran = await run(tried);
+    }
+    return ran;
   }
 
   public async tool(

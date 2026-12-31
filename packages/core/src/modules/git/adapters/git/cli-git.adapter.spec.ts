@@ -978,6 +978,87 @@ describe("CliGitAdapter's failed add over an entry", () => {
   );
 });
 
+describe("CliGitAdapter's detached worktree add, while another git writes the entry of its own worktree", () => {
+  let top: string;
+  let bed: Awaited<ReturnType<typeof bootRealProcessService>>;
+
+  beforeEach(async () => {
+    top = await realpath(await mkdtemp(join(tmpdir(), "verdikt-crossed-")));
+    bed = await bootRealProcessService();
+  });
+
+  afterEach(async () => {
+    await bed.close();
+    await rm(top, { recursive: true, force: true });
+  });
+
+  async function addCrossed({ entryEndsAfter }: { entryEndsAfter: number }) {
+    const root = join(top, "repo");
+    const env = {
+      PATH: process.env.PATH ?? "/usr/bin:/bin",
+      HOME: top,
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_AUTHOR_NAME: "Test",
+      GIT_AUTHOR_EMAIL: "test@example.invalid",
+      GIT_COMMITTER_NAME: "Test",
+      GIT_COMMITTER_EMAIL: "test@example.invalid",
+    };
+    spawnSync("git", ["init", "--quiet", root], { env });
+    spawnSync("git", ["commit", "--quiet", "--allow-empty", "-m", "first"], {
+      cwd: root,
+      env,
+    });
+    const entry = join(root, ".git", "worktrees", "other");
+    await mkdir(entry, { recursive: true });
+    await writeFile(join(entry, "gitdir"), `${join(top, "other")}/.git\n`);
+    await writeFile(join(entry, "commondir"), "");
+    const adds: RunOutput[] = [];
+    const adapter = new CliGitAdapter({
+      processes: {
+        run: async (input) => {
+          const ran = await bed.service.run(input);
+          if (input.args.includes("add")) {
+            adds.push(ran);
+            if (adds.length === entryEndsAfter) {
+              await writeFile(join(entry, "commondir"), "../..\n");
+            }
+          }
+          return ran;
+        },
+      },
+      shell: {
+        whenUsable: () => Promise.resolve(),
+        agentEnvironment: (extra) => ({ ...env, ...extra }),
+      },
+      logger: new FakeLoggerAdapter(),
+      needsDeveloperTools: false,
+    });
+    const git = (await adapter.locate(env.PATH)) ?? "git";
+    const path = join(top, "lane");
+    const added = await adapter.addDetachedWorktree({
+      git,
+      root,
+      path,
+      commit: "HEAD",
+    });
+    return { added, codes: adds.map(({ exit }) => exit.code) };
+  }
+
+  it("adds again once git could read the other entry", async () => {
+    await expect(addCrossed({ entryEndsAfter: 1 })).resolves.toEqual({
+      added: true,
+      codes: [128, 0],
+    });
+  });
+
+  it("gives up after four tries on an entry that stays half written", async () => {
+    await expect(addCrossed({ entryEndsAfter: 9 })).resolves.toEqual({
+      added: false,
+      codes: [128, 128, 128, 128],
+    });
+  });
+});
+
 describe("CliGitAdapter's developer tools", () => {
   it("asks xcode-select, without git's settings, and believes its exit code", async () => {
     const processes = new RecordingProcesses();
