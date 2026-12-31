@@ -9,6 +9,7 @@ import type {
   ItemRunInput,
   RecordedAnswer,
   ResolveRunInput,
+  StartPlayInput,
   StartStepRunInput,
   StepItem,
   StepOutput,
@@ -27,28 +28,25 @@ import type {
 import type { WorkflowResume } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 
 export class StepRunEntity extends Entity<StepRunProps> {
-  public static start(
-    input: StartStepRunInput & {
-      items: readonly ItemValue[] | null;
-      suspended: boolean;
-    },
-  ): StepRunEntity {
+  public static start(input: StartPlayInput): StepRunEntity {
     const step = StepRunEntity.started(input, {
       parentSeq: null,
       items: input.items,
       item: null,
     });
+    step.props.replaces = input.replaces;
     if (input.suspended) {
       step.props.status = "suspended";
     }
     return step;
   }
 
-  public keptIn(runId: string): StepRunEntity {
+  public keptIn(runId: string, round: number): StepRunEntity {
     return new StepRunEntity({
       id: StepRunEntity.idOf(runId, this.props.seq),
       props: {
         ...this.props,
+        round,
         sessionId: null,
         notifyFailedAt: null,
         workflowRun: null,
@@ -87,6 +85,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
         endedAt: null,
         skippedAt: null,
         skippedTo: null,
+        replaces: false,
         keptFrom: null,
         budgetReachedAt: null,
         failure: null,
@@ -388,6 +387,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
       ended: this.props.endedAt !== null,
       skipped: this.props.skippedAt !== null,
       skippedTo: this.props.skippedTo,
+      replaces: this.props.replaces,
     };
   }
 

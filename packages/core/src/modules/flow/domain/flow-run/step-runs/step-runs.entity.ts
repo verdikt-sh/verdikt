@@ -325,6 +325,7 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
     index,
     sessionId,
     args = null,
+    replaces = false,
     at,
   }: StepStartInput): StartedStep {
     const { snapshot, steps } = this.props;
@@ -358,6 +359,7 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
       args,
       items,
       suspended,
+      replaces,
       at,
     });
     return {
@@ -372,7 +374,11 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
     };
   }
 
-  public needing({ index, at }: StepStartInput): StepRunEntity {
+  public needing({
+    index,
+    replaces = false,
+    at,
+  }: StepStartInput): StepRunEntity {
     const stepId = this.props.snapshot.steps[index]?.id;
     if (stepId === undefined) {
       throw new ArgumentOutOfRangeException(
@@ -389,6 +395,7 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
       args: null,
       items: null,
       suspended: false,
+      replaces,
       at,
     });
   }

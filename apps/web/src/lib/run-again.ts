@@ -13,6 +13,8 @@ import { messageOf } from "~/lib/messages";
 
 const VARIANT = { one: "variant", other: "variants" };
 
+export const MODIFIED_AGAIN_LABEL = "Run again with the modified flow…";
+
 const BUDGET_FIELD = "budget";
 
 type AbVariant = AbAgainView["variants"][number];
@@ -122,6 +124,8 @@ export function againNoteOf(reason: AgainReason, earlier: number): string {
   switch (reason) {
     case "unchanged":
       return `unchanged, keeps its ${runNumberLabel(earlier)} result`;
+    case "skipped":
+      return `skipped in ${runNumberLabel(earlier)}, stays skipped`;
     case "changed":
       return "changed in this flow";
     case "input":

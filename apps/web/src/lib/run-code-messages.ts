@@ -5,6 +5,7 @@ export type RunCodeCode =
   | "FILE.NOT_READ"
   | "FILE.NO_LINE"
   | "FILE.SAME_LINES"
+  | "RUN_CODE.IGNORED_STAY"
   | "RUN_CODE.NOT_BEFORE_STEP"
   | "RUN_CODE.NOT_COUNTED"
   | "RUN_CODE.NOT_KEPT"
@@ -26,6 +27,9 @@ export const RUN_CODE_MESSAGES = {
   "FILE.NOT_READ": { text: "{file} could not be read." },
   "FILE.NO_LINE": { text: "{file} is empty: no line to show." },
   "FILE.SAME_LINES": { text: "No line of {file} differs." },
+  "RUN_CODE.IGNORED_STAY": {
+    text: "Files git ignores stay as they are now.",
+  },
   "RUN_CODE.NOT_BEFORE_STEP": {
     text: "Verdikt kept no copy of the files from before this step: they stay as they are now.",
   },

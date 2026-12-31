@@ -74,6 +74,7 @@ function played({
     at: AT,
     items: null,
     suspended: false,
+    replaces: false,
   });
   if (workflowRunId !== null) {
     step.runsWorkflow(workflowRunId, AT);

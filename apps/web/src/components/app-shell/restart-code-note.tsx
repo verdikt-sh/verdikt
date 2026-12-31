@@ -68,7 +68,8 @@ export function RestartCodeNote({
           The files go back to what they were{" "}
           {code.after === null ? "at the start" : `after ${code.after}`},{" "}
           {branchWordsOf(code)}
-          <span className="font-mono wrap-anywhere">{code.branch}</span>.
+          <span className="font-mono wrap-anywhere">{code.branch}</span>.{" "}
+          {messageOf("RUN_CODE.IGNORED_STAY").text}
         </p>
         <p className="text-muted-foreground">
           {code.isThere ? (

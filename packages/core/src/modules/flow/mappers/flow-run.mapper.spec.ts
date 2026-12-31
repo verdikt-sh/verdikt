@@ -77,6 +77,7 @@ function storedWith(flowSnapshot: string) {
         workflow_session_id: null,
         skipped_at: null,
         skipped_to: null,
+        replaces: null,
       },
     ],
     attempts: [],

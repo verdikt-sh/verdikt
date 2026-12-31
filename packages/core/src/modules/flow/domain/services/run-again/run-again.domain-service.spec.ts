@@ -1,4 +1,5 @@
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { RunPathVO } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 import type {
   FlowSnapshot,
   SnapshotChooseStep,
@@ -12,6 +13,7 @@ import { InputReachDomainService } from "@repo/core/modules/flow/domain/services
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
+import { StepComparisonDomainService } from "@repo/core/modules/flow/domain/services/step-comparison/step-comparison.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { frozenToolStep } from "@repo/core/test-utils/tool-step-testing";
@@ -23,10 +25,12 @@ const ENDED = new Date("2026-12-01T10:05:00.000Z");
 const references = new FlowReferenceDomainService();
 const service = new RunAgainDomainService(
   references,
-  new ItemOverrideDomainService(
-    references,
-    new VariantStepDomainService(),
-    new StepAgentDomainService(),
+  new StepComparisonDomainService(
+    new ItemOverrideDomainService(
+      references,
+      new VariantStepDomainService(),
+      new StepAgentDomainService(),
+    ),
   ),
   new InputReachDomainService(references),
 );
@@ -602,7 +606,10 @@ describe("RunAgainDomainService, another A/B", () => {
     ends(2, { status: "success" });
     ends(3, { status: "failed" });
     previous.rerun({ seq: 3, sessionId: null, at: lastStart });
-    ends(3, { status: "success", at: new Date("2026-12-01T11:01:00.000Z") });
+    ends(3, {
+      status: "success",
+      at: new Date("2026-12-01T11:01:00.000Z"),
+    });
 
     const plan = service.ab(previous, {
       next: FIRST,
@@ -755,5 +762,318 @@ describe("RunAgainDomainService, another A/B", () => {
         outputs: { done: "final-0" },
       }),
     ]);
+  });
+});
+
+const toStep = (id: string) => ({ kind: "step" as const, id });
+
+function started(steps: SnapshotStep[]): FlowRunAggregate {
+  return FlowRunAggregate.start({
+    id: "run-1",
+    taskId: "task-1",
+    parent: null,
+    sessionId: null,
+    ref: { level: "project", repoPath: "/code/platform", name: "ship" },
+    source: { kind: "working-tree" },
+    snapshot: snapshotOf(steps),
+    at: LAUNCHED,
+  });
+}
+
+function currentSeq(run: FlowRunAggregate): number {
+  const current = run.currentStep();
+  if (current === null) {
+    throw new Error("the run plays no step");
+  }
+  return current.seq;
+}
+
+function endsStep(
+  run: FlowRunAggregate,
+  status: "success" | "failed" = "success",
+): void {
+  run.scriptEnded({
+    seq: currentSeq(run),
+    status,
+    outputs: {},
+    nextSessionId: null,
+    at: ENDED,
+  });
+}
+
+function answers(run: FlowRunAggregate, answer: string): void {
+  run.answered({
+    seq: currentSeq(run),
+    answer,
+    fields: {},
+    answerer: {
+      kind: "person",
+      by: null,
+      via: null,
+      note: null,
+      script: null,
+    },
+    nextSessionId: null,
+    at: ENDED,
+  });
+}
+
+function restarts(run: FlowRunAggregate, stepId: string): void {
+  const index = run.snapshot.steps.findIndex(({ id }) => id === stepId);
+  expect(
+    run.restart({ index, args: null, nextSessionId: null, at: ENDED }),
+  ).not.toBeNull();
+}
+
+function skips(run: FlowRunAggregate, to: string | null): void {
+  run.skip({ seq: currentSeq(run), to, nextSessionId: null, at: ENDED });
+}
+
+function planOf(run: FlowRunAggregate, steps: SnapshotStep[]) {
+  const { rows, start } = service.modified(run, { next: snapshotOf(steps) });
+  return {
+    from: start === null ? null : (steps[start.index]?.id ?? null),
+    keptSeqs: start?.kept.map(({ seq }) => seq) ?? null,
+    kept: rows.flatMap(({ stepId, kept }) => (kept ? [stepId] : [])),
+  };
+}
+
+describe("RunAgainDomainService, a run the user restarted or skipped a step of", () => {
+  const CHECK: SnapshotStep = {
+    kind: "ask",
+    id: "check",
+    question: "Is the collection good?",
+    fields: [],
+    transition: "goes-on",
+    foreach: null,
+    outputs: null,
+    notify: null,
+    route: {
+      answer: null,
+      max: null,
+      next: {
+        kind: "table",
+        edges: [
+          { answer: "approve", to: toStep("write") },
+          { answer: "redo", to: toStep("redo") },
+        ],
+      },
+    },
+  };
+  const REDO: SnapshotStep = {
+    ...script("redo"),
+    route: {
+      answer: null,
+      max: null,
+      next: { kind: "jump", to: toStep("check") },
+    },
+  };
+  const REPORT = [script("collect"), CHECK, REDO, script("write")];
+  const LAYOUT = script("layout");
+  const NEW_LAYOUT = script("layout", { content: "echo v2\n" });
+  const LINE = ["a", "b", "c", "d"].map((id) => script(id));
+  const NEW_D = script("d", { content: "echo v2\n" });
+
+  function answeredByMistake(): FlowRunAggregate {
+    const run = started([...REPORT, LAYOUT]);
+    endsStep(run);
+    answers(run, "redo");
+    run.cancel(ENDED);
+    restarts(run, "check");
+    answers(run, "approve");
+    endsStep(run);
+    endsStep(run);
+    expect(run.status).toBe("success");
+    return run;
+  }
+
+  it("starts from the step that changed, not from one stopped before the run was restarted", () => {
+    expect(planOf(answeredByMistake(), [...REPORT, NEW_LAYOUT])).toEqual({
+      from: "layout",
+      keptSeqs: [0, 3, 4],
+      kept: ["collect", "check", "write"],
+    });
+  });
+
+  it("reads a run recorded before restarts were by the answers it went on with", () => {
+    const run = answeredByMistake();
+    const path = new RunPathVO({
+      steps: run.snapshot.steps,
+      played: run.steps.map((step) => ({ ...step.played(), replaces: null })),
+      runStatus: run.status,
+      paused: false,
+    });
+
+    expect(path.standingPlays().map(({ seq }) => seq)).toEqual([0, 3, 4, 5]);
+  });
+
+  it("keeps the last play of each step of a run restarted once it was over", () => {
+    const run = started(LINE);
+    LINE.forEach(() => {
+      endsStep(run);
+    });
+    restarts(run, "b");
+    endsStep(run);
+    endsStep(run);
+    endsStep(run);
+
+    expect(planOf(run, [...LINE.slice(0, 3), NEW_D])).toEqual({
+      from: "d",
+      keptSeqs: [0, 4, 5],
+      kept: ["a", "b", "c"],
+    });
+  });
+
+  it("keeps nothing of the restarted step nor of the ones it replaced when the restart was stopped", () => {
+    const run = started(LINE);
+    LINE.forEach(() => {
+      endsStep(run);
+    });
+    restarts(run, "b");
+    run.cancel(ENDED);
+
+    expect(planOf(run, LINE)).toEqual({
+      from: "b",
+      keptSeqs: [0],
+      kept: ["a"],
+    });
+  });
+
+  it("keeps the rounds of a loop that led to the step the user restarted", () => {
+    const run = started([...REPORT, LAYOUT]);
+    endsStep(run);
+    answers(run, "redo");
+    endsStep(run);
+    run.cancel(ENDED);
+    restarts(run, "check");
+    answers(run, "approve");
+    endsStep(run);
+    endsStep(run);
+
+    expect(planOf(run, [...REPORT, NEW_LAYOUT])).toMatchObject({
+      from: "layout",
+      kept: ["collect", "check", "redo", "write"],
+    });
+  });
+
+  it("goes past a step the user skipped, which stays skipped", () => {
+    const run = started(LINE);
+    endsStep(run);
+    endsStep(run, "failed");
+    skips(run, null);
+    endsStep(run);
+    endsStep(run);
+    const next = snapshotOf([...LINE.slice(0, 3), NEW_D]);
+    const plan = service.modified(run, { next });
+
+    expect(plan.rows).toEqual([
+      { stepId: "a", kept: true, reason: "unchanged" },
+      { stepId: "b", kept: true, reason: "skipped" },
+      { stepId: "c", kept: true, reason: "unchanged" },
+      { stepId: "d", kept: false, reason: "changed" },
+    ]);
+    expect(plan.start?.index).toBe(3);
+  });
+
+  it("plays a new step put right after a skipped one", () => {
+    const run = started(LINE);
+    endsStep(run);
+    endsStep(run, "failed");
+    skips(run, null);
+    endsStep(run);
+    endsStep(run);
+
+    expect(
+      planOf(run, [...LINE.slice(0, 2), script("between"), ...LINE.slice(2)]),
+    ).toMatchObject({ from: "between", kept: ["a", "b"] });
+  });
+
+  it("plays a skipped step again once a step of the flow reads its result", () => {
+    const run = started(LINE);
+    endsStep(run);
+    endsStep(run, "failed");
+    skips(run, null);
+    endsStep(run);
+    endsStep(run);
+    const reads = {
+      ...(skill("d", "new") as SnapshotSkillStep),
+      args: "${{ steps.b.outputs.done }}",
+    };
+
+    expect(planOf(run, [...LINE.slice(0, 3), reads])).toMatchObject({
+      from: "b",
+      kept: ["a"],
+    });
+  });
+
+  it("gives a step that reads a restarted one the result that stands", () => {
+    const run = started(LINE);
+    endsStep(run);
+    endsStep(run);
+    endsStep(run);
+    run.cancel(ENDED);
+    restarts(run, "b");
+    run.cancel(ENDED);
+    restarts(run, "c");
+    endsStep(run);
+    endsStep(run);
+    const next = snapshotOf([
+      ...LINE.slice(0, 3),
+      {
+        ...(skill("d", "new") as SnapshotSkillStep),
+        args: "${{ steps.b.outputs.done }}",
+      },
+    ]);
+    const { start } = service.modified(run, { next });
+    if (start === null) {
+      throw new Error("nothing to start");
+    }
+    const again = FlowRunAggregate.startAgain({
+      id: "run-2",
+      taskId: "task-1",
+      sessionId: "session-2",
+      ref: run.ref,
+      source: { kind: "working-tree" },
+      snapshot: next,
+      labels: [],
+      at: ENDED,
+      ...start,
+    });
+
+    expect(again.path().stop()).toBeNull();
+    expect(
+      again.steps.map(({ stepId, round, status }) => [stepId, round, status]),
+    ).toEqual([
+      ["a", 0, "success"],
+      ["b", 0, "success"],
+      ["c", 0, "success"],
+      ["d", 0, "running"],
+    ]);
+  });
+
+  it("follows the way a skip took, even when another step is there now", () => {
+    const routed: SnapshotStep = {
+      ...script("b"),
+      route: {
+        answer: null,
+        max: null,
+        next: {
+          kind: "table",
+          edges: [
+            { answer: "ok", to: { kind: "below" } },
+            { answer: "failed", to: { kind: "end" } },
+          ],
+        },
+      },
+    };
+    const run = started([script("a"), routed, script("c")]);
+    endsStep(run);
+    run.interrupt(ENDED);
+    skips(run, "c");
+    endsStep(run);
+
+    expect(
+      planOf(run, [script("a"), routed, script("between"), script("c")]),
+    ).toMatchObject({ from: "between", kept: ["a", "b"] });
   });
 });

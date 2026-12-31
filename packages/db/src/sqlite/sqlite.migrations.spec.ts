@@ -877,6 +877,7 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         signal: null,
         skipped_at: null,
         skipped_to: null,
+        replaces: null,
       },
       {
         run_id: "s0",
@@ -903,6 +904,7 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         signal: null,
         skipped_at: null,
         skipped_to: null,
+        replaces: null,
       },
       {
         run_id: "s0",
@@ -929,6 +931,7 @@ describe("the SQLite migrations of flow runs (ADR-0202)", () => {
         signal: null,
         skipped_at: null,
         skipped_to: null,
+        replaces: null,
       },
     ]);
   });

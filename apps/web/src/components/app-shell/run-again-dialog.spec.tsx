@@ -158,7 +158,7 @@ it.each<{
   {
     over: {},
     rows: [KEPT, ADDED],
-    told: "Starts on a new branch, demo/ship-run-2, from the files as they were after check. The commits stay on demo/ship. Verdikt itself keeps the files not committed, your own changes included. The modified flow comes along, not committed.",
+    told: "Starts on a new branch, demo/ship-run-2, from the files as they were after check. The commits stay on demo/ship. Verdikt itself keeps the files not committed, your own changes included. The modified flow comes along, not committed. Files git ignores stay as they are now.",
   },
   {
     over: {},
@@ -193,6 +193,17 @@ it.each<{
     expect(screen.getByRole("button", { name: "Start run 2" })).toBeEnabled();
   },
 );
+
+it("says a step the user skipped stays skipped", async () => {
+  host.runAgainView.mockResolvedValue(
+    viewOf({ rows: [{ ...KEPT, reason: "skipped" }, ADDED] }),
+  );
+  await openDialog();
+
+  expect((await screen.findAllByRole("listitem"))[0]).toHaveTextContent(
+    "checkkeptskipped in run 1, stays skipped",
+  );
+});
 
 it("warns that a command still runs in a terminal when the files go back, and still starts", async () => {
   host.foregroundCommands.mockResolvedValue({ commands: ["pnpm dev"] });

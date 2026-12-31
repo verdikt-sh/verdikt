@@ -12,7 +12,10 @@ import {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
-import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
+import {
+  type StepEdge,
+  StepOrderVO,
+} from "@repo/core/modules/flow/domain/step-order/step-order.vo";
 
 const references = new FlowReferenceDomainService();
 
@@ -44,6 +47,7 @@ export interface PlayedStep {
   ended: boolean;
   skipped: boolean;
   skippedTo: string | null;
+  replaces: boolean | null;
 }
 
 export interface SkipTarget {
@@ -213,6 +217,13 @@ export class RunPathVO extends ValueObject<RunPathProps> {
     });
   }
 
+  public edgesOf(stepId: string): StepEdge[] {
+    const index = this.indexOf(stepId);
+    return index === null
+      ? []
+      : this.order().edgesFrom(index, this.props.steps[index]?.route ?? null);
+  }
+
   public routeAfter(seq: number): RouteAfter | null {
     const play = this.playOf(seq);
     const after = this.plays().find((step) => step.seq > play.seq);
@@ -303,6 +314,18 @@ export class RunPathVO extends ValueObject<RunPathProps> {
     return { kind: "stop", stop: { kind: "limit", max, target: target.id } };
   }
 
+  public standingPlays(): PlayedStep[] {
+    const plays = this.plays();
+    const standing: PlayedStep[][] = [];
+    for (const [at, play] of plays.entries()) {
+      const before = this.isReplacementAt(at)
+        ? (standing[this.replacedBy(at)] ?? []).slice(0, -1)
+        : (standing[at - 1] ?? []);
+      standing.push([...before, play]);
+    }
+    return standing.at(-1) ?? [];
+  }
+
   public playOf(seq: number): PlayedStep {
     const played = this.playAt(seq);
     return played.parentSeq === null ? played : this.playAt(played.parentSeq);
@@ -310,6 +333,43 @@ export class RunPathVO extends ValueObject<RunPathProps> {
 
   protected validate(): void {
     return undefined;
+  }
+
+  private replacedBy(place: number): number {
+    const plays = this.plays();
+    return plays
+      .slice(0, place)
+      .findLastIndex(({ stepId }) => stepId === plays[place]?.stepId);
+  }
+
+  private isReplacementAt(place: number): boolean {
+    const play = this.plays()[place];
+    const previous = this.plays()[place - 1];
+    if (
+      play === undefined ||
+      previous === undefined ||
+      this.replacedBy(place) === -1
+    ) {
+      return false;
+    }
+    return play.replaces ?? !this.leadsTo(previous, play);
+  }
+
+  private leadsTo(play: PlayedStep, next: PlayedStep): boolean {
+    if (play.skippedTo === null) {
+      if (play.skipped) {
+        return true;
+      }
+      const isStopped =
+        this.indexOf(play.stepId) === null ||
+        play.status === "canceled" ||
+        (play.status === "failed" && !this.decides(play.seq));
+      if (isStopped) {
+        return false;
+      }
+    }
+    const routed = this.routeOf(play.seq, { beyondLimit: true });
+    return routed.kind === "step" && routed.index === this.indexOf(next.stepId);
   }
 
   private order(): StepOrderVO {
