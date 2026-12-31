@@ -7,13 +7,19 @@ const OWN = {
   sandboxMode: null,
   permissionProfile: null,
   writableRoots: ["/opt/shared"],
+  networkAccess: false,
 };
 const NOTHING = {
   permissionMode: "own",
   lockedFolder: null,
   requestsFolder: null,
+  isFork: false,
   own: OWN,
 } as const;
+
+const REVIEWED_BY_THE_PERSON = ["-c", 'approvals_reviewer="user"'];
+
+const ASKS_THE_PERSON = ["-a", "on-request", ...REVIEWED_BY_THE_PERSON];
 
 const NO_REQUEST_BEYOND =
   "approval_policy={granular={sandbox_approval=false,rules=false,skill_approval=true,request_permissions=false,mcp_elicitations=true}}";
@@ -32,10 +38,10 @@ const sandboxes = new CodexSandboxDomainService();
 describe("CodexSandboxDomainService", () => {
   it.each([
     { mode: "own", flags: [] },
-    { mode: "ask", flags: ["-s", "read-only", "-a", "on-request"] },
+    { mode: "ask", flags: ["-s", "read-only", ...ASKS_THE_PERSON] },
     {
       mode: "accept-edits",
-      flags: ["-s", "workspace-write", "-a", "on-request"],
+      flags: ["-s", "workspace-write", ...ASKS_THE_PERSON],
     },
     { mode: "auto", flags: ["--approve-for-me"] },
     { mode: "full-access", flags: ["-s", "danger-full-access", "-a", "never"] },
@@ -49,8 +55,7 @@ describe("CodexSandboxDomainService", () => {
     {
       mode: "ask",
       flags: [
-        "-a",
-        "on-request",
+        ...ASKS_THE_PERSON,
         ...profileOf(":read-only", `filesystem={"${REQUESTS}"="write"}`),
       ],
     },
@@ -59,13 +64,19 @@ describe("CodexSandboxDomainService", () => {
       flags: [
         "-s",
         "workspace-write",
-        "-a",
-        "on-request",
-        "--add-dir",
-        REQUESTS,
+        ...ASKS_THE_PERSON,
+        "-c",
+        `sandbox_workspace_write.writable_roots=["/opt/shared","${REQUESTS}"]`,
       ],
     },
-    { mode: "auto", flags: ["--approve-for-me", "--add-dir", REQUESTS] },
+    {
+      mode: "auto",
+      flags: [
+        "--approve-for-me",
+        "-c",
+        `sandbox_workspace_write.writable_roots=["/opt/shared","${REQUESTS}"]`,
+      ],
+    },
     { mode: "full-access", flags: ["-s", "danger-full-access", "-a", "never"] },
   ] as const)(
     "lets the agent write its requests, and nothing more, in the mode $mode",
@@ -75,6 +86,42 @@ describe("CodexSandboxDomainService", () => {
           ...NOTHING,
           permissionMode: mode,
           requestsFolder: REQUESTS,
+        }),
+      ).toEqual(flags);
+    },
+  );
+
+  it("never gives a folder with --add-dir, which Codex refuses for a conversation it resumes", () => {
+    for (const permissionMode of ["accept-edits", "auto"] as const) {
+      const flags = sandboxes.argumentsOf({
+        ...NOTHING,
+        permissionMode,
+        requestsFolder: REQUESTS,
+        own: { ...OWN, writableRoots: [] },
+      });
+
+      expect(flags).not.toContain("--add-dir");
+      expect(flags).toContain(
+        `sandbox_workspace_write.writable_roots=["${REQUESTS}"]`,
+      );
+    }
+  });
+
+  it.each([
+    {
+      mode: "accept-edits",
+      flags: ["-s", "workspace-write", ...ASKS_THE_PERSON],
+    },
+    { mode: "auto", flags: ["--approve-for-me"] },
+  ] as const)(
+    "leaves the folders the user opened alone in the mode $mode when they could not be read",
+    ({ mode, flags }) => {
+      expect(
+        sandboxes.argumentsOf({
+          ...NOTHING,
+          permissionMode: mode,
+          requestsFolder: REQUESTS,
+          own: null,
         }),
       ).toEqual(flags);
     },
@@ -97,6 +144,7 @@ describe("CodexSandboxDomainService", () => {
       flags: profileOf("mine", `filesystem={"${REQUESTS}"="write"}`),
     },
     { own: { ...OWN, permissionProfile: ":danger-full-access" }, flags: [] },
+    { own: { ...OWN, sandboxMode: "danger-full-access" }, flags: [] },
     { own: null, flags: [] },
   ])(
     "adds the folder of the requests to the user's own sandbox $own",
@@ -108,14 +156,48 @@ describe("CodexSandboxDomainService", () => {
   );
 
   it.each([
-    { mode: "own", base: ":workspace" },
-    { mode: "ask", base: ":read-only" },
-    { mode: "accept-edits", base: ":workspace" },
-    { mode: "auto", base: ":workspace" },
-    { mode: "full-access", base: ":workspace" },
+    { mode: "own", asks: [] },
+    { mode: "accept-edits", asks: ASKS_THE_PERSON },
+  ] as const)(
+    "gives a fork its folders as a profile in the mode $mode, since Codex refuses writable roots there",
+    ({ mode, asks }) => {
+      const fork = {
+        ...NOTHING,
+        permissionMode: mode,
+        requestsFolder: REQUESTS,
+        isFork: true,
+      };
+      const folders = `filesystem={"/opt/shared"="write","${REQUESTS}"="write"}`;
+
+      expect(sandboxes.argumentsOf(fork)).toEqual([
+        ...asks,
+        ...profileOf(":workspace", folders),
+      ]);
+      expect(
+        sandboxes.argumentsOf({
+          ...fork,
+          own: { ...OWN, networkAccess: true },
+        }),
+      ).toEqual([
+        ...asks,
+        ...profileOf(":workspace", `${folders},network={enabled=true}`),
+      ]);
+    },
+  );
+
+  it.each([
+    { mode: "own", base: ":workspace", reviewer: [] },
+    { mode: "ask", base: ":read-only", reviewer: REVIEWED_BY_THE_PERSON },
+    {
+      mode: "accept-edits",
+      base: ":workspace",
+      reviewer: REVIEWED_BY_THE_PERSON,
+    },
+    { mode: "auto", base: ":workspace", reviewer: [] },
+    { mode: "full-access", base: ":workspace", reviewer: [] },
   ] as const)(
     "keeps a locked folder read-only in the mode $mode, with no request that could lift it",
-    ({ mode, base }) => {
+    ({ mode, base, reviewer }) => {
       expect(
         sandboxes.argumentsOf({
           ...NOTHING,
@@ -126,6 +208,7 @@ describe("CodexSandboxDomainService", () => {
       ).toEqual([
         "-c",
         NO_REQUEST_BEYOND,
+        ...reviewer,
         ...profileOf(
           base,
           `filesystem={"${LOCKED}"="read","${REQUESTS}"="write"},network={enabled=true}`,

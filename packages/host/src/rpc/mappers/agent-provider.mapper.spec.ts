@@ -23,7 +23,7 @@ it("passes each agent through, field by field", () => {
     icon: "M0 0h24",
     command: "codex",
     installCommand: "npm install -g @openai/codex",
-    capabilities: ["unattended" as const],
+    capabilities: ["sessions" as const],
     permissionModes: [
       { mode: "ask" as const, label: "Ask", description: "Asks first" },
     ],

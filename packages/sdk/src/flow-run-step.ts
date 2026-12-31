@@ -226,7 +226,6 @@ export const mergeAgentSchema = z.strictObject({
   review: z.boolean(),
   paths: z.array(z.string()),
   hunks: z.number().int().nonnegative(),
-  runsOnce: z.boolean(),
 });
 
 export const stepAgentSchema = z.strictObject({

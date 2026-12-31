@@ -15,7 +15,6 @@ export const conversationAboutSchema = z.object({
 
 export const inspectAnswerSchema = z.object({
   projectTrusted: z.boolean(),
-  projectInstructions: z.array(z.object({ scope: z.string() })),
 });
 
 export const inspectedSchema = z.object({

@@ -6,13 +6,13 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
 import { fakeSignIn } from "./fake-sign-in.mts";
+import { playStep } from "./fake-step.mts";
 
 type Hook = {
   event: string;
@@ -155,6 +155,11 @@ async function signIn(id: number): Promise<void> {
   });
 }
 
+function foldersKnown(): Record<string, { trust_level: string }> {
+  const folder = process.env.FAKE_CODEX_TRUSTS ?? "";
+  return folder === "" ? {} : { [folder]: { trust_level: "trusted" } };
+}
+
 function serveApp(): void {
   const lines = createInterface({ input: process.stdin });
   lines.on("line", (line) => {
@@ -188,6 +193,7 @@ function serveApp(): void {
               developer_instructions: null,
               model: null,
               service_tier: null,
+              projects: foldersKnown(),
             },
           }
         : method === "hooks/list" && process.env.FAKE_CODEX_NO_TRUST !== "1"
@@ -261,37 +267,6 @@ function countAnswer(id: string, rollout: string): void {
   appendFileSync(rollout, `${JSON.stringify(line)}\n`);
 }
 
-function runOnce(): void {
-  const separator = args.indexOf("--");
-  const goesOn = separator === -1 ? "" : args[separator - 1];
-  const resumed = goesOn === "resume" ? (args[separator + 1] ?? null) : null;
-  const id = resumed ?? randomUUID();
-  const rollout = rolloutOf(id);
-  const tell = tellerOf(id, rollout);
-  record({ args, cwd: process.cwd(), conversation: id });
-  if (resumed === null) {
-    appendFileSync(
-      rollout,
-      `${JSON.stringify({ timestamp: new Date().toISOString(), type: "session_meta", payload: { id } })}\n`,
-    );
-  }
-  tell("SessionStart", { source: resumed === null ? "startup" : "resume" });
-  const shell = process.env.FAKE_CODEX_SHELL ?? "";
-  if (shell !== "") {
-    spawnSync("/bin/sh", ["-c", shell], { stdio: "inherit" });
-  }
-  const at = args.indexOf("-o");
-  if (at !== -1) {
-    writeFileSync(
-      args[at + 1] ?? "",
-      process.env.FAKE_CODEX_ANSWER ?? readFileSync(answer, "utf8"),
-    );
-  }
-  countAnswer(id, rollout);
-  tell("Stop");
-  tell("SessionEnd", { reason: "exit" });
-}
-
 function positionals(): string[] {
   const separator = args.indexOf("--");
   if (separator !== -1) return args.slice(separator + 1);
@@ -345,6 +320,15 @@ function interact(): void {
     );
     say("■ the model refused");
   };
+  const replyTo = (text: string): string => {
+    const usual = `fake codex did: ${text}`;
+    if (text !== prompt) return usual;
+    const shell = process.env.FAKE_CODEX_SHELL ?? "";
+    if (shell !== "") {
+      spawnSync("/bin/sh", ["-c", shell], { stdio: "ignore" });
+    }
+    return playStep(answer) ?? usual;
+  };
   const turn = (text: string): void => {
     const turnId = randomUUID();
     say(`› ${text}`);
@@ -357,8 +341,9 @@ function interact(): void {
     say("• Working (esc to interrupt)");
     working = setTimeout(() => {
       working = null;
-      const reply = `fake codex did: ${text}`;
+      const reply = replyTo(text);
       write("assistant", reply);
+      countAnswer(id, rollout);
       say(`• ${reply}`);
       tell("Stop", { last_assistant_message: reply });
     }, THINKS_FOR_MS);
@@ -438,8 +423,6 @@ if (args.includes("app-server")) {
   account.signOut();
 } else if (args[0] === "exec" && args.includes("--ephemeral")) {
   printAnswer();
-} else if (args[0] === "exec") {
-  runOnce();
 } else {
   interact();
 }

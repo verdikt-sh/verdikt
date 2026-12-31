@@ -88,7 +88,6 @@ export interface HooksOwner {
   agentVersion: string | null;
   agent: Pick<AgentSessions, "status" | "conversation" | "skills"> | null;
   folder: () => Promise<string | null>;
-  attended: boolean;
   goesOn: boolean;
 }
 
@@ -323,11 +322,6 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       return;
     }
     const conversation = start.agent?.conversation ?? null;
-    if (!start.attended) {
-      await this.recordStale({ queued, report, facts, at });
-      await this.conversed.heard({ queued, start, read });
-      return;
-    }
     const before = await this.status.current(queued);
     const status = await this.status.report(queued, {
       event: read.event,

@@ -22,12 +22,8 @@ export interface AgentPermissionModeOption {
   description: string;
 }
 
-export type AgentStepRun = "session" | "unattended";
-
 export interface AgentStepTraits {
-  runs: AgentStepRun;
   capabilities: readonly AgentStepCapability[];
-  runsCommandUnder: AgentPermissionMode | null;
 }
 
 export interface AgentDescription {
@@ -152,6 +148,8 @@ export interface AgentStart {
   permissionMode: AgentPermissionMode;
   instruction: string;
   isStep: boolean;
+  playsStepPrompt: boolean;
+  stepInstruction: string | null;
   hasCommand: boolean;
   accountEnv: Readonly<Record<string, string>>;
   lockedFolder: string | null;
@@ -163,29 +161,3 @@ export interface AgentStart {
   workflowScript: string | null;
   skillsFolder: string | null;
 }
-
-export interface AgentUnattendedRun {
-  runId: string;
-  conversation: AgentStartConversation;
-  accountEnv: Readonly<Record<string, string>>;
-  prompt: string;
-  model: string;
-  effort: AgentEffort;
-  permissionMode: AgentPermissionMode;
-  instruction: string;
-  lockedFolder: string | null;
-  requestsFolder: string | null;
-  hooks: AgentHooks | null;
-  mcpConfig: string | null;
-  skillFile: string | null;
-  outputs: readonly string[];
-}
-
-export interface ClosingMessage {
-  reply: string;
-  outputs: Record<string, string | null>;
-}
-
-export type ClosingMessageReading =
-  | { message: ClosingMessage; problem: null }
-  | { message: null; problem: string };

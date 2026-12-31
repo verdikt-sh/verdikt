@@ -268,13 +268,8 @@ export class SessionEventLogService
     });
   }
 
-  private isHeard({ agent, stepIndex }: SessionConversationPlace): boolean {
-    const provider = this.agents.find(agent);
-    return (
-      provider !== null &&
-      !this.agents.runsUnattended(provider, stepIndex) &&
-      (provider.sessions?.status ?? null) !== null
-    );
+  private isHeard({ agent }: SessionConversationPlace): boolean {
+    return (this.agents.find(agent)?.sessions?.status ?? null) !== null;
   }
 
   private async heardSince(startedAt: readonly Date[]): Promise<Date> {

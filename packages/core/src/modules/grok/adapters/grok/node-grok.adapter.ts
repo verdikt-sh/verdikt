@@ -14,7 +14,6 @@ import { lineAnswer } from "@repo/core/libs/process/line-answer";
 import {
   PRINT_ARGS,
   PRINT_ENV,
-  TRUST_EVERY_FOLDER,
 } from "@repo/core/modules/grok/adapters/grok/grok-print.constants";
 import {
   answerIdIn,
@@ -37,10 +36,7 @@ import type {
   GrokServersFolder,
   GrokSkill,
 } from "@repo/core/modules/grok/adapters/grok/grok.port";
-import {
-  aboutFilesOf,
-  insideProjectOf,
-} from "@repo/core/modules/grok/domain/grok-agent/grok-conversation.catalog";
+import { aboutFilesOf } from "@repo/core/modules/grok/domain/grok-agent/grok-conversation.catalog";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type {
   Dialogue,
@@ -69,7 +65,6 @@ interface GrokRun {
 const VERSION_TIMEOUT_MS = 5000;
 const SIGN_IN_TIMEOUT_MS = 5000;
 const MODELS_TIMEOUT_MS = 10_000;
-const TRUST_TIMEOUT_MS = 3000;
 const DELETE_TIMEOUT_MS = 30_000;
 const INSPECT_OUTPUT_BYTES = 8 * 1024 * 1024;
 const PRINT_OUTPUT_BYTES = 1024 * 1024;
@@ -79,6 +74,7 @@ const MODELS_OUTPUT_BYTES = 8 * 1024 * 1024;
 
 const SIGNED_IN = "Logged in";
 const NOT_SIGNED_IN = "Not logged in";
+const NOT_AUTHENTICATED = "not authenticated";
 
 const SERVERS_FILE = ".mcp.json";
 const SERVERS_KEPT_MS = 30 * 24 * 60 * 60 * 1000;
@@ -145,9 +141,19 @@ export class NodeGrokAdapter implements GrokPort {
       return null;
     }
     if (said.includes(NOT_SIGNED_IN)) {
-      return false;
+      return this.hasKey(executable);
     }
     return said.includes(SIGNED_IN) ? true : null;
+  }
+
+  private async hasKey(executable: string): Promise<boolean | null> {
+    const said = await this.printedBy(executable, {
+      id: "key",
+      env: {},
+      args: ["models"],
+      timeoutMs: SIGN_IN_TIMEOUT_MS,
+    });
+    return said === null ? null : !said.includes(NOT_AUTHENTICATED);
   }
 
   public async listedModels(
@@ -241,21 +247,6 @@ export class NodeGrokAdapter implements GrokPort {
       : { folder, addedFolders, sandbox: sandbox?.trim() ?? null };
   }
 
-  public async skipsInstructions(
-    executable: string,
-    { folder, env }: GrokFolderAsked,
-  ): Promise<boolean> {
-    const found = await this.folderAsSeen(executable, { folder, env });
-    if (found === null || found.trusted) {
-      return false;
-    }
-    const trusted = await this.folderAsSeen(executable, {
-      folder,
-      env: { ...env, ...TRUST_EVERY_FOLDER },
-    });
-    return trusted?.hasInstructions ?? false;
-  }
-
   public async printed(
     executable: string,
     {
@@ -341,21 +332,6 @@ export class NodeGrokAdapter implements GrokPort {
     return pluginFolder;
   }
 
-  public async conversationLines(
-    projects: string,
-    conversationId: string,
-  ): Promise<readonly string[] | null> {
-    for (const project of await this.foldersIn(projects)) {
-      const text = await readIfThere(
-        join(projects, project, ...insideProjectOf(conversationId)),
-      );
-      if (text !== null) {
-        return text.split("\n").filter((line) => line !== "");
-      }
-    }
-    return null;
-  }
-
   private async dropOldServers(root: string): Promise<void> {
     const oldest = Date.now() - SERVERS_KEPT_MS;
     for (const name of await this.foldersIn(root)) {
@@ -383,13 +359,13 @@ export class NodeGrokAdapter implements GrokPort {
 
   private async folderAsSeen(
     executable: string,
-    { folder, env }: { folder: string; env: GrokRun["env"] },
+    { folder, env, timeoutMs }: GrokFolderAsked,
   ): Promise<GrokFolder | null> {
     const output = await this.inspected(executable, {
       id: `inspect-${folder}`,
       cwd: folder,
       env,
-      timeoutMs: TRUST_TIMEOUT_MS,
+      timeoutMs,
     });
     return output === null ? null : folderIn(output);
   }

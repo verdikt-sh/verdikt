@@ -204,7 +204,11 @@ test("with Codex alone, a flow that names no agent and asks for a model of Claud
       await expect.poll(() => codexRuns().length).toBe(1);
       expect(codexRuns()[0]?.args).not.toContain("opus");
     },
-    { env: { PATH: [fakeCodex(), PATH_WITHOUT_AGENTS].join(":") } },
+    {
+      env: {
+        PATH: [fakeCodex({}, { trusts: root }), PATH_WITHOUT_AGENTS].join(":"),
+      },
+    },
   );
 });
 

@@ -9,9 +9,9 @@ import {
 
 export const agentCapabilitySchema = z.enum([
   "sessions",
-  "unattended",
   "models",
   "status",
+  "steps",
   "resume",
   "locks-folder",
   "command",

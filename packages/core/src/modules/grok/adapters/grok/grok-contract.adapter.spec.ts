@@ -19,11 +19,10 @@ import type {
 import { NodeGrokAdapter } from "@repo/core/modules/grok/adapters/grok/node-grok.adapter";
 import { shellOver } from "@repo/core/test-utils/codex-testing";
 import { FakeShellEnvironmentAdapter } from "@repo/core/test-utils/fake-adapters";
-import { grokProjectsIn } from "@repo/core/test-utils/grok-usage-testing";
 import { bootRealProcessService } from "@repo/core/test-utils/process-testing";
 import { afterEach, describe, expect, it } from "vitest";
 
-type Told = "in" | "out" | "nothing" | "failure";
+type Told = "in" | "out" | "key" | "nothing" | "failure";
 
 interface Opened {
   grok: GrokPort;
@@ -37,7 +36,6 @@ interface Opened {
 
 const VERSION = "grok 2.0.25 (d45bc0d81417) [unified]";
 const CONVERSATION = "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b";
-const LINES = ['{"role":"user"}', '{"role":"assistant"}'];
 
 const HOOKS: readonly GrokHook[] = ["SessionStart", "Stop"].map((event) => ({
   event,
@@ -104,6 +102,7 @@ const CALLED = [
 const SAID: Readonly<Record<Told, string>> = {
   in: "Logged in as ada@example.com",
   out: "Not logged in",
+  key: "Not logged in",
   nothing: "?",
   failure: "",
 };
@@ -111,6 +110,7 @@ const SAID: Readonly<Record<Told, string>> = {
 const SIGNED_IN: Readonly<Record<Told, boolean | null>> = {
   in: true,
   out: false,
+  key: true,
   nothing: null,
   failure: null,
 };
@@ -135,6 +135,7 @@ if (args.includes("--single")) {
   console.error("a warning");
   console.log(JSON.stringify({ text: "Answer to " + asked, is_error: asked === "refuse" }));
 }
+if (args.join(" ") === "models") console.log(${JSON.stringify(told === "key" ? "You are using XAI_API_KEY." : "You are not authenticated.")});
 if (args[0] === "whoami") console.log(${JSON.stringify(SAID[told])});
 if (args.join(" ") === "agent --no-leader stdio") {
   createInterface({ input: process.stdin }).on("line", (line) => {
@@ -266,8 +267,8 @@ describe.each([
     );
   });
 
-  it.each(["in", "out", "nothing"] as const)(
-    "says whether the user is signed in: %s",
+  it.each(["in", "out", "key", "nothing"] as const)(
+    "says whether the user is signed in, a key of their own included: %s",
     async (told) => {
       const { grok, executable } = await open(told);
 
@@ -284,50 +285,21 @@ describe.each([
     await expect(grok.listedSkills(executable, tmpdir())).resolves.toBeNull();
   });
 
-  it("reads the lines of a conversation, and nothing for one it does not know", async () => {
-    const { grok, home, wrote } = await open();
-    await expect(
-      grok.conversationLines(grokProjectsIn(home), CONVERSATION),
-    ).resolves.toBeNull();
-
-    await wrote(CONVERSATION, LINES);
-
-    await expect(
-      grok.conversationLines(grokProjectsIn(home), CONVERSATION),
-    ).resolves.toEqual(LINES);
-    await expect(
-      grok.conversationLines(grokProjectsIn(home), "other"),
-    ).resolves.toBeNull();
-  });
-
-  it.each([
-    { folder: "repo", skips: true },
-    { folder: "trusted", skips: false },
-    { folder: "bare", skips: false },
-  ])(
-    "says whether Grok leaves out the instructions of the project in the folder $folder: $skips",
-    async ({ folder, skips }) => {
-      const { grok, executable, untrusted } = await open();
-
-      await expect(
-        grok.skipsInstructions(executable, {
-          folder: await untrusted(folder),
-          env: {},
-        }),
-      ).resolves.toBe(skips);
-    },
-  );
-
   it("says whether Grok trusts a folder", async () => {
     const { grok, executable, untrusted } = await open();
 
     await expect(
-      grok.isTrusted(executable, { folder: await untrusted("repo"), env: {} }),
+      grok.isTrusted(executable, {
+        folder: await untrusted("repo"),
+        env: {},
+        timeoutMs: 5000,
+      }),
     ).resolves.toBe(false);
     await expect(
       grok.isTrusted(executable, {
         folder: await untrusted("trusted"),
         env: {},
+        timeoutMs: 5000,
       }),
     ).resolves.toBe(true);
   });

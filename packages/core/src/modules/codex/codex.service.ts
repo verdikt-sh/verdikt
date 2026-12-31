@@ -6,20 +6,20 @@ import {
 import type {
   AgentChoice,
   AgentEffort,
-  AgentLaunch,
   AgentModelList,
   AgentProviderPort,
   AgentSessionLaunch,
   AgentStart,
+  AgentStartConversation,
   AgentTokenSource,
-  AgentUnattendedRun,
-  ClosingMessageReading,
   ReadyAgent,
+  SessionPlace,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import {
   AGENT_COMMAND_VARIABLE,
   AGENT_DEFAULT_MODEL,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
+import { AgentCannotPlayStepException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { CodexListedModel } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import {
@@ -30,10 +30,8 @@ import {
 } from "@repo/core/modules/codex/adapters/codex/codex.port";
 import { CODEX_TOKEN_SOURCE } from "@repo/core/modules/codex/adapters/token-source/codex-token-source.port";
 import { CODEX_AGENT } from "@repo/core/modules/codex/domain/codex-agent/codex-agent.catalog";
-import { mcpArgumentsOf } from "@repo/core/modules/codex/domain/codex-agent/codex-mcp.catalog";
 import { CODEX_PRICES } from "@repo/core/modules/codex/domain/codex-price/codex-price.catalog";
 import { CodexSpeedDomainService } from "@repo/core/modules/codex/domain/services/codex-speed/codex-speed.domain-service";
-import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
 import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
 import { CodexInstallationService } from "@repo/core/modules/codex/services/codex-installation/codex-installation.service";
@@ -47,6 +45,13 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { effortUsedOf } from "@repo/sdk/start-choice";
 
 const ANSWER_WAIT_MS = 3000;
+const STEP_ANSWER_WAIT_MS = 20_000;
+
+const SETTINGS_UNREAD =
+  "Codex did not tell Verdikt its settings in time, so this step did not start: retry the step.";
+
+const BEGAN_ANOTHER_WAY =
+  "This conversation began in an earlier version of Verdikt, which played the steps of Codex another way, so this step cannot go on from it. Retry the step, or start the flow again when the step goes on from the one before it.";
 
 interface PreparedLaunch {
   start: AgentStart;
@@ -60,7 +65,6 @@ export class CodexService implements OnApplicationBootstrap {
   public constructor(
     @Inject(CODEX_PORT) private readonly port: CodexPort,
     @Inject(CODEX_TOKEN_SOURCE) private readonly tokens: AgentTokenSource,
-    private readonly starts: CodexStartDomainService,
     private readonly installation: CodexInstallationService,
     private readonly launches: CodexLaunchService,
     private readonly speeds: CodexSpeedDomainService,
@@ -76,9 +80,7 @@ export class CodexService implements OnApplicationBootstrap {
     try {
       await this.port.discardLeftovers();
     } catch (error) {
-      this.logger.warn("the files Codex sessions left could not be removed", {
-        error,
-      });
+      this.logger.warn("the files left by earlier Codex steps stay", { error });
     }
   }
 
@@ -113,15 +115,11 @@ export class CodexService implements OnApplicationBootstrap {
             list: (folder) => this.installation.skillsIn(folder),
           },
         },
-      },
-      unattended: {
-        start: (run) => this.start(run),
-        closingMessage: ({ runId }) => this.closingMessage(runId),
-        discard: (runId) => this.discard(runId),
-        confinesOf: (mode) => this.starts.confinesOf(mode),
-        refusalIn: () => Promise.resolve(null),
-        noticeIn: () => Promise.resolve(null),
-        runsCommand: true,
+        steps: {
+          locksFolder: true,
+          refusalIn: (place, conversation) =>
+            this.refusalIn(place, conversation),
+        },
       },
       signIn: {
         command: "codex login",
@@ -189,12 +187,18 @@ export class CodexService implements OnApplicationBootstrap {
     { start, effort, listed, fastMode }: PreparedLaunch,
   ): Promise<AgentSessionLaunch> {
     const variable = start.hooks?.commandVariable ?? null;
+    const waitMs = start.playsStepPrompt ? STEP_ANSWER_WAIT_MS : ANSWER_WAIT_MS;
     const [trusted, own] = await Promise.all([
-      variable === null ? null : this.inTime(this.trusted(command, variable)),
-      this.inTime(this.installation.settingsOf(command)),
+      variable === null
+        ? null
+        : this.inTime(this.trusted(command, variable), waitMs),
+      this.inTime(this.installation.settingsOf(command), waitMs),
     ]);
     if (trusted === null) {
       this.logger.warn("a Codex session starts without its hooks");
+    }
+    if (own === null && start.playsStepPrompt) {
+      throw new AgentCannotPlayStepException(SETTINGS_UNREAD);
     }
     if (own === null) {
       this.logger.warn(
@@ -228,6 +232,47 @@ export class CodexService implements OnApplicationBootstrap {
     };
   }
 
+  private async refusalIn(
+    place: SessionPlace,
+    conversation: AgentStartConversation,
+  ): Promise<string | null> {
+    return (await this.beganAnotherWay(place, conversation))
+      ? BEGAN_ANOTHER_WAY
+      : this.refusalOf(place);
+  }
+
+  private async beganAnotherWay(
+    { accountEnv }: SessionPlace,
+    conversation: AgentStartConversation,
+  ): Promise<boolean> {
+    const from =
+      conversation.kind === "fork" ? conversation.from : conversation.id;
+    return conversation.kind !== "new" && from !== null
+      ? this.port.ranWithNobodyThere(
+          from,
+          this.conversation.foldersOf(accountEnv),
+        )
+      : false;
+  }
+
+  private async refusalOf({ folder }: SessionPlace): Promise<string | null> {
+    const path = await this.installation.locate();
+    if (path === null) {
+      return null;
+    }
+    const own = await this.inTime(
+      this.installation.settingsOf(path),
+      STEP_ANSWER_WAIT_MS,
+    );
+    if (own === null) {
+      return SETTINGS_UNREAD;
+    }
+    const { folders, mainFolder } = await this.port.foldersTrustedAs(folder);
+    return folders.some((one) => own.foldersKnown.includes(one))
+      ? null
+      : `Codex asks whether you trust this folder before it starts, so this step did not start. Once, in a terminal, run cd "${mainFolder}" && codex, answer it, close Codex, then retry the step.`;
+  }
+
   private namedModel(model: string): string | null {
     return model === AGENT_DEFAULT_MODEL ? null : model;
   }
@@ -256,9 +301,10 @@ export class CodexService implements OnApplicationBootstrap {
 
   private async inTime<Read>(
     reading: Promise<Read | null>,
+    waitMs = ANSWER_WAIT_MS,
   ): Promise<Read | null> {
     const late = Promise.withResolvers<null>();
-    const timer = setTimeout(late.resolve, ANSWER_WAIT_MS, null);
+    const timer = setTimeout(late.resolve, waitMs, null);
     try {
       return await Promise.race([reading, late.promise]);
     } catch (error) {
@@ -266,72 +312,6 @@ export class CodexService implements OnApplicationBootstrap {
       return null;
     } finally {
       clearTimeout(timer);
-    }
-  }
-
-  private async start(run: AgentUnattendedRun): Promise<AgentLaunch> {
-    const command = this.present(await this.installation.locate());
-    const variable = run.hooks?.commandVariable ?? null;
-    const [files, listed, own, trusted] = await Promise.all([
-      this.port.writeSchema(
-        run.runId,
-        JSON.stringify(this.starts.schemaOf(run.outputs)),
-      ),
-      this.inTime(this.installation.modelsOf(command)),
-      this.inTime(this.installation.settingsOf(command)),
-      variable === null ? null : this.inTime(this.trusted(command, variable)),
-    ]);
-    if (trusted === null) {
-      this.logger.warn("a Codex step starts without its hooks", {
-        sessionId: run.runId,
-      });
-    }
-    const tier = this.speeds.tierOf({
-      model: this.namedModel(run.model),
-      fastMode: null,
-      own,
-      listed,
-    });
-    return {
-      command,
-      args: this.starts.argumentsOf(run, {
-        ...files,
-        speed: tier === null ? null : { tier, from: this.clock.now() },
-        settings: [
-          ...this.launches.hookSettingsOf(trusted),
-          ...mcpArgumentsOf(run.mcpConfig),
-        ],
-      }),
-      env: {},
-    };
-  }
-
-  private async closingMessage(runId: string): Promise<ClosingMessageReading> {
-    return this.starts.closingMessageOf(await this.written(runId));
-  }
-
-  private async written(runId: string): Promise<string | null> {
-    try {
-      return await this.port.closingMessage(runId);
-    } catch (error) {
-      this.logger.warn(
-        "the closing message of a Codex session could not be read",
-        { sessionId: runId, error },
-      );
-      return null;
-    } finally {
-      await this.discard(runId);
-    }
-  }
-
-  private async discard(runId: string): Promise<void> {
-    try {
-      await this.port.discard(runId);
-    } catch (error) {
-      this.logger.warn("the files of a Codex session could not be removed", {
-        sessionId: runId,
-        error,
-      });
     }
   }
 }

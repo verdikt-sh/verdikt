@@ -1,5 +1,4 @@
 import { ofType } from "@nestjs/cqrs";
-import type { AgentPermissionMode } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { AGENT_DESCRIPTIONS } from "@repo/core/modules/agent-provider/agent-provider.service";
 import type { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
@@ -7,7 +6,6 @@ import { CreateSessionCommand } from "@repo/core/modules/session/commands/create
 import { FrictionReportedEvent } from "@repo/core/modules/session/domain/session/friction-reported.event";
 import { SessionAgentService } from "@repo/core/modules/session/services/session-agent/session-agent.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
-import { startingSession } from "@repo/core/test-utils/agent-start-testing";
 import {
   bootTaskCreation,
   type TaskCreationBed,
@@ -46,39 +44,6 @@ describe("SessionAgentService, who an agent is", () => {
     "takes the label of $id from its description",
     ({ id, shortLabel }) => {
       expect(bed.module.get(SessionAgentService).labelOf(id)).toBe(shortLabel);
-    },
-  );
-
-  it.each<{
-    agent: string;
-    permissionMode: AgentPermissionMode;
-    confined: AgentPermissionMode | null;
-  }>([
-    { agent: "codex", permissionMode: "own", confined: "auto" },
-    { agent: "codex", permissionMode: "full-access", confined: null },
-    { agent: "claude", permissionMode: "ask", confined: null },
-  ])(
-    "confines a $agent step in the mode $permissionMode to $confined",
-    ({ agent, permissionMode, confined }) => {
-      const step = startingSession(new Date(), { permissionMode });
-      step.prepareStep(
-        {
-          seq: 1,
-          title: null,
-          prompt: "/review",
-          model: "default",
-          effort: "high",
-          instruction: null,
-          conversation: { kind: "new" },
-          environment: {},
-          agent,
-        },
-        new Date(),
-      );
-
-      expect(bed.module.get(SessionAgentService).confinesOf(step)).toEqual(
-        confined === null ? null : { permissionMode: confined },
-      );
     },
   );
 

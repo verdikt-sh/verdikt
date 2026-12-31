@@ -3,7 +3,10 @@ import type {
   AgentEffort,
   AgentStart,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
-import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/agent-provider/agent-provider.service";
+import {
+  AGENT_DEFAULT_MODEL,
+  promptWithStepInstructionOf,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   hookArgumentsOf,
   tierArgumentsOf,
@@ -59,7 +62,7 @@ export class CodexLaunchService {
     }));
   }
 
-  public hookSettingsOf(trusted: TrustedHooks | null): string[] {
+  private hookSettingsOf(trusted: TrustedHooks | null): string[] {
     return trusted === null
       ? []
       : [...hookArgumentsOf(trusted.hooks), ...trustArgumentsOf(trusted.trust)];
@@ -89,7 +92,11 @@ export class CodexLaunchService {
     }: CodexLaunchOptions,
   ): string[] {
     const options = [
-      ...this.sandboxes.argumentsOf({ ...start, own: ownSandbox }),
+      ...this.sandboxes.argumentsOf({
+        ...start,
+        isFork: start.conversation.kind === "fork",
+        own: ownSandbox,
+      }),
       ...this.environments.argumentsOf(start.mailboxCommand, ownEnvironment),
       ...(start.model === AGENT_DEFAULT_MODEL ? [] : ["-m", start.model]),
       ...(effort === null
@@ -102,8 +109,12 @@ export class CodexLaunchService {
       ...this.hookSettingsOf(trusted),
       ...mcpArgumentsOf(start.mcpConfig),
     ];
-    const prompt = start.prompt === null ? [] : [start.prompt];
     const { conversation } = start;
+    const given =
+      conversation.kind === "new"
+        ? start.prompt
+        : promptWithStepInstructionOf(start);
+    const prompt = given === null ? [] : [given];
     if (conversation.kind === "new") {
       return [...options, ...(prompt.length === 0 ? [] : ["--", ...prompt])];
     }

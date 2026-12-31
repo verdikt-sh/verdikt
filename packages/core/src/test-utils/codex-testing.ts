@@ -10,7 +10,6 @@ import { CodexService } from "@repo/core/modules/codex/codex.service";
 import { CodexSandboxDomainService } from "@repo/core/modules/codex/domain/services/codex-sandbox/codex-sandbox.domain-service";
 import { CodexShellEnvironmentDomainService } from "@repo/core/modules/codex/domain/services/codex-shell-environment/codex-shell-environment.domain-service";
 import { CodexSpeedDomainService } from "@repo/core/modules/codex/domain/services/codex-speed/codex-speed.domain-service";
-import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
 import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
 import { CodexInstallationService } from "@repo/core/modules/codex/services/codex-installation/codex-installation.service";
@@ -69,7 +68,6 @@ export function codexBed(): CodexBed {
     service: new CodexService(
       files,
       new FakeCodexTokenSourceAdapter(),
-      new CodexStartDomainService(),
       installation,
       new CodexLaunchService(
         new CodexSandboxDomainService(),

@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 
 import { fakeSignIn } from "./fake-sign-in.mts";
+import { playStep } from "./fake-step.mts";
 
 type HookFile = { hooks: Record<string, { hooks: { command: string }[] }[]> };
 
@@ -171,33 +172,6 @@ function keepPlace(id: string): void {
   );
 }
 
-async function released(): Promise<void> {
-  const file = process.env.FAKE_GROK_UNTIL;
-  if (file === undefined) return;
-  while (!existsSync(file)) {
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-}
-
-async function runOnce(prompt: string): Promise<void> {
-  const resumed = resumedId();
-  const id = valueOf("--session-id") ?? resumed ?? randomUUID();
-  record(id);
-  const file = transcriptOf(id);
-  const tell = tellerOf(id, file);
-  if (resumed === null) keepPlace(id);
-  tell("SessionStart", {
-    source: valueOf("--resume") === null ? "new" : "load",
-  });
-  await released();
-  write(file, { role: "user", text: prompt });
-  write(file, { role: "assistant", text: "I read the skill first." });
-  write(file, { role: "assistant", text: readFileSync(answer, "utf8") });
-  countTurn(id);
-  tell("Stop");
-  tell("SessionEnd");
-}
-
 function whoAmI(): void {
   const email = account.email();
   if (valueOf("--format") === "json") {
@@ -267,8 +241,10 @@ function interact(): void {
     write(file, { role: "user", text });
     working = setTimeout(() => {
       working = null;
-      const reply = `fake grok did: ${text}`;
+      const played = text === prompt ? playStep(answer) : null;
+      const reply = played ?? `fake grok did: ${text}`;
       write(file, { role: "assistant", text: reply });
+      countTurn(id);
       say(reply);
       tell("Stop", { last_assistant_message: reply });
     }, THINKS_FOR_MS);
@@ -291,6 +267,7 @@ function interact(): void {
   };
 
   record(id);
+  if (resumed === null) keepPlace(id);
   say("fake grok");
   tell("SessionStart", { source: resumed === null ? "new" : "resume" });
   if (prompt !== null) turn(prompt);
@@ -306,11 +283,16 @@ function interact(): void {
   process.on("SIGHUP", () => leave(0));
 }
 
-const single = valueOf("--single");
 if (args[0] === "agent") {
   serveModels();
 } else if (args[0] === "whoami") {
   whoAmI();
+} else if (args[0] === "models") {
+  process.stdout.write(
+    account.email() === null
+      ? "You are not authenticated.\n"
+      : "You are logged in with x.ai.\n",
+  );
 } else if (args[0] === "login") {
   process.stderr.write(
     "Opening your browser. If it does not open, visit:\n  https://example.com/grok/authorize\n",
@@ -322,10 +304,8 @@ if (args[0] === "agent") {
   inspect();
 } else if (args[0] === "sessions" && args[1] === "delete") {
   rmSync(sessionFolderOf(args[2] ?? ""), { recursive: true, force: true });
-} else if (single === "-") {
+} else if (valueOf("--single") === "-") {
   printAnswer();
-} else if (single === null) {
-  interact();
 } else {
-  await runOnce(single);
+  interact();
 }

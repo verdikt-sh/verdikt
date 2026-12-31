@@ -4,7 +4,6 @@ import {
   SessionService,
 } from "@repo/core/modules/session/session.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
-import { fakeCodexOf } from "@repo/core/test-utils/codex-testing";
 import {
   FakeShellEnvironmentAdapter,
   SHELL_ENVIRONMENT_PORT,
@@ -15,13 +14,15 @@ import {
   FLOW_BED_ROOT,
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
-import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
+import {
+  firstSessionOf,
+  WITH_COMMAND,
+} from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 const SESSION_ID = firstSessionOf(TASK_ID).id;
 const DONE_REPLY = "The work is done.\n\n<verdikt-step-done/>";
-const CLEAN = { code: 0, signal: null, error: null };
 
 const REVIEWED = `steps:
   - skill: implement
@@ -57,7 +58,7 @@ describe("FlowStepSkillService, through FlowService", () => {
   let hookToken: string;
 
   beforeEach(async () => {
-    bed = await bootFlows();
+    bed = await bootFlows({ env: WITH_COMMAND });
     sessions = bed.module.get(SessionService);
     const shell = bed.module.get<symbol, unknown>(SHELL_ENVIRONMENT_PORT);
     if (!(shell instanceof FakeShellEnvironmentAdapter)) {
@@ -125,11 +126,13 @@ describe("FlowStepSkillService, through FlowService", () => {
     expect(codex.args.at(-1)).toContain(
       `its instructions are in /fake/run-skills/${(await runOf(review))?.runId ?? ""}/skills/review/SKILL.md.`,
     );
-    fakeCodexOf(bed.module).closesWith(
-      review,
-      JSON.stringify({ reply: DONE_REPLY, outputs: { verdict: "approve" } }),
-    );
-    await sessions.ended(review, CLEAN);
+    const token = codex.env.VERDIKT_HOOK_TOKEN ?? "";
+    await bed.receiver.deliverSessionOutput({ token, text: "verdict=approve" });
+    bed.receiver.deliver({
+      token,
+      event: "Stop",
+      body: { last_assistant_message: DONE_REPLY },
+    });
 
     await vi.waitFor(() => {
       expect(steps).toHaveBeenCalledTimes(2);

@@ -1464,7 +1464,6 @@ describe("a task whose flow waits on a suspended step", () => {
       review: false,
       paths: ["a.md"],
       hunks: 1,
-      runsOnce: false,
     };
 
     expect(rowHeldOnAChoice(null)).toMatchObject({ steps: { steps: 1 } });

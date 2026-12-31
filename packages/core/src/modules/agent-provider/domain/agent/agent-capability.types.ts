@@ -1,8 +1,8 @@
 export type AgentCapability =
   | "sessions"
-  | "unattended"
   | "models"
   | "status"
+  | "steps"
   | "resume"
   | "locks-folder"
   | "command"

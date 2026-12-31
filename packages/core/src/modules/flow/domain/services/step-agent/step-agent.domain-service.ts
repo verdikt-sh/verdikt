@@ -4,10 +4,6 @@ import {
   agentDescriptionOf,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 import type { AgentStepCapability } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
-import type {
-  FlowSnapshot,
-  SnapshotSkillStep,
-} from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
   AGENT_BEFORE_NAMES,
   type AgentName,
@@ -44,19 +40,6 @@ export class StepAgentDomainService {
     return (
       agentDescriptionOf(agent)?.step.capabilities.includes(capability) ?? false
     );
-  }
-
-  public runsOnce(agent: AgentName | null): boolean {
-    return agentDescriptionOf(this.agentOf(agent))?.step.runs === "unattended";
-  }
-
-  public reachedTools(
-    { agent, tools }: Pick<SnapshotSkillStep, "agent" | "tools">,
-    launch: FlowSnapshot["launch"],
-  ): SnapshotSkillStep["tools"] {
-    const under =
-      agentDescriptionOf(this.agentOf(agent))?.step.runsCommandUnder ?? null;
-    return under === null || under === launch?.permissionMode ? tools : [];
   }
 
   public labelOf(agent: AgentName): string {

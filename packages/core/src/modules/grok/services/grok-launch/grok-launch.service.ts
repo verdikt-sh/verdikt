@@ -4,14 +4,22 @@ import type {
   AgentPermissionMode,
   AgentStart,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
-import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/agent-provider/agent-provider.service";
+import {
+  AGENT_DEFAULT_MODEL,
+  promptWithStepInstructionOf,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
 import type { GrokHook } from "@repo/core/modules/grok/adapters/grok/grok.port";
 import {
   conversationArgumentsOf,
+  LOCKED_SANDBOX,
   pluginArgumentsOf,
 } from "@repo/core/modules/grok/domain/grok-agent/grok-conversation.catalog";
 import { GROK_HOOK_EVENTS } from "@repo/core/modules/grok/domain/grok-agent/grok-hook.catalog";
-import type { GrokStartOptions } from "@repo/core/modules/grok/domain/services/grok-start/grok-start.domain-service";
+
+export interface GrokLaunchFolders {
+  pluginFolder: string | null;
+  serversFolder: string | null;
+}
 
 export interface GrokModelChoice {
   model: string;
@@ -36,6 +44,8 @@ const PERMISSION_ARGUMENTS: Readonly<
   "full-access": ["--permission-mode", "bypassPermissions"],
 };
 
+const COMMAND_RULE = ["--allow", "Bash(verdikt *)"];
+
 const ASKING_MODES: ReadonlySet<AgentPermissionMode> = new Set([
   "ask",
   "accept-edits",
@@ -53,20 +63,26 @@ export class GrokLaunchService {
 
   public argumentsOf(
     start: AgentStart,
-    { pluginFolder, serversFolder }: GrokStartOptions,
+    { pluginFolder, serversFolder }: GrokLaunchFolders,
   ): string[] {
     const { conversation } = start;
     const isLost = conversation.kind === "resume" && conversation.id === null;
+    const prompt =
+      conversation.kind === "new"
+        ? start.prompt
+        : promptWithStepInstructionOf(start);
     return [
       ...conversationArgumentsOf(conversation),
       ...PERMISSION_ARGUMENTS[start.permissionMode],
+      ...(start.isStep && start.hasCommand ? COMMAND_RULE : []),
+      ...(start.lockedFolder === null ? [] : ["--sandbox", LOCKED_SANDBOX]),
       ...pluginArgumentsOf(conversation, pluginFolder),
       ...(serversFolder === null || conversation.kind !== "new"
         ? []
         : ["--add-dir", serversFolder]),
       "--rules",
       start.instruction,
-      ...(start.prompt === null || isLost ? [] : ["--", start.prompt]),
+      ...(prompt === null || isLost ? [] : ["--", prompt]),
     ];
   }
 
@@ -82,7 +98,7 @@ export class GrokLaunchService {
     };
   }
 
-  public settingsOf({
+  private settingsOf({
     model,
     effort,
   }: GrokModelChoice): Record<string, string> {

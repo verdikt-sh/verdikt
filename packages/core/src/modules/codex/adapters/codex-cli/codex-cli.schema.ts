@@ -83,12 +83,21 @@ export const configAnswerSchema = z.object({
       chatgpt_base_url: text,
       cli_auth_credentials_store: text,
       sandbox_workspace_write: z
-        .object({ writable_roots: z.array(z.string()) })
+        .object({
+          writable_roots: names,
+          network_access: z.boolean().catch(false),
+        })
         .nullable()
         .catch(null),
       shell_environment_policy: shellEnvironmentSchema,
+      projects: z.record(z.string(), z.object({ trust_level: text })).catch({}),
     }),
   }),
+});
+
+export const accountAnswerSchema = z.object({
+  id: z.number(),
+  result: z.object({ requiresOpenaiAuth: z.boolean() }),
 });
 
 export const answerIdSchema = z.object({ id: z.number() });

@@ -184,7 +184,6 @@ export class FlowRunMergeViewService {
                   review: agent.review,
                   paths: agent.paths,
                   hunks: agent.hunks,
-                  runsOnce: this.agents.runsOnce(policy.agent),
                 },
         };
   }

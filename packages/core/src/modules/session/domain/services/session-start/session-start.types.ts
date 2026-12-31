@@ -39,7 +39,6 @@ export interface SessionStart {
   args: string[];
   env: Record<string, string>;
   tellsStatus: boolean;
-  noticeIn: (folder: string) => Promise<string | null>;
   requireIn: (folder: string) => Promise<void>;
 }
 

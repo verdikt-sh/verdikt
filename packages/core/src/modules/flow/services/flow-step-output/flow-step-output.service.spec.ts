@@ -6,21 +6,23 @@ import {
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
-import { SessionService } from "@repo/core/modules/session/session.service";
+import {
+  SessionService,
+  type SessionStart,
+} from "@repo/core/modules/session/session.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
-import {
-  FAKE_CODEX,
-  fakeCodexOf,
-  fakeShellOf,
-} from "@repo/core/test-utils/codex-testing";
+import { FAKE_CODEX, fakeShellOf } from "@repo/core/test-utils/codex-testing";
 import {
   bootFlows,
   createFlowTask,
   FLOW_BED_ROOT,
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
-import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
+import {
+  firstSessionOf,
+  WITH_COMMAND,
+} from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
@@ -71,6 +73,18 @@ const CODEXED = `steps:
   - skill: ship
 `;
 
+async function startedAs(
+  sessions: SessionService,
+  sessionId: string,
+): Promise<SessionStart> {
+  const seen = Promise.withResolvers<SessionStart>();
+  await sessions.start({ sessionId }, (start) => {
+    seen.resolve(start);
+    return Promise.resolve(null);
+  });
+  return seen.promise;
+}
+
 describe("FlowStepOutputService, through FlowService", () => {
   let bed: FlowBed;
   let flows: FlowService;
@@ -78,7 +92,7 @@ describe("FlowStepOutputService, through FlowService", () => {
   let scriptSteps: FlowScriptStepStartedEvent[];
 
   beforeEach(async () => {
-    bed = await bootFlows();
+    bed = await bootFlows({ env: WITH_COMMAND });
     flows = bed.module.get(FlowService);
     scriptSteps = [];
     bed.module
@@ -351,7 +365,7 @@ describe("FlowStepOutputService, through FlowService", () => {
     ]);
   });
 
-  it("holds a Codex step whose closing message misses a required output or gives one a value an Agent command could not post", async () => {
+  it("holds a Codex step whose reply ends before it recorded every required output", async () => {
     fakeShellOf(bed.module).runnables.add(FAKE_CODEX);
     const sessions = bed.module.get(SessionService);
     const steps = vi.spyOn(sessions, "startStep");
@@ -365,21 +379,22 @@ describe("FlowStepOutputService, through FlowService", () => {
       expect(steps).toHaveBeenCalledTimes(1);
     });
     const review = steps.mock.calls[0]?.[1].sessionId ?? "";
-    await sessions.start({ sessionId: review }, () => Promise.resolve(null));
+    const { env } = await startedAs(sessions, review);
+    const token = env.VERDIKT_HOOK_TOKEN ?? "";
 
-    fakeCodexOf(bed.module).closesWith(
-      review,
-      JSON.stringify({
-        reply: DONE_REPLY,
-        outputs: { verdict: null, pr_url: "x".repeat(64 * 1024 + 1) },
-      }),
-    );
-    await sessions.ended(review, { code: 0, signal: null, error: null });
+    await expect(
+      bed.receiver.deliverSessionOutput({ token, text: "verdict=approve" }),
+    ).resolves.toMatchObject({ accepted: true });
+    bed.receiver.deliver({
+      token,
+      event: "Stop",
+      body: { last_assistant_message: DONE_REPLY },
+    });
 
     await vi.waitFor(async () => {
       await expect(runOf(review)).resolves.toMatchObject({
         status: "waiting",
-        missing: ["verdict", "pr_url"],
+        missing: ["pr_url"],
       });
     });
     expect(steps).toHaveBeenCalledTimes(1);

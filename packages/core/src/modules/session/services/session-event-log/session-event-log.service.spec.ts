@@ -526,7 +526,7 @@ describe("SessionEventLogService", () => {
       );
     });
 
-    it("is never for a session only opened, whatever else was heard, but unknown for an agent with no hooks", async () => {
+    it("is never for a session only opened, whatever else was heard, a step of any agent included, but unknown for an agent this app does not have", async () => {
       const { log, module } = await heardBy({}, [
         ["opened", null, "StatusReport", 1],
         ["opened", "first", "SessionEnd", 2],
@@ -541,8 +541,9 @@ describe("SessionEventLogService", () => {
           place("opened"),
           place("silent"),
           place("codex", { agent: "codex", stepIndex: 1 }),
+          place("gone", { agent: "gone" }),
         ]),
-      ).toEqual(["never", "never", "unknown"]);
+      ).toEqual(["never", "never", "never", "unknown"]);
     });
 
     it("is unknown once the log no longer goes back to the start of the session", async () => {

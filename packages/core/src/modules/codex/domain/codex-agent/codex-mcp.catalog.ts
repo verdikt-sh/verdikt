@@ -1,4 +1,4 @@
-import { mcpServersIn } from "@repo/core/modules/agent-provider/domain/agent/unattended-run.catalog";
+import { mcpServersIn } from "@repo/core/modules/agent-provider/domain/agent/agent-start.catalog";
 
 const MCP_SERVER_PREFIX = "verdikt_";
 

@@ -108,11 +108,4 @@ export class GrokConversationService implements AgentConversation {
     const [, ...rest] = inside;
     return rest.join("/") === insideProjectOf(conversationId).join("/");
   }
-
-  public lastReplyIn(lines: readonly string[]): string | null {
-    return (
-      lines.map(saidIn).findLast((said) => said?.from === "assistant")?.text ??
-      null
-    );
-  }
 }

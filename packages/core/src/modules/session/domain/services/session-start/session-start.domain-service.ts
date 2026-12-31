@@ -1,15 +1,17 @@
 import { Injectable } from "@nestjs/common";
+import { skillPromptOf } from "@repo/core/modules/agent-provider/domain/agent/agent-start.catalog";
 import type {
   AgentHooks,
   AgentMailboxCommand,
   AgentStart,
   AgentStartConversation,
-  AgentUnattendedRun,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import type { TaskLock } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import {
   AGENT_INSTRUCTION,
   COMMANDING_AGENT_INSTRUCTION,
+  WITH_COMMAND_NAME,
+  WITHOUT_COMMAND_NAME,
 } from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
@@ -32,17 +34,9 @@ export interface StartOptions {
   mcpConfig: string | null;
   workflowScript: string | null;
   skills: FrozenSkillsPlugin | null;
+  skillFile: string | null;
   conversationNamedBy: "verdikt" | "agent";
   hasCommand: boolean;
-}
-
-export interface UnattendedOptions extends Pick<
-  StartOptions,
-  "accountEnv" | "hooks" | "lockedFolder" | "mcpConfig" | "conversationNamedBy"
-> {
-  requestsFolder: string | null;
-  skillFile: string | null;
-  outputs: readonly string[];
 }
 
 const SKILL_CALL = /^\/(?<skill>\S+)/u;
@@ -87,40 +81,39 @@ export class SessionStartDomainService {
 
   public agentStartOf(
     session: SessionAggregate,
-    { skills, conversationNamedBy, ...options }: StartOptions,
+    { skills, skillFile, conversationNamedBy, ...options }: StartOptions,
   ): AgentStart {
     const prompt =
       session.pendingPrompt ?? (session.started ? null : session.prompt);
+    const stepInstruction = this.stepInstructionOf(session, options.hasCommand);
     return {
       ...options,
       conversation: this.conversationOf(session, conversationNamedBy),
-      prompt: prompt === null ? null : this.calling(prompt, skills),
+      prompt:
+        prompt === null
+          ? null
+          : skillPromptOf({ prompt: this.calling(prompt, skills), skillFile }),
       model: session.model,
       permissionMode: session.permissionMode,
-      instruction: this.instructionOf(session, options.hasCommand),
+      instruction: this.instructionOf(stepInstruction, options.hasCommand),
       isStep: this.isStep(session),
+      playsStepPrompt: session.awaitsFirstStart(),
+      stepInstruction,
       skillsFolder: skills?.folder ?? null,
     };
   }
 
-  public unattendedRunOf(
-    session: SessionAggregate,
-    { conversationNamedBy, ...options }: UnattendedOptions,
-  ): AgentUnattendedRun {
-    return {
-      ...options,
-      runId: session.id,
-      conversation: this.conversationOf(session, conversationNamedBy),
-      prompt: session.pendingPrompt ?? session.prompt,
-      model: session.model,
-      effort: session.effort,
-      permissionMode: session.permissionMode,
-      instruction: this.instructionOf(session, options.requestsFolder !== null),
-    };
+  private stepInstructionOf(
+    { stepInstruction }: SessionAggregate,
+    hasCommand: boolean,
+  ): string | null {
+    return stepInstruction === null
+      ? null
+      : `${stepInstruction}\n\n${hasCommand ? WITH_COMMAND_NAME : WITHOUT_COMMAND_NAME}`;
   }
 
   private instructionOf(
-    { stepInstruction }: SessionAggregate,
+    stepInstruction: string | null,
     hasCommand: boolean,
   ): string {
     const instruction = hasCommand

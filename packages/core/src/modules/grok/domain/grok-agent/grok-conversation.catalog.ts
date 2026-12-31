@@ -4,6 +4,10 @@ export const GROK_PROJECTS_FOLDER = "agent-host/projects";
 
 export const GROK_SESSIONS_FOLDER = "agent-host/sessions";
 
+export const LOCKED_SANDBOX = "read-only";
+
+export const NO_SANDBOX = "off";
+
 const ABOUT_FILE = "meta.json";
 
 const SANDBOX_FILE = "grok-sandbox-profile";

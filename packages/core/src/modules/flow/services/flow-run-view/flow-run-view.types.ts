@@ -341,7 +341,6 @@ export interface MergeAgentView {
   review: boolean;
   paths: string[];
   hunks: number;
-  runsOnce: boolean;
 }
 
 export interface SubFlowView {

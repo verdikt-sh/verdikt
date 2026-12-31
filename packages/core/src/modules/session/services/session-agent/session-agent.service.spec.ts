@@ -9,13 +9,9 @@ import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/con
 import type { InMemoryConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/in-memory-conversation-store.adapter";
 import type { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
-import type { StepOutput } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
 import { SessionEndedEvent } from "@repo/core/modules/session/domain/session/session-ended.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
-import {
-  SessionRunsOnceException,
-  SessionSkillFileMissingException,
-} from "@repo/core/modules/session/domain/session/session.exceptions";
+import { SessionSkillFileMissingException } from "@repo/core/modules/session/domain/session/session.exceptions";
 import type { StepStart } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import {
@@ -35,6 +31,8 @@ import { fakeGrokOf } from "@repo/core/test-utils/grok-testing";
 import {
   bootTaskCreation,
   FAKE_CLAUDE,
+  takesCommands,
+  WITH_COMMAND,
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -43,9 +41,10 @@ const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
 const SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
 const CLEAN = { code: 0, signal: null, error: null };
 const CRASH = { code: 1, signal: null, error: null };
+const OTHER = "0190a3c2-7b1e-7c00-9000-000000000003";
 const SKILL_FILE = "/code/platform/.claude/skills/review/SKILL.md";
-const MESSAGE_FILE = `/fake/codex/${SESSION}.message.json`;
-const SCHEMA_FILE = `/fake/codex/${SESSION}.schema.json`;
+const SKILL_PROMPT = `Follow the skill /review: its instructions are in ${SKILL_FILE}. Read that file first, then do what it says with what follows.\n\n/review the login`;
+const STEP = "End with the done line.";
 
 const NEW_SESSION: NewSession = {
   id: SESSION,
@@ -63,9 +62,9 @@ function stepOf(agent: StepStart["agent"]): StepStart {
     title: null,
     prompt: "/review the login",
     agent,
-    model: "gpt-5.5",
+    model: agent === "codex" ? "gpt-5.5" : "default",
     effort: "high",
-    instruction: null,
+    instruction: STEP,
     conversation: { kind: "new" },
     environment: {},
   };
@@ -74,36 +73,19 @@ function stepOf(agent: StepStart["agent"]): StepStart {
 describe("SessionAgentService", () => {
   let bed: TaskCreationBed;
   let sessions: SessionService;
-  let codex: ReturnType<typeof fakeCodexOf>;
-  let recorded: StepOutput[];
   let ended: SessionReplyEndedEvent[];
   let sessionEnds: SessionEndedEvent[];
   let skillFile: string | null;
 
   beforeEach(async () => {
-    bed = await bootTaskCreation();
-    codex = fakeCodexOf(bed.module);
+    bed = await bootTaskCreation({ env: WITH_COMMAND });
     fakeShellOf(bed.module).runnables.add(FAKE_CODEX);
     sessions = bed.module.get(SessionService);
-    recorded = [];
     ended = [];
     sessionEnds = [];
     skillFile = SKILL_FILE;
-    sessions.answerHooksWith({
-      outputs: {
-        keysOf: () =>
-          Promise.resolve({
-            labels: new Map(),
-            declared: ["verdict", "pr_url"],
-            recorded: recorded.map(({ key }) => key),
-          }),
-        record: (_sessionId, output) => {
-          recorded.push(output);
-          return Promise.resolve();
-        },
-      },
-    });
     sessions.skillFilesWith({ fileOf: () => Promise.resolve(skillFile) });
+    takesCommands(bed.module);
     bed.events.pipe(ofType(SessionReplyEndedEvent)).subscribe((event) => {
       ended.push(event);
     });
@@ -137,11 +119,7 @@ describe("SessionAgentService", () => {
 
   function agentsOf() {
     const agents = bed.module.get(AgentProviderService);
-    return {
-      agents,
-      claude: agents.get("claude"),
-      codexAgent: agents.get("codex"),
-    };
+    return { agents, claude: agents.get("claude") };
   }
 
   it("starts a Claude step with claude, as before", async () => {
@@ -151,43 +129,14 @@ describe("SessionAgentService", () => {
     expect(start.args.slice(-2)).toEqual(["--", "/review the login"]);
   });
 
-  it("starts a Codex step unattended, with the schema of its outputs and the file of its skill", async () => {
+  it("starts a Codex step in a session that is held, on the file of its skill, and is told of it", async () => {
     const start = await started("codex");
 
     expect(start.command).toBe(FAKE_CODEX);
-    expect(start.args.slice(0, 5)).toEqual([
-      "exec",
-      "--skip-git-repo-check",
-      "--sandbox",
-      "workspace-write",
-      "-m",
-    ]);
-    expect(start.args.slice(-6)).toEqual([
-      "--output-schema",
-      SCHEMA_FILE,
-      "-o",
-      MESSAGE_FILE,
-      "--",
-      `Follow the skill /review: its instructions are in ${SKILL_FILE}. Read that file first, then do what it says with what follows.\n\n/review the login`,
-    ]);
-    expect(JSON.parse(codex.schemaOf(SESSION) ?? "null")).toMatchObject({
-      properties: {
-        outputs: { required: ["verdict", "pr_url"] },
-      },
-    });
-  });
-
-  it("still runs a Codex step unattended once Codex can hold a session", async () => {
-    const { agents, claude, codexAgent } = agentsOf();
-    vi.spyOn(agents, "get").mockReturnValue({
-      ...codexAgent,
-      sessions: claude.sessions,
-    });
-
-    const { command, args } = await started("codex");
-
-    expect(command).toBe(FAKE_CODEX);
-    expect(args[0]).toBe("exec");
+    expect(start.args).not.toContain("exec");
+    expect(start.args.slice(-2)).toEqual(["--", SKILL_PROMPT]);
+    expect(start.args.join(" ")).toContain(STEP);
+    expect(start.tellsStatus).toBe(true);
   });
 
   it("refuses a locked task to an agent that cannot be kept out of its folder", async () => {
@@ -197,7 +146,10 @@ describe("SessionAgentService", () => {
     }
     vi.spyOn(agents, "get").mockReturnValue({
       ...claude,
-      sessions: { ...claude.sessions, locksFolder: false },
+      sessions: {
+        ...claude.sessions,
+        steps: { ...claude.sessions.steps, locksFolder: false },
+      },
     });
     await sessions.create(NEW_SESSION, stepOf("claude"));
 
@@ -216,12 +168,7 @@ describe("SessionAgentService", () => {
     beforeEach(async () => {
       ran.length = 0;
       left.length = 0;
-      commanded = await bootTaskCreation({
-        env: {
-          VERDIKT_AGENT_COMMAND_EXECUTABLE: "/Applications/Verdikt",
-          VERDIKT_COMMAND_CLIENT: "/Applications/cli/verdikt.cjs",
-        },
-      });
+      commanded = await bootTaskCreation({ env: WITH_COMMAND });
       fakeShellOf(commanded.module).runnables.add(FAKE_CODEX);
       sessions = commanded.module.get(SessionService);
       sessions.skillFilesWith({ fileOf: () => Promise.resolve(SKILL_FILE) });
@@ -251,10 +198,10 @@ describe("SessionAgentService", () => {
       const { args, env } = await started("codex");
 
       expect(env.PATH).toMatch(/^\/verdikt\/agent-plugin\/bin(?::|$)/u);
-      expect(args[args.indexOf("--add-dir") + 1]).toBe(
-        env.VERDIKT_COMMAND_REQUESTS,
+      expect(args).toContain(
+        `sandbox_workspace_write.writable_roots=["${env.VERDIKT_COMMAND_REQUESTS ?? ""}"]`,
       );
-      expect(args).not.toContain(env.VERDIKT_COMMAND_ANSWERS);
+      expect(args.join(" ")).not.toContain(env.VERDIKT_COMMAND_ANSWERS);
       await expect(mailboxes.ask(SESSION, "task list")).resolves.toEqual([
         "done",
       ]);
@@ -266,28 +213,38 @@ describe("SessionAgentService", () => {
       expect(left).toEqual([actor]);
     });
 
-    it("gives a session a person holds with Codex the same command and mailbox, even with its task folder locked, until it ends", async () => {
-      const mailboxes = fakeMailboxOf(commanded.module);
-      await sessions.create({ ...NEW_SESSION, agent: "codex" });
+    it.each([
+      { held: "a session a person holds", step: null },
+      { held: "a step", step: stepOf("codex") },
+    ])(
+      "gives $held with Codex the same command and mailbox, even with its task folder locked, until it ends",
+      async ({ step }) => {
+        const mailboxes = fakeMailboxOf(commanded.module);
+        await (step === null
+          ? sessions.create({ ...NEW_SESSION, agent: "codex" })
+          : sessions.create(NEW_SESSION, step));
 
-      const { args, env } = await sessions.startOf(SESSION, {
-        lockOf: () => Promise.resolve({ kind: "folder", folder: "/t1" }),
-      });
+        const { args, env } = await sessions.startOf(SESSION, {
+          lockOf: () => Promise.resolve({ kind: "folder", folder: "/t1" }),
+        });
 
-      expect(env.PATH).toMatch(/^\/verdikt\/agent-plugin\/bin(?::|$)/u);
-      expect(args.join(" ")).toContain(
-        `filesystem={"/t1"="read","${env.VERDIKT_COMMAND_REQUESTS ?? ""}"="write"}`,
-      );
-      expect(args.join(" ")).toContain("`verdikt help` shows what can be done");
-      await expect(mailboxes.ask(SESSION, "task list")).resolves.toEqual([
-        "done",
-      ]);
-      expect(ran).toEqual([{ actor, text: "task list" }]);
+        expect(env.PATH).toMatch(/^\/verdikt\/agent-plugin\/bin(?::|$)/u);
+        expect(args.join(" ")).toContain(
+          `filesystem={"/t1"="read","${env.VERDIKT_COMMAND_REQUESTS ?? ""}"="write"}`,
+        );
+        expect(args.join(" ")).toContain(
+          "`verdikt help` shows what can be done",
+        );
+        await expect(mailboxes.ask(SESSION, "task list")).resolves.toEqual([
+          "done",
+        ]);
+        expect(ran).toEqual([{ actor, text: "task list" }]);
 
-      await sessions.ended(SESSION, CLEAN);
+        await sessions.ended(SESSION, CLEAN);
 
-      await expect(mailboxes.ask(SESSION, "task list")).resolves.toBeNull();
-    });
+        await expect(mailboxes.ask(SESSION, "task list")).resolves.toBeNull();
+      },
+    );
 
     it("keeps the command within reach of a Codex whose settings narrow the environment of its shells, with no secret in the arguments", async () => {
       const cli = fakeCodexCliOf(commanded.module);
@@ -320,31 +277,6 @@ describe("SessionAgentService", () => {
       const { env } = await sessions.startOf(SESSION);
 
       expect(env).not.toHaveProperty("VERDIKT_COMMAND_REQUESTS");
-    });
-
-    it("gives neither to a Codex step whose task folder is locked, since it can write nowhere", async () => {
-      await sessions.create(NEW_SESSION, stepOf("codex"));
-      let start: SessionStart | null = null;
-
-      await sessions.start(
-        {
-          sessionId: SESSION,
-          folders: {
-            lockOf: () => Promise.resolve({ kind: "folder", folder: "/t1" }),
-          },
-        },
-        (given) => {
-          start = given;
-          return Promise.resolve(null);
-        },
-      );
-
-      expect(start).toMatchObject({
-        args: expect.not.arrayContaining(["--add-dir"]),
-        env: expect.not.objectContaining({
-          VERDIKT_COMMAND_REQUESTS: expect.anything(),
-        }),
-      });
     });
   });
 
@@ -392,7 +324,7 @@ describe("SessionAgentService", () => {
     ).resolves.toBeNull();
   });
 
-  it("tells what Grok says of the folder a step runs in, and nothing of an agent that says nothing", async () => {
+  it("refuses a step in a folder its agent would first ask to trust, and lets a person open a session there", async () => {
     const grok = fakeGrokOf(bed.module);
     fakeShellOf(bed.module).runnables.add("/usr/bin/grok");
     vi.spyOn(
@@ -401,13 +333,111 @@ describe("SessionAgentService", () => {
     ).mockResolvedValue("/usr/bin/grok");
     grok.untrusted.add("/code/platform");
     await sessions.create(NEW_SESSION, stepOf("grok"));
+    await sessions.create({
+      ...NEW_SESSION,
+      id: OTHER,
+      agent: "grok",
+      model: "default",
+    });
 
-    const { noticeIn } = await sessions.startOf(SESSION);
+    const step = await sessions.startOf(SESSION);
+    const held = await sessions.startOf(OTHER);
 
-    await expect(noticeIn("/code/platform")).resolves.toContain(
-      "Grok does not trust this folder",
+    await expect(step.requireIn("/code/platform")).rejects.toThrow(
+      "grok --trust",
     );
-    await expect(noticeIn("/code/other")).resolves.toBeNull();
+    await expect(step.requireIn("/code/other")).resolves.toBeUndefined();
+    await expect(held.requireIn("/code/platform")).resolves.toBeUndefined();
+  });
+
+  it("refuses a step whose end it could not hear, leaving nothing of it open, and still opens a session", async () => {
+    const receiver = bed.module.get<FakeHookReceiverAdapter>(
+      HOOK_RECEIVER_PORT,
+      { strict: false },
+    );
+    const mailboxes = fakeMailboxOf(bed.module);
+    fakeCodexCliOf(bed.module).trust = Promise.resolve("refused");
+
+    await expect(started("codex")).rejects.toMatchObject({
+      code: "AGENT.CANNOT_PLAY_STEP",
+      reason: expect.stringMatching(/hooks .* Codex .* retry it/u),
+    });
+
+    expect(receiver.admitted()).toEqual([]);
+    await expect(mailboxes.ask(SESSION, "task list")).resolves.toBeNull();
+    await sessions.create({ ...NEW_SESSION, id: OTHER, agent: "codex" });
+    await expect(sessions.startOf(OTHER)).resolves.toMatchObject({
+      tellsStatus: false,
+    });
+  });
+
+  it.each([
+    { agent: "codex", command: "codex login" },
+    { agent: "grok", command: "grok login" },
+  ] as const)(
+    "refuses a step of $agent signed out, with the command that signs in, and lets a person open a session there",
+    async ({ agent, command }) => {
+      fakeShellOf(bed.module).runnables.add("/fake/bin/grok");
+      fakeCodexCliOf(bed.module).signedIn = false;
+      fakeGrokOf(bed.module).signedIn = false;
+      await sessions.create(NEW_SESSION, stepOf(agent));
+      await sessions.create({
+        ...NEW_SESSION,
+        id: OTHER,
+        agent,
+        model: "default",
+      });
+
+      const step = await sessions.startOf(SESSION);
+      const held = await sessions.startOf(OTHER);
+
+      await expect(step.requireIn("/code/platform")).rejects.toMatchObject({
+        code: "AGENT.CANNOT_PLAY_STEP",
+        reason: expect.stringMatching(
+          new RegExp(`signed out.*${command}.* retry the step`, "u"),
+        ),
+      });
+      await expect(held.requireIn("/code/platform")).resolves.toBeUndefined();
+    },
+  );
+
+  it("starts a step whose agent does not say whether it is signed in, or has no sign-in of its own", async () => {
+    fakeCodexCliOf(bed.module).signedIn = null;
+    await sessions.create(NEW_SESSION, stepOf("codex"));
+    await sessions.create({ ...NEW_SESSION, id: OTHER }, stepOf("claude"));
+
+    for (const id of [SESSION, OTHER]) {
+      const step = await sessions.startOf(id);
+
+      await expect(step.requireIn("/code/platform")).resolves.toBeUndefined();
+    }
+  });
+
+  it("refuses a step whose mailbox could not open, since it could record no output, and still opens a session", async () => {
+    vi.spyOn(fakeMailboxOf(bed.module), "open").mockRejectedValue(
+      new Error("the disk is full"),
+    );
+
+    await expect(started("codex")).rejects.toMatchObject({
+      code: "AGENT.CANNOT_PLAY_STEP",
+      reason: expect.stringMatching(/outputs.* retry it/u),
+    });
+    await sessions.create({ ...NEW_SESSION, id: OTHER, agent: "codex" });
+    await expect(sessions.startOf(OTHER)).resolves.toBeDefined();
+  });
+
+  it("refuses a step to an agent that lacks what a step needs", async () => {
+    const { agents, claude } = agentsOf();
+    vi.spyOn(agents, "get").mockReturnValue({
+      ...claude,
+      sessions: claude.sessions && { ...claude.sessions, commandDoor: null },
+    });
+    await sessions.create(NEW_SESSION, stepOf("claude"));
+
+    await expect(sessions.startOf(SESSION)).rejects.toMatchObject({
+      code: "AGENT.CANNOT_PLAY_STEP",
+      reason: expect.stringContaining("another agent"),
+    });
   });
 
   describe("that goes on from a conversation, or has MCP servers", () => {
@@ -436,7 +466,7 @@ describe("SessionAgentService", () => {
           body: {
             session_id: TOLD,
             transcript_path: fileOf(TOLD),
-            last_assistant_message: "Not the closing message.",
+            last_assistant_message: "Ok.",
           },
         });
     }
@@ -457,17 +487,20 @@ describe("SessionAgentService", () => {
       const start = await started("codex");
       told(start, "SessionStart");
       told(start, "Stop");
-      codex.closesWith(SESSION, JSON.stringify({ reply: "Ok.", outputs: {} }));
+      await vi.waitFor(() => {
+        expect(ended).toHaveLength(1);
+      });
       await sessions.ended(SESSION, CLEAN);
     }
 
-    it("learns the conversation of a Codex step from its hooks, and its end from its closing message alone", async () => {
+    it("learns from its hooks the conversation of a Codex step and the reply that ends it", async () => {
       await firstEnded();
 
       expect(ended).toEqual([
         expect.objectContaining({
           conversationId: TOLD,
           lastAssistantMessage: "Ok.",
+          stepIndex: 1,
         }),
       ]);
       await expect(
@@ -486,14 +519,20 @@ describe("SessionAgentService", () => {
       { kind: "reuse", command: "resume" },
       { kind: "fork", command: "fork" },
     ] as const)(
-      "goes on from it with session: $kind, in the sandbox of the step",
+      "goes on from it with session: $kind, with what the step asks in the prompt, since the conversation keeps its first instruction",
       async ({ kind, command }) => {
         await firstEnded();
 
         const { args } = await nextStart(kind);
 
-        expect(args.slice(-4, -1)).toEqual([command, "--", TOLD]);
-        expect(args.slice(2, 4)).toEqual(["--sandbox", "workspace-write"]);
+        expect(args[0]).toBe(command);
+        expect(args.slice(-3)).toEqual([
+          "--",
+          TOLD,
+          expect.stringMatching(
+            new RegExp(`${STEP}[^]*/review the login$`, "u"),
+          ),
+        ]);
       },
     );
 
@@ -515,8 +554,74 @@ describe("SessionAgentService", () => {
       await sessions.continueStep(SESSION, "Go on.");
       const { args } = await sessions.startOf(SESSION);
 
-      expect(args.slice(-4, -1)).toEqual(["resume", "--", TOLD]);
-      expect(args.at(-1)).toMatch(/\n\nGo on\.$/u);
+      expect(args[0]).toBe("resume");
+      expect(args.slice(-3)).toEqual([
+        "--",
+        TOLD,
+        expect.stringMatching(new RegExp(`${STEP}[^]*Go on\\.$`, "u")),
+      ]);
+    });
+
+    it("continues a step the version before this one had started, with the command it can run and without its closing message", async () => {
+      fakeShellOf(bed.module).runnables.add("/fake/bin/grok");
+      const written =
+        'Return values: record each one with `"$VERDIKT_COMMAND" output <name>=<value>`.';
+      await sessions.create(NEW_SESSION, {
+        ...stepOf("grok"),
+        instruction: written,
+      });
+      await sessions.start({ sessionId: SESSION }, (start) => {
+        told(start, "SessionStart");
+        return Promise.resolve(null);
+      });
+      await sessions.ended(SESSION, CRASH);
+
+      await sessions.continueStep(SESSION, "Go on.");
+      const { args } = await sessions.startOf(SESSION);
+      const prompt = args.at(-1) ?? "";
+
+      expect(prompt.indexOf(written)).toBeGreaterThan(
+        prompt.indexOf("no longer applies"),
+      );
+      expect(prompt).toContain(
+        'run `verdikt` where a text says "$VERDIKT_COMMAND"',
+      );
+      expect(prompt).toMatch(/Go on\.$/u);
+    });
+
+    it("refuses to continue a step of Codex the version before this one had started, and says to retry it", async () => {
+      await firstEnded();
+      await sessions.continueStep(SESSION, "Go on.");
+      const files = fakeCodexOf(bed.module);
+      const start = await sessions.startOf(SESSION);
+
+      files.ranOnce = [TOLD];
+
+      await expect(start.requireIn("/code/platform")).rejects.toMatchObject({
+        code: "AGENT.CANNOT_PLAY_STEP",
+        reason: expect.stringMatching(/earlier version.*Retry the step/u),
+      });
+    });
+
+    it("refuses to continue a step whose conversation Codex never told, instead of asking the user to pick one", async () => {
+      await started("codex");
+      await sessions.ended(SESSION, CRASH);
+      await sessions.continueStep(SESSION, "Go on.");
+
+      await expect(sessions.startOf(SESSION)).rejects.toMatchObject({
+        code: "AGENT.CANNOT_PLAY_STEP",
+        reason: expect.stringContaining("retry the step"),
+      });
+    });
+
+    it("opens a step that ended again, for the user to go on with it", async () => {
+      await firstEnded();
+      await sessions.turn(SESSION, "on");
+
+      const { args } = await sessions.startOf(SESSION);
+
+      expect(args[0]).toBe("resume");
+      expect(args.slice(-2)).toEqual(["--", TOLD]);
     });
 
     it.each(["codex", "grok"] as const)(
@@ -581,193 +686,15 @@ describe("SessionAgentService", () => {
     expect(start.args.at(-1)).toBe("Resolve the conflicts of docs");
   });
 
-  it("runs a Codex step once, refusing to start it again", async () => {
-    await started("codex");
-    await sessions.ended(SESSION, CLEAN);
-    await sessions.turn(SESSION, "on");
+  it.each([CLEAN, CRASH])(
+    "tells the end of the session of a Codex step that exits with $code, and of no reply",
+    async (exit) => {
+      await started("codex");
 
-    await expect(sessions.startOf(SESSION)).rejects.toBeInstanceOf(
-      SessionRunsOnceException,
-    );
-  });
+      await sessions.ended(SESSION, exit);
 
-  it("records the outputs of a Codex closing message and ends the reply with it", async () => {
-    await started("codex");
-    codex.closesWith(
-      SESSION,
-      JSON.stringify({
-        reply: "Looks good.",
-        outputs: { verdict: "approve", pr_url: null },
-      }),
-    );
-
-    await sessions.ended(SESSION, CLEAN);
-
-    expect(recorded).toEqual([{ key: "verdict", value: "approve" }]);
-    expect(ended).toEqual([
-      expect.objectContaining({
-        taskId: TASK,
-        sessionId: SESSION,
-        lastAssistantMessage: "Looks good.",
-        stepIndex: 1,
-      }),
-    ]);
-    expect(codex.keeps(SESSION)).toBe(false);
-  });
-
-  it("leaves out an output the step does not declare, and a value an Agent command could not post either", async () => {
-    await started("codex");
-    codex.closesWith(
-      SESSION,
-      JSON.stringify({
-        reply: "Done.",
-        outputs: {
-          verdict: "approve",
-          branch: "main",
-          pr_url: "x".repeat(64 * 1024 + 1),
-        },
-      }),
-    );
-
-    await sessions.ended(SESSION, CLEAN);
-
-    expect(recorded).toEqual([{ key: "verdict", value: "approve" }]);
-  });
-
-  it("tells the end of its session, and of no reply, when Codex exits with an error", async () => {
-    await started("codex");
-    codex.closesWith(
-      SESSION,
-      JSON.stringify({ reply: "Half done.", outputs: { verdict: "x" } }),
-    );
-
-    await sessions.ended(SESSION, CRASH);
-
-    expect(recorded).toEqual([]);
-    expect(ended).toEqual([]);
-    expect(sessionEnds).toEqual([new SessionEndedEvent(TASK, SESSION, CRASH)]);
-    expect(codex.keeps(SESSION)).toBe(false);
-  });
-
-  it("ends the reply with no message when the closing message cannot be read", async () => {
-    await started("codex");
-    codex.closesWith(SESSION, "not json");
-
-    await sessions.ended(SESSION, CLEAN);
-
-    expect(ended).toEqual([
-      expect.objectContaining({ lastAssistantMessage: null }),
-    ]);
-  });
-
-  it("removes the files of a Codex step turned off, publishing nothing", async () => {
-    await started("codex");
-    codex.closesWith(
-      SESSION,
-      JSON.stringify({ reply: "Done.", outputs: { verdict: "approve" } }),
-    );
-
-    await sessions.turn(SESSION, "off");
-    await sessions.ended(SESSION, CLEAN);
-
-    expect(ended).toEqual([]);
-    expect(recorded).toEqual([]);
-    expect(codex.keeps(SESSION)).toBe(false);
-  });
-
-  it("removes the schema of a Codex step whose terminal could not open", async () => {
-    await sessions.create(NEW_SESSION, stepOf("codex"));
-
-    await expect(
-      sessions.start({ sessionId: SESSION }, () =>
-        Promise.reject(new Error("no pty")),
-      ),
-    ).rejects.toThrow("no pty");
-
-    expect(codex.keeps(SESSION)).toBe(false);
-  });
-
-  it("still ends the reply of a Codex step whose files cannot be removed, logging it", async () => {
-    await started("codex");
-    codex.closesWith(SESSION, JSON.stringify({ reply: "Done.", outputs: {} }));
-    codex.failsToDiscard();
-
-    await sessions.ended(SESSION, CLEAN);
-
-    expect(ended).toEqual([
-      expect.objectContaining({ lastAssistantMessage: "Done." }),
-    ]);
-    expect(bed.logger.messages("warn")).toContain(
-      "the files of a Codex session could not be removed",
-    );
-  });
-
-  it("still tells the end of a Codex session that exited with an error and whose files cannot be removed, logging it", async () => {
-    await started("codex");
-    codex.failsToDiscard();
-
-    await sessions.ended(SESSION, CRASH);
-
-    expect(sessionEnds).toHaveLength(1);
-    expect(bed.logger.messages("warn")).toContain(
-      "the files of a Codex session could not be removed",
-    );
-  });
-
-  it("logs a Codex step turned off whose files cannot be removed", async () => {
-    await started("codex");
-    codex.failsToDiscard();
-    await sessions.turn(SESSION, "off");
-
-    await sessions.ended(SESSION, CLEAN);
-
-    expect(ended).toEqual([]);
-    expect(bed.logger.messages("warn")).toContain(
-      "the files of a Codex session could not be removed",
-    );
-  });
-
-  it("keeps the terminal error of a Codex step whose schema cannot be removed, logging it", async () => {
-    await sessions.create(NEW_SESSION, stepOf("codex"));
-    codex.failsToDiscard();
-
-    await expect(
-      sessions.start({ sessionId: SESSION }, () =>
-        Promise.reject(new Error("no pty")),
-      ),
-    ).rejects.toThrow("no pty");
-
-    expect(bed.logger.messages("warn")).toContain(
-      "the files of a Codex session could not be removed",
-    );
-  });
-
-  it("logs the outputs of a Codex closing message it has nowhere to record", async () => {
-    sessions.answerHooksWith({
-      outputs: {
-        keysOf: () => Promise.resolve(null),
-        record: () => Promise.resolve(),
-      },
-    });
-    await started("codex");
-    codex.closesWith(
-      SESSION,
-      JSON.stringify({ reply: "Done.", outputs: { verdict: "approve" } }),
-    );
-
-    await sessions.ended(SESSION, CLEAN);
-
-    expect(bed.logger.messages("warn")).toContain(
-      "the outputs of an unattended run could not be recorded",
-    );
-  });
-
-  it("publishes nothing of its own when a Claude step ends", async () => {
-    await started("claude");
-
-    await sessions.ended(SESSION, CLEAN);
-
-    expect(ended).toEqual([]);
-    expect(recorded).toEqual([]);
-  });
+      expect(ended).toEqual([]);
+      expect(sessionEnds).toEqual([new SessionEndedEvent(TASK, SESSION, exit)]);
+    },
+  );
 });

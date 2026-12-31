@@ -59,6 +59,7 @@ export interface GrokConversationAsked {
 
 export interface GrokFolderAsked {
   folder: string;
+  timeoutMs: number;
   env: Readonly<Record<string, string>>;
 }
 
@@ -77,10 +78,6 @@ export interface GrokPort {
     home: string,
     conversationId: string,
   ): Promise<GrokConversationPlace | null>;
-  skipsInstructions(
-    executable: string,
-    asked: GrokFolderAsked,
-  ): Promise<boolean>;
   printed(
     executable: string,
     request: GrokPrintRequest,
@@ -94,8 +91,4 @@ export interface GrokPort {
     folder: string,
   ): Promise<readonly GrokSkill[] | null>;
   keepHooks(hooks: readonly GrokHook[]): Promise<string>;
-  conversationLines(
-    projectsFolder: string,
-    conversationId: string,
-  ): Promise<readonly string[] | null>;
 }

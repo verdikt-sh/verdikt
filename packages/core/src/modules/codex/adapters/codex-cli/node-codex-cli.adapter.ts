@@ -9,6 +9,7 @@ import {
   settingsIn,
   listedModelsIn,
   listedSkillsIn,
+  needsSignIn,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.mapper";
 import type {
   CodexCliPort,
@@ -59,7 +60,7 @@ interface CodexQuestion<T> {
 
 const MODELS_TIMEOUT_MS = 10_000;
 const SIGN_IN_TIMEOUT_MS = 5000;
-const ANSWER_TIMEOUT_MS = 10_000;
+const ANSWER_TIMEOUT_MS = 20_000;
 const SHORT_OUTPUT_BYTES = 64 * 1024;
 const MODELS_OUTPUT_BYTES = 8 * 1024 * 1024;
 const PRINT_OUTPUT_BYTES = 1024 * 1024;
@@ -104,7 +105,9 @@ export class NodeCodexCliAdapter implements CodexCliPort {
       return true;
     }
     const said = `${textOf(ran.output)}${textOf(ran.stderr)}`;
-    return said.includes(NOT_SIGNED_IN) ? false : null;
+    return said.includes(NOT_SIGNED_IN)
+      ? !(await this.needsSignIn(executable))
+      : null;
   }
 
   public async trustOf(
@@ -181,6 +184,18 @@ export class NodeCodexCliAdapter implements CodexCliPort {
       logger.warn("the codex print could not start", { err: error });
       return { kind: "stopped" };
     }
+  }
+
+  private async needsSignIn(executable: string): Promise<boolean> {
+    const needs = await this.answered(executable, {
+      id: "account",
+      args: [],
+      env: this.options.shell.agentEnvironment({}),
+      method: "account/read",
+      params: { refreshToken: false },
+      read: needsSignIn,
+    });
+    return needs ?? true;
   }
 
   private async answered<T>(

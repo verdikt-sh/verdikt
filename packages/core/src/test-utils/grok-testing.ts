@@ -2,7 +2,6 @@ import type { INestApplicationContext } from "@nestjs/common";
 import { FakeGrokAdapter } from "@repo/core/modules/grok/adapters/grok/fake-grok.adapter";
 import { GROK_PORT } from "@repo/core/modules/grok/adapters/grok/grok.port";
 import { FakeGrokTokenSourceAdapter } from "@repo/core/modules/grok/adapters/token-source/fake-grok-token-source.adapter";
-import { GrokStartDomainService } from "@repo/core/modules/grok/domain/services/grok-start/grok-start.domain-service";
 import { GrokService } from "@repo/core/modules/grok/grok.service";
 import { GrokConversationService } from "@repo/core/modules/grok/services/grok-conversation/grok-conversation.service";
 import { GrokHomeService } from "@repo/core/modules/grok/services/grok-home/grok-home.service";
@@ -31,19 +30,17 @@ export function grokBed(): GrokBed {
   const home = new GrokHomeService(environment);
   const conversation = new GrokConversationService(home);
   const installation = new GrokInstallationService(grok, environment);
-  const starts = new GrokStartDomainService();
   return {
     service: new GrokService(
       grok,
       new FakeGrokTokenSourceAdapter(),
-      starts,
       home,
       installation,
       new GrokLaunchService(),
       new GrokReportService(),
       conversation,
       new GrokPrintService(grok, installation),
-      new GrokStepService(grok, home, starts),
+      new GrokStepService(grok, home),
       new LoggingService(new FakeLoggerAdapter()),
     ),
     conversation,

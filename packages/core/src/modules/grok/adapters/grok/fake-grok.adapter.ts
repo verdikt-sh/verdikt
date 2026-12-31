@@ -31,6 +31,7 @@ export class FakeGrokAdapter implements GrokPort {
   public readonly prints: GrokPrintRequest[] = [];
   public readonly deleted: string[] = [];
   public readonly untrusted = new Set<string>();
+  public tellsTrust = true;
   public readonly keptServers = new Map<string, string>();
   public skills: readonly GrokSkill[] | null = [];
   private readonly conversations = new Map<string, readonly string[]>();
@@ -67,7 +68,9 @@ export class FakeGrokAdapter implements GrokPort {
     _executable: string,
     { folder }: GrokFolderAsked,
   ): Promise<boolean | null> {
-    return Promise.resolve(!this.untrusted.has(folder));
+    return Promise.resolve(
+      this.tellsTrust ? !this.untrusted.has(folder) : null,
+    );
   }
 
   public realFolder(folder: string): Promise<string> {
@@ -89,13 +92,6 @@ export class FakeGrokAdapter implements GrokPort {
     conversationId: string,
   ): Promise<GrokConversationPlace | null> {
     return Promise.resolve(this.places.get(conversationId) ?? null);
-  }
-
-  public skipsInstructions(
-    _executable: string,
-    { folder }: GrokFolderAsked,
-  ): Promise<boolean> {
-    return Promise.resolve(this.untrusted.has(folder));
   }
 
   public printed(
@@ -128,12 +124,5 @@ export class FakeGrokAdapter implements GrokPort {
     }
     this.keptHooks = hooks;
     return Promise.resolve("/fake/grok-plugin");
-  }
-
-  public conversationLines(
-    _projectsFolder: string,
-    conversationId: string,
-  ): Promise<readonly string[] | null> {
-    return Promise.resolve(this.conversations.get(conversationId) ?? null);
   }
 }

@@ -111,7 +111,6 @@ const RESOLVING = {
   review: false,
   paths: ["docs/api.md"],
   hunks: 1,
-  runsOnce: false,
 };
 
 it("adds the agent that resolves a conflicting part, with the model and effort of resolve:, as the active step", () => {

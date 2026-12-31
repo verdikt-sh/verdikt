@@ -175,6 +175,14 @@ export class CodexConversationService implements AgentConversation {
     return join(this.home.path(), SESSIONS_FOLDER);
   }
 
+  public foldersOf({
+    CODEX_HOME: account = "",
+  }: Readonly<Record<string, string>>): string[] {
+    return account === ""
+      ? [this.folder()]
+      : [join(account, SESSIONS_FOLDER), this.folder()];
+  }
+
   public carriedTo(folder: string, file: string): CarriedConversation {
     const inside = file.split(sep).slice(-(DATED_FOLDERS + 1));
     return { file: join(folder, ...inside), folders: [] };

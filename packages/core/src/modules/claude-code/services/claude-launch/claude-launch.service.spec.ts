@@ -11,6 +11,7 @@ import {
   startingSession,
   VERDIKT_COMMANDING_INSTRUCTION,
   VERDIKT_INSTRUCTION as AGENT_INSTRUCTION,
+  VERDIKT_WITHOUT_COMMAND_NAME as WITHOUT_COMMAND_NAME,
 } from "@repo/core/test-utils/agent-start-testing";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -73,6 +74,7 @@ const builder = {
       agentStartOf(started, {
         ...options,
         hasCommand,
+        skillFile: null,
         requestsFolder: null,
         mailboxCommand: null,
         pluginFolders: pluginDirs,
@@ -752,7 +754,7 @@ describe("ClaudeLaunchService", () => {
         "--effort",
         "high",
         "--append-system-prompt",
-        `${AGENT_INSTRUCTION}\n\nEnd with the marker.`,
+        `${AGENT_INSTRUCTION}\n\nEnd with the marker.\n\n${WITHOUT_COMMAND_NAME}`,
         "--system-prompt-snapshot",
         "off",
         "--",
@@ -789,7 +791,7 @@ describe("ClaudeLaunchService", () => {
 
       expect(builder.argumentsOf(resumed, options).slice(6)).toEqual([
         "--append-system-prompt",
-        `${AGENT_INSTRUCTION}\n\nEnd with the marker.`,
+        `${AGENT_INSTRUCTION}\n\nEnd with the marker.\n\n${WITHOUT_COMMAND_NAME}`,
         "--system-prompt-snapshot",
         "off",
       ]);

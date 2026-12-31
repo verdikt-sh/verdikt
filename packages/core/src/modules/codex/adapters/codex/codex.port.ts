@@ -1,5 +1,6 @@
 import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
+
 export const CODEX_PORT = Symbol("CODEX_PORT");
 
 export class CodexMissingException extends ExceptionBase {
@@ -10,9 +11,9 @@ export class CodexModelNotListedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.AGENT_MODEL_NOT_LISTED;
 }
 
-export interface CodexFiles {
-  schemaFile: string;
-  messageFile: string;
+export interface CodexTrustPlaces {
+  folders: readonly string[];
+  mainFolder: string;
 }
 
 export interface CodexPort {
@@ -21,8 +22,10 @@ export interface CodexPort {
     executable: string,
     options: { timeoutMs: number },
   ): Promise<string | null>;
-  writeSchema(sessionId: string, schema: string): Promise<CodexFiles>;
-  closingMessage(sessionId: string): Promise<string | null>;
-  discard(sessionId: string): Promise<void>;
+  foldersTrustedAs(folder: string): Promise<CodexTrustPlaces>;
+  ranWithNobodyThere(
+    conversationId: string,
+    sessionsFolders: readonly string[],
+  ): Promise<boolean>;
   discardLeftovers(): Promise<void>;
 }

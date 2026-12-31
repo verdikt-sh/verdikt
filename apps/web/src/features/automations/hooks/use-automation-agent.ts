@@ -1,4 +1,4 @@
-import type { Agent, AutomationAgent } from "@repo/sdk";
+import type { AutomationAgent } from "@repo/sdk";
 import { keptChoiceOf, type StartPreferences } from "@repo/sdk/start-choice";
 
 import {
@@ -21,10 +21,6 @@ type Kept = {
   onChange: (agent: AutomationAgent) => void;
 };
 
-function playsSteps(agent: Agent): boolean {
-  return agentCan(agent, "sessions") || agentCan(agent, "unattended");
-}
-
 function agentWith(
   id: string,
   { model, effort, permissionMode, fastMode }: StartPreferences,
@@ -44,7 +40,8 @@ export function useAutomationAgent({
   const known = lookups.find(({ agent }) => agent.id === id) ?? null;
   const found = lookups
     .filter(
-      ({ agent, lookup }) => lookup.status === "found" && playsSteps(agent),
+      ({ agent, lookup }) =>
+        lookup.status === "found" && agentCan(agent, "steps"),
     )
     .map(({ agent }) => agent);
   const offersAnother = found.some((agent) => agent.id !== id);

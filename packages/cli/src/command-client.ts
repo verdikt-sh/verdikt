@@ -144,7 +144,8 @@ export class CommandClient {
       return known;
     }
     const command = env.VERDIKT_COMMAND ?? "";
-    const gesture = command === "" ? null : gestureOf(argv);
+    const gesture =
+      command === "" || this.mailbox() !== null ? null : gestureOf(argv);
     if (gesture !== null) {
       return this.gestured(command, gesture);
     }
@@ -273,20 +274,25 @@ export class CommandClient {
     return this.failed(NOT_OPENED, COMMAND_EXIT.notOpen);
   }
 
+  private mailbox(): ClientDoor | null {
+    const {
+      VERDIKT_COMMAND_REQUESTS: requestsFolder = "",
+      VERDIKT_COMMAND_ANSWERS: answersFolder = "",
+    } = this.world.env;
+    return requestsFolder === "" || answersFolder === ""
+      ? null
+      : new MailboxDoor({ requestsFolder, answersFolder, takenWithinMs: null });
+  }
+
   private door(): ClientDoor | null {
     const {
       VERDIKT_HOOK_URL: url = "",
       VERDIKT_HOOK_TOKEN: token = "",
-      VERDIKT_COMMAND_REQUESTS: requestsFolder = "",
-      VERDIKT_COMMAND_ANSWERS: answersFolder = "",
       VERDIKT_COMMAND_HOME: home = "",
     } = this.world.env;
-    if (requestsFolder !== "" && answersFolder !== "") {
-      return new MailboxDoor({
-        requestsFolder,
-        answersFolder,
-        takenWithinMs: null,
-      });
+    const mailbox = this.mailbox();
+    if (mailbox !== null) {
+      return mailbox;
     }
     if (url !== "" && token !== "") {
       return new SessionDoor({ url, token });

@@ -20,6 +20,8 @@ export const FAKE_CODEX_MODELS: readonly CodexListedModel[] = [
   },
 ];
 
+export const FAKE_FOLDER_KNOWN = "/fake/known";
+
 export class FakeCodexCliAdapter implements CodexCliPort {
   public readonly asked: string[] = [];
   public models: readonly CodexListedModel[] | null = FAKE_CODEX_MODELS;
@@ -32,9 +34,11 @@ export class FakeCodexCliAdapter implements CodexCliPort {
     sandboxMode: null,
     permissionProfile: null,
     writableRoots: [],
+    networkAccess: false,
     ownServer: false,
     credentialStore: null,
     shellEnvironment: { narrows: false, path: null, includeOnly: [] },
+    foldersKnown: [FAKE_FOLDER_KNOWN],
   };
   public answers: CodexPrinted[] = [];
   public readonly prints: CodexPrintRequest[] = [];

@@ -31,7 +31,7 @@ export const SESSION_EXCEPTION_MESSAGES = {
     text: "The agent did not give its list of skills.",
   },
   "AGENT.WITHOUT_SESSIONS": {
-    text: "This agent only plays the steps of a flow.",
+    text: "This agent holds no session.",
     detail: "Start the session with another agent.",
   },
   "AGENT.MODEL_NOT_LISTED": {
@@ -41,9 +41,9 @@ export const SESSION_EXCEPTION_MESSAGES = {
   "SESSION.OFF": {
     text: "This session is off. Its conversation is kept.",
   },
-  "SESSION.RUNS_ONCE": {
-    text: "This step runs once.",
-    detail: "Retry the step to run it again.",
+  "SESSION.CANNOT_RESUME": {
+    text: "This agent cannot go on with a conversation it started.",
+    detail: "Start a new session, or retry the step.",
   },
   "SESSION.SKILL_FILE_MISSING": {
     text: "The skill of this step has no SKILL.md to read.",

@@ -6,6 +6,7 @@ import type {
   CodexSkill,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import {
+  accountAnswerSchema,
   answerIdSchema,
   bundledModelsSchema,
   configAnswerSchema,
@@ -129,13 +130,22 @@ export function settingsIn(line: string): CodexSettings | null {
     sandboxMode: config.sandbox_mode,
     permissionProfile: config.default_permissions,
     writableRoots: config.sandbox_workspace_write?.writable_roots ?? [],
+    networkAccess: config.sandbox_workspace_write?.network_access ?? false,
     ownServer:
       (config.model_provider ?? OPENAI) !== OPENAI ||
       isOwnAddress(config.openai_base_url) ||
       isOwnAddress(config.chatgpt_base_url),
     credentialStore: config.cli_auth_credentials_store,
     shellEnvironment: shellEnvironmentOf(config.shell_environment_policy),
+    foldersKnown: Object.entries(config.projects)
+      .filter(([, { trust_level: level }]) => level !== null)
+      .map(([folder]) => folder),
   };
+}
+
+export function needsSignIn(line: string): boolean | null {
+  const read = accountAnswerSchema.safeParse(parsed(line));
+  return read.success ? read.data.result.requiresOpenaiAuth : null;
 }
 
 export function hookArgumentsOf(hooks: readonly CodexHook[]): string[] {

@@ -2,19 +2,14 @@ import { Inject, Injectable } from "@nestjs/common";
 import type {
   AgentChoice,
   AgentEffort,
-  AgentLaunch,
   AgentProviderPort,
   AgentSessionLaunch,
   AgentStart,
   AgentStartConversation,
-  AgentUnattendedRun,
-  ClosingMessageReading,
-  EndedRun,
   ReadyAgent,
-  UnattendedPlace,
+  SessionPlace,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/agent-provider/agent-provider.service";
-import { AgentCannotPlayStepException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 import {
   GROK_PORT,
   GrokMissingException,
@@ -27,7 +22,6 @@ import {
 } from "@repo/core/modules/grok/adapters/token-source/grok-token-source.port";
 import { GROK_AGENT } from "@repo/core/modules/grok/domain/grok-agent/grok-agent.catalog";
 import { GROK_PRICES } from "@repo/core/modules/grok/domain/grok-price/grok-price.catalog";
-import { GrokStartDomainService } from "@repo/core/modules/grok/domain/services/grok-start/grok-start.domain-service";
 import { GrokConversationService } from "@repo/core/modules/grok/services/grok-conversation/grok-conversation.service";
 import { GrokHomeService } from "@repo/core/modules/grok/services/grok-home/grok-home.service";
 import { GrokInstallationService } from "@repo/core/modules/grok/services/grok-installation/grok-installation.service";
@@ -40,18 +34,11 @@ import { effortUsedOf } from "@repo/sdk/start-choice";
 
 const MODELS_WAIT_MS = 3000;
 
-const NO_FORK_WITHOUT_HOOKS =
-  "Verdikt could not follow the forked conversation of Grok, so this step did not start: retry it, or give it session: new.";
-
-const UNTRUSTED_FOLDER =
-  "Grok does not trust this folder, so this step runs without the project's own instructions, such as AGENTS.md: to have them read, run `grok --trust` once in the main folder of the repository.";
-
 @Injectable()
 export class GrokService {
   public constructor(
     @Inject(GROK_PORT) private readonly port: GrokPort,
     @Inject(GROK_TOKEN_SOURCE) private readonly tokens: GrokTokenSourcePort,
-    private readonly starts: GrokStartDomainService,
     private readonly homes: GrokHomeService,
     private readonly installation: GrokInstallationService,
     private readonly launches: GrokLaunchService,
@@ -93,15 +80,11 @@ export class GrokService {
             list: (folder) => this.installation.skillsIn(folder),
           },
         },
-      },
-      unattended: {
-        start: (run) => this.start(run),
-        closingMessage: (run) => this.closingMessage(run),
-        discard: () => Promise.resolve(),
-        confinesOf: (mode) => this.starts.confinesOf(mode),
-        refusalIn: (place, conversation) => this.refusalIn(place, conversation),
-        noticeIn: (place) => this.noticeIn(place),
-        runsCommand: false,
+        steps: {
+          locksFolder: true,
+          refusalIn: (place, conversation) =>
+            this.refusalIn(place, conversation),
+        },
       },
       signIn: {
         command: "grok login",
@@ -171,10 +154,13 @@ export class GrokService {
     command: string,
     { start, effort }: { start: AgentStart; effort: AgentEffort | null },
   ): Promise<AgentSessionLaunch> {
+    if (start.playsStepPrompt) {
+      await this.steps.requireSandbox(start);
+    }
     const variable = start.hooks?.commandVariable ?? null;
     const plugin = variable === null ? null : await this.pluginOf(variable);
     const serversFolder =
-      start.mcpConfig === null
+      start.mcpConfig === null && !start.playsStepPrompt
         ? null
         : await this.steps.serversFolderOf(command, start);
     return {
@@ -200,65 +186,13 @@ export class GrokService {
     }
   }
 
-  private async start(run: AgentUnattendedRun): Promise<AgentLaunch> {
-    const command = this.present(await this.installation.locate());
-    await this.steps.requireSandbox(run);
-    const variable = run.hooks?.commandVariable ?? null;
-    const [pluginFolder, serversFolder] = await Promise.all([
-      variable === null ? null : this.pluginOf(variable),
-      this.steps.serversFolderOf(command, run),
-    ]);
-    if (pluginFolder === null && run.conversation.kind === "fork") {
-      throw new AgentCannotPlayStepException(NO_FORK_WITHOUT_HOOKS);
-    }
-    return {
-      command,
-      args: this.starts.argumentsOf(run, { pluginFolder, serversFolder }),
-      env: this.launches.settingsOf(run),
-    };
-  }
-
   private async refusalIn(
-    place: UnattendedPlace,
+    place: SessionPlace,
     conversation: AgentStartConversation,
   ): Promise<string | null> {
     const executable = await this.installation.locate();
     return executable === null
       ? null
       : this.steps.refusalIn(place, { executable, conversation });
-  }
-
-  private async noticeIn({
-    folder,
-    accountEnv: env,
-  }: UnattendedPlace): Promise<string | null> {
-    const path = await this.installation.locate();
-    return path !== null &&
-      (await this.port.skipsInstructions(path, { folder, env }))
-      ? UNTRUSTED_FOLDER
-      : null;
-  }
-
-  private async closingMessage(run: EndedRun): Promise<ClosingMessageReading> {
-    return this.starts.closingMessageOf(await this.lastReplyOf(run));
-  }
-
-  private async lastReplyOf({
-    conversationId,
-    conversationsFolder,
-  }: EndedRun): Promise<string | null> {
-    try {
-      const lines = await this.port.conversationLines(
-        conversationsFolder ?? this.conversation.folder(),
-        conversationId,
-      );
-      return lines === null ? null : this.conversation.lastReplyIn(lines);
-    } catch (error) {
-      this.logger.warn(
-        "the closing message of a Grok session could not be read",
-        { sessionId: conversationId, error },
-      );
-      return null;
-    }
   }
 }

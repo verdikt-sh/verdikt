@@ -311,7 +311,10 @@ test("an automation keeps the agent chosen in its form, which plays the step tha
   writeFileSync(flowFile(platform), "version: 2\nsteps:\n  - skill: tidy\n");
   commitAll(platform.root, "add the tidy flow");
   const claude = fakeClaude();
-  const codex = fakeCodex({ reply: "Tidied.\n<verdikt-step-done/>" });
+  const codex = fakeCodex(
+    { reply: "Tidied.\n<verdikt-step-done/>", outputs: {} },
+    { trusts: platform.root },
+  );
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -343,7 +346,7 @@ test("an automation keeps the agent chosen in its form, which plays the step tha
 
       await expect.poll(() => codexRuns().length).toBe(1);
       const [run] = codexRuns();
-      expect(run?.args[0]).toBe("exec");
+      expect(run?.args).not.toContain("exec");
       expect(run?.args.at(-1)).toContain("The last week");
       expect(claudeStarts()).toHaveLength(0);
     },

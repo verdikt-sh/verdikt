@@ -72,7 +72,6 @@ describe("what a merge in conflict waits for", () => {
           review: false,
           paths: ["same.txt"],
           hunks: 1,
-          runsOnce: false,
         },
       }),
     );

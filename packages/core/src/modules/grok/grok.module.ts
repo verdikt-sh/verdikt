@@ -14,7 +14,6 @@ import {
   GROK_TOKEN_SOURCE,
   type GrokTokenSourcePort,
 } from "@repo/core/modules/grok/adapters/token-source/grok-token-source.port";
-import { GrokStartDomainService } from "@repo/core/modules/grok/domain/services/grok-start/grok-start.domain-service";
 import { GrokService } from "@repo/core/modules/grok/grok.service";
 import { GrokConversationService } from "@repo/core/modules/grok/services/grok-conversation/grok-conversation.service";
 import { GrokHomeService } from "@repo/core/modules/grok/services/grok-home/grok-home.service";
@@ -67,7 +66,6 @@ const PRINT_FOLDER = "grok-print";
           : new GrokTokenSourceAdapter(),
       inject: [CoreConfigService],
     },
-    GrokStartDomainService,
     GrokHomeService,
     GrokInstallationService,
     GrokLaunchService,

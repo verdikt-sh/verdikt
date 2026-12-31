@@ -347,7 +347,7 @@ What a merge step did with each of its lanes, merged, in conflict or left out, w
 _Avoid_: merge result, merge log
 
 **Resolve session**:
-The session in which an agent of a merge step resolves the conflicts git marked in the files of one lane, or reviews the whole merge under `resolve: always`; when the agent fails, a person finishes in it, or in the files when that agent runs once (ADR-0226, ADR-0331).
+The session in which an agent of a merge step resolves the conflicts git marked in the files of one lane, or reviews the whole merge under `resolve: always`; when the agent fails, a person finishes in it (ADR-0226, ADR-0331).
 _Avoid_: conflict agent, fixer session
 
 **Unresolved conflict**:

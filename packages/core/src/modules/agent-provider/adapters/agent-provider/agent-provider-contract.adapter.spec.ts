@@ -73,8 +73,10 @@ describe.each(AGENT_NAMES.map((name) => ({ name })))(
       }
     });
 
-    it("can be started, as a session or unattended", () => {
-      expect(agent.sessions ?? agent.unattended).not.toBeNull();
+    it("holds a session that tells what happens in it, so that it can play a step", () => {
+      expect(agent.sessions?.status ?? null).not.toBeNull();
+      expect(agent.sessions?.commandDoor ?? null).not.toBeNull();
+      expect(agent.sessions?.steps.locksFolder).toBe(true);
     });
 
     it("goes on from a conversation of a step only when it can resume one", () => {

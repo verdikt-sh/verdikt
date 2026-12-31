@@ -11,6 +11,7 @@ export const CLAUDE: Agent = {
     "sessions",
     "models",
     "status",
+    "steps",
     "resume",
     "locks-folder",
     "command",
@@ -58,9 +59,9 @@ export const CODEX: Agent = {
   installCommand: "npm install -g @openai/codex",
   capabilities: [
     "sessions",
-    "unattended",
     "models",
     "status",
+    "steps",
     "resume",
     "skills",
     "sign-in",

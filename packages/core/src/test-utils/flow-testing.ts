@@ -94,6 +94,7 @@ import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   bootTaskCreation,
+  takesCommands,
   type TaskCreationBed,
   type TaskCreationBedOptions,
 } from "@repo/core/test-utils/task-creation-testing";
@@ -117,6 +118,7 @@ export interface FlowBed extends TaskCreationBed {
 }
 
 export interface FlowBedOptions {
+  env?: Record<string, string>;
   dialect?: DatabaseDialectPort;
   imports?: NonNullable<TaskCreationBedOptions["imports"]>;
   overrides?: NonNullable<TaskCreationBedOptions["overrides"]>;
@@ -157,6 +159,7 @@ export async function bootFlows(
     ],
   });
   forgetsRemovedFiles(bed);
+  takesCommands(bed.module);
   const repo = await bed.addRepo({ root: FLOW_BED_ROOT, userName: "Ada" });
   return {
     ...bed,
@@ -334,7 +337,6 @@ export async function askFlowCheckFrom(
     agentId: "claude",
     agentVersion: null,
     agent: null,
-    attended: true,
     goesOn: false,
     folder: () => Promise.resolve(null),
   });

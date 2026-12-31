@@ -71,8 +71,8 @@ export class ClaudeAgentService {
             personal: (home) => this.personalSkillsOf(home),
           },
         },
+        steps: { locksFolder: true, refusalIn: () => Promise.resolve(null) },
       },
-      unattended: null,
       signIn: null,
       print: {
         answer: ({ size, ...request }) =>

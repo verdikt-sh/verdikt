@@ -4,6 +4,7 @@ import { SessionStepStartedEvent } from "@repo/core/modules/session/domain/sessi
 import type { StepStart } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionAgentService } from "@repo/core/modules/session/services/session-agent/session-agent.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
+import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
@@ -12,6 +13,10 @@ import {
   bootSessionAccounts,
   type SessionAccountBed,
 } from "@repo/core/test-utils/session-account-testing";
+import {
+  takesCommands,
+  WITH_COMMAND,
+} from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
@@ -40,7 +45,8 @@ describe("SessionProgramService", () => {
 
   beforeEach(async () => {
     started = [];
-    bed = await bootSessionAccounts();
+    bed = await bootSessionAccounts({ env: WITH_COMMAND });
+    takesCommands(bed.module);
     sessions = bed.module.get(SessionService);
     await create(SESSION, null);
   });
@@ -250,7 +256,7 @@ describe("SessionProgramService", () => {
 
   it.each([
     { agent: "codex", model: "gpt-5.5" },
-    { agent: "grok", model: "grok-4.5" },
+    { agent: "grok", model: "grok-4.7" },
   ])(
     "starts a $agent step on the $agent account of its space, whatever the state of the others",
     async ({ agent, model }) => {
@@ -273,6 +279,26 @@ describe("SessionProgramService", () => {
       await expect(start(NEXT)).resolves.toBe("started");
 
       expect(started[0]?.env.FAKE_ACCOUNT_FOLDER).toBe(`/accounts/${work}`);
+    },
+  );
+
+  it.each([
+    { agent: "claude", model: "opus" },
+    { agent: "codex", model: "gpt-5.5" },
+    { agent: "grok", model: "grok-4.7" },
+  ])(
+    "leads the PATH of a $agent step with the folder of the verdikt command",
+    async ({ agent, model }) => {
+      vi.spyOn(
+        bed.module.get(ShellEnvironmentService),
+        "locate",
+      ).mockImplementation((command) => Promise.resolve(`/bin/${command}`));
+      const path = await bed.module.get(SessionPluginsService).commandPath();
+      await create(NEXT, { ...CODEX_STEP, agent, model, prompt: "Review it" });
+
+      await start(NEXT);
+
+      expect(started[0]?.env.PATH?.split(":")[0]).toBe(path?.folder);
     },
   );
 

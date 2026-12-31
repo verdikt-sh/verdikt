@@ -199,9 +199,6 @@ export class SessionService implements OnApplicationBootstrap {
 
   public answerHooksWith(answers: HookAnswersInput): void {
     this.hookAnswers.answerHooksWith(answers);
-    if (answers.outputs !== undefined) {
-      this.agents.outputsWith(answers.outputs);
-    }
   }
 
   public outputRefusal(output: { key: string; value: string }): string | null {
