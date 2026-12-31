@@ -28,7 +28,7 @@ import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/sessi
 import { SessionSubagentEndedEvent } from "@repo/core/modules/session/domain/session/session-subagent-ended.event";
 import { WorkflowRunStartedEvent } from "@repo/core/modules/session/domain/session/workflow-run-started.event";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
-import { REPLY_FINISH_TIMINGS } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.config";
+import { DEFAULT_REPLY_FINISH_TIMINGS } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.config";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import {
   type SessionStart,
@@ -354,14 +354,12 @@ describe("SessionHooksService, with the real receiver", () => {
   }
 
   describe("what a session says to the person", () => {
-    const QUIET_MS = 30;
+    const { quietMs: QUIET_MS } = DEFAULT_REPLY_FINISH_TIMINGS;
     let finished: SessionReplyFinishedEvent[];
     let needed: SessionInputNeededEvent[];
 
     beforeEach(async () => {
-      await boot(new NodeHttpHookReceiverAdapter(), [
-        { provide: REPLY_FINISH_TIMINGS, useValue: { quietMs: QUIET_MS } },
-      ]);
+      await boot(new NodeHttpHookReceiverAdapter());
       finished = [];
       needed = [];
       bed.events.pipe(ofType(SessionReplyFinishedEvent)).subscribe((event) => {
@@ -374,17 +372,23 @@ describe("SessionHooksService, with the real receiver", () => {
         start = given;
         return Promise.resolve(null);
       });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
     });
 
     it("says a reply finished, with its last message, once the session went quiet after its Stop", async () => {
       await settled("UserPromptSubmit", {});
       await settled("Stop", { last_assistant_message: "Fixed the login." });
 
-      await vi.waitFor(() => {
-        expect(finished).toEqual([
-          new SessionReplyFinishedEvent(TASK, SESSION, "Fixed the login."),
-        ]);
-      });
+      expect(finished).toEqual([]);
+      vi.advanceTimersByTime(QUIET_MS);
+
+      expect(finished).toEqual([
+        new SessionReplyFinishedEvent(TASK, SESSION, "Fixed the login."),
+      ]);
     });
 
     it("says a reply finished even when a subagent stops right after its Stop", async () => {
@@ -392,18 +396,19 @@ describe("SessionHooksService, with the real receiver", () => {
       await post("Stop", { last_assistant_message: "Fixed the login." });
       await settled("SubagentStop", { agent_id: "a1b2c3" });
 
-      await vi.waitFor(() => {
-        expect(finished).toEqual([
-          new SessionReplyFinishedEvent(TASK, SESSION, "Fixed the login."),
-        ]);
-      });
+      expect(finished).toEqual([]);
+      vi.advanceTimersByTime(QUIET_MS);
+
+      expect(finished).toEqual([
+        new SessionReplyFinishedEvent(TASK, SESSION, "Fixed the login."),
+      ]);
     });
 
     it("says nothing for a Stop a later hook follows at once", async () => {
       await settled("UserPromptSubmit", {});
       await post("Stop", { last_assistant_message: "Done." });
       await settled("UserPromptSubmit", {});
-      await sleep(QUIET_MS * 3);
+      vi.advanceTimersByTime(QUIET_MS * 3);
 
       expect(finished).toEqual([]);
     });
@@ -415,7 +420,7 @@ describe("SessionHooksService, with the real receiver", () => {
         is_interrupt: true,
       });
       await settled("Notification", { notification_type: "idle_prompt" });
-      await sleep(QUIET_MS * 3);
+      vi.advanceTimersByTime(QUIET_MS * 3);
 
       expect(finished).toEqual([]);
     });
@@ -426,16 +431,17 @@ describe("SessionHooksService, with the real receiver", () => {
         last_assistant_message: "Started the build.",
         background_tasks: [{ status: "running" }],
       });
-      await sleep(QUIET_MS * 3);
+      vi.advanceTimersByTime(QUIET_MS * 3);
       expect(finished).toEqual([]);
 
       await settled("Stop", { last_assistant_message: "The build passed." });
 
-      await vi.waitFor(() => {
-        expect(finished).toEqual([
-          new SessionReplyFinishedEvent(TASK, SESSION, "The build passed."),
-        ]);
-      });
+      expect(finished).toEqual([]);
+      vi.advanceTimersByTime(QUIET_MS);
+
+      expect(finished).toEqual([
+        new SessionReplyFinishedEvent(TASK, SESSION, "The build passed."),
+      ]);
     });
 
     it("says a session needs the person once, with what it asks, when it enters needs-input", async () => {
@@ -462,9 +468,8 @@ describe("SessionHooksService, with the real receiver", () => {
     it("says nothing again for the statuses it restores when the app starts and the session resumes", async () => {
       await settled("UserPromptSubmit", {});
       await settled("Stop", { last_assistant_message: "Done." });
-      await vi.waitFor(() => {
-        expect(finished).toHaveLength(1);
-      });
+      vi.advanceTimersByTime(QUIET_MS);
+      expect(finished).toHaveLength(1);
       await settled("PermissionRequest", { tool_name: "Bash" });
       expect(needed).toHaveLength(1);
 
@@ -475,7 +480,7 @@ describe("SessionHooksService, with the real receiver", () => {
         return Promise.resolve(null);
       });
       await settled("Notification", { notification_type: "idle_prompt" });
-      await sleep(QUIET_MS * 3);
+      vi.advanceTimersByTime(QUIET_MS * 3);
 
       expect(finished).toHaveLength(1);
       expect(needed).toHaveLength(1);
