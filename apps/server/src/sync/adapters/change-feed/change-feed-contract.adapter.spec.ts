@@ -7,7 +7,7 @@ import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { SYNC_CHANNEL } from "~/libs/postgres/sync-sequence";
+import { notifyReached, SYNC_CHANNEL } from "~/libs/postgres/sync-sequence";
 
 import type {
   ChangeFeedLifecycle,
@@ -18,11 +18,14 @@ import { InMemoryChangeFeedAdapter } from "./in-memory-change-feed.adapter";
 import {
   CHANGE_FEED_APPLICATION_NAME,
   PostgresChangeFeedAdapter,
+  type PostgresChangeFeedOptions,
 } from "./postgres-change-feed.adapter";
 
 const ORGANIZATION = "0195f0c4-5b7a-7000-8000-000000000001";
 
 const WAIT_MS = 10_000;
+
+const FROZEN_CONNECTION_HEARTBEAT_MS = 50;
 
 type Feed = ChangeFeedPort & ChangeFeedLifecycle;
 
@@ -105,15 +108,28 @@ async function signal(pid: string, name: "STOP" | "CONT"): Promise<void> {
   }
 }
 
-function postgresFeed(logger = new FakeLoggerAdapter()): {
+async function reach(seq: number): Promise<void> {
+  await db.transaction().execute(async (trx) => {
+    await sql`
+      insert into sync_counter (org_id, sync_seq) values (${ORGANIZATION}, ${seq})
+      on conflict (org_id) do update set sync_seq = excluded.sync_seq
+    `.execute(trx);
+    await notifyReached(trx, { organizationId: ORGANIZATION, seq });
+  });
+}
+
+function postgresFeed(
+  options: Pick<PostgresChangeFeedOptions, "heartbeatIntervalMs"> = {},
+): {
   feed: PostgresChangeFeedAdapter;
   logger: FakeLoggerAdapter;
 } {
+  const logger = new FakeLoggerAdapter();
   const feed = new PostgresChangeFeedAdapter(
     {
       connectionString: container.getConnectionUri(),
       reconnectDelayMs: 20,
-      heartbeatIntervalMs: 50,
+      ...options,
     },
     logger,
   );
@@ -243,17 +259,16 @@ describe("PostgresChangeFeedAdapter against Postgres", () => {
   });
 
   it("drops a connection whose backend froze, listens again and catches up", async () => {
-    const { feed, logger } = postgresFeed();
+    const { feed, logger } = postgresFeed({
+      heartbeatIntervalMs: FROZEN_CONNECTION_HEARTBEAT_MS,
+    });
     const heard = new Heard(feed);
     await feed.start();
     const frozen = await listenerPid();
 
     await signal(frozen, "STOP");
     try {
-      await sql`insert into sync_counter (org_id, sync_seq) values (${ORGANIZATION}, 11)`.execute(
-        db,
-      );
-      await notify(JSON.stringify({ organizationId: ORGANIZATION, seq: 11 }));
+      await reach(11);
 
       await heard.until((changes) =>
         changes.some((change) => change.seq === 11),
@@ -261,7 +276,7 @@ describe("PostgresChangeFeedAdapter against Postgres", () => {
       expect(logger.messages("warn")).toContain(
         "the change feed lost its database connection",
       );
-      await notify(JSON.stringify({ organizationId: ORGANIZATION, seq: 12 }));
+      await reach(12);
       await heard.until((changes) =>
         changes.some((change) => change.seq === 12),
       );
