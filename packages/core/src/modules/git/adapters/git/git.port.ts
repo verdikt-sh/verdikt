@@ -162,6 +162,7 @@ export interface GitRefPrefixInput extends GitRepositoryInput {
 
 export interface GitFetchInput extends GitRepositoryInput {
   remote: string;
+  unattended?: boolean;
 }
 
 export interface GitRefInput extends GitRepositoryInput {

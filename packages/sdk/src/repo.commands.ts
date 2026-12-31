@@ -57,4 +57,9 @@ export const repoCommands = {
     done: "Changed the start branch of",
     example: "verdikt repo start-from storefront origin/main",
   },
+  fetchAhead: {
+    none: "window",
+    because:
+      "Fetches the repo while the user writes in New task; a command waits for the fetch as it creates the task",
+  },
 } as const satisfies CommandsOf<typeof repoContract>;

@@ -3,6 +3,7 @@ import { useSearch } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
 
 import { useDefaultAgent } from "~/api/agent.queries";
+import { useFetchAhead } from "~/api/repo.mutations";
 import { type OfferedSkills, useSkills } from "~/api/skill.queries";
 import { DraftLabels } from "~/components/app-shell/draft-labels";
 import { ErrorLine } from "~/components/error-line";
@@ -274,6 +275,7 @@ export function FlowForm({
   const { repo } = useSearch({ from: "/_app/new-task" });
   const kept = useFlowFill(id);
   const { change } = useFlowFillActions();
+  const fetchAhead = useFetchAhead(chosen.repo, known);
   const [tried, setTried] = useState(false);
   const [unfinished, setUnfinished] = useState<readonly string[]>([]);
   const formId = useId();
@@ -420,6 +422,7 @@ export function FlowForm({
                       onEdited={forgetFinished}
                       onChange={(fill) => {
                         change(id, fill);
+                        fetchAhead();
                       }}
                     />
                   </div>

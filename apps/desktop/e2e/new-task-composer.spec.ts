@@ -267,11 +267,19 @@ test("⌘N shows New task from a task with no host call on its path while the re
       await page.keyboard.type("/");
 
       await expect(skillNames(page)).toHaveText(["/tdd", "/deploy"]);
-      const added = (await hostCalls(page)).slice(before.length);
-      expect(added.length).toBeGreaterThan(0);
+      await page.keyboard.type("de");
+      await expect(skillNames(page)).toHaveText(["/deploy"]);
+      const added = (await hostCalls(page))
+        .slice(before.length)
+        .map((call) => call.procedure);
       expect(
-        added.every((call) =>
-          ["skill.list", "flow.list"].includes(call.procedure),
+        added.filter((procedure) => procedure === "repo.fetchAhead"),
+      ).toHaveLength(1);
+      const read = added.filter((procedure) => procedure !== "repo.fetchAhead");
+      expect(read.length).toBeGreaterThan(0);
+      expect(
+        read.every((procedure) =>
+          ["skill.list", "flow.list"].includes(procedure),
         ),
       ).toBe(true);
     },

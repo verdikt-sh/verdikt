@@ -37,7 +37,7 @@ import { hostRouter } from "@repo/host/rpc/host.router";
 import { HostRpcServer } from "@repo/host/rpc/rpc.server";
 import type { HostContract } from "@repo/sdk";
 import { isExceptionCode } from "@repo/sdk/exception-codes";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SILENT_KEYCHAIN = {
   encrypt: () => Promise.resolve(null),
@@ -181,6 +181,24 @@ describe("the repos and the real tasks over the host router", () => {
       const { error } = await safe(client.repo.startFrom({ repoId, ref }));
       expect(asError(error).code).toBe("BAD_REQUEST");
     }
+  });
+
+  it("fetches a repo ahead of its next task, and refuses what is no branch or no repo", async () => {
+    fakes.git.addRepository({ root: ROOT, remotes: { origin: ["main"] } });
+    fakes.picker.answer(ROOT);
+    const repoId = (await client.repo.add())?.id ?? "";
+
+    await expect(client.repo.fetchAhead({ repoId })).resolves.toBeNull();
+
+    await vi.waitFor(() => {
+      expect(fakes.git.fetchesOf(ROOT)).toBe(1);
+    });
+    const { error } = await safe(
+      client.repo.fetchAhead({ repoId, startRef: "--upload-pack=x" }),
+    );
+    expect(asError(error).code).toBe("BAD_REQUEST");
+    const unknown = await safe(client.repo.fetchAhead({ repoId: TASK_ID }));
+    expect(asError(unknown.error).code).toBe("REPO.GONE");
   });
 
   it("adds nothing when the pick is cancelled", async () => {

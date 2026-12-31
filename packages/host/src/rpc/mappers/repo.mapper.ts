@@ -3,6 +3,7 @@ import { AddRepoCommand } from "@repo/core/modules/repo/commands/add-repo/add-re
 import type { AddRepoResponseDto } from "@repo/core/modules/repo/commands/add-repo/add-repo.response.dto";
 import { ChooseStartBranchCommand } from "@repo/core/modules/repo/commands/choose-start-branch/choose-start-branch.command";
 import { DisconnectRepoCommand } from "@repo/core/modules/repo/commands/disconnect-repo/disconnect-repo.command";
+import { FetchAheadCommand } from "@repo/core/modules/repo/commands/fetch-ahead/fetch-ahead.command";
 import { GetTaskStartQuery } from "@repo/core/modules/repo/queries/get-task-start/get-task-start.query";
 import type { GetTaskStartResponseDto } from "@repo/core/modules/repo/queries/get-task-start/get-task-start.response.dto";
 import { ListBranchesQuery } from "@repo/core/modules/repo/queries/list-branches/list-branches.query";
@@ -15,6 +16,7 @@ import type {
   BranchList,
   ChooseStartBranchInput,
   DisconnectRepoInput,
+  FetchAheadInput,
   ListBranchesInput,
   RepoDone,
   TaskStart,
@@ -115,6 +117,13 @@ export function toChooseStartBranchCommand(
   return new ChooseStartBranchCommand({
     repoId: input.repoId,
     ref: input.ref,
+  });
+}
+
+export function toFetchAheadCommand(input: FetchAheadInput): FetchAheadCommand {
+  return new FetchAheadCommand({
+    repoId: input.repoId,
+    startRef: input.startRef,
   });
 }
 

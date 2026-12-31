@@ -364,6 +364,10 @@ export class RepoService implements OnApplicationBootstrap {
     this.bases.fetch(repo);
   }
 
+  public fetchAhead(repo: RepoView, startRef: string | null): void {
+    this.bases.fetchAhead(repo, startRef);
+  }
+
   public freshStart(repo: RepoView, startRef: string | null): Promise<void> {
     return this.bases.freshStart(repo, startRef);
   }

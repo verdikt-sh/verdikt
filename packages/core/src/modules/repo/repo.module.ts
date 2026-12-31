@@ -15,6 +15,7 @@ import { AddRepoFolderCommandHandler } from "@repo/core/modules/repo/commands/ad
 import { AddRepoCommandHandler } from "@repo/core/modules/repo/commands/add-repo/add-repo.command-handler";
 import { ChooseStartBranchCommandHandler } from "@repo/core/modules/repo/commands/choose-start-branch/choose-start-branch.command-handler";
 import { DisconnectRepoCommandHandler } from "@repo/core/modules/repo/commands/disconnect-repo/disconnect-repo.command-handler";
+import { FetchAheadCommandHandler } from "@repo/core/modules/repo/commands/fetch-ahead/fetch-ahead.command-handler";
 import { REPO_DB } from "@repo/core/modules/repo/database/repo.tables";
 import { RepoRepository } from "@repo/core/modules/repo/database/repo/repo.repository";
 import { REPO_REPOSITORY } from "@repo/core/modules/repo/database/repo/repo.repository.port";
@@ -57,6 +58,7 @@ export class CoreRepoModule {
         AddRepoFolderCommandHandler,
         ChooseStartBranchCommandHandler,
         DisconnectRepoCommandHandler,
+        FetchAheadCommandHandler,
         ListBranchesQueryHandler,
         GetTaskStartQueryHandler,
         ListReposQueryHandler,

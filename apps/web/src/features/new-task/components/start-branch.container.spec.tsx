@@ -33,6 +33,7 @@ const host = vi.hoisted(() => ({
   repos: vi.fn<() => Promise<unknown>>(),
   branches: vi.fn<(input: unknown) => Promise<unknown>>(),
   startFrom: vi.fn<(input: unknown) => Promise<unknown>>(),
+  fetchAhead: vi.fn<(input: unknown) => Promise<unknown>>(),
   flows: vi.fn<(input: never) => Promise<unknown>>(),
   flow: vi.fn<(input: never) => Promise<unknown>>(),
   skills: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -52,6 +53,7 @@ vi.mock("~/lib/host", async () => {
       add: host.pending,
       branches: host.branches,
       startFrom: host.startFrom,
+      fetchAhead: host.fetchAhead,
     },
     preference: { get: host.pending, set: host.pending },
     skill: { list: host.skills },
@@ -180,6 +182,7 @@ beforeEach(() => {
         : { ref, name: chosen.name };
     return null;
   });
+  host.fetchAhead.mockReset().mockResolvedValue(null);
   host.flows.mockReset().mockImplementation(async ({ startRef }: Asked) => ({
     flows: [summary(flowAt(startRef))],
   }));
@@ -209,6 +212,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -778,5 +782,76 @@ describe("the setup script of a session without a flow", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await foundScript()).toBeVisible();
+  });
+});
+
+async function openPrompt(): Promise<HTMLElement> {
+  openNewTask(`/new-task?flow=${NO_FLOW}`);
+  await screen.findByRole("button", { name: /^Repository: platform/u });
+  return screen.findByRole("textbox", { name: "Prompt" });
+}
+
+const fetchesAsked = () => host.fetchAhead.mock.calls.map(([input]) => input);
+
+describe("the fetch ahead of a new task", () => {
+  it("is asked for as the user starts to write, not as New task opens nor at each key", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const user = userEvent.setup();
+    const field = await openPrompt();
+    expect(fetchesAsked()).toEqual([]);
+
+    await user.type(field, "Fix the login");
+    expect(fetchesAsked()).toEqual([{ repoId: PLATFORM.id, startRef: null }]);
+
+    vi.setSystemTime(Date.now() + 5000);
+    await user.type(field, " on Safari");
+    expect(fetchesAsked()).toHaveLength(2);
+  });
+
+  it("follows the branch chosen once the user has written", async () => {
+    const user = userEvent.setup();
+    const field = await openPrompt();
+    await user.type(field, "Fix");
+
+    await openBranchesFrom(/^Repository/u);
+    await user.click(
+      await screen.findByRole("option", { name: "origin/next" }),
+    );
+
+    await waitFor(() => {
+      expect(fetchesAsked()).toEqual([
+        { repoId: PLATFORM.id, startRef: null },
+        { repoId: PLATFORM.id, startRef: NEXT },
+      ]);
+    });
+  });
+
+  it("asks for nothing when a branch is chosen before the user writes", async () => {
+    const user = userEvent.setup();
+    await openPrompt();
+
+    await openBranchesFrom(/^Repository/u);
+    await user.click(
+      await screen.findByRole("option", { name: "origin/next" }),
+    );
+    await waitFor(() => {
+      expect(host.startFrom).toHaveBeenCalledOnce();
+    });
+
+    expect(fetchesAsked()).toEqual([]);
+  });
+
+  it("says nothing when the host refuses it, and leaves the launch as it is", async () => {
+    host.fetchAhead.mockRejectedValue(new Error("no such procedure"));
+    const user = userEvent.setup();
+    const field = await openPrompt();
+
+    await user.type(field, "Fix");
+    await user.click(screen.getByRole("button", { name: /^Launch/u }));
+
+    await waitFor(() => {
+      expect(host.create).toHaveBeenCalledOnce();
+    });
+    expect(host.notify).not.toHaveBeenCalled();
   });
 });
