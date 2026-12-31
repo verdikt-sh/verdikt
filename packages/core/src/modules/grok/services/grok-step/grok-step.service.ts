@@ -94,7 +94,7 @@ export class GrokStepService {
     }
     if (!isTrusted) {
       throw new AgentCannotPlayStepException(
-        `Grok reads the MCP servers of a step only in a folder you trust. Once, in a terminal, run cd "${root}" && grok --trust, close Grok, then retry the step.`,
+        `Once, in a terminal, run cd "${root}" && grok --trust, close Grok, then retry the step. Grok reads the MCP servers of a step only in a folder you trust.`,
       );
     }
     return folder;
@@ -112,7 +112,7 @@ export class GrokStepService {
       place !== null &&
       place.folder !== (await this.port.realFolder(folder))
     ) {
-      return `Grok keeps a conversation in the folder it started in, ${place.folder}, and this step runs in another one: ${START_AFRESH}.`;
+      return `Give this step session: new. Grok keeps a conversation in the folder it started in, ${place.folder}, and this step runs in another one.`;
     }
     const isTrusted = await this.port.isTrusted(executable, {
       folder,
@@ -124,7 +124,7 @@ export class GrokStepService {
     }
     return isTrusted
       ? null
-      : "Grok asks whether you trust this folder before it starts, so this step did not start. Run grok --trust once in the main folder of the repository, close Grok, then retry the step.";
+      : "Run grok --trust once in the main folder of the repository, close Grok, then retry the step. Grok asks whether you trust this folder before it starts, so this step did not start.";
   }
 
   private async serversNameOf(

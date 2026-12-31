@@ -9,7 +9,11 @@ import {
   GrokModelNotListedException,
 } from "@repo/core/modules/grok/adapters/grok/grok.port";
 import { type GrokBed, grokBed } from "@repo/core/test-utils/grok-testing";
+import { shownInNotification } from "@repo/core/test-utils/notification-body";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const LONG_HOME =
+  "/Users/ada/Library/Application Support/northwind-traders/accounts/work-profile/home-folder";
 
 const CONVERSATION = "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b";
 
@@ -433,8 +437,8 @@ describe("GrokService", () => {
 
     it("refuses another folder than the first one of the conversation", async () => {
       await expect(refusal("/work/repo", resume)).resolves.toBeNull();
-      await expect(refusal("/work/lane", resume)).resolves.toContain(
-        "the folder it started in, /work/repo",
+      await expect(refusal("/work/lane", resume)).resolves.toBe(
+        "Give this step session: new. Grok keeps a conversation in the folder it started in, /work/repo, and this step runs in another one.",
       );
     });
 
@@ -443,8 +447,8 @@ describe("GrokService", () => {
       const fresh = { kind: "new", id: CONVERSATION } as const;
 
       for (const conversation of [fresh, resume, fork]) {
-        await expect(refusal("/work/repo", conversation)).resolves.toContain(
-          "grok --trust",
+        await expect(refusal("/work/repo", conversation)).resolves.toBe(
+          "Run grok --trust once in the main folder of the repository, close Grok, then retry the step. Grok asks whether you trust this folder before it starts, so this step did not start.",
         );
       }
     });
@@ -511,11 +515,26 @@ describe("GrokService", () => {
 
     it("says how to trust the folder of the servers when Grok does not, in a step and in a session", async () => {
       bed.grok.untrusted.add(SERVERS_ROOT);
-      const said = `cd "${SERVERS_ROOT}" && grok --trust`;
+      const said = `Once, in a terminal, run cd "${SERVERS_ROOT}" && grok --trust, close Grok, then retry the step. Grok reads the MCP servers of a step only in a folder you trust.`;
 
       await expect(played({ mcpConfig: SERVERS })).rejects.toThrow(said);
       await expect(launched({ mcpConfig: SERVERS })).rejects.toThrow(said);
       await expect(played()).resolves.toBeDefined();
+    });
+
+    it("keeps that command whole in a notification, which cuts a long sentence, with a long folder path", async () => {
+      bed.shell.launchEnv = { ...bed.shell.launchEnv, HOME: LONG_HOME };
+      const root = `${LONG_HOME}/.grok/workspaces/verdikt`;
+      bed.grok.untrusted.add(root);
+
+      const said = await played({ mcpConfig: SERVERS }).then(
+        () => "",
+        (error: unknown) => (error instanceof Error ? error.message : ""),
+      );
+
+      expect(shownInNotification(said)).toContain(
+        `cd "${root}" && grok --trust, `,
+      );
     });
   });
 

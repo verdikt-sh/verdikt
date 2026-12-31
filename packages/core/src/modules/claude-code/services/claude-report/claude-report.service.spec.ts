@@ -41,6 +41,31 @@ describe("what a hook of Claude Code says in the words of Verdikt", () => {
     },
   );
 
+  it.each([
+    {
+      error: "authentication_failed",
+      said: "Not logged in · Please run /login",
+      command: "/login",
+    },
+    {
+      error: "authentication_failed",
+      said: "The credentials of your cloud provider expired",
+      command: null,
+    },
+    { error: "rate_limit", said: "Try /login or wait", command: null },
+    { error: undefined, said: "Run /login to try it", command: null },
+  ])(
+    "reads the sign-in $command in a reply that failed on $error: $said",
+    ({ error, said, command }) => {
+      const { facts } = reports.read("StopFailure", {
+        error,
+        last_assistant_message: said,
+      });
+
+      expect(facts.signInCommand).toBe(command);
+    },
+  );
+
   it("tells the tool that asks the user from the others", () => {
     expect(toolAsks("AskUserQuestion")).toBe(true);
     expect(toolAsks("Bash")).toBe(false);

@@ -51,7 +51,7 @@ const SETTINGS_UNREAD =
   "Codex did not tell Verdikt its settings in time, so this step did not start: retry the step.";
 
 const BEGAN_ANOTHER_WAY =
-  "This conversation began in an earlier version of Verdikt, which played the steps of Codex another way, so this step cannot go on from it. Retry the step, or start the flow again when the step goes on from the one before it.";
+  "Retry the step, or start the flow again when the step goes on from the one before it. This conversation began in an earlier version of Verdikt, which played the steps of Codex another way, so this step cannot go on from it.";
 
 interface PreparedLaunch {
   start: AgentStart;
@@ -270,7 +270,7 @@ export class CodexService implements OnApplicationBootstrap {
     const { folders, mainFolder } = await this.port.foldersTrustedAs(folder);
     return folders.some((one) => own.foldersKnown.includes(one))
       ? null
-      : `Codex asks whether you trust this folder before it starts, so this step did not start. Once, in a terminal, run cd "${mainFolder}" && codex, answer it, close Codex, then retry the step.`;
+      : `Once, in a terminal, run cd "${mainFolder}" && codex, answer its question, close Codex, then retry the step. Codex asks whether you trust this folder before it starts, so this step did not start.`;
   }
 
   private namedModel(model: string): string | null {

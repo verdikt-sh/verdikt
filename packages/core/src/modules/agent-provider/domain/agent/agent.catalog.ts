@@ -62,6 +62,7 @@ export const NO_HOOK_FACTS: HookFacts = {
   interrupted: false,
   writtenFile: null,
   lastAssistantMessage: null,
+  signInCommand: null,
   promptId: null,
   skillCall: null,
   typedSkills: [],

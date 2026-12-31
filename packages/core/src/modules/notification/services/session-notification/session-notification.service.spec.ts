@@ -43,8 +43,10 @@ describe("SessionNotificationService, when an agent fails", () => {
     return bed.module.get(SessionNotificationService).handle(event);
   }
 
-  function replyFailed(): Promise<void> {
-    return told(new SessionReplyFailedEvent(TASK, SESSION, null));
+  function replyFailed(signInCommand: string | null = null): Promise<void> {
+    return told(
+      new SessionReplyFailedEvent(TASK, SESSION, null, signInCommand),
+    );
   }
 
   function crashed(
@@ -73,6 +75,17 @@ describe("SessionNotificationService, when an agent fails", () => {
         target: { kind: "session", taskId: TASK, sessionId: SESSION },
         sound: true,
       },
+    ]);
+  });
+
+  it("says how to sign in when the agent is not", async () => {
+    await replyFailed("/login");
+
+    expect(bed.notifier.notified).toEqual([
+      expect.objectContaining({
+        id: FAILED_ID,
+        body: "Type /login in its session, then send a message to go on. The agent is signed out.",
+      }),
     ]);
   });
 

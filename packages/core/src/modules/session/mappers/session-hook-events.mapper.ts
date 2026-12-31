@@ -66,7 +66,14 @@ export function hookEventsOf(
     return [new SessionSubagentEndedEvent(taskId, sessionId)];
   }
   if (event === "reply-failed") {
-    return [new SessionReplyFailedEvent(taskId, sessionId, stepIndex)];
+    return [
+      new SessionReplyFailedEvent(
+        taskId,
+        sessionId,
+        stepIndex,
+        facts.signInCommand,
+      ),
+    ];
   }
   return [];
 }
