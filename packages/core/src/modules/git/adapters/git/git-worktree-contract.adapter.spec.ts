@@ -1,9 +1,14 @@
 import { spawnSync } from "node:child_process";
 import {
+  chmod,
   mkdir,
   mkdtemp,
+  readFile,
+  readlink,
   realpath,
   rm,
+  stat,
+  symlink,
   utimes,
   writeFile,
 } from "node:fs/promises";
@@ -715,6 +720,109 @@ describe("CliGitAdapter's uncommitted files on this device's git", () => {
     await begin("slow");
 
     await expect(uncommitted(1)).resolves.toEqual({ kind: "timed-out" });
+  });
+});
+
+async function writeScript(path: string, body: string): Promise<void> {
+  await writeFile(path, `#!/bin/sh\n${body}\n`);
+  await chmod(path, 0o755);
+}
+
+describe("CliGitAdapter's checkout on this device's git", () => {
+  const MANY = 1500;
+  const names = Array.from(
+    { length: MANY },
+    (_, at) => `many/${"long-name-".repeat(15)}${String(at)}.ts`,
+  );
+  let world: World;
+  let repository: GitRepositoryInput;
+
+  afterEach(async () => {
+    await world.close();
+  });
+
+  async function begin({ files }: { files: string[] }): Promise<string> {
+    world = await onDisk();
+    repository = await world.repository();
+    const { root } = repository;
+    const blob = git(root, "rev-parse", "HEAD:file.txt");
+    spawnSync("git", ["update-index", "--index-info"], {
+      cwd: root,
+      env: SETUP_ENV,
+      input: files.map((name) => `100644 ${blob}\t${name}\n`).join(""),
+    });
+    git(root, "commit", "--quiet", "--allow-empty", "-m", "files");
+    return root;
+  }
+
+  async function checkedOut(name: string): Promise<string> {
+    const path = world.place(name);
+    await expect(
+      world.port.addWorktree({
+        ...repository,
+        path,
+        branch: `ada/${name}`,
+        base: "main",
+        lockReason: `verdikt:${name}`,
+        create: true,
+        force: false,
+      }),
+    ).resolves.toBeNull();
+    return path;
+  }
+
+  it.each([
+    { repo: "of many files", files: names, scope: "nowhere", workers: "4" },
+    { repo: "of many files", files: names, scope: "globally", workers: "3" },
+    { repo: "of many files", files: names, scope: "locally", workers: "3" },
+    { repo: "of few files", files: [], scope: "nowhere", workers: "" },
+  ])(
+    "asks for '$workers' workers in a repository $repo whose checkout.workers is set $scope",
+    async ({ files, scope, workers }) => {
+      const root = await begin({ files });
+      const told = join(root, "..", "workers");
+      await writeScript(
+        join(root, ".git", "hooks", "post-checkout"),
+        `git config --get checkout.workers > '${told}' || true`,
+      );
+      if (scope === "globally") {
+        const settings = join(root, "..", ".gitconfig");
+        await writeFile(settings, "[checkout]\n\tworkers = 3\n");
+      }
+      if (scope === "locally") {
+        git(root, "config", "checkout.workers", "3");
+      }
+
+      await checkedOut("workers");
+
+      expect((await readFile(told, "utf8")).trim()).toBe(workers);
+    },
+  );
+
+  it("writes with several workers what one would: files, links, executables and filtered files", async () => {
+    const root = await begin({ files: names });
+    git(root, "config", "filter.upper.clean", "tr A-Z a-z");
+    git(root, "config", "filter.upper.smudge", "tr a-z A-Z");
+    await writeFile(join(root, ".gitattributes"), "*.big filter=upper\n");
+    await writeFile(join(root, "asset.big"), "ASSET\n");
+    await writeScript(join(root, "run.sh"), "exit 0");
+    await symlink("run.sh", join(root, "link"));
+    git(root, "add", ".gitattributes", "asset.big", "run.sh", "link");
+    git(root, "commit", "--quiet", "-m", "special files");
+
+    const path = await checkedOut("many");
+
+    expect(git(path, "status", "--porcelain")).toBe("");
+    const read = await Promise.all(
+      names.map((name) => readFile(join(path, name), "utf8")),
+    );
+    expect(new Set(read)).toEqual(new Set(["content\n"]));
+    await expect(readFile(join(path, "asset.big"), "utf8")).resolves.toBe(
+      "ASSET\n",
+    );
+    await expect(readlink(join(path, "link"))).resolves.toBe("run.sh");
+    const { mode } = await stat(join(path, "run.sh"));
+    expect(mode & 0o111).toBe(0o111);
   });
 });
 

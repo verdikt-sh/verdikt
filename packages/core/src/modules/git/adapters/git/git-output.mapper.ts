@@ -1,5 +1,7 @@
 import type { RunOutput } from "@repo/core/modules/process/process.service";
 
+const LOGGED_ERRORS_MAX_BYTES = 4096;
+
 const decoder = new TextDecoder();
 
 export function text(bytes: Uint8Array): string {
@@ -35,4 +37,8 @@ export function literalPathInAnyCase(path: string): string {
 
 export function literalPath(path: string): string {
   return `:(literal)${path}`;
+}
+
+export function startOfErrors(ran: RunOutput): string {
+  return text(ran.stderr.subarray(0, LOGGED_ERRORS_MAX_BYTES));
 }

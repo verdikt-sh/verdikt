@@ -22,6 +22,7 @@ const INHERITED = {
 };
 
 const ROOT = "/work/repo";
+const WORKERS = ["-c", "checkout.workers=4"];
 const encoder = new TextEncoder();
 
 function output(
@@ -51,7 +52,10 @@ class RecordingProcesses {
 
 function adapterOn(
   processes: RecordingProcesses,
-  needsDeveloperTools = true,
+  {
+    needsDeveloperTools = true,
+    logger = new FakeLoggerAdapter(),
+  }: { needsDeveloperTools?: boolean; logger?: FakeLoggerAdapter } = {},
 ): CliGitAdapter {
   return new CliGitAdapter({
     processes,
@@ -59,7 +63,7 @@ function adapterOn(
       whenUsable: () => Promise.resolve(),
       agentEnvironment: (extra) => ({ ...INHERITED, ...extra }),
     },
-    logger: new FakeLoggerAdapter(),
+    logger,
     needsDeveloperTools,
   });
 }
@@ -326,6 +330,7 @@ describe("CliGitAdapter's user mode", () => {
 
     expect(processes.runs.map((run) => run.args)).toEqual([
       ["config", "--get", "user.name"],
+      ["config", "--get", "checkout.workers"],
       [
         "worktree",
         "add",
@@ -348,7 +353,7 @@ describe("CliGitAdapter's user mode", () => {
       expect(run.env).not.toHaveProperty("GIT_CONFIG_NOSYSTEM");
     }
     expect(processes.runs.map((run) => run.timeoutMs)).toEqual([
-      10_000, 120_000,
+      10_000, 10_000, 120_000,
     ]);
   });
 
@@ -616,7 +621,8 @@ describe("CliGitAdapter's worktree add", () => {
     await adapter.addWorktree({ ...added, create: true, force: true });
     await adapter.addWorktree({ ...added, create: false, force: false });
 
-    expect(processes.runs.map((run) => run.args)).toEqual([
+    const adds = processes.runs.filter(({ args }) => args.includes("add"));
+    expect(adds.map((run) => run.args)).toEqual([
       [
         "worktree",
         "add",
@@ -650,10 +656,47 @@ describe("CliGitAdapter's worktree add", () => {
         "ada/fix",
       ],
     ]);
-    for (const run of processes.runs) {
+    for (const run of adds) {
       expect(run).toMatchObject({ timeoutMs: 120_000, env: { LANGUAGE: "C" } });
     }
   });
+
+  it.each([
+    { read: "is not set", answer: output(1), defaults: WORKERS },
+    { read: "is set", answer: output(0, { printed: "1\n" }), defaults: [] },
+    { read: "cannot be read", answer: output(128), defaults: [] },
+    {
+      read: "is not read in time",
+      answer: output(null, { timedOut: true }),
+      defaults: [],
+    },
+  ])(
+    "gives the checkout several workers only when checkout.workers is not set: it $read",
+    async ({ answer, defaults }) => {
+      const processes = new RecordingProcesses();
+      processes.answer = ({ args }) =>
+        args[0] === "config" ? answer : output(0);
+
+      await adapterOn(processes).addWorktree({
+        ...added,
+        create: true,
+        force: false,
+      });
+
+      const [read, add] = processes.runs;
+      expect(read).toMatchObject({
+        args: ["config", "--get", "checkout.workers"],
+        cwd: ROOT,
+        env: { GIT_SSH_COMMAND: "ssh -i key" },
+      });
+      expect(add?.args.slice(0, defaults.length + 2)).toEqual([
+        ...defaults,
+        "worktree",
+        "add",
+      ]);
+      expect(add?.owner).toEqual({ kind: "git", id: "worktree" });
+    },
+  );
 });
 
 describe("CliGitAdapter's uncommitted files", () => {
@@ -923,6 +966,34 @@ describe("CliGitAdapter's failures", () => {
   });
 });
 
+describe("CliGitAdapter's checkout that fails file after file", () => {
+  it("logs the first errors only, not one line per file", async () => {
+    const processes = new RecordingProcesses();
+    const logger = new FakeLoggerAdapter();
+    const first = "error: unable to write file a.ts: No space left on device";
+    const stderr = encoder.encode(`${first}\n`.repeat(10_000));
+    processes.answer = ({ args }) =>
+      args.includes("add") ? output(128, { stderr }) : output(1);
+
+    await adapterOn(processes, { logger }).addWorktree({
+      git: "/usr/bin/git",
+      root: ROOT,
+      path: "/w/full",
+      branch: "ada/full",
+      base: "main",
+      lockReason: "verdikt:7",
+      create: true,
+      force: false,
+    });
+
+    const [warned] = logger.entries;
+    expect(warned?.message).toBe("git worktree add failed");
+    const logged = String(warned?.fields?.stderr);
+    expect(logged.startsWith(first)).toBe(true);
+    expect(logged.length).toBeLessThanOrEqual(4096);
+  });
+});
+
 describe("CliGitAdapter's failed add over an entry", () => {
   let root: string;
 
@@ -1078,7 +1149,7 @@ describe("CliGitAdapter's developer tools", () => {
 
   it("says yes without asking anything where the platform needs no developer tools, as Linux, where no shim stands at /usr/bin/git", async () => {
     const processes = new RecordingProcesses();
-    const adapter = adapterOn(processes, false);
+    const adapter = adapterOn(processes, { needsDeveloperTools: false });
 
     await expect(adapter.developerToolsInstalled()).resolves.toBe(true);
     expect(processes.runs).toEqual([]);
@@ -1172,7 +1243,7 @@ describe("CliGitAdapter when git cannot be launched", () => {
         force: false,
       }),
     ).resolves.toBe("unknown");
-    expect(runs).toHaveLength(1);
+    expect(runs.map(({ owner }) => owner.id)).toEqual(["config", "worktree"]);
   });
 });
 

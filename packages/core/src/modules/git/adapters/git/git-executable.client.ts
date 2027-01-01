@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 
 import { LruMap } from "@repo/core/libs/cache/lru-map";
@@ -45,6 +46,9 @@ const XCODE_SELECT = "/usr/bin/xcode-select";
 const NO_MATCH_EXIT = 1;
 const FATAL_EXIT = 128;
 const TRIES_WHEN_CROSSED = 4;
+const CHECKOUT_WORKERS = "checkout.workers";
+const DEFAULT_CHECKOUT_WORKERS = 4;
+const SMALL_INDEX_MAX_BYTES = 256 * 1024;
 
 export type GitFilters = string[] | "timed-out" | null;
 
@@ -66,6 +70,15 @@ const INTERNAL_ENV = {
   GIT_OPTIONAL_LOCKS: "0",
   LC_ALL: "C",
 };
+
+async function holdsFewFiles(root: string): Promise<boolean> {
+  try {
+    const { size } = await stat(join(root, ".git", "index"));
+    return size <= SMALL_INDEX_MAX_BYTES;
+  } catch {
+    return false;
+  }
+}
 
 export class GitExecutableClient {
   private readonly told = new LruMap<true>(FAILURES_TOLD_MAX_LENGTH);
@@ -190,14 +203,16 @@ export class GitExecutableClient {
   public async user({
     invocation,
     timeoutMs,
+    defaults = [],
   }: {
     invocation: GitReadInvocation;
     timeoutMs: number;
+    defaults?: string[];
   }): Promise<RunOutput> {
     await this.options.shell.whenUsable();
     return this.run({
       invocation,
-      config: [],
+      config: defaults,
       env: this.options.shell.agentEnvironment({
         LANGUAGE: "C",
         GIT_TERMINAL_PROMPT: "0",
@@ -205,6 +220,25 @@ export class GitExecutableClient {
       timeoutMs,
       maxBytes: MAX_BYTES,
     });
+  }
+
+  public async checkoutDefaults({
+    git,
+    cwd,
+  }: Pick<GitReadInvocation, "git" | "cwd">): Promise<string[]> {
+    if (await holdsFewFiles(cwd)) {
+      return [];
+    }
+    const ran = await this.launched(
+      this.user({
+        invocation: { git, args: ["config", "--get", CHECKOUT_WORKERS], cwd },
+        timeoutMs: READ_TIMEOUT_MS,
+      }),
+    );
+    const isUnset = ran?.exit.code === NO_MATCH_EXIT;
+    return isUnset
+      ? ["-c", `${CHECKOUT_WORKERS}=${DEFAULT_CHECKOUT_WORKERS}`]
+      : [];
   }
 
   public async filterOverrides(

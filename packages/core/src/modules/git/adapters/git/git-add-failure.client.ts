@@ -1,5 +1,6 @@
 import { realpath, stat } from "node:fs/promises";
 
+import { startOfErrors } from "@repo/core/modules/git/adapters/git/git-output.mapper";
 import type {
   AddWorktreeInput,
   FindRepositoryInput,
@@ -23,8 +24,6 @@ export interface GitAddFailureClientOptions {
   logger: Pick<LoggerPort, "warn">;
 }
 
-const decoder = new TextDecoder();
-
 export async function isThere(path: string): Promise<boolean> {
   try {
     await stat(path);
@@ -47,7 +46,7 @@ export class GitAddFailureClient {
     input: AddWorktreeInput,
     ran: RunOutput,
   ): Promise<GitFailure | null> {
-    const stderr = decoder.decode(ran.stderr).trim();
+    const stderr = startOfErrors(ran);
     if (!input.force && (await this.isRegistered(input))) {
       this.options.logger.warn("git worktree add failed after its checkout", {
         code: ran.exit.code,
