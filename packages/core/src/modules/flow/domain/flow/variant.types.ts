@@ -85,6 +85,20 @@ export interface LaneFailure {
   reason: string;
 }
 
+export interface LaneToMake {
+  index: number;
+  place: VariantPlace;
+}
+
+export interface LanesToMake {
+  runId: string;
+  taskId: string;
+  seq: number;
+  variantStep: VariantStep;
+  start: string;
+  lanes: readonly LaneToMake[];
+}
+
 export type VariantsReady =
   | { kind: "start"; commit: string }
   | { kind: "lanes"; commit: string; failed: LaneFailure[] }

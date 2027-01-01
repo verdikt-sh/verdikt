@@ -2,6 +2,7 @@ import {
   Inject,
   Injectable,
   type OnApplicationBootstrap,
+  type OnModuleInit,
 } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
@@ -12,6 +13,7 @@ import type { FlowVariantsStartingEvent } from "@repo/core/modules/flow/domain/f
 import {
   FlowService,
   type LaneFailure,
+  type LanesToMake,
   type VariantPlace,
   type VariantSetAside,
   type VariantsReady,
@@ -44,14 +46,21 @@ const NO_START =
 const LANE_GONE = "The worktree of a lane is gone, so its work was not kept.";
 const NO_WORK = "The task's worktree is gone, so the lanes were not kept.";
 
+const NO_TASK_WORKTREE =
+  "The task's worktree is gone, so this lane could not get one.";
+
 function laneSeqOf(playSeq: number, index: number): number {
   return playSeq + 1 + index;
+}
+
+function laneIndexOf(playSeq: number, laneSeq: number): number {
+  return laneSeq - playSeq - 1;
 }
 
 @EventsHandler(FlowLanesEndedEvent, FlowLanesClosingEvent)
 @Injectable()
 export class LaneWorkspaceService
-  implements IEventHandler<LaneEvent>, OnApplicationBootstrap
+  implements IEventHandler<LaneEvent>, OnModuleInit, OnApplicationBootstrap
 {
   private readonly logger: LoggerPort;
 
@@ -66,6 +75,10 @@ export class LaneWorkspaceService
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "variant" });
+  }
+
+  public onModuleInit(): void {
+    this.flows.makesLanesWith((lanes) => this.madeAgain(lanes));
   }
 
   public onApplicationBootstrap(): void {
@@ -101,31 +114,46 @@ export class LaneWorkspaceService
     props: FlowVariantsStartingEvent["props"],
     { work, commit }: { work: StepWork; commit: string },
   ): Promise<VariantsReady> {
-    const { taskId, runId, seq } = props;
+    const failed = await this.made(work, {
+      ...props,
+      start: commit,
+      lanes: props.places.map((place, index) => ({ index, place })),
+    });
+    return { kind: "lanes", commit, failed };
+  }
+
+  private async madeAgain(lanes: LanesToMake): Promise<LaneFailure[]> {
+    const [first] = lanes.lanes;
+    const work =
+      first === undefined ? null : await this.work.workOf(lanes, first.place);
+    return work === null
+      ? lanes.lanes.map(({ index }) => ({ index, reason: NO_TASK_WORKTREE }))
+      : this.made(work, lanes);
+  }
+
+  private async made(
+    work: StepWork,
+    { taskId, runId, seq, variantStep, start, lanes }: LanesToMake,
+  ): Promise<LaneFailure[]> {
     const added = await this.worktrees.addLanes(
-      props.places.map((place, index) => ({
+      lanes.map(({ index, place }) => ({
         taskId,
         runId,
         parentSeq: seq,
         seq: laneSeqOf(seq, index),
         name: `${place.folder}-${place.slug}`,
-        state: props.variantStep.state,
-        commit,
+        state: variantStep.state,
+        commit: start,
+        fill: async ({ path }) =>
+          (await this.filled(work, path)) ??
+          (await this.folderMade({ taskId, lane: path, variant: place })),
       })),
     );
-    const failed: LaneFailure[] = [];
-    for (const [index, { place, failure }] of added.entries()) {
-      const variant = props.places[index] ?? null;
-      const reason =
-        failure ??
-        (await this.filled(work, place.path)) ??
-        (variant === null
-          ? null
-          : await this.folderMade({ taskId, lane: place.path, variant }));
-      if (reason !== null) {
-        failed.push({ index, reason });
-      }
-    }
+    const failed = added.flatMap(({ place, failure }) =>
+      failure === null
+        ? []
+        : [{ index: laneIndexOf(seq, place.seq), reason: failure }],
+    );
     if (failed.length > 0) {
       await this.worktrees.removeLanesOfSteps({
         taskId,
@@ -133,7 +161,7 @@ export class LaneWorkspaceService
         seqs: failed.map(({ index }) => laneSeqOf(seq, index)),
       });
     }
-    return { kind: "lanes", commit, failed };
+    return failed;
   }
 
   public unused({

@@ -5,10 +5,11 @@ import {
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
-import { LANE_GONE } from "@repo/core/modules/flow/domain/flow/lane-failure.catalog";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
+import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
+import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -40,13 +41,20 @@ const PARTS = `steps:
 type Broken = "worktree" | "documents";
 
 function broken(bed: FlowBed, part: Broken): { repaired: () => void } {
+  return brokenAt(bed, { part, labels: ["api"] });
+}
+
+function brokenAt(
+  bed: FlowBed,
+  { part, labels }: { part: Broken; labels: readonly string[] },
+): { repaired: () => void } {
   const disk = inMemoryDiskOf(bed);
   const add = bed.git.addDetachedWorktree.bind(bed.git);
   const clone = disk.clone.bind(disk);
   const adds = vi
     .spyOn(bed.git, "addDetachedWorktree")
     .mockImplementation((input) =>
-      part === "worktree" && input.path.endsWith("api")
+      part === "worktree" && labels.some((label) => input.path.endsWith(label))
         ? Promise.resolve(false)
         : add(input),
     );
@@ -157,6 +165,20 @@ describe("FlowVariantStepService, a lane with no workspace", () => {
       expect(started).toEqual([2, 4]);
     });
     expect(await taskFiles()).toEqual(["2.ts"]);
+  });
+
+  it("plays the script of a lane that had no worktree in the one Retry makes, then merges every lane", async () => {
+    const runId = await stoppedWithoutLane();
+    vi.restoreAllMocks();
+
+    await flows.rerunStep({ runId, seq: 1 });
+
+    expect(started).toEqual([2, 1]);
+    await laneEnds(runId, 1);
+    await vi.waitFor(() => {
+      expect(started).toEqual([2, 1, 4]);
+    });
+    expect(await taskFiles()).toEqual(["1.ts", "2.ts"]);
   });
 });
 
@@ -279,6 +301,8 @@ describe("FlowVariantStepService, a session that cannot be created", () => {
 
   const PLAYS = { status: "running", exists: true };
   const LOST = { status: "failed", exists: false };
+  const DONE = { status: "success", exists: true };
+  const LANES = ["api", "web", "docs"];
 
   it.each([
     { lane: "first", call: 1, expected: [LOST, PLAYS, PLAYS] },
@@ -324,34 +348,225 @@ describe("FlowVariantStepService, a session that cannot be created", () => {
     await itemsAre(LOST, PLAYS, PLAYS);
   });
 
+  async function stoppedWithoutWorktreeOf(
+    ...labels: readonly string[]
+  ): Promise<{ runId: string; repaired: () => void }> {
+    await launched("/lanes");
+    const { repaired } = brokenAt(bed, { part: "worktree", labels });
+    await flows.next({ sessionId: SESSION_ID, fromStep: 0 });
+    await itemsAre(
+      ...LANES.map((label) => (labels.includes(label) ? LOST : PLAYS)),
+    );
+    for (const [index, label] of LANES.entries()) {
+      if (!labels.includes(label)) await itemEnds(index + 2);
+    }
+    await runStands();
+    return { runId: (await storedRun()).id, repaired };
+  }
+
+  async function runStands(): Promise<void> {
+    await vi.waitFor(async () => {
+      expect((await storedRun()).status).toBe("waiting");
+    });
+  }
+
+  async function laneAt(seq: number): Promise<string | null> {
+    const lane = await bed.module
+      .get(WorktreeService)
+      .laneAt({ taskId: TASK_ID, runId: (await storedRun()).id, seq });
+    return lane?.path ?? null;
+  }
+
   it.each<Broken>(["worktree", "documents"])(
-    "never plays a lane whose %s could not be made on Retry, and says to restart the run",
+    "makes on Retry the worktree of a lane whose %s could not be made, from the step's start commit, and plays it",
     async (part) => {
       await launched("/lanes");
       const { repaired } = broken(bed, part);
       await flows.next({ sessionId: SESSION_ID, fromStep: 0 });
       await itemsAre(LOST, PLAYS, PLAYS);
+      const worktrees = bed.module.get(WorktreeService);
+      const task = (await worktrees.placeOf(TASK_ID))?.path ?? "";
+      const folder = (await worktrees.taskFolderOf(TASK_ID)) ?? "";
+      const disk = inMemoryDiskOf(bed);
+      disk.put(`${task}/${folder}/plan.md`, "the plan\n");
+      const kept = (await laneAt(3)) ?? "";
+      bed.git.filesOf(kept).set("web.ts", "the work of web\n");
       await itemEnds(3);
       await itemEnds(4);
-      await vi.waitFor(async () => {
-        expect((await storedRun()).status).toBe("waiting");
-      });
+      await runStands();
+      const before = await storedRun();
       repaired();
-      const { id: runId } = await storedRun();
+      const add = vi.spyOn(bed.git, "addDetachedWorktree");
 
-      await flows.rerunStep({ runId, seq: 1 });
+      await flows.rerunStep({ runId: before.id, seq: 1 });
 
-      await vi.waitFor(async () => {
-        const run = await storedRun();
-        expect(run.status).toBe("waiting");
-        expect(run.stepAt(2)).toMatchObject({
-          status: "failed",
-          sessionId: null,
-          failure: LANE_GONE,
-        });
-      });
+      await itemsAre(PLAYS, DONE, DONE);
+      const made = (await laneAt(2)) ?? "";
+      expect(
+        add.mock.calls.map(([{ path, commit }]) => [path, commit]),
+      ).toEqual([[made, before.stepAt(1)?.startCommit]]);
+      expect(disk.read(`${made}/${folder}/plan.md`)).toBe("the plan\n");
+      expect(await laneAt(3)).toBe(kept);
+      expect(bed.git.filesOf(kept).get("web.ts")).toBe("the work of web\n");
+      const after = await storedRun();
+      expect(after.stepAt(2)?.failure).toBeNull();
+      expect(after.stepAt(3)?.sessionId).toBe(before.stepAt(3)?.sessionId);
     },
   );
+
+  it("fails the lane with the reason of the new try when its worktree cannot be made again, and the next Retry still works", async () => {
+    const { runId, repaired } = await stoppedWithoutWorktreeOf("api");
+    repaired();
+    const { repaired: documentsBack } = broken(bed, "documents");
+
+    await flows.rerunStep({ runId, seq: 2 });
+
+    await itemsAre(LOST, DONE, DONE);
+    await runStands();
+    expect((await storedRun()).stepAt(2)?.failure).toMatch(
+      /could not be cloned into the lane's worktree\.$/u,
+    );
+    expect(await laneAt(2)).toBeNull();
+    documentsBack();
+
+    await flows.rerunStep({ runId, seq: 2 });
+
+    await itemsAre(PLAYS, DONE, DONE);
+  });
+
+  it("makes the worktrees of two lanes on one Retry, once each when it is clicked twice", async () => {
+    const { runId, repaired } = await stoppedWithoutWorktreeOf("api", "docs");
+    repaired();
+    const again = vi.spyOn(bed.git, "addDetachedWorktree");
+
+    await Promise.all([
+      flows.rerunStep({ runId, seq: 2 }),
+      flows.rerunStep({ runId, seq: 2 }),
+    ]);
+
+    await itemsAre(PLAYS, DONE, PLAYS);
+    expect(again).toHaveBeenCalledTimes(2);
+    expect((await storedRun()).stepAt(2)?.attempt).toBe(1);
+  });
+
+  it("opens a lane that has its worktree, edits included, without waiting for the one being made", async () => {
+    await launched("/lanes");
+    const { repaired } = broken(bed, "worktree");
+    await flows.next({ sessionId: SESSION_ID, fromStep: 0 });
+    await itemsAre(LOST, PLAYS, PLAYS);
+    const web = (await laneAt(3)) ?? "";
+    bed.git.filesOf(web).set("web.ts", "half done\n");
+    const { id: runId } = await storedRun();
+    await flows.stepFailed({ runId, seq: 3, reason: "crashed", err: null });
+    await itemEnds(4);
+    await runStands();
+    repaired();
+    const { release } = addHeld();
+
+    const retried = flows.rerunStep({ runId, seq: 1 });
+
+    await itemsAre({ status: "running", exists: false }, PLAYS, DONE);
+    expect((await storedRun()).stepAt(2)?.sessionId).toBeNull();
+    release();
+    await retried;
+    await itemsAre(PLAYS, PLAYS, DONE);
+    expect(await laneAt(3)).toBe(web);
+    expect(bed.git.filesOf(web).get("web.ts")).toBe("half done\n");
+  });
+
+  function addHeld(): { asked: Promise<null>; release: () => void } {
+    const asked = Promise.withResolvers<null>();
+    const held = Promise.withResolvers<null>();
+    const add = bed.git.addDetachedWorktree.bind(bed.git);
+    vi.spyOn(bed.git, "addDetachedWorktree").mockImplementation(
+      async (input) => {
+        asked.resolve(null);
+        await held.promise;
+        return add(input);
+      },
+    );
+    return {
+      asked: asked.promise,
+      release: () => {
+        held.resolve(null);
+      },
+    };
+  }
+
+  it("stops a run at once while Retry makes the worktree of a lane, and removes that worktree", async () => {
+    const { runId, repaired } = await stoppedWithoutWorktreeOf("api");
+    repaired();
+    const { asked, release } = addHeld();
+    const retried = flows.rerunStep({ runId, seq: 1 });
+    await asked;
+
+    await bed.module.get(FlowRunControlService).stop(runId);
+
+    expect((await storedRun()).isOver()).toBe(true);
+    release();
+    await retried;
+    await vi.waitFor(async () => {
+      expect(
+        await bed.module.get(WorktreeService).lanesOfTask(TASK_ID),
+      ).toEqual([]);
+    });
+    expect((await storedRun()).stepAt(2)?.status).toBe("canceled");
+  });
+
+  it("leaves a lane to Retry when its task was turned off while its worktree was made, then plays it in that worktree", async () => {
+    const { runId, repaired } = await stoppedWithoutWorktreeOf("api");
+    repaired();
+    const on = vi
+      .spyOn(bed.module.get(FlowTaskTurnService), "isOn")
+      .mockResolvedValue(false);
+
+    await flows.rerunStep({ runId, seq: 1 });
+
+    expect((await storedRun()).stepAt(2)).toMatchObject({
+      status: "interrupted",
+      sessionId: null,
+    });
+    const made = await laneAt(2);
+    expect(made).not.toBeNull();
+    on.mockRestore();
+    await flows.rerunStep({ runId, seq: 1 });
+    await itemsAre(PLAYS, DONE, DONE);
+    expect(await laneAt(2)).toBe(made);
+  });
+
+  it("offers Retry again after Verdikt quit while it made the worktree of a lane", async () => {
+    const { runId, repaired } = await stoppedWithoutWorktreeOf("api");
+    const quitting = vi.spyOn(sessions, "isQuitting").mockReturnValue(true);
+    await flows.rerunStep({ runId, seq: 1 });
+    expect((await storedRun()).stepAt(2)?.status).toBe("running");
+    quitting.mockRestore();
+    repaired();
+
+    await bed.module.get(FlowRunRecoveryService).recovered(runId);
+
+    expect((await storedRun()).stepAt(2)).toMatchObject({
+      status: "interrupted",
+      sessionId: null,
+    });
+    await flows.rerunStep({ runId, seq: 1 });
+    await itemsAre(PLAYS, DONE, DONE);
+  });
+
+  it("fails the lane, rather than leave it running, when the making of its worktree throws", async () => {
+    const { runId, repaired } = await stoppedWithoutWorktreeOf("api");
+    repaired();
+    vi.spyOn(bed.module.get(WorktreeService), "addLanes").mockRejectedValueOnce(
+      new Error("database gone"),
+    );
+
+    await flows.rerunStep({ runId, seq: 1 });
+
+    await itemsAre(LOST, DONE, DONE);
+    await runStands();
+    expect((await storedRun()).stepAt(2)?.failure).toBe(
+      "The worktree of this lane could not be made.",
+    );
+  });
 
   it("fails a lane refused at its start alone, the others playing on", async () => {
     await launched("/refused");

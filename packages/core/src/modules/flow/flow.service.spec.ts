@@ -2342,7 +2342,7 @@ describe("FlowService", () => {
     expect(lanes.map(({ lane }) => lane)).toEqual([true, true]);
   });
 
-  it("fails the retry of a skill lane whose worktree is gone, and starts no session in the task's worktree", async () => {
+  async function skillLanesLost() {
     await bed.module.close();
     await bootWith({ imports: [CoreScriptModule] });
     const worktrees = bed.module.get(WorktreeService);
@@ -2360,6 +2360,36 @@ describe("FlowService", () => {
     await worktrees.removeLanes(
       (await worktrees.lanesOfTask(TASK_ID)).map(({ laneId }) => laneId),
     );
+    return { runId, worktrees, flows };
+  }
+
+  it("makes the worktree of a retried skill lane that lost it, and starts no session in the task's worktree", async () => {
+    const { runId, worktrees, flows } = await skillLanesLost();
+    const stepStarted = vi.spyOn(sessions, "startStep");
+    const created = vi.spyOn(sessions, "create");
+
+    await flows.rerunStep({ runId, seq: 2 });
+
+    const made = await worktrees.lanesOfTask(TASK_ID);
+    expect(made).toHaveLength(2);
+    expect(stepStarted).toHaveBeenCalledTimes(2);
+    expect(
+      new Set(stepStarted.mock.calls.map(([, { laneId }]) => laneId)),
+    ).toEqual(new Set(made.map(({ laneId }) => laneId)));
+    expect(created).not.toHaveBeenCalled();
+    expect((await storedRun(runId))?.stepAt(2)).toMatchObject({
+      status: "running",
+      failure: null,
+    });
+  });
+
+  it("fails the retry of a skill lane whose worktree is gone when its step kept no start commit, and starts no session in the task's worktree", async () => {
+    const { runId, flows } = await skillLanesLost();
+    await bed.module
+      .get<symbol, FlowDb>(FLOW_DB)
+      .updateTable("flow_run_step")
+      .set({ start_commit: null })
+      .execute();
     const stepStarted = vi.spyOn(sessions, "startStep");
     const created = vi.spyOn(sessions, "create");
 

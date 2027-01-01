@@ -19,7 +19,7 @@ import { LaneWorktreeAggregate } from "@repo/core/modules/worktree/domain/lane-w
 import type {
   LaneOutcome,
   LanePlace,
-  LaneRequest,
+  LaneAddInput,
   LaneStep,
   LaneSteps,
   LaneTeardown,
@@ -30,6 +30,8 @@ import { LaneRemovalService } from "@repo/core/modules/worktree/services/lane-re
 
 const KEPT = { work: "kept", repoRoot: null } as const;
 const KEPT_BEFORE = "Git kept the worktree this lane had before.";
+const NOT_FILLED =
+  "The files of the task could not be put in the lane worktree.";
 const NO_TASK_WORKTREE = "The task has no worktree to start a lane from.";
 
 @Injectable()
@@ -51,7 +53,7 @@ export class LaneWorktreeService {
     this.logger = logging.child({ context: "worktree" });
   }
 
-  public add(requests: readonly LaneRequest[]): Promise<LaneOutcome[]> {
+  public add(requests: readonly LaneAddInput[]): Promise<LaneOutcome[]> {
     return Promise.all(requests.map((request) => this.added(request)));
   }
 
@@ -132,7 +134,7 @@ export class LaneWorktreeService {
     this.removal.tearsDownWith(teardown);
   }
 
-  private async added(request: LaneRequest): Promise<LaneOutcome> {
+  private async added(request: LaneAddInput): Promise<LaneOutcome> {
     const { taskId, runId, parentSeq, seq, name, commit, state } = request;
     const kept = await this.keptBefore({ taskId, runId, seq });
     if (kept !== null) {
@@ -156,27 +158,47 @@ export class LaneWorktreeService {
       at: this.clock.now(),
     });
     await this.lanes.save(lane);
-    const done =
+    const made =
       root !== null &&
       (await this.git.addDetachedWorktree({ root, path: lane.path, commit }));
-    const failure =
+    const notMade =
       root === null
         ? NO_TASK_WORKTREE
         : `Git could not add the lane worktree at ${commit}.`;
-    if (done) {
+    const failure = made ? await this.filled(lane, request) : notMade;
+    if (failure === null) {
       lane.ready(this.clock.now());
-    } else if (root !== null && (await this.removal.isLeftBy(lane, root))) {
+    } else if (
+      made ||
+      (root !== null && (await this.removal.isLeftBy(lane, root)))
+    ) {
       lane.leaves(this.clock.now());
     } else {
       lane.fail(failure, this.clock.now());
     }
     await this.lanes.save(lane);
-    if (done) {
+    if (failure === null) {
       this.events.publish(
         new LaneWorktreeReadyEvent(lane.id, taskId, runId, seq, lane.path),
       );
     }
-    return { place: lane.place(), failure: done ? null : failure };
+    return { place: lane.place(), failure };
+  }
+
+  private async filled(
+    lane: LaneWorktreeAggregate,
+    { fill }: LaneAddInput,
+  ): Promise<string | null> {
+    try {
+      return (await fill?.(lane.place())) ?? null;
+    } catch (error) {
+      this.logger.error("a lane worktree could not be filled", {
+        laneId: lane.id,
+        runId: lane.runId,
+        err: error,
+      });
+      return NOT_FILLED;
+    }
   }
 
   private async keptBefore(

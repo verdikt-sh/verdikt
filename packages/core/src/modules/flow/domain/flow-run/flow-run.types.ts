@@ -18,6 +18,8 @@ import type {
   MergeReport,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
 import type {
+  LanesToMake,
+  LaneToMake,
   VariantStep,
   VariantPlace,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
@@ -119,6 +121,21 @@ export interface LaneToSetAside {
   seq: number;
   place: VariantPlace;
   failed: boolean;
+}
+
+export interface LaneToRemake extends LaneToMake {
+  seq: number;
+  attempt: number;
+}
+
+export interface LaneWithWorktree {
+  seq: number;
+  attempt: number;
+  sessionId: string | null;
+}
+
+export interface LanesToRemake extends LanesToMake {
+  lanes: readonly LaneToRemake[];
 }
 
 export interface LaneToMerge {

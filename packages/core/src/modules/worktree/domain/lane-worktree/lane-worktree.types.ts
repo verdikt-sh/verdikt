@@ -12,11 +12,12 @@ export interface LaneSteps {
   seqs: readonly number[];
 }
 
-export interface LaneRequest extends LaneStep {
+export interface LaneAddInput extends LaneStep {
   parentSeq: number;
   name: string;
   commit: string;
   state: readonly string[];
+  fill?: (lane: LanePlace) => Promise<string | null>;
 }
 
 export interface LanePlace extends LaneStep {

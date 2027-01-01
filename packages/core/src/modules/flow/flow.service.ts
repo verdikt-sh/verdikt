@@ -56,6 +56,10 @@ import {
   type ScriptBegan,
 } from "@repo/core/modules/flow/services/flow-kept-run/flow-kept-run.service";
 import {
+  FlowLaneRemakeService,
+  type LaneMaker,
+} from "@repo/core/modules/flow/services/flow-lane-remake/flow-lane-remake.service";
+import {
   FlowLaunchService,
   type TaskLabelsReader,
 } from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
@@ -204,6 +208,7 @@ export { LANE_GONE } from "@repo/core/modules/flow/domain/flow/lane-failure.cata
 export type {
   KeepRule,
   LaneFailure,
+  LanesToMake,
   VariantStep,
   VariantKept,
   VariantPlace,
@@ -343,6 +348,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly toolTrusts: FlowToolTrustDomainService,
     private readonly toolChecks: FlowToolCheckService,
     private readonly namedFlows: NamedFlowService,
+    private readonly laneRemakes: FlowLaneRemakeService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -661,6 +667,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public stopsScriptsWith(stop: ScriptStop): void {
     this.stops.stopsScriptsWith(stop);
+  }
+
+  public makesLanesWith(make: LaneMaker): void {
+    this.laneRemakes.makesLanesWith(make);
   }
 
   public carriesVariantsWith(carry: VariantCarry): void {

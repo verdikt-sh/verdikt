@@ -603,7 +603,7 @@ An item object of a skill step may change how its own session starts: its `skill
 
 ### Lanes in their own worktree
 
-`workspace:` says where the items of a `foreach:` step play. `shared`, the default, plays them in the task's worktree, one after the other. `own` plays them all at once, each in a lane worktree of its own: a detached worktree beside the task's, at `<task worktree>.lanes/<run>/<step>-<item>`, made from the commit the step starts on, with the task folder and the step's `state:` paths cloned in. A script step of a lane runs in its lane worktree, on a port range of its own in `VERDIKT_PORT`.
+`workspace:` says where the items of a `foreach:` step play. `shared`, the default, plays them in the task's worktree, one after the other. `own` plays them all at once, each in a lane worktree of its own: a detached worktree beside the task's, at `<task worktree>.lanes/<run>/<step>-<item>`, made from the commit the step starts on, with the task folder and the step's `state:` paths cloned in. A script step of a lane runs in its lane worktree, on a port range of its own in `VERDIKT_PORT`. When a lane worktree cannot be made, its lane fails with the reason and the others play; **Retry** makes it again from the same commit.
 
 |                 | `workspace: shared` (default)                                | `workspace: own`                                                        |
 | --------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------- |
