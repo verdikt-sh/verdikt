@@ -167,4 +167,5 @@ export const sessionCommands = {
     effect: "read",
     example: "verdikt session screen 7f3a",
   },
+  keepScreen: { partOf: "session screen", effect: "read" },
 } as const satisfies CommandsOf<typeof sessionContract>;

@@ -4,6 +4,8 @@ A terminal is how the user reads and talks to a program Verdikt runs for them, s
 
 `TaskCommandService` names the **Foreground command** of each shell of a task, which the page tells before the files of the task change (ADR-0285).
 
+`KeepSessionScreenCommand` asks the PTY of a session for its last screen now and answers once the session keeps it, for a command that waited for a reply (ADR-0313).
+
 ## Language
 
 **Terminal**:

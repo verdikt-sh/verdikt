@@ -579,6 +579,55 @@ describe("ChannelPtyRuntimeAdapter", () => {
     });
   });
 
+  describe("asking for the last screen", () => {
+    it("has the last screen before the answer", async () => {
+      const ptys = new FakePtyAdapter();
+      const runtime = new ChannelPtyRuntimeAdapter(new FakeLoggerAdapter());
+      runtime.connect(ptyProcess(ptys));
+      const screens: string[] = [];
+      const spawned = await runtime.spawn({
+        ...spawnInput(),
+        onLastScreen: (screen) => {
+          screens.push(screen);
+        },
+      });
+      ptys.spawned[0]?.emit("the answer");
+
+      await expect(spawned.handOverScreen()).resolves.toBe(true);
+
+      expect(screens).toEqual(["the answer"]);
+    });
+
+    it("is answered no by a pty process that no longer has the pty", async () => {
+      const ptys = new FakePtyAdapter();
+      const runtime = new ChannelPtyRuntimeAdapter(new FakeLoggerAdapter());
+      runtime.connect(ptyProcess(ptys));
+      const spawned = await runtime.spawn({
+        ...spawnInput(),
+        onLastScreen: () => {},
+      });
+      ptys.spawned[0]?.exit({ code: 0, signal: null, error: null });
+      await spawned.exited;
+      spawned.dispose();
+      await queuedMessagesRead();
+
+      await expect(spawned.handOverScreen()).resolves.toBe(false);
+    });
+
+    it("fails when the pty process goes, and is refused at once from then on", async () => {
+      const runtime = new ChannelPtyRuntimeAdapter(new FakeLoggerAdapter());
+      const channel = answeringChannel();
+      runtime.connect(channel);
+      const spawned = await runtime.spawn(spawnInput());
+
+      const asked = spawned.handOverScreen();
+      channel.emit("close");
+
+      await expect(asked).rejects.toThrow(PTY_PROCESS_GONE);
+      await expect(spawned.handOverScreen()).resolves.toBe(false);
+    });
+  });
+
   describe("watching the pty process's beats", () => {
     const SILENCE_MS = 6000;
     const BEAT = { data: { type: "beat" } };

@@ -124,6 +124,10 @@ export class FlowControl<K> {
     return effective([this.step(key, flow)]);
   }
 
+  public isPaused(key: K): boolean {
+    return this.flows.get(key)?.paused ?? false;
+  }
+
   public hide(key: K): FlowStep<K>[] {
     return this.restart(key, false);
   }

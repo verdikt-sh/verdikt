@@ -22,6 +22,8 @@ import {
   toSessionCreated,
   toSessionDone,
   toSessionScreen,
+  toSessionScreenKept,
+  toKeepSessionScreenCommand,
   toTurnSessionCommand,
   toViewSessionCommand,
 } from "@repo/host/rpc/mappers/session.mapper";
@@ -112,6 +114,11 @@ export const sessionRouter = {
   lastScreen: os.session.lastScreen.handler(async ({ context, input }) =>
     toSessionScreen(
       await context.queryBus.execute(toGetSessionScreenQuery(input)),
+    ),
+  ),
+  keepScreen: os.session.keepScreen.handler(async ({ context, input }) =>
+    toSessionScreenKept(
+      await context.commandBus.execute(toKeepSessionScreenCommand(input)),
     ),
   ),
 };

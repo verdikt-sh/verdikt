@@ -85,6 +85,10 @@ export class SessionScreenService {
     }
   }
 
+  public async settled(sessionId: string): Promise<void> {
+    await this.writer.run(sessionId, () => Promise.resolve());
+  }
+
   public async last(sessionId: string): Promise<string | null> {
     const kept = await this.screens.getById(sessionId);
     return kept === null || kept.isBlank()

@@ -15,7 +15,14 @@ import type { Session, SessionStatusChanges, Task } from "@repo/sdk";
 import type { SessionStartOutcome } from "@repo/sdk/session";
 
 const LOOK_AGAIN_MS = 2000;
-const SCREEN_KEPT_AFTER_MS = 1500;
+
+export interface SessionFollowingTimings {
+  readonly screenKeptAtLatestMs: number;
+}
+
+const DEFAULT_TIMINGS: SessionFollowingTimings = {
+  screenKeptAtLatestMs: 1500,
+};
 
 export interface FoundSession {
   readonly session: Session;
@@ -122,6 +129,7 @@ function isSeenWorking(
 export class SessionFollowing {
   public constructor(
     private readonly at: Pick<RunnerPlace, "host" | "signal">,
+    private readonly timings: SessionFollowingTimings = DEFAULT_TIMINGS,
   ) {}
 
   public async everyOne(): Promise<FoundSession[]> {
@@ -170,7 +178,7 @@ export class SessionFollowing {
         hasWorked ||= found.session.status === "working";
         const end = endOf(found, { since, hasWorked });
         if (end !== null) {
-          await pause(SCREEN_KEPT_AFTER_MS, null, { signal });
+          await this.screenKept(sessionId, end);
           return { data: { session: found.session }, ...end };
         }
         const moved = await Promise.race([
@@ -186,6 +194,22 @@ export class SessionFollowing {
       }
     } finally {
       iterator.return().catch(() => null);
+    }
+  }
+
+  private async screenKept(sessionId: string, { exit }: End): Promise<void> {
+    const { host, signal } = this.at;
+    const latest = pause(this.timings.screenKeptAtLatestMs, false, { signal });
+    if (exit !== COMMAND_EXIT.done) {
+      await latest;
+      return;
+    }
+    const asked = host.session
+      .keepScreen({ sessionId }, { signal })
+      .then(({ kept }) => kept)
+      .catch(() => false);
+    if (!(await Promise.race([asked, latest]))) {
+      await latest;
     }
   }
 }
