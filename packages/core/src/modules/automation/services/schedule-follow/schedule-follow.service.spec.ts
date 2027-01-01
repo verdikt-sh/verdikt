@@ -1,3 +1,5 @@
+import { setImmediate } from "node:timers/promises";
+
 import {
   AUTOMATION_REPOSITORY,
   type AutomationRepositoryPort,
@@ -8,8 +10,13 @@ import {
 } from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
 import type { OccurrenceAggregate } from "@repo/core/modules/automation/domain/occurrence/occurrence.aggregate";
 import { AutomationRecheckService } from "@repo/core/modules/automation/services/automation-recheck/automation-recheck.service";
+import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
 import { OccurrenceLaunchService } from "@repo/core/modules/automation/services/occurrence-launch/occurrence-launch.service";
 import { ScheduleDueService } from "@repo/core/modules/automation/services/schedule-due/schedule-due.service";
+import {
+  LETS_PASS_MS,
+  ScheduleFollowService,
+} from "@repo/core/modules/automation/services/schedule-follow/schedule-follow.service";
 import { ScheduleService } from "@repo/core/modules/automation/services/schedule/schedule.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -29,6 +36,12 @@ const EVERY_MINUTE = "* * * * *";
 
 function at(text: string): Date {
   return new Date(text);
+}
+
+async function settles(): Promise<void> {
+  for (let turn = 0; turn < 50; turn += 1) {
+    await setImmediate();
+  }
 }
 
 describe("ScheduleFollowService", () => {
@@ -174,49 +187,299 @@ describe("ScheduleFollowService", () => {
       expect(timer).not.toHaveBeenCalled();
     });
 
-    it("launches the runs of one hour one after the other", async () => {
-      await createAutomation(bed, { name: "First" });
-      await createAutomation(bed, { name: "Second" });
+    describe("when several are due", () => {
+      const SERVER = "git@example.com:northwind";
+      let fetches: Map<string, PromiseWithResolvers<boolean>[]>;
+      let starting: string[];
+      let atOnce: number[];
+      let creating: PromiseWithResolvers<void>;
+
+      beforeEach(async () => {
+        fetches = new Map();
+        starting = [];
+        atOnce = [];
+        creating = Promise.withResolvers<void>();
+        vi.spyOn(bed.module.get(RepoService), "freshStart").mockImplementation(
+          ({ name }) => {
+            const fetch = Promise.withResolvers<boolean>();
+            fetches.set(name, [...(fetches.get(name) ?? []), fetch]);
+            return fetch.promise;
+          },
+        );
+        const tasks = bed.module.get(TaskService);
+        const create = tasks.create.bind(tasks);
+        let now = 0;
+        vi.spyOn(tasks, "create").mockImplementation(async (props, options) => {
+          now += 1;
+          atOnce.push(now);
+          starting.push(options.title?.split(" ")[0] ?? "");
+          await creating.promise;
+          const made = await create(props, options);
+          now -= 1;
+          return made;
+        });
+        await bed.automations.recovered();
+      });
+
+      async function dueOn(name: string, server = SERVER): Promise<string> {
+        bed.clock.advance(1);
+        const root = `/code/${name}`;
+        const { id: repoId } = await bed.addRepo({
+          root,
+          originUrl: `${server}/${name}.git`,
+        });
+        bed.flowDisk.put(`${root}/.verdikt/flows`, [
+          { name: "report", text: REPORT },
+        ]);
+        bed.flowDisk.putScripts(root, {
+          "scripts/fetch.sh": "#!/bin/sh\necho fetch\n",
+        });
+        await trustScripts({ ...bed, repoId });
+        const { id } = await createAutomation(bed, { name, repoId });
+        return id;
+      }
+
+      function fetching(...names: string[]): Promise<void> {
+        return vi.waitFor(() => {
+          expect([...fetches.keys()].toSorted()).toEqual(names.toSorted());
+        });
+      }
+
+      function fetched(name: string, brought = true): void {
+        fetches.get(name)?.at(-1)?.resolve(brought);
+      }
+
+      function started(...names: string[]): Promise<void> {
+        return vi.waitFor(() => {
+          expect(starting).toEqual(names);
+        });
+      }
+
+      it("starts them in the order they were created when their fetches end in the same moment", async () => {
+        const names = ["a", "b", "c", "d", "e", "f"];
+        for (const name of names) {
+          await dueOn(name);
+        }
+        creating.resolve();
+
+        await sleeps(2 * HOUR);
+        await fetching("a", "b", "c", "d");
+        for (const name of ["d", "c", "b", "a"]) {
+          fetched(name);
+          await settles();
+        }
+        await fetching(...names);
+        fetched("f");
+        await settles();
+        fetched("e");
+
+        await launched(6);
+        expect(starting).toEqual(names);
+      });
+
+      it("fetches their repos together, then starts them one after the other, the first created first among those fetched", async () => {
+        await dueOn("one");
+        await dueOn("two");
+        await dueOn("three");
+
+        await sleeps(2 * HOUR);
+        await fetching("one", "two", "three");
+        expect(starting).toEqual([]);
+        fetched("three");
+        await settles();
+        expect(starting).toEqual([]);
+        bed.clock.advance(LETS_PASS_MS);
+        await started("three");
+        fetched("two");
+        fetched("one");
+        await settles();
+        expect(starting).toEqual(["three"]);
+        creating.resolve();
+
+        await launched(3);
+        expect(starting).toEqual(["three", "one", "two"]);
+        expect(atOnce).toEqual([1, 1, 1]);
+      });
+
+      it("holds none of them behind a remote that stays silent", async () => {
+        await dueOn("silent");
+        await dueOn("one");
+        await dueOn("two");
+        creating.resolve();
+
+        await sleeps(2 * HOUR);
+        await fetching("silent", "one", "two");
+        fetched("one");
+        fetched("two");
+        await settles();
+        bed.clock.advance(LETS_PASS_MS);
+
+        await vi.waitFor(async () => {
+          expect(await occurrences.findStarting()).toMatchObject([
+            { automationName: "silent" },
+          ]);
+        });
+        fetched("silent");
+        await launched(3);
+      });
+
+      it("fetches four at once from one server, and those of another beside them", async () => {
+        for (const name of ["a", "b", "c", "d", "e"]) {
+          await dueOn(name);
+        }
+        await dueOn("apart", "git@example.org:northwind");
+        creating.resolve();
+
+        await sleeps(2 * HOUR);
+        await fetching("a", "b", "c", "d", "apart");
+        await settles();
+        expect(fetches.size).toBe(5);
+
+        fetched("c");
+        await fetching("a", "b", "c", "d", "apart", "e");
+        for (const name of ["a", "b", "c", "d", "apart", "e"]) {
+          fetched(name);
+        }
+        await launched(6);
+      });
+
+      it("fetches again five seconds later what failed, without holding the others, and starts it even when it fails twice", async () => {
+        await dueOn("one");
+        await dueOn("two");
+        creating.resolve();
+        await sleeps(2 * HOUR);
+        await fetching("one", "two");
+
+        fetched("one", false);
+        fetched("two");
+        await settles();
+        bed.clock.advance(LETS_PASS_MS);
+        await started("two");
+        await settles();
+        expect(fetches.get("one")).toHaveLength(1);
+        bed.clock.advance(5000);
+        await vi.waitFor(() => {
+          expect(fetches.get("one")).toHaveLength(2);
+        });
+        fetched("one", false);
+
+        await started("two", "one");
+        await launched(2);
+      });
+
+      it("starts as it is now one changed while it waits for its turn, and nothing for one removed", async () => {
+        await dueOn("one");
+        const changed = await dueOn("two");
+        const removed = await dueOn("three");
+        await sleeps(2 * HOUR);
+        await fetching("one", "two", "three");
+        fetched("one");
+        await started("one");
+        fetched("two");
+        fetched("three");
+        await settles();
+
+        bed.clock.advance(1000);
+        await bed.automations.update({
+          id: changed,
+          name: "two",
+          flow: { level: "project", name: "report" },
+          repoId: (await automations.getById(changed))?.repo.id ?? "",
+          launchText: null,
+          inputs: { client: "contoso" },
+          agent: null,
+          cron: "0 8 * * *",
+        });
+        await bed.automations.remove(removed);
+        creating.resolve();
+        await vi.waitFor(() => {
+          expect(fetches.get("two")).toHaveLength(2);
+        });
+        fetched("two");
+
+        await vi.waitFor(async () => {
+          expect(await occurrences.findStarting()).toEqual([]);
+        });
+        const create = vi.mocked(bed.module.get(TaskService).create);
+        expect(create.mock.calls.map(([{ inputs }]) => inputs?.client)).toEqual(
+          ["acme", "contoso"],
+        );
+      });
+
+      it("leaves to the next start of the app those that still wait when it stops", async () => {
+        for (const name of ["a", "b", "c", "d", "e"]) {
+          await dueOn(name);
+        }
+        await sleeps(2 * HOUR);
+        await vi.waitFor(() => {
+          expect(fetches.size).toBe(4);
+        });
+        fetched("a");
+        await started("a");
+        fetched("b");
+        await settles();
+
+        await bed.module.get(ScheduleFollowService).onModuleDestroy();
+        fetched("c", false);
+        for (const name of ["a", "b", "c", "d", "e"]) {
+          fetched(name);
+        }
+        creating.resolve();
+
+        await vi.waitFor(async () => {
+          expect(await occurrences.findStarting()).toHaveLength(4);
+        });
+        await settles();
+        expect(starting).toEqual(["a"]);
+      });
+
+      it("checks a paused one again while a silent remote is waited for", async () => {
+        await dueOn("silent");
+        const id = await dueOn("paused");
+        await bed.module
+          .get(AutomationTurnService)
+          .change(id, (automation) =>
+            automation.paused(
+              { reason: "flow-missing", inputs: [], problem: null },
+              bed.clock.now(),
+            ),
+          );
+        creating.resolve();
+        await sleeps(2 * HOUR);
+        await fetching("silent", "paused");
+
+        fetched("paused");
+        await vi.waitFor(() => {
+          expect(fetches.get("paused")).toHaveLength(2);
+        });
+        fetched("paused");
+        await settles();
+        bed.clock.advance(LETS_PASS_MS);
+
+        await started("paused");
+        expect(await automations.getById(id)).toMatchObject({ pause: null });
+        fetched("silent");
+        await launched(2);
+      });
+    });
+
+    it("keeps the runs of one automation in order when its fetch is slow", async () => {
+      await createAutomation(bed, { cron: EVERY_MINUTE });
       await bed.automations.recovered();
       const release = Promise.withResolvers<boolean>();
       const fresh = vi
         .spyOn(bed.module.get(RepoService), "freshStart")
         .mockReturnValueOnce(release.promise);
-
-      await sleeps(2 * HOUR);
+      await sleeps(MINUTE);
       await vi.waitFor(() => {
         expect(fresh.mock.calls).toHaveLength(1);
       });
+      await sleeps(MINUTE);
       expect(await occurrences.findStarting()).toHaveLength(2);
 
       release.resolve(true);
+
       expect(await launched(2)).toMatchObject([
-        { state: "started" },
-        { state: "started" },
-      ]);
-    });
-
-    it("keeps the runs of one automation in order when another is slow", async () => {
-      await createAutomation(bed, { name: "Slow", cron: "1 6 * * *" });
-      const { id } = await createAutomation(bed, { cron: EVERY_MINUTE });
-      await bed.automations.recovered();
-      const release = Promise.withResolvers<boolean>();
-      const fresh = vi
-        .spyOn(bed.module.get(RepoService), "freshStart")
-        .mockReturnValueOnce(release.promise);
-      await sleeps(MINUTE);
-      await vi.waitFor(() => {
-        expect(fresh.mock.calls).toHaveLength(1);
-      });
-      await sleeps(MINUTE);
-      expect(await occurrences.findStarting()).toHaveLength(3);
-
-      release.resolve(true);
-
-      const own = (await launched(3)).filter(
-        ({ automationId }) => automationId === id,
-      );
-      expect(own).toMatchObject([
         { scheduledFor: at("2027-01-04T06:01Z"), state: "started" },
         { scheduledFor: at("2027-01-04T06:02Z"), state: "skipped" },
       ]);
