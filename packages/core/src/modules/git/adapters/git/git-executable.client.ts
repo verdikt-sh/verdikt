@@ -35,6 +35,12 @@ export interface GitInternalOptions {
   env?: Record<string, string>;
 }
 
+interface GitUserRunInput {
+  invocation: GitReadInvocation;
+  timeoutMs: number;
+  onStderr?: (bytes: Uint8Array) => void;
+}
+
 export interface GitSnapshotStep {
   command: string;
   ran: RunOutput;
@@ -74,11 +80,8 @@ export class GitExecutableClient {
 
   public async unattended({
     invocation,
-    timeoutMs,
-  }: {
-    invocation: GitReadInvocation;
-    timeoutMs: number;
-  }): Promise<RunOutput> {
+    ...run
+  }: GitUserRunInput): Promise<RunOutput> {
     const ssh = await this.internal({
       ...invocation,
       args: ["config", "--get", "core.sshCommand"],
@@ -91,7 +94,7 @@ export class GitExecutableClient {
         ssh: succeeded(ssh) ? text(ssh.output) : "",
         agent: await realpath(inherited.SSH_AUTH_SOCK ?? "").catch(() => null),
       }),
-      timeoutMs,
+      ...run,
       maxBytes: MAX_BYTES,
     });
   }
@@ -193,11 +196,8 @@ export class GitExecutableClient {
 
   public async user({
     invocation,
-    timeoutMs,
-  }: {
-    invocation: GitReadInvocation;
-    timeoutMs: number;
-  }): Promise<RunOutput> {
+    ...run
+  }: GitUserRunInput): Promise<RunOutput> {
     await this.options.shell.whenUsable();
     return this.run({
       invocation,
@@ -206,7 +206,7 @@ export class GitExecutableClient {
         LANGUAGE: "C",
         GIT_TERMINAL_PROMPT: "0",
       }),
-      timeoutMs,
+      ...run,
       maxBytes: MAX_BYTES,
     });
   }
@@ -251,6 +251,7 @@ export class GitExecutableClient {
     timeoutMs,
     maxBytes,
     input,
+    onStderr,
   }: {
     invocation: GitReadInvocation;
     config: readonly string[];
@@ -258,6 +259,7 @@ export class GitExecutableClient {
     timeoutMs: number;
     maxBytes: number;
     input?: Uint8Array;
+    onStderr?: (bytes: Uint8Array) => void;
   }): Promise<RunOutput> {
     return this.options.processes.run({
       owner: { kind: "git", id: invocation.args[0] ?? "git" },
@@ -268,6 +270,7 @@ export class GitExecutableClient {
       timeoutMs,
       maxBytes,
       ...(input === undefined ? {} : { input }),
+      ...(onStderr === undefined ? {} : { onStderr }),
     });
   }
 }

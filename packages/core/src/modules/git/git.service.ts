@@ -36,6 +36,7 @@ import {
   type GitCommitTreeInput,
   type GitConflictFile,
   type GitFailure,
+  type GitFetchOutcome,
   type GitPort,
   type GitLockInput,
   type GitMerge,
@@ -73,6 +74,7 @@ export type {
   GitConflictFile,
   GitCheckpoint,
   GitFailure,
+  GitFetchOutcome,
   GitListedRef,
   GitMerge,
   GitObstacle,
@@ -333,13 +335,12 @@ export class GitService {
 
   public async fetch(
     root: string,
-    { remote, unattended }: { remote: string; unattended: boolean },
-  ): Promise<boolean> {
+    fetch: { remote: string; unattended: boolean; onHeard: () => void },
+  ): Promise<GitFetchOutcome> {
     return this.port.fetch({
       git: await this.probe(),
       root,
-      remote,
-      unattended,
+      ...fetch,
     });
   }
 

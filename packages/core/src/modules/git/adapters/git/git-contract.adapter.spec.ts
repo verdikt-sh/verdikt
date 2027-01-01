@@ -758,7 +758,7 @@ describe.each([
 
     await expect(
       world.port.fetch({ git: world.git, root: clone.root, remote: "origin" }),
-    ).resolves.toBe(true);
+    ).resolves.toBe("done");
 
     const base = await world.port.baseRef({ git: world.git, root: clone.root });
     expect(base?.commit).toBe(pushed);
@@ -780,7 +780,7 @@ describe.each([
 
     await expect(
       world.port.fetch({ git: world.git, root, remote: "upstream" }),
-    ).resolves.toBe(false);
+    ).resolves.toBe("unheard");
   });
 
   it("lists the local branches", async () => {

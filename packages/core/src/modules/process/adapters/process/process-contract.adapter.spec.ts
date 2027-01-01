@@ -227,12 +227,14 @@ describe.each([
   it("captures both streams as bytes and the exit code of a process that fails", async () => {
     adapter = await create();
 
+    const told: Uint8Array[] = [];
     const child = await adapter.spawnCapturing({
       command: process.execPath,
       args: FAILS_ON_STDERR,
       cwd: tmpdir(),
       env: {},
       maxBytes: 1024,
+      onStderr: (bytes) => told.push(bytes),
     });
     spawned.push(child.pid);
 
@@ -247,6 +249,7 @@ describe.each([
       stderr: new TextDecoder().decode(output.stderr),
       truncated: output.truncated,
     }).toEqual({ output: "out", stderr: "fatal: no", truncated: false });
+    expect(new TextDecoder().decode(Buffer.concat(told))).toBe("fatal: no");
   });
 
   it("hands its input to a process whose output it captures, then ends that input", async () => {
