@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+
 import type {
   GitCommitRuns,
   WriteCall,
@@ -5,12 +7,15 @@ import type {
 import { stagedEntries } from "@repo/core/modules/git/adapters/git/git-commit.mapper";
 import {
   CHANGE_DATE_TRUSTED,
+  type GitIndexClient,
+  indexApart,
   nulList,
 } from "@repo/core/modules/git/adapters/git/git-index.client";
 import { WRITE_TIMEOUT_MS } from "@repo/core/modules/git/adapters/git/git-nested.client";
 import {
   literalPath,
   pathsIn,
+  succeeded,
   text,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
 import type {
@@ -19,6 +24,9 @@ import type {
 } from "@repo/core/modules/git/adapters/git/git.port";
 import type { RunOutput } from "@repo/core/modules/process/process.service";
 
+const NO_CACHED_LISTING = ["-c", "core.untrackedCache=false"];
+const ATTRIBUTE_FILES = ":(top,glob,icase)**/.gitattributes";
+
 export class GitSnapshotTreeClient {
   public constructor(
     private readonly runs: GitCommitRuns,
@@ -26,20 +34,47 @@ export class GitSnapshotTreeClient {
       repo: GitRepositoryInput,
       call: string[] | WriteCall,
     ) => Promise<RunOutput>,
+    private readonly indexes: GitIndexClient,
   ) {}
+
+  public async fullTreeOf(
+    input: GitSnapshotInput,
+    index: string,
+  ): Promise<string | null> {
+    const env = indexApart(index);
+    const overrides = await this.runs.filters({
+      git: input.git,
+      args: ["add"],
+      cwd: input.root,
+    });
+    if (await this.indexes.copiedWhereSure(input, { index, overrides })) {
+      const tree = await this.treeOf(input, {
+        env,
+        known: true,
+        overrides: [...CHANGE_DATE_TRUSTED, ...NO_CACHED_LISTING],
+      });
+      if (tree !== null && (await this.rewritesAlike(input, tree))) {
+        return tree;
+      }
+    }
+    await rm(index, { force: true });
+    return this.treeOf(input, { env, known: false });
+  }
 
   public async treeOf(
     input: GitSnapshotInput,
     {
       env,
       known,
-      looksEverywhere,
-      leftOut,
+      looksEverywhere = false,
+      leftOut = [],
+      overrides = [],
     }: {
       env: Record<string, string>;
       known: boolean;
-      looksEverywhere: boolean;
-      leftOut: readonly string[];
+      looksEverywhere?: boolean;
+      leftOut?: readonly string[];
+      overrides?: string[];
     },
   ): Promise<string | null> {
     const onlyStaged = await this.onlyStaged(input, { env, leftOut });
@@ -55,7 +90,7 @@ export class GitSnapshotTreeClient {
     }
     const added = await this.filtered(input, {
       args: ["add", "-A", ...(looksEverywhere ? ["--sparse"] : [])],
-      overrides: looksEverywhere ? CHANGE_DATE_TRUSTED : [],
+      overrides: looksEverywhere ? CHANGE_DATE_TRUSTED : overrides,
       env,
     });
     if (
@@ -69,6 +104,23 @@ export class GitSnapshotTreeClient {
     return this.runs.isDone(input, { command: "write-tree", ran: tree })
       ? text(tree.output)
       : null;
+  }
+
+  private async rewritesAlike(
+    { parent, ...repo }: GitSnapshotInput,
+    tree: string,
+  ): Promise<boolean> {
+    const changed = await this.write(repo, [
+      "diff-tree",
+      "-r",
+      "--name-only",
+      "-z",
+      parent,
+      tree,
+      "--",
+      ATTRIBUTE_FILES,
+    ]);
+    return succeeded(changed) && changed.output.length === 0;
   }
 
   private async onlyStaged(

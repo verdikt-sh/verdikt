@@ -72,7 +72,7 @@ interface GitSnapshotTaken {
   tree: string;
 }
 
-export type WriteCall = Omit<GitInternalOptions, "timeoutMs" | "maxBytes"> & {
+export type WriteCall = Omit<GitInternalOptions, "timeoutMs"> & {
   args: string[];
 };
 
@@ -90,8 +90,10 @@ export class GitCommitClient {
   private readonly nested: GitNestedClient;
 
   public constructor(private readonly runs: GitCommitRuns) {
-    this.trees = new GitSnapshotTreeClient(runs, (repo, call) =>
-      this.write(repo, call),
+    this.trees = new GitSnapshotTreeClient(
+      runs,
+      (repo, call) => this.write(repo, call),
+      this.indexes,
     );
     this.nested = new GitNestedClient({
       write: (repo, args) => this.write(repo, args),
@@ -125,12 +127,15 @@ export class GitCommitClient {
         known && input.staged === true
           ? await this.stagedCommit(input, env)
           : [];
-      const tree = await this.trees.treeOf(input, {
-        env,
-        known,
-        looksEverywhere,
-        leftOut,
-      });
+      const tree =
+        input.fromIndex === true || input.whole !== undefined
+          ? await this.trees.treeOf(input, {
+              env,
+              known,
+              looksEverywhere,
+              leftOut,
+            })
+          : await this.trees.fullTreeOf(input, index);
       if (
         tree === null ||
         (input.whole !== undefined &&
