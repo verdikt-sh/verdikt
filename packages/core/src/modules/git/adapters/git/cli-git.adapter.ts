@@ -10,6 +10,11 @@ import {
   READ_TIMEOUT_MS,
 } from "@repo/core/modules/git/adapters/git/git-executable.client";
 import {
+  FETCH_ARGS,
+  fetchFailureOf,
+  listenerOf,
+} from "@repo/core/modules/git/adapters/git/git-fetch.mapper";
+import {
   succeeded,
   text,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
@@ -44,6 +49,7 @@ import type {
   GitBranchPlace,
   GitBranchRef,
   GitFetchInput,
+  GitFetchOutcome,
   GitRefInput,
   GitFailure,
   GitLockInput,
@@ -422,26 +428,22 @@ export class CliGitAdapter implements GitPort {
     return this.trees.file(input);
   }
 
-  public async fetch(input: GitFetchInput): Promise<boolean> {
-    const { git, root, remote, unattended = false } = input;
-    const args = ["fetch", "--quiet", "--no-tags", remote];
+  public async fetch(input: GitFetchInput): Promise<GitFetchOutcome> {
+    const { git, root, remote, unattended = false, onHeard } = input;
     const run = {
-      invocation: { git, args, cwd: root },
+      invocation: { git, args: [...FETCH_ARGS, remote], cwd: root },
       timeoutMs: FETCH_TIMEOUT_MS,
+      onStderr: listenerOf(onHeard),
     };
     const ran = await this.executable.launched(
       unattended ? this.executable.unattended(run) : this.executable.user(run),
     );
-    if (ran === null || !succeeded(ran)) {
-      this.options.logger.warn("git could not fetch a remote", {
-        remote,
-        code: ran?.exit.code ?? null,
-        timedOut: ran?.timedOut ?? false,
-        stderr: ran === null ? "" : text(ran.stderr),
-      });
-      return false;
+    if (ran !== null && succeeded(ran)) {
+      return "done";
     }
-    return true;
+    const { outcome, told } = fetchFailureOf(ran, remote);
+    this.options.logger.warn("git could not fetch a remote", told);
+    return outcome;
   }
 
   public snapshot(input: GitSnapshotInput): Promise<string | null> {

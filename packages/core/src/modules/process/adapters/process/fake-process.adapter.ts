@@ -135,6 +135,7 @@ export class FakeProcessAdapter implements ProcessPort {
     });
     if (canned !== null) {
       queueMicrotask(() => {
+        input.onStderr?.(canned.stderr);
         this.exit(started.pid, {
           code: canned.code,
           signal: null,

@@ -106,6 +106,10 @@ export class NodeProcessAdapter implements ProcessPort, OnModuleInit {
     this.written(child, input.input);
     const stdout = this.capture(child.stdout, input.maxBytes);
     const stderr = this.capture(child.stderr, input.maxBytes);
+    const { onStderr } = input;
+    if (onStderr !== undefined) {
+      child.stderr?.on("data", onStderr);
+    }
     const started = await this.started(child);
     const output = Promise.all([stdout, stderr]).then(([out, err]) => ({
       output: out.bytes,

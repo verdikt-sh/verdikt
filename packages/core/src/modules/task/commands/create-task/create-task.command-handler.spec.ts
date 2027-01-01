@@ -4,6 +4,7 @@ import {
   GitMissingException,
   GitTooOldException,
 } from "@repo/core/libs/exceptions/exception";
+import type { GitFetchOutcome } from "@repo/core/modules/git/git.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -317,7 +318,7 @@ describe("CreateTaskCommandHandler", () => {
     it("is left as last fetched when it cannot be reached, and the worktree is made all the same", async () => {
       const commits = commitsAtAdd();
       bed.git.pushToOrigin({ root: ROOT, commit: PUSHED, tree: {} });
-      vi.spyOn(bed.git, "fetch").mockResolvedValue(false);
+      vi.spyOn(bed.git, "fetch").mockResolvedValue("unheard");
 
       const task = await create();
 
@@ -326,7 +327,7 @@ describe("CreateTaskCommandHandler", () => {
     });
 
     it("holds up neither the list, which shows the task at once, nor another worktree of the repo", async () => {
-      const held = Promise.withResolvers<boolean>();
+      const held = Promise.withResolvers<GitFetchOutcome>();
       const fetch = vi
         .spyOn(bed.git, "fetch")
         .mockReturnValueOnce(held.promise);
@@ -357,7 +358,7 @@ describe("CreateTaskCommandHandler", () => {
       expect(tasks.find(({ id }) => id === TASK_ID)?.worktree.status).toBe(
         "creating",
       );
-      held.resolve(true);
+      held.resolve("done");
       await expect(slow).resolves.toMatchObject({
         worktree: { status: "ready" },
       });

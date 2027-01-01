@@ -166,6 +166,7 @@ export class ProcessService
     args,
     env,
     maxBytes,
+    onStderr,
     ...launch
   }: RunInput): Promise<RunOutput> {
     const started = await this.track(
@@ -177,6 +178,7 @@ export class ProcessService
           env: { ...env, [PROCESS_MARKER]: id },
           maxBytes,
           ...(launch.input === undefined ? {} : { input: launch.input }),
+          ...(onStderr === undefined ? {} : { onStderr }),
         }),
       ),
     );

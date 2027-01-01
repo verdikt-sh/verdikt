@@ -211,7 +211,7 @@ describe("CliGitAdapter's unattended fetch", () => {
             remote: "origin",
             unattended,
           }),
-        ).resolves.toBe(false);
+        ).resolves.toBe("unheard");
 
         expect(existsSync(asked)).toBe(asks);
       },

@@ -39,7 +39,7 @@ const GIT: Answers<GitPort> = {
   head: [null],
   baseRef: [null],
   treeFiles: [null],
-  fetch: [false],
+  fetch: ["failed", "unheard"],
 };
 
 const WORKTREE_DISK: Answers<WorktreeDiskPort> = {

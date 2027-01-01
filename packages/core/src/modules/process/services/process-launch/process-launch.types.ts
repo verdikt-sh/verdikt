@@ -93,6 +93,7 @@ export interface RunInput {
   timeoutMs: number;
   maxBytes: number;
   input?: Uint8Array;
+  onStderr?: (bytes: Uint8Array) => void;
   signal?: AbortSignal;
 }
 

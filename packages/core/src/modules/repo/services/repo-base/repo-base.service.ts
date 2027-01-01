@@ -2,7 +2,10 @@ import { Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { GitMissingException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import { GitService } from "@repo/core/modules/git/git.service";
+import {
+  type GitFetchOutcome,
+  GitService,
+} from "@repo/core/modules/git/git.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { RepoBaseMovedEvent } from "@repo/core/modules/repo/domain/repo/repo-base-moved.event";
@@ -14,6 +17,10 @@ import type {
 const FETCH_INTERVAL_MS = 5 * 60 * 1000;
 
 const FRESH_LIMIT_MS = 90 * 1000;
+
+const SILENT_LIMIT_MS = 5 * 1000;
+
+const SILENT_AFTER_MS = 30 * 1000;
 
 const FETCHED_AHEAD_FOR_MS = 10 * 1000;
 
@@ -41,6 +48,8 @@ export class RepoBaseService {
   private readonly aheadSince = new Map<string, number>();
   private readonly aheadAt = new Map<string, number>();
   private readonly aheadFailedAt = new Map<string, number>();
+  private readonly silent = new Set<string>();
+  private readonly heardAt = new Map<string, number>();
   private readonly logger: LoggerPort;
 
   public constructor(
@@ -88,16 +97,36 @@ export class RepoBaseService {
     repo: RepoView,
     startRef: string | null,
   ): Promise<void> {
-    const late = Promise.withResolvers<void>();
-    const timer = this.clock.timer(
-      new Date(this.clock.now().getTime() + FRESH_LIMIT_MS),
-      late.resolve,
-    );
+    const remote = remoteOf(startRef);
+    if (remote === null) {
+      return;
+    }
+    const waited = Promise.withResolvers<void>();
+    const timer = this.waitedFor(keyOf(repo, remote), waited.resolve);
     try {
-      await Promise.race([this.fetchedStart(repo, startRef), late.promise]);
+      await Promise.race([this.fetchedStart(repo, startRef), waited.promise]);
     } finally {
       timer.cancel();
     }
+  }
+
+  private waitedFor(key: string, over: () => void): { cancel: () => void } {
+    const from = this.clock.now().getTime();
+    const full = this.clock.timer(new Date(from + FRESH_LIMIT_MS), over);
+    if (!this.silent.has(key)) {
+      return full;
+    }
+    const short = this.clock.timer(new Date(from + SILENT_LIMIT_MS), () => {
+      if (this.silent.has(key)) {
+        over();
+      }
+    });
+    return {
+      cancel: () => {
+        full.cancel();
+        short.cancel();
+      },
+    };
   }
 
   private async fetchedStart(
@@ -133,14 +162,7 @@ export class RepoBaseService {
       return;
     }
     const key = keyOf(repo, remote);
-    if (
-      this.aheads.has(key) ||
-      this.fetches.has(key) ||
-      this.isWithin(this.aheadFailedAt, {
-        key,
-        ms: NOT_AHEAD_AFTER_A_FAILURE_MS,
-      })
-    ) {
+    if (!this.isAheadDue(key)) {
       return;
     }
     const startedAt = this.clock.now().getTime();
@@ -151,6 +173,21 @@ export class RepoBaseService {
       unattended: true,
     });
     (succeeded ? this.aheadAt : this.aheadFailedAt).set(key, startedAt);
+  }
+
+  private isAheadDue(key: string): boolean {
+    const useful = { key, ms: FETCHED_AHEAD_FOR_MS };
+    if (this.silent.has(key)) {
+      return !this.aheads.has(key) || !this.isWithin(this.aheadSince, useful);
+    }
+    return (
+      !this.aheads.has(key) &&
+      !this.fetches.has(key) &&
+      !this.isWithin(this.aheadFailedAt, {
+        key,
+        ms: NOT_AHEAD_AFTER_A_FAILURE_MS,
+      })
+    );
   }
 
   private async fetchedBase(repo: RepoView): Promise<void> {
@@ -169,9 +206,9 @@ export class RepoBaseService {
     })
       ? (this.aheads.get(key) ?? null)
       : null;
+    const joined = this.silent.has(key) ? null : this.fetches.get(key);
     const own =
-      this.fetches.get(key) ??
-      this.running(this.fetches, { repo, remote, unattended: false });
+      joined ?? this.running(this.fetches, { repo, remote, unattended: false });
     if (ahead === null) {
       await own;
       return;
@@ -186,21 +223,48 @@ export class RepoBaseService {
     { repo, ...fetch }: { repo: RepoView; remote: string; unattended: boolean },
   ): Promise<boolean> {
     const key = keyOf(repo, fetch.remote);
+    const startedAt = this.clock.now().getTime();
     if (fetch.remote === ORIGIN) {
-      this.fetchedAt.set(repo.id, this.clock.now().getTime());
+      this.fetchedAt.set(repo.id, startedAt);
     }
-    const succeeded = this.fetched(repo, fetch)
+    const succeeded = this.fetched(repo, {
+      ...fetch,
+      onHeard: () => {
+        this.hear(key);
+      },
+    })
       .catch((error: unknown) => {
         this.logger.warn("a remote of a repo could not be fetched", {
           err: error,
         });
-        return false;
+        return "failed" as const;
       })
-      .finally(() => {
-        fetches.delete(key);
+      .then((outcome) => {
+        if (fetches.get(key) === succeeded) {
+          fetches.delete(key);
+        }
+        this.judge(key, { outcome, startedAt });
+        return outcome === "done";
       });
     fetches.set(key, succeeded);
     return succeeded;
+  }
+
+  private hear(key: string): void {
+    this.heardAt.set(key, this.clock.now().getTime());
+    this.silent.delete(key);
+  }
+
+  private judge(
+    key: string,
+    { outcome, startedAt }: { outcome: GitFetchOutcome; startedAt: number },
+  ): void {
+    const isLong = this.clock.now().getTime() - startedAt >= SILENT_AFTER_MS;
+    if (outcome !== "unheard" || !isLong) {
+      this.hear(key);
+    } else if ((this.heardAt.get(key) ?? 0) <= startedAt) {
+      this.silent.add(key);
+    }
   }
 
   private isWithin(
@@ -214,16 +278,17 @@ export class RepoBaseService {
 
   private async fetched(
     repo: RepoView,
-    fetch: { remote: string; unattended: boolean },
-  ): Promise<boolean> {
+    fetch: { remote: string; unattended: boolean; onHeard: () => void },
+  ): Promise<GitFetchOutcome> {
     const before = await this.read(repo);
-    if (!(await this.git.fetch(repo.root, fetch))) {
-      return false;
+    const outcome = await this.git.fetch(repo.root, fetch);
+    if (outcome !== "done") {
+      return outcome;
     }
     const after = await this.read(repo);
     if (after?.commit !== before?.commit) {
       this.events.publish(new RepoBaseMovedEvent(repo.id));
     }
-    return true;
+    return outcome;
   }
 }
