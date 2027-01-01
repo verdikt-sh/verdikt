@@ -379,7 +379,7 @@ export class FlowService implements OnApplicationBootstrap {
   }
 
   public list(input: Omit<LaunchableInput, "from">): Promise<LaunchableFlows> {
-    return this.catalog.launchable({ ...input, from: "base" });
+    return this.catalog.launchable({ ...input, from: "base", early: true });
   }
 
   public changeTargetOf(id: string): Promise<FlowTarget> {

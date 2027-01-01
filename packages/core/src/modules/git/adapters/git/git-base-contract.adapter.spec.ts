@@ -71,6 +71,7 @@ async function onDisk({
     processes: bed.service,
     shell: {
       whenUsable: () => Promise.resolve(),
+      earlyEnvironment: () => null,
       agentEnvironment: (extra) => ({ ...SETUP_ENV, ...extra }),
     },
     logger: new FakeLoggerAdapter(),

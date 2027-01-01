@@ -48,6 +48,23 @@ describe("SkillService", () => {
     });
   });
 
+  it("lists the skills while the login shell hangs", async () => {
+    bed = await bootSkills({
+      hungShell: true,
+      launchEnv: { PATH: "/fake/bin" },
+    });
+    bed.disk.put(`${SKILL_BED_ROOT}/.claude/skills`, [
+      { folder: "ship", text: "" },
+    ]);
+    bed.disk.put(`${IN_MEMORY_HOME}/.claude/skills`, [
+      { folder: "tdd", text: "" },
+    ]);
+
+    const { skills } = await bed.module.get(SkillService).list(bed.repoId);
+
+    expect(skills.map(({ name }) => name)).toEqual(["ship", "tdd"]);
+  });
+
   it("lists the repo's skills first, then the personal ones, each by name", async () => {
     bed = await bootSkills();
     bed.disk.put(`${SKILL_BED_ROOT}/.claude/skills`, [

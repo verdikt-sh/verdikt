@@ -43,6 +43,7 @@ export interface SkillBed {
 
 export interface SkillBedOptions {
   launchEnv?: Record<string, string>;
+  hungShell?: boolean;
 }
 
 export async function bootSkills(
@@ -52,11 +53,15 @@ export async function bootSkills(
   const claudePlugins = new InMemoryClaudePluginsAdapter();
   const shell = new FakeShellEnvironmentAdapter();
   shell.launchEnv = { PATH: "/usr/bin", ...options.launchEnv };
+  shell.results.push(new Promise(() => {}));
   const picker = new FakeFolderPickerAdapter();
   const { module, clock } = await createCoreTestingModule({
     dialect: new InMemoryDatabaseDialectAdapter(),
     migrations: sqliteMigrations,
-    env: { VERDIKT_HOST_ADAPTERS: "fake" },
+    env: {
+      VERDIKT_HOST_ADAPTERS: "fake",
+      VERDIKT_SHELL_ENV: options.hungShell === true ? "read" : "skip",
+    },
     imports: [
       CqrsModule.forRoot(),
       CoreProcessModule.forRoot({ watchdogArgs: [] }),

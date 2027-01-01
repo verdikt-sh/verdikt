@@ -23,6 +23,10 @@ export interface GitRepositoryInput {
   root: string;
 }
 
+export interface GitUserNameInput extends GitRepositoryInput {
+  early?: boolean;
+}
+
 export interface FindRepositoryInput {
   git: string;
   folder: string;
@@ -234,7 +238,7 @@ export interface GitPort {
   developerToolsInstalled(): Promise<boolean>;
   version(executable: string): Promise<string | null>;
   findRepository(input: FindRepositoryInput): Promise<GitRepository | null>;
-  userName(input: GitRepositoryInput): Promise<string | null>;
+  userName(input: GitUserNameInput): Promise<string | null>;
   remoteUrls(input: GitRepositoryInput): Promise<string[]>;
   originUrl(input: GitRepositoryInput): Promise<string | null>;
   defaultBase(input: GitRepositoryInput): Promise<string | null>;

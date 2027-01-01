@@ -6,6 +6,7 @@ import { GitCommitClient } from "@repo/core/modules/git/adapters/git/git-commit.
 import { GitDetachedWorktreeClient } from "@repo/core/modules/git/adapters/git/git-detached-worktree.client";
 import {
   GitExecutableClient,
+  type GitExecutableOptions,
   MAX_BYTES,
   READ_TIMEOUT_MS,
 } from "@repo/core/modules/git/adapters/git/git-executable.client";
@@ -52,6 +53,7 @@ import type {
   GitRemoveInput,
   GitRepository,
   GitRepositoryInput,
+  GitUserNameInput,
   GitTreeBlob,
   GitPathsInput,
   GitTreeFile,
@@ -65,11 +67,10 @@ import type {
 } from "@repo/core/modules/git/adapters/git/git.port";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type { ProcessService } from "@repo/core/modules/process/process.service";
-import type { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 export interface CliGitAdapterOptions {
   processes: Pick<ProcessService, "run">;
-  shell: Pick<ShellEnvironmentService, "agentEnvironment" | "whenUsable">;
+  shell: GitExecutableOptions["shell"];
   logger: Pick<LoggerPort, "warn">;
   needsDeveloperTools: boolean;
 }
@@ -143,11 +144,11 @@ export class CliGitAdapter implements GitPort {
       read: (invocation, read) => this.executable.internal(invocation, read),
     });
     this.bases = new GitBaseClient({
-      read: (invocation) => this.executable.internal(invocation),
+      read: (invocation) => this.executable.read(invocation),
     });
     this.trees = new GitTreeClient({
       read: (invocation, read) =>
-        this.executable.internal(invocation, {
+        this.executable.read(invocation, {
           ...read,
           maxBytes: LIST_MAX_BYTES,
         }),
@@ -196,13 +197,12 @@ export class CliGitAdapter implements GitPort {
     return { root: common.endsWith("/.git") ? dirname(common) : topLevel };
   }
 
-  public async userName({
-    git,
-    root,
-  }: GitRepositoryInput): Promise<string | null> {
+  public async userName(input: GitUserNameInput): Promise<string | null> {
+    const args = ["config", "--get", "user.name"];
     const ran = await this.executable.user({
-      invocation: { git, args: ["config", "--get", "user.name"], cwd: root },
+      invocation: { git: input.git, args, cwd: input.root },
       timeoutMs: READ_TIMEOUT_MS,
+      early: input.early === true,
     });
     if (!succeeded(ran)) {
       return null;

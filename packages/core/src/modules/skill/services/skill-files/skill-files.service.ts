@@ -5,6 +5,7 @@ import {
   AgentProviderService,
   PROJECT_SKILLS_FOLDER,
   SKILL_FILES_AGENT,
+  type SkillFolderOptions,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   RepoService,
@@ -45,10 +46,10 @@ export class SkillFilesService {
     return this.shellEnvironment.claudeCodeFolder(this.disk.home()).folder;
   }
 
-  public async personalFolder(): Promise<string> {
+  public async personalFolder(options?: SkillFolderOptions): Promise<string> {
     const source = this.agents.get(SKILL_FILES_AGENT).sessions?.skills?.source;
     return source?.from === "folders"
-      ? source.personal(this.disk.home())
+      ? source.personal(this.disk.home(), options)
       : join(await this.configFolder(), SKILLS_FOLDER);
   }
 
@@ -59,8 +60,8 @@ export class SkillFilesService {
       : join("~", inHome);
   }
 
-  public async personal(): Promise<SkillFile[]> {
-    return this.disk.files(await this.personalFolder());
+  public async personal(options?: SkillFolderOptions): Promise<SkillFile[]> {
+    return this.disk.files(await this.personalFolder(options));
   }
 
   public async project({

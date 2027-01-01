@@ -202,6 +202,104 @@ describe("ShellEnvironmentService", () => {
     await retrying;
   });
 
+  async function told(
+    shell: Record<string, string>,
+    { early }: { early: boolean },
+  ): Promise<number> {
+    port.results.push(
+      Promise.resolve({ ok: true, env: { PATH: "/shell/bin", ...shell } }),
+    );
+    const target = service();
+    const listener = vi.fn<() => void>();
+    target.onEarlyReadsOutdated(listener);
+    if (early) {
+      target.earlyEnvironment();
+    }
+    await target.whenUsable();
+    return listener.mock.calls.length;
+  }
+
+  describe("the early environment", () => {
+    beforeEach(() => {
+      port.launchEnv = {
+        PATH: "/usr/bin",
+        HOME: "/home/fake",
+        CLAUDECODE: "1",
+      };
+    });
+
+    it("is what the launch gave, while the shell is read, and ends no wait", async () => {
+      const answer = deferred();
+      port.results.push(answer.promise);
+      const target = service();
+      let usable = false;
+
+      const waiting = (async () => {
+        await target.whenUsable();
+        usable = true;
+      })();
+      const early = target.earlyEnvironment();
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(early).toEqual({
+        HOME: "/home/fake",
+        PATH: expect.stringMatching(/^\/usr\/bin:\/opt\/homebrew\/bin/u),
+      });
+      expect(usable).toBe(false);
+      answer.resolve({ ok: true, env: { PATH: "/shell/bin" } });
+      await waiting;
+    });
+
+    it("is absent once the shell answered, failed or is skipped", async () => {
+      const answered = service();
+      await answered.whenUsable();
+      port.results.push(TIMED_OUT, TIMED_OUT);
+      const failed = service();
+      await failed.whenUsable();
+
+      expect(answered.earlyEnvironment()).toBeNull();
+      expect(failed.earlyEnvironment()).toBeNull();
+      expect(service({ mode: "skip" }).earlyEnvironment()).toBeNull();
+    });
+
+    it.each([
+      { HOME: "/home/other" },
+      { XDG_CONFIG_HOME: "/home/fake/dotfiles" },
+      { CLAUDE_CONFIG_DIR: "/home/fake/work" },
+      { GIT_CONFIG_GLOBAL: "/home/fake/dotfiles/gitconfig" },
+    ])("is told outdated when the shell sets %j", async (moved) => {
+      await expect(told(moved, { early: true })).resolves.toBe(1);
+      await expect(told(moved, { early: false })).resolves.toBe(0);
+    });
+
+    it("is not when the shell changes only the PATH and names the usual folders", async () => {
+      await expect(
+        told(
+          {
+            HOME: "/home/fake/",
+            XDG_CONFIG_HOME: "/home/fake/.config",
+            CLAUDE_CONFIG_DIR: "/home/fake/.claude",
+          },
+          { early: true },
+        ),
+      ).resolves.toBe(0);
+    });
+
+    it("is told to a listener that comes late", async () => {
+      port.results.push(
+        Promise.resolve({ ok: true, env: { CLAUDE_CONFIG_DIR: "/work" } }),
+      );
+      const target = service();
+      target.earlyEnvironment();
+      await target.whenUsable();
+      const listener = vi.fn<() => void>();
+
+      target.onEarlyReadsOutdated(listener);
+
+      expect(listener).toHaveBeenCalledOnce();
+    });
+  });
+
   it("makes agents wait for the first read", async () => {
     const answer = deferred();
     port.results.push(answer.promise);

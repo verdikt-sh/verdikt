@@ -26,6 +26,7 @@ import { ProcessService } from "@repo/core/modules/process/process.service";
 import { PtyService } from "@repo/core/modules/pty/pty.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
@@ -320,6 +321,9 @@ async function main({
     agentAccounts: app.get(AgentAccountService),
     automations: app.get(AutomationService),
   };
+  app.get(ShellEnvironmentService).onEarlyReadsOutdated(() => {
+    services.commandWrites.outdated("shellEnvironment");
+  });
   const commandDoors = new CommandDoors({
     services,
     app: desktop,

@@ -111,7 +111,7 @@ export class WorktreeCreationService {
   public async firstName(root: string): Promise<string> {
     const stop = new AbortController();
     const userName = await Promise.race([
-      this.git.userName(root).catch(() => null),
+      this.git.userName(root, { early: true }).catch(() => null),
       delay(FIRST_NAME_WAIT_MS, null, { signal: stop.signal }).catch(
         () => null,
       ),

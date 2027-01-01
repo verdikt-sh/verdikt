@@ -151,11 +151,15 @@ export interface AgentSkill {
   file: string | null;
 }
 
+export interface SkillFolderOptions {
+  readonly early?: boolean;
+}
+
 export type AgentSkillSource =
   | {
       from: "folders";
       project: string;
-      personal(home: string): Promise<string>;
+      personal(home: string, options?: SkillFolderOptions): Promise<string>;
     }
   | {
       from: "agent";

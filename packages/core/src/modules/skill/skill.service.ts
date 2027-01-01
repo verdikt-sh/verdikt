@@ -156,8 +156,8 @@ export class SkillService {
     const ref = await this.repos.startRefOf({ root }, start);
     const [project, personal, personalFolder] = await Promise.all([
       this.files.projectAtStart({ root, ref }),
-      this.files.personal(),
-      this.files.personalFolder(),
+      this.files.personal({ early: true }),
+      this.files.personalFolder({ early: true }),
     ]);
     const sources = { project, personal };
     return {
@@ -248,7 +248,7 @@ export class SkillService {
   public async personal(): Promise<Skill[]> {
     return this.catalog.listed({
       project: [],
-      personal: await this.files.personal(),
+      personal: await this.files.personal({ early: true }),
     });
   }
 

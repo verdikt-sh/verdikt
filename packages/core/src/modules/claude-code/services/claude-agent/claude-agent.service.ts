@@ -7,6 +7,7 @@ import type {
   AgentProviderPort,
   AgentTokenSource,
   ReadyAgent,
+  SkillFolderOptions,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import type {
   AcceptedOptions,
@@ -68,7 +69,7 @@ export class ClaudeAgentService {
           source: {
             from: "folders",
             project: CLAUDE_AGENT.skillsFolder,
-            personal: (home) => this.personalSkillsOf(home),
+            personal: (home, options) => this.personalSkillsOf(home, options),
           },
         },
         steps: { locksFolder: true, refusalIn: () => Promise.resolve(null) },
@@ -98,8 +99,13 @@ export class ClaudeAgentService {
     return claude.find();
   }
 
-  private async personalSkillsOf(home: string): Promise<string> {
-    await this.shellEnvironment.whenUsable();
+  private async personalSkillsOf(
+    home: string,
+    { early = false }: SkillFolderOptions = {},
+  ): Promise<string> {
+    if (!early || this.shellEnvironment.earlyEnvironment() === null) {
+      await this.shellEnvironment.whenUsable();
+    }
     const { folder } = this.shellEnvironment.claudeCodeFolder(home);
     return join(folder, PERSONAL_SKILLS_FOLDER);
   }

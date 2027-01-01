@@ -59,7 +59,11 @@ export interface StartedProcess extends ManagedProcess {
 export type StartThroughInput = Omit<
   StartProcessInput,
   "command" | "args" | "onOutput" | "input"
-> & { beforeStop?: () => Promise<void>; runsInPty?: boolean };
+> & {
+  beforeStop?: () => Promise<void>;
+  runsInPty?: boolean;
+  beforeShell?: boolean;
+};
 
 export type ReadOutputInput = Pick<
   StartProcessInput,
@@ -92,6 +96,7 @@ export interface RunInput {
   env: Record<string, string>;
   timeoutMs: number;
   maxBytes: number;
+  beforeShell?: boolean;
   input?: Uint8Array;
   signal?: AbortSignal;
 }

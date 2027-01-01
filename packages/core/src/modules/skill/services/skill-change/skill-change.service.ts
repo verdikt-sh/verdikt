@@ -314,15 +314,16 @@ export class SkillChangeService {
         differences.added.map(({ source }) => source),
       ),
     );
-    const edited = await this.repos.changedFiles({
-      ...at,
-      paths: [
-        ...compared.flatMap(({ differences }) => differences.edited),
-        ...[...added]
-          .filter(([, change]) => change === "changed")
-          .map(([path]) => path),
-      ],
-    });
+    const paths = [
+      ...compared.flatMap(({ differences }) => differences.edited),
+      ...[...added]
+        .filter(([, change]) => change === "changed")
+        .map(([path]) => path),
+    ];
+    const edited =
+      paths.length === 0
+        ? null
+        : await this.repos.changedFiles({ ...at, paths });
     return new Map(
       compared
         .map(
