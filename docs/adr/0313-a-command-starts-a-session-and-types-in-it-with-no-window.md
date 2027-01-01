@@ -16,7 +16,7 @@ A session used to start when the page opened its terminal, and only the user's k
 
 **`repo.addFolder` takes a path, from a command alone.** Someone who types a command names a folder, and has no window to pick it in. The window's door refuses the procedure, so the page still adds a repository with the folder picker, and learns no path it did not have. `repo.add` and `repo.addFolder` share what comes after the folder is known.
 
-**The page reads again after a command wrote.** It rereads what it changes itself, and nothing told it of a change it did not make. `system.watchCommandWrites` gives a count after each command that wrote, and the page refreshes what it shows.
+**The page reads again after a command wrote.** It rereads what it changes itself, and nothing told it of a change it did not make. `system.watchCommandWrites` gives a count after each command that wrote, and the page refreshes what it shows. A reread never takes back a change the page shows before the host has saved it: it waits for that change, and only for the reads that change touches. A mutation says in its `meta` what it changes and how to tell that the host saved it, as the creation of a task does, which goes on long after its row is saved. One that says nothing holds every reread until it ends, so forgetting to say so costs time and never a row.
 
 Set aside: `session answer <choice>`, since the host reads no choice from the screen and could only press a key and hope; a start that waits for the program before it answers, which would hold a command for as long as a worktree takes to be made; and typing without the bracketed paste when the program did not ask for it.
 
