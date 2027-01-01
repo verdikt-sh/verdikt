@@ -55,6 +55,7 @@ import { type Label, LABEL_REFUSALS, readLabelParts } from "@repo/sdk/label";
 export interface CreateTaskOptions {
   title?: string;
   lockedCopies?: LockedCopiesProvider;
+  startFetched?: boolean;
 }
 
 interface TaskCreation {
@@ -171,7 +172,14 @@ export class TaskCreationService {
   }
 
   private async createdFrom(
-    { props, labels, options, givenTitle, repo, launch }: TaskCreation,
+    {
+      props,
+      labels,
+      options: { startFetched = false, ...options },
+      givenTitle,
+      repo,
+      launch,
+    }: TaskCreation,
     saved: () => void,
   ): Promise<CreateTaskResponseDto> {
     const { startRef } = props;
@@ -252,7 +260,11 @@ export class TaskCreationService {
                       start,
                       flow: launch.flow,
                     }),
-              refresh: () => this.repos.freshStart(repo, startRef),
+              refresh: async () => {
+                if (!startFetched) {
+                  await this.repos.freshStart(repo, startRef);
+                }
+              },
               brought: launch === null ? [] : this.flows.broughtIn(launch),
               ...options,
             },
@@ -391,7 +403,9 @@ export class TaskCreationService {
         prompt: prompt ?? task.title,
         launchNote,
         startRef,
-        refresh: () => this.repos.freshStart(repo, startRef),
+        refresh: async () => {
+          await this.repos.freshStart(repo, startRef);
+        },
         brought: await this.flows.broughtOf(taskId),
         beforeUse: (folder) => this.flows.toolsCompared({ taskId, folder }),
       },

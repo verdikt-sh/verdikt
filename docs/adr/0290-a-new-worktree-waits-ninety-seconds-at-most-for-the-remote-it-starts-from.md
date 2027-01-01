@@ -14,6 +14,6 @@ status: accepted
 
 **Nothing waits when there is nothing to fetch**: a local start branch, a repo with no base ref when no branch was chosen, a task in the checkout. A task picked up from another member does not wait either: it keeps starting from the last fetch.
 
-Consequences: a flow is read before the wait, so its worktree may be slightly newer than the flow it runs, and Run again compares that as any other change ([ADR-0279](0279-the-modified-flow-of-a-run-is-read-in-the-worktree-of-its-task.md)). A crash during the wait leaves no worktree written down, the case where ADR-0268 has a retry take the current choice of the repo.
+Consequences: a flow is read before the wait, so its worktree may be slightly newer than the flow it runs, and Run again compares that as any other change ([ADR-0279](0279-the-modified-flow-of-a-run-is-read-in-the-worktree-of-its-task.md)). A run of an automation waits before its flow is read instead, once more when that fetch failed, and its worktree starts from there without another fetch. A crash during the wait leaves no worktree written down, the case where ADR-0268 has a retry take the current choice of the repo.
 
 Set aside: failing the task when the fetch fails, which would stop all work offline; stopping the fetch at the ninety seconds, which would throw away what a slow network has nearly brought; recording the commit a task started from, which nothing needs.

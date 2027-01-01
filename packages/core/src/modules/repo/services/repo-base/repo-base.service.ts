@@ -22,7 +22,7 @@ const REMOTE_BRANCH = /^refs\/remotes\/(?<remote>[^/]+)\//u;
 @Injectable()
 export class RepoBaseService {
   private readonly fetchedAt = new Map<string, number>();
-  private readonly fetches = new Map<string, Promise<void>>();
+  private readonly fetches = new Map<string, Promise<boolean>>();
   private readonly logger: LoggerPort;
 
   public constructor(
@@ -65,14 +65,19 @@ export class RepoBaseService {
   public async freshStart(
     repo: RepoView,
     startRef: string | null,
-  ): Promise<void> {
-    const late = Promise.withResolvers<void>();
+  ): Promise<boolean> {
+    const late = Promise.withResolvers<boolean>();
     const timer = this.clock.timer(
       new Date(this.clock.now().getTime() + FRESH_LIMIT_MS),
-      late.resolve,
+      () => {
+        late.resolve(false);
+      },
     );
     try {
-      await Promise.race([this.fetchedStart(repo, startRef), late.promise]);
+      return await Promise.race([
+        this.fetchedStart(repo, startRef),
+        late.promise,
+      ]);
     } finally {
       timer.cancel();
     }
@@ -81,26 +86,23 @@ export class RepoBaseService {
   private async fetchedStart(
     repo: RepoView,
     startRef: string | null,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (startRef === null) {
-      await this.fetchedBase(repo);
-      return;
+      return this.fetchedBase(repo);
     }
     const remote = REMOTE_BRANCH.exec(startRef)?.groups?.remote ?? null;
-    if (remote !== null) {
-      await this.fetching(repo, remote);
-    }
+    return remote === null || this.fetching(repo, remote);
   }
 
-  private async fetchedBase(repo: RepoView): Promise<void> {
+  private async fetchedBase(repo: RepoView): Promise<boolean> {
     if ((await this.read(repo)) === null) {
       this.fetchedAt.delete(repo.id);
-      return;
+      return true;
     }
-    await this.fetching(repo, ORIGIN);
+    return this.fetching(repo, ORIGIN);
   }
 
-  private fetching(repo: RepoView, remote: string): Promise<void> {
+  private fetching(repo: RepoView, remote: string): Promise<boolean> {
     const key = `${repo.id}/${remote}`;
     const running = this.fetches.get(key) ?? null;
     if (running !== null) {
@@ -114,6 +116,7 @@ export class RepoBaseService {
         this.logger.warn("a remote of a repo could not be fetched", {
           err: error,
         });
+        return false;
       })
       .finally(() => {
         this.fetches.delete(key);
@@ -122,14 +125,15 @@ export class RepoBaseService {
     return fetch;
   }
 
-  private async fetched(repo: RepoView, remote: string): Promise<void> {
+  private async fetched(repo: RepoView, remote: string): Promise<boolean> {
     const before = await this.read(repo);
     if (!(await this.git.fetch(repo.root, remote))) {
-      return;
+      return false;
     }
     const after = await this.read(repo);
     if (after?.commit !== before?.commit) {
       this.events.publish(new RepoBaseMovedEvent(repo.id));
     }
+    return true;
   }
 }
