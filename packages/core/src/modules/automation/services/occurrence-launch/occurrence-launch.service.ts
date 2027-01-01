@@ -59,10 +59,31 @@ export interface ShownToApprove {
   flowTrusts: readonly ShownFlowTrust[];
 }
 
+export interface LaunchLine {
+  fetched: (fetch: () => Promise<boolean>) => Promise<void>;
+  inTurn: <Result>(work: () => Promise<Result>) => Promise<Result | null>;
+}
+
 interface StartInput {
   automation: AutomationAggregate;
   launch: AutomationLaunch;
 }
+
+interface FetchedLaunch {
+  automation: AutomationAggregate;
+  repo: RepoView | null;
+}
+
+type LaunchOutcome = "settled" | "changed";
+
+const ALONE: LaunchLine = {
+  fetched: async (fetch) => {
+    if (!(await fetch())) {
+      await fetch();
+    }
+  },
+  inTurn: (work) => work(),
+};
 
 @Injectable()
 export class OccurrenceLaunchService {
@@ -120,10 +141,10 @@ export class OccurrenceLaunchService {
     }
   }
 
-  public async launch({
-    id,
-    automationId,
-  }: Pick<OccurrenceAggregate, "id" | "automationId">): Promise<void> {
+  public async launch(
+    { id, automationId }: Pick<OccurrenceAggregate, "id" | "automationId">,
+    line: LaunchLine = ALONE,
+  ): Promise<void> {
     await this.#launches
       .run(automationId, async () => {
         const occurrence = await this.occurrences.getById(id);
@@ -131,7 +152,7 @@ export class OccurrenceLaunchService {
           return;
         }
         try {
-          await this.launched(occurrence);
+          await this.launched(occurrence, line);
         } catch (error) {
           await this.failed(occurrence, error);
         }
@@ -216,7 +237,10 @@ export class OccurrenceLaunchService {
     }
   }
 
-  private async launched(occurrence: OccurrenceAggregate): Promise<void> {
+  private async launched(
+    occurrence: OccurrenceAggregate,
+    line: LaunchLine,
+  ): Promise<void> {
     if (await this.hasTask(occurrence)) {
       await this.started(occurrence);
       return;
@@ -232,46 +256,49 @@ export class OccurrenceLaunchService {
     }
     const repo = await this.checks.repoOf(automation.repo.id);
     if (repo !== null) {
-      await this.fetchedStart(repo);
+      await line.fetched(() => this.repos.freshStart(repo, repo.startRef));
     }
+    const outcome = await line.inTurn(() =>
+      this.launchedFetched(occurrence, { automation, repo }),
+    );
+    if (outcome === "changed") {
+      await this.launched(occurrence, line);
+    }
+  }
+
+  private async launchedFetched(
+    occurrence: OccurrenceAggregate,
+    { automation, repo }: FetchedLaunch,
+  ): Promise<LaunchOutcome> {
     if (await this.changedSince(automation)) {
-      await this.launched(occurrence);
-      return;
+      return "changed";
     }
     const check = await this.checks.of(automation, repo);
     if (await this.changedSince(automation)) {
-      await this.launched(occurrence);
-      return;
+      return "changed";
     }
     if (check.kind === "paused") {
       await this.pausedAs(automation, check.pause);
       await this.skipped(occurrence, "paused");
-      return;
+      return "settled";
     }
     await this.pausedAs(automation, null);
     if (check.kind === "held") {
       await this.held(occurrence, check.hold);
-      return;
+      return "settled";
     }
-    await this.start(occurrence, { automation, launch: check.launch });
-  }
-
-  private async fetchedStart(repo: RepoView): Promise<void> {
-    if (!(await this.repos.freshStart(repo, repo.startRef))) {
-      await this.repos.freshStart(repo, repo.startRef);
-    }
+    return this.start(occurrence, { automation, launch: check.launch });
   }
 
   private async start(
     occurrence: OccurrenceAggregate,
     { automation, launch: { ask, choice, nowSecret } }: StartInput,
-  ): Promise<void> {
+  ): Promise<LaunchOutcome> {
     if (ask.inputs !== null && nowSecret.length > 0) {
       await this.hide(automation, { inputs: ask.inputs, nowSecret });
     }
     if (await this.changedSince(automation)) {
-      await this.launched(occurrence);
-      return;
+      return "changed";
     }
     const attached = await this.preferences.attachedOrganisations();
     await this.tasks.create(
@@ -305,6 +332,7 @@ export class OccurrenceLaunchService {
       },
     );
     await this.started(occurrence);
+    return "settled";
   }
 
   private async failed(

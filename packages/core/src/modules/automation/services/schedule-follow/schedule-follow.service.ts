@@ -1,5 +1,6 @@
 import { Inject, Injectable, type OnModuleDestroy } from "@nestjs/common";
 import { CoalescedRun } from "@repo/core/libs/async/coalesced-run";
+import { PlacedSlots } from "@repo/core/libs/async/placed-slots";
 import {
   AUTOMATION_REPOSITORY,
   type AutomationRepositoryPort,
@@ -9,7 +10,10 @@ import type { OccurrenceAggregate } from "@repo/core/modules/automation/domain/o
 import type { LateReason } from "@repo/core/modules/automation/domain/occurrence/occurrence.types";
 import { AutomationNoticeService } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
 import { AutomationRecheckService } from "@repo/core/modules/automation/services/automation-recheck/automation-recheck.service";
-import { OccurrenceLaunchService } from "@repo/core/modules/automation/services/occurrence-launch/occurrence-launch.service";
+import {
+  type LaunchLine,
+  OccurrenceLaunchService,
+} from "@repo/core/modules/automation/services/occurrence-launch/occurrence-launch.service";
 import {
   type DueRun,
   LATE_AFTER_MS,
@@ -25,15 +29,30 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
 export const LONGEST_WAIT_MS = 15 * 60_000;
 
+export const FETCHES_AT_ONCE = 4;
+
+export const FETCH_AGAIN_AFTER_MS = 5000;
+
+export const LETS_PASS_MS = 250;
+
 interface Watch {
   since: Date;
   lookedAt: Date;
   wakesAt: Date;
 }
 
+interface LookLine extends LaunchLine {
+  fetchedOnce: (fetch: () => Promise<boolean>) => Promise<boolean>;
+}
+
 interface StartInTurn {
-  automationId: string;
-  start: () => Promise<void>;
+  automation: AutomationAggregate;
+  start: (line: LookLine) => Promise<void>;
+}
+
+interface PlaceInLook {
+  turns: PlacedSlots;
+  place: number;
 }
 
 @Injectable()
@@ -44,6 +63,8 @@ export class ScheduleFollowService implements OnModuleDestroy {
   #timer: ClockTimer | null = null;
   #watch: Watch | null = null;
   #woke = false;
+  readonly #fetches = new Map<string, PlacedSlots>();
+  #places = 0;
   readonly #lastStarts = new Map<string, Promise<void>>();
   readonly #rechecking = new Set<string>();
   #timeZone: string | null = null;
@@ -124,7 +145,7 @@ export class ScheduleFollowService implements OnModuleDestroy {
           this.notFollowed(automation, error);
         }
       }
-      void this.startInTurn(starts);
+      this.startInTurn(starts);
       await this.automations.saveCheckedUntil(checked, at);
     } catch (error) {
       this.#logger.error("the schedules of automations were not followed", {
@@ -138,50 +159,103 @@ export class ScheduleFollowService implements OnModuleDestroy {
     automation: AutomationAggregate,
     { due, look }: { due: DueRun; look: Look },
   ): StartInTurn | null {
-    const { id: automationId } = automation;
     if (due.kind === "reserved") {
       return {
-        automationId,
-        start: () => this.launches.launch(due.occurrence),
+        automation,
+        start: (line) => this.launches.launch(due.occurrence, line),
       };
     }
     if (due.kind !== "paused") {
       return null;
     }
-    this.#rechecking.add(automationId);
+    this.#rechecking.add(automation.id);
     return {
-      automationId,
-      start: () =>
+      automation,
+      start: (line) =>
         this.startAfterPause(automation, {
-          scheduledFor: due.scheduledFor,
-          look,
+          due: { scheduledFor: due.scheduledFor, look },
+          line,
         }),
     };
   }
 
-  private async startInTurn(starts: readonly StartInTurn[]): Promise<void> {
-    const turns = starts.map(({ automationId, start }) => {
-      const before = this.#lastStarts.get(automationId) ?? Promise.resolve();
-      const { promise, resolve } = Promise.withResolvers<void>();
-      this.#lastStarts.set(automationId, promise);
-      return { start, before, done: resolve };
-    });
-    for (const { start, before, done } of turns) {
-      await before;
-      if (this.isFollowing()) {
-        await start();
+  private startInTurn(starts: readonly StartInTurn[]): void {
+    const turns = this.slots(1);
+    for (const { automation, start } of starts) {
+      const place = this.#places;
+      this.#places += 1;
+      const before = this.#lastStarts.get(automation.id) ?? Promise.resolve();
+      const line = this.lineOf(automation, { turns, place });
+      const queues = [turns, this.fetchesOf(automation)];
+      for (const queue of queues) {
+        queue.expect(place);
       }
-      done();
+      this.#lastStarts.set(
+        automation.id,
+        before
+          .then(() => (this.isFollowing() ? start(line) : undefined))
+          .finally(() => {
+            for (const queue of queues) {
+              queue.expectNoMore(place);
+            }
+          }),
+      );
     }
+  }
+
+  private lineOf(
+    automation: AutomationAggregate,
+    { turns, place }: PlaceInLook,
+  ): LookLine {
+    const fetchedOnce = (fetch: () => Promise<boolean>): Promise<boolean> =>
+      this.fetchesOf(automation).run(place, () =>
+        this.isFollowing() ? fetch() : Promise.resolve(false),
+      );
+    return {
+      fetchedOnce,
+      fetched: async (fetch) => {
+        if (!(await fetchedOnce(fetch)) && this.isFollowing()) {
+          await this.passed(FETCH_AGAIN_AFTER_MS);
+          await fetchedOnce(fetch);
+        }
+      },
+      inTurn: (work) =>
+        turns.run(place, () =>
+          this.isFollowing() ? work() : Promise.resolve(null),
+        ),
+    };
+  }
+
+  private fetchesOf({ repo }: AutomationAggregate): PlacedSlots {
+    const [server = ""] = repo.remote?.split("/", 1) ?? [];
+    const fetches = this.#fetches.get(server) ?? this.slots(FETCHES_AT_ONCE);
+    this.#fetches.set(server, fetches);
+    return fetches;
+  }
+
+  private slots(size: number): PlacedSlots {
+    return new PlacedSlots(size, () => this.passed(LETS_PASS_MS));
+  }
+
+  private passed(ms: number): Promise<void> {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    this.clock.timer(new Date(this.clock.now().getTime() + ms), resolve);
+    return promise;
   }
 
   private async startAfterPause(
     automation: AutomationAggregate,
-    due: PausedDue,
+    { due, line }: { due: PausedDue; line: LookLine },
   ): Promise<void> {
     let occurrence: OccurrenceAggregate | null = null;
     try {
-      await this.rechecks.recheckDue(automation.id);
+      const checked = await line.fetchedOnce(async () => {
+        await this.rechecks.recheckDue(automation.id);
+        return true;
+      });
+      if (!checked) {
+        return;
+      }
       occurrence = await this.dues.takeAfterPause(automation, due);
       this.#rechecking.delete(automation.id);
       void this.look();
@@ -190,7 +264,7 @@ export class ScheduleFollowService implements OnModuleDestroy {
       this.notFollowed(automation, error);
     }
     if (occurrence !== null) {
-      await this.launches.launch(occurrence);
+      await this.launches.launch(occurrence, line);
     }
   }
 
