@@ -10,18 +10,38 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { eventLoopTurn } from "@repo/core/libs/async/event-loop-turn";
 import { NodeShellEnvironmentAdapter } from "@repo/core/modules/shell-environment/adapters/shell-environment/node-shell-environment.adapter";
 import type {
   ShellReadMode,
   ShellReadResult,
 } from "@repo/core/modules/shell-environment/adapters/shell-environment/shell-environment.port";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 const RUN_COMMAND = 'for last; do :; done; eval "$last"';
 const LONG_TIMEOUT_MS = 20_000;
 const SHORT_TIMEOUT_MS = 100;
 const LONG_GRACE_MS = 10_000;
 const FILE_WAIT_MS = 15_000;
+const LONGER_THAN_THE_DRAIN_MS = 1000;
+const WRITTEN_WAIT_MS = 15_000;
+
+function busyUntilWritten(path: string): void {
+  const deadline = performance.now() + WRITTEN_WAIT_MS;
+  while (!existsSync(path)) {
+    if (performance.now() > deadline) {
+      throw new Error(`nothing wrote ${path} in time`);
+    }
+  }
+}
 
 function isAlive(pid: number): boolean {
   try {
@@ -375,6 +395,36 @@ exit 7
       reason: "exited-without-output",
       detail: "exit code 7",
     });
+  });
+
+  it("reads what the shell wrote before its end, even when the host was too busy to read it", async () => {
+    const asked = join(directory, "asked");
+    const written = join(directory, "written");
+    writeShell(`
+(while [ ! -e ${asked} ]; do sleep 0.01; done
+${RUN_COMMAND}
+: > ${written}) &
+exit 0
+`);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const reading = read(adapter());
+    while (vi.getTimerCount() === 0) {
+      await eventLoopTurn();
+    }
+    const untilItsEnd = vi.getTimerCount();
+    while (vi.getTimerCount() === untilItsEnd) {
+      await eventLoopTurn();
+    }
+    writeFileSync(asked, "");
+    busyUntilWritten(written);
+    vi.advanceTimersByTime(LONGER_THAN_THE_DRAIN_MS);
+
+    const env = expectEnv(await reading);
+
+    expect(env.PATH).toBe("/usr/bin:/bin");
   });
 
   it("stops the shell when the read is cancelled", async () => {

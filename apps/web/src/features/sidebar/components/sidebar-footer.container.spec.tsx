@@ -18,7 +18,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { seedCurrentConnection } from "~/__tests__/current-connection";
 import { NORTHWIND_ID } from "~/__tests__/server-state";
@@ -84,6 +84,10 @@ vi.mock("~/lib/host", async () => {
     onHostConnectionChange: () => () => undefined,
   };
 });
+
+beforeAll(async () => {
+  await import("~/features/sidebar/components/organisation-dropdown");
+}, 60_000);
 
 beforeEach(() => {
   host.setPreference.mockReset();
@@ -346,7 +350,8 @@ it("keeps Syncing shown for 400 ms before Synced", async () => {
 });
 
 async function openMenu(name: RegExp) {
-  fireEvent.pointerDown(await screen.findByRole("button", { name }), {
+  await screen.findByRole("button", { name });
+  fireEvent.pointerDown(screen.getByRole("button", { name }), {
     button: 0,
     ctrlKey: false,
   });

@@ -291,7 +291,9 @@ function restoreOptions(
         queryKey: taskListQuery().queryKey,
       });
     },
-    onSettled: () => invalidateArchived(queryClient),
+    onSettled: () => {
+      void invalidateArchived(queryClient);
+    },
   };
 }
 

@@ -1,5 +1,3 @@
-import { setTimeout as sleep } from "node:timers/promises";
-
 import { EventBus } from "@nestjs/cqrs";
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import {
@@ -17,7 +15,7 @@ import {
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
-import { STATUS_REPORT_TIMINGS } from "@repo/core/modules/session/services/session-status-report/session-status-report.config";
+import { DEFAULT_STATUS_REPORT_TIMINGS } from "@repo/core/modules/session/services/session-status-report/session-status-report.config";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import {
@@ -28,9 +26,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
 const SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
-const INTERRUPTED_MS = 60;
-const REPLIED_MS = 180;
-const BOTH_WINDOWS_PASSED_MS = 320;
+const { interruptedMs: INTERRUPTED_MS, repliedMs: REPLIED_MS } =
+  DEFAULT_STATUS_REPORT_TIMINGS;
 
 class LateHookReceiver extends FakeHookReceiverAdapter {
   public report: OnHookReport = () => undefined;
@@ -50,13 +47,7 @@ describe("SessionStatusReportService", () => {
   beforeEach(async () => {
     receiver = new LateHookReceiver();
     bed = await bootTaskCreation({
-      overrides: [
-        { provide: HOOK_RECEIVER_PORT, useValue: receiver },
-        {
-          provide: STATUS_REPORT_TIMINGS,
-          useValue: { interruptedMs: INTERRUPTED_MS, repliedMs: REPLIED_MS },
-        },
-      ],
+      overrides: [{ provide: HOOK_RECEIVER_PORT, useValue: receiver }],
     });
     sessions = bed.module.get(SessionService);
     await sessions.create({
@@ -72,9 +63,11 @@ describe("SessionStatusReportService", () => {
       token = start.env.VERDIKT_HOOK_TOKEN ?? "";
       return Promise.resolve(null);
     });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     await bed.module.close();
   });
 
@@ -101,10 +94,14 @@ describe("SessionStatusReportService", () => {
     await expect(status()).resolves.toBe("working");
   }
 
-  async function statusOnceSettled(): Promise<string | undefined> {
-    await sleep(BOTH_WINDOWS_PASSED_MS);
+  async function statusAfter(ms: number): Promise<string | undefined> {
+    vi.advanceTimersByTime(ms);
     await applied();
     return status();
+  }
+
+  function statusOnceSettled(): Promise<string | undefined> {
+    return statusAfter(Math.max(INTERRUPTED_MS, REPLIED_MS));
   }
 
   it("ends a working reply at idle once claude reports idle and nothing follows", async () => {
@@ -113,9 +110,7 @@ describe("SessionStatusReportService", () => {
     sessions.reported(SESSION, "idle");
 
     await expect(status()).resolves.toBe("working");
-    await vi.waitFor(async () => {
-      await expect(status()).resolves.toBe("idle");
-    });
+    await expect(statusAfter(INTERRUPTED_MS)).resolves.toBe("idle");
   });
 
   it("ends a reply that needed input at idle once claude reports idle", async () => {
@@ -125,9 +120,7 @@ describe("SessionStatusReportService", () => {
 
     sessions.reported(SESSION, "idle");
 
-    await vi.waitFor(async () => {
-      await expect(status()).resolves.toBe("idle");
-    });
+    await expect(statusAfter(INTERRUPTED_MS)).resolves.toBe("idle");
   });
 
   it("ends the reply though a report older than one already applied, late on its way, says a prompt was submitted", async () => {
@@ -249,12 +242,9 @@ describe("SessionStatusReportService", () => {
     await working();
 
     sessions.reported(SESSION, "done");
-    await sleep(INTERRUPTED_MS * 2);
 
-    await expect(status()).resolves.toBe("working");
-    await vi.waitFor(async () => {
-      await expect(status()).resolves.toBe("unread");
-    });
+    await expect(statusAfter(REPLIED_MS - 1)).resolves.toBe("working");
+    await expect(statusAfter(1)).resolves.toBe("unread");
   });
 
   it("ends it at idle on the viewed session", async () => {
@@ -263,9 +253,7 @@ describe("SessionStatusReportService", () => {
 
     sessions.reported(SESSION, "done");
 
-    await vi.waitFor(async () => {
-      await expect(status()).resolves.toBe("idle");
-    });
+    await expect(statusAfter(REPLIED_MS)).resolves.toBe("idle");
   });
 
   it("leaves the reply a new prompt started when done came just before", async () => {
@@ -302,9 +290,7 @@ describe("SessionStatusReportService", () => {
 
     sessions.reported(SESSION, "working");
     sessions.reported(SESSION, "idle");
-    await vi.waitFor(async () => {
-      await expect(status()).resolves.toBe("idle");
-    });
+    await expect(statusAfter(INTERRUPTED_MS)).resolves.toBe("idle");
     sessions.reported(SESSION, "idle");
     await statusOnceSettled();
 

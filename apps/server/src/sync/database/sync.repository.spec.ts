@@ -423,26 +423,34 @@ describe("SyncRepository.changesAfter", () => {
       const reached = seq + Math.floor(random() * 3);
       await reach(reached);
 
-      for (const memberId of VIEWERS) {
-        const expected = await visibleTo(memberId);
-        const uncut = await pull({ memberId });
-        expect(uncut).toMatchObject({ cursor: reached, more: false });
-        expect(namesOf(uncut.changes)).toEqual(expected);
+      const readings = VIEWERS.map((memberId) => ({
+        memberId,
+        windows: [1, 5_000, 60_000, 400_000].map((largestBytes) => ({
+          largestBytes,
+          limit: pick([1, 7, 50, SYNC_PULL_MAX_CHANGES]),
+          after: pick([0, 0, Math.floor(random() * reached)]),
+        })),
+      }));
+      await Promise.all(
+        readings.map(async ({ memberId, windows }) => {
+          const expected = await visibleTo(memberId);
+          const uncut = await pull({ memberId });
+          expect(uncut).toMatchObject({ cursor: reached, more: false });
+          expect(namesOf(uncut.changes)).toEqual(expected);
 
-        for (const largestBytes of [1, 5_000, 60_000, 400_000]) {
-          const limit = pick([1, 7, 50, SYNC_PULL_MAX_CHANGES]);
-          const after = pick([0, 0, Math.floor(random() * reached)]);
-          const pages = await drain({ memberId, after, limit, largestBytes });
+          for (const window of windows) {
+            const pages = await drain({ memberId, ...window });
 
-          expect(changesOf(pages)).toEqual(
-            uncut.changes.filter((change) => change.seq > after),
-          );
-          expect(pages.at(-1)?.cursor).toBe(reached);
-          for (const { changes } of pages) {
-            expect(changes.length).toBeLessThanOrEqual(limit);
+            expect(changesOf(pages)).toEqual(
+              uncut.changes.filter((change) => change.seq > window.after),
+            );
+            expect(pages.at(-1)?.cursor).toBe(reached);
+            for (const { changes } of pages) {
+              expect(changes.length).toBeLessThanOrEqual(window.limit);
+            }
           }
-        }
-      }
+        }),
+      );
     },
   );
 

@@ -8,6 +8,7 @@ import type {
 } from "@repo/sdk";
 import {
   type QueryClient,
+  type QueryKey,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -23,6 +24,10 @@ type Follow = {
   script: ScriptName;
   signal: AbortSignal;
 };
+
+function readTimeOf(queryClient: QueryClient, queryKey: QueryKey): number {
+  return queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0;
+}
 
 function isLive(run: ScriptRun | undefined): boolean {
   return run?.state.status === "starting" || run?.state.status === "running";
@@ -44,18 +49,20 @@ async function follow({
   signal,
 }: Follow): Promise<void> {
   const { queryKey } = scriptRunQuery(taskId, script);
+  const readAt = readTimeOf(queryClient, queryKey);
   const after = queryClient.getQueryData(queryKey)?.next ?? 0;
   const changes = await orpc.script.watchRun.call(
     { taskId, script, after },
     { signal },
   );
   for await (const change of changes) {
-    const updatedAt =
-      queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? Date.now();
+    if (signal.aborted || readTimeOf(queryClient, queryKey) !== readAt) {
+      return;
+    }
     queryClient.setQueryData(
       queryKey,
       (run) => (run === undefined ? run : applied(run, change)),
-      { updatedAt },
+      { updatedAt: readAt },
     );
   }
 }
@@ -108,6 +115,7 @@ async function followStep({
   signal: AbortSignal;
 }): Promise<void> {
   const { queryKey } = stepScriptRunQuery(input);
+  const readAt = readTimeOf(queryClient, queryKey);
   const read = queryClient.getQueryData(queryKey);
   const after = read?.status === "running" ? read.log.next : 0;
   const changes = await orpc.script.watchStep.call(
@@ -115,10 +123,11 @@ async function followStep({
     { signal },
   );
   for await (const change of changes) {
-    const updatedAt =
-      queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? Date.now();
+    if (signal.aborted || readTimeOf(queryClient, queryKey) !== readAt) {
+      return;
+    }
     queryClient.setQueryData(queryKey, (step) => stepApplied(step, change), {
-      updatedAt,
+      updatedAt: readAt,
     });
   }
 }

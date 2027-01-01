@@ -18,6 +18,7 @@ import {
 import { PTY_INPUT_MAX_CHARS } from "@repo/core/modules/pty/pty.config";
 import { PtyRunnerService } from "@repo/core/modules/pty/services/pty-runner/pty-runner.service";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
+import { portsSettled } from "@repo/core/test-utils/ports-settled";
 import { Terminal } from "@xterm/headless";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -425,12 +426,6 @@ function charsIn(frames: unknown[]): number {
   );
 }
 
-function settle(): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, 20);
-  });
-}
-
 describe("PtyRunnerService holding output the page has not read", () => {
   let ptys: FakePtyAdapter;
   let logger: FakeLoggerAdapter;
@@ -477,12 +472,12 @@ describe("PtyRunnerService holding output the page has not read", () => {
     const { pty, frames } = open();
 
     pty.emit("a".repeat(WINDOW));
-    await settle();
+    await portsSettled();
     pty.emit("b".repeat(ABOVE_PAUSE - 1));
-    await settle();
+    await portsSettled();
     expect(pty.paused).toBe(false);
     pty.emit("c");
-    await settle();
+    await portsSettled();
 
     expect(pty.paused).toBe(true);
     expect(charsIn(frames)).toBe(WINDOW);
@@ -493,7 +488,7 @@ describe("PtyRunnerService holding output the page has not read", () => {
     pty.emit("a".repeat(WINDOW));
     pty.emit("b".repeat(ABOVE_PAUSE));
     pty.emit("tail");
-    await settle();
+    await portsSettled();
 
     postMessagePortMessage(page, WINDOW);
 
@@ -511,14 +506,14 @@ describe("PtyRunnerService holding output the page has not read", () => {
   it("bounds an acknowledgement larger than what was sent", async () => {
     const { pty, page, frames } = open();
     pty.emit("a".repeat(WINDOW + 10));
-    await settle();
+    await portsSettled();
 
     postMessagePortMessage(page, Number.MAX_SAFE_INTEGER);
     await vi.waitFor(() => {
       expect(charsIn(frames)).toBe(WINDOW + 10);
     });
     pty.emit("b".repeat(WINDOW + 10));
-    await settle();
+    await portsSettled();
 
     expect(charsIn(frames)).toBe(WINDOW + WINDOW);
   });
@@ -526,7 +521,7 @@ describe("PtyRunnerService holding output the page has not read", () => {
   it("refuses an acknowledgement that is not a whole count of zero or more", async () => {
     const { pty, page, frames } = open();
     pty.emit("a".repeat(WINDOW + 10));
-    await settle();
+    await portsSettled();
 
     postMessagePortMessage(page, Number.POSITIVE_INFINITY);
     postMessagePortMessage(page, Number.NaN);
@@ -545,7 +540,7 @@ describe("PtyRunnerService holding output the page has not read", () => {
     const { pty, page, frames } = open();
     pty.emit("a".repeat(WINDOW));
     pty.emit("b".repeat(100));
-    await settle();
+    await portsSettled();
     postMessagePortMessage(page, 60);
     await vi.waitFor(() => {
       expect(charsIn(frames)).toBe(WINDOW + 60);
@@ -553,7 +548,7 @@ describe("PtyRunnerService holding output the page has not read", () => {
 
     postMessagePortMessage(page, 10);
     postMessagePortMessage(page, 60);
-    await settle();
+    await portsSettled();
 
     expect(charsIn(frames)).toBe(WINDOW + 60);
     expect(logger.entries).toEqual([]);
@@ -563,11 +558,11 @@ describe("PtyRunnerService holding output the page has not read", () => {
     const { pty, page } = open();
     pty.emit("a".repeat(WINDOW));
     pty.emit("b".repeat(ABOVE_PAUSE));
-    await settle();
+    await portsSettled();
     expect(pty.paused).toBe(true);
 
     postMessagePortMessage(page, ABOVE_PAUSE - RESUME_BELOW);
-    await settle();
+    await portsSettled();
     expect(pty.paused).toBe(true);
 
     postMessagePortMessage(page, ABOVE_PAUSE - RESUME_BELOW + 1);
@@ -581,10 +576,10 @@ describe("PtyRunnerService holding output the page has not read", () => {
     pty.emit("a".repeat(WINDOW));
     pty.emit("ab\uD83D");
     pty.emit("\uDE00cd");
-    await settle();
+    await portsSettled();
 
     postMessagePortMessage(page, 3);
-    await settle();
+    await portsSettled();
     postMessagePortMessage(page, 6);
 
     await vi.waitFor(() => {
@@ -599,7 +594,7 @@ describe("PtyRunnerService holding output the page has not read", () => {
     }
     const last = open();
     last.pty.emit("waits");
-    await settle();
+    await portsSettled();
     expect(charsIn(last.frames)).toBe(0);
 
     postMessagePortMessage(firstOf(full).page, WINDOW);
@@ -614,11 +609,11 @@ describe("PtyRunnerService holding output the page has not read", () => {
     pty.emit("a".repeat(WINDOW));
     pty.emit("b".repeat(ABOVE_PAUSE));
     pty.emit("last words");
-    await settle();
+    await portsSettled();
     expect(pty.paused).toBe(true);
 
     pty.exit({ code: 0, signal: null, error: null });
-    await settle();
+    await portsSettled();
     expect(charsIn(frames)).toBe(WINDOW);
     expect(frames).not.toContainEqual({ exit: { code: 0, signal: null } });
 
@@ -639,7 +634,7 @@ describe("PtyRunnerService holding output the page has not read", () => {
     }
     const waiting = open();
     waiting.pty.emit("w".repeat(ABOVE_PAUSE));
-    await settle();
+    await portsSettled();
     expect(waiting.pty.paused).toBe(true);
     const ended = firstOf(full);
     let endedClosed = false;
@@ -651,7 +646,7 @@ describe("PtyRunnerService holding output the page has not read", () => {
     await vi.waitFor(() => {
       expect(ended.frames.at(-1)).toEqual({ exit: { code: 0, signal: null } });
     });
-    await settle();
+    await portsSettled();
     expect(charsIn(waiting.frames)).toBe(0);
     expect(endedClosed).toBe(false);
 
@@ -673,7 +668,7 @@ describe("PtyRunnerService holding output the page has not read", () => {
     }
     const waiting = open();
     waiting.pty.emit("w".repeat(ABOVE_PAUSE));
-    await settle();
+    await portsSettled();
     const gone = firstOf(full);
 
     gone.page.close();
@@ -688,7 +683,7 @@ describe("PtyRunnerService holding output the page has not read", () => {
     await vi.waitFor(() => {
       expect(charsIn(next.frames)).toBe(WINDOW - ABOVE_PAUSE);
     });
-    await settle();
+    await portsSettled();
     expect(gone.pty.paused).toBe(false);
   });
 
@@ -697,7 +692,7 @@ describe("PtyRunnerService holding output the page has not read", () => {
     pty.emit("a".repeat(WINDOW));
     pty.emit("tail");
     pty.exit({ code: 0, signal: null, error: null });
-    await settle();
+    await portsSettled();
 
     pty.emit("late");
     postMessagePortMessage(page, WINDOW);
@@ -795,10 +790,10 @@ describe("PtyRunnerService keeping the screen of a hidden terminal", () => {
   it("sends nothing while hidden, and the page never holds the program back", async () => {
     const { pty, page, frames } = open();
     postMessagePortMessage(page, HIDE);
-    await settle();
+    await portsSettled();
 
     pty.emit("a".repeat(WINDOW + ABOVE_PAUSE));
-    await settle();
+    await portsSettled();
 
     expect(frames).toEqual([]);
     expect(pty.paused).toBe(false);
@@ -808,7 +803,7 @@ describe("PtyRunnerService keeping the screen of a hidden terminal", () => {
   it("pauses a hidden program while its screen falls behind, and resumes it once the screen read", async () => {
     const { pty, page } = open();
     postMessagePortMessage(page, HIDE);
-    await settle();
+    await portsSettled();
     screen().parseLater = true;
 
     pty.emit("a".repeat(ABOVE_PAUSE));
@@ -822,9 +817,9 @@ describe("PtyRunnerService keeping the screen of a hidden terminal", () => {
     const { pty, page, frames } = open();
     pty.emit("before\n");
     postMessagePortMessage(page, HIDE);
-    await settle();
+    await portsSettled();
     pty.emit("while hidden\n");
-    await settle();
+    await portsSettled();
     screen().parseLater = true;
 
     postMessagePortMessage(page, SHOW);
@@ -858,7 +853,7 @@ describe("PtyRunnerService keeping the screen of a hidden terminal", () => {
       (_, index) => `line ${String(index)}\n`,
     ).join("");
     pty.emit(lines);
-    await settle();
+    await portsSettled();
 
     postMessagePortMessage(page, SHOW);
 
@@ -870,7 +865,7 @@ describe("PtyRunnerService keeping the screen of a hidden terminal", () => {
   it("starts a snapshot again at the new size when resized during one", async () => {
     const { pty, page, frames, spawned } = open();
     pty.emit("before\n");
-    await settle();
+    await portsSettled();
     screen().parseLater = true;
     postMessagePortMessage(page, SHOW);
     await vi.waitFor(() => {
@@ -898,9 +893,9 @@ describe("PtyRunnerService keeping the screen of a hidden terminal", () => {
     pty.emit("held\n");
 
     postMessagePortMessage(page, HIDE);
-    await settle();
+    await portsSettled();
     screen().parseAll();
-    await settle();
+    await portsSettled();
 
     expect(frames).toEqual([]);
     expect(screen().text()).toBe("held\n");
@@ -909,7 +904,7 @@ describe("PtyRunnerService keeping the screen of a hidden terminal", () => {
   it("tells a hidden page the program exited, and closes the port after the snapshot that shows its end", async () => {
     const { pty, page, frames, closed } = open();
     postMessagePortMessage(page, HIDE);
-    await settle();
+    await portsSettled();
     pty.emit("last words\n");
 
     pty.exit({ code: 0, signal: null, error: null });
@@ -938,7 +933,7 @@ describe("PtyRunnerService keeping the screen of a hidden terminal", () => {
     });
     pty.emit("bye\n");
     pty.exit({ code: 0, signal: null, error: null });
-    await settle();
+    await portsSettled();
 
     screen().parseAll();
 
@@ -966,11 +961,11 @@ describe("PtyRunnerService keeping the screen of a hidden terminal", () => {
   it("resizes a hidden terminal without sending it a snapshot", async () => {
     const { pty, page, frames, spawned } = open();
     postMessagePortMessage(page, HIDE);
-    await settle();
+    await portsSettled();
     pty.emit("hidden\n");
 
     spawned.resize({ cols: 100, rows: 30 });
-    await settle();
+    await portsSettled();
 
     expect(frames).toEqual([]);
     expect(pty.size).toEqual({ cols: 100, rows: 30 });
@@ -986,7 +981,7 @@ describe("PtyRunnerService keeping the screen of a hidden terminal", () => {
     });
 
     postMessagePortMessage(page, SHOW);
-    await settle();
+    await portsSettled();
 
     expect(screen().unparsed).toHaveLength(1);
     screen().parseAll();
@@ -1008,7 +1003,7 @@ describe("PtyRunnerService keeping the screen of a hidden terminal", () => {
       expect(screen().unparsed).toHaveLength(1);
     });
     postMessagePortMessage(page, WINDOW);
-    await settle();
+    await portsSettled();
     screen().parseAll();
     await vi.waitFor(() => {
       expect(snapshotsIn(frames)).toHaveLength(1);
@@ -1028,11 +1023,11 @@ describe("PtyRunnerService keeping the screen of a hidden terminal", () => {
     pty.emit("held\n");
 
     page.close();
-    await settle();
+    await portsSettled();
 
     expect(screen().text()).toBe("held\n");
     screen().parseAll();
-    await settle();
+    await portsSettled();
     expect(frames).toEqual([]);
   });
 
@@ -1062,7 +1057,7 @@ describe("PtyRunnerService keeping the screen of a hidden terminal", () => {
     const { pty, page, frames } = open(new XtermPtyScreenAdapter());
     pty.emit("ok\r\n\u001B[0m     \u001B[38;5;3");
     postMessagePortMessage(page, HIDE);
-    await settle();
+    await portsSettled();
     postMessagePortMessage(page, SHOW);
     await vi.waitFor(() => {
       expect(snapshotsIn(frames)).toHaveLength(1);

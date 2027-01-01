@@ -30,11 +30,13 @@ function harness({
   stubborn = [],
   immortal = [],
   tableFailures = 0,
+  graceMs = 30,
 }: {
   rows: RowInput[];
   stubborn?: number[];
   immortal?: number[];
   tableFailures?: number;
+  graceMs?: number;
 }) {
   const fake = new FakeProcessAdapter();
   for (const input of rows) {
@@ -52,12 +54,19 @@ function harness({
   const afterSignals = new Map<number, () => void>();
   let parent = 77;
   let failuresLeft = tableFailures;
+  let afterReads: { left: number; act: () => void } | null = null;
   const runner = new WatchdogRunner(
     {
       readTable: () => {
         if (failuresLeft > 0) {
           failuresLeft -= 1;
           return Promise.reject(new Error("EAGAIN"));
+        }
+        if (afterReads !== null) {
+          afterReads.left -= 1;
+          if (afterReads.left === 0) {
+            afterReads.act();
+          }
         }
         return fake.readTable();
       },
@@ -76,7 +85,7 @@ function harness({
         exited.resolve(code);
       },
       parentPollMs: 5,
-      graceMs: 30,
+      graceMs,
       killWaitMs: 30,
       pollMs: 2,
       tableRetryMs: 1,
@@ -96,6 +105,9 @@ function harness({
     },
     afterSignal: (count: number, act: () => void) => {
       afterSignals.set(count, act);
+    },
+    afterTableReads: (left: number, act: () => void) => {
+      afterReads = { left, act };
     },
     loseParent() {
       parent = 1;
@@ -207,11 +219,17 @@ describe("WatchdogRunner", () => {
   });
 
   it("does not kill a process that ends within its grace", async () => {
-    const test = harness({ rows: [row(10)], stubborn: [10] });
+    const test = harness({
+      rows: [row(10)],
+      stubborn: [10],
+      graceMs: 60_000,
+    });
     test.send([tree(10)]);
-    setTimeout(() => {
-      test.remove(10);
-    }, 12);
+    test.afterSignal(1, () => {
+      test.afterTableReads(5, () => {
+        test.remove(10);
+      });
+    });
 
     test.input.end();
 

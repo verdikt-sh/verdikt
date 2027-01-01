@@ -16,15 +16,10 @@ import {
 } from "@repo/core/modules/pty/services/pty-runner/pty-last-screen.service";
 import { PtyRunnerService } from "@repo/core/modules/pty/services/pty-runner/pty-runner.service";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
+import { portsSettled } from "@repo/core/test-utils/ports-settled";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const EXIT = { code: 0, signal: null, error: null };
-
-function settle(): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, 20);
-  });
-}
 
 function immediately(): Promise<void> {
   return new Promise((resolve) => {
@@ -92,7 +87,7 @@ describe("PtyRunnerService handing over the last screen of a program", () => {
 
     pty.emit("one\ntwo\nthree\nlast words");
     pty.exit(EXIT);
-    await settle();
+    await portsSettled();
 
     expect(events).toEqual([]);
     screen.parseAll();
@@ -108,7 +103,7 @@ describe("PtyRunnerService handing over the last screen of a program", () => {
 
     page.close();
     pty.exit(EXIT);
-    await settle();
+    await portsSettled();
 
     expect(screen.disposed).toBe(false);
     screen.parseAll();
@@ -130,7 +125,7 @@ describe("PtyRunnerService handing over the last screen of a program", () => {
 
     pty.emit("printed during the snapshot");
     pty.exit(EXIT);
-    await settle();
+    await portsSettled();
     screen.parseAll();
 
     await expect(spawned.exited).resolves.toEqual(EXIT);
@@ -202,7 +197,7 @@ describe("PtyRunnerService handing over the last screen of a program", () => {
     await spawned.beforeStop();
     postMessagePortMessage(page, "\u001B[I");
     pty.emit("Resume this session with:");
-    await settle();
+    await portsSettled();
 
     expect(pty.paused).toBe(false);
     expect(pty.written).toEqual([]);
@@ -210,12 +205,12 @@ describe("PtyRunnerService handing over the last screen of a program", () => {
     expect(frames).toEqual(["the answer"]);
 
     postMessagePortMessage(page, { visible: true });
-    await settle();
+    await portsSettled();
     expect(frames.slice(1)).toEqual([{ snapshot: "the answer" }]);
 
     pty.exit(EXIT);
     await expect(spawned.exited).resolves.toEqual(EXIT);
-    await settle();
+    await portsSettled();
     expect(frames.at(-1)).toEqual({ exit: { code: 0, signal: null } });
     expect(handed).toEqual(["the answer"]);
   });
@@ -256,7 +251,7 @@ describe("PtyRunnerService handing over the last screen of a program", () => {
     });
     screen.parseAll();
     await stopping;
-    await settle();
+    await portsSettled();
 
     expect(handed).toEqual(["printed during the snapshot"]);
     expect(frames).toEqual([{ snapshot: "printed during the snapshot" }]);
@@ -271,7 +266,7 @@ describe("PtyRunnerService handing over the last screen of a program", () => {
 
     await spawned.beforeStop();
     pty.emit("logout");
-    await settle();
+    await portsSettled();
 
     expect(frames).toEqual(["logout"]);
   });

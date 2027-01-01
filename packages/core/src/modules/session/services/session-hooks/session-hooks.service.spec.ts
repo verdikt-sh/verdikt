@@ -1,5 +1,5 @@
-import { request } from "node:http";
-import { setTimeout as sleep } from "node:timers/promises";
+import { once } from "node:events";
+import { type ClientRequest, type IncomingMessage, request } from "node:http";
 
 import { ofType } from "@nestjs/cqrs";
 import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
@@ -28,7 +28,7 @@ import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/sessi
 import { SessionSubagentEndedEvent } from "@repo/core/modules/session/domain/session/session-subagent-ended.event";
 import { WorkflowRunStartedEvent } from "@repo/core/modules/session/domain/session/workflow-run-started.event";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
-import { REPLY_FINISH_TIMINGS } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.config";
+import { DEFAULT_REPLY_FINISH_TIMINGS } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.config";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import {
   type SessionStart,
@@ -48,7 +48,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
 const SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
 const STEP_SESSION = "0190a3c2-7b1e-7c00-9000-000000000002";
-const ARRIVAL_SETTLES_MS = 50;
+
+async function ends(slow: ClientRequest, body: string): Promise<void> {
+  const answered = once(slow, "response");
+  slow.end(body);
+  const [response] = (await answered) as [IncomingMessage];
+  response.resume();
+  await once(response, "end");
+}
 
 describe("SessionHooksService, with the real receiver", () => {
   let bed: TaskCreationBed;
@@ -98,6 +105,17 @@ describe("SessionHooksService, with the real receiver", () => {
       body: JSON.stringify(body),
     });
     return answer.status;
+  }
+
+  async function arrives(event: string, body: string): Promise<ClientRequest> {
+    const slow = request(urlOf(event), {
+      method: "POST",
+      headers: { ...headers(), expect: "100-continue" },
+    });
+    const numbered = once(slow, "continue");
+    slow.write(body);
+    await numbered;
+    return slow;
   }
 
   async function storedStatus(): Promise<string | undefined> {
@@ -175,27 +193,17 @@ describe("SessionHooksService, with the real receiver", () => {
     });
 
     it("records a report older than one already applied, without changing the status", async () => {
-      const slow = request(urlOf("PreToolUse"), {
-        method: "POST",
-        headers: headers(),
-      });
-      const answered = new Promise<void>((resolve) => {
-        slow.on("response", (response) => {
-          response.resume();
-          response.on("end", resolve);
-        });
-      });
-      slow.write('{"tool_name":');
-      await sleep(ARRIVAL_SETTLES_MS);
+      const slow = await arrives("PreToolUse", '{"tool_name":');
       await post("UserPromptSubmit");
       await post("Stop");
       await vi.waitFor(async () => {
         await expect(storedStatus()).resolves.toBe("unread");
       });
 
-      slow.end('"Bash","tool_use_id":"a"}');
-      await answered;
-      await sleep(ARRIVAL_SETTLES_MS);
+      await ends(slow, '"Bash","tool_use_id":"a"}');
+      await bed.module
+        .get(SessionWriteService)
+        .run(SESSION, () => Promise.resolve());
 
       await expect(storedStatus()).resolves.toBe("unread");
       await expect(recorded()).resolves.toEqual([
@@ -354,14 +362,12 @@ describe("SessionHooksService, with the real receiver", () => {
   }
 
   describe("what a session says to the person", () => {
-    const QUIET_MS = 30;
+    const { quietMs: QUIET_MS } = DEFAULT_REPLY_FINISH_TIMINGS;
     let finished: SessionReplyFinishedEvent[];
     let needed: SessionInputNeededEvent[];
 
     beforeEach(async () => {
-      await boot(new NodeHttpHookReceiverAdapter(), [
-        { provide: REPLY_FINISH_TIMINGS, useValue: { quietMs: QUIET_MS } },
-      ]);
+      await boot(new NodeHttpHookReceiverAdapter());
       finished = [];
       needed = [];
       bed.events.pipe(ofType(SessionReplyFinishedEvent)).subscribe((event) => {
@@ -374,17 +380,23 @@ describe("SessionHooksService, with the real receiver", () => {
         start = given;
         return Promise.resolve(null);
       });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
     });
 
     it("says a reply finished, with its last message, once the session went quiet after its Stop", async () => {
       await settled("UserPromptSubmit", {});
       await settled("Stop", { last_assistant_message: "Fixed the login." });
 
-      await vi.waitFor(() => {
-        expect(finished).toEqual([
-          new SessionReplyFinishedEvent(TASK, SESSION, "Fixed the login."),
-        ]);
-      });
+      expect(finished).toEqual([]);
+      vi.advanceTimersByTime(QUIET_MS);
+
+      expect(finished).toEqual([
+        new SessionReplyFinishedEvent(TASK, SESSION, "Fixed the login."),
+      ]);
     });
 
     it("says a reply finished even when a subagent stops right after its Stop", async () => {
@@ -392,18 +404,19 @@ describe("SessionHooksService, with the real receiver", () => {
       await post("Stop", { last_assistant_message: "Fixed the login." });
       await settled("SubagentStop", { agent_id: "a1b2c3" });
 
-      await vi.waitFor(() => {
-        expect(finished).toEqual([
-          new SessionReplyFinishedEvent(TASK, SESSION, "Fixed the login."),
-        ]);
-      });
+      expect(finished).toEqual([]);
+      vi.advanceTimersByTime(QUIET_MS);
+
+      expect(finished).toEqual([
+        new SessionReplyFinishedEvent(TASK, SESSION, "Fixed the login."),
+      ]);
     });
 
     it("says nothing for a Stop a later hook follows at once", async () => {
       await settled("UserPromptSubmit", {});
       await post("Stop", { last_assistant_message: "Done." });
       await settled("UserPromptSubmit", {});
-      await sleep(QUIET_MS * 3);
+      vi.advanceTimersByTime(QUIET_MS * 3);
 
       expect(finished).toEqual([]);
     });
@@ -415,7 +428,7 @@ describe("SessionHooksService, with the real receiver", () => {
         is_interrupt: true,
       });
       await settled("Notification", { notification_type: "idle_prompt" });
-      await sleep(QUIET_MS * 3);
+      vi.advanceTimersByTime(QUIET_MS * 3);
 
       expect(finished).toEqual([]);
     });
@@ -426,16 +439,17 @@ describe("SessionHooksService, with the real receiver", () => {
         last_assistant_message: "Started the build.",
         background_tasks: [{ status: "running" }],
       });
-      await sleep(QUIET_MS * 3);
+      vi.advanceTimersByTime(QUIET_MS * 3);
       expect(finished).toEqual([]);
 
       await settled("Stop", { last_assistant_message: "The build passed." });
 
-      await vi.waitFor(() => {
-        expect(finished).toEqual([
-          new SessionReplyFinishedEvent(TASK, SESSION, "The build passed."),
-        ]);
-      });
+      expect(finished).toEqual([]);
+      vi.advanceTimersByTime(QUIET_MS);
+
+      expect(finished).toEqual([
+        new SessionReplyFinishedEvent(TASK, SESSION, "The build passed."),
+      ]);
     });
 
     it("says a session needs the person once, with what it asks, when it enters needs-input", async () => {
@@ -462,9 +476,8 @@ describe("SessionHooksService, with the real receiver", () => {
     it("says nothing again for the statuses it restores when the app starts and the session resumes", async () => {
       await settled("UserPromptSubmit", {});
       await settled("Stop", { last_assistant_message: "Done." });
-      await vi.waitFor(() => {
-        expect(finished).toHaveLength(1);
-      });
+      vi.advanceTimersByTime(QUIET_MS);
+      expect(finished).toHaveLength(1);
       await settled("PermissionRequest", { tool_name: "Bash" });
       expect(needed).toHaveLength(1);
 
@@ -475,7 +488,7 @@ describe("SessionHooksService, with the real receiver", () => {
         return Promise.resolve(null);
       });
       await settled("Notification", { notification_type: "idle_prompt" });
-      await sleep(QUIET_MS * 3);
+      vi.advanceTimersByTime(QUIET_MS * 3);
 
       expect(finished).toHaveLength(1);
       expect(needed).toHaveLength(1);
@@ -654,25 +667,13 @@ describe("SessionHooksService, with the real receiver", () => {
     });
 
     it("says nothing for a prompt reported after a later hook", async () => {
-      const slow = request(urlOf("UserPromptSubmit"), {
-        method: "POST",
-        headers: headers(),
-      });
-      const answered = new Promise<void>((resolve) => {
-        slow.on("response", (response) => {
-          response.resume();
-          response.on("end", resolve);
-        });
-      });
-      slow.write('{"prompt":');
-      await sleep(ARRIVAL_SETTLES_MS);
+      const slow = await arrives("UserPromptSubmit", '{"prompt":');
       await post("Stop");
       await bed.module
         .get(SessionWriteService)
         .run(STEP_SESSION, () => Promise.resolve());
 
-      slow.end('"/review"}');
-      await answered;
+      await ends(slow, '"/review"}');
       await bed.module
         .get(SessionWriteService)
         .run(STEP_SESSION, () => Promise.resolve());

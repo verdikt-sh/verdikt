@@ -130,17 +130,8 @@ export class CliGitAdapter implements GitPort {
       logger: options.logger,
     });
     this.detached = new GitDetachedWorktreeClient({
-      add: ({ git, root, path, commit }) =>
-        this.executable.launched(
-          this.executable.user({
-            invocation: {
-              git,
-              args: ["worktree", "add", "--detach", path, commit],
-              cwd: root,
-            },
-            timeoutMs: ADD_TIMEOUT_MS,
-          }),
-        ),
+      executable: this.executable,
+      timeoutMs: ADD_TIMEOUT_MS,
       remove: (input) => this.removeWorktree(input),
       setRef: (input) => this.setRef(input),
       failures: this.failures,

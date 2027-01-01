@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -29,12 +30,16 @@ const DETACHES_A_CHILD = [
 ].join("\n");
 
 function isRunning(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
+  const { error, stdout } = spawnSync(
+    "ps",
+    ["-o", "stat=", "-p", String(pid)],
+    { encoding: "utf8" },
+  );
+  if (error !== undefined) {
+    throw error;
   }
+  const state = stdout.trim();
+  return state !== "" && !state.startsWith("Z");
 }
 
 async function wasKilledByForce(pty: ManagedPty): Promise<boolean> {

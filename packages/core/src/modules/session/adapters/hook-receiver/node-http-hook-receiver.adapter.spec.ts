@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { request } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -21,7 +22,6 @@ import { FRICTION_SENTENCE_LONGEST } from "@repo/core/modules/session/domain/ser
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TOKEN = "a-token-of-the-start";
-const ARRIVAL_SETTLES_MS = 50;
 
 interface Answer {
   status: number;
@@ -303,6 +303,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
       headers: {
         host: url.host,
         "content-type": "application/json",
+        expect: "100-continue",
         authorization: `Bearer ${TOKEN}`,
       },
     });
@@ -312,8 +313,9 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
         response.on("end", resolve);
       });
     });
+    const numbered = once(slow, "continue");
     slow.write('{"tool_input":');
-    await sleep(ARRIVAL_SETTLES_MS);
+    await numbered;
 
     await post({ path: "/hook/PostToolUse" });
     await vi.waitFor(() => {

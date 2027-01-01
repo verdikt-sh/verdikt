@@ -1,6 +1,7 @@
 import type { GitAddFailureClient } from "@repo/core/modules/git/adapters/git/git-add-failure.client";
 import { isThere } from "@repo/core/modules/git/adapters/git/git-add-failure.client";
 import { WORKTREE_START } from "@repo/core/modules/git/adapters/git/git-commit.mapper";
+import type { GitExecutableClient } from "@repo/core/modules/git/adapters/git/git-executable.client";
 import {
   succeeded,
   text,
@@ -15,7 +16,8 @@ import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logg
 import type { RunOutput } from "@repo/core/modules/process/process.service";
 
 export interface GitDetachedWorktreeClientOptions {
-  add: (input: AddDetachedWorktreeInput) => Promise<RunOutput | null>;
+  executable: Pick<GitExecutableClient, "launched" | "uncrossed" | "user">;
+  timeoutMs: number;
   remove: (input: GitRemoveInput) => Promise<GitRemoval>;
   setRef: (input: GitSetRefInput) => Promise<boolean>;
   failures: Pick<GitAddFailureClient, "isRegistered">;
@@ -29,7 +31,7 @@ export class GitDetachedWorktreeClient {
 
   public async add(input: AddDetachedWorktreeInput): Promise<boolean> {
     const wasThere = await isThere(input.path);
-    const ran = await this.options.add(input);
+    const ran = await this.ranAdd(input);
     if (ran === null) {
       return false;
     }
@@ -51,6 +53,21 @@ export class GitDetachedWorktreeClient {
       commit: "HEAD",
     });
     return true;
+  }
+
+  private ranAdd({
+    git,
+    root,
+    path,
+    commit,
+  }: AddDetachedWorktreeInput): Promise<RunOutput | null> {
+    const { executable, timeoutMs } = this.options;
+    const args = ["worktree", "add", "--detach", path, commit];
+    return executable.uncrossed(() =>
+      executable.launched(
+        executable.user({ invocation: { git, args, cwd: root }, timeoutMs }),
+      ),
+    );
   }
 
   private async madeWhole(

@@ -125,3 +125,10 @@ export function filterOverridesOf(printed: string): string[] {
     `filter.${driver}.required=false`,
   ]);
 }
+
+const CROSSED =
+  /^fatal: failed to read (?:.*\/)?worktrees\/[^/]+\/commondir\b/mu;
+
+export function isCrossedByAnotherWorktree(stderr: string): boolean {
+  return CROSSED.test(stderr);
+}

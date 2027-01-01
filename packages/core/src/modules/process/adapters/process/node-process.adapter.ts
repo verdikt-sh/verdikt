@@ -242,7 +242,9 @@ export class NodeProcessAdapter implements ProcessPort, OnModuleInit {
       });
       child.once("exit", (code, signal) => {
         exit = { code, signal, error: null };
-        setTimeout(end, DRAIN_MS).unref();
+        setTimeout(() => {
+          setImmediate(end);
+        }, DRAIN_MS).unref();
       });
       child.once("close", end);
     });

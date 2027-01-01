@@ -67,7 +67,8 @@ const WORKTREE = `${SCRIPT_TEST_WORKTREES}/${SLUG}`;
 const TEARDOWN = "#!/bin/sh\ndocker compose down\n";
 const FIRST_PID = 5000;
 const OUTSIDE = "docs/rate-limits.md";
-const TEARDOWN_MS = 200;
+const LONG_TEARDOWN_MS = 60_000;
+const SHORT_TEARDOWN_MS = 200;
 const EXITED = { code: 0, signal: null, error: null };
 
 type ScriptView = Awaited<ReturnType<ArchiveBed["views"]["view"]>>;
@@ -79,8 +80,8 @@ describe("ArchiveService", () => {
     await bed.module.close();
   });
 
-  async function boot(): Promise<void> {
-    bed = await bootArchives({ teardownMs: TEARDOWN_MS });
+  async function boot(teardownMs = LONG_TEARDOWN_MS): Promise<void> {
+    bed = await bootArchives({ teardownMs });
   }
 
   function viewOf(script: ScriptName): Promise<ScriptView> {
@@ -347,7 +348,7 @@ describe("ArchiveService", () => {
   });
 
   it("stops a teardown that outlasts its bound, then deletes the worktree", async () => {
-    await boot();
+    await boot(SHORT_TEARDOWN_MS);
     await trustTeardown();
 
     await archive();
@@ -548,7 +549,7 @@ describe("ArchiveService", () => {
   });
 
   it("waits for a worktree being tried again, then deletes it", async () => {
-    await boot();
+    await boot(SHORT_TEARDOWN_MS);
     vi.spyOn(bed.git, "addWorktree").mockResolvedValueOnce("timed-out");
     await bed.createTask({ index: 1, title: "Fix the login" });
     const listed = Promise.withResolvers<[]>();
@@ -563,7 +564,7 @@ describe("ArchiveService", () => {
     await archive();
     const ending = settled();
     await expect(
-      Promise.race([ending, delay(TEARDOWN_MS * 2, "waiting")]),
+      Promise.race([ending, delay(SHORT_TEARDOWN_MS * 2, "waiting")]),
     ).resolves.toBe("waiting");
     listed.resolve([]);
     await retrying;
@@ -941,7 +942,7 @@ describe("ArchiveService after a stop", () => {
 
   function options() {
     return {
-      teardownMs: TEARDOWN_MS,
+      teardownMs: LONG_TEARDOWN_MS,
       dialect: fileDatabase(join(top, "app.db")),
     };
   }
@@ -988,11 +989,8 @@ describe("ArchiveService after a stop", () => {
     await first.module.close();
   }
 
-  async function reopen(teardownMs = TEARDOWN_MS): Promise<ArchiveReopenedBed> {
-    const reopened = await reopenArchives(first, {
-      ...options(),
-      teardownMs,
-    });
+  async function reopen(): Promise<ArchiveReopenedBed> {
+    const reopened = await reopenArchives(first, options());
     bed = reopened;
     return reopened;
   }
@@ -1043,14 +1041,12 @@ describe("ArchiveService after a stop", () => {
     );
   }
 
-  const LONG_TEARDOWN_MS = 60_000;
-
   it("is ready while a resumed cleanup still runs, and a restore right after shows its run, then waits for that cleanup", async () => {
     await bootFirst();
     await stoppedAtTrustedTeardown();
     const before = teardowns();
 
-    const reopened = await reopen(LONG_TEARDOWN_MS);
+    const reopened = await reopen();
     await reopened.archives.whenReady();
     await vi.waitFor(() => {
       expect(teardowns()).toBe(before + 1);
@@ -1076,7 +1072,7 @@ describe("ArchiveService after a stop", () => {
     await bootFirst();
     await stoppedAtTrustedTeardown();
 
-    const reopened = await reopen(LONG_TEARDOWN_MS);
+    const reopened = await reopen();
     await reopened.archives.whenReady();
     const worktrees = reopened.module.get(WorktreeService);
     const kept = vi.spyOn(worktrees, "keepDocuments");
@@ -1103,7 +1099,7 @@ describe("ArchiveService after a stop", () => {
   it("keeps the sessions failure of an archive asked while an earlier cleanup runs, once that cleanup ends", async () => {
     await bootFirst();
     await stoppedAtTrustedTeardown();
-    const reopened = await reopen(LONG_TEARDOWN_MS);
+    const reopened = await reopen();
     await reopened.archives.whenReady();
     const removed = vi.spyOn(reopened.module.get(WorktreeService), "remove");
     vi.spyOn(
@@ -1157,6 +1153,7 @@ describe("ArchiveService after a stop", () => {
     await vi.waitFor(() => {
       expect(teardowns()).toBe(before + 1);
     });
+    endLastTeardown();
     await expect(reopened.settled(1)).resolves.toEqual({ outcome: "done" });
     await expect(reopened.runs.findAll()).resolves.toEqual([]);
     expect(worktreePaths()).toEqual([]);

@@ -24,11 +24,12 @@ import {
   bootRealProcessService,
   type RealProcessBed,
 } from "@repo/core/test-utils/process-testing";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const ACCOUNT = "0193f5a0-7c1e-7a00-8000-0000000000a1";
 const EMAIL = "test@verdikt.invalid";
-const TIMEOUT_MS = 400;
+const LONG_CALL_MS = 60_000;
+const SHORT_CALL_MS = 400;
 
 const BROWSER_URL =
   "https://claude.com/cai/oauth/authorize?code=true&state=spec";
@@ -86,7 +87,9 @@ interface Login {
 }
 
 interface BenchOptions {
+  timeoutMs: number;
   signInTimeoutMs: number;
+  linkWaitMs: number;
 }
 
 interface Bench {
@@ -98,10 +101,15 @@ interface Bench {
   close(): Promise<void>;
 }
 
-const LINK_WAIT_MS = 1500;
+const LONG_LINK_WAIT_MS = 60_000;
+const SHORT_LINK_WAIT_MS = 200;
 const LONG_SIGN_IN_MS = 60_000;
 
-async function onDisk({ signInTimeoutMs }: BenchOptions): Promise<Bench> {
+async function onDisk({
+  timeoutMs,
+  signInTimeoutMs,
+  linkWaitMs,
+}: BenchOptions): Promise<Bench> {
   const base = await mkdtemp(join(tmpdir(), "verdikt auth "));
   const root = join(base, "app data", "claude-accounts");
   const folder = join(root, ACCOUNT);
@@ -113,9 +121,9 @@ async function onDisk({ signInTimeoutMs }: BenchOptions): Promise<Bench> {
   return {
     port: new NodeClaudeAccountAdapter(bed.service, {
       signInFolder: join(root, ".sign-in"),
-      timeoutMs: TIMEOUT_MS,
+      timeoutMs,
       signInTimeoutMs,
-      linkWaitMs: LINK_WAIT_MS,
+      linkWaitMs,
     }),
     input: { accountId: ACCOUNT, executable, folder, own: false },
     mark: async (marker) => {
@@ -195,9 +203,13 @@ describe.each(ADAPTERS)(
 
     async function open(
       marker: Marker,
-      signInTimeoutMs = LONG_SIGN_IN_MS,
+      {
+        timeoutMs = LONG_CALL_MS,
+        signInTimeoutMs = LONG_SIGN_IN_MS,
+        linkWaitMs = LONG_LINK_WAIT_MS,
+      } = {},
     ): Promise<Bench> {
-      const bench = await create({ signInTimeoutMs });
+      const bench = await create({ timeoutMs, signInTimeoutMs, linkWaitMs });
       opened.push(bench);
       await bench.mark(marker);
       return bench;
@@ -205,9 +217,9 @@ describe.each(ADAPTERS)(
 
     async function signingIn(
       login: Login,
-      signInTimeoutMs = LONG_SIGN_IN_MS,
+      limits: { signInTimeoutMs?: number; linkWaitMs?: number } = {},
     ): Promise<{ bench: Bench; run: SignInRun; links: SignInLink[] }> {
-      const bench = await open("signed-out", signInTimeoutMs);
+      const bench = await open("signed-out", limits);
       await bench.login(login);
       const links: SignInLink[] = [];
       const run = await bench.port.signIn(bench.input, {
@@ -280,16 +292,16 @@ describe.each(ADAPTERS)(
     });
 
     it("hands the manual URL alone when claude never calls BROWSER, and takes the pasted code", async () => {
-      const { bench, run, links } = await signingIn({
-        browser: false,
-        ending: "code",
-      });
+      const { bench, run, links } = await signingIn(
+        { browser: false, ending: "code" },
+        { linkWaitMs: SHORT_LINK_WAIT_MS },
+      );
 
-      await expect
-        .poll(() => links, { timeout: 5000 })
-        .toStrictEqual([
+      await vi.waitFor(() => {
+        expect(links).toStrictEqual([
           { url: MANUAL_URL, manualUrl: MANUAL_URL, opened: false },
         ]);
+      });
       run.write(CODE);
 
       await expect(run.ended).resolves.toStrictEqual({
@@ -317,7 +329,10 @@ describe.each(ADAPTERS)(
     });
 
     it("ends timed out when nobody finishes the sign-in in time", async () => {
-      const { run } = await signingIn({ browser: true, ending: "hangs" }, 500);
+      const { run } = await signingIn(
+        { browser: true, ending: "hangs" },
+        { signInTimeoutMs: 500 },
+      );
 
       await expect(run.ended).resolves.toStrictEqual({
         exitCode: null,
@@ -330,7 +345,9 @@ describe.each(ADAPTERS)(
         browser: true,
         ending: "hangs",
       });
-      await expect.poll(() => links.length, { timeout: 5000 }).toBe(1);
+      await vi.waitFor(() => {
+        expect(links).toHaveLength(1);
+      });
 
       await run.cancel();
 
@@ -372,7 +389,7 @@ describe.each(ADAPTERS)(
     });
 
     it("answers unreadable when claude does not answer in time", async () => {
-      const bench = await open("slow");
+      const bench = await open("slow", { timeoutMs: SHORT_CALL_MS });
 
       expect(await bench.port.status(bench.input)).toStrictEqual({
         kind: "unreadable",
@@ -420,9 +437,9 @@ describe("NodeClaudeAccountAdapter", () => {
       },
       {
         signInFolder: join(base, ".sign-in"),
-        timeoutMs: 2000,
+        timeoutMs: LONG_CALL_MS,
         signInTimeoutMs: LONG_SIGN_IN_MS,
-        linkWaitMs: LINK_WAIT_MS,
+        linkWaitMs: LONG_LINK_WAIT_MS,
       },
     );
 
@@ -455,9 +472,9 @@ describe("NodeClaudeAccountAdapter", () => {
     bed = running;
     const port = new NodeClaudeAccountAdapter(running.service, {
       signInFolder: join(base, ".sign-in"),
-      timeoutMs: 2000,
+      timeoutMs: LONG_CALL_MS,
       signInTimeoutMs: LONG_SIGN_IN_MS,
-      linkWaitMs: LINK_WAIT_MS,
+      linkWaitMs: LONG_LINK_WAIT_MS,
     });
 
     await port.signOut({ accountId: ACCOUNT, executable, folder, own: false });
@@ -478,9 +495,9 @@ describe("NodeClaudeAccountAdapter", () => {
     });
     const port = new NodeClaudeAccountAdapter(bed.service, {
       signInFolder: join(base, ".sign-in"),
-      timeoutMs: 2000,
+      timeoutMs: LONG_CALL_MS,
       signInTimeoutMs: LONG_SIGN_IN_MS,
-      linkWaitMs: LINK_WAIT_MS,
+      linkWaitMs: LONG_LINK_WAIT_MS,
     });
 
     await expect(
@@ -514,9 +531,9 @@ printf '%s' '{"loggedIn":true,"authMethod":"${method}","apiKeySource":"${source}
       });
       const port = new NodeClaudeAccountAdapter(bed.service, {
         signInFolder: join(base, ".sign-in"),
-        timeoutMs: 2000,
+        timeoutMs: LONG_CALL_MS,
         signInTimeoutMs: LONG_SIGN_IN_MS,
-        linkWaitMs: LINK_WAIT_MS,
+        linkWaitMs: LONG_LINK_WAIT_MS,
       });
       const input = { accountId: ACCOUNT, executable, folder: base };
 
@@ -545,9 +562,9 @@ printf '{"loggedIn":false}'
     });
     const port = new NodeClaudeAccountAdapter(bed.service, {
       signInFolder: join(base, ".sign-in"),
-      timeoutMs: 2000,
+      timeoutMs: LONG_CALL_MS,
       signInTimeoutMs: LONG_SIGN_IN_MS,
-      linkWaitMs: LINK_WAIT_MS,
+      linkWaitMs: LONG_LINK_WAIT_MS,
     });
     const input = { accountId: ACCOUNT, executable, folder: base };
 
@@ -593,9 +610,9 @@ printf '{"loggedIn":false,"email":"%s"}' "$ANTHROPIC_API_KEY$ANTHROPIC_AUTH_TOKE
     });
     const port = new NodeClaudeAccountAdapter(bed.service, {
       signInFolder: join(base, ".sign-in"),
-      timeoutMs: 2000,
+      timeoutMs: LONG_CALL_MS,
       signInTimeoutMs: LONG_SIGN_IN_MS,
-      linkWaitMs: LINK_WAIT_MS,
+      linkWaitMs: LONG_LINK_WAIT_MS,
     });
 
     await expect(
@@ -608,9 +625,9 @@ printf '{"loggedIn":false,"email":"%s"}' "$ANTHROPIC_API_KEY$ANTHROPIC_AUTH_TOKE
     bed = await bootRealProcessService();
     const port = new NodeClaudeAccountAdapter(bed.service, {
       signInFolder: join(base, ".sign-in"),
-      timeoutMs: 2000,
+      timeoutMs: LONG_CALL_MS,
       signInTimeoutMs: LONG_SIGN_IN_MS,
-      linkWaitMs: LINK_WAIT_MS,
+      linkWaitMs: LONG_LINK_WAIT_MS,
     });
 
     await expect(
@@ -628,9 +645,9 @@ printf '{"loggedIn":false,"email":"%s"}' "$ANTHROPIC_API_KEY$ANTHROPIC_AUTH_TOKE
     bed = await bootRealProcessService();
     const port = new NodeClaudeAccountAdapter(bed.service, {
       signInFolder: join(base, ".sign-in"),
-      timeoutMs: 2000,
+      timeoutMs: LONG_CALL_MS,
       signInTimeoutMs: LONG_SIGN_IN_MS,
-      linkWaitMs: LINK_WAIT_MS,
+      linkWaitMs: LONG_LINK_WAIT_MS,
     });
 
     const status = await port.status({
@@ -664,9 +681,9 @@ printf '{"loggedIn":false,"email":"%s"}' "$ANTHROPIC_API_KEY$ANTHROPIC_AUTH_TOKE
     return {
       port: new NodeClaudeAccountAdapter(running.service, {
         signInFolder: join(root, ".sign-in"),
-        timeoutMs: 2000,
+        timeoutMs: LONG_CALL_MS,
         signInTimeoutMs: LONG_SIGN_IN_MS,
-        linkWaitMs: LINK_WAIT_MS,
+        linkWaitMs: LONG_LINK_WAIT_MS,
       }),
       input: { accountId: ACCOUNT, executable, folder, own: false },
       root,

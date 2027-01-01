@@ -148,7 +148,9 @@ export class NodeShellEnvironmentAdapter implements ShellEnvironmentPort {
       const noOutput = (): void =>
         give(failure("exited-without-output", { detail, stderr }));
       child.once("close", noOutput);
-      setTimeout(noOutput, this.options.drainMs ?? DEFAULT_DRAIN_MS);
+      setTimeout(() => {
+        setImmediate(noOutput);
+      }, this.options.drainMs ?? DEFAULT_DRAIN_MS);
     });
 
     const result = await outcome.promise;

@@ -67,6 +67,9 @@ function documentOf(size: number) {
   };
 }
 
+const LONG_CALL_MS = 60_000;
+const SHORT_CALL_MS = 300;
+
 const UPLOAD_THAT_FITS = documentOf(128 * 1024);
 
 describe("HttpServerApiAdapter on the wire", () => {
@@ -89,7 +92,10 @@ describe("HttpServerApiAdapter on the wire", () => {
     });
     origin = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
     warnings = new Warnings();
-    api = new HttpServerApiAdapter({ logger: warnings, timeoutMs: 300 });
+    api = new HttpServerApiAdapter({
+      logger: warnings,
+      timeoutMs: LONG_CALL_MS,
+    });
   });
 
   afterEach(async () => {
@@ -238,6 +244,10 @@ describe("HttpServerApiAdapter on the wire", () => {
   });
 
   it("gives up after its time limit and says unreachable", async () => {
+    api = new HttpServerApiAdapter({
+      logger: warnings,
+      timeoutMs: SHORT_CALL_MS,
+    });
     answer = () => undefined;
 
     await expect(api.compatibility(origin)).resolves.toEqual({
@@ -768,6 +778,10 @@ describe("HttpServerApiAdapter on the wire", () => {
     const LONGER_THAN_A_CALL_MS = 500;
 
     beforeEach(() => {
+      api = new HttpServerApiAdapter({
+        logger: warnings,
+        timeoutMs: SHORT_CALL_MS,
+      });
       const done = json(200, {});
       answer = (request, response) => {
         setTimeout(() => {
