@@ -6,6 +6,7 @@ import type {
   SyncUploadScope,
   SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import type {
   DocumentSaveArgs,
@@ -13,6 +14,7 @@ import type {
 } from "@repo/core/modules/shareable-document/domain/document/document.types";
 import { DocumentOutboxService } from "@repo/core/modules/shareable-document/services/document-outbox/document-outbox.service";
 import { DocumentScanService } from "@repo/core/modules/shareable-document/services/document-scan/document-scan.service";
+import { SendableDocumentsService } from "@repo/core/modules/shareable-document/services/sendable-documents/sendable-documents.service";
 
 export const DOCUMENT_PAGE_SIZE = 20;
 
@@ -38,7 +40,13 @@ export class DocumentSyncOutboxesService {
     private readonly outbox: DocumentOutboxService,
     private readonly scans: DocumentScanService,
     private readonly documents: DocumentService,
+    private readonly sendable: SendableDocumentsService,
+    storage: DeviceStorageService,
   ) {
+    storage.holdWith({
+      kind: "documents",
+      held: (orgId) => outbox.waitingForRoom(orgId),
+    });
     const queue: Queue = {
       open: (orgId) => outbox.open(orgId),
       close: (orgId) => outbox.close(orgId),
@@ -79,7 +87,30 @@ export class DocumentSyncOutboxesService {
     };
   }
 
-  private uploadPage(
+  private async uploadPage(
+    kind: DocumentUploadKind,
+    input: SyncUploadPageInput,
+  ): Promise<DocumentSaveArgs[]> {
+    if (input.again === true) {
+      return this.storedPage(kind, input);
+    }
+    let { after } = input;
+    for (;;) {
+      const rows = await this.storedPage(kind, { ...input, after });
+      const sendable = await this.sendable.pick(input.orgId, rows);
+      await this.outbox.requeue(
+        input,
+        rows.filter((row) => !sendable.has(row)).map(({ id }) => id),
+      );
+      const last = rows.at(-1);
+      if (last === undefined || sendable.size > 0) {
+        return rows.filter((row) => sendable.has(row));
+      }
+      after = this.outbox.cursorOf(last);
+    }
+  }
+
+  private storedPage(
     kind: DocumentUploadKind,
     input: SyncUploadPageInput,
   ): Promise<DocumentSaveArgs[]> {

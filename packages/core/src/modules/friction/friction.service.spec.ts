@@ -14,6 +14,7 @@ import {
   type ReportedFriction,
 } from "@repo/core/modules/session/domain/session/friction-reported.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
+import { deleteTask } from "@repo/core/test-utils/archive-testing";
 import { envFileOf } from "@repo/core/test-utils/env-file-testing";
 import {
   bootFrictionUploads,
@@ -21,6 +22,12 @@ import {
   type FrictionUploadBed,
   writeFrictionScript,
 } from "@repo/core/test-utils/friction-upload-testing";
+import {
+  heldSending,
+  ruleSending,
+  backWithRulesUnread,
+  chooseSending,
+} from "@repo/core/test-utils/sending-testing";
 import {
   bootTaskCreation,
   createTaskInRepo,
@@ -334,6 +341,140 @@ describe("FrictionService sending frictions to the organisation's server", () =>
       "friction 2",
     ]);
     expect(bed.api.batches).toHaveLength(2);
+  });
+
+  it.each([
+    {
+      held: "turned off",
+      ruled: { rules: { frictions: "never" } },
+      waiting: null,
+    },
+    {
+      held: "full",
+      ruled: { full: ["frictions"] },
+      waiting: { count: 2, bytes: null },
+    },
+  ] as const)(
+    "sends nothing while frictions are $held, and all of them once they are taken again",
+    async ({ ruled, waiting }) => {
+      await bed.connect();
+      const member = await bed.member();
+      const { module } = bed.tasks;
+      const { orgId } = member;
+      await ruleSending(module, { orgId, ...ruled });
+      await bed.keep(member, 2);
+
+      await bed.settle();
+      expect(bed.api.batches).toEqual([]);
+      await expect(
+        heldSending(module, { orgId, kind: "frictions" }),
+      ).resolves.toEqual(waiting);
+
+      await ruleSending(module, { orgId });
+      await expect.poll(() => bed.sent()).toEqual(["friction 1", "friction 2"]);
+    },
+  );
+
+  it("sends the log from its start once when frictions are turned on again, for the server to ignore what it has", async () => {
+    await bed.connect();
+    const member = await bed.member();
+    const { module } = bed.tasks;
+    const { orgId } = member;
+    await ruleSending(module, { orgId });
+    await bed.keep(member, 1);
+    await bed.settle();
+    expect(bed.sent()).toEqual(["friction 1"]);
+
+    await ruleSending(module, { orgId, rules: { frictions: "never" } });
+    await bed.settle();
+    await ruleSending(module, { orgId });
+    await expect.poll(() => bed.sent()).toEqual(["friction 1", "friction 1"]);
+
+    await bed.changed();
+    await bed.settle();
+    expect(bed.sent()).toEqual(["friction 1", "friction 1"]);
+  });
+
+  it.each([
+    { rule: "never", leaves: false },
+    { rule: "required", leaves: true },
+  ] as const)(
+    "holds what was done out of reach until the rules are read again, then follows them ($rule)",
+    async ({ rule, leaves }) => {
+      await bed.connect();
+      const member = await bed.member();
+      const read = await backWithRulesUnread({
+        module: bed.tasks.module,
+        orgId: member.orgId,
+        kind: "frictions",
+        features: ["frictions"],
+        was: "required",
+        rule,
+        script: (changes) => bed.script(changes),
+        meanwhile: () => bed.keep(member, 1),
+      });
+      await bed.settle();
+      expect(bed.sent()).toEqual([]);
+
+      await read();
+      await bed.settle();
+      expect(bed.sent()).toEqual(leaves ? ["friction 1"] : []);
+    },
+  );
+
+  it.each(["here", "deleted since"])(
+    "keeps on the device the frictions of a task taken back to Personal before they left, the task %s",
+    async (state) => {
+      await bed.connect();
+      const member = await bed.member();
+      const { module } = bed.tasks;
+      const { orgId } = member;
+      await module.get(PreferenceService).attachOrganisation(member);
+      await createTaskInRepo(bed.tasks, {
+        taskId: TASK_ID,
+        root: "/code/platform",
+        originUrl: "git@github.com:northwind/platform.git",
+        orgId,
+      });
+      await ruleSending(module, { orgId, rules: { frictions: "choice" } });
+      await chooseSending(module, { orgId, send: { frictions: false } });
+      await bed.frictions.handle(new FrictionReportedEvent(REPORTED));
+
+      await module.get(TaskService).returnToPersonal({
+        orgId,
+        taskIds: [TASK_ID],
+        to: await module.get(PreferenceService).localIdentity(new Date()),
+      });
+      if (state === "deleted since") {
+        await deleteTask(module, { taskId: TASK_ID, at: new Date() });
+      }
+      await chooseSending(module, { orgId, send: { frictions: true } });
+      await bed.settle();
+
+      expect(bed.sent()).toEqual([]);
+    },
+  );
+
+  it("stops between two batches once frictions are turned off", async () => {
+    await bed.connect();
+    const member = await bed.member();
+    await bed.keep(member, 150);
+    const { module } = bed.tasks;
+    const put = bed.api.frictions.report.bind(bed.api.frictions);
+    vi.spyOn(bed.api.frictions, "report").mockImplementationOnce(
+      async (session, batch) => {
+        const answer = await put(session, batch);
+        await ruleSending(module, {
+          orgId: member.orgId,
+          rules: { frictions: "never" },
+        });
+        return answer;
+      },
+    );
+
+    await bed.settle();
+
+    expect(bed.sent()).toHaveLength(100);
   });
 
   it("sends 250 frictions in batches of 100, 100 and 50", async () => {

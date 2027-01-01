@@ -22,6 +22,8 @@ const REASONS = {
   "agent-reports-nothing": "the agent does not say how many tokens it uses",
   "history-off": "the agent keeps no conversation on this device",
   "file-gone": "the conversation was deleted before it was read",
+  "only-on-server":
+    "the conversation is only on the server, and is counted once it comes back",
   "read-failed": "the conversation could not be read yet",
   "format-unknown": "this version of the agent cannot be read yet",
   "no-price": "the model has no public price",

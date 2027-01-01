@@ -1,4 +1,7 @@
-import type { AgentStartConversation } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
+import type {
+  AgentSidePlace,
+  AgentStartConversation,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 
 export const GROK_PROJECTS_FOLDER = "agent-host/projects";
 
@@ -15,6 +18,16 @@ const SANDBOX_FILE = "grok-sandbox-profile";
 const SERVERS_FOLDER = "workspaces/verdikt";
 
 const USAGE_FILE = "usage.json";
+
+const SESSION_PLACE = "session";
+
+const SESSION_FILE = "session.sqlite";
+
+const TOOLS_FOLDER = "agent-tools";
+
+const TOOL_OUTPUT = /agent-tools[\\/]+(?<name>[\w-]+(?:\.[\w-]+)*)/gu;
+
+const LEFT_OUT = [".lock", "-wal", "-shm", "-journal"];
 
 const TRANSCRIPTS_FOLDER = "agent-transcripts";
 
@@ -91,6 +104,34 @@ export function carriedConversationTo(
       { from: sessionIn(home), to: sessionIn(homeOfProjects(projectsFolder)) },
     ],
   };
+}
+
+export function sidePlacesOf(file: string): AgentSidePlace[] {
+  const { home, project, id } = CONVERSATION_FILE.exec(file)?.groups ?? {};
+  if (home === undefined || project === undefined || id === undefined) {
+    return [];
+  }
+  return [
+    {
+      name: SESSION_PLACE,
+      folder: [home, GROK_SESSIONS_FOLDER, id].join("/"),
+      needed: [SESSION_FILE, ABOUT_FILE],
+      databases: [SESSION_FILE],
+      leftOut: LEFT_OUT,
+      mentioned: null,
+    },
+    {
+      name: TOOLS_FOLDER,
+      folder: [home, GROK_PROJECTS_FOLDER, project, TOOLS_FOLDER].join("/"),
+      needed: [],
+      databases: [],
+      leftOut: [],
+      mentioned: {
+        database: `${SESSION_PLACE}/${SESSION_FILE}`,
+        as: TOOL_OUTPUT,
+      },
+    },
+  ];
 }
 
 export function usageFileBeside(conversationFile: string): string {

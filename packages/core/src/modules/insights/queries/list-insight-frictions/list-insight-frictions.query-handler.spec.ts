@@ -192,9 +192,22 @@ const STORAGE = {
       count: 4,
       percent: 21,
       runningOut: false,
-      policy: { keep: true, maxAgeDays: 90, maxBytes: 20_000, revision: 2 },
+      canStop: true,
+      policy: {
+        keep: true,
+        maxAgeDays: 90,
+        afterArchiveDays: null,
+        maxBytes: 20_000,
+        whenFull: "delete",
+        revision: 2,
+      },
+      heldBytes: null,
+      pending: null,
     },
   ],
+  fixedKinds: [],
+  heldUntil: null,
+  limit: null,
 };
 
 describe("the insights queries", () => {

@@ -40,6 +40,7 @@ function alertOf(change: Partial<StorageAlert> = {}): StorageAlert {
     perMonth: 12,
     fullInDays: 4,
     since: FIRST,
+    whenFull: "delete",
     ...change,
   };
 }
@@ -53,6 +54,7 @@ function reads(
       runningOut: detail === null || detail.length > 0,
       since: FIRST,
       detail,
+      pending: [],
     }),
   );
 }

@@ -44,11 +44,21 @@ const TASKS_AT_ONCE = 50;
 
 const OVER: ReadonlySet<RunStatus> = new Set(OVER_RUN_STATUSES);
 
+function isPersonalSkill(run: FlowRunAggregate, skill: string | null): boolean {
+  return (
+    run.snapshot.skillVersions.find((version) => version.skill === skill)
+      ?.level === "personal"
+  );
+}
+
 function playOf(run: FlowRunAggregate, seq: number): SessionPlayView {
   const step = run.path().snapshotStep(seq);
+  const skill = step?.kind === "skill" ? step.skill : null;
   return {
     flowName: run.snapshot.name,
-    skill: step?.kind === "skill" ? step.skill : null,
+    flowPersonal: run.ref.level === "personal",
+    skill,
+    skillPersonal: isPersonalSkill(run, skill),
     done: run.path().routeAfter(seq)?.kind === "end",
     next: run.runs().targetAfter(seq),
   };
@@ -75,9 +85,7 @@ function costStepOf(
     flowPersonal: run.ref.level === "personal",
     name: stepId,
     skill,
-    skillPersonal:
-      run.snapshot.skillVersions.find((version) => version.skill === skill)
-        ?.level === "personal",
+    skillPersonal: isPersonalSkill(run, skill),
   };
 }
 

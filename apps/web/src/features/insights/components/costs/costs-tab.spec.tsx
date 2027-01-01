@@ -185,6 +185,7 @@ function Screen({
         space={space}
         organisation={space.kind === "mine" ? null : "Northwind"}
         managed={managed}
+        notSending={null}
         scrollParent={scrollParent}
       />
     </div>

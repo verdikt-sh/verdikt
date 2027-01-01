@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { CommentThreadSavedEvent } from "@repo/core/modules/comment/domain/comment-thread/comment-thread-saved.event";
+import { StorageChoicesChangedEvent } from "@repo/core/modules/device-storage/domain/storage-choices/storage-choices-changed.event";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PreferenceChangedEvent } from "@repo/core/modules/preference/domain/preference/preference-changed.event";
@@ -21,6 +22,7 @@ type BoardEvent =
   | MemberDirectoryChangedEvent
   | ServerStateChangedEvent
   | PreferenceChangedEvent
+  | StorageChoicesChangedEvent
   | TaskActivityChangedEvent;
 
 @EventsHandler(
@@ -30,6 +32,7 @@ type BoardEvent =
   MemberDirectoryChangedEvent,
   ServerStateChangedEvent,
   PreferenceChangedEvent,
+  StorageChoicesChangedEvent,
   TaskActivityChangedEvent,
 )
 @Injectable()
@@ -49,6 +52,10 @@ export class BoardEventsService implements IEventHandler<BoardEvent> {
   public handle(event: BoardEvent): void {
     if (event instanceof TaskActivityChangedEvent) {
       this.board.edited(event.taskIds);
+      return;
+    }
+    if (event instanceof StorageChoicesChangedEvent) {
+      void this.copies.choicesChanged();
       return;
     }
     if (event instanceof MemberDirectoryChangedEvent) {

@@ -26,6 +26,9 @@ export class WakeSyncCommandHandler implements ICommandHandler<WakeSyncCommand> 
   }
 
   public async execute({ props }: WakeSyncCommand): Promise<void> {
+    if (props.orgId === null) {
+      this.server.renewReaches();
+    }
     const organisations = await this.sync.organisations();
     const woken =
       props.orgId === null
@@ -40,7 +43,7 @@ export class WakeSyncCommandHandler implements ICommandHandler<WakeSyncCommand> 
   }
 
   private async check(orgId: string): Promise<void> {
-    await this.server.check(orgId).catch((error: unknown) => {
+    await this.server.checkOffer(orgId).catch((error: unknown) => {
       this.logger.warn("the server could not be checked after a wake", {
         err: error,
       });

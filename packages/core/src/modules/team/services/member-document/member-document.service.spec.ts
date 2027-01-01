@@ -275,9 +275,12 @@ describe("MemberDocumentService, through the read member document query", () => 
     if (document === undefined) {
       throw new Error("the pulled document is missing");
     }
-    return bed.module
-      .get(MemberDocumentService)
-      .keep({ orgId: TEAM_ORG, taskId: theirTaskId(1), document });
+    return bed.module.get(MemberDocumentService).keep({
+      orgId: TEAM_ORG,
+      taskId: theirTaskId(1),
+      document,
+      isAsked: false,
+    });
   }
 
   it("answers kept once a document is copied, and kept again without asking the server", async () => {

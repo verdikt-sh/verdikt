@@ -134,7 +134,13 @@ export class TaskPickUpService implements OnModuleInit {
     }
     await this.placeLeft(taskId, []);
     const previous = { folder: task.taskFolder };
-    task.pickUpAgain({ title, memberName, taskFolder, memberTaskState });
+    task.pickUpAgain({
+      title,
+      memberName,
+      taskFolder,
+      memberTaskState,
+      at: this.clock.now(),
+    });
     return this.backInItsWorktree(task, { previous, lockedCopies });
   }
 
@@ -377,7 +383,7 @@ export class TaskPickUpService implements OnModuleInit {
   ): Promise<void> {
     const task = await this.pickedUp.getById(taskId);
     const before = task?.state;
-    if (task === null || !task.followMemberTask(state)) {
+    if (task === null || !task.followMemberTask(state, this.clock.now())) {
       return;
     }
     if ((state === "archived" || state === "gone") && !task.isPutDown()) {

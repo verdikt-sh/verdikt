@@ -19,12 +19,25 @@ export const NAMES_ALLOWED = [
     reason: "the two lines that register an agent",
   },
   {
+    files: String.raw`/packages/core/src/libs/paths/data-path\.ts$|${CORE}app-storage/domain/app-storage/data-path-uses\.catalog\.ts$`,
+    reason:
+      "the folders already on the disks of users, which carry the name of the agent they are for",
+  },
+  {
     files: String.raw`/apps/web/src/lib/agents\.ts$`,
     reason: "the ids and the search words the screens share",
   },
   {
+    files: String.raw`/apps/web/src/lib/sent-kinds\.ts$`,
+    reason: "the session file only Grok keeps, named to who sends it",
+  },
+  {
     files: String.raw`/apps/web/src/lib/settings-section\.ts$`,
     reason: "an old address of the settings, which still opens them",
+  },
+  {
+    files: String.raw`/apps/web/src/features/settings/lib/(?:sent-kinds|stored-item-words)\.ts$`,
+    reason: "what one agent alone keeps, or alone cannot do yet",
   },
   {
     files: String.raw`/packages/sdk/src/agent-(?:provider|account)\.commands\.ts$`,

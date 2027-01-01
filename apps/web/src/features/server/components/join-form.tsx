@@ -9,7 +9,6 @@ import { Button } from "~/components/ui/button";
 import { Field, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { useConfirm } from "~/hooks/use-confirm";
-import { MESSAGES } from "~/lib/messages";
 
 export type JoinValues = {
   email: string | null;
@@ -33,7 +32,7 @@ type JoinFormProps = {
   pending: boolean;
   error: JoinError | null;
   refused: boolean;
-  copiesConversations: boolean;
+  sent: ReactNode;
   onSubmit: (values: JoinValues) => void;
   onNotNow: () => void;
 };
@@ -167,12 +166,9 @@ function JoinActions({
   kind,
   pending,
   refused,
-  copiesConversations,
+  sent,
   onNotNow,
-}: Pick<
-  JoinFormProps,
-  "kind" | "pending" | "refused" | "copiesConversations" | "onNotNow"
->) {
+}: Pick<JoinFormProps, "kind" | "pending" | "refused" | "sent" | "onNotNow">) {
   if (refused) {
     return (
       <div className="flex items-center gap-3 pt-2">
@@ -186,11 +182,7 @@ function JoinActions({
   }
   return (
     <>
-      {copiesConversations && (
-        <p className="pt-1 text-note-muted">
-          {MESSAGES["CONVERSATIONS.COPIED_TO_SERVER"].text}
-        </p>
-      )}
+      <div className="pt-2">{sent}</div>
       <div className="flex items-center gap-3 pt-2">
         <Button type="submit" size="sm" disabled={pending}>
           {kind === "reset"
@@ -218,7 +210,7 @@ export function JoinForm({
   pending,
   error,
   refused,
-  copiesConversations,
+  sent,
   onSubmit,
   onNotNow,
 }: JoinFormProps) {
@@ -347,7 +339,7 @@ export function JoinForm({
           kind={kind}
           pending={pending}
           refused={refused}
-          copiesConversations={copiesConversations}
+          sent={sent}
           onNotNow={onNotNow}
         />
       </form>

@@ -30,13 +30,18 @@ import { CommentResolutionOutboxService } from "@repo/core/modules/comment/servi
 import { CommentThreadOutboxService } from "@repo/core/modules/comment/services/comment-thread-outbox/comment-thread-outbox.service";
 import { CommentThreadTextService } from "@repo/core/modules/comment/services/comment-thread-text/comment-thread-text.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreDeviceStorageModule } from "@repo/core/modules/device-storage/device-storage.module";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 
 @Module({
-  imports: [CorePreferenceModule, CoreTaskModule],
+  imports: [CoreDeviceStorageModule, CorePreferenceModule, CoreTaskModule],
   providers: [
     CoreDatabaseModule.provideTables(COMMENT_DB),
+    CoreDeviceStorageModule.keepsTables("member-rows", [
+      "member_comment_thread",
+      "member_comment",
+    ]),
     { provide: COMMENT_THREAD_REPOSITORY, useClass: CommentThreadRepository },
     CommentAuthorService,
     CommentFollowService,

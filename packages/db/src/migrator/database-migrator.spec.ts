@@ -639,6 +639,28 @@ describe("DatabaseMigrator", () => {
       ]);
     });
 
+    it("counts the tasks already picked up as turned at the migration", async () => {
+      const before = Object.fromEntries(
+        Object.entries(sqliteMigrations).filter(
+          ([name]) => name < "0114-add-picked-up-task-updated-at",
+        ),
+      );
+      await new DatabaseMigrator(db, before).migrateToLatest();
+      await sql`insert into picked_up_task (task_id, org_id, member_id, member_name, title, repo_name, created_at) values ('task-1', 'org-1', 'member-1', 'Grace', 'Ship the sync', 'platform', '2020-11-20T10:00:00.000Z')`.execute(
+        db,
+      );
+      const start = new Date().toISOString();
+
+      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+      const { updated_at: turned } = await db
+        .selectFrom("picked_up_task")
+        .select("updated_at")
+        .executeTakeFirstOrThrow();
+      expect(turned >= start).toBe(true);
+      expect(turned <= new Date().toISOString()).toBe(true);
+    });
+
     it("creates the index of member document copies as a STRICT table keyed by task and path", async () => {
       await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
 
@@ -658,6 +680,43 @@ describe("DatabaseMigrator", () => {
         { name: "task_id", pk: 1 },
         { name: "path", pk: 2 },
       ]);
+    });
+
+    it("counts the member document copies already there as opened at the migration, and creates the released documents as a STRICT table", async () => {
+      const names = Object.keys(sqliteMigrations).toSorted();
+      const opening = names.findIndex((name) =>
+        name.endsWith("-add-member-document-opening"),
+      );
+      await new DatabaseMigrator(
+        db,
+        Object.fromEntries(
+          Object.entries(sqliteMigrations).filter(([name]) =>
+            names.slice(0, opening).includes(name),
+          ),
+        ),
+      ).migrateToLatest();
+      await sql`insert into member_document_copy (org_id, task_id, path, content_hash, copied_at) values ('org-1', 'task-1', 'plan.md', 'hash', '2025-01-01T00:00:00.000Z')`.execute(
+        db,
+      );
+      const before = new Date().toISOString();
+
+      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+      const [copy] = await db
+        .selectFrom("member_document_copy")
+        .select(["copied_at", "last_opened_at"])
+        .execute();
+      expect(copy?.copied_at).toBe("2025-01-01T00:00:00.000Z");
+      expect(copy?.last_opened_at >= before).toBe(true);
+      expect(new Date(copy?.last_opened_at).toISOString()).toBe(
+        copy?.last_opened_at,
+      );
+      const { rows } = await sql<{
+        strict: number;
+      }>`select strict from pragma_table_list where name = 'member_document_released'`.execute(
+        db,
+      );
+      expect(rows).toEqual([{ strict: 1 }]);
     });
 
     it("creates the conversation uploads as a STRICT table, one per conversation of a member", async () => {

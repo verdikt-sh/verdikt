@@ -1,22 +1,16 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
-import { render } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
 import type { ComponentType } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { CLAUDE, CODEX } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { notificationPlaces } from "~/__tests__/notifiers";
+import { renderAt } from "~/__tests__/render-at";
 import {
   CONNECTED_TO_NORTHWIND,
+  NORTHWIND_ID,
   preferencesShowing,
 } from "~/__tests__/server-state";
-import { TooltipProvider } from "~/components/ui/tooltip";
 import { AgentsContainer } from "~/features/settings/agents.container";
 import { AppearanceContainer } from "~/features/settings/appearance.container";
 import { GeneralContainer } from "~/features/settings/general.container";
@@ -25,6 +19,7 @@ import { searchableSettings } from "~/features/settings/lib/settings-search";
 import { NotificationsContainer } from "~/features/settings/notifications.container";
 import { ScriptsContainer } from "~/features/settings/scripts.container";
 import { ShortcutsContainer } from "~/features/settings/shortcuts.container";
+import { StorageContainer } from "~/features/settings/storage.container";
 import type { SettingsSection } from "~/lib/settings-section";
 
 const ABSENT = { ...CODEX, id: "absent", label: "Absent" };
@@ -32,6 +27,8 @@ const ABSENT = { ...CODEX, id: "absent", label: "Absent" };
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   const { overviewOf } = await import("~/__tests__/agent-accounts");
+  const { fakeStorage, scopeSettings, storageChoices, storageOverview } =
+    await import("~/__tests__/device-storage");
   return fakeHost({
     agentAccount: {
       overview: () => Promise.resolve({ overview: overviewOf(), next: 1 }),
@@ -65,6 +62,19 @@ vi.mock("~/lib/host", async () => {
           ],
         }),
     },
+    deviceStorage: fakeStorage({
+      choices: storageChoices([scopeSettings(NORTHWIND_ID)]),
+      overview: storageOverview({}, [
+        {
+          agent: CLAUDE.id,
+          path: null,
+          bytes: 1_000_000,
+          measuredAt: null,
+          isUnread: false,
+        },
+      ]),
+      items: [],
+    }),
     notification: {
       places: () => Promise.resolve(notificationPlaces()),
     },
@@ -103,6 +113,7 @@ const PAGES: Partial<Record<SettingsSection, ComponentType>> = {
   shortcuts: ShortcutsContainer,
   agents: AgentsContainer,
   scripts: ScriptsContainer,
+  storage: StorageContainer,
 };
 
 const EVERYTHING = searchableSettings({
@@ -137,23 +148,15 @@ it.each(ROWS)(
       throw new Error(`add the page ${setting.section} to PAGES`);
     }
     const onShown = vi.fn();
-    const router = createRouter({
-      routeTree: createRootRoute({
-        component: () => (
-          <TooltipProvider>
-            <FoundSettingContext value={{ setting, onShown }}>
-              <Shown />
-            </FoundSettingContext>
-          </TooltipProvider>
-        ),
-      }),
-      history: createMemoryHistory(),
+    renderAt({
+      path: `/settings/${setting.section}`,
+      queryClient: new QueryClient(),
+      screen: (
+        <FoundSettingContext value={{ setting, onShown }}>
+          <Shown />
+        </FoundSettingContext>
+      ),
     });
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
-    );
 
     await vi.waitFor(() => {
       expect(onShown).toHaveBeenCalled();

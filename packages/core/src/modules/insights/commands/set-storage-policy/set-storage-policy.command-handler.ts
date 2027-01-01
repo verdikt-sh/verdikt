@@ -6,6 +6,7 @@ import {
   StorageConfirmationNeededException,
   StoragePolicyChangedException,
 } from "@repo/core/modules/insights/domain/insights/insights.exceptions";
+import { needsStoragePolicies } from "@repo/core/modules/insights/domain/insights/storage-policies.catalog";
 import { ServerNotAllowedException } from "@repo/core/modules/server/domain/server/server.exceptions";
 import { ServerService } from "@repo/core/modules/server/server.service";
 
@@ -18,9 +19,10 @@ export class SetStoragePolicyCommandHandler implements ICommandHandler<SetStorag
     props,
   }: SetStoragePolicyCommand): Promise<SetStoragePolicyResponseDto> {
     const { orgId, ...change } = props;
-    return this.server.callInsights({
+    return this.server.offered.storage({
       orgId,
-      send: (insights, session) => insights.setStoragePolicy(session, change),
+      needsPolicies: needsStoragePolicies(change),
+      send: (storage, session) => storage.setPolicy(session, change),
       refusals: {
         forbidden: () =>
           new ServerNotAllowedException("The server no longer allows this"),

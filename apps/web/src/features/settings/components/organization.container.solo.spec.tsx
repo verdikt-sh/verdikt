@@ -91,7 +91,12 @@ it("offers to sign in, then to use a link, then says this device holds the only 
     screen
       .getAllByRole("heading", { level: 2 })
       .map(({ textContent }) => textContent),
-  ).toEqual(["Sign in", "Use a link", "Until then"]);
+  ).toEqual([
+    "Sign in",
+    "What is sent to the organization",
+    "Use a link",
+    "Until then",
+  ]);
   expect(screen.getByRole("region", { name: "Until then" })).toHaveTextContent(
     "The only copy of your work is on this device",
   );
@@ -192,7 +197,7 @@ it("in Personal, shows an organization being left as Leaving…, with nothing to
       mutationKey: orpc.sync.disconnect.mutationKey(),
       mutationFn: host.never,
     })
-    .execute(NORTHWIND_ID);
+    .execute({ orgId: NORTHWIND_ID });
 
   const organizations = await screen.findByRole("region", {
     name: "Your organizations",

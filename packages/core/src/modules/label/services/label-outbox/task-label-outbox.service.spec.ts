@@ -332,6 +332,7 @@ describe("the labels an organisation shares", () => {
         bed.tick();
         meanwhile();
         await bed.restart();
+        await bed.server.check(bed.orgId);
         await bed.settle();
       }
 

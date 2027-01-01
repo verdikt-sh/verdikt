@@ -15,6 +15,8 @@ export interface ConnectionState {
   readonly openedInThisLaunch: boolean;
   session: ServerSession;
   link: ServerLink;
+  reach: number;
+  offerSeenIn: number | null;
   incompatibility: ServerIncompatibility | null;
   checking: Promise<void> | null;
   checkedInThisLaunch: Promise<void> | null;
@@ -31,6 +33,7 @@ export class ServerConnectionsService {
   private readonly states = new Map<string, ConnectionState>();
   private readonly touched = new Map<string, number>();
   private changes = 0;
+  private reaches = 0;
   private loaded = false;
   private loading: Promise<void> | null = null;
 
@@ -60,12 +63,27 @@ export class ServerConnectionsService {
 
   public open(orgId: string, session: ServerSession): void {
     this.touch(orgId);
-    this.states.set(orgId, {
+    const state: ConnectionState = {
       ...this.stateOf({ orgId, session, incompatibility: null }),
       openedInThisLaunch: true,
-      link: "reachable",
       checkedInThisLaunch: Promise.resolve(),
-    });
+    };
+    this.states.set(orgId, state);
+    this.setLink(state, "reachable");
+    state.offerSeenIn = state.reach;
+  }
+
+  public setLink(state: ConnectionState, link: ServerLink): void {
+    if (link === "reachable" && state.link !== link) {
+      this.renewReach(state);
+    }
+    state.link = link;
+  }
+
+  public renewReaches(): void {
+    for (const state of this.states.values()) {
+      this.renewReach(state);
+    }
   }
 
   public remove(orgId: string): ConnectionState | null {
@@ -93,6 +111,11 @@ export class ServerConnectionsService {
 
   public isCurrent(turn: Turn): boolean {
     return this.peek(turn.orgId)?.generation === turn.generation;
+  }
+
+  private renewReach(state: ConnectionState): void {
+    this.reaches += 1;
+    state.reach = this.reaches;
   }
 
   private touch(orgId: string): void {
@@ -141,6 +164,8 @@ export class ServerConnectionsService {
       openedInThisLaunch: false,
       session,
       link: "unchecked",
+      reach: 0,
+      offerSeenIn: null,
       incompatibility,
       checking: null,
       checkedInThisLaunch: null,

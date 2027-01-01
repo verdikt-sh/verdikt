@@ -3,11 +3,14 @@ import { setImmediate } from "node:timers/promises";
 import { EventBus } from "@nestjs/cqrs";
 import {
   CONVERSATION_STORE_PORT,
+  type BroughtConversation,
   type ConversationCopy,
   type ConversationEndRead,
   type ConversationPlace,
   type ConversationStorePort,
   type KeptConversation,
+  type KeptRead,
+  type LocatedConversation,
 } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
 import { InMemoryConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/in-memory-conversation-store.adapter";
 import {
@@ -20,7 +23,10 @@ import { SessionConversationNotFoundException } from "@repo/core/modules/session
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
-import { conversationsOfAgent } from "@repo/core/test-utils/agent-testing";
+import {
+  besideClaude,
+  conversationsOfAgent,
+} from "@repo/core/test-utils/agent-testing";
 import {
   FakeShellEnvironmentAdapter,
   SHELL_ENVIRONMENT_PORT,
@@ -60,21 +66,60 @@ class GatedStore implements ConversationStorePort {
     return this.gate.promise;
   }
 
+  public get leaving() {
+    return this.memory.leaving;
+  }
+
+  public copies() {
+    return this.memory.copies();
+  }
+
+  public drop(sessionIds: readonly string[]) {
+    return this.memory.drop(sessionIds);
+  }
+
   public open(): void {
     this.gate.resolve("kept");
     this.gate = Promise.withResolvers<KeptConversation>();
   }
 
-  public putBack(sessionId: string, place: ConversationPlace) {
+  public putBack(sessionId: string, place: LocatedConversation) {
     return this.memory.putBack(sessionId, place);
+  }
+
+  public unpack(sessionId: string, to: ConversationPlace) {
+    return this.memory.unpack(sessionId, to);
   }
 
   public carry(): Promise<void> {
     return Promise.resolve();
   }
 
-  public putBackFrom(from: string, place: ConversationPlace) {
+  public putBackFrom(from: BroughtConversation, place: LocatedConversation) {
     return this.memory.putBackFrom(from, place);
+  }
+
+  public isWhole(sessionId: string, place: LocatedConversation) {
+    return this.memory.isWhole(sessionId, place);
+  }
+
+  public keptWhole(sessionId: string, conversationId: string) {
+    return this.memory.keptWhole(sessionId, conversationId);
+  }
+
+  public readKept(sessionId: string, read: KeptRead) {
+    return this.memory.readKept(sessionId, read);
+  }
+
+  public hold<Result>(
+    sessionId: string,
+    work: () => Promise<Result>,
+  ): Promise<Result> {
+    return this.memory.hold(sessionId, work);
+  }
+
+  public valuesOf(sessionId: string, read: KeptRead) {
+    return this.memory.valuesOf(sessionId, read);
   }
 
   public held(places: ReadonlyMap<string, ConversationPlace>) {
@@ -351,7 +396,7 @@ describe("SessionConversationService", () => {
 
       await conversations.quit(20);
 
-      expect(gated.kept).toEqual([PLACE]);
+      expect(gated.kept).toEqual([besideClaude(PLACE)]);
       expect(gated.instants).toEqual([bed.clock.now()]);
     });
 

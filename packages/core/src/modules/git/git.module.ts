@@ -7,6 +7,12 @@ import {
   GIT_HISTORY_PORT,
   type GitHistoryPort,
 } from "@repo/core/modules/git/adapters/git-history/git-history.port";
+import { CliGitStorageAdapter } from "@repo/core/modules/git/adapters/git-storage/cli-git-storage.adapter";
+import { FakeGitStorageAdapter } from "@repo/core/modules/git/adapters/git-storage/fake-git-storage.adapter";
+import {
+  GIT_STORAGE_PORT,
+  type GitStoragePort,
+} from "@repo/core/modules/git/adapters/git-storage/git-storage.port";
 import { CliGitSwitchAdapter } from "@repo/core/modules/git/adapters/git-switch/cli-git-switch.adapter";
 import { FakeGitSwitchAdapter } from "@repo/core/modules/git/adapters/git-switch/fake-git-switch.adapter";
 import {
@@ -92,6 +98,30 @@ const NEEDS_DEVELOPER_TOOLS: Record<HostPlatform, boolean> = {
         config.getAdapterMode() === "fake"
           ? new FakeGitHistoryAdapter()
           : new CliGitHistoryAdapter({
+              processes,
+              shell,
+              logger: logging.child({ context: "git" }),
+              needsDeveloperTools:
+                NEEDS_DEVELOPER_TOOLS[config.getHostPlatform()],
+            }),
+      inject: [
+        CoreConfigService,
+        ProcessService,
+        ShellEnvironmentService,
+        LoggingService,
+      ],
+    },
+    {
+      provide: GIT_STORAGE_PORT,
+      useFactory: (
+        config: CoreConfigService,
+        processes: ProcessService,
+        shell: ShellEnvironmentService,
+        logging: LoggingService,
+      ): GitStoragePort =>
+        config.getAdapterMode() === "fake"
+          ? new FakeGitStorageAdapter()
+          : new CliGitStorageAdapter({
               processes,
               shell,
               logger: logging.child({ context: "git" }),

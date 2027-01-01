@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -11,7 +10,6 @@ import type { AppRequests } from "@repo/host/command/app-calls";
 import type { CommandDoor } from "@repo/host/command/command-door";
 import { COMMAND_EXIT } from "@repo/host/command/command-exit";
 import {
-  COMMAND_FOLDER,
   COMMAND_PROTOCOL,
   type CommandFrame,
   readRequest,
@@ -25,7 +23,7 @@ export interface CommandDoorsInput {
   readonly app: AppRequests;
   readonly processes: Pick<ProcessService, "snapshot" | "peerOf">;
   readonly logger: LoggerPort;
-  readonly dataFolder: string;
+  readonly folder: string;
 }
 
 const LAST_WORDS_MS = 500;
@@ -36,9 +34,9 @@ export class CommandDoors {
   private readonly socket: CommandSocket;
 
   public constructor(private readonly input: CommandDoorsInput) {
-    const { processes, logger, dataFolder } = input;
+    const { processes, logger, folder } = input;
     this.socket = new CommandSocket({
-      folder: join(dataFolder, COMMAND_FOLDER),
+      folder,
       server: {
         serve: async (request, door) =>
           (await this.server()).serve(request, door),

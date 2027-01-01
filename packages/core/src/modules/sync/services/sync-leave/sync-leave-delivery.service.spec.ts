@@ -78,7 +78,7 @@ describe("SyncLeaveService while something else is being written", () => {
   ): Promise<void> {
     await reached;
     const leaving = bed.core.commands.execute(
-      new DisconnectCommand({ orgId: bed.orgId }),
+      new DisconnectCommand({ orgId: bed.orgId, leavesBehind: false }),
     );
     await Promise.race([leaving, paused()]);
     release();
@@ -141,7 +141,7 @@ describe("SyncLeaveService while something else is being written", () => {
 
   it("returns to Personal a task that was joining the organisation while it was left", async () => {
     await bed.core.commands.execute(
-      new DisconnectCommand({ orgId: bed.orgId }),
+      new DisconnectCommand({ orgId: bed.orgId, leavesBehind: false }),
     );
     bed.tick();
     await bed.connect();

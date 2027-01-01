@@ -96,7 +96,7 @@ test("a task and a document another member pushes to a real server reach my boar
             taskId: TASK_ID,
             memberId: sam,
             title: TITLE,
-            documents: 1,
+            documents: expect.objectContaining({ count: 1 }),
           }),
         );
       expect((await probedTeamBoard(page)).members).toEqual(

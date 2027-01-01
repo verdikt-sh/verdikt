@@ -5,7 +5,10 @@ import {
   test,
 } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
-import { CONVERSATIONS_FEATURE } from "@repo/server-contract/protocol";
+import {
+  CONVERSATIONS_FEATURE,
+  SEND_RULES_FEATURE,
+} from "@repo/server-contract/protocol";
 
 import { withApp } from "./launch-app.js";
 import { NEW_TASK_URL, heading as newTaskHeading } from "./new-task-screen.js";
@@ -80,9 +83,6 @@ const SCRIPT: TestServerScript = { ...NORTHWIND, links: Object.values(LINKS) };
 const JOIN_TEXT =
   "Léa Moreau invited you to Northwind on verdikt.northwind.dev. Create your password to sign in.";
 
-const CONVERSATIONS_COPIED =
-  "Your conversations are copied to the server and shown to no other member. They hold what your agents read and ran. No other code or terminal output leaves this device.";
-
 const USED_TEXT =
   "An invitation link works once. Ask an admin of Northwind for a new one. If you already created your password, connect with it in Settings › Organization.";
 
@@ -143,7 +143,7 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
         screen.getByText("Connecting shares what is already on this device"),
       ).toHaveCount(0);
 
-      await expect(screen.locator("> div")).toHaveCSS("max-width", "460px");
+      await expect(screen.locator("> div")).toHaveCSS("max-width", "528px");
       const tile = screen.getByText("N", { exact: true });
       await expect(tile).toHaveCSS("width", "44px");
       await expect(tile).toHaveCSS("height", "44px");
@@ -248,23 +248,57 @@ test("Continue solo leaves a used link for the app", async () => {
   });
 });
 
-test("Join says that conversations are copied to the server, only when the server keeps them", async () => {
+test("Join lists what is sent to the organization, conversations only when the server keeps them", async () => {
   await withNorthwind(async (app, server) => {
     const page = await openApp(app, "light");
     await open(app, page, LINKS.open.token);
     await expect(
       page.getByRole("button", { name: /^Create password and join/ }),
     ).toBeVisible();
-    await expect(page.getByText(CONVERSATIONS_COPIED)).toHaveCount(0);
+    const sent = joinScreen(page).getByRole("region", {
+      name: "What is sent to Northwind",
+    });
+    await expect(sent.getByText("Documents")).toBeVisible();
+    await expect(sent.getByText("Conversations", { exact: true })).toHaveCount(
+      0,
+    );
     await page.getByRole("link", { name: "Not now" }).click();
     await expect(newTaskHeading(page)).toBeVisible();
 
     server.write({ ...SCRIPT, features: [CONVERSATIONS_FEATURE] });
     await open(app, page, LINKS.open.token);
     await expect(
-      joinScreen(page).getByText(CONVERSATIONS_COPIED),
+      sent.getByText("Conversations", { exact: true }),
     ).toBeVisible();
     await expectNoAccessibilityViolations(page, { electron: true });
+  });
+});
+
+test("Join tells what the organization requires, what stays a choice, and leaves out what it does not accept", async () => {
+  await withNorthwind(async (app, server) => {
+    server.write({
+      ...SCRIPT,
+      features: [CONVERSATIONS_FEATURE, SEND_RULES_FEATURE],
+      sending: {
+        rules: { frictions: "never", load: "choice", documents: "required" },
+        full: [],
+        revision: 1,
+      },
+    });
+    const page = await openApp(app, "light");
+    await open(app, page, LINKS.open.token);
+
+    const sent = joinScreen(page)
+      .getByRole("region", { name: "What is sent to Northwind" })
+      .getByRole("listitem");
+    await expect(sent.filter({ hasText: "Tasks, comments" })).toContainText(
+      "Always",
+    );
+    await expect(sent.filter({ hasText: "Documents" })).toContainText("Always");
+    await expect(
+      sent.filter({ hasText: "Load of the computer" }),
+    ).toContainText("Your choice, off");
+    await expect(sent.filter({ hasText: "Frictions" })).toHaveCount(0);
   });
 });
 

@@ -1,11 +1,10 @@
-import { dirname, join } from "node:path";
-
 import { Module } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreCommentModule } from "@repo/core/modules/comment/comment.module";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreDeviceStorageModule } from "@repo/core/modules/device-storage/device-storage.module";
 import { CoreDocumentModule } from "@repo/core/modules/document/document.module";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
@@ -27,6 +26,7 @@ import {
 import { NodeMemberDocumentCopiesAdapter } from "@repo/core/modules/team/adapters/member-document-copies/node-member-document-copies.adapter";
 import { PickUpMemberTaskCommandHandler } from "@repo/core/modules/team/commands/pick-up-member-task/pick-up-member-task.command-handler";
 import { PutDownMemberTaskCommandHandler } from "@repo/core/modules/team/commands/put-down-member-task/put-down-member-task.command-handler";
+import { WarmMemberTaskCommandHandler } from "@repo/core/modules/team/commands/warm-member-task/warm-member-task.command-handler";
 import { MemberDocumentCopyRepository } from "@repo/core/modules/team/database/member-document-copy/member-document-copy.repository";
 import { MEMBER_DOCUMENT_COPY_REPOSITORY } from "@repo/core/modules/team/database/member-document-copy/member-document-copy.repository.port";
 import { MemberTaskRepository } from "@repo/core/modules/team/database/member-task/member-task.repository";
@@ -40,6 +40,7 @@ import {
 } from "@repo/core/modules/team/database/team.tables";
 import { BoardViewDomainService } from "@repo/core/modules/team/domain/services/board-view/board-view.domain-service";
 import { CardDomainService } from "@repo/core/modules/team/domain/services/card/card.domain-service";
+import { DocumentKeepingDomainService } from "@repo/core/modules/team/domain/services/document-keeping/document-keeping.domain-service";
 import { SyncWindowDomainService } from "@repo/core/modules/team/domain/services/sync-window/sync-window.domain-service";
 import { GetBoardQueryHandler } from "@repo/core/modules/team/queries/get-board/get-board.query-handler";
 import { GetMemberTaskQueryHandler } from "@repo/core/modules/team/queries/get-member-task/get-member-task.query-handler";
@@ -60,9 +61,16 @@ import { LockedCopiesEventsService } from "@repo/core/modules/team/services/lock
 import { LockedCopiesContentService } from "@repo/core/modules/team/services/locked-copies/locked-copies-content.service";
 import { LockedCopiesFilesService } from "@repo/core/modules/team/services/locked-copies/locked-copies-files.service";
 import { LockedCopiesService } from "@repo/core/modules/team/services/locked-copies/locked-copies.service";
+import { MemberDocumentChangesService } from "@repo/core/modules/team/services/member-document-changes/member-document-changes.service";
 import { DueMemberDocumentsService } from "@repo/core/modules/team/services/member-document-copy/due-member-documents.service";
+import { HeldMemberDocumentsService } from "@repo/core/modules/team/services/member-document-copy/held-member-documents.service";
+import { MemberDocumentCopyFilesService } from "@repo/core/modules/team/services/member-document-copy/member-document-copy-files.service";
 import { MemberDocumentCopyService } from "@repo/core/modules/team/services/member-document-copy/member-document-copy.service";
 import { MemberDocumentReaderService } from "@repo/core/modules/team/services/member-document-reader/member-document-reader.service";
+import { MemberDocumentRoomService } from "@repo/core/modules/team/services/member-document-room/member-document-room.service";
+import { MemberDocumentRulesService } from "@repo/core/modules/team/services/member-document-rules/member-document-rules.service";
+import { MemberDocumentLoadsService } from "@repo/core/modules/team/services/member-document-states/member-document-loads.service";
+import { MemberDocumentStatesService } from "@repo/core/modules/team/services/member-document-states/member-document-states.service";
 import { CatalogMemberDocumentSourceService } from "@repo/core/modules/team/services/member-document/catalog-member-document-source.service";
 import {
   MEMBER_DOCUMENT_SOURCE,
@@ -70,6 +78,10 @@ import {
 } from "@repo/core/modules/team/services/member-document/member-document-source.port";
 import { MemberDocumentService } from "@repo/core/modules/team/services/member-document/member-document.service";
 import { ServerMemberDocumentSourceService } from "@repo/core/modules/team/services/member-document/server-member-document-source.service";
+import { MemberMirrorService } from "@repo/core/modules/team/services/member-mirror/member-mirror.service";
+import { MemberRowsSizeService } from "@repo/core/modules/team/services/member-storage/member-rows-size.service";
+import { MemberStorageService } from "@repo/core/modules/team/services/member-storage/member-storage.service";
+import { MemberTaskWarmingService } from "@repo/core/modules/team/services/member-task-warming/member-task-warming.service";
 import { MemberTaskService } from "@repo/core/modules/team/services/member-task/member-task.service";
 import { PickedUpStateService } from "@repo/core/modules/team/services/picked-up-state/picked-up-state.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
@@ -83,6 +95,7 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
   imports: [
     CoreTaskModule,
     CoreTaskActivityModule,
+    CoreDeviceStorageModule,
     CorePreferenceModule,
     CoreDocumentModule,
     CoreShareableDocumentModule,
@@ -92,6 +105,15 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
   ],
   providers: [
     CoreDatabaseModule.provideTables(TEAM_DB),
+    CoreDeviceStorageModule.keepsTables("member-rows", [
+      "member_task",
+      "member_document",
+      "member_task_outside",
+      "member_document_copy",
+      "member_document_released",
+      "shared_task_name",
+    ]),
+    MemberStorageService,
     { provide: MEMBER_TASK_REPOSITORY, useClass: MemberTaskRepository },
     {
       provide: BOARD_CATALOG_PORT,
@@ -117,6 +139,7 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
         documents: ShareableDocumentService,
         comments: CommentService,
         activities: TaskActivityService,
+        states: MemberDocumentStatesService,
       ): BoardPort =>
         catalog === null
           ? new StoredBoardService(
@@ -128,6 +151,7 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
               comments,
               activities,
               new CardDomainService(),
+              states,
             )
           : new CatalogBoardService(catalog),
       inject: [
@@ -139,6 +163,7 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
         ShareableDocumentService,
         CommentService,
         TaskActivityService,
+        MemberDocumentStatesService,
       ],
     },
     {
@@ -155,10 +180,9 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
         if (config.getAdapterMode() === "fake") {
           return new InMemoryMemberDocumentCopiesAdapter();
         }
-        const data = dirname(config.getSqlitePath());
         return new NodeMemberDocumentCopiesAdapter({
-          root: join(data, MEMBER_DOCUMENT_COPIES_DIRECTORY),
-          legacyFolder: join(data, LEGACY_MEMBER_DOCUMENTS_DIRECTORY),
+          root: config.dataPath(MEMBER_DOCUMENT_COPIES_DIRECTORY),
+          legacyFolder: config.dataPath(LEGACY_MEMBER_DOCUMENTS_DIRECTORY),
           logger: logging.child({ context: "team" }),
         });
       },
@@ -181,6 +205,18 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
     },
     SyncWindowDomainService,
     BoardViewDomainService,
+    DocumentKeepingDomainService,
+    MemberDocumentRulesService,
+    MemberDocumentLoadsService,
+    MemberDocumentStatesService,
+    MemberDocumentChangesService,
+    MemberDocumentRoomService,
+    MemberDocumentCopyFilesService,
+    HeldMemberDocumentsService,
+    MemberMirrorService,
+    MemberTaskWarmingService,
+    MemberRowsSizeService,
+    MemberStorageService,
     BoardService,
     MemberDocumentService,
     MemberDocumentReaderService,
@@ -202,6 +238,7 @@ const LEGACY_MEMBER_DOCUMENTS_DIRECTORY = "member-documents";
     LockedCopiesEventsService,
     PickUpMemberTaskCommandHandler,
     PutDownMemberTaskCommandHandler,
+    WarmMemberTaskCommandHandler,
   ],
   exports: [TeamService],
 })

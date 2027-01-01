@@ -1,5 +1,3 @@
-import { dirname, join } from "node:path";
-
 import { Module } from "@nestjs/common";
 import type { AgentTokenSource } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import {
@@ -56,7 +54,7 @@ const MODEL_LIST_FILE = "claude-models.json";
         config.getAdapterMode() === "fake"
           ? new InMemoryClaudeModelListStoreAdapter()
           : new FileClaudeModelListStoreAdapter({
-              path: join(dirname(config.getSqlitePath()), MODEL_LIST_FILE),
+              path: config.dataPath(MODEL_LIST_FILE),
             }),
       inject: [CoreConfigService],
     },

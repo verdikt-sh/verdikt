@@ -16,6 +16,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { cardDocuments } from "~/__tests__/card-documents";
 import { BoardCard } from "~/features/board/components/board-card";
 import { useBoardWrites } from "~/features/board/stores/board";
 import { taskListQuery } from "~/lib/host-queries";
@@ -28,6 +29,8 @@ vi.mock("~/lib/host", async () =>
 const SESSION = "0190a4c0-0000-7000-9000-0000000000aa";
 
 const NOW = new Date("2026-11-25T12:00:00.000Z");
+
+const NO_WARMING = { onPoint: () => undefined, onLeave: () => undefined };
 
 function myTask(id: string): Task {
   return {
@@ -60,7 +63,7 @@ function card(changes: Partial<Card>): Card {
     taskId: "t-1",
     memberId: "lea",
     title: "Fix the login redirect",
-    documents: 3,
+    documents: cardDocuments(3),
     activity: null,
     changedAt: "2026-11-25T11:56:00.000Z",
     ...changes,
@@ -80,17 +83,24 @@ function lay(laid: Card): void {
 
 async function renderCard({
   mine = false,
+  offline = false,
   taskId = "t-1",
   queryClient = new QueryClient(),
 }: {
   mine?: boolean;
+  offline?: boolean;
   taskId?: string;
   queryClient?: QueryClient;
 } = {}) {
   const rootRoute = createRootRoute({
     component: () => (
       <main aria-label="Board">
-        <BoardCard taskId={taskId} mine={mine} />
+        <BoardCard
+          taskId={taskId}
+          mine={mine}
+          warming={NO_WARMING}
+          offline={offline}
+        />
       </main>
     ),
   });
@@ -142,7 +152,7 @@ it("shows the title, the documents and the age of a card", async () => {
 });
 
 it("says document in the singular for one", async () => {
-  lay(card({ documents: 1 }));
+  lay(card({ documents: cardDocuments(1) }));
   await renderCard();
 
   expect(screen.getByRole("link")).toHaveTextContent("1 document");
@@ -179,6 +189,48 @@ it("leads my own card to the session I was last on in the task", async () => {
     "href",
     `/tasks/t-2/sessions/${SESSION}`,
   );
+});
+
+const AWAY = cardDocuments(1, { awayBytes: 14_000_000 });
+
+const HERE = cardDocuments(1, { keptUntil: "2026-12-02T12:00:40.000Z" });
+
+it("says the size of what is not on this device, then the download, then how long it stays", async () => {
+  lay(card({ documents: AWAY }));
+  await renderCard();
+
+  const link = screen.getByRole("link");
+  expect(link).toHaveTextContent("Not on this Mac yet: 14 MB");
+
+  lay(card({ documents: { ...AWAY, isLoading: true } }));
+  expect(link).toHaveTextContent("Downloading");
+  expect(link).not.toHaveTextContent("14 MB");
+
+  lay(card({ documents: HERE }));
+  expect(link).toHaveTextContent("Here for 7 days");
+});
+
+it("adds nothing to a card whose documents were already here", async () => {
+  lay(card({ documents: HERE }));
+  await renderCard();
+
+  expect(screen.getByRole("link")).not.toHaveTextContent("Here for");
+});
+
+it("says the server cannot be reached for documents that are not here", async () => {
+  lay(card({ documents: AWAY }));
+  await renderCard({ offline: true });
+
+  expect(
+    screen.getByTitle("Not on this Mac, and the server cannot be reached"),
+  ).toHaveTextContent("14 MB");
+});
+
+it("says nothing of the sort on my own card", async () => {
+  lay(card({ documents: AWAY }));
+  await renderCard({ mine: true });
+
+  expect(screen.getByRole("link")).not.toHaveTextContent("14 MB");
 });
 
 it("renders nothing for a card the board no longer holds", async () => {

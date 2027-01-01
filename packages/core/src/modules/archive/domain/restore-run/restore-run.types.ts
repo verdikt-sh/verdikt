@@ -26,6 +26,7 @@ const RESTORE_FAILURE_CAUSES = [
   "git-too-old",
   "timed-out",
   "uncommitted-not-put-back",
+  "documents-on-server",
   "flow-not-back",
   "interrupted",
   "unknown",

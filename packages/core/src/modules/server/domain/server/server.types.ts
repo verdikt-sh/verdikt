@@ -52,6 +52,17 @@ export interface ServerSession extends ServerIdentity {
   token: string;
 }
 
+export interface SignedOutOrganisation {
+  orgId: string;
+  name: string;
+  origin: string;
+}
+
+export interface ServerReach {
+  id: number;
+  knowsOffer: boolean;
+}
+
 export type ServerLink = "unchecked" | "reachable" | "unreachable";
 
 export type ServerSessionState = "signed-in" | "signed-out" | "unreadable";

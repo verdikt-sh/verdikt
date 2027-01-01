@@ -25,8 +25,10 @@ export class PickedUpStateService implements IEventHandler<ServerStateChangedEve
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "team" });
-    board.follow((taskIds) => {
-      void this.follow(taskIds);
+    board.follow((taskIds, origin) => {
+      if (origin !== "copies") {
+        void this.follow(taskIds);
+      }
     });
   }
 

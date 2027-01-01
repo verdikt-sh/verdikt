@@ -58,6 +58,7 @@ import { useTaskMoves } from "~/hooks/use-task-moves";
 import { useTaskRunning } from "~/hooks/use-task-running";
 import { useTurnTaskWithNotice } from "~/hooks/use-turn-task";
 import { copyBranch } from "~/lib/copy-branch";
+import { NO_STAYS } from "~/lib/document-stay";
 import { restoreRunQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
 import {
@@ -274,6 +275,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                     unreadComments={unreadComments}
                     notShared={notShared}
                     notSent={notSent}
+                    stays={NO_STAYS}
                   />
                 )
               }

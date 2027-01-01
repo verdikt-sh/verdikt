@@ -90,7 +90,7 @@ describe("CatalogBoardService, chosen by VERDIKT_FAKE_TEAM", () => {
       task: { taskId: card?.taskId, title: card?.title },
       member: { id: card?.memberId },
     });
-    expect(task?.documents).toHaveLength(card?.documents ?? -1);
+    expect(task?.documents).toHaveLength(card?.documents.count ?? -1);
   });
 
   it("changes what the same card shows at each pass of the engine, dated by the clock", async () => {

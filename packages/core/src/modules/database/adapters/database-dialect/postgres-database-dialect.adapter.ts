@@ -11,6 +11,7 @@ export interface PostgresDatabaseDialectOptions {
 
 export class PostgresDatabaseDialectAdapter implements DatabaseDialectPort {
   public readonly kind: DatabaseKind = "postgres";
+  public readonly readApart = null;
 
   public constructor(
     private readonly options: PostgresDatabaseDialectOptions,
@@ -30,6 +31,14 @@ export class PostgresDatabaseDialectAdapter implements DatabaseDialectPort {
 
   public backUpBeforeMigrating(): Promise<string | null> {
     return Promise.resolve(null);
+  }
+
+  public giveRoomBack(): boolean {
+    return false;
+  }
+
+  public durably<Result>(work: () => Promise<Result>): Promise<Result> {
+    return work();
   }
 
   public assertRoomToMigrate(): Promise<void> {

@@ -16,11 +16,13 @@ import type {
   ReadDocumentRefusal,
   SentDocument,
   ServerConversationCopy,
-  SetStoragePolicyRefusal,
+  ServerSideFile,
+  ServerSideFilesPage,
   SignInRefusal,
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/domain/server/server-answer.types";
 import type { DocumentUpload } from "@repo/core/modules/server/domain/server/server-call.types";
+import type { ServerConversationCopiesPort } from "@repo/core/modules/server/domain/server/server-conversations.types";
 import type {
   PulledCosts,
   RemoteCostSlot,
@@ -40,17 +42,17 @@ import type {
   InsightsPeriod,
   InsightsSkills,
   InsightsSkillsFilters,
-  InsightsStorage,
-  InsightsStorageFilters,
-  StoragePolicyChange,
-  StoragePolicyLimits,
-  StoragePolicyPreview,
-  StoragePolicySet,
-  StorageStatus,
 } from "@repo/core/modules/server/domain/server/server-insights.types";
+import type {
+  ServerSendingPort,
+  ServerSendRules,
+} from "@repo/core/modules/server/domain/server/server-sending.types";
+import type { ServerStoragePort } from "@repo/core/modules/server/domain/server/server-storage.types";
 import type {
   PullWindowInput,
   PullResult,
+  PushAnswer,
+  PushBatch,
 } from "@repo/core/modules/server/domain/server/server-sync.types";
 import type { ServerUpdatesPort } from "@repo/core/modules/server/domain/server/server-update.types";
 import type { ServerRole } from "@repo/core/modules/server/domain/server/server.catalog";
@@ -80,12 +82,26 @@ export const SERVER_API_PORT = Symbol("SERVER_API_PORT");
 export type { DocumentUpload };
 
 export type {
+  ConversationCopiesWindow,
+  MovedCopies,
+  ServerConversationCopiesPort,
+  SideFileChunkUpload,
+  SideFilesWindow,
+} from "@repo/core/modules/server/domain/server/server-conversations.types";
+
+export type {
   SyncChange,
   SyncEpoch,
   PullSeen,
   PullWindowInput,
   SyncHistory,
   PullResult,
+  PushAnswer,
+  PushBatch,
+  PushedMutation,
+  PushOutcome,
+  SyncMutation,
+  SyncMutationName,
 } from "@repo/core/modules/server/domain/server/server-sync.types";
 
 export type {
@@ -110,8 +126,6 @@ export type {
   InsightsPeriod,
   InsightsSkills,
   InsightsSkillsFilters,
-  InsightsStorage,
-  InsightsStorageFilters,
   PutConversationChunkRefusal,
   PutFrictionsRefusal,
   PutDocumentRefusal,
@@ -119,14 +133,10 @@ export type {
   ReadDocumentRefusal,
   SentDocument,
   ServerConversationCopy,
+  ServerSideFile,
+  ServerSideFilesPage,
   SignInRefusal,
   SignOutDeviceRefusal,
-  SetStoragePolicyRefusal,
-  StoragePolicyChange,
-  StoragePolicyLimits,
-  StoragePolicyPreview,
-  StoragePolicySet,
-  StorageStatus,
   PulledCosts,
   RemoteCostSlot,
   SharedCostSession,
@@ -168,6 +178,7 @@ export type InspectedAccessLink = {
   organisation: string;
   invitedBy: string | null;
   email: string | null;
+  sendRules: ServerSendRules["rules"] | null;
 };
 
 export type AcceptAccessLinkInput = {
@@ -193,46 +204,7 @@ export type IssuedAccessLink = { id: string; url: string };
 
 export type DevicesSignedOut = { devicesSignedOut: number };
 
-export type SyncMutationName =
-  | "task.save"
-  | "commentThread.save"
-  | "commentThread.resolve"
-  | "comment.save"
-  | "document.save"
-  | "taskActivity.save"
-  | "automation.save"
-  | "task.label"
-  | "labelName.save";
-
-export type SyncMutation = {
-  id: number;
-  name: SyncMutationName;
-  args: Readonly<Record<string, unknown>>;
-};
-
-export type PushBatch = {
-  clientId: string;
-  mutations: readonly SyncMutation[];
-};
-
 export type PushCall = PushBatch & ServerCallOptions;
-
-export type PushOutcome = "applied" | "already-applied" | "refused";
-
-export type PushedMutation = {
-  id: number;
-  outcome: PushOutcome;
-  code: string | null;
-};
-
-export type PushAnswer =
-  | {
-      kind: "pushed";
-      lastMutationId: number;
-      results: readonly PushedMutation[];
-      reached: number;
-    }
-  | { kind: "out-of-order"; lastMutationId: number };
 
 export type PullCall = PullWindowInput & ServerCallOptions;
 
@@ -255,11 +227,6 @@ export type ConversationChunkUpload = {
   start: number;
   hash: string;
   gzip: Uint8Array;
-};
-
-export type ConversationCopiesWindow = {
-  sessionIds: readonly string[];
-  cursor: string | null;
 };
 
 export type LoadHourMachine = z.infer<typeof loadMachineSchema>;
@@ -373,19 +340,6 @@ export interface ServerConversationUploadsPort {
   ): Promise<ServerAnswer<null, DeleteConversationCopiesRefusal>>;
 }
 
-export interface ServerConversationCopiesPort {
-  list(
-    session: SessionKey,
-    window: ConversationCopiesWindow,
-  ): Promise<ServerAnswer<ConversationCopiesPage>>;
-  readChunk(
-    session: SessionKey,
-    chunk: { copyId: string; seq: number },
-  ): Promise<
-    ServerAnswer<ConversationChunkContent, ReadConversationChunkRefusal>
-  >;
-}
-
 export interface ServerInsightsPort {
   filters(
     session: SessionKey,
@@ -414,25 +368,14 @@ export interface ServerInsightsPort {
     session: SessionKey,
     filters: InsightsFilters,
   ): Promise<ServerAnswer<InsightsLoad, ForbiddenRefusal>>;
-  storage(
-    session: SessionKey,
-    filters: InsightsStorageFilters,
-  ): Promise<ServerAnswer<InsightsStorage, ForbiddenRefusal>>;
-  storageStatus(session: SessionKey): Promise<ServerAnswer<StorageStatus>>;
-  previewStoragePolicy(
-    session: SessionKey,
-    limits: StoragePolicyLimits,
-  ): Promise<ServerAnswer<StoragePolicyPreview, ForbiddenRefusal>>;
-  setStoragePolicy(
-    session: SessionKey,
-    change: StoragePolicyChange,
-  ): Promise<ServerAnswer<StoragePolicySet, SetStoragePolicyRefusal>>;
 }
 
 export interface ServerApiPort {
   readonly updates: ServerUpdatesPort;
   readonly costs: ServerCosts;
   readonly insights: ServerInsightsPort;
+  readonly storage: ServerStoragePort;
+  readonly sending: ServerSendingPort;
   readonly load: ServerLoadPort;
   readonly skillUses: ServerSkillUsesPort;
   readonly documents: ServerDocumentsPort;

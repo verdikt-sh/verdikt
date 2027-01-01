@@ -133,7 +133,7 @@ it("fills the text and the detail with the values it is given", () => {
     messageOf("SERVER.SESSION_ENDED", { organisation: "Northwind" }),
   ).toEqual({
     text: "You were signed out of Northwind.",
-    detail: "Verdikt is in solo mode. Your work is on this device.",
+    detail: "Verdikt is in solo mode. What is on this device stays here.",
   });
 });
 

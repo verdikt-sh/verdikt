@@ -1,3 +1,5 @@
+import type { DataPathName } from "@repo/core/libs/paths/data-path";
+
 export interface SignInLink {
   url: string;
   manualUrl: string | null;
@@ -90,10 +92,15 @@ export interface WrittenFile {
   textOf(sources: FileSources): string | null;
 }
 
+type AgentDataFolder<Holding extends string> = Extract<
+  DataPathName,
+  `${string}-${Holding}`
+>;
+
 export interface AccountFolderLayout {
   provider: string;
-  accounts: string;
-  conversations: string;
+  accounts: AgentDataFolder<"accounts">;
+  conversations: AgentDataFolder<"conversations">;
   kept: readonly [KeptFolder, ...KeptFolder[]];
   links: readonly string[];
   copies: readonly string[];

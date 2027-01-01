@@ -1,6 +1,21 @@
 import { implement } from "@orpc/server";
 import type { HostContext } from "@repo/host/rpc/host.router";
 import {
+  toGetStorageBreakdownQuery,
+  toGetStorageInsightsQuery,
+  toPreviewStorageLimitQuery,
+  toPreviewStoragePolicyQuery,
+  toSetStorageLimitCommand,
+  toSetStoragePolicyCommand,
+  toStorage,
+  toStorageBreakdown,
+  toStorageLimitPreview,
+  toStorageLimitSet,
+  toStoragePolicy,
+  toStoragePreview,
+  toUndoStoragePolicyCommand,
+  toGetStoragePoliciesQuery,
+  toStoragePolicies,
   toComments,
   toConversations,
   toFilters,
@@ -10,17 +25,11 @@ import {
   toGetInsightsOverviewQuery,
   toGetLoadInsightsQuery,
   toGetSkillInsightsQuery,
-  toGetStorageInsightsQuery,
   toListInsightFiltersQuery,
   toListInsightFrictionsQuery,
   toLoad,
   toOverview,
-  toPreviewStoragePolicyQuery,
-  toSetStoragePolicyCommand,
   toSkills,
-  toStorage,
-  toStoragePolicy,
-  toStoragePreview,
 } from "@repo/host/rpc/mappers/insights.mapper";
 import { hostContract } from "@repo/sdk";
 
@@ -68,6 +77,36 @@ export const insightsRouter = {
   watchStorageStatus: os.insights.watchStorageStatus.handler(
     ({ context, input, signal }) =>
       context.insights.watchStorageStatus(input, { signal }),
+  ),
+  undoStoragePolicy: os.insights.undoStoragePolicy.handler(
+    async ({ context, input }) =>
+      toStoragePolicy(
+        await context.commandBus.execute(toUndoStoragePolicyCommand(input)),
+      ),
+  ),
+  previewStorageLimit: os.insights.previewStorageLimit.handler(
+    async ({ context, input }) =>
+      toStorageLimitPreview(
+        await context.queryBus.execute(toPreviewStorageLimitQuery(input)),
+      ),
+  ),
+  setStorageLimit: os.insights.setStorageLimit.handler(
+    async ({ context, input }) =>
+      toStorageLimitSet(
+        await context.commandBus.execute(toSetStorageLimitCommand(input)),
+      ),
+  ),
+  storageBreakdown: os.insights.storageBreakdown.handler(
+    async ({ context, input }) =>
+      toStorageBreakdown(
+        await context.queryBus.execute(toGetStorageBreakdownQuery(input)),
+      ),
+  ),
+  storagePolicies: os.insights.storagePolicies.handler(
+    async ({ context, input }) =>
+      toStoragePolicies(
+        await context.queryBus.execute(toGetStoragePoliciesQuery(input)),
+      ),
   ),
   setStoragePolicy: os.insights.setStoragePolicy.handler(
     async ({ context, input }) =>

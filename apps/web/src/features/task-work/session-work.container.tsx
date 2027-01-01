@@ -34,6 +34,7 @@ import {
 } from "~/features/task-work/components/work-switch";
 import { useResumeSession } from "~/features/task-work/hooks/use-resume-session";
 import { useSessionAccountBars } from "~/features/task-work/hooks/use-session-account-bars";
+import { useComingBackFrom } from "~/hooks/use-coming-back-from";
 import { useSessionsFailed } from "~/hooks/use-session-statuses";
 import { useSessionWaking } from "~/hooks/use-session-waking";
 import { useWakeAsked, type WakeAnswer } from "~/hooks/use-wake-asked";
@@ -65,6 +66,7 @@ type OffBarFacts = {
   disabledReason: string | null;
   newDisabledReason: string | null;
   resuming: boolean;
+  comingBackFrom: string | null;
   resume: () => void;
 };
 
@@ -141,6 +143,7 @@ function offBarOf(
     disabledReason,
     newDisabledReason,
     resuming,
+    comingBackFrom,
     resume,
   }: OffBarFacts,
 ): React.ReactNode {
@@ -151,6 +154,7 @@ function offBarOf(
       resume={hint}
       disabledReason={disabledReason}
       resuming={resuming}
+      comingBackFrom={comingBackFrom}
       onResume={resume}
     />
   ) : (
@@ -218,6 +222,7 @@ function SessionWork({
   const waking = useSessionWaking(sessionId);
   const sessionFailed = useSessionsFailed([session]);
   const off = session.state === "off";
+  const comingBackFrom = useComingBackFrom({ task, session, resuming });
   const ending = pickedUpEndingOf(task);
   const worktreeMissing = useMissingWorktree(task) !== null;
   const phase = useOpenPhase(sessionId);
@@ -248,6 +253,7 @@ function SessionWork({
       disabledReason: agentLaunchBlock,
       newDisabledReason: newSessionBlock,
       resuming,
+      comingBackFrom,
       resume: askThenResume,
     });
   const ended = endedAreaOf(ending, terminal);

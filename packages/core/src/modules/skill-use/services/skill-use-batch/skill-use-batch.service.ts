@@ -31,6 +31,10 @@ export interface BatchInput<Line> {
   sharedOf: (entry: SkillUseEntry, scope: SharingScope) => Line | null;
 }
 
+function taskOf(entry: SkillUseEntry): string {
+  return entry.kind === "skill use" ? entry.use.task : entry.start.task;
+}
+
 @Injectable()
 export class SkillUseBatchService {
   private readonly logger: LoggerPort;
@@ -49,34 +53,35 @@ export class SkillUseBatchService {
     from,
     sharedOf,
   }: BatchInput<Line>): Promise<SkillUseBatch<Line>> {
-    const taskOrgs = new Map<string, string | null>();
-    const batch: SkillUseBatch<Line> = { lines: [], end: from };
-    for (const { text, end } of await this.file.readFrom(
+    const read: { entry: SkillUseEntry | null; end: number }[] = [];
+    for (const line of await this.file.readFrom(
       from,
       SKILL_USES_LARGEST_BATCH,
     )) {
-      const entry = this.readable({ text, end });
+      const entry = this.readable(line);
       if (entry === "newer") {
-        return batch;
+        break;
       }
-      batch.end = end;
-      if (entry === null) {
-        continue;
-      }
-      const { task } = entry.kind === "skill use" ? entry.use : entry.start;
-      if (!taskOrgs.has(task)) {
-        const ownership = await this.tasks.ownershipOf(task);
-        taskOrgs.set(task, ownership?.orgId ?? null);
-      }
-      const line = sharedOf(entry, {
-        orgId,
-        taskOrgId: taskOrgs.get(task) ?? null,
-      });
-      if (line !== null) {
-        batch.lines.push({ line, end });
-      }
+      read.push({ entry, end: line.end });
     }
-    return batch;
+    const taskOrgs = await this.tasks.lastOrgIdsOf([
+      ...new Set(
+        read.flatMap(({ entry }) => (entry === null ? [] : [taskOf(entry)])),
+      ),
+    ]);
+    return {
+      lines: read.flatMap(({ entry, end }) => {
+        const line =
+          entry === null
+            ? null
+            : sharedOf(entry, {
+                orgId,
+                taskOrgId: taskOrgs.get(taskOf(entry)) ?? null,
+              });
+        return line === null ? [] : [{ line, end }];
+      }),
+      end: read.at(-1)?.end ?? from,
+    };
   }
 
   private readable(line: SkillUseFileLine): SkillUseEntry | null | "newer" {

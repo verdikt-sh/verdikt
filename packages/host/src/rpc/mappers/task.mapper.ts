@@ -362,6 +362,7 @@ export function toRestoreOutcome(
     shown: settled.outcome === "done" ? settled.shown : null,
     step: settled.outcome === "failed" ? settled.step : null,
     conflict: settled.conflict,
+    lostDocuments: settled.lostDocuments,
   };
 }
 

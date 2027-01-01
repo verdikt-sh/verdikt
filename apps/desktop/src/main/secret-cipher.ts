@@ -6,6 +6,8 @@ import {
 import type { Logger } from "@repo/logging/logger";
 import type { SafeStorage as ElectronSafeStorage } from "electron";
 
+import type { HostSupervisor } from "./host-supervisor.js";
+
 export type SafeStorage = Pick<
   ElectronSafeStorage,
   | "isAsyncEncryptionAvailable"
@@ -25,6 +27,16 @@ const PLAIN_TEXT_BACKEND = "basic_text";
 
 export class SecretCipher {
   public constructor(private readonly options: SecretCipherOptions) {}
+
+  public listen(
+    host: Pick<HostSupervisor, "onSecretRequest" | "answerSecret">,
+  ): void {
+    host.onSecretRequest((request) => {
+      void this.answer(request).then((answer) => {
+        host.answerSecret(answer);
+      });
+    });
+  }
 
   public async answer(request: HostSecretRequest): Promise<HostSecretAnswer> {
     return {

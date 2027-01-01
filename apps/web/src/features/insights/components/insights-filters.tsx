@@ -4,6 +4,7 @@ import type {
   InsightsSkillLevel,
 } from "@repo/sdk";
 import { Search, X } from "lucide-react";
+import type { ReactNode } from "react";
 
 import {
   InputGroup,
@@ -11,17 +12,9 @@ import {
   InputGroupInput,
 } from "~/components/ui/input-group";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "~/components/ui/tooltip";
+  type FilterChoice,
+  FilterSelect,
+} from "~/features/insights/components/filter-select";
 import { useShowsMembers } from "~/features/insights/hooks/use-shows-members";
 import { PERIODS } from "~/features/insights/lib/periods";
 import {
@@ -29,19 +22,11 @@ import {
   type InsightsSearch,
 } from "~/lib/insights-search";
 
-type Choice = { value: string; label: string };
-
 type InsightsFiltersProps = {
   chosen: InsightsSearch;
   choices: InsightsFilterChoices | null;
   onChange: (change: Partial<InsightsSearch>) => void;
-};
-
-type FilterSelectProps = {
-  label: string;
-  value: string;
-  choices: readonly Choice[];
-  onChoose: (value: string) => void;
+  children?: ReactNode;
 };
 
 const ALL = "all";
@@ -62,9 +47,9 @@ const CALLERS: readonly { value: InsightsSkillCaller; label: string }[] = [
 const NO_CHOICES: InsightsFilterChoices = { members: [], repos: [] };
 
 function withAll(
-  known: readonly Choice[],
-  chosen: Choice | null,
-): readonly Choice[] {
+  known: readonly FilterChoice[],
+  chosen: FilterChoice | null,
+): readonly FilterChoice[] {
   const listed =
     chosen === null || known.some(({ value }) => value === chosen.value)
       ? known
@@ -87,6 +72,7 @@ export function InsightsFilters({
   chosen,
   choices,
   onChange,
+  children,
 }: InsightsFiltersProps) {
   const { members, repos } = choices ?? NO_CHOICES;
   const { tab, period, repo, member, search } = chosen;
@@ -102,43 +88,34 @@ export function InsightsFilters({
           onChange({ period: next?.value ?? period });
         }}
       />
-      {tab === "storage" ? (
-        <>
-          <UnusedFilter label="Repo" />
-          <UnusedFilter label="Member" />
-        </>
-      ) : (
-        <>
-          <FilterSelect
-            label="Repo"
-            value={valueOf(repo)}
-            choices={withAll(
-              repos.map((name) => ({ value: name, label: name })),
-              repo === undefined ? null : { value: repo, label: repo },
-            )}
-            onChoose={(value) => {
-              onChange({ repo: chosenOf(value) });
-            }}
-          />
-          {showsMembers && (
-            <FilterSelect
-              label="Member"
-              value={valueOf(member)}
-              choices={withAll(
-                members.map(({ id, name }) => ({ value: id, label: name })),
-                member === undefined
-                  ? null
-                  : {
-                      value: member,
-                      label: choices === null ? "One member" : "Former member",
-                    },
-              )}
-              onChoose={(value) => {
-                onChange({ member: chosenOf(value) });
-              }}
-            />
+      <FilterSelect
+        label="Repo"
+        value={valueOf(repo)}
+        choices={withAll(
+          repos.map((name) => ({ value: name, label: name })),
+          repo === undefined ? null : { value: repo, label: repo },
+        )}
+        onChoose={(value) => {
+          onChange({ repo: chosenOf(value) });
+        }}
+      />
+      {showsMembers && (
+        <FilterSelect
+          label="Member"
+          value={valueOf(member)}
+          choices={withAll(
+            members.map(({ id, name }) => ({ value: id, label: name })),
+            member === undefined
+              ? null
+              : {
+                  value: member,
+                  label: choices === null ? "One member" : "Former member",
+                },
           )}
-        </>
+          onChoose={(value) => {
+            onChange({ member: chosenOf(value) });
+          }}
+        />
       )}
       {tab === "skills" && <SkillFilters chosen={chosen} onChange={onChange} />}
       {tab === "frictions" && (
@@ -149,6 +126,7 @@ export function InsightsFilters({
           }}
         />
       )}
+      {children}
     </div>
   );
 }
@@ -178,49 +156,6 @@ function SkillFilters({
         }}
       />
     </>
-  );
-}
-
-function FilterSelect({ label, value, choices, onChoose }: FilterSelectProps) {
-  const shown = choices.find((choice) => choice.value === value)?.label ?? "";
-  return (
-    <Select value={value} onValueChange={onChoose}>
-      <SelectTrigger
-        size="sm"
-        aria-label={`${label} ${shown}`}
-        className="max-w-60"
-      >
-        <span className="text-muted-foreground">{label}</span>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent position="popper" align="start">
-        {choices.map((choice) => (
-          <SelectItem key={choice.value} value={choice.value}>
-            {choice.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-function UnusedFilter({ label }: { label: string }) {
-  return (
-    <Select value={ALL} open={false}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <SelectTrigger
-            size="sm"
-            aria-label={`${label} All`}
-            aria-disabled={true}
-          >
-            <span className="text-muted-foreground">{label}</span>
-            All
-          </SelectTrigger>
-        </TooltipTrigger>
-        <TooltipContent>Storage covers every repo and member</TooltipContent>
-      </Tooltip>
-    </Select>
   );
 }
 

@@ -3,6 +3,7 @@ import {
   DATABASE_DIALECT,
   type DatabaseBackupRequest,
   type DatabaseDialectPort,
+  type ReadApart,
 } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type { DatabaseKind } from "@repo/db/table-columns/table-columns";
@@ -58,6 +59,10 @@ export class SharedDatabaseDialect implements DatabaseDialectPort {
     return this.inner.kind;
   }
 
+  public get readApart(): ReadApart | null {
+    return this.inner.readApart;
+  }
+
   public createDialect(logger: LoggerPort): Dialect {
     const dialect = this.inner.createDialect(logger);
     const parts = {
@@ -83,6 +88,14 @@ export class SharedDatabaseDialect implements DatabaseDialectPort {
     request: DatabaseBackupRequest,
   ): Promise<string | null> {
     return this.inner.backUpBeforeMigrating(request);
+  }
+
+  public giveRoomBack(): boolean {
+    return this.inner.giveRoomBack();
+  }
+
+  public durably<Result>(work: () => Promise<Result>): Promise<Result> {
+    return this.inner.durably(work);
   }
 
   public assertRoomToMigrate(): Promise<void> {

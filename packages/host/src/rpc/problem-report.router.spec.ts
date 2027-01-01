@@ -12,6 +12,7 @@ import { AutomationService } from "@repo/core/modules/automation/automation.serv
 import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
 import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
 import { CostService } from "@repo/core/modules/cost/cost.service";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
@@ -72,6 +73,7 @@ describe("the writing of a report over the host router", () => {
       sync: app.get(SyncService),
       team: app.get(TeamService),
       insights: app.get(InsightsService),
+      deviceStorage: app.get(DeviceStorageService),
       labels: app.get(LabelService),
       costs: app.get(CostService),
       flows: app.get(FlowService),

@@ -127,7 +127,10 @@ export const watchSyncStatusInputSchema = z.object({
   after: z.number().int().nonnegative(),
 });
 
-export const disconnectInputSchema = z.object({ orgId: z.uuid() });
+export const disconnectInputSchema = z.object({
+  orgId: z.uuid(),
+  leavesBehind: z.boolean().optional(),
+});
 
 export const wakeSyncInputSchema = z.object({ orgId: z.uuid().nullable() });
 

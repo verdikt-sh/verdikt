@@ -316,7 +316,7 @@ async function limitCommentsToWhatIsStored(
 test.describe("against two real servers", () => {
   useRealPostgres();
 
-  test("the alert of an organization that is not shown opens its Insights on Storage", async () => {
+  test("the alert of an organization that is not shown opens what its server stores", async () => {
     test.setTimeout(TWO_SERVERS);
     await withRealServer(async (northwind) => {
       await northwind.createOwner(OWNER);
@@ -361,12 +361,13 @@ test.describe("against two real servers", () => {
             await expect(
               foot.getByRole("button", { name: "Contoso" }),
             ).toBeVisible();
-            await expect(page).toHaveURL(/insights\?tab=storage/u);
+            await expect(page).toHaveURL(/settings\/server-storage$/u);
             await expect(
-              page
-                .getByRole("main", { name: "Insights" })
-                .getByRole("tab", { name: /^Storage/u }),
-            ).toHaveAttribute("aria-selected", "true");
+              page.getByRole("heading", { level: 1, name: "Server storage" }),
+            ).toBeVisible();
+            await expect(
+              page.getByText("Comments are at 100% of their limit"),
+            ).toBeVisible();
           });
         },
         { env: { VERDIKT_ORGANIZATION_NAME: "Contoso" } },

@@ -8,6 +8,7 @@ import type {
   AgentDescription,
   AgentEffort,
   AgentEvent,
+  AgentSidePlace,
   AgentStart,
   AgentStartConversation,
   AgentStop,
@@ -33,6 +34,7 @@ export type {
   AgentEvent,
   AgentHooks,
   AgentPermissionMode,
+  AgentSidePlace,
   AgentStart,
   AgentStartConversation,
   AgentStop,
@@ -138,6 +140,8 @@ export interface AgentConversation {
   folder(): string;
   isNamed(inside: readonly string[], conversationId: string): boolean;
   carriedTo(folder: string, file: string): CarriedConversation | null;
+  readonly continuesFromServer: boolean;
+  readonly sidePlaces: ((file: string) => readonly AgentSidePlace[]) | null;
   turnIn(line: string): TranscriptMessage | null;
   saidIn(line: string): ConversationMessage | null;
   usageIn(line: string): MessageUsage | null;

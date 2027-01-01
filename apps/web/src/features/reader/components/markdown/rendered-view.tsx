@@ -32,7 +32,6 @@ import {
 import { useFindRows } from "~/features/reader/hooks/use-find-rows";
 import { useLinkTooltip } from "~/features/reader/hooks/use-link-tooltip";
 import { useOpeningScroll } from "~/features/reader/hooks/use-opening-scroll";
-import { useReaderAtLeast } from "~/features/reader/hooks/use-reader-at-least";
 import { useReadingPosition } from "~/features/reader/hooks/use-reading-position";
 import { useThreadReveal } from "~/features/reader/hooks/use-thread-reveal";
 import type { AnchorMark } from "~/features/reader/lib/anchor/paint";
@@ -65,6 +64,7 @@ import {
   currentAnchor,
   reportedAnchor,
 } from "~/features/reader/lib/reading/current-anchor";
+import { useWidthAtLeast } from "~/hooks/use-width-at-least";
 import { cn } from "~/lib/cn";
 import type { AnchorCapture } from "~/lib/comment-anchor";
 import { isOutsideLink } from "~/lib/open-outside";
@@ -224,7 +224,7 @@ export function RenderedView({
     lines === null && openAt === null ? blockOf(parsed, initialAnchor) : null,
   );
   const [active, setActive] = useState(opening === null ? null : initialAnchor);
-  const marked = useReaderAtLeast(root, MARKED_WIDTH);
+  const marked = useWidthAtLeast(root, MARKED_WIDTH);
   const tooltipAnchor = useLinkTooltip(root);
   const rows = rowsOf(parsed, outdated);
   const covered = lines === null ? null : coveredBlocks(parsed.blocks, lines);

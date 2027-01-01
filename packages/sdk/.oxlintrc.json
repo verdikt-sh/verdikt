@@ -40,11 +40,12 @@
               "!@orpc/client/**",
               "!@orpc/contract",
               "!@orpc/contract/**",
+              "!@repo/server-contract/send-rule",
               "!./*",
               "!zod",
               "!zod/**"
             ],
-            "message": "@repo/sdk imports only @orpc/client, @orpc/contract, zod and its own files, because the UI bundles it and anything else would carry backend or Node code into the browser."
+            "message": "@repo/sdk imports only @orpc/client, @orpc/contract, zod, its own files and @repo/server-contract/send-rule, a pure rule that imports nothing, because the UI bundles it and anything else would carry backend or Node code into the browser."
           }
         ]
       }

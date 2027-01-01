@@ -2,6 +2,11 @@ import { oc } from "@orpc/contract";
 import { z } from "zod";
 
 import { APP_LINK_KINDS } from "./electron-bridge.js";
+import { SEND_KINDS, SEND_RULES } from "./send-rule.js";
+
+export const sendKindSchema = z.enum(SEND_KINDS);
+
+export const sendRuleSchema = z.enum(SEND_RULES);
 
 export const serverRoleSchema = z.enum(["owner", "admin", "member"]);
 
@@ -41,6 +46,16 @@ export const serverConnectionSchema = z.strictObject({
 export const serverSchema = z.strictObject({
   connections: z.array(serverConnectionSchema),
   shown: organisationIdSchema.nullable(),
+});
+
+export const signedOutOrganisationsSchema = z.strictObject({
+  organisations: z.array(
+    z.strictObject({
+      orgId: organisationIdSchema,
+      name: z.string(),
+      origin: z.string(),
+    }),
+  ),
 });
 
 export const organisationInputSchema = z.object({
@@ -92,6 +107,9 @@ export const accessLinkSchema = z.strictObject({
   invitedBy: z.string().nullable(),
   email: z.string().nullable(),
   copiesConversations: z.boolean(),
+  sendRules: z
+    .array(z.strictObject({ kind: sendKindSchema, rule: sendRuleSchema }))
+    .nullable(),
 });
 
 export const openedAccessLinkSchema = z.strictObject({
@@ -146,6 +164,7 @@ export const revokeAccessLinkInputSchema = organisationInputSchema.extend({
 
 export const serverContract = {
   get: oc.output(serverSchema),
+  listSignedOut: oc.output(signedOutOrganisationsSchema),
   connect: oc.input(connectServerInputSchema).output(serverConnectedSchema),
   check: oc.input(organisationInputSchema).output(serverDoneSchema),
   listDevices: oc.input(organisationInputSchema).output(deviceListSchema),
@@ -178,6 +197,9 @@ export type ServerLink = z.infer<typeof serverLinkSchema>;
 export type ServerIncompatibility = z.infer<typeof serverIncompatibilitySchema>;
 export type ServerConnection = z.infer<typeof serverConnectionSchema>;
 export type Server = z.infer<typeof serverSchema>;
+export type SignedOutOrganisations = z.infer<
+  typeof signedOutOrganisationsSchema
+>;
 export type ConnectServerInput = z.infer<typeof connectServerInputSchema>;
 export type ServerDone = z.infer<typeof serverDoneSchema>;
 export type OrganisationInput = z.infer<typeof organisationInputSchema>;
@@ -197,3 +219,7 @@ export type MemberInput = z.infer<typeof memberInputSchema>;
 export type DevicesSignedOut = z.infer<typeof devicesSignedOutSchema>;
 export type IssuedAccessLink = z.infer<typeof issuedAccessLinkSchema>;
 export type RevokeAccessLinkInput = z.infer<typeof revokeAccessLinkInputSchema>;
+
+export type SendKind = z.infer<typeof sendKindSchema>;
+
+export type SendRule = z.infer<typeof sendRuleSchema>;

@@ -132,7 +132,7 @@ describe.each([
       member: { id: card?.memberId },
       activity: card?.activity,
     });
-    expect(detail?.documents).toHaveLength(card?.documents ?? -1);
+    expect(detail?.documents).toHaveLength(card?.documents.count ?? -1);
     await expect(
       board.task({ viewer: VIEWER, taskId: UNKNOWN_TASK }),
     ).resolves.toBeNull();

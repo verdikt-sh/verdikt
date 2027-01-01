@@ -5,6 +5,7 @@ import type { ArchiveService } from "@repo/core/modules/archive/archive.service"
 import type { AutomationService } from "@repo/core/modules/automation/automation.service";
 import type { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
 import type { CostService } from "@repo/core/modules/cost/cost.service";
+import type { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import type { DocumentService } from "@repo/core/modules/document/document.service";
 import type { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { InsightsService } from "@repo/core/modules/insights/insights.service";
@@ -26,6 +27,7 @@ import { checkpointRouter } from "@repo/host/rpc/checkpoint.router";
 import { commandInstallRouter } from "@repo/host/rpc/command-install.router";
 import { commandQuestionRouter } from "@repo/host/rpc/command-question.router";
 import { costRouter } from "@repo/host/rpc/cost.router";
+import { deviceStorageRouter } from "@repo/host/rpc/device-storage.router";
 import { documentRouter } from "@repo/host/rpc/document.router";
 import { exportRouter } from "@repo/host/rpc/export.router";
 import { flowSecretRouter } from "@repo/host/rpc/flow-secret.router";
@@ -75,6 +77,8 @@ import {
   toGetServerQuery,
   toIssuedAccessLink,
   toListDevicesQuery,
+  toListSignedOutOrganisationsQuery,
+  toSignedOutOrganisations,
   toListMembersQuery,
   toMemberList,
   toOpenAccessLinkCommand,
@@ -156,6 +160,7 @@ export type HostServices = {
   archives: ArchiveService;
   sync: SyncService;
   insights: InsightsService;
+  deviceStorage: DeviceStorageService;
   labels: LabelService;
   costs: CostService;
   team: TeamService;
@@ -291,6 +296,11 @@ export const hostRouter = os.router({
   server: {
     get: os.server.get.handler(async ({ context }) =>
       toServer(await context.queryBus.execute(toGetServerQuery())),
+    ),
+    listSignedOut: os.server.listSignedOut.handler(async ({ context }) =>
+      toSignedOutOrganisations(
+        await context.queryBus.execute(toListSignedOutOrganisationsQuery()),
+      ),
     ),
     connect: os.server.connect.handler(async ({ context, input }) =>
       toServerConnected(
@@ -458,6 +468,7 @@ export const hostRouter = os.router({
   },
   export: exportRouter,
   insights: insightsRouter,
+  deviceStorage: deviceStorageRouter,
   serverUpdate: serverUpdateRouter,
   label: labelRouter,
   cost: costRouter,

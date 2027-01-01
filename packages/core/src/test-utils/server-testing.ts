@@ -24,14 +24,23 @@ import {
 import type {
   ServerCompatibility,
   ServerIdentity,
+  SignedOutOrganisation,
 } from "@repo/core/modules/server/domain/server/server.types";
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
+import { ServerConnectionsService } from "@repo/core/modules/server/services/server-connections/server-connections.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
+import { SignedOutOrganisationsService } from "@repo/core/modules/server/services/signed-out-organisations/signed-out-organisations.service";
 
 export const CONNECTED_ORGANISATION_ID = FAKE_ORGANISATION_ID;
 
 export function serverApiOf(app: INestApplicationContext): ServerApiPort {
   return app.get<symbol, ServerApiPort>(SERVER_API_PORT);
+}
+
+export function signedOutOrganisationsOf(
+  app: INestApplicationContext,
+): Promise<SignedOutOrganisation[]> {
+  return app.get(SignedOutOrganisationsService, { strict: false }).list();
 }
 
 export function costsOnServerOf(
@@ -234,4 +243,26 @@ export function seeServerFeatures(
   { orgId, features }: { orgId: string; features: string[] },
 ): void {
   app.get(ServerFeaturesService).saw(orgId, { features, release: "0.1.0" });
+}
+
+export function openServerConnection(
+  app: INestApplicationContext,
+  {
+    orgId,
+    memberId,
+    features,
+  }: { orgId: string; memberId: string; features: string[] },
+): void {
+  seeServerFeatures(app, { orgId, features });
+  app.get(ServerConnectionsService).open(orgId, {
+    origin: "https://verdikt.northwind.dev",
+    host: "verdikt.northwind.dev",
+    token: "token",
+    organisationId: orgId,
+    organisation: "Northwind",
+    memberId,
+    email: "alex@northwind.dev",
+    role: "member",
+    documents: null,
+  });
 }

@@ -1,6 +1,7 @@
 import { type DynamicModule, Module, type Provider } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreDeviceStorageModule } from "@repo/core/modules/device-storage/device-storage.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CoreGitModule } from "@repo/core/modules/git/git.module";
 import {
@@ -41,10 +42,12 @@ import { LoadHistoryService } from "@repo/core/modules/load/services/load-histor
 import { LoadSamplerService } from "@repo/core/modules/load/services/load-sampler/load-sampler.service";
 import { LoadSharerService } from "@repo/core/modules/load/services/load-sharer/load-sharer.service";
 import { LoadSharingService } from "@repo/core/modules/load/services/load-sharing/load-sharing.service";
+import { LoadStorageService } from "@repo/core/modules/load/services/load-storage/load-storage.service";
 import { LoadUploadService } from "@repo/core/modules/load/services/load-upload/load-upload.service";
+import { UnsentLoadService } from "@repo/core/modules/load/services/unsent-load/unsent-load.service";
+import { WaitingLoadService } from "@repo/core/modules/load/services/waiting-load/waiting-load.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
-import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
@@ -118,18 +121,28 @@ export class CoreLoadModule {
     return {
       module: CoreLoadModule,
       imports: [
+        CoreDeviceStorageModule,
         CoreTaskModule,
         CoreWorktreeModule,
         CoreSessionModule,
         CorePortModule,
         CoreGitModule,
         CoreFlowModule,
-        CorePreferenceModule,
+        CoreDeviceStorageModule,
       ],
       providers: [
         ...loadProviders(options),
+        CoreDeviceStorageModule.keepsTables("load", [
+          "load_minute",
+          "load_hour",
+          "load_annotation",
+          "load_upload",
+        ]),
+        LoadStorageService,
         LoadUploadDomainService,
         LoadSharerService,
+        WaitingLoadService,
+        UnsentLoadService,
         LoadUploadService,
         LoadSharingService,
       ],

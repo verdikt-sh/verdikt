@@ -1,4 +1,4 @@
-import type { ServerConnection } from "@repo/sdk";
+import type { ServerConnection, SignedOutOrganisations } from "@repo/sdk";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
@@ -14,8 +14,33 @@ type KnownConnections = {
   pending: boolean;
 };
 
+export type SignedOutOrganisation =
+  SignedOutOrganisations["organisations"][number];
+
+const NONE: SignedOutOrganisations["organisations"] = [];
+
 export function useServer() {
   return useQuery({ ...serverQuery(), refetchOnMount: false });
+}
+
+function useSignedOutQuery() {
+  return useQuery(orpc.server.listSignedOut.queryOptions());
+}
+
+export function useSignedOutOrganisations(): SignedOutOrganisations["organisations"] {
+  return useSignedOutQuery().data?.organisations ?? NONE;
+}
+
+export function useSignedOutOrganisation(
+  orgId: string | null,
+): SignedOutOrganisation | "waiting" | null {
+  const { data, isPending } = useSignedOutQuery();
+  if (orgId === null) {
+    return null;
+  }
+  return isPending
+    ? "waiting"
+    : (data?.organisations.find((one) => one.orgId === orgId) ?? null);
 }
 
 export function useDevices(orgId: string | null, enabled: boolean) {

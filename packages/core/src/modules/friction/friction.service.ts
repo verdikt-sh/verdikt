@@ -1,8 +1,10 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { ClosableRun } from "@repo/core/libs/async/closable-run";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
+import { SendingChangedEvent } from "@repo/core/modules/device-storage/domain/sending-state/sending-changed.event";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import {
   FRICTION_LOG_PORT,
@@ -38,16 +40,20 @@ const SHUTDOWN_WAIT_MS = 5000;
 
 type FrictionEvent =
   | FrictionReportedEvent
+  | SendingChangedEvent
   | ServerStateChangedEvent
   | ServerCheckedEvent;
 
 @EventsHandler(
   FrictionReportedEvent,
+  SendingChangedEvent,
   ServerStateChangedEvent,
   ServerCheckedEvent,
 )
 @Injectable()
-export class FrictionService implements IEventHandler<FrictionEvent> {
+export class FrictionService
+  implements IEventHandler<FrictionEvent>, OnModuleInit
+{
   private readonly logger: LoggerPort;
   private readonly rounds = new ClosableRun({
     work: () => this.send(),
@@ -67,9 +73,20 @@ export class FrictionService implements IEventHandler<FrictionEvent> {
     private readonly server: ServerService,
     private readonly clock: ClockService,
     private readonly secrets: FlowSecretService,
+    private readonly storage: DeviceStorageService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "friction" });
+  }
+
+  public onModuleInit(): void {
+    this.storage.holdWith({
+      kind: "frictions",
+      held: async (orgId) => ({
+        count: await this.waiting(orgId),
+        bytes: null,
+      }),
+    });
   }
 
   public async handle(event: FrictionEvent): Promise<void> {
@@ -136,12 +153,11 @@ export class FrictionService implements IEventHandler<FrictionEvent> {
         member,
         at: this.clock.now(),
       });
+    await this.sendPastAgain(upload);
     while (await this.mayUpload(member.orgId)) {
       const page = await this.log.readFrom(upload.offset, this.batches.size);
       this.logUnreadable(page);
-      const uploads = this.uploadsOf(
-        this.batches.batchOf(this.readable(page), member),
-      );
+      const uploads = this.uploadsOf(await this.batchOf(page, member));
       if (uploads.length > 0 && !(await this.putAs(member, uploads))) {
         return;
       }
@@ -157,6 +173,50 @@ export class FrictionService implements IEventHandler<FrictionEvent> {
         return;
       }
     }
+  }
+
+  private async sendPastAgain(upload: FrictionUploadAggregate): Promise<void> {
+    const { orgId } = upload;
+    const asked = await this.storage.pastOwed(orgId, "frictions");
+    if (asked === null) {
+      return;
+    }
+    if (upload.offset > 0) {
+      upload.startOver(this.clock.now());
+      await this.uploads.save(upload);
+    }
+    await this.storage.pastSent({ orgId, kind: "frictions", asked });
+  }
+
+  private async waiting(orgId: string): Promise<number> {
+    const member = await this.memberOf(orgId);
+    if (member === null) {
+      return 0;
+    }
+    let offset = (await this.uploads.findOfMember(member))?.offset ?? 0;
+    let count = 0;
+    for (;;) {
+      const page = await this.log.readFrom(offset, this.batches.size);
+      count += (await this.batchOf(page, member)).length;
+      if (page.newer || page.entries.length === 0) {
+        return count;
+      }
+      offset = page.end;
+    }
+  }
+
+  private async batchOf(
+    page: FrictionLogPage,
+    member: FrictionMember,
+  ): Promise<Friction[]> {
+    const frictions = this.readable(page);
+    return this.batches.batchOf({
+      frictions,
+      member,
+      taskOrgIds: await this.tasks.lastOrgIdsOf(
+        frictions.map(({ taskId }) => taskId),
+      ),
+    });
   }
 
   private async putAs(
@@ -235,7 +295,8 @@ export class FrictionService implements IEventHandler<FrictionEvent> {
     return (
       !this.rounds.isClosed &&
       (await this.server.connection(orgId))?.link === "reachable" &&
-      this.server.offers(orgId, FRICTIONS_FEATURE)
+      this.server.offers(orgId, FRICTIONS_FEATURE) &&
+      (await this.storage.takes(orgId, "frictions"))
     );
   }
 

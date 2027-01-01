@@ -84,16 +84,36 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       const batch = [0, 1, 2, 3, 4].map((index) => event(index));
       await events.save(batch);
 
-      await events.deleteBeyond(2);
+      await events.deleteBeyond(2, []);
 
       expect(await events.findAll()).toEqual(batch.slice(3));
+    });
+
+    it("never deletes the events of a pinned month, however many came since", async () => {
+      const old = SessionEventAggregate.record({
+        id: uuidV7(new Date("2025-10-14T10:00:00.000Z")),
+        sessionId: SESSION,
+        conversationId: null,
+        n: 1,
+        event: "Stop",
+        status: "idle",
+        payload: {},
+        payloadBytes: 2,
+        at: new Date("2025-10-14T10:00:00.000Z"),
+      });
+      const batch = [0, 1, 2].map((index) => event(index));
+      await events.save([old, ...batch]);
+
+      await events.deleteBeyond(1, ["no-task:2025-10", "no-task:2025-09"]);
+
+      expect(await events.findAll()).toEqual([old, ...batch.slice(2)]);
     });
 
     it("deletes nothing while the table holds fewer events than the limit", async () => {
       const batch = [event(0), event(1)];
       await events.save(batch);
 
-      await events.deleteBeyond(5);
+      await events.deleteBeyond(5, []);
 
       expect(await events.findAll()).toEqual(batch);
     });

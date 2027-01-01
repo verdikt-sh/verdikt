@@ -9,6 +9,7 @@ import {
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { besideClaude } from "@repo/core/test-utils/agent-testing";
 import { archiveSession } from "@repo/core/test-utils/archive-testing";
 import {
   bootTaskCreation,
@@ -86,7 +87,10 @@ describe("the record of the sessions of a task", () => {
   });
 
   it("reads the copy once Claude Code cleared the conversation, and puts nothing back", async () => {
-    await store.keep(SESSION, { place, at: bed.clock.now() });
+    await store.keep(SESSION, {
+      place: besideClaude(place),
+      at: bed.clock.now(),
+    });
     store.remove(FILE);
 
     await expect(read(SESSION)).resolves.toMatchObject({ whole: true });

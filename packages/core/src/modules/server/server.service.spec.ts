@@ -46,6 +46,7 @@ import {
   type HeldMethod,
   type RecordingServer,
   StubCipher,
+  signedOutOrganisationsOf,
 } from "@repo/core/test-utils/server-testing";
 import type { SharedFlowStepStart } from "@repo/server-contract/shared-flow-step-start";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -1253,6 +1254,47 @@ describe("ServerService", () => {
         [ORG, "Northwind"],
         [CONTOSO.organisationId, "Contoso"],
       ]);
+    });
+
+    it("names both organisations it was signed out of at once", async () => {
+      const { service, module } = await bothConnected();
+      await script({ session: "revoked" });
+
+      await Promise.allSettled([
+        service.check(ORG),
+        service.check(CONTOSO.organisationId),
+      ]);
+
+      const named = await signedOutOrganisationsOf(module);
+      expect(named.map(({ name }) => name).toSorted()).toEqual([
+        "Contoso",
+        "Northwind",
+      ]);
+    });
+
+    it("no longer names one the user left after signing in to it again", async () => {
+      const { service, module } = await bothConnected();
+      await script({ session: "revoked" });
+      await service.check(ORG).catch(() => null);
+      await script();
+      await service.connect(CONNECT_INPUT);
+      await expect(signedOutOrganisationsOf(module)).resolves.toEqual([]);
+
+      await service.disconnect(ORG);
+
+      await expect(signedOutOrganisationsOf(module)).resolves.toEqual([]);
+    });
+
+    it("calls none signed out while a session cannot be read", async () => {
+      const { service } = await bothConnected();
+      await script({ session: "revoked" });
+      await service.check(ORG).catch(() => null);
+      const relaunched = await boot();
+      vi.spyOn(cipher, "decrypt").mockResolvedValue(null);
+
+      await expect(
+        signedOutOrganisationsOf(relaunched.module),
+      ).resolves.toEqual([]);
     });
 
     it("replaces only the session of the organisation connected again", async () => {

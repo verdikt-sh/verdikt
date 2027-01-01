@@ -1,5 +1,3 @@
-import { dirname, join } from "node:path";
-
 import { Module } from "@nestjs/common";
 import { CoreAgentProviderModule } from "@repo/core/modules/agent-provider/agent-provider.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
@@ -71,10 +69,9 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
         if (config.getAdapterMode() === "fake") {
           return new InMemorySkillStoreAdapter();
         }
-        const data = dirname(config.getSqlitePath());
         return new NodeSkillStoreAdapter({
-          versions: join(data, "skill-versions"),
-          plugins: join(data, "run-skills"),
+          versions: config.dataPath("skill-versions"),
+          plugins: config.dataPath("run-skills"),
         });
       },
       inject: [CoreConfigService],
@@ -84,9 +81,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
       useFactory: (config: CoreConfigService): KeptPluginsPort =>
         config.getAdapterMode() === "fake"
           ? new InMemoryKeptPluginsAdapter()
-          : new NodeKeptPluginsAdapter(
-              join(dirname(config.getSqlitePath()), "organisation-plugins"),
-            ),
+          : new NodeKeptPluginsAdapter(config.dataPath("organisation-plugins")),
       inject: [CoreConfigService],
     },
     SkillFilesService,

@@ -9,6 +9,7 @@ import {
   MAX_BYTES,
   READ_TIMEOUT_MS,
 } from "@repo/core/modules/git/adapters/git/git-executable.client";
+import { GitIgnoredClient } from "@repo/core/modules/git/adapters/git/git-ignored.client";
 import {
   succeeded,
   text,
@@ -108,12 +109,10 @@ function addArgsOf({
 export class CliGitAdapter implements GitPort {
   private readonly failures: GitAddFailureClient;
   private readonly detached: GitDetachedWorktreeClient;
-
   private readonly changes: GitUncommittedClient;
-
   private readonly bases: GitBaseClient;
   private readonly trees: GitTreeClient;
-
+  public readonly ignored: GitIgnoredClient;
   private readonly executable: GitExecutableClient;
 
   private readonly commits: GitCommitClient;
@@ -161,6 +160,7 @@ export class CliGitAdapter implements GitPort {
           maxBytes: LIST_MAX_BYTES,
         }),
     });
+    this.ignored = new GitIgnoredClient(this.executable);
     this.commits = new GitCommitClient({
       run: (invocation, run) => this.executable.internal(invocation, run),
       filters: (invocation) => this.executable.filterOverrides(invocation),

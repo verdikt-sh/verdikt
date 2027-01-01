@@ -25,8 +25,25 @@ describe("FrictionBatchDomainService", () => {
     const solo = frictionOf(200, { orgId: null, owner: MEMBER.owner });
     const theirs = frictionOf(201, { ...MEMBER, owner: "someone else" });
 
-    const batch = batches.batchOf([solo, theirs, ...mine], MEMBER);
+    const batch = batches.batchOf({
+      frictions: [solo, theirs, ...mine],
+      member: MEMBER,
+      taskOrgIds: new Map(),
+    });
 
     expect(batch).toEqual(mine.slice(0, 100));
+  });
+
+  it("leaves out the friction of a task that is no longer in that organisation", () => {
+    const friction = frictionOf(1, MEMBER);
+    const batchWhileIn = (orgId: string) =>
+      batches.batchOf({
+        frictions: [friction],
+        member: MEMBER,
+        taskOrgIds: new Map([[friction.taskId, orgId]]),
+      });
+
+    expect(batchWhileIn(MEMBER.orgId)).toEqual([friction]);
+    expect(batchWhileIn("another organisation")).toEqual([]);
   });
 });

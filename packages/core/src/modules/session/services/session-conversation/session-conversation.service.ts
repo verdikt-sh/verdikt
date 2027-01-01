@@ -11,6 +11,7 @@ import {
   CONVERSATION_STORE_PORT,
   type ConversationPlace,
   type ConversationStorePort,
+  type LocatedConversation,
   type PutBackConversation,
 } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
 import {
@@ -46,7 +47,7 @@ const COPY_EVERY_MS = 5 * 60 * 1000;
 
 interface Followed {
   taskId: string;
-  place: ConversationPlace;
+  place: LocatedConversation;
 }
 
 interface Copying {
@@ -93,11 +94,18 @@ export class SessionConversationService {
       taskId,
       place: told,
       conversation,
-    }: Followed & { conversation: AgentConversation },
+    }: {
+      taskId: string;
+      place: ConversationPlace;
+      conversation: AgentConversation;
+    },
   ): Promise<void> {
     const { sessionId } = queued;
     const home = this.homes.of(sessionId, conversation);
-    const place = { ...told, file: this.homes.fileIn(home, told.file) };
+    const place = this.homes.besideIt(
+      { ...told, file: this.homes.fileIn(home, told.file) },
+      conversation,
+    );
     const known = this.places.get(sessionId)?.place ?? null;
     if (
       known?.file === place.file &&
@@ -310,15 +318,12 @@ export class SessionConversationService {
   }
 
   public async ready(session: SessionAggregate): Promise<boolean> {
-    const file = session.conversationFile;
-    if (file === null) {
+    const place = this.homes.placeOf(session);
+    if (place === null) {
       return true;
     }
     await this.copying.get(session.id)?.done;
-    const verdict = await this.putBack(session, {
-      conversationId: session.conversationId,
-      file,
-    });
+    const verdict = await this.putBack(session, place);
     if (verdict === "no-copy") {
       return false;
     }
@@ -345,12 +350,10 @@ export class SessionConversationService {
 
   public async isHere(
     sessionId: string,
-    place: ConversationPlace,
+    place: LocatedConversation,
   ): Promise<boolean> {
     await this.copying.get(sessionId)?.done;
-    return (await this.store.held(new Map([[sessionId, place]]))).has(
-      sessionId,
-    );
+    return this.store.isWhole(sessionId, place);
   }
 
   public isToResume(session: SessionAggregate): boolean {
@@ -381,7 +384,7 @@ export class SessionConversationService {
 
   private async putBack(
     session: SessionAggregate,
-    place: ConversationPlace,
+    place: LocatedConversation,
   ): Promise<PutBackConversation> {
     try {
       const verdict = await this.store.putBack(session.id, place);

@@ -9,6 +9,7 @@ import type {
   ConversationChunkUpload,
   ServerApiPort,
   SessionKey,
+  SideFileChunkUpload,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   closeReachedServers,
@@ -23,7 +24,7 @@ const SCRIPT: FakeServerScriptInput = {
   release: "0.1.0",
   protocol: 1,
   appFloor: { protocol: 1, release: "0.1.0" },
-  features: ["conversations"],
+  features: ["conversations", "conversation-side-files"],
   accounts: [
     { email: "alex@northwind.dev", password: "correct-horse", role: "member" },
     { email: "sam@northwind.dev", password: "battery-staple", role: "member" },
@@ -243,6 +244,27 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       });
     });
 
+    it("marks a member's own copies as moved, and names only those it marked", async () => {
+      await api.conversationUploads.putChunk(
+        session,
+        chunkOf(FIRST, { seq: 0, start: 0 }),
+      );
+      const other = await signIn(OTHER_SIGN_IN);
+      const copyIds = [COPY_ID, OTHER_COPY_ID];
+
+      for (const isMoved of [true, false]) {
+        expect(
+          await api.conversationCopies.markMoved(session, { copyIds, isMoved }),
+        ).toEqual({ ok: true, value: [COPY_ID] });
+      }
+      expect(
+        await api.conversationCopies.markMoved(other, {
+          copyIds,
+          isMoved: true,
+        }),
+      ).toEqual({ ok: true, value: [] });
+    });
+
     it("lists a member's copies of the sessions asked, page after page, and gives each chunk as it was sent", async () => {
       const first = chunkOf(FIRST, { seq: 0, start: 0 });
       const second = chunkOf(SECOND, { seq: 1, start: FIRST.length });
@@ -308,6 +330,130 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
           await api.conversationCopies.readChunk(other, { copyId, seq: 0 }),
         ).toEqual(refusedFor("copy-gone"));
       }
+    });
+
+    const listed = (key: SessionKey): Promise<unknown> =>
+      api.conversationCopies.listSides(key, {
+        copyId: COPY_ID,
+        cursor: null,
+      });
+
+    describe("beside a conversation", () => {
+      const FILE_ID = "0190a3c2-7b1e-7c00-8000-0000000000f1";
+      const NEWER_FILE_ID = "0190a3c2-7b1e-7c00-8000-0000000000f2";
+      const PATH = "subagents/agent-a1.jsonl";
+      const WHOLE = "a".repeat(64);
+
+      function sideOf(
+        raw: Uint8Array,
+        changes: Partial<SideFileChunkUpload> = {},
+      ): SideFileChunkUpload {
+        return {
+          copyId: COPY_ID,
+          fileId: FILE_ID,
+          path: PATH,
+          seq: 0,
+          start: 0,
+          hash: createHash("sha256").update(raw).digest("hex"),
+          wholeHash: WHOLE,
+          gzip: new Uint8Array(gzipSync(raw)),
+          ...changes,
+        };
+      }
+
+      it("lists a file once its last chunk arrived, gives it back, and keeps its newest version alone", async () => {
+        await api.conversationUploads.putChunk(
+          session,
+          chunkOf(FIRST, { seq: 0, start: 0 }),
+        );
+        const { appendSide, listSides, readChunk } = {
+          appendSide: (chunk: SideFileChunkUpload) =>
+            api.conversationCopies.appendSide(session, chunk),
+          listSides: () => listed(session),
+          readChunk: (copyId: string) =>
+            api.conversationCopies.readChunk(session, { copyId, seq: 0 }),
+        };
+        const first = sideOf(FIRST, { wholeHash: null });
+
+        expect(await appendSide(first)).toEqual(STORED);
+        expect(await listSides()).toEqual({
+          ok: true,
+          value: { files: [], nextCursor: null },
+        });
+        const last = sideOf(SECOND, { seq: 1, start: FIRST.length });
+        expect(await appendSide(last)).toEqual(STORED);
+        expect(await appendSide(last)).toEqual(STORED);
+        const agent = {
+          id: FILE_ID,
+          path: PATH,
+          chunks: 2,
+          bytes: FIRST.length + SECOND.length,
+          hash: WHOLE,
+          complete: true,
+        };
+        expect(await listSides()).toEqual({
+          ok: true,
+          value: { files: [agent], nextCursor: null },
+        });
+        expect(await readChunk(FILE_ID)).toEqual({
+          ok: true,
+          value: { hash: first.hash, gzip: first.gzip },
+        });
+
+        await appendSide(sideOf(FIRST, { fileId: NEWER_FILE_ID }));
+        expect(await listSides()).toEqual({
+          ok: true,
+          value: {
+            files: [
+              { ...agent, id: NEWER_FILE_ID, chunks: 1, bytes: FIRST.length },
+            ],
+            nextCursor: null,
+          },
+        });
+        expect(await readChunk(FILE_ID)).toEqual(refusedFor("copy-gone"));
+      });
+
+      it("is never listed among the copies of its session", async () => {
+        await api.conversationUploads.putChunk(
+          session,
+          chunkOf(FIRST, { seq: 0, start: 0 }),
+        );
+        await api.conversationCopies.appendSide(session, sideOf(SECOND));
+
+        expect(
+          await api.conversationCopies.list(session, {
+            sessionIds: [SESSION_ID],
+            cursor: null,
+          }),
+        ).toMatchObject({ ok: true, value: { copies: [{ id: COPY_ID }] } });
+      });
+
+      it("needs a copy of the member's own", async () => {
+        expect(
+          await api.conversationCopies.appendSide(session, sideOf(FIRST)),
+        ).toEqual(refusedFor("conflict"));
+        expect(await listed(session)).toEqual(refusedFor("copy-gone"));
+        await api.conversationUploads.putChunk(
+          session,
+          chunkOf(FIRST, { seq: 0, start: 0 }),
+        );
+        await api.conversationCopies.appendSide(session, sideOf(SECOND));
+        const other = await signIn(OTHER_SIGN_IN);
+
+        expect(
+          await api.conversationCopies.appendSide(
+            other,
+            sideOf(FIRST, { fileId: NEWER_FILE_ID }),
+          ),
+        ).toEqual(refusedFor("conflict"));
+        expect(await listed(other)).toEqual(refusedFor("copy-gone"));
+        expect(
+          await api.conversationCopies.readChunk(other, {
+            copyId: FILE_ID,
+            seq: 0,
+          }),
+        ).toEqual(refusedFor("copy-gone"));
+      });
     });
 
     it("refuses a session it does not know", async () => {

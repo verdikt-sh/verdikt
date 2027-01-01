@@ -2,7 +2,6 @@ import { implement, type Router } from "@orpc/server";
 import type { ServerApiPort } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   keyOf,
-  notCalled,
   refusedOr,
   type StubContext,
   valueOf,
@@ -39,9 +38,39 @@ export function conversationsRouterOf(
       );
       return { stored: true };
     }),
-    appendSideChunk: os.appendSideChunk.handler(notCalled),
-    listSideFiles: os.listSideFiles.handler(notCalled),
-    markMoved: os.markMoved.handler(notCalled),
+    appendSideChunk: os.appendSideChunk.handler(
+      async ({ context, input, errors }) => {
+        const { copy, file, whole, ...chunk } = input.query;
+        refusedOr(
+          await api.conversationCopies.appendSide(keyOf(context), {
+            ...chunk,
+            copyId: copy,
+            fileId: file,
+            wholeHash: whole ?? null,
+            gzip: new Uint8Array(await input.body.arrayBuffer()),
+          }),
+          {
+            "hash-mismatch": errors["CONVERSATIONS.HASH_MISMATCH"],
+            "too-large": errors["CONVERSATIONS.TOO_LARGE"],
+            conflict: errors["CONVERSATIONS.CONFLICT"],
+            "store-full": errors["CONVERSATIONS.STORE_FULL"],
+          },
+        );
+        return { stored: true };
+      },
+    ),
+    listSideFiles: os.listSideFiles.handler(
+      async ({ context, input, errors }) => {
+        const { files, nextCursor } = refusedOr(
+          await api.conversationCopies.listSides(keyOf(context), {
+            copyId: input.copy,
+            cursor: input.cursor ?? null,
+          }),
+          { "copy-gone": errors["CONVERSATIONS.NOT_FOUND"] },
+        );
+        return { nextCursor, files: [...files] };
+      },
+    ),
     deleteCopies: os.deleteCopies.handler(async ({ context, input }) => {
       valueOf(
         await api.conversationUploads.deleteCopies(
@@ -67,6 +96,11 @@ export function conversationsRouterOf(
         })),
       };
     }),
+    markMoved: os.markMoved.handler(async ({ context, input }) => ({
+      copyIds: valueOf(
+        await api.conversationCopies.markMoved(keyOf(context), input),
+      ),
+    })),
     readChunk: os.readChunk.handler(async ({ context, input, errors }) => {
       const { hash, gzip } = refusedOr(
         await api.conversationCopies.readChunk(keyOf(context), {

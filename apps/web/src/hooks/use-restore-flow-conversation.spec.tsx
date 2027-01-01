@@ -112,6 +112,7 @@ it("wakes the conversation it brings back, and reads it again once the host is d
     shown: null,
     step: null,
     conflict: null,
+    lostDocuments: [],
   });
   await vi.waitFor(() => {
     expect(host.list.mock.calls.length).toBeGreaterThan(reads);

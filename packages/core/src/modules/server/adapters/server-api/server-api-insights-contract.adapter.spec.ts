@@ -15,11 +15,13 @@ import type {
   InsightsOverview,
   InsightsSkills,
   InsightsSkillsFilters,
-  InsightsStorage,
   ServerApiPort,
   SessionKey,
-  StoragePolicyLimits,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import type {
+  InsightsStorage,
+  StoragePolicyLimits,
+} from "@repo/core/modules/server/domain/server/server-storage.types";
 import {
   closeReachedServers,
   SERVER_API_IMPLEMENTATIONS,
@@ -207,9 +209,22 @@ const STORAGE: InsightsStorage = {
       count: 4,
       percent: 21,
       runningOut: false,
-      policy: { keep: true, maxAgeDays: 90, maxBytes: 20_000, revision: 2 },
+      policy: {
+        keep: true,
+        maxAgeDays: 90,
+        afterArchiveDays: null,
+        maxBytes: 20_000,
+        whenFull: "delete" as const,
+        revision: 2,
+      },
+      heldBytes: null,
+      canStop: true,
+      pending: null,
     },
   ],
+  fixedKinds: [],
+  limit: null,
+  heldUntil: null,
 };
 
 const SCRIPT: FakeServerScriptInput = {
@@ -266,7 +281,9 @@ const LIMITS: StoragePolicyLimits = {
   kind: "conversations",
   keep: true,
   maxAgeDays: 30,
+  afterArchiveDays: null,
   maxBytes: null,
+  whenFull: "delete" as const,
 };
 
 const FORBIDDEN = { ok: false, failure: "refused", reason: "forbidden" };
@@ -406,7 +423,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
     it("gives an admin what the server stores", async () => {
       const admin = await signIn("ada@northwind.dev");
 
-      expect(await api.insights.storage(admin, { period: "90d" })).toEqual({
+      expect(await api.storage.read(admin, { period: "90d" })).toEqual({
         ok: true,
         value: STORAGE,
       });
@@ -422,12 +439,18 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       const admin = await signIn("ada@northwind.dev");
       const change = { ...LIMITS, revision: 2 };
 
-      expect(await api.insights.previewStoragePolicy(admin, LIMITS)).toEqual({
+      expect(await api.storage.previewPolicy(admin, LIMITS)).toEqual({
         ok: true,
-        value: { bytes: 1_200, count: 3, revision: 2 },
+        value: {
+          bytes: 1_200,
+          count: 3,
+          revision: 2,
+          heldBytes: null,
+          effectiveAt: null,
+        },
       });
       expect(
-        await api.insights.setStoragePolicy(admin, {
+        await api.storage.setPolicy(admin, {
           ...change,
           confirmed: false,
         }),
@@ -437,14 +460,12 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
         reason: "confirmation-needed",
       });
       expect(
-        await api.insights.setStoragePolicy(admin, {
+        await api.storage.setPolicy(admin, {
           ...change,
           confirmed: true,
         }),
-      ).toEqual({ ok: true, value: { revision: 3 } });
-      expect(
-        await api.insights.storage(admin, { period: "90d" }),
-      ).toMatchObject({
+      ).toEqual({ ok: true, value: { revision: 3, effectiveAt: null } });
+      expect(await api.storage.read(admin, { period: "90d" })).toMatchObject({
         value: {
           kinds: [{ policy: { maxAgeDays: 30, maxBytes: null, revision: 3 } }],
         },
@@ -455,7 +476,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       const admin = await signIn("ada@northwind.dev");
 
       expect(
-        await api.insights.setStoragePolicy(admin, {
+        await api.storage.setPolicy(admin, {
           ...LIMITS,
           confirmed: true,
           revision: 1,
@@ -499,9 +520,18 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
           byCommit: [],
         },
       });
-      expect(await api.insights.storage(admin, EVERYTHING)).toEqual({
+      expect(await api.storage.read(admin, EVERYTHING)).toEqual({
         ok: true,
-        value: { total: 0, disk: null, perMonth: null, curve: [], kinds: [] },
+        value: {
+          total: 0,
+          disk: null,
+          perMonth: null,
+          curve: [],
+          kinds: [],
+          fixedKinds: [],
+          limit: null,
+          heldUntil: null,
+        },
       });
     });
 
@@ -514,6 +544,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
         perMonth: 12,
         fullInDays: 4,
         since: "2026-12-02T09:00:00.000Z",
+        whenFull: "delete" as const,
       };
       const DISK = {
         ...FULL,
@@ -521,18 +552,20 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
         perMonth: null,
         fullInDays: null,
         since: "2026-12-01T09:00:00.000Z",
+        whenFull: "stop" as const,
       };
 
       it("gives an admin every open alert, and the pull its number", async () => {
         const admin = await signIn("ada@northwind.dev");
         await script({ insights: { alerts: [DISK, FULL], storageNumber: 7 } });
 
-        expect(await api.insights.storageStatus(admin)).toEqual({
+        expect(await api.storage.status(admin)).toEqual({
           ok: true,
           value: {
             runningOut: true,
             since: FULL.since,
             detail: [DISK, FULL],
+            pending: [],
           },
         });
         expect(
@@ -544,25 +577,31 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
         const member = await signIn("alex@northwind.dev");
         await script({ insights: { alerts: [FULL] } });
 
-        expect(await api.insights.storageStatus(member)).toEqual({
+        expect(await api.storage.status(member)).toEqual({
           ok: true,
-          value: { runningOut: true, since: FULL.since, detail: null },
+          value: {
+            runningOut: true,
+            since: FULL.since,
+            detail: null,
+            pending: [],
+          },
         });
       });
 
       it("tells when nothing runs out", async () => {
         const member = await signIn("alex@northwind.dev");
 
-        expect(await api.insights.storageStatus(member)).toEqual({
+        expect(await api.storage.status(member)).toEqual({
           ok: true,
-          value: { runningOut: false, since: null, detail: null },
+          value: { runningOut: false, since: null, detail: null, pending: [] },
         });
       });
 
       it("refuses a session it does not know", async () => {
-        expect(
-          await api.insights.storageStatus({ origin, token: "unknown" }),
-        ).toEqual({ ok: false, failure: "unauthorized" });
+        expect(await api.storage.status({ origin, token: "unknown" })).toEqual({
+          ok: false,
+          failure: "unauthorized",
+        });
       });
     });
 
@@ -598,7 +637,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       expect(await api.insights.overview(member, EVERYTHING)).toMatchObject({
         value: { stored: null },
       });
-      expect(await api.insights.storage(member, EVERYTHING)).toEqual(FORBIDDEN);
+      expect(await api.storage.read(member, EVERYTHING)).toEqual(FORBIDDEN);
     });
 
     it("refuses a member while the server gives them no part of their own", async () => {
@@ -617,12 +656,12 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
         FORBIDDEN,
       );
       expect(await api.insights.load(member, EVERYTHING)).toEqual(FORBIDDEN);
-      expect(await api.insights.storage(member, EVERYTHING)).toEqual(FORBIDDEN);
-      expect(await api.insights.previewStoragePolicy(member, LIMITS)).toEqual(
+      expect(await api.storage.read(member, EVERYTHING)).toEqual(FORBIDDEN);
+      expect(await api.storage.previewPolicy(member, LIMITS)).toEqual(
         FORBIDDEN,
       );
       expect(
-        await api.insights.setStoragePolicy(member, {
+        await api.storage.setPolicy(member, {
           ...LIMITS,
           confirmed: true,
           revision: 2,

@@ -9,7 +9,13 @@ import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { sendKeys, shortcut } from "./key-events.js";
 import { withApp } from "./launch-app.js";
-import { APP_URL, connectedApp, EMAIL, insightsRow } from "./server-screen.js";
+import {
+  APP_URL,
+  connectedApp,
+  EMAIL,
+  insightsRow,
+  openServerStorage,
+} from "./server-screen.js";
 import { NORTHWIND, TestServer, type TestServerScript } from "./test-server.js";
 
 const LEA = "0193f5a0-7c1e-7a00-8000-0000000000a1";
@@ -265,26 +271,16 @@ async function openOverview(page: Page): Promise<void> {
   await insights(page).getByRole("tab", { name: "Overview" }).click();
 }
 
-async function openStorage(page: Page): Promise<Locator> {
-  await openInsights(page);
-  await insights(page).getByRole("tab", { name: "Storage" }).click();
-  const kept = insights(page).getByRole("table", {
-    name: "What the server keeps",
-  });
-  await expect(kept).toBeVisible();
-  return kept;
-}
-
 async function keepConversationsFor(
   page: Page,
   { kept, age }: { kept: Locator; age: string },
 ): Promise<void> {
-  await kept.getByRole("combobox", { name: /^Conversations for/u }).click();
+  await kept.getByRole("combobox", { name: /^Conversations: for/u }).click();
   await page.getByRole("option", { name: age }).click();
 }
 
 function keepsFor(kept: Locator, age: string): Locator {
-  return kept.getByRole("combobox", { name: `Conversations for ${age}` });
+  return kept.getByRole("combobox", { name: `Conversations: for ${age}` });
 }
 
 async function typeInsights(
@@ -486,7 +482,7 @@ test("an admin sees who shares, and that no load came yet", async () => {
   );
 });
 
-test("an admin reads what the server stores, and cannot narrow it to a repo or a member", async () => {
+test("an admin reads what the server stores, and changes nothing from there", async () => {
   await withServer(READ_BY_AN_ADMIN, async (page) => {
     await openOverview(page);
     const main = insights(page);
@@ -503,27 +499,25 @@ test("an admin reads what the server stores, and cannot narrow it to a repo or a
     ).toBeVisible();
     await expect(main.getByRole("figure")).toContainText("41.8 GB");
     await expect(
-      main.getByRole("table", { name: "By kind" }).getByRole("row"),
+      main.getByRole("list", { name: "By kind" }).getByRole("listitem"),
     ).toHaveCount(6);
     await expect(page).toHaveURL(/tab=storage/u);
     await expectNoAccessibilityViolations(page, { electron: true });
 
-    for (const name of ["Repo All", "Member All"]) {
-      await expect(main.getByRole("combobox", { name })).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
-    }
-    await main.getByRole("combobox", { name: "Repo All" }).hover();
-    await expect(page.getByRole("tooltip")).toHaveText(
-      "Storage covers every repo and member",
-    );
+    await expect(main.getByRole("switch")).toHaveCount(0);
+    await expect(main.getByRole("combobox")).toHaveCount(1);
+    await expect(
+      main.getByText("This server is too old to say who sends what."),
+    ).toBeVisible();
+    await main.getByRole("combobox", { name: /^Period/u }).click();
+    await page.getByRole("option", { name: "Last 90 days" }).click();
+    await expect(page).toHaveURL(/period=90d/u);
   });
 });
 
 test("an admin sets what the server keeps at once when the change deletes nothing", async () => {
   await withServer(READ_BY_AN_ADMIN, async (page) => {
-    const kept = await openStorage(page);
+    const kept = await openServerStorage(page);
 
     await keepConversationsFor(page, { kept, age: "1 year" });
 
@@ -533,22 +527,25 @@ test("an admin sets what the server keeps at once when the change deletes nothin
     ).toHaveAttribute("aria-busy", "false");
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    await insights(page).getByRole("tab", { name: "Overview" }).click();
-    await insights(page).getByRole("tab", { name: "Storage" }).click();
+    await page.getByRole("link", { name: "See usage in Insights" }).click();
+    await expect(
+      insights(page).getByRole("list", { name: "By kind" }),
+    ).toBeVisible();
+    await openServerStorage(page);
     await expect(keepsFor(kept, "1 year")).toBeVisible();
   });
 });
 
 test("an admin confirms a change that deletes, or cancels it, and stops keeping a kind", async () => {
   await withServer(DELETES, async (page) => {
-    const kept = await openStorage(page);
+    const kept = await openServerStorage(page);
 
     await keepConversationsFor(page, { kept, age: "90 days" });
     const limit = page.getByRole("dialog", {
-      name: "Keep conversations for 90 days?",
+      name: "Change how conversations are kept?",
     });
     await expect(limit).toContainText(
-      "This deletes the conversations older than 90 days: about 17.3 GB, for every member.",
+      "This deletes about 17.3 GB, for every member. This server deletes it at once, and it cannot be undone.",
     );
     await expectNoAccessibilityViolations(page, { electron: true });
     await limit.getByRole("button", { name: "Cancel" }).click();
@@ -573,10 +570,10 @@ test("an admin confirms a change that deletes, or cancels it, and stops keeping 
 
 test("an admin is asked again when another one changed the setting under the confirmation", async () => {
   await withServer(DELETES, async (page, _app, server) => {
-    const kept = await openStorage(page);
+    const kept = await openServerStorage(page);
     await keepConversationsFor(page, { kept, age: "90 days" });
     const dialog = page.getByRole("dialog", {
-      name: "Keep conversations for 90 days?",
+      name: "Change how conversations are kept?",
     });
     await expect(dialog).toBeVisible();
     const { storage } = READ_BY_AN_ADMIN.insights;
@@ -604,13 +601,13 @@ test("an admin is asked again when another one changed the setting under the con
     await dialog.getByRole("button", { name: /^Delete and apply/u }).click();
 
     await expect(dialog).toContainText(
-      "Someone changed this setting meanwhile. This deletes the conversations older than 90 days: about 30 GB, for every member.",
+      "Someone changed this setting meanwhile. This deletes about 30 GB, for every member.",
     );
     await dialog.getByRole("button", { name: /^Delete and apply/u }).click();
     await expect(dialog).toHaveCount(0);
     await expect(keepsFor(kept, "90 days")).toBeVisible();
     await expect(
-      kept.getByRole("combobox", { name: "Conversations up to 40 GB" }),
+      kept.getByRole("combobox", { name: "Conversations: up to 40 GB" }),
     ).toBeVisible();
   });
 });

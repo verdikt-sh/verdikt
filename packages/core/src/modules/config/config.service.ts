@@ -1,8 +1,9 @@
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import type { DataPathName } from "@repo/core/libs/paths/data-path";
 import {
   type CompatibilityOverride,
   type ReleaseChannel,
@@ -70,6 +71,19 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
   public findSqlitePath(): string | null {
     const raw = this.get("VERDIKT_DB_PATH", { infer: true })?.trim() ?? "";
     return raw === "" ? null : raw;
+  }
+
+  public findDataFolder(): string | null {
+    const database = this.findSqlitePath();
+    return database === null ? null : dirname(database);
+  }
+
+  public hasDataFolder(): boolean {
+    return this.findSqlitePath() !== null;
+  }
+
+  public dataPath(name: DataPathName): string {
+    return join(dirname(this.getSqlitePath()), name);
   }
 
   public getLogsDir(): string | null {

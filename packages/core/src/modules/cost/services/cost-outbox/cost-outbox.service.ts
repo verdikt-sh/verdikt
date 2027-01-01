@@ -31,6 +31,11 @@ interface CountedSession {
   isPersonal: boolean;
 }
 
+export interface CostPage {
+  limit: number;
+  withTitles: boolean;
+}
+
 export interface WaitingCosts {
   slots: SharedCostSlot[];
   sessions: SharedCostSession[];
@@ -66,7 +71,25 @@ export class CostOutboxService {
     };
   }
 
-  public async waiting(of: CostsOf, limit: number): Promise<WaitingCosts> {
+  public async countWaiting(orgId: string): Promise<number> {
+    const { count } = await this.db
+      .selectFrom("cost_slot_outbox")
+      .innerJoin("cost_place", "cost_place.id", "cost_slot_outbox.place_id")
+      .innerJoin("cost_exchange", (join) =>
+        join
+          .onRef("cost_exchange.org_id", "=", "cost_place.org_id")
+          .onRef("cost_exchange.member_id", "=", "cost_place.member_id"),
+      )
+      .select(({ fn }) => fn.countAll<number | string>().as("count"))
+      .where("cost_place.org_id", "=", orgId)
+      .executeTakeFirstOrThrow();
+    return Number(count);
+  }
+
+  public async waiting(
+    of: CostsOf,
+    { limit, withTitles }: CostPage,
+  ): Promise<WaitingCosts> {
     const rows = await this.db
       .selectFrom("cost_slot_outbox")
       .innerJoin("cost_slot", (join) =>
@@ -84,7 +107,7 @@ export class CostOutboxService {
       .orderBy("cost_slot.place_id")
       .limit(limit)
       .execute();
-    const sessions = await this.changedSessions(of, limit);
+    const sessions = await this.changedSessions(of, { limit, withTitles });
     return {
       slots: rows.map(sharedSlotOf),
       sessions: sessions.map(({ session }) => session),
@@ -107,7 +130,7 @@ export class CostOutboxService {
 
   private async changedSessions(
     of: CostsOf,
-    limit: number,
+    { limit, withTitles }: CostPage,
   ): Promise<{ session: SharedCostSession; digest: string }[]> {
     const gaps = await this.db
       .selectFrom("cost_gap")
@@ -124,7 +147,9 @@ export class CostOutboxService {
       .where("org_id", "=", of.orgId)
       .execute();
     const counted = await this.counted(of, [...sent, ...gaps]);
-    const titles = await this.sessions.titlesOf([...counted.keys()]);
+    const titles = await this.sessions.titlesOf(
+      withTitles ? [...counted.keys()] : [],
+    );
     const known = new Map(sent.map((row) => [row.session_id, row.digest]));
     const gapsOf = Map.groupBy(gaps, ({ session_id }) => session_id);
     return [...counted]

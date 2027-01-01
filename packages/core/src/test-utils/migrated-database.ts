@@ -1,4 +1,7 @@
-import { BetterSqliteClient } from "@repo/core/modules/database/adapters/database-dialect/better-sqlite.client";
+import {
+  BetterSqliteClient,
+  type OpenedSqlite,
+} from "@repo/core/modules/database/adapters/database-dialect/better-sqlite.client";
 import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/in-memory-database-dialect.adapter";
 import { SQLITE_PRAGMAS } from "@repo/core/modules/database/adapters/database-dialect/sqlite-database-dialect.adapter";
@@ -8,7 +11,7 @@ import {
 } from "@repo/db/migrator/database-migrator";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import Database from "better-sqlite3";
-import { Kysely, type SqliteDatabase, SqliteDialect } from "kysely";
+import { Kysely, SqliteDialect } from "kysely";
 
 class CopyingSqliteClient extends BetterSqliteClient {
   public constructor(private readonly image: Buffer) {
@@ -18,7 +21,7 @@ class CopyingSqliteClient extends BetterSqliteClient {
   public override open(
     _filename: string,
     pragmas: readonly string[],
-  ): SqliteDatabase {
+  ): OpenedSqlite {
     return super.open(this.image, pragmas);
   }
 }

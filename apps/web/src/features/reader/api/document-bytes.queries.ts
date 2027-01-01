@@ -1,5 +1,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
+import { readsAgainWhile } from "~/features/reader/lib/unavailable-document";
 import { orpc } from "~/lib/host";
 
 type DrawnFile = {
@@ -20,6 +21,9 @@ function documentBytesQuery({ taskId, path, version, ofMember }: DrawnFile) {
   });
 }
 
-export function useDocumentBytes(file: DrawnFile) {
-  return useQuery(documentBytesQuery(file));
+export function useDocumentBytes(file: DrawnFile, canOpen: boolean) {
+  return useQuery({
+    ...documentBytesQuery(file),
+    refetchInterval: readsAgainWhile(canOpen),
+  });
 }

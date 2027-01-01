@@ -102,6 +102,7 @@ describe("PickedUpTaskAggregate", () => {
         memberName: "Grace H.",
         taskFolder: null,
         memberTaskState: "off",
+        at: LATER,
       }),
     ).toBe(false);
     task.putDown(LATER);
@@ -112,6 +113,7 @@ describe("PickedUpTaskAggregate", () => {
         memberName: "Grace H.",
         taskFolder: null,
         memberTaskState: "off",
+        at: LATER,
       }),
     ).toBe(true);
     expect({
@@ -140,8 +142,8 @@ describe("PickedUpTaskAggregate", () => {
   it("follows the state its member gives their task, and says when it changed", () => {
     const task = pickedUp();
 
-    expect(task.followMemberTask("on")).toBe(false);
-    expect(task.followMemberTask("off")).toBe(true);
+    expect(task.followMemberTask("on", LATER)).toBe(false);
+    expect(task.followMemberTask("off", LATER)).toBe(true);
     expect(task.memberTaskState).toBe("off");
     expect(task.hasEnded()).toBe(false);
   });
@@ -149,11 +151,11 @@ describe("PickedUpTaskAggregate", () => {
   it("has ended once its member archived or removed the task, and comes back if they restore it", () => {
     const task = pickedUp();
 
-    task.followMemberTask("archived");
+    task.followMemberTask("archived", LATER);
     expect(task.hasEnded()).toBe(true);
-    task.followMemberTask("gone");
+    task.followMemberTask("gone", LATER);
     expect(task.hasEnded()).toBe(true);
-    task.followMemberTask("on");
+    task.followMemberTask("on", LATER);
     expect(task.hasEnded()).toBe(false);
   });
 
@@ -175,7 +177,7 @@ describe("PickedUpTaskAggregate", () => {
   it("stays off once its member restores a task it stored off", () => {
     const task = stored({ memberTaskState: "archived", state: "off" });
 
-    task.followMemberTask("on");
+    task.followMemberTask("on", LATER);
 
     expect(task.state).toBe("off");
   });
@@ -201,7 +203,7 @@ describe("PickedUpTaskAggregate", () => {
 
   it("refuses a turn once its member task has ended", () => {
     const task = pickedUp();
-    task.followMemberTask("archived");
+    task.followMemberTask("archived", LATER);
 
     expect(task.turn("on", LATER)).toBe(false);
     expect(task.state).toBe("off");
@@ -217,6 +219,7 @@ describe("PickedUpTaskAggregate", () => {
       memberName: "Grace",
       taskFolder: null,
       memberTaskState: "on",
+      at: LATER,
     });
     expect(task.state).toBe("on");
   });
@@ -225,10 +228,10 @@ describe("PickedUpTaskAggregate", () => {
     for (const ending of ["archived", "gone"] as const) {
       const task = pickedUp();
 
-      task.followMemberTask(ending);
+      task.followMemberTask(ending, LATER);
       expect(task.state).toBe("off");
 
-      task.followMemberTask("on");
+      task.followMemberTask("on", LATER);
       expect(task.state).toBe("off");
     }
   });
@@ -236,10 +239,10 @@ describe("PickedUpTaskAggregate", () => {
   it("keeps its own state when its member turns their task off or on", () => {
     const task = pickedUp();
 
-    task.followMemberTask("off");
+    task.followMemberTask("off", LATER);
     expect(task.state).toBe("on");
     task.turn("off", LATER);
-    task.followMemberTask("on");
+    task.followMemberTask("on", LATER);
     expect(task.state).toBe("off");
   });
 });

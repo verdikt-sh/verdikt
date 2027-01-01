@@ -10,6 +10,7 @@ import { SessionFailedBar } from "~/components/session-failed-bar";
 import { SessionOffBar } from "~/components/session-off-bar";
 import { Stage } from "~/components/ui/stage";
 import { SessionTerminalContainer } from "~/features/terminal/session-terminal.container";
+import { useComingBackFrom } from "~/hooks/use-coming-back-from";
 import { useSessionsFailed } from "~/hooks/use-session-statuses";
 import { useWakeAsked, type WakeAnswer } from "~/hooks/use-wake-asked";
 import { MESSAGES, messageOf } from "~/lib/messages";
@@ -42,6 +43,11 @@ function Conversation({ task, session }: { task: Task; session: Session }) {
   const failed = useSessionsFailed([session]);
   const agent = useAgentLabel(session.agent);
   const off = session.state === "off";
+  const comingBackFrom = useComingBackFrom({
+    task,
+    session,
+    resuming: turn.isPending,
+  });
   const resume = (): void => {
     turn.mutate({ taskId: task.id, sessionId: session.id, state: "on" });
   };
@@ -71,6 +77,7 @@ function Conversation({ task, session }: { task: Task; session: Session }) {
           resume={RESUME}
           disabledReason={blocked}
           resuming={turn.isPending}
+          comingBackFrom={comingBackFrom}
           onResume={resume}
         />
       )}

@@ -1,4 +1,5 @@
 import type { AppLinkKind } from "@repo/server-contract/app-link";
+import type { SendKind, SendRule } from "@repo/server-contract/send-rule";
 
 export type AccessLinkKind = "invitation" | "first-admin" | "reset";
 
@@ -13,6 +14,7 @@ export interface AccessLink {
   invitedBy: string | null;
   email: string | null;
   copiesConversations: boolean;
+  sendRules: { kind: SendKind; rule: SendRule }[] | null;
 }
 
 export interface OpenedAccessLink {

@@ -26,6 +26,7 @@ import { writeScriptFile } from "@repo/core/libs/fs/script-file";
 import { InitialPromptClient } from "@repo/core/modules/worktree/adapters/worktree-disk/initial-prompt.client";
 import { KeptDocumentsClient } from "@repo/core/modules/worktree/adapters/worktree-disk/kept-documents.client";
 import { LaneFoldersClient } from "@repo/core/modules/worktree/adapters/worktree-disk/lane-folders.client";
+import { LeavingDocumentsClient } from "@repo/core/modules/worktree/adapters/worktree-disk/leaving-documents.client";
 import { TaskFolderNamesClient } from "@repo/core/modules/worktree/adapters/worktree-disk/task-folder-names.client";
 import {
   type BringFileInput,
@@ -102,13 +103,19 @@ export interface NodeWorktreeDiskOptions {
 
 export class NodeWorktreeDiskAdapter implements WorktreeDiskPort {
   private readonly kept: KeptDocumentsClient;
+  public readonly leaving: LeavingDocumentsClient;
   private readonly lanes = new LaneFoldersClient(realOf);
 
   private readonly names = new TaskFolderNamesClient();
   private readonly initialPrompt = new InitialPromptClient();
 
-  public constructor({ keptDocuments }: NodeWorktreeDiskOptions) {
-    this.kept = new KeptDocumentsClient(keptDocuments);
+  public constructor(private readonly options: NodeWorktreeDiskOptions) {
+    this.kept = new KeptDocumentsClient(options.keptDocuments);
+    this.leaving = new LeavingDocumentsClient(options.keptDocuments);
+  }
+
+  public keptDocumentsFolder(): string {
+    return this.options.keptDocuments;
   }
 
   public worktreesFolder(): string {

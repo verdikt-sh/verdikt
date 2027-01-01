@@ -4,6 +4,7 @@ import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-a
 import { CoreAgentProviderModule } from "@repo/core/modules/agent-provider/agent-provider.module";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreDeviceStorageModule } from "@repo/core/modules/device-storage/device-storage.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
@@ -55,6 +56,7 @@ import { TaskPickUpService } from "@repo/core/modules/task/services/task-pick-up
 import { TaskSessionTitleService } from "@repo/core/modules/task/services/task-session-title/task-session-title.service";
 import { TaskSessionTurnService } from "@repo/core/modules/task/services/task-session-turn/task-session-turn.service";
 import { TaskStartChoiceService } from "@repo/core/modules/task/services/task-start-choice/task-start-choice.service";
+import { TaskStorageService } from "@repo/core/modules/task/services/task-storage/task-storage.service";
 import { TaskToolService } from "@repo/core/modules/task/services/task-tool/task-tool.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { CoreToolModule } from "@repo/core/modules/tool/tool.module";
@@ -65,6 +67,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
   imports: [
     CoreAgentAccountModule,
     CoreAgentProviderModule,
+    CoreDeviceStorageModule,
     CoreWorktreeModule,
     CorePreferenceModule,
     CoreSessionModule,
@@ -127,6 +130,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     TaskOriginService,
     TaskPickUpService,
     TaskOrganisationService,
+    TaskStorageService,
     TaskService,
     ListTasksQueryHandler,
     ListArchivedQueryHandler,

@@ -31,6 +31,7 @@ export type LoadOwnerKind =
   | "tool-call"
   | "mcp-server"
   | "variant-clone"
+  | "stored-files"
   | "lane-worktree"
   | "claude-account"
   | "agent-account";
@@ -112,6 +113,7 @@ const OWNER_RULE: Record<LoadOwnerKind, OwnerRule> = {
   "tool-call": "by-cwd",
   "mcp-server": "by-cwd",
   "variant-clone": "app",
+  "stored-files": "app",
   "lane-worktree": "by-cwd",
 };
 

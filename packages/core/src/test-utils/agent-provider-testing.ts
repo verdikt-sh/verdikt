@@ -8,6 +8,8 @@ import { CoreProcessModule } from "@repo/core/modules/process/process.module";
 import { CoreShellEnvironmentModule } from "@repo/core/modules/shell-environment/shell-environment.module";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/test-utils/fake-adapters";
+import { soloServerModules } from "@repo/core/test-utils/server-testing";
+import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 
 export {
   FAKE_CLAUDE_CODE,
@@ -19,6 +21,7 @@ export function agentProviderImports(): (DynamicModule | Type)[] {
     CqrsModule.forRoot(),
     CoreShellEnvironmentModule,
     CoreProcessModule.forRoot({ watchdogArgs: [] }),
+    ...soloServerModules(),
     CoreAgentProviderModule,
   ];
 }
@@ -28,6 +31,7 @@ export async function bootAgentProviders(
 ): Promise<TestingModule> {
   const { module } = await createCoreTestingModule({
     dialect: new InMemoryDatabaseDialectAdapter(),
+    migrations: sqliteMigrations,
     env: { VERDIKT_HOST_ADAPTERS: "fake" },
     imports: agentProviderImports(),
     overrides: [{ provide: CLAUDE_CODE_PORT, useValue: claudeCode }],

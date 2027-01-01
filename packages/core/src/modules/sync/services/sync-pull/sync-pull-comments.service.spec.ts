@@ -153,7 +153,9 @@ describe("SyncPullService, on my comments kept outside the organisation pulled",
       path: "plan.md",
       commentIds: [COMMENT_ID],
     });
-    await bed.commands.execute(new DisconnectCommand({ orgId: NORTHWIND_ID }));
+    await bed.commands.execute(
+      new DisconnectCommand({ orgId: NORTHWIND_ID, leavesBehind: false }),
+    );
     await bed.connect();
 
     await pullPage(bed, [

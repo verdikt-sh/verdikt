@@ -221,8 +221,11 @@ export function useMoveTaskToPersonal() {
     ...optimisticMutation(queryClient, {
       queryKey: taskListQuery().queryKey,
       mutationKey: orpc.task.moveToPersonal.mutationKey(),
-      call: ({ taskId }: MoveTaskToPersonalInput & { from: string }) =>
-        orpc.task.moveToPersonal.call({ taskId }),
+      call: ({
+        taskId,
+        leavesBehind,
+      }: MoveTaskToPersonalInput & { from: string }) =>
+        orpc.task.moveToPersonal.call({ taskId, leavesBehind }),
       apply: (list: TaskList, { taskId }) =>
         withOrganisation(list, { taskId, orgId: null }),
       revert: (list, { input }) =>

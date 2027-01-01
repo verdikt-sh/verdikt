@@ -714,6 +714,30 @@ describe.each([
     ).resolves.toBeNull();
   });
 
+  it("lists what git ignores, and tells which of some paths it ignores whole", async () => {
+    const root = await repository();
+    const plain = await world.plainFolder();
+    await world.write(root, { "build/run.log": "noise", "kept.sh": "echo" });
+    await world.ignore(root, ["build/run.log"]);
+    const at = { git: world.git, root };
+
+    await expect(world.port.ignored.list(at)).resolves.toEqual([
+      "build/run.log",
+    ]);
+    await expect(
+      world.port.ignored.among({ ...at, paths: ["build/run.log", "kept.sh"] }),
+    ).resolves.toEqual(new Set(["build/run.log"]));
+    await expect(
+      world.port.ignored.among({ ...at, paths: [] }),
+    ).resolves.toEqual(new Set());
+    const elsewhere = { ...at, root: plain };
+    await expect(world.port.ignored.list(elsewhere)).resolves.toBeNull();
+    await expect(world.port.ignored.seen(elsewhere)).resolves.toBeNull();
+    await expect(
+      world.port.ignored.among({ ...elsewhere, paths: ["build/run.log"] }),
+    ).resolves.toBeNull();
+  });
+
   it("reads one file at a commit with its mode, and refuses a link or a folder in its place", async () => {
     const root = await repository({ origin: true });
     const commit = await world.commitBase(root, BASE_TREE);

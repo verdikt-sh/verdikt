@@ -21,7 +21,11 @@ import {
   AnnotationAggregate,
   type AnnotationKind,
 } from "@repo/core/modules/load/domain/annotation/annotation.aggregate";
-import { LoadMachines } from "@repo/core/modules/load/domain/load.catalog";
+import {
+  LoadMachines,
+  type PlayedName,
+  PlayedNames,
+} from "@repo/core/modules/load/domain/load.catalog";
 import type {
   LoadContext,
   LoadTask,
@@ -33,13 +37,6 @@ import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-
 import { redactText } from "@repo/logging/redact";
 
 type AnnotatedEvent = TaskStateChangedEvent | ScriptRunStartedEvent;
-
-const LIST_SEPARATOR = ",";
-
-function listed(names: readonly string[]): string {
-  const kept = names.map((name) => name.replaceAll(LIST_SEPARATOR, ""));
-  return redactText([...new Set(kept)].toSorted().join(`${LIST_SEPARATOR} `));
-}
 
 @EventsHandler(TaskStateChangedEvent, ScriptRunStartedEvent)
 @Injectable()
@@ -180,25 +177,34 @@ export class LoadAnnotationService
     await this.annotateList({
       taskId: task.taskId,
       kind: "skill",
-      names: live.flatMap(({ skill }) => skill ?? []),
+      played: live.flatMap(({ skill, skillPersonal }) =>
+        skill === null ? [] : [{ name: skill, isPersonal: skillPersonal }],
+      ),
     });
     await this.annotateList({
       taskId: task.taskId,
       kind: "flow",
-      names: live.map(({ flowName }) => flowName),
+      played: live.map(({ flowName, flowPersonal }) => ({
+        name: flowName,
+        isPersonal: flowPersonal,
+      })),
     });
   }
 
   private async annotateList({
     taskId,
     kind,
-    names,
+    played,
   }: {
     taskId: string;
     kind: AnnotationKind;
-    names: readonly string[];
+    played: readonly PlayedName[];
   }): Promise<void> {
-    await this.annotate({ taskId, kind, value: listed(names) });
+    await this.annotate({
+      taskId,
+      kind,
+      value: redactText(PlayedNames.listed(played)),
+    });
   }
 
   private async annotate({

@@ -21,6 +21,7 @@ import {
   documentTaskId,
 } from "@repo/core/test-utils/document-testing";
 import { queriesOn } from "@repo/core/test-utils/query-count";
+import { keepRulesFresh } from "@repo/core/test-utils/sending-testing";
 import {
   DEFAULT_DOCUMENT_SETTINGS,
   type DocumentSettings,
@@ -109,6 +110,7 @@ describe("DocumentScanService", () => {
 
   beforeEach(async () => {
     bed = await bootDocuments();
+    keepRulesFresh(bed.module);
     folder = bed.taskFolderOf(SLUG);
     await bed.module
       .get(PreferenceService)

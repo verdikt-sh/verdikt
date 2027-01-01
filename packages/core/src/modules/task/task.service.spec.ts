@@ -658,6 +658,9 @@ describe("TaskService", () => {
       { taskId: id(2), ...mine },
       { taskId: TASK_ID, ...mine },
     ]);
+    await expect(tasks.ownersAmong([TASK_ID, id(9)])).resolves.toEqual([
+      { taskId: TASK_ID, ...mine },
+    ]);
     await expect(tasks.shareable()).resolves.toEqual([
       { taskId: id(2), archived: false },
       { taskId: TASK_ID, archived: true },

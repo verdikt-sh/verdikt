@@ -13,6 +13,7 @@ import {
 import { ConversationReadingService } from "@repo/core/modules/cost/services/conversation-reading/conversation-reading.service";
 import { CostOwnerService } from "@repo/core/modules/cost/services/cost-owner/cost-owner.service";
 import { CostQueueService } from "@repo/core/modules/cost/services/cost-queue/cost-queue.service";
+import { ConversationCameBackEvent } from "@repo/core/modules/session/domain/session/conversation-came-back.event";
 import { SessionConversationLeftEvent } from "@repo/core/modules/session/domain/session/session-conversation-left.event";
 import { SessionEndedEvent } from "@repo/core/modules/session/domain/session/session-ended.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
@@ -25,6 +26,7 @@ import { TaskReturnedToPersonalEvent } from "@repo/core/modules/task/domain/task
 const READ_AGAIN_MS = 1500;
 
 type ReadingEvent =
+  | ConversationCameBackEvent
   | OrganisationLeftEvent
   | SessionConversationLeftEvent
   | SessionEndedEvent
@@ -37,6 +39,7 @@ type ReadingEvent =
 type WorkedSession = Pick<SessionEndedEvent, "sessionId" | "taskId">;
 
 @EventsHandler(
+  ConversationCameBackEvent,
   OrganisationLeftEvent,
   SessionConversationLeftEvent,
   SessionEndedEvent,

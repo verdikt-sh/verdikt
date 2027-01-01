@@ -2,7 +2,7 @@
 
 Capability: gives the settings the host or the server was started with.
 
-`CoreConfigService` reads and validates the environment once at boot; `config.config.ts` lists the keys each side reads, except the settings a module declares itself, such as those of the blob store (ADR-0281). It is also the one reader of the host platform, which no other file of the core reads (ADR-0152).
+`CoreConfigService` reads and validates the environment once at boot; `config.config.ts` lists the keys each side reads, except the settings a module declares itself, such as those of the blob store (ADR-0281). It is also the one reader of the host platform, which no other file of the core reads (ADR-0152), and the one place of the **Data folder** (ADR-0351).
 
 ## Language
 
@@ -21,3 +21,11 @@ _Avoid_: OS, system, platform check
 **Host start**:
 Whether the host starts with the app, or is a restart of one that died while the app stayed open. What happens once per launch of Verdikt, such as turning off the tasks left on, skips a restart.
 _Avoid_: boot, respawn, generation
+
+**Data folder**:
+The folder of this device where Verdikt keeps its database and its other files.
+_Avoid_: app folder, user data, storage folder
+
+**Data path**:
+One file or folder of the **Data folder**, known by its name.
+_Avoid_: store path, data file

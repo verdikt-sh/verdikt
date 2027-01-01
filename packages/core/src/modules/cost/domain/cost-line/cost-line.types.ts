@@ -1,4 +1,4 @@
-import type { CostGapReason } from "@repo/core/modules/cost/domain/cost-gap/cost-gap.types";
+import type { ShownGapReason } from "@repo/core/modules/cost/domain/cost-gap/cost-gap.types";
 import type {
   CostSkill,
   CostStep,
@@ -21,5 +21,5 @@ export interface CostLine {
   usdNanos: number;
   replies: number;
   unpricedReplies: number;
-  gap: CostGapReason | null;
+  gap: ShownGapReason | null;
 }

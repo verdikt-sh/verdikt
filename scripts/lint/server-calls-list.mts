@@ -12,6 +12,8 @@ export const SERVER_CALLS: ServerCalls = {
       "brings back a conversation of the member that this machine no longer holds, when asked for it",
     "conversation-upload": "sends the conversations, in the background",
     cost: "sends what the member's agents cost and brings back what the organisation may see, in the background",
+    "device-storage":
+      "reads in the background what an organisation requires its members to send, and lets an admin change it, which only the server knows",
     friction: "sends the frictions, in the background",
     insights:
       "shows what the server counts over every member, which no machine holds",
@@ -21,11 +23,15 @@ export const SERVER_CALLS: ServerCalls = {
     "server-update":
       "tells an admin how the server updates itself and has it do so, which only the server knows, beside a screen that already shows",
     "skill-use": "sends the uses of skills, in the background",
+    "storage-move":
+      "moves what an archived task keeps to its server and brings it back when asked for it, both in the background or after their command has answered",
     sync: "carries every synced write and brings back those of others",
   },
   waits: {
     "ArchivedConversationService.download > ConversationDownloadService.download":
       "a conversation of an archived item this machine no longer holds, brought back when its page is opened (ADR-0289)",
+    "ArchivedConversationService.download > StorageMoveService.bringSessionBack":
+      "a conversation that moved to the server, brought back when its page is opened (ADR-0357)",
     "ArchivedConversationService.onServer > ConversationDownloadService.availabilityOf":
       "which conversations this machine no longer holds the server still has, asked beside an archived page that already shows (ADR-0291)",
     "ArchivedDocumentService.serverList > SyncService.documentsOf":
@@ -36,6 +42,8 @@ export const SERVER_CALLS: ServerCalls = {
       "a problem report must hide the members' names, so it asks the server for them when this machine holds none",
     "RestoreRunService.putBackDocuments > SyncService.putBackDocuments":
       "a restore puts back the documents only the server still has (ADR-0102), after its command has answered (ADR-0091)",
+    "MovedDocumentsService.bringBack > StorageMoveService.bringDocumentsBack":
+      "a restore brings back the documents that moved to the server (ADR-0357), after its command has answered (ADR-0091)",
     "RestoreRunService.resume > SessionService.bringConversationBack":
       "a restore resumes a conversation only the server still has (ADR-0292), after its command has answered (ADR-0091)",
     "ServerMemberDocumentSourceService.fetch > ServerService.readDocument":

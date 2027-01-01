@@ -11,6 +11,7 @@ import { FakeInsightsShelf } from "@repo/core/modules/server/adapters/server-api
 import { FakeLoadShelf } from "@repo/core/modules/server/adapters/server-api/fake-load-shelf.fixture";
 import { FakeMemberDirectory } from "@repo/core/modules/server/adapters/server-api/fake-member-directory.fixture";
 import { FakeMutationLedger } from "@repo/core/modules/server/adapters/server-api/fake-mutation-ledger.fixture";
+import { FakeSendingShelf } from "@repo/core/modules/server/adapters/server-api/fake-sending-shelf.fixture";
 import {
   BUSY,
   type Denied,
@@ -39,6 +40,7 @@ import type {
 } from "@repo/core/modules/server/adapters/server-api/fake-server-api.types";
 import { FakeServerUpdates } from "@repo/core/modules/server/adapters/server-api/fake-server-updates.fixture";
 import { FakeSkillUseShelf } from "@repo/core/modules/server/adapters/server-api/fake-skill-use-shelf.fixture";
+import { FakeStorageShelf } from "@repo/core/modules/server/adapters/server-api/fake-storage-shelf.fixture";
 import type {
   AcceptAccessLinkInput,
   AcceptAccessLinkRefusal,
@@ -103,10 +105,13 @@ export class FakeServerApiAdapter implements ServerApiPort {
     (key) => this.member(key),
   );
   public readonly updates = new FakeServerUpdates((key) => this.actor(key));
-  public readonly insights = new FakeInsightsShelf({
-    actor: (key) => this.actor(key),
-    member: (key) => this.member(key),
-  });
+  public readonly insights = new FakeInsightsShelf((key) => this.member(key));
+  private readonly readers = {
+    actor: (key: SessionKey) => this.actor(key),
+    member: (key: SessionKey) => this.member(key),
+  };
+  public readonly storage = new FakeStorageShelf(this.readers);
+  public readonly sending = new FakeSendingShelf(this.readers);
 
   public constructor(private readonly scriptFile: string | null) {}
 
@@ -225,9 +230,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
       link.kind === "reset"
         ? this.accounts.reset({ script, link, input })
         : this.accounts.join({ script, link, input });
-    if (answer.ok) {
-      this.links.spend(link.token);
-    }
+    if (answer.ok) this.links.spend(link.token);
     return answer;
   }
 
@@ -277,7 +280,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
       token: actor.script.issues.invitation,
       kind: "invitation",
       state: "valid",
-      invitedBy: this.nameOf(actor),
+      invitedBy: this.members.nameIn(actor),
       email: null,
     });
   }
@@ -294,7 +297,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
       token: target.script.issues.reset,
       kind: "reset",
       state: "valid",
-      invitedBy: this.nameOf(target),
+      invitedBy: this.members.nameIn(target),
       email: target.member.email,
     });
   }
@@ -405,11 +408,6 @@ export class FakeServerApiAdapter implements ServerApiPort {
     return "failure" in target
       ? target
       : { ok: true, value: this.members.signOut(target.member, why) };
-  }
-
-  private nameOf({ script, account }: Granted): string | null {
-    const member = script.members.find(({ email }) => email === account.email);
-    return member === undefined ? null : this.members.nameOf(member);
   }
 
   private accountOf(

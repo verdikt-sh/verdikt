@@ -11,11 +11,17 @@ import {
 import { basename, dirname, join } from "node:path";
 
 import { DatabaseDiskFullException } from "@repo/core/libs/exceptions/exception";
-import { BetterSqliteClient } from "@repo/core/modules/database/adapters/database-dialect/better-sqlite.client";
+import {
+  BetterSqliteClient,
+  type OpenedSqlite,
+} from "@repo/core/modules/database/adapters/database-dialect/better-sqlite.client";
 import type {
   DatabaseBackupRequest,
   DatabaseDialectPort,
+  ReadApart,
 } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
+import { pinnedBackups } from "@repo/core/modules/database/adapters/database-dialect/pinned-backups.client";
+import { WorkerReadsClient } from "@repo/core/modules/database/adapters/database-dialect/worker-reads.client";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type { DatabaseKind } from "@repo/db/table-columns/table-columns";
 import { type Dialect, SqliteDialect, sql } from "kysely";
@@ -42,7 +48,12 @@ export const SQLITE_PRAGMAS = [
   "journal_size_limit = 33554432",
   "temp_store = MEMORY",
 ];
+const DURABLE_PRAGMAS = ["synchronous = FULL", "fullfsync = ON"];
+const USUAL_PRAGMAS = ["synchronous = NORMAL", "fullfsync = OFF"];
 const ROOM_FACTOR = 2;
+const INCREMENTAL = 2;
+const PAGES_AT_ONCE = 512;
+const PAGES_KEPT_FREE = 2048;
 
 async function systemFreeBytes(directory: string): Promise<number> {
   const { bavail, bsize } = await statfs(directory);
@@ -62,11 +73,19 @@ async function sizeOf(file: string): Promise<number> {
 
 export class SqliteDatabaseDialectAdapter implements DatabaseDialectPort {
   public readonly kind: DatabaseKind = "sqlite";
+  public readonly readApart: ReadApart | null;
+
+  private opened: OpenedSqlite | null = null;
 
   public constructor(
     private readonly options: SqliteDatabaseDialectOptions,
     private readonly client = new BetterSqliteClient(),
-  ) {}
+  ) {
+    const reads = new WorkerReadsClient(this.options.filename);
+    this.readApart = this.isOnDisk()
+      ? (query, take) => reads.read(query, take)
+      : null;
+  }
 
   public createDialect(logger: LoggerPort): Dialect {
     return new SqliteDialect({
@@ -80,7 +99,8 @@ export class SqliteDatabaseDialectAdapter implements DatabaseDialectPort {
           }
           await this.removeUnfinishedBackups(logger);
         }
-        return this.client.open(filename, SQLITE_PRAGMAS);
+        this.opened = this.client.open(filename, SQLITE_PRAGMAS);
+        return this.opened;
       },
     });
   }
@@ -114,8 +134,13 @@ export class SqliteDatabaseDialectAdapter implements DatabaseDialectPort {
     const backups = (await readdir(directory))
       .filter((name) => name.startsWith(prefix) && name.endsWith(BACKUP_SUFFIX))
       .toSorted();
-    for (const stale of backups.slice(0, -KEPT_BACKUPS)) {
-      await rm(join(directory, stale), { force: true });
+    const pinned = await pinnedBackups(request.db, request.logger);
+    const stale =
+      pinned === null
+        ? []
+        : backups.slice(0, -KEPT_BACKUPS).filter((name) => !pinned.has(name));
+    for (const name of stale) {
+      await rm(join(directory, name), { force: true });
     }
 
     return target;
@@ -139,6 +164,34 @@ export class SqliteDatabaseDialectAdapter implements DatabaseDialectPort {
         `the disk holding the database has ${String(freeBytes)} bytes free, and migrating it safely needs ${String(neededBytes)}: nothing was changed`,
         { metadata: { freeBytes, neededBytes } },
       );
+    }
+  }
+
+  public giveRoomBack(): boolean {
+    const database = this.opened;
+    if (
+      database === null ||
+      !this.isOnDisk() ||
+      database.numberOf("auto_vacuum") !== INCREMENTAL
+    ) {
+      return false;
+    }
+    const before = database.numberOf("freelist_count");
+    if (before <= PAGES_KEPT_FREE) {
+      return false;
+    }
+    database.pragma(`incremental_vacuum(${String(PAGES_AT_ONCE)})`);
+    const after = database.numberOf("freelist_count");
+    return after < before && after > PAGES_KEPT_FREE;
+  }
+
+  public async durably<Result>(work: () => Promise<Result>): Promise<Result> {
+    const database = this.isOnDisk() ? this.opened : null;
+    DURABLE_PRAGMAS.forEach((pragma) => database?.pragma(pragma));
+    try {
+      return await work();
+    } finally {
+      USUAL_PRAGMAS.forEach((pragma) => database?.pragma(pragma));
     }
   }
 

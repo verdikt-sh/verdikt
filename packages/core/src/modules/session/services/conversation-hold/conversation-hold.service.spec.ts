@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import type { TestingModule } from "@nestjs/testing";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import { SessionEventRepository } from "@repo/core/modules/session/database/session-event/session-event.repository";
 import { SESSION_EVENT_REPOSITORY } from "@repo/core/modules/session/database/session-event/session-event.repository.port";
 import { SESSION_DB } from "@repo/core/modules/session/database/session.tables";
@@ -40,6 +41,12 @@ type Heard = [
     {
       provide: SESSION_EVENT_LOG_LIMITS,
       useValue: DEFAULT_SESSION_EVENT_LOG_LIMITS,
+    },
+    {
+      provide: DeviceStorageService,
+      useValue: {
+        eventsBound: () => Promise.resolve({ type: "latest", pinned: [] }),
+      },
     },
     SessionEventPayloadDomainService,
     SessionEventLogService,

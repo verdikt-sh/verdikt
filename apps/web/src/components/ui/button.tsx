@@ -9,6 +9,9 @@ const SIDEBAR_ROW =
 
 const SIDEBAR_NAV = `hover:text-sidebar-foreground ${SIDEBAR_ROW}`;
 
+const FILE_ROW =
+  "w-full justify-start gap-2 rounded-md px-2 text-left font-normal transition-colors duration-75";
+
 const SMALL =
   "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5";
 
@@ -82,6 +85,8 @@ const buttonVariants = cva(
           "border-0 text-foreground after:absolute after:inset-0 focus-visible:ring-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset active:not-aria-[haspopup]:translate-none!",
         "chart-bar":
           "group/bar rounded-t-sm rounded-b-none border-0 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-0 aria-disabled:cursor-default aria-disabled:opacity-100",
+        "table-sort":
+          "gap-1 text-muted-foreground hover:text-foreground active:not-aria-[haspopup]:translate-y-0",
         "table-row-action":
           "relative z-10 text-muted-foreground opacity-0 group-hover/row:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100",
         cover:
@@ -105,8 +110,8 @@ const buttonVariants = cva(
           "h-7 w-full justify-start gap-2 rounded-md border-0 px-2 text-left font-normal",
         note: "h-6 min-w-6 gap-1 rounded-md px-1 font-normal [&_svg:not([class*='size-'])]:size-3",
         "prompt-choice": `${SMALL} gap-1.5 font-normal`,
-        "file-row":
-          "h-8 w-full justify-start gap-2 rounded-md px-2 text-left font-normal transition-colors duration-75",
+        "file-row": `h-8 ${FILE_ROW}`,
+        "file-row-stay": `h-11 ${FILE_ROW}`,
         "step-row":
           "h-9 w-full justify-start gap-2.5 px-2 text-left font-normal",
         "file-band":
@@ -145,6 +150,7 @@ const TEXT_ROLES: Partial<Record<ButtonSize, string>> = {
   "list-action": "text-row",
   "prompt-choice": "text-row",
   "file-row": "text-item",
+  "file-row-stay": "text-item",
   "file-band": "text-item",
   "folder-row": "text-item",
   "run-row": "text-item",

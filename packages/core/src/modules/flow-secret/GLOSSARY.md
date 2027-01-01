@@ -40,6 +40,10 @@ _Avoid_: project secret, repo secret
 A flow secret kept for some flows or tools only, by their names alone, which no flow or tool of another name receives; one of the same name in another repo, or a personal one, does.
 _Avoid_: scoped secret, restricted secret
 
+**Fleeting secret**:
+A value Verdikt masks but keeps only until it quits: one read from the shell or from an env file, one of a deleted run, or one found again at one of the **Masked places** of a conversation. The secret shelf holds the others.
+_Avoid_: Temporary secret, session secret
+
 **Mask**:
 To hide a flow secret behind its name in text that leaves a script.
 _Avoid_: redact, scrub, censor

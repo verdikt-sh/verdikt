@@ -242,6 +242,7 @@ export class SyncUnsentService {
       const entries = await this.outboxes.entriesOf(writer, {
         name,
         ids: named.map(({ rowId }) => rowId),
+        onlySendable: true,
       });
       const held = new Set(
         entries.map(({ args, revision }) => `${args.id}:${String(revision)}`),

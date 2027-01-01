@@ -97,8 +97,8 @@ const TASK_REPOS = new Map([
 
 describe("LoadUploadDomainService", () => {
   const upload = new LoadUploadDomainService();
-  const rowsOf = (input: Omit<LoadUploadInput, "limits">) =>
-    upload.rowsOf({ ...input, limits: LIMITS });
+  const rowsOf = (input: Omit<LoadUploadInput, "limits" | "namesUsage">) =>
+    upload.rowsOf({ ...input, limits: LIMITS, namesUsage: true });
 
   it("makes a task's hour one row with its repo, the version and machine in effect, and what changed in its worktree that hour", () => {
     const rows = rowsOf({
@@ -117,8 +117,12 @@ describe("LoadUploadDomainService", () => {
           value: "bbb222 feat/cart",
           taskId: TASK,
         }),
-        note(DURING, { kind: "skill", value: "review, ship-it", taskId: TASK }),
-        note(DURING, { kind: "flow", value: "ship", taskId: TASK }),
+        note(DURING, {
+          kind: "skill",
+          value: "shared:review, shared:ship-it",
+          taskId: TASK,
+        }),
+        note(DURING, { kind: "flow", value: "shared:ship", taskId: TASK }),
         note(DURING, {
           kind: "commit",
           value: "ccc333 main",
@@ -254,7 +258,11 @@ describe("LoadUploadDomainService", () => {
         machineNote(AFTER, { ...MACHINE, chip: "later" }),
         machineNote(DURING, { ...MACHINE, osVersion: "v".repeat(300) }),
         machineNote(BEFORE, { ...MACHINE, chip: "earlier" }),
-        note(DURING, { kind: "flow", value: "fix, ship", taskId: TASK }),
+        note(DURING, {
+          kind: "flow",
+          value: "shared:fix, shared:ship",
+          taskId: TASK,
+        }),
       ],
       repos: REPOS,
       taskRepos: TASK_REPOS,
@@ -274,7 +282,11 @@ describe("LoadUploadDomainService", () => {
       annotations: [
         note(BEFORE, { kind: "commit", value: "aaa111", taskId: TASK }),
         note(BEFORE, { kind: "commit", value: "zzz999", taskId: OTHER_TASK }),
-        note(DURING, { kind: "skill", value: "idle", taskId: OTHER_TASK }),
+        note(DURING, {
+          kind: "skill",
+          value: "shared:idle",
+          taskId: OTHER_TASK,
+        }),
       ],
       repos: REPOS,
       taskRepos: TASK_REPOS,
@@ -302,7 +314,7 @@ describe("LoadUploadDomainService", () => {
         ),
         note(DURING, {
           kind: "skill",
-          value: longName,
+          value: `shared:${longName}`,
           taskId: tasks[0] ?? "",
         }),
       ],
@@ -321,13 +333,32 @@ describe("LoadUploadDomainService", () => {
     });
   });
 
+  it("never names a personal skill or flow, nor one written before each said whose it is", () => {
+    const [row] = rowsOf({
+      hours: [hourOf({})],
+      annotations: [
+        note(DURING, {
+          kind: "skill",
+          value: "personal:diary, written-before, shared:review",
+          taskId: TASK,
+        }),
+        note(DURING, { kind: "flow", value: "personal:mine", taskId: TASK }),
+      ],
+      repos: REPOS,
+      taskRepos: TASK_REPOS,
+      machine: MACHINE,
+    });
+
+    expect(row).toMatchObject({ skills: ["review"], flows: [] });
+  });
+
   it("sends each skill and flow name trimmed, never an empty one", () => {
     const [row] = rowsOf({
       hours: [hourOf({})],
       annotations: [
         note(DURING, {
           kind: "skill",
-          value: "review, , ship-it ",
+          value: "shared:review, , shared:, shared:ship-it ",
           taskId: TASK,
         }),
       ],

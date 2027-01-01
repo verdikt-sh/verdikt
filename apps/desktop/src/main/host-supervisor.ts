@@ -22,7 +22,10 @@ import {
   HOST_WAKE,
   HOST_PICK_FOLDER,
   HOST_PTY_CHANNEL,
+  HOST_CLEAR_PAGE_CACHE,
   HOST_SECRET_REQUEST,
+  type ClearPageCacheMessage,
+  type PageCacheClearedMessage,
   HOST_SERVICE,
   HOST_SHUTDOWN,
   HOST_SHORTCUT_CHANGES,
@@ -114,6 +117,7 @@ export class HostSupervisor {
   private readonly themeListeners = listeners<HostTheme>();
   private readonly shortcutChangesListeners = listeners<ShortcutChanges>();
   private readonly secretListeners = listeners<HostSecretRequest>();
+  private readonly clearPageCacheListeners = listeners<ClearPageCacheMessage>();
   private readonly pickFolderListeners = listeners<string>();
   private readonly notifyListeners = listeners<Notification>();
   private readonly testNotificationListeners = listeners<string>();
@@ -187,6 +191,16 @@ export class HostSupervisor {
 
   public answerSecret(answer: HostSecretAnswer): void {
     this.child.post(answer, []);
+  }
+
+  public onClearPageCache(
+    listener: (message: ClearPageCacheMessage) => void,
+  ): void {
+    this.clearPageCacheListeners.add(listener);
+  }
+
+  public pageCacheCleared(message: PageCacheClearedMessage): void {
+    this.child.post(message, []);
   }
 
   public onLost(listener: () => void): void {
@@ -332,6 +346,10 @@ export class HostSupervisor {
     }
     if (message.type === HOST_SECRET_REQUEST) {
       this.secretListeners.fire(message);
+      return;
+    }
+    if (message.type === HOST_CLEAR_PAGE_CACHE) {
+      this.clearPageCacheListeners.fire(message);
       return;
     }
     if (message.type === HOST_PICK_FOLDER) {

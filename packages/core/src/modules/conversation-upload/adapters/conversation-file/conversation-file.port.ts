@@ -7,5 +7,6 @@ export interface FileSpan {
 
 export interface ConversationFilePort {
   size(file: string): Promise<number | null>;
+  remove(path: string): Promise<void>;
   read(file: string, span: FileSpan): Promise<Uint8Array>;
 }

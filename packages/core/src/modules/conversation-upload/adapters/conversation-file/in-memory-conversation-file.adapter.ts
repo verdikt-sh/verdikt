@@ -30,7 +30,12 @@ export class InMemoryConversationFileAdapter implements ConversationFilePort {
     this.files.set(file, after);
   }
 
-  public remove(file: string): void {
-    this.files.delete(file);
+  public remove(path: string): Promise<void> {
+    for (const file of this.files.keys()) {
+      if (file === path || file.startsWith(`${path}/`)) {
+        this.files.delete(file);
+      }
+    }
+    return Promise.resolve();
   }
 }

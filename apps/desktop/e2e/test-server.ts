@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { HOST_ENV } from "@repo/host/host-protocol";
+import type { SendKind, SendRule } from "@repo/server-contract/send-rule";
 
 type ServerLoad = { cpuMedian: number; cpuPeak: number; memoryPeak: number };
 
@@ -44,6 +46,11 @@ export type TestServerScript = {
     deviceCount: number;
   }[];
   issues: { invitation: string; reset: string };
+  sending: {
+    rules: Partial<Record<SendKind, SendRule>>;
+    full: string[];
+    revision: number;
+  };
   insights: {
     frictions: {
       id: string;
@@ -192,6 +199,7 @@ export const NORTHWIND: TestServerScript = {
   links: [],
   members: [],
   issues: { invitation: "k7Qm2x9RtVbA4nLp", reset: "Zp4cW8sJ1uYd6HqE" },
+  sending: { rules: {}, full: [], revision: 0 },
   insights: {
     frictions: [],
     conversations: null,
@@ -205,6 +213,23 @@ export const NORTHWIND: TestServerScript = {
     alerts: [],
   },
 };
+
+const ORGANISATION_ID = "0193f5a0-7c1e-7a00-8000-000000000001";
+
+export function scriptedIdentity(email: string): {
+  orgId: string;
+  owner: string;
+} {
+  const hex = createHash("sha256").update(email).digest("hex");
+  const owner = [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    `8${hex.slice(13, 16)}`,
+    `8${hex.slice(17, 20)}`,
+    hex.slice(20, 32),
+  ].join("-");
+  return { orgId: ORGANISATION_ID, owner };
+}
 
 export class TestServer {
   public readonly env: Record<string, string>;

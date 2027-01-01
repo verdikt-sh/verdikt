@@ -10,6 +10,7 @@ import {
   transcriptMessageOf,
 } from "@repo/core/modules/claude-code/adapters/claude-code/transcript-message.mapper";
 import { messageUsageOf } from "@repo/core/modules/claude-code/adapters/claude-code/transcript-usage.mapper";
+import type { LocatedConversation } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
 
 export const CLAUDE_CONVERSATION: AgentConversation = {
   namedBy: "verdikt",
@@ -24,7 +25,27 @@ export const CLAUDE_CONVERSATION: AgentConversation = {
   saidIn: messageSaidIn,
   usageIn: messageUsageOf,
   unhookedIn: null,
+  continuesFromServer: true,
+  sidePlaces: (file) =>
+    ["tool-results", "subagents"].map((name) => ({
+      name,
+      folder: join(dirname(file), basename(file, ".jsonl"), name),
+      needed: [],
+      databases: [],
+      leftOut: [],
+      mentioned: null,
+    })),
 };
+
+export function besideClaude(place: {
+  conversationId: string;
+  file: string;
+}): LocatedConversation {
+  return {
+    ...place,
+    beside: CLAUDE_CONVERSATION.sidePlaces?.(place.file) ?? [],
+  };
+}
 
 export { NO_HOOK_FACTS } from "@repo/core/modules/agent-provider/agent-provider.service";
 

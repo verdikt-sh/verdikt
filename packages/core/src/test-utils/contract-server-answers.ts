@@ -63,7 +63,3 @@ export function refusedOr<Value>(
 export function keyOf(context: StubContext): SessionKey {
   return { origin: context.origin, token: context.token ?? "" };
 }
-
-export function notCalled(): never {
-  throw new ORPCError("STUB.NOT_CALLED", { status: 501 });
-}

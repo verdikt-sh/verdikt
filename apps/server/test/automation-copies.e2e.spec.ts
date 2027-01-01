@@ -286,7 +286,9 @@ describe("the automations of a member, across the computers and the members of a
     const second = await install(ALEX);
 
     for (const { module, orgId } of [first, second]) {
-      await module.get(SyncLeaveService).disconnect(orgId);
+      await module
+        .get(SyncLeaveService)
+        .disconnect(orgId, { leavesBehind: false });
     }
 
     const personal = async (bed: Installation) =>

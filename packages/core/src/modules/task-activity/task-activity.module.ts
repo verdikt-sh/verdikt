@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreDeviceStorageModule } from "@repo/core/modules/device-storage/device-storage.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { TASK_ACTIVITY_DB } from "@repo/core/modules/task-activity/database/task-activity.tables";
@@ -16,9 +17,18 @@ import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import { CoreToolModule } from "@repo/core/modules/tool/tool.module";
 
 @Module({
-  imports: [CoreFlowModule, CoreSessionModule, CoreTaskModule, CoreToolModule],
+  imports: [
+    CoreDeviceStorageModule,
+    CoreFlowModule,
+    CoreSessionModule,
+    CoreTaskModule,
+    CoreToolModule,
+  ],
   providers: [
     CoreDatabaseModule.provideTables(TASK_ACTIVITY_DB),
+    CoreDeviceStorageModule.keepsTables("member-rows", [
+      "member_task_activity",
+    ]),
     TaskActivityDomainService,
     { provide: TASK_ACTIVITY_REPOSITORY, useClass: TaskActivityRepository },
     TaskActivityOutboxService,

@@ -2,7 +2,11 @@ import * as React from "react";
 
 import { cn } from "~/lib/cn";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({
+  className,
+  look = "list",
+  ...props
+}: React.ComponentProps<"table"> & { look?: "list" | "form" }) {
   return (
     <div
       data-slot="table-container"
@@ -10,7 +14,11 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        data-look={look}
+        className={cn(
+          "group/table w-full caption-bottom text-sm data-[look=form]:text-item",
+          className,
+        )}
         {...props}
       />
     </div>
@@ -42,7 +50,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
+        "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted group-data-[look=form]/table:hover:bg-transparent",
         className,
       )}
       {...props}
@@ -50,12 +58,17 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   );
 }
 
-function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+function TableHead({
+  className,
+  pinned = false,
+  ...props
+}: React.ComponentProps<"th"> & { pinned?: boolean }) {
   return (
     <th
       data-slot="table-head"
+      data-pinned={pinned || undefined}
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-muted-foreground has-[[role=checkbox]]:pr-0",
+        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-muted-foreground has-[[role=checkbox]]:pr-0 data-pinned:sticky data-pinned:left-0 data-pinned:bg-card",
         className,
       )}
       {...props}

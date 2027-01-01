@@ -35,11 +35,19 @@ export const taskActivitySchema = z.strictObject({
   unread: z.number().int().nonnegative(),
 });
 
+export const cardDocumentsSchema = z.strictObject({
+  count: z.number().int().nonnegative(),
+  awayBytes: z.number().int().nonnegative(),
+  isLoading: z.boolean(),
+  keptUntil: z.iso.datetime().nullable(),
+  isPinned: z.boolean(),
+});
+
 export const cardSchema = z.strictObject({
   taskId: z.string().min(1),
   memberId: z.string().min(1),
   title: z.string(),
-  documents: z.number().int().nonnegative(),
+  documents: cardDocumentsSchema,
   changedAt: z.iso.datetime(),
   activity: taskActivitySchema.nullable(),
 });
@@ -67,6 +75,13 @@ export const memberTaskSchema = z.strictObject({
   archivedAt: z.iso.datetime().nullable(),
 });
 
+export const memberDocumentCopyStateSchema = z.strictObject({
+  isAway: z.boolean(),
+  isLoading: z.boolean(),
+  keptUntil: z.iso.datetime().nullable(),
+  isPinned: z.boolean(),
+});
+
 export const memberDocumentSchema = z.strictObject({
   id: z.string().min(1),
   path: z.string().min(1),
@@ -76,6 +91,7 @@ export const memberDocumentSchema = z.strictObject({
   openComments: z.number().int().nonnegative(),
   title: z.string().nullable(),
   excerpt: z.string().nullable(),
+  keeping: memberDocumentCopyStateSchema.nullable(),
 });
 
 export const memberTaskViewSchema = z
@@ -132,6 +148,15 @@ export const putDownInputSchema = z.strictObject({
   taskId: z.uuid(),
 });
 
+export const warmTaskInputSchema = z.strictObject({
+  taskId: z.uuid(),
+});
+
+export const warmedTaskSchema = z.strictObject({
+  downloaded: z.number().int().nonnegative(),
+  away: z.number().int().nonnegative(),
+});
+
 export const teamContract = {
   board: oc.output(boardSchema),
   watchBoard: oc
@@ -141,6 +166,7 @@ export const teamContract = {
   watchTask: oc
     .input(watchMemberTaskInputSchema)
     .output(eventIterator(memberTaskViewSchema)),
+  warmTask: oc.input(warmTaskInputSchema).output(warmedTaskSchema),
   readDocument: oc.input(readMemberDocumentInputSchema).output(fileReadSchema),
   readDocumentBytes: oc
     .input(readMemberDocumentInputSchema)
@@ -158,7 +184,11 @@ export type BoardChange = z.infer<typeof boardChangeSchema>;
 export type BoardMember = z.infer<typeof boardMemberSchema>;
 export type ActivityFlow = z.infer<typeof activityFlowSchema>;
 export type Card = z.infer<typeof cardSchema>;
+export type CardDocuments = z.infer<typeof cardDocumentsSchema>;
 export type MemberDocument = z.infer<typeof memberDocumentSchema>;
+export type MemberDocumentCopyState = z.infer<
+  typeof memberDocumentCopyStateSchema
+>;
 export type MemberDocumentPath = z.infer<typeof memberDocumentPathSchema>;
 export type MemberDocumentPathInput = z.infer<
   typeof memberDocumentPathInputSchema
@@ -174,5 +204,7 @@ export type PickUpRepoInput = z.infer<typeof pickUpRepoInputSchema>;
 export type ReadMemberDocumentInput = z.infer<
   typeof readMemberDocumentInputSchema
 >;
+export type WarmTaskInput = z.infer<typeof warmTaskInputSchema>;
+export type WarmedTask = z.infer<typeof warmedTaskSchema>;
 export type WatchBoardInput = z.infer<typeof watchBoardInputSchema>;
 export type WatchMemberTaskInput = z.infer<typeof watchMemberTaskInputSchema>;

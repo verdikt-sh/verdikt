@@ -9,12 +9,20 @@ export type {
   InsightsOverview,
   InsightsSkills,
   InsightsSkillsFilters,
+} from "@repo/core/modules/server/domain/server/server-insights.types";
+export type {
   InsightsStorage,
   InsightsStorageFilters,
+  PrunableKind,
+  StorageAlert,
+  StorageBreakdown,
+  StorageLimitChange,
+  StorageLimitPreview,
+  StorageLimitSet,
+  StoragePolicies,
   StoragePolicyChange,
   StoragePolicyLimits,
   StoragePolicyPreview,
   StoragePolicySet,
-  StorageAlert,
   StorageStatus,
-} from "@repo/core/modules/server/domain/server/server-insights.types";
+} from "@repo/core/modules/server/domain/server/server-storage.types";

@@ -26,3 +26,11 @@ export function uuidV7(at: Date): string {
   }
   return groups.join("-");
 }
+
+export function uuidV7From(at: Date): string {
+  const time = at
+    .getTime()
+    .toString(16)
+    .padStart(TIMESTAMP_BYTES * 2, "0");
+  return `${time.slice(0, GROUPS[0])}-${time.slice(GROUPS[0])}`;
+}

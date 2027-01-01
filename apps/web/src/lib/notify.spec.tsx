@@ -216,7 +216,9 @@ it("fills a notice with the values its caller gives", async () => {
     await screen.findByText("You were signed out of Northwind."),
   ).toBeInTheDocument();
   expect(
-    screen.getByText("Verdikt is in solo mode. Your work is on this device."),
+    screen.getByText(
+      "Verdikt is in solo mode. What is on this device stays here.",
+    ),
   ).toBeInTheDocument();
 });
 

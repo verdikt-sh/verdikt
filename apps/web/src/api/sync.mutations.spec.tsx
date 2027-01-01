@@ -80,7 +80,7 @@ it.each([
 
     await act(async () => {
       await result.current
-        .mutateAsync("0193f5a0-7c1e-7a00-8000-000000000001")
+        .mutateAsync({ orgId: "0193f5a0-7c1e-7a00-8000-000000000001" })
         .catch(() => undefined);
     });
 

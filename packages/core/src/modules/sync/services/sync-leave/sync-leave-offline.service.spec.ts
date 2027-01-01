@@ -52,7 +52,9 @@ describe("SyncLeaveService, without a session and offline", () => {
         .executeTakeFirst(),
     ).resolves.toEqual({ org_id: NORTHWIND_ID });
 
-    await bed.module.get(SyncLeaveService).disconnect(NORTHWIND_ID);
+    await bed.module
+      .get(SyncLeaveService)
+      .disconnect(NORTHWIND_ID, { leavesBehind: false });
 
     const { orgId, owner } = await bed.personal();
     await expect(

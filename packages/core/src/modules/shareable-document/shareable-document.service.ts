@@ -24,6 +24,7 @@ import {
 } from "@repo/core/modules/shareable-document/services/document-source/document-source.service";
 import { DocumentSyncOutboxesService } from "@repo/core/modules/shareable-document/services/document-sync-outboxes/document-sync-outboxes.service";
 import { DocumentTooLargeService } from "@repo/core/modules/shareable-document/services/document-too-large/document-too-large.service";
+import { SendableDocumentsService } from "@repo/core/modules/shareable-document/services/sendable-documents/sendable-documents.service";
 import { ShareableContentService } from "@repo/core/modules/shareable-document/services/shareable-content/shareable-content.service";
 import type { ShareableTask } from "@repo/core/modules/task/task.service";
 import {
@@ -59,6 +60,7 @@ export class ShareableDocumentService {
     private readonly facts: DocumentFactsService,
     private readonly owners: DocumentOwnerService,
     private readonly large: DocumentTooLargeService,
+    private readonly sendable: SendableDocumentsService,
   ) {}
 
   public leaveOrganisation(orgId: string, to: DocumentWriter): Promise<void> {
@@ -125,6 +127,13 @@ export class ShareableDocumentService {
 
   public syncOutboxes(): readonly SyncOutbox<DocumentSaveArgs>[] {
     return this.syncs.all();
+  }
+
+  public sendableOf<Row extends Pick<DocumentSaveArgs, "path" | "deletedAt">>(
+    orgId: string,
+    rows: readonly Row[],
+  ): Promise<ReadonlySet<Row>> {
+    return this.sendable.pick(orgId, rows);
   }
 
   public rowsOfTasks(

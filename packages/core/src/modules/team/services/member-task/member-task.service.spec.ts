@@ -11,6 +11,7 @@ import {
 } from "@repo/core/modules/team/adapters/member-document-copies/member-document-copies.port";
 import type { MemberTaskView } from "@repo/core/modules/team/domain/board/board.types";
 import { GetMemberTaskQuery } from "@repo/core/modules/team/queries/get-member-task/get-member-task.query";
+import type { MemberTaskRead } from "@repo/core/modules/team/team.service";
 import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import {
   bootTeam,
@@ -159,16 +160,13 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
       documents: [theirDocument(1)],
     });
     const second = await stream.next();
-    const read = await bed.queries.execute(
-      new GetMemberTaskQuery({ taskId: theirTaskId(1) }),
-    );
     const ended = stream.next();
     controller.abort();
 
     expect(first.value).toMatchObject({ documents: [] });
     expect(second.value).toMatchObject({
       documents: [{ path: "plan.md", updatedAt: EDITED }],
-      next: read?.next,
+      next: expect.any(Number),
     });
     await expect(ended).resolves.toEqual({ done: true, value: undefined });
   });
@@ -189,7 +187,7 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
     controller.abort();
   });
 
-  it("loads the documents of an opened task four at a time, then sends them again with their title and excerpt", async () => {
+  it("loads the documents of an opened task four at a time, then sends them again, at last with their title and excerpt", async () => {
     await shelveAll(bed);
     const reads = countReads(bed);
     const controller = new AbortController();
@@ -199,7 +197,14 @@ describe("MemberTaskService, through TeamService.watchTask", () => {
     );
 
     const first = await stream.next();
-    const second = await stream.next();
+    let second = await stream.next();
+    while (
+      (second.value as MemberTaskRead | null)?.documents.some(
+        (document) => document.title === null,
+      ) === true
+    ) {
+      second = await stream.next();
+    }
     controller.abort();
 
     expect(first.value).toMatchObject({

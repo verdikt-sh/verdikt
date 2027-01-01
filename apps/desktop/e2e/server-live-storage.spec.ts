@@ -4,6 +4,7 @@ import { basename } from "node:path";
 import {
   type ElectronApplication,
   expect,
+  type Locator,
   type Page,
   test,
 } from "@playwright/test";
@@ -29,7 +30,7 @@ import {
 import {
   openApp,
   openOrganization,
-  insightsRow,
+  openServerStorage,
   organizationCard,
 } from "./server-screen.js";
 import { openSessionView } from "./session-screen.js";
@@ -134,11 +135,16 @@ async function samComments(
 
 async function expectSharedWithSam(
   page: Page,
-  shared: { taskId: string; documents: number },
+  { taskId, documents }: { taskId: string; documents: number },
 ): Promise<void> {
   await expect
     .poll(async () => (await probedTeamBoard(page)).cards)
-    .toContainEqual(expect.objectContaining(shared));
+    .toContainEqual(
+      expect.objectContaining({
+        taskId,
+        documents: expect.objectContaining({ count: documents }),
+      }),
+    );
 }
 
 async function stopKeeping(
@@ -157,19 +163,40 @@ async function stopKeeping(
   );
 }
 
-async function openStorage(page: Page): Promise<void> {
-  await insightsRow(page).click();
+async function openServerStorageAsMember(
+  app: ElectronApplication,
+  page: Page,
+): Promise<void> {
+  await openOrganization(app, page);
+  await page.getByRole("link", { name: "Server storage" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Server storage", level: 1 }),
+  ).toBeVisible();
+}
+
+function pendingOf(page: Page, name: string): Locator {
+  return page
+    .getByRole("rowheader", { name: new RegExp(`^${name}`, "u") })
+    .getByText(/^(?:Deletes .+|Changes) on \d+ \w+$/u);
+}
+
+async function undoDeletion(
+  page: Page,
+  kind: "documents" | "comments",
+): Promise<void> {
   await page
-    .getByRole("main", { name: "Insights" })
-    .getByRole("tab", { name: "Storage" })
+    .getByRole("button", { name: `Undo the deletion of ${kind}` })
     .click();
+  await expect(
+    page.getByRole("switch", { name: `Keep ${kind}` }),
+  ).toBeChecked();
 }
 
 function holdsThePlan(server: RealServer): boolean {
   return server.blobs().some((key) => server.blobContent(key) === PLAN);
 }
 
-test("a policy that keeps no document and no comment deletes nothing at once, on the server nor for the other member", async () => {
+test("a policy that keeps no document and no comment waits before it deletes, tells the other member when, and is undone", async () => {
   test.setTimeout(TWO_APPS_AT_ONCE);
   await withRealServer(async (server) => {
     const ownerToken = await server.createOwner(OWNER);
@@ -211,14 +238,27 @@ test("a policy that keeps no document and no comment deletes nothing at once, on
         expect(await sharedNames(server, taskId)).toEqual(SHARED_DOCUMENTS);
         expect(holdsThePlan(server)).toBe(true);
 
-        await openStorage(page);
+        await openServerStorage(page);
         await stopKeeping(page, "documents");
         await stopKeeping(page, "comments");
+        await expect(pendingOf(page, "Documents")).toBeVisible();
 
-        await expectSharedWithSam(samPage, {
-          taskId,
-          documents: SHARED_DOCUMENTS.length,
-        });
+        await openServerStorageAsMember(samApp, samPage);
+        await expect(pendingOf(samPage, "Documents")).toBeVisible();
+        await expect(pendingOf(samPage, "Comments")).toBeVisible();
+        await expect(samPage.getByRole("switch")).toHaveCount(0);
+        expect(await sharedNames(server, taskId)).toEqual(SHARED_DOCUMENTS);
+        expect(holdsThePlan(server)).toBe(true);
+
+        await undoDeletion(page, "documents");
+        await undoDeletion(page, "comments");
+        await leaveSettings(samPage);
+        await openServerStorageAsMember(samApp, samPage);
+        await expect(
+          samPage.getByRole("row", { name: /^Documents Yes Forever/u }),
+        ).toBeVisible();
+        await expect(pendingOf(samPage, "Documents")).toHaveCount(0);
+        await leaveSettings(page);
       });
 
       expect(await sharedNames(server, taskId)).toEqual(SHARED_DOCUMENTS);

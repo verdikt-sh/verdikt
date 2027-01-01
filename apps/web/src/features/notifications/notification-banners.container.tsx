@@ -69,9 +69,9 @@ function targetShown(target: NotificationTarget, place: ViewedPlace): boolean {
   }
   if (target.kind === "storage") {
     return (
-      place.pathname === "/insights" &&
-      place.tab === "storage" &&
-      place.orgId === target.orgId
+      place.orgId === target.orgId &&
+      (place.pathname === "/settings/server-storage" ||
+        (place.pathname === "/insights" && place.tab === "storage"))
     );
   }
   if (target.kind === "task") {

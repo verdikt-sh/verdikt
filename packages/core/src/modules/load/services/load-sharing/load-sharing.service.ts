@@ -1,16 +1,16 @@
 import { Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { SendingChangedEvent } from "@repo/core/modules/device-storage/domain/sending-state/sending-changed.event";
 import { LoadSharerService } from "@repo/core/modules/load/services/load-sharer/load-sharer.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { PreferenceChangedEvent } from "@repo/core/modules/preference/domain/preference/preference-changed.event";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { INSIGHTS_FEATURE } from "@repo/server-contract/protocol";
 
-type LoadSharingTrigger = ServerCheckedEvent | PreferenceChangedEvent;
+type LoadSharingTrigger = ServerCheckedEvent | SendingChangedEvent;
 
-@EventsHandler(ServerCheckedEvent, PreferenceChangedEvent)
+@EventsHandler(ServerCheckedEvent, SendingChangedEvent)
 @Injectable()
 export class LoadSharingService implements IEventHandler<LoadSharingTrigger> {
   private readonly logger: LoggerPort;
@@ -24,41 +24,23 @@ export class LoadSharingService implements IEventHandler<LoadSharingTrigger> {
     this.logger = logging.child({ context: "load-sharing" });
   }
 
-  public handle(trigger: LoadSharingTrigger): Promise<void> {
-    if (
-      trigger instanceof PreferenceChangedEvent &&
-      trigger.name !== "loadSharing"
-    ) {
-      return Promise.resolve();
-    }
-    this.latest = this.tellAfter(this.latest, trigger);
+  public handle({ orgId }: LoadSharingTrigger): Promise<void> {
+    this.latest = this.tellAfter(this.latest, orgId);
     return this.latest;
   }
 
   private async tellAfter(
     earlier: Promise<void>,
-    trigger: LoadSharingTrigger,
+    orgId: string,
   ): Promise<void> {
     await earlier;
-    try {
-      for (const orgId of await this.toldBy(trigger)) {
-        await this.tell(orgId);
-      }
-    } catch (error) {
-      this.logger.warn("the servers to tell could not be read", { err: error });
-    }
-  }
-
-  private async toldBy(trigger: LoadSharingTrigger): Promise<string[]> {
-    return trigger instanceof ServerCheckedEvent
-      ? [trigger.orgId]
-      : (await this.server.connections()).map(({ orgId }) => orgId);
+    await this.tell(orgId);
   }
 
   private async tell(orgId: string): Promise<void> {
     try {
       if (await this.mayTell(orgId)) {
-        const shares = (await this.sharers.sharer())?.organisationId === orgId;
+        const shares = (await this.sharers.sharerWith(orgId)) !== null;
         await this.server.callLoad({
           orgId,
           send: (load, session) => load.share(session, shares),

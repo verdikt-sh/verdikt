@@ -40,6 +40,68 @@ it.each([
     consequence: "Past it, the oldest data is deleted to make room.",
   },
   {
+    alert: {
+      subject: "documents",
+      percent: 85,
+      fullInDays: 13,
+      whenFull: "stop" as const,
+    },
+    title: "Documents are at 850 per mille of their limit",
+    deadline: "they reach it in 13 days",
+    consequence: "Past it, nothing more is sent until there is room.",
+  },
+  {
+    alert: {
+      subject: "load",
+      percent: 100,
+      fullInDays: 0,
+      whenFull: "stop" as const,
+    },
+    title: "Load history is at 1000 per mille of its limit",
+    deadline: null,
+    consequence: "Nothing more is sent until there is room.",
+  },
+  {
+    alert: {
+      subject: "documents",
+      percent: 85,
+      fullInDays: null,
+      whenFull: "delete" as const,
+    },
+    title: "Documents are at 850 per mille of their limit",
+    deadline: null,
+    consequence: "Past it, the oldest are deleted to make room.",
+  },
+  {
+    alert: {
+      subject: "total",
+      percent: 85,
+      fullInDays: 1,
+      whenFull: "delete" as const,
+    },
+    title: "The organization is at 850 per mille of its storage limit",
+    deadline: "it reaches its limit in 1 day",
+    consequence: "Past it, the oldest data is deleted to make room.",
+  },
+  {
+    alert: { subject: "total", percent: 104, fullInDays: 0 },
+    title: "The organization is at 1040 per mille of its storage limit",
+    deadline: null,
+    consequence: "The oldest data is deleted to make room.",
+  },
+  {
+    alert: {
+      subject: "total",
+      percent: 120,
+      fullInDays: 0,
+      whenFull: "stop" as const,
+    },
+    title: "The organization is at 1200 per mille of its storage limit",
+    deadline: null,
+    consequence:
+      "Nothing more is sent until there is room: deleting the oldest would not be enough.",
+  },
+  {
     alert: { subject: "disk", percent: 90, fullInDays: 3 },
     title: "The server's disk is 900 per mille full",
     deadline: "it fills up in 3 days",
@@ -54,7 +116,7 @@ it.each([
 ])("says what runs out of storage, for $alert", ({ alert, ...words }) => {
   expect(
     storageAlertWords(
-      alert,
+      { whenFull: "delete", ...alert },
       (ratio) => `${Math.round(ratio * 1_000)} per mille`,
     ),
   ).toEqual(words);

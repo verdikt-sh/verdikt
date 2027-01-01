@@ -15,6 +15,7 @@ import {
 } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
 import { OrganisationLeftEvent } from "@repo/core/modules/sync/domain/sync-organisation/organisation-left.event";
 import { SyncMoveService } from "@repo/core/modules/sync/services/sync-move/sync-move.service";
+import { SyncOnlyOnServerService } from "@repo/core/modules/sync/services/sync-only-on-server/sync-only-on-server.service";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import { SyncRetryService } from "@repo/core/modules/sync/services/sync-retry/sync-retry.service";
@@ -25,6 +26,10 @@ import { SyncWithdrawalService } from "@repo/core/modules/sync/services/sync-wit
 import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+
+export interface LeaveOptions {
+  leavesBehind: boolean;
+}
 
 @Injectable()
 export class SyncLeaveService {
@@ -54,19 +59,16 @@ export class SyncLeaveService {
     private readonly returns: SyncReturnService,
     private readonly unsent: SyncUnsentService,
     private readonly retries: SyncRetryService,
+    private readonly onlyThere: SyncOnlyOnServerService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "sync" });
   }
 
-  public async disconnect(orgId: string): Promise<void> {
-    const at = this.clock.now();
-    const rows = await this.organisations.findOfOrganisation(orgId);
-    for (const row of rows) {
-      row.leave(at);
-    }
-    await this.organisations.save(rows);
-    await this.leave(orgId, false);
+  public disconnect(orgId: string, options: LeaveOptions): Promise<void> {
+    return this.onlyThere.whileNothingLeaves(orgId, () =>
+      this.disconnectNow(orgId, options),
+    );
   }
 
   public async resume(): Promise<void> {
@@ -84,6 +86,22 @@ export class SyncLeaveService {
       this.finishing = null;
     });
     await this.finishing;
+  }
+
+  private async disconnectNow(
+    orgId: string,
+    { leavesBehind }: LeaveOptions,
+  ): Promise<void> {
+    if (!leavesBehind) {
+      await this.onlyThere.assertNothing({ orgId, taskId: null });
+    }
+    const at = this.clock.now();
+    const rows = await this.organisations.findOfOrganisation(orgId);
+    for (const row of rows) {
+      row.leave(at);
+    }
+    await this.organisations.save(rows);
+    await this.leave(orgId, false);
   }
 
   private async finish(): Promise<void> {

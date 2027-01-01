@@ -13,6 +13,10 @@ export const teamCommands = {
   watchBoard: { partOf: "task board", effect: "read" },
   task: { partOf: "task show", effect: "read" },
   watchTask: { partOf: "task show", effect: "read" },
+  warmTask: {
+    none: "window",
+    because: "a page asks for it before a member's task is opened",
+  },
   readDocument: { partOf: "document read", effect: "read" },
   readDocumentBytes: { partOf: "document read", effect: "read" },
   documentPath: { partOf: "document read", effect: "read" },

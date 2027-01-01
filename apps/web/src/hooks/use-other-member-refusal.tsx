@@ -7,7 +7,7 @@ import {
 import { type ReactNode, useState } from "react";
 
 import { useDisconnect } from "~/api/sync.mutations";
-import { DisconnectDialog } from "~/components/disconnect-dialog";
+import { DisconnectQuestion } from "~/components/app-shell/disconnect-question";
 import { OtherMemberLine } from "~/components/other-member-line";
 import { useOpenOrganisation } from "~/hooks/use-current-organisation";
 import { capitalized } from "~/lib/capitalized";
@@ -48,11 +48,11 @@ export function useOtherMemberRefusal({
   const openOrganisation = useOpenOrganisation();
   const [removing, setRemoving] = useState<OtherMemberData | null>(null);
   const held = exceptionDataOf(error, "SERVER.OTHER_MEMBER");
-  const confirm = (): void => {
+  const confirm = (leavesBehind: boolean): void => {
     if (removing === null) {
       return;
     }
-    disconnect.mutateAsync(removing.orgId).then(
+    disconnect.mutateAsync({ orgId: removing.orgId, leavesBehind }).then(
       () => {
         setRemoving(null);
         notify("SYNC.DISCONNECTED");
@@ -66,8 +66,10 @@ export function useOtherMemberRefusal({
   };
   const dialog =
     removing === null ? null : (
-      <DisconnectDialog
+      <DisconnectQuestion
+        orgId={removing.orgId}
         organisation={removing.organisation}
+        isReachable={false}
         busy={disconnect.isPending}
         onCancel={() => {
           setRemoving(null);

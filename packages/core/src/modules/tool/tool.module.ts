@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreDeviceStorageModule } from "@repo/core/modules/device-storage/device-storage.module";
 import { CoreFileWatcherModule } from "@repo/core/modules/file-watcher/file-watcher.module";
 import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -72,6 +73,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
 
 @Module({
   imports: [
+    CoreDeviceStorageModule,
     CoreFileWatcherModule,
     CoreFlowSecretModule,
     CoreOpenInModule,
@@ -81,6 +83,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
   ],
   providers: [
     CoreDatabaseModule.provideTables(TOOL_DB),
+    CoreDeviceStorageModule.keepsTables("scripts", ["tool_call"]),
     { provide: TOOL_CALL_REPOSITORY, useClass: ToolCallRepository },
     { provide: TOOL_ASK_PORT, useExisting: ToolQuestionDeskService },
     {

@@ -43,6 +43,7 @@ import { applyLaunchOverrides } from "./launch-overrides.js";
 import { startLogging } from "./logger.js";
 import { createMainWindow, showWindow } from "./main-window.js";
 import { Notifier } from "./notifier.js";
+import { PageCaches } from "./page-caches.js";
 import { PresenceReader } from "./presence-reader.js";
 import { ProblemReportBroker } from "./problem-report-broker.js";
 import { PtyChannel, runsPtyProcess } from "./pty-channel.js";
@@ -194,17 +195,15 @@ function start(): void {
     logger.info("host ready", { ...event });
   });
   supervisor.onTheme((theme) => themeSource.apply(theme));
-  const secretCipher = new SecretCipher({
+  new PageCaches({ session: () => session.defaultSession, logger }).listen(
+    supervisor,
+  );
+  new SecretCipher({
     storage: safeStorage,
     platform: process.platform,
     logger,
     plainTextAllowed: underTest,
-  });
-  supervisor.onSecretRequest((request) => {
-    void secretCipher.answer(request).then((answer) => {
-      supervisor.answerSecret(answer);
-    });
-  });
+  }).listen(supervisor);
   let hostFailed = false;
   supervisor.onFatal((reason) => {
     const notice = hostFatalNotice(reason);

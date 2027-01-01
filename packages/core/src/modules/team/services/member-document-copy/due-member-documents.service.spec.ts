@@ -5,8 +5,11 @@ import {
   TEAM_DB,
   type TeamDb,
 } from "@repo/core/modules/team/database/team.tables";
-import { DueMemberDocumentsService } from "@repo/core/modules/team/services/member-document-copy/due-member-documents.service";
-import { BACKGROUND_COPY_BYTES } from "@repo/core/modules/team/services/member-document-copy/member-document-copy.service";
+import { SMALL_DOCUMENT_BYTES } from "@repo/core/modules/team/domain/services/document-keeping/document-keeping.domain-service";
+import {
+  DueMemberDocumentsService,
+  type MissingMemberDocument,
+} from "@repo/core/modules/team/services/member-document-copy/due-member-documents.service";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { startDatabaseUnderTest } from "@repo/core/test-utils/database-under-test";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
@@ -36,6 +39,10 @@ function documentIdOf(index: number): string {
 
 function minutesAfter(minutes: number): Date {
   return new Date(AT.getTime() + minutes * 60_000);
+}
+
+function upTo(most: number) {
+  return ({ size }: MissingMemberDocument): boolean => size <= most;
 }
 
 interface Held {
@@ -134,7 +141,7 @@ describe("DueMemberDocumentsService, on SQLite", () => {
   }
 
   async function dueIds(): Promise<string[]> {
-    return (await due.findDue({ maxSize: MAX_SIZE })).map(
+    return (await due.findDue({ taskId: null, isWanted: upTo(MAX_SIZE) })).map(
       ({ document }) => document.id,
     );
   }
@@ -150,7 +157,10 @@ describe("DueMemberDocumentsService, on SQLite", () => {
     });
     await copied({ task: 1, path: "notes.md", contentHash: "a".repeat(64) });
 
-    const found = await due.findDue({ maxSize: MAX_SIZE });
+    const found = await due.findDue({
+      taskId: null,
+      isWanted: upTo(MAX_SIZE),
+    });
 
     expect(found).toEqual([
       {
@@ -191,7 +201,10 @@ describe("DueMemberDocumentsService, on SQLite", () => {
     const image = await hold({ task: 1, path: "shot.png", size: 800 * 1024 });
     await hold({ task: 1, path: "spec.pdf", size: 2 * 1024 * 1024 });
 
-    const found = await due.findDue({ maxSize: BACKGROUND_COPY_BYTES });
+    const found = await due.findDue({
+      taskId: null,
+      isWanted: upTo(SMALL_DOCUMENT_BYTES),
+    });
 
     expect(found.map(({ document }) => document)).toEqual([
       expect.objectContaining({ id: image, path: "shot.png", kind: "image" }),

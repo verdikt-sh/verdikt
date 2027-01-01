@@ -174,7 +174,9 @@ function putDown({ bed }: MemberTaskWorld): Promise<unknown> {
 }
 
 function leave({ bed }: MemberTaskWorld): Promise<unknown> {
-  return bed.core.commands.execute(new DisconnectCommand({ orgId: bed.orgId }));
+  return bed.core.commands.execute(
+    new DisconnectCommand({ orgId: bed.orgId, leavesBehind: false }),
+  );
 }
 
 function startSession({ bed }: MemberTaskWorld, id: string): Promise<unknown> {

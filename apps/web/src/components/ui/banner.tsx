@@ -86,9 +86,16 @@ const actionsVariants = cva("flex items-center gap-1.5", {
 
 const detailVariants = cva("text-muted-foreground", {
   variants: {
-    fit: { line: "", wrap: "hidden @min-[720px]:inline" },
+    fit: { line: "", wrap: "" },
     edge: { top: "", bottom: "", around: "block" },
   },
+  compoundVariants: [
+    {
+      edge: ["top", "bottom"],
+      fit: "wrap",
+      className: "hidden @min-[720px]:inline",
+    },
+  ],
 });
 
 const buttonVariants = cva("", {
@@ -178,20 +185,13 @@ function Banner({
   aside,
   actions = [],
 }: BannerProps) {
+  const textFit = edge === "around" ? "wrap" : fit;
   const plain = detail === undefined && note === undefined;
-  return (
-    <div
-      data-slot="banner"
-      data-tone={tone}
-      data-fit={fit}
-      data-edge={edge}
-      role={role}
-      className={bannerVariants({ tone, edge, fit })}
-    >
-      {icon}
+  const content = (
+    <>
       <p
         className={cn(
-          textVariants({ fit: edge === "around" ? "wrap" : fit }),
+          textVariants({ fit: textFit }),
           plain && titleVariants({ tone }),
         )}
       >
@@ -209,7 +209,7 @@ function Banner({
       </p>
       {aside}
       {actions.length > 0 && (
-        <div className={actionsVariants({ fit })}>
+        <div className={actionsVariants({ fit: textFit })}>
           {actions.map((action, index) => (
             <BannerButton
               key={action.label}
@@ -220,6 +220,25 @@ function Banner({
             />
           ))}
         </div>
+      )}
+    </>
+  );
+  return (
+    <div
+      data-slot="banner"
+      data-tone={tone}
+      data-fit={fit}
+      data-edge={edge}
+      role={role}
+      className={bannerVariants({ tone, edge, fit })}
+    >
+      {icon}
+      {edge === "around" ? (
+        <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-2">
+          {content}
+        </div>
+      ) : (
+        content
       )}
     </div>
   );

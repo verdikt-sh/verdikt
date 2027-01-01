@@ -17,6 +17,11 @@ import {
 } from "~/lib/command-question-messages";
 import { COST_MESSAGES, type CostCode } from "~/lib/cost-messages";
 import {
+  DEVICE_STORAGE_EXCEPTION_MESSAGES,
+  DEVICE_STORAGE_MESSAGES,
+  type DeviceStorageCode,
+} from "~/lib/device-storage-messages";
+import {
   FLOW_FORM_MESSAGES,
   type FlowFormCode,
 } from "~/lib/flow-form-messages";
@@ -32,6 +37,10 @@ import {
   LABEL_MESSAGES,
   type LabelCode,
 } from "~/lib/label-messages";
+import {
+  MEMBER_DOCUMENT_MESSAGES,
+  type MemberDocumentCode,
+} from "~/lib/member-document-messages";
 import {
   NOTIFICATION_MESSAGES,
   type NotificationCode,
@@ -56,6 +65,10 @@ import {
 } from "~/lib/run-place-messages";
 import { SECRET_MESSAGES, type SecretCode } from "~/lib/secret-messages";
 import {
+  SERVER_STORAGE_MESSAGES,
+  type ServerStorageCode,
+} from "~/lib/server-storage-messages";
+import {
   SERVER_UPDATE_EXCEPTION_MESSAGES,
   SERVER_UPDATE_MESSAGES,
   type ServerUpdateCode,
@@ -65,6 +78,7 @@ import {
   STEP_TEST_MESSAGES,
   type StepTestCode,
 } from "~/lib/step-test-messages";
+import { STORAGE_MESSAGES, type StorageCode } from "~/lib/storage-messages";
 import {
   TOOL_EXCEPTION_MESSAGES,
   TOOL_MESSAGES,
@@ -72,27 +86,6 @@ import {
 } from "~/lib/tool-messages";
 
 export type { Message };
-
-type StorageCode =
-  | "STORAGE.RUNNING_OUT"
-  | "STORAGE.RUNNING_OUT_MARK"
-  | "STORAGE.EVERYONE_TOLD"
-  | "STORAGE.CHANGED_MEANWHILE";
-
-const STORAGE_MESSAGES = {
-  "STORAGE.RUNNING_OUT": {
-    text: "{organisation} is running out of storage.",
-    detail: "Ask an admin of {organisation} to sort it out.",
-    action: "Dismiss",
-  },
-  "STORAGE.RUNNING_OUT_MARK": { text: "Running out of storage" },
-  "STORAGE.EVERYONE_TOLD": {
-    text: "Every owner and admin got a notification, and every member sees a banner asking them to contact an admin.",
-  },
-  "STORAGE.CHANGED_MEANWHILE": {
-    text: "Someone changed this setting meanwhile.",
-  },
-} as const;
 
 type FlowRunCode = "FLOW_RUN.STEPS_NOT_LOADED";
 
@@ -119,6 +112,7 @@ export type MessageCode =
   | OtherMemberCode
   | LabelCode
   | PageCode
+  | MemberDocumentCode
   | PickedUpCode
   | FlowCode
   | FlowFormCode
@@ -129,9 +123,11 @@ export type MessageCode =
   | CostCode
   | StepTestCode
   | StorageCode
+  | DeviceStorageCode
   | InsightsCode
   | DiagnosticsCode
   | SecretCode
+  | ServerStorageCode
   | ServerUpdateCode
   | CommandQuestionCode
   | NotificationCode
@@ -174,7 +170,7 @@ const EXCEPTION_MESSAGES = {
   },
   "SERVER.SESSION_ENDED": {
     text: "You were signed out of {organisation}.",
-    detail: "Verdikt is in solo mode. Your work is on this device.",
+    detail: "Verdikt is in solo mode. What is on this device stays here.",
   },
   "SERVER.SIGN_IN_REFUSED": {
     text: "Wrong email or password for {server}. Your account has to exist on this server: if you have none, ask an admin for an access link.",
@@ -310,8 +306,8 @@ const EXCEPTION_MESSAGES = {
   "EXPORT.FAILED": { text: "Couldn't export a copy of your work" },
   "EXPORT.NOT_FOUND": { text: "That export is no longer in Downloads" },
   "TEAM.DOCUMENT_UNAVAILABLE": {
-    text: "This document can't be read right now.",
-    detail: "It is not on this device yet. It opens once the server is back.",
+    text: "This document is on the server, which can't be reached.",
+    detail: "It is not on this device. It opens once the server is back.",
   },
   "TEAM.MEMBER_TASK_GONE": {
     text: "This task is no longer shared with you.",
@@ -407,13 +403,18 @@ const EXCEPTION_MESSAGES = {
     text: "The GitHub CLI is not signed in",
     detail: "Run gh auth login in a terminal, or finish in the browser.",
   },
+  "SYNC.ONLY_ON_SERVER": {
+    text: "Some items are only on the server. Bring them back first.",
+  },
   ...TOOL_EXCEPTION_MESSAGES,
+  ...DEVICE_STORAGE_EXCEPTION_MESSAGES,
 } as const satisfies Record<ExceptionCode, Message>;
 
 export const MESSAGES = {
   ...PAGE_MESSAGES,
   ...AGENT_ACCOUNT_MESSAGES,
   ...AUTOMATION_MESSAGES,
+  ...MEMBER_DOCUMENT_MESSAGES,
   ...PICKED_UP_MESSAGES,
   ...FLOW_MESSAGES,
   ...FLOW_FORM_MESSAGES,
@@ -424,9 +425,11 @@ export const MESSAGES = {
   ...COST_MESSAGES,
   ...STEP_TEST_MESSAGES,
   ...STORAGE_MESSAGES,
+  ...DEVICE_STORAGE_MESSAGES,
   ...INSIGHTS_MESSAGES,
   ...DIAGNOSTICS_MESSAGES,
   ...SECRET_MESSAGES,
+  ...SERVER_STORAGE_MESSAGES,
   ...SERVER_UPDATE_MESSAGES,
   ...COMMAND_QUESTION_MESSAGES,
   ...TOOL_MESSAGES,

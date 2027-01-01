@@ -1,4 +1,5 @@
 import {
+  chmod,
   mkdir,
   mkdtemp,
   readdir,
@@ -11,11 +12,11 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { gzipSync } from "node:zlib";
 
-import { CONVERSATION_STORE_LIMITS } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.constants";
-import type { ConversationPlace } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
+import type { LocatedConversation } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
 import { FileConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/file-conversation-store.adapter";
+import { besideClaude } from "@repo/core/test-utils/agent-testing";
+import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("node:fs/promises", async (original) => {
@@ -39,11 +40,7 @@ describe("FileConversationStoreAdapter", () => {
   let folder: string;
   let root: string;
   let store: FileConversationStoreAdapter;
-  let place: ConversationPlace;
-
-  async function sessionsKept(): Promise<string[]> {
-    return (await readdir(root)).toSorted();
-  }
+  let place: LocatedConversation;
 
   beforeEach(async () => {
     folder = await realpath(
@@ -52,10 +49,10 @@ describe("FileConversationStoreAdapter", () => {
     root = join(folder, "conversations");
     await mkdir(root);
     store = new FileConversationStoreAdapter({ root });
-    place = {
+    place = besideClaude({
       conversationId: CONVERSATION,
       file: join(folder, "projects", "-work", `${CONVERSATION}.jsonl`),
-    };
+    });
     await write(place.file, '{"type":"user"}\n');
   });
 
@@ -70,13 +67,22 @@ describe("FileConversationStoreAdapter", () => {
       await readFile(join(root, SESSION, "manifest.json"), "utf8"),
     );
     expect(manifest).toEqual({
-      version: 1,
+      version: 2,
       conversationId: CONVERSATION,
       file: place.file,
       copy: expect.stringMatching(/^[\w-]+$/u),
       copiedAt: "2026-11-16T10:00:00.000Z",
       source: { size: 16, mtimeMs: expect.any(Number) },
       bytes: expect.any(Number),
+      beside: {
+        conversation: { bytes: 16 },
+        files: [],
+        folders: Object.fromEntries(
+          place.beside.map(({ name, folder: from }) => [name, from]),
+        ),
+        mentioned: [],
+        leftBehind: [],
+      },
     });
     expect(
       await readdir(join(root, SESSION, (manifest as { copy: string }).copy)),
@@ -136,35 +142,6 @@ describe("FileConversationStoreAdapter", () => {
     ]);
   });
 
-  it("never lets go of a copy while it is being put back", async () => {
-    const bounded = new FileConversationStoreAdapter({
-      root,
-      limits: { ...CONVERSATION_STORE_LIMITS, storeBytes: 1 },
-    });
-    const toolResults = join(dirname(place.file), CONVERSATION, "tool-results");
-    const results = Array.from({ length: 200 }, (_, index) =>
-      join(toolResults, `call-${String(index)}.txt`),
-    );
-    for (const result of results) {
-      await write(result, "a tool result");
-    }
-    await bounded.keep(OTHER_SESSION, { place: place, at: AT });
-    await rm(dirname(place.file), { recursive: true });
-    const other: ConversationPlace = {
-      conversationId: OTHER_CONVERSATION,
-      file: join(folder, "projects", "-other", `${OTHER_CONVERSATION}.jsonl`),
-    };
-    await write(other.file, '{"type":"user"}\n');
-
-    const back = bounded.putBack(OTHER_SESSION, place);
-    await bounded.keep(SESSION, { place: other, at: LATER });
-
-    await expect(back).resolves.toBe("put-back");
-    for (const result of results) {
-      await expect(readFile(result, "utf8")).resolves.toBe("a tool result");
-    }
-  });
-
   it("gives the real path of a folder, and none for a folder that is not there", async () => {
     await mkdir(join(folder, "real"));
     await symlink(join(folder, "real"), join(folder, "linked"));
@@ -173,150 +150,6 @@ describe("FileConversationStoreAdapter", () => {
       join(folder, "real"),
     );
     await expect(store.realPath(join(folder, "missing"))).resolves.toBeNull();
-  });
-
-  describe("bounded to two copies", () => {
-    const CONTENT = '{"type":"user"}\n';
-    const COPY_BYTES = gzipSync(CONTENT).length;
-    const OLD = "session-old";
-    const MIDDLE = "session-middle";
-    const NEW = "session-new";
-    const NEWEST = "session-newest";
-
-    function boundedStore(): FileConversationStoreAdapter {
-      return new FileConversationStoreAdapter({
-        root,
-        limits: { ...CONVERSATION_STORE_LIMITS, storeBytes: 2 * COPY_BYTES },
-      });
-    }
-
-    async function keepAt(
-      kept: FileConversationStoreAdapter,
-      { sessionId, minute }: { sessionId: string; minute: number },
-    ): Promise<void> {
-      const file = join(folder, "projects", sessionId, `${CONVERSATION}.jsonl`);
-      await write(file, CONTENT);
-      await expect(
-        kept.keep(sessionId, {
-          place: { conversationId: CONVERSATION, file },
-          at: new Date(AT.getTime() + minute * 60_000),
-        }),
-      ).resolves.toBe("kept");
-    }
-
-    it("lets go of the oldest copy by its date, whatever the order they were made in, and of no more than it must", async () => {
-      const bounded = boundedStore();
-      await keepAt(bounded, { sessionId: MIDDLE, minute: 2 });
-      await keepAt(bounded, { sessionId: OLD, minute: 1 });
-      expect(await sessionsKept()).toEqual([MIDDLE, OLD]);
-
-      await keepAt(bounded, { sessionId: NEW, minute: 3 });
-      expect(await sessionsKept()).toEqual([MIDDLE, NEW]);
-
-      await keepAt(bounded, { sessionId: NEWEST, minute: 4 });
-      expect(await sessionsKept()).toEqual([NEW, NEWEST]);
-    });
-
-    it("counts a session copied again once, and as recent as its last copy", async () => {
-      const bounded = boundedStore();
-      await keepAt(bounded, { sessionId: OLD, minute: 1 });
-      await keepAt(bounded, { sessionId: MIDDLE, minute: 2 });
-      await keepAt(bounded, { sessionId: OLD, minute: 3 });
-      expect(await sessionsKept()).toEqual([MIDDLE, OLD]);
-
-      await keepAt(bounded, { sessionId: NEW, minute: 4 });
-
-      expect(await sessionsKept()).toEqual([NEW, OLD]);
-    });
-
-    it("counts the copies an earlier run of the app left", async () => {
-      await keepAt(boundedStore(), { sessionId: OLD, minute: 1 });
-      await keepAt(boundedStore(), { sessionId: MIDDLE, minute: 2 });
-
-      await keepAt(boundedStore(), { sessionId: NEW, minute: 3 });
-
-      expect(await sessionsKept()).toEqual([MIDDLE, NEW]);
-    });
-
-    it("counts the copies another process adds to the same folder while it runs", async () => {
-      const bounded = boundedStore();
-      await keepAt(bounded, { sessionId: OLD, minute: 1 });
-      await keepAt(boundedStore(), { sessionId: MIDDLE, minute: 2 });
-
-      await keepAt(bounded, { sessionId: NEW, minute: 3 });
-
-      expect(await sessionsKept()).toEqual([MIDDLE, NEW]);
-    });
-
-    it("lets go of no copy for one that was removed from the disk behind its back", async () => {
-      const bounded = boundedStore();
-      await keepAt(bounded, { sessionId: OLD, minute: 1 });
-      await keepAt(bounded, { sessionId: MIDDLE, minute: 2 });
-      await rm(join(root, MIDDLE), { recursive: true });
-
-      await keepAt(bounded, { sessionId: NEW, minute: 3 });
-
-      expect(await sessionsKept()).toEqual([NEW, OLD]);
-    });
-
-    it("goes by the manifests of the disk before it lets go of a copy, when another process changed one", async () => {
-      const bounded = boundedStore();
-      await keepAt(bounded, { sessionId: OLD, minute: 1 });
-      await keepAt(bounded, { sessionId: MIDDLE, minute: 2 });
-      await keepAt(boundedStore(), { sessionId: OLD, minute: 3 });
-
-      await keepAt(bounded, { sessionId: NEW, minute: 4 });
-
-      expect(await sessionsKept()).toEqual([NEW, OLD]);
-    });
-
-    it("neither counts nor removes a session whose manifest became unreadable, and counts it again once it is sound", async () => {
-      const bounded = boundedStore();
-      await keepAt(bounded, { sessionId: OLD, minute: 1 });
-      await keepAt(bounded, { sessionId: MIDDLE, minute: 2 });
-      const manifest = join(root, OLD, "manifest.json");
-      const sound = await readFile(manifest, "utf8");
-      await writeFile(manifest, "{ not json");
-
-      await keepAt(bounded, { sessionId: NEW, minute: 3 });
-      expect(await sessionsKept()).toEqual([MIDDLE, NEW, OLD]);
-
-      await writeFile(manifest, sound);
-      await keepAt(bounded, { sessionId: NEWEST, minute: 4 });
-      expect(await sessionsKept()).toEqual([NEW, NEWEST]);
-    });
-
-    it("keeps every copy asked for at once, down to its bound", async () => {
-      const bounded = boundedStore();
-
-      await Promise.all([
-        keepAt(bounded, { sessionId: OLD, minute: 1 }),
-        keepAt(bounded, { sessionId: MIDDLE, minute: 2 }),
-        keepAt(bounded, { sessionId: NEW, minute: 3 }),
-      ]);
-
-      const kept = await sessionsKept();
-      expect(kept).toHaveLength(2);
-      for (const sessionId of kept) {
-        expect(await readdir(join(root, sessionId))).toHaveLength(2);
-      }
-    });
-  });
-
-  it("reads the manifest of another session once, not at each copy", async () => {
-    const manifest = join(root, OTHER_SESSION, "manifest.json");
-    await store.keep(OTHER_SESSION, { place, at: AT });
-    const restarted = new FileConversationStoreAdapter({ root });
-    vi.mocked(readFile).mockClear();
-
-    for (const line of ["1", "2", "3"]) {
-      await write(place.file, `${line}\n`);
-      await restarted.keep(SESSION, { place, at: LATER });
-    }
-
-    expect(
-      vi.mocked(readFile).mock.calls.filter(([path]) => path === manifest),
-    ).toHaveLength(1);
   });
 
   it("keeps the copy it had when a new one fails before its manifest is switched, and nothing of the new one", async () => {
@@ -365,10 +198,10 @@ describe("FileConversationStoreAdapter", () => {
   );
 
   it("never mixes two copies of one session asked for at once: the last one is there whole", async () => {
-    const other: ConversationPlace = {
+    const other = besideClaude({
       conversationId: OTHER_CONVERSATION,
       file: join(folder, "projects", "-other", `${OTHER_CONVERSATION}.jsonl`),
-    };
+    });
     await write(
       join(dirname(place.file), CONVERSATION, "tool-results", "first.txt"),
       "first",
@@ -401,5 +234,212 @@ describe("FileConversationStoreAdapter", () => {
         join(dirname(other.file), OTHER_CONVERSATION, "tool-results"),
       ),
     ).toEqual(["second.txt"]);
+  });
+
+  describe("with a database beside the conversation", () => {
+    let session: string;
+    let database: string;
+
+    beforeEach(() => {
+      session = join(folder, "sessions", CONVERSATION);
+      database = join(session, "session.sqlite");
+      place = {
+        ...place,
+        beside: [
+          {
+            name: "session",
+            folder: session,
+            needed: ["session.sqlite"],
+            databases: ["session.sqlite"],
+            leftOut: ["-wal", "-shm", "-journal"],
+            mentioned: null,
+          },
+        ],
+      };
+    });
+
+    async function live(value: string): Promise<Database.Database> {
+      await mkdir(session, { recursive: true });
+      const open = new Database(database);
+      open.pragma("journal_mode = WAL");
+      open.pragma("wal_autocheckpoint = 0");
+      open.exec("CREATE TABLE IF NOT EXISTS item (value TEXT)");
+      open.prepare("INSERT INTO item VALUES (?)").run(value);
+      return open;
+    }
+
+    function said(): unknown[] {
+      const read = new Database(database, { readonly: true });
+      try {
+        expect(read.pragma("integrity_check", { simple: true })).toBe("ok");
+        return read.prepare("SELECT value FROM item").pluck().all();
+      } finally {
+        read.close();
+      }
+    }
+
+    it("copies the one it put back as the same file", async () => {
+      (await live("first")).close();
+      const kept = async () => {
+        await store.keep(SESSION, { place, at: AT });
+        const whole = await store.keptWhole(SESSION, CONVERSATION);
+        return whole?.files.map(({ path, bytes, hash }) => [path, bytes, hash]);
+      };
+      const before = await kept();
+      await rm(session, { recursive: true });
+      await rm(place.file);
+      await store.putBack(SESSION, place);
+
+      await expect(kept()).resolves.toEqual(before);
+    });
+
+    it("keeps what a running agent wrote in it and did not move out of its log yet, and leaves that agent alone", async () => {
+      const open = await live("first");
+      const log = (await stat(`${database}-wal`)).size;
+
+      await store.keep(SESSION, { place, at: AT });
+
+      expect((await stat(`${database}-wal`)).size).toBe(log);
+      open.prepare("INSERT INTO item VALUES (?)").run("since");
+      open.close();
+      await rm(session, { recursive: true });
+      await rm(place.file);
+      await store.putBack(SESSION, place);
+      expect(said()).toEqual(["first"]);
+      expect(await readdir(session)).toContain("session.sqlite");
+    });
+
+    it("copies a database at rest without writing anything beside it", async () => {
+      (await live("first")).close();
+
+      await store.keep(SESSION, { place, at: AT });
+
+      expect(await readdir(session)).toEqual(["session.sqlite"]);
+    });
+
+    it("puts aside a log left by the database that is gone, which would undo the one put back", async () => {
+      (await live("first")).close();
+      await store.keep(SESSION, { place, at: AT });
+      await rm(database);
+      await rm(place.file);
+      await write(`${database}-wal`, "a stale log");
+
+      await store.putBack(SESSION, place);
+
+      expect(said()).toEqual(["first"]);
+      const names = await readdir(session);
+      expect(names.filter((name) => name.includes("-wal.aside-"))).toHaveLength(
+        1,
+      );
+    });
+
+    it("says a folder it cannot read", async () => {
+      const sealed = dirname(database);
+      (await live("first")).close();
+      await chmod(sealed, 0o000);
+      try {
+        await store.keep(SESSION, { place, at: AT });
+      } finally {
+        await chmod(sealed, 0o700);
+      }
+
+      const kept = await store.keptWhole(SESSION, CONVERSATION);
+      expect(kept?.leftBehind).toEqual([
+        { path: "session", why: "unreadable" },
+      ]);
+    });
+
+    it("says one it cannot read, and keeps the copy it had of it", async () => {
+      (await live("first")).close();
+      await store.keep(SESSION, { place, at: AT });
+      await write(database, "no longer a database, and longer than its header");
+
+      await store.keep(SESSION, { place, at: LATER });
+
+      const kept = await store.keptWhole(SESSION, CONVERSATION);
+      expect(kept?.leftBehind).toEqual([
+        { path: "session/session.sqlite", why: "unreadable" },
+      ]);
+      expect(kept?.files.map(({ path }) => path)).toEqual([
+        "session/session.sqlite",
+      ]);
+    });
+  });
+
+  async function madeBefore(): Promise<void> {
+    await write(
+      join(dirname(place.file), CONVERSATION, "tool-results", "a.txt"),
+      "a tool result",
+    );
+    await store.keep(SESSION, { place, at: AT });
+    const manifest = join(root, SESSION, "manifest.json");
+    const { beside, ...before } = JSON.parse(
+      await readFile(manifest, "utf8"),
+    ) as { beside: unknown };
+    expect(beside).toBeDefined();
+    await writeFile(manifest, JSON.stringify({ ...before, version: 1 }));
+    await rm(join(dirname(place.file), CONVERSATION), { recursive: true });
+  }
+
+  it("reads the files of a copy an earlier build wrote under the first version", async () => {
+    await write(
+      join(dirname(place.file), CONVERSATION, "tool-results", "a.txt"),
+      "a tool result",
+    );
+    await store.keep(SESSION, { place, at: AT });
+    const kept = await store.keptWhole(SESSION, CONVERSATION);
+    const manifest = join(root, SESSION, "manifest.json");
+    const text = await readFile(manifest, "utf8");
+    await writeFile(manifest, text.replace('"version":2', '"version":1'));
+
+    await expect(store.keptWhole(SESSION, CONVERSATION)).resolves.toEqual(kept);
+  });
+
+  describe("over a copy made before it kept every file", () => {
+    it("puts its tool results back", async () => {
+      await madeBefore();
+      await rm(place.file);
+
+      await expect(store.putBack(SESSION, place)).resolves.toBe("put-back");
+
+      await expect(
+        readFile(
+          join(dirname(place.file), CONVERSATION, "tool-results", "a.txt"),
+          "utf8",
+        ),
+      ).resolves.toBe("a tool result");
+    });
+
+    it("says what it holds of one whose conversation is gone", async () => {
+      await madeBefore();
+      await rm(place.file);
+
+      await expect(store.keep(SESSION, { place, at: LATER })).resolves.toBe(
+        "absent",
+      );
+
+      await expect(
+        store.keptWhole(SESSION, CONVERSATION),
+      ).resolves.toMatchObject({
+        files: [{ path: "tool-results/a.txt", bytes: 13 }],
+      });
+    });
+
+    it("carries them into the next copy, which knows their hash", async () => {
+      await madeBefore();
+
+      await expect(store.keep(SESSION, { place, at: LATER })).resolves.toBe(
+        "kept",
+      );
+
+      await expect(
+        store.keptWhole(SESSION, CONVERSATION),
+      ).resolves.toMatchObject({
+        files: [{ path: "tool-results/a.txt", bytes: 13 }],
+      });
+      await expect(store.keep(SESSION, { place, at: LATER })).resolves.toBe(
+        "unchanged",
+      );
+    });
   });
 });

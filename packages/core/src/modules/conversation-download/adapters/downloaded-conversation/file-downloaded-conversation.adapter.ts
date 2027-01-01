@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   type FileHandle,
   mkdir,
@@ -33,6 +33,7 @@ import type {
   DownloadOf,
   DownloadsPrune,
   WholeCopy,
+  WholeSideFile,
 } from "@repo/core/modules/conversation-download/adapters/downloaded-conversation/downloaded-conversation.port";
 
 const CONVERSATION = /^([\w-]+)\.jsonl$/u;
@@ -89,6 +90,17 @@ export class FileDownloadedConversationAdapter implements DownloadedConversation
       }
     }
     return null;
+  }
+
+  public async sizes(): Promise<ReadonlyMap<string, number>> {
+    const sizes = await inBatches(await namesIn(this.options.root), {
+      size: FILE_READS_AT_ONCE,
+      map: async (sessionId): Promise<[string, number]> => [
+        sessionId,
+        await this.bytesUnder(this.folderOf(sessionId)),
+      ],
+    });
+    return new Map(sizes);
   }
 
   public async among(
@@ -149,6 +161,45 @@ export class FileDownloadedConversationAdapter implements DownloadedConversation
       }
     }
     return "assembled";
+  }
+
+  public async addBeside(
+    of: DownloadOf,
+    { hash, bytes, chunks }: WholeSideFile,
+  ): Promise<string | null> {
+    const folder = join(this.folderOf(of.sessionId), `${of.copyId}.beside`);
+    const file = join(folder, hash);
+    if ((await unlessMissing(stat(file), null)) !== null) {
+      return file;
+    }
+    await mkdir(folder, { recursive: true, mode: FOLDER_MODE });
+    const temporary = join(folder, `${randomUUID()}.tmp`);
+    try {
+      const handle = await open(temporary, "wx", FILE_MODE);
+      const digest = createHash("sha256");
+      let written = 0;
+      try {
+        for await (const chunk of chunks) {
+          const raw = await unpacked(chunk);
+          if (raw === null) {
+            return null;
+          }
+          await handle.appendFile(raw);
+          digest.update(raw);
+          written += raw.length;
+        }
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      if (written !== bytes || digest.digest("hex") !== hash) {
+        return null;
+      }
+      await rename(temporary, file);
+      return file;
+    } finally {
+      await rm(temporary, { force: true });
+    }
   }
 
   public discardChunks(of: DownloadOf): Promise<void> {

@@ -3,6 +3,7 @@ import { basename, dirname, join } from "node:path";
 import { Injectable } from "@nestjs/common";
 import type {
   AgentConversation,
+  AgentSidePlace,
   CarriedConversation,
   ConversationMessage,
   MessageUsage,
@@ -17,12 +18,29 @@ import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/sh
 
 const PROJECTS_FOLDER = "projects";
 const CONVERSATION_EXTENSION = ".jsonl";
+const SIDE_FOLDERS = ["tool-results", "subagents"] as const;
+
+function sidePlacesOf(file: string): AgentSidePlace[] {
+  const beside = join(dirname(file), basename(file, CONVERSATION_EXTENSION));
+  return SIDE_FOLDERS.map((name) => ({
+    name,
+    folder: join(beside, name),
+    needed: [],
+    databases: [],
+    leftOut: [],
+    mentioned: null,
+  }));
+}
 
 @Injectable()
 export class ClaudeConversationService implements AgentConversation {
   public readonly namedBy = "verdikt";
 
   public readonly unhookedIn = null;
+
+  public readonly continuesFromServer = true;
+
+  public readonly sidePlaces = sidePlacesOf;
 
   public constructor(
     private readonly shellEnvironment: ShellEnvironmentService,

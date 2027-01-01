@@ -28,6 +28,7 @@ const ALERT = {
   perMonth: 12,
   fullInDays: 4,
   since: "2026-12-02T09:00:00.000Z",
+  whenFull: "stop" as const,
 };
 
 const CHECKED = new ServerCheckedEvent(ORG);
@@ -118,7 +119,12 @@ describe("StorageStatusService", () => {
     await booted.service.connect(CONNECT_INPUT);
     await statuses.handle(CHECKED);
 
-    const status = { runningOut: true, since: ALERT.since, detail: [ALERT] };
+    const status = {
+      runningOut: true,
+      since: ALERT.since,
+      detail: [ALERT],
+      pending: [],
+    };
     await expect(shown()).resolves.toEqual([
       { orgId: ORG, storageNumber: null, ...status },
     ]);
@@ -144,6 +150,7 @@ describe("StorageStatusService", () => {
         runningOut: true,
         since: ALERT.since,
         detail: null,
+        pending: [],
       },
     ]);
   });
@@ -161,6 +168,7 @@ describe("StorageStatusService", () => {
         runningOut: false,
         since: null,
         detail: [],
+        pending: [],
       },
     ]);
   });
@@ -184,9 +192,9 @@ describe("StorageStatusService", () => {
 
   it("shows the last status asked for, even when an earlier read answers late", async () => {
     await booted.service.connect(CONNECT_INPUT);
-    const call = booted.service.callInsights.bind(booted.service);
+    const call = booted.service.offered.storage.bind(booted.service.offered);
     const late = Promise.withResolvers<null>();
-    vi.spyOn(booted.service, "callInsights").mockImplementationOnce(
+    vi.spyOn(booted.service.offered, "storage").mockImplementationOnce(
       async (asked) => {
         const answer = await call(asked);
         await late.promise;
@@ -195,7 +203,7 @@ describe("StorageStatusService", () => {
     );
     const earlier = statuses.handle(CHECKED);
     await expect
-      .poll(() => vi.mocked(booted.service.callInsights).mock.results)
+      .poll(() => vi.mocked(booted.service.offered.storage).mock.results)
       .toHaveLength(1);
     await script({ alerts: [] });
 

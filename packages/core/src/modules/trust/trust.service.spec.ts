@@ -1,4 +1,6 @@
+import { CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
+import { CoreProcessModule } from "@repo/core/modules/process/process.module";
 import {
   TRUSTED_SCRIPT_REPOSITORY,
   type TrustedScriptRepositoryPort,
@@ -8,6 +10,7 @@ import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { startDatabaseUnderTest } from "@repo/core/test-utils/database-under-test";
+import { soloServerModules } from "@repo/core/test-utils/server-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -23,7 +26,13 @@ describe("TrustService", () => {
     ({ module, clock } = await createCoreTestingModule({
       dialect: (await startDatabaseUnderTest("sqlite")).dialect(),
       migrations: sqliteMigrations,
-      imports: [CoreTrustModule],
+      env: { VERDIKT_HOST_ADAPTERS: "fake" },
+      imports: [
+        CqrsModule.forRoot(),
+        CoreProcessModule.forRoot({ watchdogArgs: [] }),
+        ...soloServerModules(),
+        CoreTrustModule,
+      ],
     }));
     await module.init();
     trust = module.get(TrustService);

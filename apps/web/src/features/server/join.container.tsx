@@ -2,12 +2,14 @@ import type { AccessLink, OpenedAccessLink, ServerConnection } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { Navigate, useLocation, useNavigate } from "@tanstack/react-router";
 
+import { useStorageChoices } from "~/api/server-storage.queries";
 import {
   useAcceptAccessLink,
   useDismissAccessLink,
 } from "~/api/server.mutations";
 import { useAccessLink, useKnownConnections } from "~/api/server.queries";
 import { BlockingScreen } from "~/components/app-shell/blocking-screen";
+import { SentList } from "~/components/sent-list";
 import { AlreadyConnected } from "~/features/server/components/already-connected";
 import {
   type JoinError,
@@ -139,6 +141,7 @@ function ValidLink({
 }: ValidLinkProps) {
   const navigate = useNavigate();
   const accept = useAcceptAccessLink();
+  const choices = useStorageChoices().data ?? null;
   const openOrganisation = useOpenOrganisation();
   const heldBy = heldByOf(link, connections);
   const refusal = useOtherMemberRefusal({
@@ -195,7 +198,15 @@ function ValidLink({
           })
         }
         refused={refusal.holderKnown}
-        copiesConversations={link.copiesConversations}
+        sent={
+          <SentList
+            organisation={organisationOf(link)}
+            rules={link.sendRules}
+            copiesConversations={link.copiesConversations}
+            choices={choices}
+            mayReturn={link.kind === "reset"}
+          />
+        }
         onSubmit={(values) => {
           accept.mutate(values, {
             onSuccess: () => {

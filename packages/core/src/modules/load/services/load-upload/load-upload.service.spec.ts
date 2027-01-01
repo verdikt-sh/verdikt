@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { EventBus } from "@nestjs/cqrs";
+import { LoadSharerService } from "@repo/core/modules/load/services/load-sharer/load-sharer.service";
+import { UnsentLoadService } from "@repo/core/modules/load/services/unsent-load/unsent-load.service";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import { testDatabaseKind } from "@repo/core/test-utils/database-under-test";
 import {
@@ -12,6 +14,11 @@ import {
   UPLOAD_TASK,
   writeLoadUploadScript,
 } from "@repo/core/test-utils/load-upload-testing";
+import {
+  heldSending,
+  ruleSending,
+  backWithRulesUnread,
+} from "@repo/core/test-utils/sending-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const NOW = new Date("2026-12-07T14:20:00.000Z");
@@ -128,23 +135,9 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
       expect(bed.api.load.batches).toEqual([]);
     });
 
-    it.each([
-      [
-        "organisation",
-        { organisationId: "0190a3c2-7b1e-7c00-8000-00000000f001" },
-      ],
-      ["member", { memberId: "0190a3c2-7b1e-7c00-8000-00000000f002" }],
-    ])("while the yes names another %s", async (_, other) => {
-      await bed.connect();
-      const membership = await bed.membership();
-      if (membership === null) {
-        throw new Error("the bed is not a member");
-      }
-      await bed.preferences.set("loadSharing", {
-        ...membership,
-        ...other,
-        since: "2026-12-07T10:30:00.000Z",
-      });
+    it("while the server has no room for the load", async () => {
+      await sharing();
+      vi.spyOn(bed.storage, "takes").mockResolvedValue(false);
 
       await bed.settle();
 
@@ -161,9 +154,10 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
     });
 
     it("to a server out of reach", async () => {
-      await sharing();
+      await bed.connect();
       await writeLoadUploadScript(directory, { answers: "unreachable" });
       await bed.check();
+      await bed.share("2026-12-07T10:30:00.000Z");
 
       await bed.settle();
 
@@ -241,6 +235,49 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
     });
   });
 
+  it("tells the oldest hour an organisation still waits for, and none once nothing is sent", async () => {
+    const unsent = bed.module.get(UnsentLoadService);
+    expect(await unsent.oldestHour()).toBeNull();
+    await sharing("2026-12-07T10:30:00.000Z");
+    vi.spyOn(bed.storage, "takes").mockResolvedValue(false);
+    await hours([{ hour: "2026-12-07T12:00:00.000Z" }]);
+    await bed.settle();
+    expect(await unsent.oldestHour()).toEqual(
+      new Date("2026-12-07T10:30:00.000Z"),
+    );
+
+    vi.mocked(bed.storage.takes).mockRestore();
+    await bed.settle();
+    expect(await unsent.oldestHour()).toEqual(
+      new Date("2026-12-07T12:00:00.000Z"),
+    );
+
+    vi.spyOn(bed.server, "membership").mockResolvedValue(null);
+    expect(await unsent.oldestHour()).toEqual(
+      new Date("2026-12-07T12:00:00.000Z"),
+    );
+
+    await bed.shareNoMore();
+    expect(await unsent.oldestHour()).toBeNull();
+  });
+
+  it("takes what it cannot tell for hours an organisation still waits for", async () => {
+    const unsent = bed.module.get(UnsentLoadService);
+    await sharing("2026-12-07T10:30:00.000Z");
+    vi.spyOn(bed.storage, "sendAnswer").mockResolvedValue({
+      sends: false,
+      rule: "choice",
+      decidedBy: "unreadable",
+      isFull: false,
+    });
+    expect(await unsent.oldestHour()).toEqual(
+      new Date("2026-12-07T10:30:00.000Z"),
+    );
+
+    vi.spyOn(bed.storage, "sendingSince").mockResolvedValue(null);
+    expect(await unsent.oldestHour()).toEqual(new Date(0));
+  });
+
   it("sends only what came since the last stored batch", async () => {
     await hours([{ hour: "2026-12-07T12:00:00.000Z" }]);
     await sharing();
@@ -260,7 +297,7 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
     await hours([{ hour: "2026-12-07T11:00:00.000Z" }]);
     await sharing();
     await bed.settle();
-    await bed.preferences.set("loadSharing", null);
+    await bed.shareNoMore();
     bed.clock.set(new Date(NOW.getTime() + HOUR_MS));
     await hours([
       { hour: "2026-12-07T12:00:00.000Z" },
@@ -404,7 +441,7 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
         await manyHoursOf(`2026-12-07T1${String(index + 1)}:00:00.000Z`, count);
       }
       await sharing();
-      afterEachCall(() => bed.preferences.set("loadSharing", null));
+      afterEachCall(() => bed.shareNoMore());
 
       await bed.settle();
 
@@ -455,6 +492,32 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
     expect(bed.api.load.batches).toHaveLength(1);
   });
 
+  it("sends to each organisation the member shares with, though another cannot be reached", async () => {
+    await hours([{ hour: "2026-12-07T12:00:00.000Z" }]);
+    await sharing();
+    const sharer = await bed.module
+      .get(LoadSharerService)
+      .sharerWith(bed.orgId());
+    if (sharer === null) throw new Error("nobody shares");
+    vi.spyOn(bed.module.get(LoadSharerService), "sharers").mockResolvedValue([
+      { ...sharer, organisationId: "0190a3c2-7b1e-7c00-8000-00000000f001" },
+      sharer,
+    ]);
+    const { sharerWith } = LoadSharerService.prototype;
+    vi.spyOn(
+      bed.module.get(LoadSharerService),
+      "sharerWith",
+    ).mockImplementation((orgId) =>
+      orgId === bed.orgId()
+        ? sharerWith.call(bed.module.get(LoadSharerService), orgId)
+        : Promise.reject(new Error("it cannot be read")),
+    );
+
+    await bed.settle();
+
+    expect(sent()).toEqual([["2026-12-07T12:00:00.000Z app all"]]);
+  });
+
   it("logs a round the server cut", async () => {
     await hours([{ hour: "2026-12-07T12:00:00.000Z" }]);
     await sharing();
@@ -466,6 +529,39 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
       "the load could not be sent to the server",
     );
   });
+
+  it.each([
+    { usage: "never", skills: [], flows: [] },
+    { usage: "required", skills: ["review"], flows: ["ship"] },
+  ] as const)(
+    "names the skills and flows only to an organization the usage is sent to ($usage)",
+    async ({ usage, skills, flows }) => {
+      const hour = "2026-12-07T12:00:00.000Z";
+      await hours([{ hour, subject: "task", subjectId: UPLOAD_TASK }]);
+      await bed.db
+        .insertInto("load_annotation")
+        .values(
+          [
+            { id: "1", kind: "skill", value: "shared:review" },
+            { id: "2", kind: "flow", value: "shared:ship" },
+          ].map((note) => ({
+            ...note,
+            at: hourAt(hour),
+            task_id: UPLOAD_TASK,
+          })),
+        )
+        .execute();
+      await sharing();
+      await ruleSending(bed.module, {
+        orgId: bed.orgId(),
+        rules: { usage },
+      });
+
+      await bed.settle();
+
+      expect(bed.api.load.batches.flat()).toMatchObject([{ skills, flows }]);
+    },
+  );
 
   it("sends on its own every hour", async () => {
     await hours([{ hour: "2026-12-07T12:00:00.000Z" }]);
@@ -486,4 +582,54 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
 
     await expect.poll(sent).toEqual([["2026-12-07T12:00:00.000Z app all"]]);
   });
+
+  it("holds the hours while the server has no room for them, says how many, and sends them later", async () => {
+    await sharing();
+    await bed.settle();
+    const orgId = bed.orgId();
+    await ruleSending(bed.module, { orgId, full: ["load"] });
+    await hours([
+      { hour: "2026-12-07T12:00:00.000Z" },
+      { hour: "2026-12-07T13:00:00.000Z" },
+    ]);
+
+    await bed.settle();
+    expect(bed.api.load.batches).toEqual([]);
+    await expect(
+      heldSending(bed.module, { orgId, kind: "load" }),
+    ).resolves.toEqual({ count: 2, bytes: null });
+
+    await ruleSending(bed.module, { orgId });
+    await bed.settle();
+    expect(bed.api.load.batches.flat()).toHaveLength(2);
+  });
+
+  it.each([
+    { rule: "never", leaves: false },
+    { rule: "choice", leaves: true },
+  ] as const)(
+    "holds what was done out of reach until the rules are read again, then follows them ($rule)",
+    async ({ rule, leaves }) => {
+      await bed.connect();
+      const read = await backWithRulesUnread({
+        module: bed.module,
+        orgId: bed.orgId(),
+        kind: "load",
+        features: ["load"],
+        was: "choice",
+        rule,
+        script: (changes) => writeLoadUploadScript(directory, changes),
+        beforeLeaving: () => bed.share("2026-12-07T10:30:00.000Z"),
+        meanwhile: () => hours([{ hour: "2026-12-07T12:00:00.000Z" }]),
+      });
+      await bed.settle();
+      expect(sent()).toEqual([]);
+
+      await read();
+      await bed.settle();
+      expect(sent()).toEqual(
+        leaves ? [["2026-12-07T12:00:00.000Z app all"]] : [],
+      );
+    },
+  );
 });

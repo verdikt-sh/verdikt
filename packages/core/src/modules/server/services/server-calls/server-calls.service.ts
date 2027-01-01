@@ -38,6 +38,7 @@ import { MemberDirectoryService } from "@repo/core/modules/server/services/membe
 import { ServerConnectionsService } from "@repo/core/modules/server/services/server-connections/server-connections.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
 import { SessionSecretService } from "@repo/core/modules/server/services/session-secret/session-secret.service";
+import { SignedOutOrganisationsService } from "@repo/core/modules/server/services/signed-out-organisations/signed-out-organisations.service";
 import { INSIGHTS_FEATURE } from "@repo/server-contract/protocol";
 
 export type InsightsCall<Value, Refusal extends string> = RefusablePortCall<
@@ -67,6 +68,7 @@ export class ServerCallsService {
     private readonly events: EventBus,
     private readonly directory: MemberDirectoryService,
     private readonly features: ServerFeaturesService,
+    private readonly signedOut: SignedOutOrganisationsService,
   ) {}
 
   public async check(orgId: string): Promise<void> {
@@ -158,6 +160,10 @@ export class ServerCallsService {
       release: compatibility.value.release,
       features: incompatibility === null ? compatibility.value.features : [],
     });
+    const state = this.registry.peek(turn.orgId);
+    if (state !== null) {
+      state.offerSeenIn = state.reach;
+    }
     await this.keepIncompatibility(turn, incompatibility);
     if (incompatibility !== null || !this.registry.isCurrent(turn)) {
       return;
@@ -280,7 +286,7 @@ export class ServerCallsService {
     });
   }
 
-  private callOffered<Port, Value, Refusal extends string>(
+  public callOffered<Port, Value, Refusal extends string>(
     { orgId, send, refusals }: RefusablePortCall<Port, Value, Refusal>,
     { feature, port, missing }: OfferedFeature<Port>,
   ): Promise<Value> {
@@ -301,6 +307,10 @@ export class ServerCallsService {
   }
 
   public async teardown(orgId: string): Promise<ServerSession | null> {
+    const ending = this.registry.peek(orgId);
+    if (ending !== null) {
+      await this.signedOut.remember(orgId, ending.session);
+    }
     await this.kept.forget(orgId);
     return this.dropped(orgId);
   }
@@ -313,6 +323,7 @@ export class ServerCallsService {
     if (!(await this.kept.forgetUnless(orgId, keeps))) {
       return false;
     }
+    await this.signedOut.forget(orgId);
     const dropped = this.dropped(orgId);
     if (dropped !== null) {
       this.signOutLater(dropped, "the disconnected session");
@@ -344,7 +355,7 @@ export class ServerCallsService {
       state.link !== link
     ) {
       const firstAnswer = state.link === "unchecked" && link === "reachable";
-      state.link = link;
+      this.registry.setLink(state, link);
       if (!firstAnswer) {
         this.logger.info("the link to the server changed", {
           orgId: turn.orgId,

@@ -75,6 +75,7 @@ type ItemKey = (index: number) => string | number;
 type RowKeys = {
   itemKey: ItemKey;
   indexOfKey: (key: string) => number;
+  byHeight: WeakMap<object, ItemKey>;
 };
 
 const keysOfRows = new WeakMap<readonly unknown[], WeakMap<object, RowKeys>>();
@@ -141,9 +142,18 @@ function rowKeysOf<Row>(
       indexes ??= new Map(rows.map((row, index) => [rowKey(row), index]));
       return indexes.get(key) ?? -1;
     },
+    byHeight: new WeakMap(),
   };
   byRowKey.set(rowKey, rowKeys);
   return rowKeys;
+}
+
+function itemKeyFor({ itemKey, byHeight }: RowKeys, rowHeight: object) {
+  const known = byHeight.get(rowHeight);
+  if (known !== undefined) return known;
+  const key: ItemKey = (index) => itemKey(index);
+  byHeight.set(rowHeight, key);
+  return key;
 }
 
 function startOfKeyIn<Row>(
@@ -212,10 +222,7 @@ export function VirtualList<Row>({
       const row = rows[index];
       return row === undefined ? 0 : rowHeight(row);
     },
-    getItemKey: (index) => {
-      const row = rows[index];
-      return row === undefined ? index : rowKey(row);
-    },
+    getItemKey: itemKeyFor(rowKeysOf(rows, rowKey), rowHeight),
     measureElement: heightWithFraction,
     gap,
     overscan,

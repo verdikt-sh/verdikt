@@ -1,13 +1,18 @@
-import { dirname, join } from "node:path";
-
 import { Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreDeviceStorageModule } from "@repo/core/modules/device-storage/device-storage.module";
 import { CoreFileWatcherModule } from "@repo/core/modules/file-watcher/file-watcher.module";
 import { CoreGitModule } from "@repo/core/modules/git/git.module";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
+import {
+  IGNORED_FILES_DISK_PORT,
+  type IgnoredFilesDiskPort,
+} from "@repo/core/modules/worktree/adapters/ignored-files-disk/ignored-files-disk.port";
+import { InMemoryIgnoredFilesDiskAdapter } from "@repo/core/modules/worktree/adapters/ignored-files-disk/in-memory-ignored-files-disk.adapter";
+import { NodeIgnoredFilesDiskAdapter } from "@repo/core/modules/worktree/adapters/ignored-files-disk/node-ignored-files-disk.adapter";
 import { InMemoryLockedCopiesDiskAdapter } from "@repo/core/modules/worktree/adapters/locked-copies-disk/in-memory-locked-copies-disk.adapter";
 import {
   LOCKED_COPIES_DISK_PORT,
@@ -32,6 +37,7 @@ import { WORKTREE_DB } from "@repo/core/modules/worktree/database/worktree.table
 import { WorktreeRepository } from "@repo/core/modules/worktree/database/worktree/worktree.repository";
 import { WORKTREE_REPOSITORY } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
 import { BranchNameDomainService } from "@repo/core/modules/worktree/domain/services/branch-name/branch-name.domain-service";
+import { IgnoredSearchDomainService } from "@repo/core/modules/worktree/domain/services/ignored-search/ignored-search.domain-service";
 import { LaneFolderDomainService } from "@repo/core/modules/worktree/domain/services/lane-folder/lane-folder.domain-service";
 import { WorktreePathDomainService } from "@repo/core/modules/worktree/domain/services/worktree-path/worktree-path.domain-service";
 import { WorktreeRemovalDomainService } from "@repo/core/modules/worktree/domain/services/worktree-removal/worktree-removal.domain-service";
@@ -44,19 +50,21 @@ import { WorktreeCreationService } from "@repo/core/modules/worktree/services/wo
 import { WorktreeDocumentsService } from "@repo/core/modules/worktree/services/worktree-documents/worktree-documents.service";
 import { WorktreeFileService } from "@repo/core/modules/worktree/services/worktree-file/worktree-file.service";
 import { WorktreeHeadService } from "@repo/core/modules/worktree/services/worktree-head/worktree-head.service";
+import { WorktreeIgnoredService } from "@repo/core/modules/worktree/services/worktree-ignored/worktree-ignored.service";
 import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktree-line/worktree-line.service";
 import { WorktreeLockedCopiesService } from "@repo/core/modules/worktree/services/worktree-locked-copies/worktree-locked-copies.service";
 import { WorktreeMakingService } from "@repo/core/modules/worktree/services/worktree-making/worktree-making.service";
 import { WorktreePlaceService } from "@repo/core/modules/worktree/services/worktree-place/worktree-place.service";
 import { WorktreeRecreationService } from "@repo/core/modules/worktree/services/worktree-recreation/worktree-recreation.service";
 import { WorktreeRemovalService } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
+import { WorktreeStorageService } from "@repo/core/modules/worktree/services/worktree-storage/worktree-storage.service";
 import { WorktreeUncommittedService } from "@repo/core/modules/worktree/services/worktree-uncommitted/worktree-uncommitted.service";
 import { WorktreeViewService } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
 import { WorktreeWaitService } from "@repo/core/modules/worktree/services/worktree-wait/worktree-wait.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 @Module({
-  imports: [CoreFileWatcherModule, CoreGitModule],
+  imports: [CoreDeviceStorageModule, CoreFileWatcherModule, CoreGitModule],
   providers: [
     CoreDatabaseModule.provideTables(WORKTREE_DB),
     { provide: WORKTREE_REPOSITORY, useClass: WorktreeRepository },
@@ -67,10 +75,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
         config.getAdapterMode() === "fake"
           ? new InMemoryWorktreeDiskAdapter()
           : new NodeWorktreeDiskAdapter({
-              keptDocuments: join(
-                dirname(config.getSqlitePath()),
-                "archived-documents",
-              ),
+              keptDocuments: config.dataPath("archived-documents"),
             }),
       inject: [CoreConfigService],
     },
@@ -96,12 +101,27 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
         LoggingService,
       ],
     },
+    {
+      provide: IGNORED_FILES_DISK_PORT,
+      useFactory: (
+        config: CoreConfigService,
+        logging: LoggingService,
+      ): IgnoredFilesDiskPort =>
+        config.getAdapterMode() === "fake"
+          ? new InMemoryIgnoredFilesDiskAdapter()
+          : new NodeIgnoredFilesDiskAdapter(
+              logging.child({ context: "worktree" }),
+            ),
+      inject: [CoreConfigService, LoggingService],
+    },
     BranchNameDomainService,
     LaneFolderDomainService,
+    IgnoredSearchDomainService,
     WorktreePathDomainService,
     WorktreeRemovalDomainService,
     WorktreeFileService,
     WorktreeHeadService,
+    WorktreeIgnoredService,
     WorktreeLineService,
     WorktreeCreationService,
     WorktreeMakingService,
@@ -109,6 +129,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     WorktreeRecreationService,
     WorktreeDocumentsService,
     WorktreeUncommittedService,
+    WorktreeStorageService,
     WorktreeService,
     {
       provide: LOCKED_COPIES_DISK_PORT,

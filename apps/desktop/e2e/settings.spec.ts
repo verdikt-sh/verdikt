@@ -34,6 +34,7 @@ const SECTIONS = [
   { name: "Appearance", path: "appearance" },
   { name: "Notifications", path: "notifications" },
   { name: "Shortcuts", path: "shortcuts" },
+  { name: "Storage", path: "storage" },
   { name: "Agents", path: "agents" },
   { name: "Open in", path: "open-in" },
   { name: "Scripts", path: "scripts" },
@@ -558,6 +559,7 @@ test("Settings stays usable 360 px wide, with nothing scrolling sideways", async
         .getByText(/./u)
         .evaluateAll((texts) =>
           texts
+            .filter((text) => !text.classList.contains("sr-only"))
             .filter(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth)
             .map(({ textContent }) => textContent),
         );

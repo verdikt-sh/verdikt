@@ -1,9 +1,13 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import type { Type } from "@nestjs/common";
 import { CqrsModule, EventBus } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import type { FakeClockAdapter } from "@repo/core/modules/clock/adapters/clock/fake-clock.adapter";
+import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
+import { InMemoryStoredFilesAdapter } from "@repo/core/modules/device-storage/adapters/stored-files/in-memory-stored-files.adapter";
+import { STORED_FILES_PORT } from "@repo/core/modules/device-storage/adapters/stored-files/stored-files.port";
 import type { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
 import { ACCOUNT_NAME_PORT } from "@repo/core/modules/server/adapters/account-name/account-name.port";
@@ -118,14 +122,18 @@ export async function bootServerService({
   directory,
   scriptFile,
   cipher,
+  imports = [],
+  dialect = new InMemoryDatabaseDialectAdapter(),
 }: {
   directory: string;
   scriptFile: string;
   cipher: StubCipher;
+  imports?: Type[];
+  dialect?: DatabaseDialectPort;
 }): Promise<BootedServer> {
   const server = new RecordingServer(scriptFile);
   const { module, logger, clock } = await createCoreTestingModule({
-    dialect: new InMemoryDatabaseDialectAdapter(),
+    dialect,
     migrations: sqliteMigrations,
     env: {
       VERDIKT_HOST_ADAPTERS: "native",
@@ -136,6 +144,7 @@ export async function bootServerService({
       CqrsModule.forRoot(),
       CoreSecretStoreModule.forRoot({ cipher }),
       CoreServerModule.forRoot({ scriptFile }),
+      ...imports,
     ],
     overrides: [
       { provide: SERVER_API_PORT, useValue: server },
@@ -144,6 +153,10 @@ export async function bootServerService({
         useValue: new FakeDeviceNameAdapter("MacBook Pro 14″"),
       },
       { provide: ACCOUNT_NAME_PORT, useValue: new FakeAccountNameAdapter() },
+      {
+        provide: STORED_FILES_PORT,
+        useValue: new InMemoryStoredFilesAdapter(),
+      },
     ],
   });
   await module.init();

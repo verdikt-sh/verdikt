@@ -4,6 +4,13 @@ import { describe, expect, it } from "vitest";
 const CREATED = new Date("2026-11-01T09:00:00.000Z");
 const FIRST = new Date("2026-11-02T09:00:00.000Z");
 const LATER = new Date("2026-11-03T09:00:00.000Z");
+const AWAY = {
+  count: 3,
+  awayBytes: 2048,
+  isLoading: true,
+  keptUntil: LATER,
+  isPinned: false,
+};
 const ACTIVITY = {
   flow: null,
   sessions: 2,
@@ -24,13 +31,14 @@ describe("CardDomainService", () => {
         title: "Their task",
         createdAt: CREATED,
         documentsUpdatedAt: [FIRST, LATER, FIRST],
+        documents: AWAY,
         activity: ACTIVITY,
       }),
     ).toEqual({
       taskId: "task",
       memberId: "grace",
       title: "Their task",
-      documents: 3,
+      documents: AWAY,
       changedAt: LATER,
       activity: ACTIVITY,
     });
@@ -44,8 +52,12 @@ describe("CardDomainService", () => {
         title: "Their task",
         createdAt: CREATED,
         documentsUpdatedAt: [],
+        documents: null,
         activity: null,
       }),
-    ).toMatchObject({ documents: 0, changedAt: CREATED });
+    ).toMatchObject({
+      documents: { count: 0, awayBytes: 0, isLoading: false },
+      changedAt: CREATED,
+    });
   });
 });

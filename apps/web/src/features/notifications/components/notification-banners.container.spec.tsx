@@ -167,6 +167,7 @@ async function renderBanners(at = "/") {
       page("/settings/agents"),
       page("/settings/organization"),
       page("/settings/organization/not-sent"),
+      page("/settings/server-storage"),
       page("/flows/tools/edit/$"),
     ]),
     history: createMemoryHistory({ initialEntries: [at] }),
@@ -675,39 +676,41 @@ it("opens the storage of the organisation a notification is about, from another 
     notification({ kind: "storage", title: "Full", target: STORAGE_TARGET }),
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Open Storage" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open Server storage" }));
 
   await vi.waitFor(() => {
-    expect(router.state.location.pathname).toBe("/insights");
+    expect(router.state.location.pathname).toBe("/settings/server-storage");
   });
-  expect(router.state.location.search).toEqual({ tab: "storage" });
   expect(queryClient.getQueryData(serverQuery().queryKey)?.shown).toBe(CONTOSO);
 });
 
-it("shows no storage banner over the Storage of its organisation", async () => {
-  const { queryClient } = await renderBanners("/insights?tab=storage");
-  connectedTo(queryClient, [NORTHWIND, CONTOSO]);
+it.each(["/insights?tab=storage", "/settings/server-storage"])(
+  "shows no storage banner over %s of its organisation",
+  async (page) => {
+    const { queryClient } = await renderBanners(page);
+    connectedTo(queryClient, [NORTHWIND, CONTOSO]);
 
-  arrive(
-    notification({
-      kind: "storage",
-      title: "Northwind full",
-      target: { kind: "storage", orgId: NORTHWIND },
-    }),
-  );
-  arrive(
-    notification({
-      kind: "storage",
-      title: "Contoso full",
-      target: STORAGE_TARGET,
-    }),
-  );
+    arrive(
+      notification({
+        kind: "storage",
+        title: "Northwind full",
+        target: { kind: "storage", orgId: NORTHWIND },
+      }),
+    );
+    arrive(
+      notification({
+        kind: "storage",
+        title: "Contoso full",
+        target: STORAGE_TARGET,
+      }),
+    );
 
-  expect(banner("Contoso full")).toBeInTheDocument();
-  expect(
-    screen.queryByRole("group", { name: "Northwind full" }),
-  ).not.toBeInTheDocument();
-});
+    expect(banner("Contoso full")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: "Northwind full" }),
+    ).not.toBeInTheDocument();
+  },
+);
 
 it("stays where it is for an organisation that was left", async () => {
   const { router, queryClient } = await renderBanners();
@@ -716,7 +719,7 @@ it("stays where it is for an organisation that was left", async () => {
     notification({ kind: "storage", title: "Full", target: STORAGE_TARGET }),
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Open Storage" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open Server storage" }));
 
   await vi.waitFor(() => {
     expect(

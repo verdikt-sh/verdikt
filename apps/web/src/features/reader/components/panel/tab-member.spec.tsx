@@ -161,18 +161,18 @@ it("reads a colleague's document from the team, says whose it is, and offers not
   ).toBeInTheDocument();
 });
 
-it("says a colleague's document is not on this device yet when the server cannot give it", async () => {
+it("says a colleague's document is on the server, out of reach, when the server cannot give it", async () => {
   host.readDocument.mockRejectedValue(
     new ORPCError("TEAM.DOCUMENT_UNAVAILABLE"),
   );
   render(memberTab());
 
   expect(
-    await screen.findByText("plan.md is not on this device yet"),
+    await screen.findByText("plan.md is on the server, which can't be reached"),
   ).toBeInTheDocument();
   expect(
     screen.getByText(
-      "It comes from your organisation's server, which cannot be reached right now.",
+      "It is not on this device. It opens once the server is back.",
     ),
   ).toBeInTheDocument();
   expect(screen.queryByRole("button")).not.toBeInTheDocument();

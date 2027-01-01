@@ -25,6 +25,7 @@ import {
   playedAgents,
   UNREAD_AGENT,
 } from "~/lib/agents";
+import { formatNames } from "~/lib/format";
 import { MESSAGES, messageOf } from "~/lib/messages";
 
 export type InstalledAgents = {
@@ -78,6 +79,11 @@ function useAgents(): readonly Agent[] | undefined {
 
 export function useAgentList(): readonly Agent[] {
   return useAgents() ?? NO_AGENTS;
+}
+
+export function useEveryAgentNamed(): string {
+  const labels = useAgentList().map(({ label }) => label);
+  return labels.length === 0 ? "Your agents" : formatNames(labels);
 }
 
 export function useAgentNames(): AgentNameOf {

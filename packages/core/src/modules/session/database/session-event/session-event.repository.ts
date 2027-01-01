@@ -1,12 +1,18 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
-import type { SessionEventRepositoryPort } from "@repo/core/modules/session/database/session-event/session-event.repository.port";
+import {
+  EVENT_MONTH,
+  type SessionEventRepositoryPort,
+} from "@repo/core/modules/session/database/session-event/session-event.repository.port";
 import {
   SESSION_DB,
   type SessionDb,
 } from "@repo/core/modules/session/database/session.tables";
 import { SessionEventAggregate } from "@repo/core/modules/session/domain/session-event/session-event.aggregate";
 import { SessionEventMapper } from "@repo/core/modules/session/mappers/session-event.mapper";
+import { sql } from "kysely";
+
+const MONTH_ID = sql`coalesce((select session.task_id from session where session.id = session_event.session_id), ${EVENT_MONTH.withoutTask}) || ':' || substr(session_event.created_at, 1, ${EVENT_MONTH.length})`;
 
 @Injectable()
 export class SessionEventRepository implements SessionEventRepositoryPort {
@@ -50,7 +56,10 @@ export class SessionEventRepository implements SessionEventRepositoryPort {
     });
   }
 
-  public async deleteBeyond(limit: number): Promise<void> {
+  public async deleteBeyond(
+    limit: number,
+    pinnedMonths: readonly string[],
+  ): Promise<void> {
     await this.db.transaction().execute(async (trx) => {
       await trx
         .deleteFrom("session_event")
@@ -63,6 +72,11 @@ export class SessionEventRepository implements SessionEventRepositoryPort {
             .orderBy("id", "desc")
             .limit(1)
             .offset(limit - 1),
+        )
+        .$if(pinnedMonths.length > 0, (query) =>
+          query.where(
+            sql<boolean>`${MONTH_ID} not in (${sql.join(pinnedMonths)})`,
+          ),
         )
         .execute();
     });

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { SyncOutboxPageInput } from "@repo/core/libs/sync/sync-outbox";
+import type { HeldAmount } from "@repo/core/modules/device-storage/device-storage.service";
 import {
   SHAREABLE_DOCUMENT_DB,
   type ShareableDocumentDb,
@@ -15,6 +16,7 @@ import type {
   DocumentWriter,
 } from "@repo/core/modules/shareable-document/domain/document/document.types";
 import { DocumentSettingsService } from "@repo/core/modules/shareable-document/services/document-settings/document-settings.service";
+import { SendableDocumentsService } from "@repo/core/modules/shareable-document/services/sendable-documents/sendable-documents.service";
 import type { DocumentTable } from "@repo/db/synced/tables/document.table";
 import {
   DOCUMENT_EXTENSIONS,
@@ -28,6 +30,8 @@ import {
   sql,
   type SqlBool,
 } from "kysely";
+
+const FILTERED_AT_ONCE = 1000;
 
 const DOCUMENT_FIELDS = [
   "document.id",
@@ -65,6 +69,28 @@ function argsOf(row: DocumentFields): DocumentSaveArgs {
 }
 
 type DocumentWhere = ExpressionBuilder<{ document: DocumentTable }, "document">;
+
+type UploadCursor = NonNullable<DocumentPageInput["after"]>;
+
+interface QueuedPage {
+  limit: number;
+  after: UploadCursor | null;
+  isFull: boolean;
+}
+
+function pastCursor(
+  where: DocumentWhere,
+  after: UploadCursor | null,
+): Expression<SqlBool> {
+  const { updatedAt, id } = after ?? { updatedAt: new Date(0), id: "" };
+  return where.or([
+    where("document.updated_at", ">", updatedAt),
+    where.and([
+      where("document.updated_at", "=", updatedAt),
+      where("document.id", ">", id),
+    ]),
+  ]);
+}
 
 function extensionsOf(kind: DocumentKind | null): string[] {
   return [...DOCUMENT_EXTENSIONS]
@@ -105,6 +131,7 @@ export class DocumentOutboxService {
   public constructor(
     @Inject(SHAREABLE_DOCUMENT_DB) private readonly db: ShareableDocumentDb,
     private readonly settings: DocumentSettingsService,
+    private readonly sendable: SendableDocumentsService,
   ) {}
 
   public async open(orgId: string): Promise<void> {
@@ -131,15 +158,37 @@ export class DocumentOutboxService {
     return row !== undefined;
   }
 
-  public async waiting({ orgId, owner }: DocumentWriter): Promise<number> {
-    const row = await this.db
+  public waiting(writer: DocumentWriter): Promise<number> {
+    return this.countSendable(
+      writer.orgId,
+      this.documentsBy(writer).where("document.id", "in", (eb) =>
+        eb
+          .selectFrom("document_outbox")
+          .select("document_outbox.document_id")
+          .where("document_outbox.org_id", "=", writer.orgId),
+      ),
+    );
+  }
+
+  public cursorOf({
+    id,
+    updatedAt,
+  }: Pick<DocumentSaveArgs, "id" | "updatedAt">): UploadCursor {
+    return { updatedAt: new Date(updatedAt), id };
+  }
+
+  public async waitingForRoom(orgId: string): Promise<HeldAmount> {
+    const rows = await this.db
       .selectFrom("document_outbox")
       .innerJoin("document", "document.id", "document_outbox.document_id")
-      .select((eb) => eb.fn.countAll<number | string>().as("count"))
+      .select(["document.path", "document.size"])
       .where("document_outbox.org_id", "=", orgId)
-      .where("document.owner", "=", owner)
-      .executeTakeFirstOrThrow();
-    return Number(row.count);
+      .where("document.deleted_at", "is", null)
+      .execute();
+    const waiting = await this.sendable.sentByRule(orgId, rows);
+    let bytes = 0;
+    for (const { size } of waiting) bytes += size;
+    return { count: waiting.size, bytes };
   }
 
   public async uploadPage({
@@ -155,19 +204,7 @@ export class DocumentOutboxService {
     const rows = await this.ofKind(scope, { kind, watched })
       .select(DOCUMENT_FIELDS)
       .$if(after !== null, (query) =>
-        query.where((where) =>
-          where.or([
-            where("document.updated_at", ">", after?.updatedAt ?? new Date(0)),
-            where.and([
-              where(
-                "document.updated_at",
-                "=",
-                after?.updatedAt ?? new Date(0),
-              ),
-              where("document.id", ">", after?.id ?? ""),
-            ]),
-          ]),
-        ),
+        query.where((where) => pastCursor(where, after)),
       )
       .orderBy("document.updated_at")
       .orderBy("document.id")
@@ -201,12 +238,10 @@ export class DocumentOutboxService {
     if (filter?.kind === "displayed" && filter.watched.length === 0) {
       return 0;
     }
-    const row = await (
-      filter === null ? this.inScope(scope) : this.ofKind(scope, filter)
-    )
-      .select((eb) => eb.fn.countAll<number | string>().as("count"))
-      .executeTakeFirstOrThrow();
-    return Number(row.count);
+    return this.countSendable(
+      scope.orgId,
+      filter === null ? this.inScope(scope) : this.ofKind(scope, filter),
+    );
   }
 
   public tooLarge(scope: DocumentUploadScope): Promise<DocumentReadInput[]> {
@@ -222,26 +257,38 @@ export class DocumentOutboxService {
   }
 
   public async outboxPage(
-    { orgId, owner, ids }: SyncOutboxPageInput,
+    { onlySendable, ...queue }: SyncOutboxPageInput,
     limit: number,
   ): Promise<DocumentOutboxEntry[]> {
-    const rows = await this.db
-      .selectFrom("document_outbox")
-      .innerJoin("document", "document.id", "document_outbox.document_id")
-      .select([...DOCUMENT_FIELDS, "document_outbox.revision"])
-      .where("document_outbox.org_id", "=", orgId)
-      .where("document.owner", "=", owner)
-      .$if(ids !== undefined, (query) =>
-        query.where("document_outbox.document_id", "in", ids ?? []),
-      )
-      .orderBy("document.updated_at")
-      .orderBy("document.id")
-      .limit(limit)
-      .execute();
-    return rows.map(({ revision, ...row }) => ({
-      args: argsOf(row),
-      revision,
-    }));
+    if (queue.ids !== undefined && onlySendable !== true) {
+      return this.queuedPage(queue, { limit, after: null, isFull: false });
+    }
+    const { which, isFull } = await this.sendable.of(queue.orgId);
+    if (which === "none" || !this.sendable.canLeave(queue.orgId)) {
+      return [];
+    }
+    const readAtOnce =
+      which === "all" ? limit : Math.max(limit, FILTERED_AT_ONCE);
+    const page: DocumentOutboxEntry[] = [];
+    let after: UploadCursor | null = null;
+    while (page.length < limit) {
+      const read = await this.queuedPage(queue, {
+        limit: readAtOnce,
+        after,
+        isFull,
+      });
+      const sendable = await this.sendable.pick(
+        queue.orgId,
+        read.map(({ args }) => args),
+      );
+      page.push(...read.filter(({ args }) => sendable.has(args)));
+      const last = read.at(-1);
+      if (last === undefined || read.length < readAtOnce) {
+        break;
+      }
+      after = this.cursorOf(last.args);
+    }
+    return page.slice(0, limit);
   }
 
   public async acknowledge(
@@ -305,10 +352,63 @@ export class DocumentOutboxService {
       .execute();
   }
 
-  private documentsOf({ orgId, owner }: DocumentWriter) {
+  private async queuedPage(
+    { orgId, owner, ids }: SyncOutboxPageInput,
+    { limit, after, isFull }: QueuedPage,
+  ): Promise<DocumentOutboxEntry[]> {
+    const rows = await this.db
+      .selectFrom("document_outbox")
+      .innerJoin("document", "document.id", "document_outbox.document_id")
+      .select([...DOCUMENT_FIELDS, "document_outbox.revision"])
+      .where("document_outbox.org_id", "=", orgId)
+      .where("document.owner", "=", owner)
+      .$if(ids !== undefined, (query) =>
+        query.where("document_outbox.document_id", "in", ids ?? []),
+      )
+      .$if(isFull, (query) =>
+        query.where("document.deleted_at", "is not", null),
+      )
+      .$if(after !== null, (query) =>
+        query.where((where) => pastCursor(where, after)),
+      )
+      .orderBy("document.updated_at")
+      .orderBy("document.id")
+      .limit(limit)
+      .execute();
+    return rows.map(({ revision, ...row }) => ({
+      args: argsOf(row),
+      revision,
+    }));
+  }
+
+  private async countSendable(
+    orgId: string,
+    rows: ReturnType<DocumentOutboxService["documentsBy"]>,
+  ): Promise<number> {
+    const { which, isFull } = await this.sendable.of(orgId);
+    if (which === "none") {
+      return 0;
+    }
+    const due = isFull
+      ? rows.where("document.deleted_at", "is not", null)
+      : rows;
+    if (which === "all") {
+      const { count } = await due
+        .select((eb) => eb.fn.countAll<number | string>().as("count"))
+        .executeTakeFirstOrThrow();
+      return Number(count);
+    }
+    const read = await due.select("document.path").execute();
+    return (await this.sendable.sentByRule(orgId, read)).size;
+  }
+
+  private documentsOf(writer: DocumentWriter) {
+    return this.documentsBy(writer).select("document.id");
+  }
+
+  private documentsBy({ orgId, owner }: DocumentWriter) {
     return this.db
       .selectFrom("document")
-      .select("document.id")
       .where("document.org_id", "=", orgId)
       .where("document.owner", "=", owner);
   }
@@ -325,10 +425,7 @@ export class DocumentOutboxService {
   }
 
   private inScope({ orgId, owner, since }: DocumentUploadScope) {
-    return this.db
-      .selectFrom("document")
-      .where("document.org_id", "=", orgId)
-      .where("document.owner", "=", owner)
+    return this.documentsBy({ orgId, owner })
       .$if(since === null, (query) =>
         query.where("document.deleted_at", "is", null),
       )

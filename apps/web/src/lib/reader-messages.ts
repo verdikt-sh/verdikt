@@ -1,6 +1,7 @@
 export type ReaderCode =
   | "READER.TOO_LARGE"
   | "READER.NOT_RENDERED"
+  | "READER.DOWNLOADING"
   | "READER.CODE_COPIED"
   | "READER.CODE_NOT_COPIED"
   | "READER.NOT_IN_TASK"
@@ -28,6 +29,7 @@ export const READER_MESSAGES = {
   "READER.NOT_RENDERED": {
     text: "This document could not be rendered. Showing its source.",
   },
+  "READER.DOWNLOADING": { text: "Downloading from {organisation}" },
   "READER.CODE_COPIED": { text: "Code copied" },
   "READER.CODE_NOT_COPIED": {
     text: "Couldn't copy the code",
@@ -40,9 +42,8 @@ export const READER_MESSAGES = {
     detail: "It may be damaged, or protected by a password.",
   },
   "READER.MEMBER_DOCUMENT_UNAVAILABLE": {
-    text: "{file} is not on this device yet",
-    detail:
-      "It comes from your organisation's server, which cannot be reached right now.",
+    text: "{file} is on the server, which can't be reached",
+    detail: "It is not on this device. It opens once the server is back.",
   },
   "READER.DIAGRAM_NOT_DRAWN": { text: "This diagram could not be drawn." },
   "READER.DIAGRAM_LOADS_URL": {

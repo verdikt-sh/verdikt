@@ -13,6 +13,7 @@ import {
   type SessionRecordView,
   SessionService,
 } from "@repo/core/modules/session/session.service";
+import { StorageMoveService } from "@repo/core/modules/storage-move/storage-move.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 
@@ -24,6 +25,7 @@ export class ArchivedConversationService {
     private readonly downloads: ConversationDownloadService,
     private readonly tasks: TaskService,
     private readonly sync: SyncService,
+    private readonly moves: StorageMoveService,
   ) {}
 
   public async read(
@@ -79,7 +81,14 @@ export class ArchivedConversationService {
     };
   }
 
-  public download(session: SessionOfTask): Promise<ConversationDownload> {
+  public async download(session: SessionOfTask): Promise<ConversationDownload> {
+    const { sessionId } = session;
+    if (await this.moves.isMoved(sessionId)) {
+      const { brought } = await this.moves.bringSessionBack(sessionId);
+      if (brought === "back" || brought === "partly") {
+        return "downloaded";
+      }
+    }
     return this.downloads.download(session);
   }
 

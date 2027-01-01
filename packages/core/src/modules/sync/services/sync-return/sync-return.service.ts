@@ -16,7 +16,9 @@ import {
   type DocumentSaveArgs,
   ShareableDocumentService,
 } from "@repo/core/modules/shareable-document/shareable-document.service";
+import { OnlyOnServerException } from "@repo/core/modules/sync/domain/sync-organisation/only-on-server.exceptions";
 import { ReturnEndedEvent } from "@repo/core/modules/sync/domain/sync-organisation/return-ended.event";
+import { SyncOnlyOnServerService } from "@repo/core/modules/sync/services/sync-only-on-server/sync-only-on-server.service";
 import {
   type ReturnedTask,
   type ReturnUnderWay,
@@ -56,16 +58,34 @@ export class SyncReturnService {
     private readonly preferences: PreferenceService,
     private readonly clock: ClockService,
     private readonly events: EventBus,
+    private readonly onlyThere: SyncOnlyOnServerService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "sync" });
   }
 
-  public moveToPersonal(taskId: string): Promise<void> {
-    return this.afterReturn(taskId, async () => {
+  public moveToPersonal(
+    taskId: string,
+    { leavesBehind }: { leavesBehind: boolean },
+  ): Promise<void> {
+    return this.afterReturnThat({ taskId, leavesBehind }, async () => {
       const from = await this.tasks.organisationToLeave(taskId);
-      if (from === null) {
-        return;
+      if (from !== null) {
+        await this.moveFrom(from, { taskId, leavesBehind });
+      }
+      if (leavesBehind) {
+        await this.onlyThere.leaveBehind(taskId);
+      }
+    });
+  }
+
+  private moveFrom(
+    from: Omit<ReturnedTask, "taskId">,
+    { taskId, leavesBehind }: { taskId: string; leavesBehind: boolean },
+  ): Promise<void> {
+    return this.onlyThere.whileNothingLeaves(from.orgId, async () => {
+      if (!leavesBehind) {
+        await this.onlyThere.assertNothing({ orgId: from.orgId, taskId });
       }
       if ((await this.documents.placeOf(taskId, [from])) !== "here") {
         throw folderMissing(taskId);
@@ -77,10 +97,17 @@ export class SyncReturnService {
   }
 
   public afterReturn(taskId: string, work: () => Promise<void>): Promise<void> {
+    return this.afterReturnThat({ taskId, leavesBehind: false }, work);
+  }
+
+  private afterReturnThat(
+    { taskId, leavesBehind }: { taskId: string; leavesBehind: boolean },
+    work: () => Promise<void>,
+  ): Promise<void> {
     return this.turns.run(taskId, async () => {
       for (const task of await this.returned.underWay()) {
         if (task.taskId === taskId) {
-          await this.end(task);
+          await this.end(task, leavesBehind);
         }
       }
       await work();
@@ -106,7 +133,21 @@ export class SyncReturnService {
     }
   }
 
-  public followWithdrawal(taskId: string, orgId: string): Promise<void> {
+  public async followWithdrawal(taskId: string, orgId: string): Promise<void> {
+    try {
+      await this.followNow(taskId, orgId);
+    } catch (error) {
+      if (!(error instanceof OnlyOnServerException)) {
+        throw error;
+      }
+      this.logger.info(
+        "a task returned to Personal elsewhere waits for what is only on its server",
+        { taskId, orgId, err: error },
+      );
+    }
+  }
+
+  private followNow(taskId: string, orgId: string): Promise<void> {
     return this.afterReturn(taskId, async () => {
       const owner = await this.tasks.ownerOf(taskId);
       if (owner?.orgId !== orgId || (await this.tasks.waitsForServer(taskId))) {
@@ -114,7 +155,7 @@ export class SyncReturnService {
       }
       const task = { taskId, ...owner, stage: "following" as const };
       await this.returned.begin(task, this.clock.now());
-      await this.follow(task);
+      await this.follow(task, false);
     });
   }
 
@@ -146,9 +187,12 @@ export class SyncReturnService {
     await this.withdrawalOutbox.forget(orgId);
   }
 
-  private async end(task: ReturnUnderWay): Promise<void> {
+  private async end(
+    task: ReturnUnderWay,
+    leavesBehind: boolean,
+  ): Promise<void> {
     if (task.stage === "following") {
-      await this.follow(task);
+      await this.follow(task, leavesBehind);
       return;
     }
     const place = await this.documents.placeOf(task.taskId, [
@@ -161,10 +205,15 @@ export class SyncReturnService {
     await (place === "missing" ? this.undo(task) : this.finish(task));
   }
 
-  private async follow(task: ReturnedTask): Promise<void> {
-    await this.giveBackTask(task);
-    await this.giveBackRows(task, WITHDRAWS_NOTHING);
-    await this.recordEnd(task);
+  private follow(task: ReturnedTask, leavesBehind: boolean): Promise<void> {
+    return this.onlyThere.whileNothingLeaves(task.orgId, async () => {
+      if (!leavesBehind) {
+        await this.onlyThere.bringBack(task);
+      }
+      await this.giveBackTask(task);
+      await this.giveBackRows(task, WITHDRAWS_NOTHING);
+      await this.recordEnd(task);
+    });
   }
 
   private async finish(task: ReturnedTask): Promise<void> {

@@ -19,6 +19,7 @@ import { GitService } from "@repo/core/modules/git/git.service";
 import type { ScriptName } from "@repo/core/modules/script/script.config";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { StorageMoveService } from "@repo/core/modules/storage-move/storage-move.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
@@ -190,6 +191,7 @@ describe("ArchiveService.restore", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
       path: WORKTREE,
       shown: SHOWN,
     });
@@ -217,6 +219,7 @@ describe("ArchiveService.restore", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
       path: WORKTREE,
       shown: SHOWN,
     });
@@ -247,6 +250,32 @@ describe("ArchiveService.restore", () => {
     bed.disk.dropFolder(WORKTREE);
     bed.git.dropFolder(WORKTREE);
   }
+
+  it("says which documents its server lost, even when a first try stopped after them", async () => {
+    await boot();
+    await readyTask();
+    await archived();
+    bed.disk.dropFolder(WORKTREE);
+    const lost = vi
+      .spyOn(bed.module.get(StorageMoveService), "bringDocumentsBack")
+      .mockResolvedValueOnce({ brought: "partly", lost: ["docs/plan.md"] });
+    vi.spyOn(worktrees(), "recreate").mockResolvedValueOnce({
+      kind: "branch-missing",
+    });
+
+    await bed.restore(1);
+    await expect(bed.restoreSettled(1)).resolves.toMatchObject({
+      outcome: "failed",
+      lostDocuments: [],
+    });
+    await bed.restore(1);
+
+    await expect(bed.restoreSettled(1)).resolves.toMatchObject({
+      outcome: "done",
+      lostDocuments: ["docs/plan.md"],
+    });
+    expect(lost).toHaveBeenCalledTimes(2);
+  });
 
   it("writes task.md back from the first prompt when no copy was kept and a solo sync answers nothing, and counts it", async () => {
     await missingWorktree();
@@ -504,6 +533,7 @@ describe("ArchiveService.restore", () => {
       await expect(bed.restoreSettled(1)).resolves.toEqual({
         outcome: "failed",
         conflict: null,
+        lostDocuments: [],
         step: "worktree",
       });
       await expect(bed.restoreRun(1)).resolves.toMatchObject({
@@ -532,6 +562,7 @@ describe("ArchiveService.restore", () => {
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
     });
   });
 
@@ -555,6 +586,7 @@ describe("ArchiveService.restore", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "failed",
       conflict: null,
+      lostDocuments: [],
       step: "documents",
     });
     await expect(bed.restoreRun(1)).resolves.toMatchObject({
@@ -602,6 +634,7 @@ describe("ArchiveService.restore", () => {
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
     });
     expect(stepsOf(seen)).toEqual([
       "worktree",
@@ -643,6 +676,7 @@ describe("ArchiveService.restore", () => {
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
     });
     expect(order).toEqual(["remove", "recreate"]);
     expect(worktreePaths()).toContain(WORKTREE);
@@ -689,6 +723,7 @@ describe("ArchiveService.restore", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "none",
       conflict: null,
+      lostDocuments: [],
     });
   });
 
@@ -704,6 +739,7 @@ describe("ArchiveService.restore", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "none",
       conflict: null,
+      lostDocuments: [],
     });
     await expect(bed.restoreRun(1)).resolves.toEqual({ run: null, next: 0 });
     expect(recreate).not.toHaveBeenCalled();
@@ -728,6 +764,7 @@ describe("ArchiveService.restore", () => {
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
     });
     expect(launches()).toBe(1);
   });
@@ -750,6 +787,7 @@ describe("ArchiveService.restore", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "none",
       conflict: null,
+      lostDocuments: [],
     });
     await expect(bed.restoreRuns.findAll()).resolves.toEqual([]);
     await expect(bed.restoreRun(1)).resolves.toMatchObject({ run: null });
@@ -777,6 +815,7 @@ describe("ArchiveService.restore", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "none",
       conflict: null,
+      lostDocuments: [],
     });
   });
 
@@ -804,6 +843,7 @@ describe("ArchiveService.restore", () => {
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
     });
     expect(launches()).toBe(2);
   });
@@ -820,6 +860,7 @@ describe("ArchiveService.restore", () => {
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
     });
 
     await bed.archive(1);
@@ -833,6 +874,7 @@ describe("ArchiveService.restore", () => {
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
     });
 
     expect(restored.sessionId).toBeNull();
@@ -1022,6 +1064,7 @@ describe("ArchiveService.restore on this device's git and disk", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
       path,
       shown: path,
     });
@@ -1107,6 +1150,7 @@ describe("ArchiveService.restoreWorktree on this device's git and disk", () => {
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
       path,
     });
     expect(blockOf()).toContain(`branch refs/heads/${branch}`);
@@ -1132,6 +1176,7 @@ describe("ArchiveService.restoreWorktree on this device's git and disk", () => {
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
       path,
     });
     expect(blockOf()).toContain(`branch refs/heads/${branch}`);
@@ -1237,6 +1282,7 @@ describe("ArchiveService keeps every commit on this device's git and disk", () =
       outcome: "failed",
       step: "worktree",
       conflict: null,
+      lostDocuments: [],
     });
     await expect(bed.restoreRun(1)).resolves.toMatchObject({
       run: { failure: { cause } },
@@ -1337,6 +1383,7 @@ describe("ArchiveService keeps every commit on this device's git and disk", () =
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
     });
     expect(headOf(path)).toBe("other");
     expect(git(path, "status", "--porcelain")).toBe(" M README.md\n");

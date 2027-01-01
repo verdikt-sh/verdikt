@@ -20,6 +20,8 @@ import { ListDevicesQuery } from "@repo/core/modules/server/queries/list-devices
 import type { ListDevicesResponseDto } from "@repo/core/modules/server/queries/list-devices/list-devices.response.dto";
 import { ListMembersQuery } from "@repo/core/modules/server/queries/list-members/list-members.query";
 import type { ListMembersResponseDto } from "@repo/core/modules/server/queries/list-members/list-members.response.dto";
+import { ListSignedOutOrganisationsQuery } from "@repo/core/modules/server/queries/list-signed-out-organisations/list-signed-out-organisations.query";
+import type { ListSignedOutOrganisationsResponseDto } from "@repo/core/modules/server/queries/list-signed-out-organisations/list-signed-out-organisations.response.dto";
 import type {
   AcceptAccessLinkInput,
   AccessLink,
@@ -37,6 +39,7 @@ import type {
   RevokeAccessLinkInput,
   Server,
   ServerConnected,
+  SignedOutOrganisations,
   ServerConnection,
   ServerDone,
   ServerIncompatibility,
@@ -120,6 +123,22 @@ export function toCheckServerCommand(
   return new CheckServerCommand({ orgId: input.orgId });
 }
 
+export function toListSignedOutOrganisationsQuery(): ListSignedOutOrganisationsQuery {
+  return new ListSignedOutOrganisationsQuery();
+}
+
+export function toSignedOutOrganisations({
+  organisations,
+}: ListSignedOutOrganisationsResponseDto): SignedOutOrganisations {
+  return {
+    organisations: organisations.map(({ orgId, name, origin }) => ({
+      orgId,
+      name,
+      origin,
+    })),
+  };
+}
+
 export function toListDevicesQuery(input: OrganisationInput): ListDevicesQuery {
   return new ListDevicesQuery({ orgId: input.orgId });
 }
@@ -189,6 +208,8 @@ function toAccessLink(link: CoreAccessLink): AccessLink {
     invitedBy: link.invitedBy,
     email: link.email,
     copiesConversations: link.copiesConversations,
+    sendRules:
+      link.sendRules?.map(({ kind, rule }) => ({ kind, rule })) ?? null,
   };
 }
 

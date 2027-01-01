@@ -7,6 +7,7 @@ import type { Dialect } from "kysely";
 
 export class InMemoryDatabaseDialectAdapter implements DatabaseDialectPort {
   public readonly kind: DatabaseKind = "sqlite";
+  public readonly readApart = null;
 
   readonly #sqlite: SqliteDatabaseDialectAdapter;
 
@@ -23,6 +24,14 @@ export class InMemoryDatabaseDialectAdapter implements DatabaseDialectPort {
 
   public backUpBeforeMigrating(): Promise<string | null> {
     return Promise.resolve(null);
+  }
+
+  public giveRoomBack(): boolean {
+    return false;
+  }
+
+  public durably<Result>(work: () => Promise<Result>): Promise<Result> {
+    return work();
   }
 
   public assertRoomToMigrate(): Promise<void> {

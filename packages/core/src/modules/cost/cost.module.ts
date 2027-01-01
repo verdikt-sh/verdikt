@@ -36,6 +36,7 @@ import { CostSyncService } from "@repo/core/modules/cost/services/cost-sync/cost
 import { CostWatchService } from "@repo/core/modules/cost/services/cost-watch/cost-watch.service";
 import { TokenReadingService } from "@repo/core/modules/cost/services/token-reading/token-reading.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreDeviceStorageModule } from "@repo/core/modules/device-storage/device-storage.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CoreLabelModule } from "@repo/core/modules/label/label.module";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
@@ -55,6 +56,7 @@ export function costRepositories(): Provider[] {
 
 @Module({
   imports: [
+    CoreDeviceStorageModule,
     CoreAgentProviderModule,
     CoreFlowModule,
     CoreLabelModule,
@@ -67,6 +69,22 @@ export function costRepositories(): Provider[] {
   ],
   providers: [
     ...costRepositories(),
+    CoreDeviceStorageModule.keepsTables("costs", [
+      "cost_place",
+      "cost_entry",
+      "cost_slot",
+      "cost_cursor",
+      "cost_space",
+      "cost_gap",
+      "cost_left_conversation",
+      "cost_conversation_file",
+      "cost_exchange",
+      "cost_slot_outbox",
+      "cost_forget_outbox",
+      "cost_session",
+      "cost_session_sent",
+    ]),
+    CoreDeviceStorageModule.registersHistory("costs", "Costs"),
     CalendarDomainService,
     CostAmountDomainService,
     CostCountingDomainService,

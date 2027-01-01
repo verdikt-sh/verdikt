@@ -2,10 +2,15 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { type DynamicModule, Module } from "@nestjs/common";
-import { CqrsModule } from "@nestjs/cqrs";
+import { CommandBus, CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import type { FakeClockAdapter } from "@repo/core/modules/clock/adapters/clock/fake-clock.adapter";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/in-memory-database-dialect.adapter";
+import { InMemoryStoredFilesAdapter } from "@repo/core/modules/device-storage/adapters/stored-files/in-memory-stored-files.adapter";
+import { STORED_FILES_PORT } from "@repo/core/modules/device-storage/adapters/stored-files/stored-files.port";
+import { ChangeStorageChoicesCommand } from "@repo/core/modules/device-storage/commands/change-storage-choices/change-storage-choices.command";
+import { CoreDeviceStorageModule } from "@repo/core/modules/device-storage/device-storage.module";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import {
   LOAD_DB,
   type LoadDb,
@@ -19,9 +24,9 @@ import { loadRepositories } from "@repo/core/modules/load/load.module";
 import { LoadSharerService } from "@repo/core/modules/load/services/load-sharer/load-sharer.service";
 import { LoadSharingService } from "@repo/core/modules/load/services/load-sharing/load-sharing.service";
 import { LoadUploadService } from "@repo/core/modules/load/services/load-upload/load-upload.service";
+import { UnsentLoadService } from "@repo/core/modules/load/services/unsent-load/unsent-load.service";
+import { WaitingLoadService } from "@repo/core/modules/load/services/waiting-load/waiting-load.service";
 import type { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
-import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
-import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
 import { FakeLoadShelf } from "@repo/core/modules/server/adapters/server-api/fake-load-shelf.fixture";
@@ -124,7 +129,7 @@ class LoadUploadTestingModule {
   public static with(system: FakeSystemAdapter): DynamicModule {
     return {
       module: LoadUploadTestingModule,
-      imports: [CorePreferenceModule],
+      imports: [CoreDeviceStorageModule],
       providers: [
         ...loadRepositories(),
         { provide: LOAD_TIMINGS, useValue: DEFAULT_LOAD_TIMINGS },
@@ -133,6 +138,8 @@ class LoadUploadTestingModule {
         { provide: SystemService, useValue: new SystemService(system) },
         LoadUploadDomainService,
         LoadSharerService,
+        WaitingLoadService,
+        UnsentLoadService,
         LoadUploadService,
         LoadSharingService,
       ],
@@ -147,7 +154,7 @@ export interface LoadUploadBed {
   db: LoadDb;
   api: LoadServer;
   server: ServerService;
-  preferences: PreferenceService;
+  storage: DeviceStorageService;
   uploads: LoadUploadService;
   sharing: LoadSharingService;
   connect: () => Promise<void>;
@@ -155,6 +162,7 @@ export interface LoadUploadBed {
   check: () => Promise<void>;
   membership: () => ReturnType<ServerService["membership"]>;
   share: (since: string) => Promise<void>;
+  shareNoMore: () => Promise<void>;
   settle: () => Promise<void>;
 }
 
@@ -193,6 +201,10 @@ export async function bootLoadUploads(
       LoadUploadTestingModule.with(new FakeSystemAdapter()),
     ],
     overrides: [
+      {
+        provide: STORED_FILES_PORT,
+        useValue: new InMemoryStoredFilesAdapter(),
+      },
       { provide: SERVER_API_PORT, useValue: api },
       ...withoutComputerName(),
     ],
@@ -200,9 +212,15 @@ export async function bootLoadUploads(
   await module.init();
   const uploads = module.get(LoadUploadService);
   const server = module.get(ServerService);
-  const preferences = module.get(PreferenceService);
+  const storage = module.get(DeviceStorageService);
   const settle = () => uploads.handle();
   let orgId = "";
+  const choose = (load: boolean) =>
+    module.get(CommandBus).execute(
+      new ChangeStorageChoicesCommand({
+        change: { type: "choose", scope: orgId, keep: {}, send: { load } },
+      }),
+    );
   return {
     module,
     logger,
@@ -210,7 +228,7 @@ export async function bootLoadUploads(
     db: module.get(LOAD_DB),
     api,
     server,
-    preferences,
+    storage,
     uploads,
     sharing: module.get(LoadSharingService),
     orgId: () => orgId,
@@ -225,12 +243,13 @@ export async function bootLoadUploads(
       await server.check(orgId);
     },
     share: async (since) => {
-      const membership = await server.membership(orgId);
-      await preferences.set(
-        "loadSharing",
-        membership === null ? null : { ...membership, since },
-      );
+      const now = clock.now();
+      clock.set(new Date(since));
+      await choose(true);
+      await storage.sendingSince(orgId, "load");
+      clock.set(now);
     },
+    shareNoMore: () => choose(false),
     settle,
   };
 }

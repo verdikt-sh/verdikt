@@ -111,6 +111,15 @@ export class TaskRepository implements TaskRepositoryPort {
     return rows.map((row) => this.#mapper.toDomain(row));
   }
 
+  public async findByIdsWithDeleted(
+    ids: readonly AggregateID[],
+  ): Promise<TaskAggregate[]> {
+    const rows = await readList(ids, (asked) =>
+      this.db.selectFrom("task").selectAll().where("id", "in", asked).execute(),
+    );
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
   public async findTurnedOn(): Promise<TaskAggregate[]> {
     const rows = await this.db
       .selectFrom("task")
@@ -267,7 +276,8 @@ export class TaskRepository implements TaskRepositoryPort {
     orgId,
     taskIds,
     to,
-  }: TaskReturn): Promise<void> {
+    at,
+  }: TaskReturn & { at: Date }): Promise<void> {
     if (taskIds?.length === 0) {
       return;
     }
@@ -281,7 +291,7 @@ export class TaskRepository implements TaskRepositoryPort {
         .execute();
       return trx
         .updateTable("task")
-        .set({ org_id: to.orgId, owner: to.owner })
+        .set({ org_id: to.orgId, owner: to.owner, updated_at: at })
         .where("org_id", "=", orgId)
         .$if(taskIds !== null, (query) =>
           query.where("id", "in", taskIds ?? []),

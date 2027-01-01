@@ -21,6 +21,7 @@ import {
   oracleSuite,
 } from "@repo/core/test-utils/oracle";
 import { exhaustiveSuite } from "@repo/core/test-utils/oracle-exhaustive-suite";
+import { keepRulesFresh } from "@repo/core/test-utils/sending-testing";
 import type { DocumentSettings } from "@repo/server-contract/document-path";
 import * as fc from "fast-check";
 import { afterAll, vi } from "vitest";
@@ -322,6 +323,7 @@ let tasks = 0;
 
 async function boot(): Promise<SharedBed> {
   const bed = await bootDocuments();
+  keepRulesFresh(bed.module);
   await bed.module.get(PreferenceService).attachOrganisation(WRITER);
   await bed.shareable.syncOutboxes()[0]?.open(ORG_ID);
   return { bed, reset: await resetWhenExhaustive(() => taskBedResetOf(bed)) };

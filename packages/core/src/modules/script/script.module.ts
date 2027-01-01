@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreDeviceStorageModule } from "@repo/core/modules/device-storage/device-storage.module";
 import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CoreGitModule } from "@repo/core/modules/git/git.module";
@@ -83,6 +84,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
 
 @Module({
   imports: [
+    CoreDeviceStorageModule,
     CoreWorktreeModule,
     CoreMcpServerModule,
     CorePortModule,
@@ -97,6 +99,11 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
   ],
   providers: [
     CoreDatabaseModule.provideTables(SCRIPT_DB),
+    CoreDeviceStorageModule.keepsTables("scripts", [
+      "script_run",
+      "step_script_run",
+    ]),
+    CoreDeviceStorageModule.registersHistory("scripts", "Scripts and commands"),
     { provide: SCRIPT_RUN_REPOSITORY, useClass: ScriptRunRepository },
     { provide: STEP_SCRIPT_RUN_REPOSITORY, useClass: StepScriptRunRepository },
     {

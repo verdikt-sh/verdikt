@@ -35,11 +35,14 @@ const HEADER = [
 
 const SENDS = [
   'waits=""',
+  'call="$HOME/call.$$"',
+  ': > "$call"',
   'for word in "$@"; do',
-  '  printf "%s\\n" "$word" >> "$HOME/sent.txt"',
+  '  printf "%s\\n" "$word" >> "$call"',
   '  case "$word" in --choices|--can_reply) waits=yes ;; esac',
   "done",
-  'printf -- "--\\n" >> "$HOME/sent.txt"',
+  'printf -- "--\\n" >> "$call"',
+  'cat "$call" >> "$HOME/sent.txt"',
   '[ -z "$waits" ] && echo "{}" && exit 0',
   'while [ ! -f "$HOME/answer.json" ]; do sleep 0.02; done',
   'cat "$HOME/answer.json"',

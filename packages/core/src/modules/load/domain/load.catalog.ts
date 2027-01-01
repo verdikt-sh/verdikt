@@ -45,3 +45,33 @@ export class LoadMachines {
     return { chip, cores, memoryBytes, os, osVersion };
   }
 }
+
+export interface PlayedName {
+  name: string;
+  isPersonal: boolean;
+}
+
+const LIST_SEPARATOR = ",";
+
+const PERSONAL_MARK = "personal:";
+
+const SHARED_MARK = "shared:";
+
+export class PlayedNames {
+  public static listed(played: readonly PlayedName[]): string {
+    const names = played.map(
+      ({ name, isPersonal }) =>
+        `${isPersonal ? PERSONAL_MARK : SHARED_MARK}${name.replaceAll(LIST_SEPARATOR, "")}`,
+    );
+    return [...new Set(names)].toSorted().join(`${LIST_SEPARATOR} `);
+  }
+
+  public static sharedIn(list: string): string[] {
+    return list
+      .split(LIST_SEPARATOR)
+      .map((name) => name.trim())
+      .filter((name) => name.startsWith(SHARED_MARK))
+      .map((name) => name.slice(SHARED_MARK.length).trim())
+      .filter((name) => name !== "");
+  }
+}

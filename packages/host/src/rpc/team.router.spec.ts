@@ -16,6 +16,7 @@ import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
 import { CostService } from "@repo/core/modules/cost/cost.service";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
@@ -46,6 +47,13 @@ const SILENT_KEYCHAIN = {
 const EMAIL = "alex@northwind.dev";
 const GRACE = "0190a3c2-7b1e-7c00-8000-0000000000e2";
 const ORG = "0193f5a0-7c1e-7a00-8000-000000000001";
+const NOTHING_AWAY = {
+  awayBytes: 0,
+  isLoading: false,
+  keptUntil: null,
+  isPinned: false,
+};
+
 const THEIR_TASK = "0193f5a0-7c1e-7a00-8000-000000000011";
 const THEIR_DOCUMENT = "0193f5a0-7c1e-7d00-8000-000000000011";
 const CREATED = "2026-11-01T09:00:00.000Z";
@@ -139,6 +147,7 @@ describe("the team over the host router", () => {
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
       insights: app.get(InsightsService),
+      deviceStorage: app.get(DeviceStorageService),
       labels: app.get(LabelService),
       costs: app.get(CostService),
       team: app.get(TeamService),
@@ -210,7 +219,13 @@ describe("the team over the host router", () => {
       taskId: THEIR_TASK,
       memberId: GRACE,
       title: "Their task",
-      documents: 1,
+      documents: {
+        count: 1,
+        awayBytes: 12,
+        isLoading: expect.any(Boolean),
+        keptUntil: null,
+        isPinned: false,
+      },
       changedAt: EDITED,
       activity: null,
     });
@@ -236,6 +251,12 @@ describe("the team over the host router", () => {
           openComments: 0,
           title: null,
           excerpt: null,
+          keeping: {
+            isAway: true,
+            isLoading: expect.any(Boolean),
+            keptUntil: null,
+            isPinned: false,
+          },
         },
       ],
       next: 0,
@@ -271,7 +292,7 @@ describe("the team over the host router", () => {
           taskId: THEIR_TASK,
           memberId: GRACE,
           title: "Renamed",
-          documents: 0,
+          documents: { ...NOTHING_AWAY, count: 0 },
           changedAt: CREATED,
           activity: null,
         },
@@ -280,6 +301,19 @@ describe("the team over the host router", () => {
       next: expect.any(Number),
     });
     expect(renamed.value).toMatchObject({ task: { title: "Renamed" } });
+  });
+
+  it("warms a task and answers what stays away, its board card saying so", async () => {
+    await boot();
+    await connect();
+    await pull([theirTask("Their task", CREATED)], [THEIR_PLAN]);
+
+    await expect(client.team.warmTask({ taskId: THEIR_TASK })).resolves.toEqual(
+      { downloaded: 0, away: 1 },
+    );
+
+    const { cards } = await client.team.board();
+    expect(cards[0]?.documents).toMatchObject({ count: 1, awayBytes: 12 });
   });
 
   it("ends the host's board stream as soon as the page leaves it", async () => {
@@ -483,6 +517,33 @@ describe("the team over the host router", () => {
       new RegExp(`/shared-documents/${ORG}/${THEIR_TASK}/repo/plan\\.md$`),
     );
     expect(missing).toStrictEqual({ path: null });
+  });
+
+  it("brings the documents of a member's task onto this device when the page points at it", async () => {
+    await boot();
+    await connect();
+    const bytes = new TextEncoder().encode("diagram");
+    const contentHash = createHash("sha256").update(bytes).digest("hex");
+    await shelve({ hash: contentHash, bytes, kind: "image" });
+    await pull(
+      [theirTask("Their task", CREATED)],
+      [{ ...THEIR_PLAN, path: "diagram.png", contentHash, size: bytes.length }],
+    );
+
+    await expect(client.team.warmTask({ taskId: THEIR_TASK })).resolves.toEqual(
+      { downloaded: 1, away: 0 },
+    );
+
+    const asked = vi
+      .spyOn(app.get(ServerService), "readDocument")
+      .mockRejectedValue(new Error("the server cannot be read"));
+    await client.team.warmTask({ taskId: THEIR_TASK });
+    expect(asked).not.toHaveBeenCalled();
+    const read = await client.team.readDocumentBytes({
+      taskId: THEIR_TASK,
+      path: "diagram.png",
+    });
+    expect(read?.size).toBe(bytes.length);
   });
 
   it("refuses a document path asked for a task id that is not one", async () => {

@@ -221,6 +221,57 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadHistoryService", () => {
     ).toEqual([{ id: "kept" }]);
   });
 
+  it.each([
+    { days: null, unsent: null, left: ["400 days", "60 days", "20 days"] },
+    { days: 30, unsent: null, left: ["20 days"] },
+    { days: 30, unsent: 10, left: ["20 days"] },
+    { days: 30, unsent: 60, left: ["60 days", "20 days"] },
+    { days: 30, unsent: 500, left: ["60 days", "20 days"] },
+  ])(
+    "keeps the hours and annotations the storage rules keep, $days days, and for a year those not sent yet, from $unsent days ago",
+    async ({ days, unsent, left }) => {
+      const now = new Date("2026-05-04T09:00:00.000Z").getTime();
+      bed.storage.days = days;
+      bed.storage.unsentFrom =
+        unsent === null ? null : new Date(now - unsent * DAY_MS);
+      await bed.db
+        .insertInto("load_annotation")
+        .values(
+          [400, 60, 20].map((age) => ({
+            id: `${age} days`,
+            at: new Date(now - age * DAY_MS),
+            task_id: null,
+            kind: "boot" as const,
+            value: "",
+          })),
+        )
+        .execute();
+      await bed.db
+        .insertInto("load_hour")
+        .values(
+          [400, 60, 20].map((age) => ({
+            hour: new Date(now - age * DAY_MS),
+            minutes: 1,
+            ...figures(1, 1),
+          })),
+        )
+        .execute();
+
+      await bed.history.flush();
+
+      await expect(
+        bed.db
+          .selectFrom("load_annotation")
+          .select("id")
+          .orderBy("at")
+          .execute(),
+      ).resolves.toEqual(left.map((id) => ({ id })));
+      await expect(
+        bed.db.selectFrom("load_hour").select("hour").execute(),
+      ).resolves.toHaveLength(left.length);
+    },
+  );
+
   it("refreshes what it knows of tasks and sessions at each flush", async () => {
     await bed.history.flush();
     await bed.history.flush();

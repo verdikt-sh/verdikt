@@ -8,6 +8,7 @@ import {
 import { useEffect } from "react";
 
 import type { ReaderSource } from "~/features/reader/lib/reader-document";
+import { readsAgainWhile } from "~/features/reader/lib/unavailable-document";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
@@ -93,10 +94,16 @@ function memberDocumentQuery({ taskId, path }: TaskFile) {
   });
 }
 
-export function useFileContent(file: TaskFile, source: ReaderSource) {
+export function useFileContent(
+  file: TaskFile,
+  { source, canOpen }: { source: ReaderSource; canOpen: boolean },
+) {
   return useQuery(
     source.kind === "member"
-      ? memberDocumentQuery(file)
+      ? {
+          ...memberDocumentQuery(file),
+          refetchInterval: readsAgainWhile(canOpen),
+        }
       : { ...fileContentQuery(file), refetchOnMount: "always" },
   );
 }

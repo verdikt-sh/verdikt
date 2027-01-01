@@ -77,6 +77,12 @@ const MEGABYTES = new Intl.NumberFormat("en", {
   maximumFractionDigits: 0,
 });
 
+const FEW_MEGABYTES = new Intl.NumberFormat("en", {
+  style: "unit",
+  unit: "megabyte",
+  maximumFractionDigits: 1,
+});
+
 const GIGABYTES = new Intl.NumberFormat("en", {
   style: "unit",
   unit: "gigabyte",
@@ -90,6 +96,8 @@ const MEGABYTE = 1_000_000;
 const GIGABYTE = 1_000_000_000;
 
 const LARGEST_KILOBYTES = 999 * KILOBYTE;
+
+const SMALLEST_WHOLE_MEGABYTES = 9_950_000;
 
 const SMALLEST_GIGABYTES = GIGABYTE - MEGABYTE / 2;
 
@@ -127,9 +135,11 @@ export function formatStoredBytes(bytes: number): string {
   if (bytes >= SMALLEST_GIGABYTES) {
     return GIGABYTES.format(bytes / GIGABYTE);
   }
-  return bytes > LARGEST_KILOBYTES
-    ? MEGABYTES.format(bytes / MEGABYTE)
-    : KILOBYTES.format(Math.ceil(bytes / KILOBYTE));
+  if (bytes <= LARGEST_KILOBYTES) {
+    return KILOBYTES.format(Math.ceil(bytes / KILOBYTE));
+  }
+  const unit = bytes < SMALLEST_WHOLE_MEGABYTES ? FEW_MEGABYTES : MEGABYTES;
+  return unit.format(bytes / MEGABYTE);
 }
 
 export function formatBytes(bytes: number): string {
@@ -173,6 +183,12 @@ export function pluralOf(count: number, noun: Noun): string {
 
 export function formatCounted(count: number, noun: Noun): string {
   return `${COUNT.format(count)} ${pluralOf(count, noun)}`;
+}
+
+export function formatDays(days: number): string {
+  return days === 365
+    ? "1 year"
+    : formatCounted(days, { one: "day", other: "days" });
 }
 
 export function formatDuration(ms: number): string {

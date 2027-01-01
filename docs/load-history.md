@@ -18,9 +18,9 @@ The host keeps how much CPU and memory each task, each repo and Verdikt itself t
 | `memory_median` | integer | the median memory of the samples, in bytes                                                                                                                |
 | `memory_peak`   | integer | the highest memory of the samples, in bytes                                                                                                               |
 
-`load_hour` has the same columns with `hour` for `minute` and `minutes` for `samples`, one row per ended hour and group, kept ninety days. Its `cpu_median` and `memory_median` are the median of the hour's minute medians, not the median of every sample, and its peaks the highest of the minute peaks.
+`load_hour` has the same columns with `hour` for `minute` and `minutes` for `samples`, one row per ended hour and group, kept as long as the storage choices say, ninety days by default, and up to a year while an organisation it is sent to does not have it yet (ADR-0352). Its `cpu_median` and `memory_median` are the median of the hour's minute medians, not the median of every sample, and its peaks the highest of the minute peaks.
 
-`load_annotation` (`id`, `at`, `task_id`, `kind`, `value`) holds what changed on the device at a time, kept ninety days, one row each time a value differs from the last one written for that task and kind since Verdikt started:
+`load_annotation` (`id`, `at`, `task_id`, `kind`, `value`) holds what changed on the device at a time, kept as long as the hours, one row each time a value differs from the last one written for that task and kind since Verdikt started:
 
 | `kind`    | `task_id` | `value`                                                                                                  | Written                                               |
 | --------- | --------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -33,21 +33,21 @@ The host keeps how much CPU and memory each task, each repo and Verdikt itself t
 | `skill`   | the task  | the skills of the current flow steps of its sessions, sorted and separated by `, `; empty once none runs | at a flush, for each task that is on, when it changes |
 | `flow`    | the task  | the flows its sessions run, sorted and separated by `, `; empty once none runs                           | at a flush, for each task that is on, when it changes |
 
-The branch, skill and flow names go through the logs' redaction before they are written, and no process argument and no step argument is ever stored.
+A skill or a flow of the user's own is written `personal:<name>`, any other `shared:<name>`. The branch, skill and flow names go through the logs' redaction before they are written, and no process argument and no step argument is ever stored.
 
 `load_upload` (`organisation_id`, `member_id`, `sent_through`, `sent_subject`, `sent_subject_id`, `sent_part`) holds the upload position of that membership: the hour and group of the last `load_hour` row the organisation's server stored, the group empty once the whole hour was (ADR-0185).
 
 ## Upload to the organisation's server
 
-A member who shares their load, the `loadSharing` preference naming the organisation and the member the device is signed in with, sends the ended hours of `load_hour` to the server's `POST /load/hours`, when the server offers the `load` feature (ADR-0171). The host sends every hour and each time the link to the server changes, the rows after the upload position, or from the yes when it is later, never the current hour, at most 500 rows a call, and moves the upload position after each call the server answered, so a cut upload never sends a stored row again (ADR-0185). A row is one hour of `load_hour` with what explains it:
+A member who shares their load, by their choice for that organisation in the storage settings, sends the ended hours of `load_hour` to the server's `POST /load/hours`, when the server offers the `load` feature (ADR-0171). The host sends every hour and each time the link to the server changes, the rows after the upload position, or from the yes, or the return to the organisation, when it is later, never the current hour, at most 500 rows a call, and moves the upload position after each call the server answered, so a cut upload never sends a stored row again (ADR-0185). A row is one hour of `load_hour` with what explains it:
 
-| Field                              | From                                                                                                         |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `hour`, `subject`, `part`, figures | the `load_hour` row; `subjectKey` is its `subject_id`, `taskId` the task's id for a task row                 |
-| `repoName`, `repoRemote`           | the repo, or the task's repo, as `host/path` without the user; no remote that is a path of the disk          |
-| `versions`                         | the `version` annotations in effect during the hour                                                          |
-| `commits`, `skills`, `flows`       | the task's annotations in effect during the hour; for a repo row those of its tasks; none for Verdikt itself |
-| `machine`                          | the last `machine` annotation before the hour ended, or the machine now                                      |
+| Field                              | From                                                                                                                                                                                                                                                                          |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hour`, `subject`, `part`, figures | the `load_hour` row; `subjectKey` is its `subject_id`, `taskId` the task's id for a task row                                                                                                                                                                                  |
+| `repoName`, `repoRemote`           | the repo, or the task's repo, as `host/path` without the user; no remote that is a path of the disk                                                                                                                                                                           |
+| `versions`                         | the `version` annotations in effect during the hour                                                                                                                                                                                                                           |
+| `commits`, `skills`, `flows`       | the task's annotations in effect during the hour; for a repo row those of its tasks; none for Verdikt itself. Only a `shared:` one is named, so one written before the marks is left out too, and `skills` and `flows` are empty for an organisation the usage is not sent to |
+| `machine`                          | the last `machine` annotation before the hour ended, or the machine now                                                                                                                                                                                                       |
 
 The server keeps them in `member_load_hour` of its Postgres database, keyed by the device, the hour, the subject, the subject key and the part, the device being the member's session; a row sent again is ignored. Its `versions_json`, `commits_json`, `skills_json` and `flows_json` hold versioned JSON lists, `{"v":1,"value":[...]}`. To see what it holds:
 
@@ -60,7 +60,7 @@ order by hour desc;
 
 ## What the organisation sees
 
-Whether it shares or not, a device tells each organisation it is connected to a yes or a no, and nothing else, with `POST /load/sharing`: at each check of a server that offers the `insights` feature, and when the `loadSharing` preference changes (ADR-0195). The server keeps the last answer of each device in `load_sharing` (`device_id`, `member_id`, `shares`, `updated_at`).
+Whether it shares or not, a device tells each organisation it is connected to a yes or a no, and nothing else, with `POST /load/sharing`: at each check of a server that offers the `insights` feature, and when the member's choice for it changes (ADR-0195, ADR-0355). The server keeps the last answer of each device in `load_sharing` (`device_id`, `member_id`, `shares`, `updated_at`).
 
 The owners and admins read, in the **Load** tab of the Insights, where a member reads the load of their own devices alone, without who shares:
 

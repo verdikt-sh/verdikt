@@ -133,6 +133,26 @@ export class SyncReturnedTaskService {
       .execute();
   }
 
+  public async deleteCopiesOfTasksAgain({
+    orgId,
+    taskIds,
+  }: {
+    orgId: string;
+    taskIds: readonly string[];
+  }): Promise<void> {
+    if (taskIds.length === 0) {
+      return;
+    }
+    await this.db
+      .updateTable("returned_task")
+      .set({ conversations: "pending" })
+      .where("org_id", "=", orgId)
+      .where("task_id", "in", taskIds)
+      .where("stage", "=", "returned")
+      .where("conversations", "=", "deleted")
+      .execute();
+  }
+
   public async all(): Promise<Omit<ReturnedTask, "owner">[]> {
     const rows = await this.db
       .selectFrom("returned_task")

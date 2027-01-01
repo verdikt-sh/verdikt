@@ -1,4 +1,5 @@
 import { TabLink } from "~/components/app-shell/tab-link";
+import { StayText } from "~/components/stay-text";
 import { Button } from "~/components/ui/button";
 import { FileKindIcon } from "~/components/ui/document-thumbnail";
 import { VersionMark } from "~/components/version-mark";
@@ -57,28 +58,40 @@ function RowBody({
   return (
     <>
       <FileKindIcon kind={file.icon} tone="muted" className="size-4 shrink-0" />
-      <span
-        className="flex min-w-0 flex-1 items-center gap-2 [&_mark]:bg-transparent [&_mark]:text-foreground"
-        title={file.path}
-      >
-        <span className="min-w-0 truncate [&_mark]:font-semibold">
-          <Marked
-            text={file.label.slice(nameStart)}
-            positions={file.positions}
-            offset={nameStart}
-          />
-        </span>
-        {nameStart > 0 && (
-          <span className="min-w-0 shrink-100 truncate text-detail-muted [&_mark]:font-medium">
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span
+          className="flex min-w-0 items-center gap-2 [&_mark]:bg-transparent [&_mark]:text-foreground"
+          title={file.path}
+        >
+          <span className="min-w-0 truncate [&_mark]:font-semibold">
             <Marked
-              text={file.label.slice(0, nameStart - 1)}
+              text={file.label.slice(nameStart)}
               positions={file.positions}
-              offset={0}
+              offset={nameStart}
             />
           </span>
+          {nameStart > 0 && (
+            <span className="min-w-0 shrink-100 truncate text-detail-muted [&_mark]:font-medium">
+              <Marked
+                text={file.label.slice(0, nameStart - 1)}
+                positions={file.positions}
+                offset={0}
+              />
+            </span>
+          )}
+          {file.document !== null && <VersionMark document={file.document} />}
+        </span>
+        {file.stay !== null && (
+          <span className="truncate text-detail-muted">
+            <StayText stay={file.stay} />
+          </span>
         )}
-        {file.document !== null && <VersionMark document={file.document} />}
       </span>
+      {file.stay !== null && (
+        <span className="shrink-0 text-detail-muted tabular-nums">
+          {file.stay.size}
+        </span>
+      )}
       {file.age === null ? (
         file.target === "editor" && (
           <span className="shrink-0 text-detail-muted">
@@ -114,6 +127,7 @@ export function FileRow({
           onMouseMove: option.onPoint,
         };
   const variant = option === undefined ? "file-row" : "file-option";
+  const size = file.stay === null ? "file-row" : "file-row-stay";
   const marks =
     option === undefined
       ? { "data-open": open ? "" : undefined }
@@ -135,7 +149,7 @@ export function FileRow({
     );
   }
   return (
-    <Button asChild variant={variant} size="file-row">
+    <Button asChild variant={variant} size={size}>
       <TabLink
         path={file.path}
         {...choice}

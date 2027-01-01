@@ -12,6 +12,7 @@ import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
 import { CostService } from "@repo/core/modules/cost/cost.service";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
@@ -75,6 +76,7 @@ describe("archiving a task over the host router", () => {
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
       insights: app.get(InsightsService),
+      deviceStorage: app.get(DeviceStorageService),
       labels: app.get(LabelService),
       costs: app.get(CostService),
       team: app.get(TeamService),

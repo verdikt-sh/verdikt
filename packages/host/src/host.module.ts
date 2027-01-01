@@ -4,6 +4,8 @@ import { type DynamicModule, Module } from "@nestjs/common";
 import { CqrsModule } from "@nestjs/cqrs";
 import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-account.module";
 import { CoreAgentProviderModule } from "@repo/core/modules/agent-provider/agent-provider.module";
+import type { PageCachesPort } from "@repo/core/modules/app-storage/adapters/page-caches/page-caches.port";
+import { CoreAppStorageModule } from "@repo/core/modules/app-storage/app-storage.module";
 import { CoreArchiveModule } from "@repo/core/modules/archive/archive.module";
 import { CoreAutomationModule } from "@repo/core/modules/automation/automation.module";
 import { CoreClockModule } from "@repo/core/modules/clock/clock.module";
@@ -16,6 +18,7 @@ import { CoreConversationDownloadModule } from "@repo/core/modules/conversation-
 import { CoreConversationUploadModule } from "@repo/core/modules/conversation-upload/conversation-upload.module";
 import { CoreCostModule } from "@repo/core/modules/cost/cost.module";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreDeviceStorageModule } from "@repo/core/modules/device-storage/device-storage.module";
 import { CoreDocumentModule } from "@repo/core/modules/document/document.module";
 import { CoreExportModule } from "@repo/core/modules/export/export.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
@@ -50,6 +53,7 @@ import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreShareableDocumentModule } from "@repo/core/modules/shareable-document/shareable-document.module";
 import { CoreSkillUseModule } from "@repo/core/modules/skill-use/skill-use.module";
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
+import { CoreStorageMoveModule } from "@repo/core/modules/storage-move/storage-move.module";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
 import { CoreSystemModule } from "@repo/core/modules/system/system.module";
 import { CoreTaskActivityModule } from "@repo/core/modules/task-activity/task-activity.module";
@@ -79,6 +83,7 @@ export interface HostModuleOptions {
   env: Record<string, string> | null;
   run: string | null;
   cipher: SecretCipher;
+  pageCaches?: PageCachesPort;
   testServerFile: string | null;
   testSyncFile?: string | null;
   testReleasesUrl?: string | null;
@@ -99,6 +104,10 @@ function unknownPresence(): Promise<null> {
 }
 
 function letSleep(): void {}
+
+const NO_PAGE_CACHES: PageCachesPort = {
+  clear: () => Promise.resolve(false),
+};
 
 const SILENT_NOTIFIER: NotifierDelegates = {
   notify: () => Promise.resolve(),
@@ -121,6 +130,7 @@ export class HostModule {
     env,
     run,
     cipher,
+    pageCaches,
     testServerFile,
     testSyncFile,
     testReleasesUrl,
@@ -168,6 +178,10 @@ export class HostModule {
         CoreLabelModule,
         CoreFrictionModule,
         CoreInsightsModule,
+        CoreAppStorageModule.forRoot({
+          pageCaches: pageCaches ?? NO_PAGE_CACHES,
+        }),
+        CoreDeviceStorageModule,
         CoreServerUpdateModule,
         CoreTeamModule,
         CoreSessionModule,
@@ -178,6 +192,7 @@ export class HostModule {
         CoreSyncModule.forRoot({ scriptFile: testSyncFile ?? null }),
         CoreConversationDownloadModule,
         CoreConversationUploadModule,
+        CoreStorageMoveModule,
         CorePreferenceModule,
         CoreOpenInModule,
         CoreAgentProviderModule,

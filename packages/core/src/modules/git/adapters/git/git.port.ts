@@ -229,7 +229,14 @@ export type GitMerge =
     }
   | { kind: "failed" };
 
+export interface GitIgnoredPort {
+  list(input: GitRepositoryInput): Promise<string[] | null>;
+  seen(input: GitRepositoryInput): Promise<string[] | null>;
+  among(input: GitPathsInput): Promise<Set<string> | null>;
+}
+
 export interface GitPort {
+  readonly ignored: GitIgnoredPort;
   locate(searchPath: string): Promise<string | null>;
   developerToolsInstalled(): Promise<boolean>;
   version(executable: string): Promise<string | null>;

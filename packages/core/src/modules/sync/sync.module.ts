@@ -42,6 +42,7 @@ import { SyncHolderService } from "@repo/core/modules/sync/services/sync-holder/
 import { SyncIsolateService } from "@repo/core/modules/sync/services/sync-isolate/sync-isolate.service";
 import { SyncLeaveService } from "@repo/core/modules/sync/services/sync-leave/sync-leave.service";
 import { SyncMoveService } from "@repo/core/modules/sync/services/sync-move/sync-move.service";
+import { SyncOnlyOnServerService } from "@repo/core/modules/sync/services/sync-only-on-server/sync-only-on-server.service";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import { SyncProgressService } from "@repo/core/modules/sync/services/sync-progress/sync-progress.service";
@@ -198,6 +199,7 @@ export class CoreSyncModule {
         SyncPokeService,
         SyncRunnersService,
         SyncPushService,
+        SyncOnlyOnServerService,
         SyncLeaveService,
         SyncHolderService,
         SyncMoveService,

@@ -11,6 +11,8 @@ import type {
   ServerAnswer,
   SessionKey,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import { SEND_RULES_FEATURE } from "@repo/server-contract/protocol";
+import { SEND_KINDS, sendRuleOf } from "@repo/server-contract/send-rule";
 
 export class FakeAccessLinks {
   private readonly spent = new Set<string>();
@@ -48,6 +50,12 @@ export class FakeAccessLinks {
         organisation: script.organisation,
         invitedBy: state === "valid" ? link.invitedBy : null,
         email: state === "valid" ? link.email : null,
+        sendRules: script.features.includes(SEND_RULES_FEATURE)
+          ? SEND_KINDS.map((kind) => ({
+              kind,
+              rule: sendRuleOf(kind, script.sending.rules),
+            }))
+          : null,
       },
     };
   }

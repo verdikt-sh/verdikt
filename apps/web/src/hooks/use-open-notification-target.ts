@@ -29,7 +29,7 @@ type TaskNotificationTarget = Exclude<
 >;
 
 const ORGANISATION_PAGES = {
-  storage: { to: "/insights", search: { tab: "storage" } },
+  storage: { to: "/settings/server-storage" },
   unsent: { to: "/settings/organization/not-sent" },
   organisation: { to: "/settings/organization" },
 } as const;

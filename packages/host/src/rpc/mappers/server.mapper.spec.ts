@@ -134,6 +134,7 @@ it("passes an access link through, with its organisation and its server's host a
     invitedBy: "Léa Moreau",
     email: null,
     copiesConversations: true,
+    sendRules: [{ kind: "side", rule: "never" }],
   };
 
   expect(toPendingAccessLink({ link, suggestedName: "Sam Rivera" })).toEqual({
@@ -149,6 +150,7 @@ it("passes an access link through, with its organisation and its server's host a
       invitedBy: "Léa Moreau",
       email: null,
       copiesConversations: true,
+      sendRules: [{ kind: "side", rule: "never" }],
     },
   });
 });
@@ -171,6 +173,7 @@ it("passes an access link the app knows no organisation of through", () => {
         invitedBy: null,
         email: null,
         copiesConversations: true,
+        sendRules: null,
       },
       suggestedName: null,
     }),

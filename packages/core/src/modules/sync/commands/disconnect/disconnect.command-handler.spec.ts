@@ -73,18 +73,24 @@ describe("DisconnectCommandHandler", () => {
       password: "pw",
     });
 
-    await module
-      .get(CommandBus)
-      .execute(new DisconnectCommand({ orgId: CONNECTED_ORGANISATION_ID }));
+    await module.get(CommandBus).execute(
+      new DisconnectCommand({
+        orgId: CONNECTED_ORGANISATION_ID,
+        leavesBehind: false,
+      }),
+    );
 
     await expect(module.get(ServerService).connections()).resolves.toEqual([]);
   });
 
   it("does nothing while the organisation is not connected", async () => {
     await expect(
-      module
-        .get(CommandBus)
-        .execute(new DisconnectCommand({ orgId: CONNECTED_ORGANISATION_ID })),
+      module.get(CommandBus).execute(
+        new DisconnectCommand({
+          orgId: CONNECTED_ORGANISATION_ID,
+          leavesBehind: false,
+        }),
+      ),
     ).resolves.toBeUndefined();
   });
 });

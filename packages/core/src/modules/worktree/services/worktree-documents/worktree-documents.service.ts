@@ -7,6 +7,7 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
   type KeptDocumentReadInput,
   type KeptDocuments,
+  type LeavingDocumentsPort,
   type PutBackDocuments,
   type PutBackFile,
   type PutBackKeptDocuments,
@@ -67,6 +68,10 @@ export class WorktreeDocumentsService {
 
   public keptDocuments(taskId: string): Promise<string[] | null> {
     return this.disk.keptDocuments(taskId);
+  }
+
+  public get leaving(): LeavingDocumentsPort {
+    return this.disk.leaving;
   }
 
   public async keptFiles(taskId: string): Promise<KeptFiles | null> {

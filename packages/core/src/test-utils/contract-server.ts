@@ -30,7 +30,7 @@ import {
 import { frictionsRouterOf } from "@repo/core/test-utils/contract-server-frictions";
 import { insightsRoutersOf } from "@repo/core/test-utils/contract-server-insights";
 import { loadRouterOf } from "@repo/core/test-utils/contract-server-load";
-import { sendingRouter } from "@repo/core/test-utils/contract-server-sending";
+import { sendingRouterOf } from "@repo/core/test-utils/contract-server-sending";
 import { skillUsesRoutersOf } from "@repo/core/test-utils/contract-server-skill-uses";
 import { serverUpdateRouterOf } from "@repo/core/test-utils/contract-server-updates";
 import { SERVER_API_PREFIX, serverContract } from "@repo/server-contract/index";
@@ -82,7 +82,7 @@ function routerOf(api: ServerApiPort) {
   const os = implement(serverContract).$context<StubContext>();
   return os.router({
     costs: costsRouterOf(api),
-    sending: sendingRouter(),
+    sending: sendingRouterOf(api),
     compatibility: {
       get: os.compatibility.get.handler(async ({ context }) => {
         const compatibility = valueOf(await api.compatibility(context.origin));
@@ -201,6 +201,7 @@ function routerOf(api: ServerApiPort) {
           server: { url: context.origin },
           invitedBy: link.invitedBy,
           email: link.email,
+          ...(link.sendRules === null ? {} : { sendRules: link.sendRules }),
         };
       }),
       accept: os.links.accept.handler(async ({ context, input, errors }) => {

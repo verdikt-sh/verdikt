@@ -20,7 +20,10 @@ export function toMoveTaskToOrganisationCommand(
 export function toMoveTaskToPersonalCommand(
   input: MoveTaskToPersonalInput,
 ): MoveTaskToPersonalCommand {
-  return new MoveTaskToPersonalCommand({ taskId: input.taskId });
+  return new MoveTaskToPersonalCommand({
+    taskId: input.taskId,
+    leavesBehind: input.leavesBehind ?? false,
+  });
 }
 
 export function toHasMemberCommentsQuery(

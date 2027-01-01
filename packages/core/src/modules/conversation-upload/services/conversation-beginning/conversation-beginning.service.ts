@@ -43,6 +43,9 @@ export class ConversationBeginningService {
   }
 
   private async firstWritten(file: string): Promise<Date | null> {
+    if ((await this.files.size(file)) === null) {
+      return null;
+    }
     const head = await this.files.read(file, { start: 0, length: HEAD_BYTES });
     const instants = [
       ...Buffer.from(head).toString("utf8").matchAll(WRITTEN_AT),

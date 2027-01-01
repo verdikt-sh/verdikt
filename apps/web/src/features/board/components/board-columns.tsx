@@ -2,11 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { VirtualColumns } from "~/components/virtual-columns";
 import { BoardColumn } from "~/features/board/components/board-column";
+import { useWarmOnPoint } from "~/features/board/hooks/use-warm-on-point";
 import {
   keepBoardScroll,
   readBoardScroll,
   useBoardMembers,
 } from "~/features/board/stores/board";
+import { useShownOffline } from "~/hooks/use-shown-offline";
 
 const COLUMN_WIDTH = 256;
 
@@ -27,6 +29,8 @@ function restoreScroll(scroller: HTMLElement): () => void {
 
 export function BoardColumns() {
   const members = useBoardMembers();
+  const { offline } = useShownOffline();
+  const warming = useWarmOnPoint({ offline });
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
   const restored = useRef(false);
   const reached = useRef(readBoardScroll());
@@ -66,7 +70,12 @@ export function BoardColumns() {
           scrollParent={scroller}
           aria-label="Members"
           renderColumn={(member) => (
-            <BoardColumn member={member} scrollParent={scroller} />
+            <BoardColumn
+              member={member}
+              scrollParent={scroller}
+              warming={warming}
+              offline={offline}
+            />
           )}
         />
       )}

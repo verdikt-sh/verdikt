@@ -22,6 +22,7 @@ import { Route as SettingsSectionRouteImport } from './routes/settings/$section'
 import { Route as SettingsAgentsRouteImport } from './routes/settings/agents'
 import { Route as SettingsNotificationsRouteImport } from './routes/settings/notifications'
 import { Route as SettingsOpenInRouteImport } from './routes/settings/open-in'
+import { Route as SettingsStorageRouteImport } from './routes/settings/storage'
 import { Route as AppArchivedIndexRouteImport } from './routes/_app/archived/index'
 import { Route as AppAutomationsIndexRouteImport } from './routes/_app/automations/index'
 import { Route as AppAutomationsAutomationIdRouteImport } from './routes/_app/automations/$automationId'
@@ -29,6 +30,8 @@ import { Route as AppAutomationsNewRouteImport } from './routes/_app/automations
 import { Route as AppBoardIndexRouteImport } from './routes/_app/board/index'
 import { Route as AppFlowsIndexRouteImport } from './routes/_app/flows/index'
 import { Route as AppFlowsFlowIdRouteImport } from './routes/_app/flows/$flowId'
+import { Route as SettingsOrganizationConnectRouteImport } from './routes/settings/organization_.connect'
+import { Route as SettingsStorageBrowseRouteImport } from './routes/settings/storage_.browse'
 import { Route as AppArchivedFlowConversationsArchivedTaskIdRouteImport } from './routes/_app/archived/flow-conversations/$archivedTaskId'
 import { Route as AppArchivedSessionsArchivedSessionIdRouteImport } from './routes/_app/archived/sessions/$archivedSessionId'
 import { Route as AppArchivedTasksArchivedTaskIdRouteImport } from './routes/_app/archived/tasks/$archivedTaskId'
@@ -64,11 +67,11 @@ const SettingsOrganizationLazyRouteImport = createFileRoute(
 )()
 const SettingsScriptsLazyRouteImport = createFileRoute('/settings/scripts')()
 const SettingsSecretsLazyRouteImport = createFileRoute('/settings/secrets')()
+const SettingsServerStorageLazyRouteImport = createFileRoute(
+  '/settings/server-storage',
+)()
 const SettingsShortcutsLazyRouteImport = createFileRoute(
   '/settings/shortcuts',
-)()
-const SettingsOrganizationConnectLazyRouteImport = createFileRoute(
-  '/settings/organization_/connect',
 )()
 const SettingsOrganizationNotSentLazyRouteImport = createFileRoute(
   '/settings/organization_/not-sent',
@@ -180,12 +183,27 @@ const SettingsSecretsLazyRoute = SettingsSecretsLazyRouteImport.update({
 } as any).lazy(() =>
   import('./routes/settings/secrets.lazy').then((d) => d.Route),
 )
+const SettingsServerStorageLazyRoute =
+  SettingsServerStorageLazyRouteImport.update({
+    id: '/server-storage',
+    path: '/server-storage',
+    getParentRoute: () => SettingsRoute,
+  } as any).lazy(() =>
+    import('./routes/settings/server-storage.lazy').then((d) => d.Route),
+  )
 const SettingsShortcutsLazyRoute = SettingsShortcutsLazyRouteImport.update({
   id: '/shortcuts',
   path: '/shortcuts',
   getParentRoute: () => SettingsRoute,
 } as any).lazy(() =>
   import('./routes/settings/shortcuts.lazy').then((d) => d.Route),
+)
+const SettingsStorageRoute = SettingsStorageRouteImport.update({
+  id: '/storage',
+  path: '/storage',
+  getParentRoute: () => SettingsRoute,
+} as any).lazy(() =>
+  import('./routes/settings/storage.lazy').then((d) => d.Route),
 )
 const AppArchivedIndexRoute = AppArchivedIndexRouteImport.update({
   id: '/archived/',
@@ -237,8 +255,8 @@ const AppFlowsFlowIdRoute = AppFlowsFlowIdRouteImport.update({
 } as any).lazy(() =>
   import('./routes/_app/flows/$flowId.lazy').then((d) => d.Route),
 )
-const SettingsOrganizationConnectLazyRoute =
-  SettingsOrganizationConnectLazyRouteImport.update({
+const SettingsOrganizationConnectRoute =
+  SettingsOrganizationConnectRouteImport.update({
     id: '/organization_/connect',
     path: '/organization/connect',
     getParentRoute: () => SettingsRoute,
@@ -255,6 +273,13 @@ const SettingsOrganizationNotSentLazyRoute =
       (d) => d.Route,
     ),
   )
+const SettingsStorageBrowseRoute = SettingsStorageBrowseRouteImport.update({
+  id: '/storage_/browse',
+  path: '/storage/browse',
+  getParentRoute: () => SettingsRoute,
+} as any).lazy(() =>
+  import('./routes/settings/storage_.browse.lazy').then((d) => d.Route),
+)
 const AppArchivedFlowConversationsArchivedTaskIdRoute =
   AppArchivedFlowConversationsArchivedTaskIdRouteImport.update({
     id: '/archived/flow-conversations/$archivedTaskId',
@@ -465,17 +490,20 @@ export interface FileRoutesByFullPath {
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/open-in': typeof SettingsOpenInRoute
+  '/settings/storage': typeof SettingsStorageRoute
   '/settings/appearance': typeof SettingsAppearanceLazyRoute
   '/settings/general': typeof SettingsGeneralLazyRoute
   '/settings/organization': typeof SettingsOrganizationLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
   '/settings/secrets': typeof SettingsSecretsLazyRoute
+  '/settings/server-storage': typeof SettingsServerStorageLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
   '/settings/': typeof SettingsIndexRoute
   '/automations/$automationId': typeof AppAutomationsAutomationIdRoute
   '/automations/new': typeof AppAutomationsNewRoute
   '/flows/$flowId': typeof AppFlowsFlowIdRoute
-  '/settings/organization/connect': typeof SettingsOrganizationConnectLazyRoute
+  '/settings/organization/connect': typeof SettingsOrganizationConnectRoute
+  '/settings/storage/browse': typeof SettingsStorageBrowseRoute
   '/settings/organization/not-sent': typeof SettingsOrganizationNotSentLazyRoute
   '/archived/': typeof AppArchivedIndexRoute
   '/automations/': typeof AppAutomationsIndexRoute
@@ -515,18 +543,21 @@ export interface FileRoutesByTo {
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/open-in': typeof SettingsOpenInRoute
+  '/settings/storage': typeof SettingsStorageRoute
   '/settings/appearance': typeof SettingsAppearanceLazyRoute
   '/settings/general': typeof SettingsGeneralLazyRoute
   '/settings/organization': typeof SettingsOrganizationLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
   '/settings/secrets': typeof SettingsSecretsLazyRoute
+  '/settings/server-storage': typeof SettingsServerStorageLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
   '/': typeof AppIndexRoute
   '/settings': typeof SettingsIndexRoute
   '/automations/$automationId': typeof AppAutomationsAutomationIdRoute
   '/automations/new': typeof AppAutomationsNewRoute
   '/flows/$flowId': typeof AppFlowsFlowIdRoute
-  '/settings/organization/connect': typeof SettingsOrganizationConnectLazyRoute
+  '/settings/organization/connect': typeof SettingsOrganizationConnectRoute
+  '/settings/storage/browse': typeof SettingsStorageBrowseRoute
   '/settings/organization/not-sent': typeof SettingsOrganizationNotSentLazyRoute
   '/archived': typeof AppArchivedIndexRoute
   '/automations': typeof AppAutomationsIndexRoute
@@ -568,18 +599,21 @@ export interface FileRoutesById {
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/open-in': typeof SettingsOpenInRoute
+  '/settings/storage': typeof SettingsStorageRoute
   '/settings/appearance': typeof SettingsAppearanceLazyRoute
   '/settings/general': typeof SettingsGeneralLazyRoute
   '/settings/organization': typeof SettingsOrganizationLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
   '/settings/secrets': typeof SettingsSecretsLazyRoute
+  '/settings/server-storage': typeof SettingsServerStorageLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
   '/_app/': typeof AppIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/_app/automations/$automationId': typeof AppAutomationsAutomationIdRoute
   '/_app/automations/new': typeof AppAutomationsNewRoute
   '/_app/flows/$flowId': typeof AppFlowsFlowIdRoute
-  '/settings/organization_/connect': typeof SettingsOrganizationConnectLazyRoute
+  '/settings/organization_/connect': typeof SettingsOrganizationConnectRoute
+  '/settings/storage_/browse': typeof SettingsStorageBrowseRoute
   '/settings/organization_/not-sent': typeof SettingsOrganizationNotSentLazyRoute
   '/_app/archived/': typeof AppArchivedIndexRoute
   '/_app/automations/': typeof AppAutomationsIndexRoute
@@ -623,17 +657,20 @@ export interface FileRouteTypes {
     | '/settings/agents'
     | '/settings/notifications'
     | '/settings/open-in'
+    | '/settings/storage'
     | '/settings/appearance'
     | '/settings/general'
     | '/settings/organization'
     | '/settings/scripts'
     | '/settings/secrets'
+    | '/settings/server-storage'
     | '/settings/shortcuts'
     | '/settings/'
     | '/automations/$automationId'
     | '/automations/new'
     | '/flows/$flowId'
     | '/settings/organization/connect'
+    | '/settings/storage/browse'
     | '/settings/organization/not-sent'
     | '/archived/'
     | '/automations/'
@@ -673,11 +710,13 @@ export interface FileRouteTypes {
     | '/settings/agents'
     | '/settings/notifications'
     | '/settings/open-in'
+    | '/settings/storage'
     | '/settings/appearance'
     | '/settings/general'
     | '/settings/organization'
     | '/settings/scripts'
     | '/settings/secrets'
+    | '/settings/server-storage'
     | '/settings/shortcuts'
     | '/'
     | '/settings'
@@ -685,6 +724,7 @@ export interface FileRouteTypes {
     | '/automations/new'
     | '/flows/$flowId'
     | '/settings/organization/connect'
+    | '/settings/storage/browse'
     | '/settings/organization/not-sent'
     | '/archived'
     | '/automations'
@@ -725,11 +765,13 @@ export interface FileRouteTypes {
     | '/settings/agents'
     | '/settings/notifications'
     | '/settings/open-in'
+    | '/settings/storage'
     | '/settings/appearance'
     | '/settings/general'
     | '/settings/organization'
     | '/settings/scripts'
     | '/settings/secrets'
+    | '/settings/server-storage'
     | '/settings/shortcuts'
     | '/_app/'
     | '/settings/'
@@ -737,6 +779,7 @@ export interface FileRouteTypes {
     | '/_app/automations/new'
     | '/_app/flows/$flowId'
     | '/settings/organization_/connect'
+    | '/settings/storage_/browse'
     | '/settings/organization_/not-sent'
     | '/_app/archived/'
     | '/_app/automations/'
@@ -902,11 +945,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsSecretsLazyRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/server-storage': {
+      id: '/settings/server-storage'
+      path: '/server-storage'
+      fullPath: '/settings/server-storage'
+      preLoaderRoute: typeof SettingsServerStorageLazyRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/shortcuts': {
       id: '/settings/shortcuts'
       path: '/shortcuts'
       fullPath: '/settings/shortcuts'
       preLoaderRoute: typeof SettingsShortcutsLazyRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/storage': {
+      id: '/settings/storage'
+      path: '/storage'
+      fullPath: '/settings/storage'
+      preLoaderRoute: typeof SettingsStorageRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/_app/archived/': {
@@ -962,7 +1019,7 @@ declare module '@tanstack/react-router' {
       id: '/settings/organization_/connect'
       path: '/organization/connect'
       fullPath: '/settings/organization/connect'
-      preLoaderRoute: typeof SettingsOrganizationConnectLazyRouteImport
+      preLoaderRoute: typeof SettingsOrganizationConnectRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/organization_/not-sent': {
@@ -970,6 +1027,13 @@ declare module '@tanstack/react-router' {
       path: '/organization/not-sent'
       fullPath: '/settings/organization/not-sent'
       preLoaderRoute: typeof SettingsOrganizationNotSentLazyRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/storage_/browse': {
+      id: '/settings/storage_/browse'
+      path: '/storage/browse'
+      fullPath: '/settings/storage/browse'
+      preLoaderRoute: typeof SettingsStorageBrowseRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/_app/archived/flow-conversations/$archivedTaskId': {
@@ -1236,14 +1300,17 @@ interface SettingsRouteChildren {
   SettingsAgentsRoute: typeof SettingsAgentsRoute
   SettingsNotificationsRoute: typeof SettingsNotificationsRoute
   SettingsOpenInRoute: typeof SettingsOpenInRoute
+  SettingsStorageRoute: typeof SettingsStorageRoute
   SettingsAppearanceLazyRoute: typeof SettingsAppearanceLazyRoute
   SettingsGeneralLazyRoute: typeof SettingsGeneralLazyRoute
   SettingsOrganizationLazyRoute: typeof SettingsOrganizationLazyRoute
   SettingsScriptsLazyRoute: typeof SettingsScriptsLazyRoute
   SettingsSecretsLazyRoute: typeof SettingsSecretsLazyRoute
+  SettingsServerStorageLazyRoute: typeof SettingsServerStorageLazyRoute
   SettingsShortcutsLazyRoute: typeof SettingsShortcutsLazyRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
-  SettingsOrganizationConnectLazyRoute: typeof SettingsOrganizationConnectLazyRoute
+  SettingsOrganizationConnectRoute: typeof SettingsOrganizationConnectRoute
+  SettingsStorageBrowseRoute: typeof SettingsStorageBrowseRoute
   SettingsOrganizationNotSentLazyRoute: typeof SettingsOrganizationNotSentLazyRoute
   SettingsNotificationsToolsSplatRoute: typeof SettingsNotificationsToolsSplatRoute
 }
@@ -1253,14 +1320,17 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsAgentsRoute: SettingsAgentsRoute,
   SettingsNotificationsRoute: SettingsNotificationsRoute,
   SettingsOpenInRoute: SettingsOpenInRoute,
+  SettingsStorageRoute: SettingsStorageRoute,
   SettingsAppearanceLazyRoute: SettingsAppearanceLazyRoute,
   SettingsGeneralLazyRoute: SettingsGeneralLazyRoute,
   SettingsOrganizationLazyRoute: SettingsOrganizationLazyRoute,
   SettingsScriptsLazyRoute: SettingsScriptsLazyRoute,
   SettingsSecretsLazyRoute: SettingsSecretsLazyRoute,
+  SettingsServerStorageLazyRoute: SettingsServerStorageLazyRoute,
   SettingsShortcutsLazyRoute: SettingsShortcutsLazyRoute,
   SettingsIndexRoute: SettingsIndexRoute,
-  SettingsOrganizationConnectLazyRoute: SettingsOrganizationConnectLazyRoute,
+  SettingsOrganizationConnectRoute: SettingsOrganizationConnectRoute,
+  SettingsStorageBrowseRoute: SettingsStorageBrowseRoute,
   SettingsOrganizationNotSentLazyRoute: SettingsOrganizationNotSentLazyRoute,
   SettingsNotificationsToolsSplatRoute: SettingsNotificationsToolsSplatRoute,
 }

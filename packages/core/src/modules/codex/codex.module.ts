@@ -1,5 +1,3 @@
-import { dirname, join } from "node:path";
-
 import { Module } from "@nestjs/common";
 import type { AgentTokenSource } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import {
@@ -48,10 +46,7 @@ const LEFTOVER_FOLDER = "codex-sessions";
           ? new FakeCodexAdapter()
           : new NodeCodexAdapter({
               processes,
-              leftoverFolder: join(
-                dirname(config.getSqlitePath()),
-                LEFTOVER_FOLDER,
-              ),
+              leftoverFolder: config.dataPath(LEFTOVER_FOLDER),
             }),
       inject: [CoreConfigService, ProcessService],
     },
@@ -66,8 +61,8 @@ const LEFTOVER_FOLDER = "codex-sessions";
         config.getAdapterMode() === "fake"
           ? new FakeCodexCliAdapter()
           : new NodeCodexCliAdapter({
-              home: join(dirname(config.getSqlitePath()), HOME_FOLDER),
-              printFolder: join(dirname(config.getSqlitePath()), PRINT_FOLDER),
+              home: config.dataPath(HOME_FOLDER),
+              printFolder: config.dataPath(PRINT_FOLDER),
               processes,
               shell,
               logger: logging.child({ context: "codex" }),

@@ -31,6 +31,7 @@ import {
 } from "~/features/task-view/lib/document-rows";
 import { formatAge } from "~/lib/age";
 import { formatCount } from "~/lib/count";
+import type { DocumentStay } from "~/lib/document-stay";
 import {
   countOver,
   filesOf,
@@ -55,6 +56,7 @@ type DocumentListProps = {
   unreadComments: ReadonlyMap<string, number>;
   notShared: ReadonlyMap<string, string>;
   notSent: ReadonlyMap<string, string>;
+  stays: ReadonlyMap<string, DocumentStay>;
 };
 
 const LAYOUTS = [
@@ -117,6 +119,7 @@ export function DocumentList({
   unreadComments,
   notShared,
   notSent,
+  stays,
 }: DocumentListProps) {
   const [column, setColumn] = useState<HTMLElement | null>(null);
   const columns = useCardColumns(column);
@@ -155,6 +158,7 @@ export function DocumentList({
           unreadComments={unreadCommentsOf(document)}
           notShared={notSharedOf(document)}
           notSent={notSent.get(document.front.path) ?? null}
+          stay={stays.get(document.front.path) ?? null}
         />
       ))
     ) : (
@@ -177,6 +181,7 @@ export function DocumentList({
             unreadComments={unreadCommentsOf(document)}
             notShared={notSharedOf(document)}
             notSent={notSent.get(document.front.path) ?? null}
+            stay={stays.get(document.front.path) ?? null}
           />
         ))}
       </div>

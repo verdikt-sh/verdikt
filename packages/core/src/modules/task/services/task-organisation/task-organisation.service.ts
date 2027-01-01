@@ -131,7 +131,10 @@ export class TaskOrganisationService implements OnModuleInit, TaskSpaces {
   }
 
   private async giveBack(input: TaskReturn): Promise<void> {
-    await this.tasks.returnToPersonal(input);
+    await this.tasks.returnToPersonal({
+      ...input,
+      at: this.clock.now(),
+    });
     this.events.publishAll(
       (input.taskIds ?? []).map(
         (taskId) => new TaskReturnedToPersonalEvent(taskId, input.orgId),

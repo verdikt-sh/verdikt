@@ -480,8 +480,8 @@ describe.each(ADAPTERS)("AccountFolderService $name", ({ create }) => {
 describe("AccountFolderService for an agent that refuses links", () => {
   const LAYOUT: AccountFolderLayout = {
     provider: "claude",
-    accounts: "accounts",
-    conversations: "conversations",
+    accounts: "claude-accounts",
+    conversations: "claude-conversations",
     kept: [{ seen: "projects", kept: "" }],
     links: [],
     copies: ["settings"],
@@ -503,7 +503,7 @@ describe("AccountFolderService for an agent that refuses links", () => {
     await mkdir(own);
     const logger = new FakeLoggerAdapter();
     const folders = new AccountFolderService(
-      new NodeAccountFolderAdapter({ root: join(base, "accounts") }),
+      new NodeAccountFolderAdapter({ root: join(base, "claude-accounts") }),
       LAYOUT,
       new LoggingService(logger),
     );
@@ -511,7 +511,7 @@ describe("AccountFolderService for an agent that refuses links", () => {
       base,
       own,
       logger,
-      folder: join(base, "accounts", ACCOUNT),
+      folder: join(base, "claude-accounts", ACCOUNT),
       prepare: () =>
         folders.prepare(ACCOUNT, {
           folder: own,

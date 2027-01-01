@@ -54,6 +54,7 @@ import type {
   ServerIncompatibility,
   ServerLink,
   ServerMembership,
+  ServerReach,
   ServerSession,
   ServerSessionState,
 } from "@repo/core/modules/server/domain/server/server.types";
@@ -79,6 +80,7 @@ import {
   ServerConnectionsService,
 } from "@repo/core/modules/server/services/server-connections/server-connections.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
+import { ServerOfferedService } from "@repo/core/modules/server/services/server-offered/server-offered.service";
 import { ServerUpdatesService } from "@repo/core/modules/server/services/server-updates/server-updates.service";
 import {
   type HolderSource,
@@ -121,6 +123,7 @@ export class ServerService {
     private readonly preferences: PreferenceService,
     private readonly copies: ConversationCopiesService,
     public readonly updates: ServerUpdatesService,
+    public readonly offered: ServerOfferedService,
   ) {}
 
   public async connections(): Promise<ServerConnection[]> {
@@ -197,6 +200,17 @@ export class ServerService {
 
   public check(orgId: string): Promise<void> {
     return this.calls.check(orgId);
+  }
+
+  public async checkOffer(orgId: string): Promise<void> {
+    await this.check(orgId);
+    if (this.reachOf(orgId)?.knowsOffer === false) {
+      await this.check(orgId);
+    }
+  }
+
+  public renewReaches(): void {
+    this.registry.renewReaches();
   }
 
   public async checkAll(): Promise<void> {
@@ -299,6 +313,18 @@ export class ServerService {
 
   public offersAt(origin: string, feature: string): boolean {
     return this.features.offersAt(origin, feature);
+  }
+
+  public reachOf(orgId: string): ServerReach | null {
+    const state = this.registry.peek(orgId);
+    return state?.link === "reachable"
+      ? {
+          id: state.reach,
+          knowsOffer:
+            state.offerSeenIn === state.reach &&
+            this.features.releaseOf(orgId) !== null,
+        }
+      : null;
   }
 
   public releaseOf(orgId: string): string | null {

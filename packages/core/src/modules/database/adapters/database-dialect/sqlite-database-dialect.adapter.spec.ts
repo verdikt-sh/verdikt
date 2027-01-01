@@ -157,6 +157,25 @@ describe("SqliteDatabaseDialectAdapter", () => {
       });
     });
 
+    it("waits for the disk only while it is asked to", async () => {
+      const adapter = new SqliteDatabaseDialectAdapter({
+        filename: join(temporaryDirectory(), "app.db"),
+      });
+      const database = connect(adapter);
+      const usual = await pragma(database, "synchronous");
+
+      const asked = await adapter.durably(() =>
+        pragma(database, "synchronous"),
+      );
+      await expect(
+        adapter.durably(() => Promise.reject(new Error("full"))),
+      ).rejects.toThrow("full");
+
+      expect([usual, asked, await pragma(database, "synchronous")]).toEqual([
+        1, 2, 1,
+      ]);
+    });
+
     it("keeps a new file in incremental auto_vacuum after migrating and reopening", async () => {
       const filename = join(temporaryDirectory(), "app.db");
       const database = open(filename);
@@ -194,6 +213,31 @@ describe("SqliteDatabaseDialectAdapter", () => {
 
       expect(afterDelete).toBe(full);
       expect(statSync(filename).size).toBeLessThan(full / 10);
+    });
+
+    it("gives room back a slice at a time, and stops where little is left free", async () => {
+      const filename = join(temporaryDirectory(), "app.db");
+      const adapter = new SqliteDatabaseDialectAdapter({ filename });
+      expect(adapter.giveRoomBack()).toBe(false);
+      const database = connect(adapter);
+      await fillNotes(database);
+      for (let copies = 0; copies < 3; copies += 1) {
+        await sql`insert into note (body) select body from note`.execute(
+          database,
+        );
+      }
+      await sql`delete from note`.execute(database);
+      const free = Number(await pragma(database, "freelist_count"));
+
+      let slices = 0;
+      while (adapter.giveRoomBack()) {
+        slices += 1;
+      }
+
+      const left = Number(await pragma(database, "freelist_count"));
+      expect(slices).toBeGreaterThan(1);
+      expect(left).toBeLessThanOrEqual(2048);
+      expect(free - left).toBeGreaterThan(slices * 500);
     });
 
     it("opens a file created without auto_vacuum and leaves it in mode 0", async () => {
@@ -353,6 +397,52 @@ describe("SqliteDatabaseDialectAdapter", () => {
       } finally {
         process.umask(previous);
       }
+    });
+
+    it.each([
+      {
+        what: "those the user pins, and removes the others",
+        value:
+          '{"v":1,"value":{"pinned":[{"kind":"backups","id":"app.db.2026-11-01T00-00-00-000Z.0001-note.bak"},{"kind":"logs","id":"app.db.2026-11-02T00-00-00-000Z.0002-note.bak"}]}}',
+        days: ["01", "03", "04", "05"],
+      },
+      {
+        what: "all of them while the choices of the user cannot be read",
+        value: '{"v":9,"value":"unknown"}',
+        days: ["01", "02", "03", "04", "05"],
+      },
+      {
+        what: "all of them when the choices are damaged",
+        value: "{ not json",
+        days: ["01", "02", "03", "04", "05"],
+      },
+      {
+        what: "the three latest when no backup is pinned",
+        value: '{"v":1,"value":{"pinned":[]}}',
+        days: ["03", "04", "05"],
+      },
+    ])("keeps $what", async ({ value, days }) => {
+      const directory = temporaryDirectory();
+      const filename = join(directory, "app.db");
+      const database = open(filename);
+      await sql`create table preference (name text primary key, value text)`.execute(
+        database,
+      );
+      await sql`insert into preference values ('deviceStorage', ${value})`.execute(
+        database,
+      );
+
+      for (const day of ["01", "02", "03", "04", "05"]) {
+        await backUp({ database, filename, day });
+      }
+
+      expect(
+        namesIn(directory).filter((name) => name.endsWith(".bak")),
+      ).toEqual(
+        days.map(
+          (day) => `app.db.2026-11-${day}T00-00-00-000Z.00${day}-note.bak`,
+        ),
+      );
     });
 
     it("keeps only the three most recent backups of its file", async () => {

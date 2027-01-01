@@ -5,6 +5,8 @@ export default defineConfig({
     host: "src/entry.ts",
     watchdog: "src/watchdog.ts",
     "pty-process": "src/pty-process.ts",
+    "apart-reader":
+      "../core/src/modules/database/adapters/database-dialect/apart-reader.client.ts",
     "test-agents": "src/test-agents.ts",
   },
   format: "esm",

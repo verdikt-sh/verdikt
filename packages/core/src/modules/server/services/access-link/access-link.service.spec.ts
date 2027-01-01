@@ -208,6 +208,7 @@ describe("AccessLinkService", () => {
       invitedBy: "Léa Moreau",
       email: null,
       copiesConversations: false,
+      sendRules: null,
     };
     await expect(
       Promise.all([links.current(), links.current()]),
@@ -260,6 +261,7 @@ describe("AccessLinkService", () => {
       invitedBy: null,
       email: null,
       copiesConversations: false,
+      sendRules: null,
     });
     expect(api.inspections).toBe(0);
   });
@@ -687,6 +689,7 @@ describe("AccessLinkService", () => {
         invitedBy: null,
         email: null,
         copiesConversations: false,
+        sendRules: null,
       });
     },
   );

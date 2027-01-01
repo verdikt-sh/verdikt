@@ -6,9 +6,11 @@ import {
   Bot,
   BuildingComplex,
   FileTerminal,
+  HardDrive,
   Keyboard,
   KeyRound,
   Palette,
+  Server,
   Settings2,
 } from "lucide-react";
 
@@ -43,6 +45,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
       { section: "appearance", icon: Palette },
       { section: "notifications", icon: Bell },
       { section: "shortcuts", icon: Keyboard },
+      { section: "storage", icon: HardDrive },
     ],
   },
   {
@@ -56,7 +59,10 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   },
   {
     label: "Organization",
-    items: [{ section: "organization", icon: BuildingComplex }],
+    items: [
+      { section: "organization", icon: BuildingComplex },
+      { section: "server-storage", icon: Server },
+    ],
   },
 ];
 
@@ -71,6 +77,15 @@ type SettingsNavProps = {
   platform?: string | null;
   onFind: (setting: Setting) => void;
 };
+
+function shownItems(
+  items: readonly NavItem[],
+  inOrganisation: boolean,
+): readonly NavItem[] {
+  return items.filter(
+    ({ section }) => inOrganisation || section !== "server-storage",
+  );
+}
 
 function BackToApp({ back }: { back: AppScreen }) {
   return (
@@ -138,23 +153,25 @@ export function SettingsNav({
               >
                 {group.label}
               </div>
-              {group.items.map(({ section, icon: Icon }) => (
-                <Button
-                  key={section}
-                  asChild
-                  variant="sidebar-nav"
-                  size="nav-row"
-                >
-                  <Link to={settingsPath(section)}>
-                    <Icon aria-hidden="true" />
-                    <span className="truncate">
-                      {section === "organization"
-                        ? organization
-                        : SETTINGS_SECTION_LABELS[section]}
-                    </span>
-                  </Link>
-                </Button>
-              ))}
+              {shownItems(group.items, inOrganisation).map(
+                ({ section, icon: Icon }) => (
+                  <Button
+                    key={section}
+                    asChild
+                    variant="sidebar-nav"
+                    size="nav-row"
+                  >
+                    <Link to={settingsPath(section)}>
+                      <Icon aria-hidden="true" />
+                      <span className="truncate">
+                        {section === "organization"
+                          ? organization
+                          : SETTINGS_SECTION_LABELS[section]}
+                      </span>
+                    </Link>
+                  </Button>
+                ),
+              )}
             </div>
           ))}
         </SettingsSearch>

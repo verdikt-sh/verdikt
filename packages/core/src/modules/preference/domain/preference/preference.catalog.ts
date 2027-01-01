@@ -7,6 +7,11 @@ import {
   LIGHT_THEMES,
 } from "@repo/core/libs/themes/theme-ids.gen";
 import { keepsOwnPreferences } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
+import {
+  DEVICE_STORAGE_CHOICES_DEFAULTS,
+  type DeviceStorageChoices,
+  deviceStorageChoicesSchema,
+} from "@repo/core/modules/preference/domain/preference/device-storage-choices.catalog";
 import { z } from "zod";
 
 const themeModeSchema = z.enum(["system", "light", "dark"]);
@@ -132,16 +137,6 @@ const REPORT_WRITER_JSON = versionedJson(
 
 export type ReportWriter = z.infer<typeof reportWriterSchema>;
 
-const loadSharingSchema = z
-  .strictObject({
-    organisationId: z.uuid(),
-    memberId: z.uuid(),
-    since: z.iso.datetime(),
-  })
-  .nullable();
-
-export type LoadSharing = z.infer<typeof loadSharingSchema>;
-
 const serverUpdatesSchema = z.record(
   z.uuid(),
   z.strictObject({
@@ -152,6 +147,15 @@ const serverUpdatesSchema = z.record(
 );
 
 export type ServerUpdates = z.infer<typeof serverUpdatesSchema>;
+
+const signedOutOrganisationsSchema = z.record(
+  z.uuid(),
+  z.strictObject({ name: z.string(), origin: z.url() }),
+);
+
+export type SignedOutOrganisations = z.infer<
+  typeof signedOutOrganisationsSchema
+>;
 
 const shortcutChordSchema = z.strictObject({
   key: z.string().min(1).max(32),
@@ -200,9 +204,10 @@ export interface PreferenceValues {
   reportWriter: ReportWriter;
   reportPostsWithGh: boolean;
   reportAttachesActions: boolean;
-  loadSharing: LoadSharing;
   shortcuts: ShortcutChanges;
   serverUpdates: ServerUpdates;
+  signedOutOrganisations: SignedOutOrganisations;
+  deviceStorage: DeviceStorageChoices;
 }
 
 export type PreferenceName = keyof PreferenceValues;
@@ -270,9 +275,16 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   ),
   reportPostsWithGh: new PreferenceDefinition(z.boolean(), true),
   reportAttachesActions: new PreferenceDefinition(z.boolean(), true),
-  loadSharing: new PreferenceDefinition(loadSharingSchema, null),
   shortcuts: new PreferenceDefinition(shortcutChangesSchema, {}),
   serverUpdates: new PreferenceDefinition(serverUpdatesSchema, {}),
+  signedOutOrganisations: new PreferenceDefinition(
+    signedOutOrganisationsSchema,
+    {},
+  ),
+  deviceStorage: new PreferenceDefinition(
+    deviceStorageChoicesSchema,
+    DEVICE_STORAGE_CHOICES_DEFAULTS,
+  ),
 };
 
 export const PREFERENCE_NAMES: readonly PreferenceName[] =

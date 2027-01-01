@@ -88,6 +88,27 @@ describe("WakeSyncCommandHandler", () => {
     expect([close.mock.calls.length, check.mock.calls.length]).toEqual([1, 1]);
   });
 
+  it("starts a new reach before anything else, then learns again what the server offers", async () => {
+    const server = module.get(ServerService);
+    const { orgId } = await server.connect({
+      server: "https://verdikt.northwind.dev",
+      email: "alex@northwind.dev",
+      password: "pw",
+    });
+    const before = server.reachOf(orgId)?.id ?? 0;
+
+    const woken = module
+      .get(CommandBus)
+      .execute(new WakeSyncCommand({ orgId: null }));
+
+    expect(server.reachOf(orgId)).toEqual({
+      id: before + 1,
+      knowsOffer: false,
+    });
+    await woken;
+    expect(server.reachOf(orgId)).toEqual({ id: before + 1, knowsOffer: true });
+  });
+
   it("says in the log a check that fails, and leaves the socket closed until the next trigger", async () => {
     await module.get(ServerService).connect({
       server: "https://verdikt.northwind.dev",

@@ -7,6 +7,8 @@ import {
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { ClosableRun } from "@repo/core/libs/async/closable-run";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import type { HeldAmount } from "@repo/core/modules/device-storage/device-storage.service";
+import { SendingChangedEvent } from "@repo/core/modules/device-storage/domain/sending-state/sending-changed.event";
 import {
   ANNOTATION_REPOSITORY,
   type AnnotationRepositoryPort,
@@ -44,6 +46,7 @@ import {
   type LoadSharer,
   LoadSharerService,
 } from "@repo/core/modules/load/services/load-sharer/load-sharer.service";
+import { WaitingLoadService } from "@repo/core/modules/load/services/waiting-load/waiting-load.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
@@ -70,7 +73,10 @@ const LIMITS: LoadUploadLimits = {
   osLongest: LOAD_OS_LONGEST,
 };
 
-type UploadEvent = ServerStateChangedEvent | ServerCheckedEvent;
+type UploadEvent =
+  | ServerStateChangedEvent
+  | ServerCheckedEvent
+  | SendingChangedEvent;
 
 function chunksOf<Item>(items: readonly Item[], size: number): Item[][] {
   const chunks: Item[][] = [];
@@ -80,7 +86,7 @@ function chunksOf<Item>(items: readonly Item[], size: number): Item[][] {
   return chunks;
 }
 
-@EventsHandler(ServerStateChangedEvent, ServerCheckedEvent)
+@EventsHandler(ServerStateChangedEvent, ServerCheckedEvent, SendingChangedEvent)
 @Injectable()
 export class LoadUploadService
   implements
@@ -108,6 +114,7 @@ export class LoadUploadService
     private readonly rows: LoadUploadDomainService,
     private readonly server: ServerService,
     private readonly sharers: LoadSharerService,
+    private readonly waitingLoad: WaitingLoadService,
     private readonly repos: RepoService,
     private readonly tasks: TaskService,
     private readonly system: SystemService,
@@ -116,6 +123,7 @@ export class LoadUploadService
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "load-upload" });
+    sharers.holdWith((orgId) => this.waiting(orgId));
   }
 
   public onApplicationBootstrap(): void {
@@ -138,16 +146,27 @@ export class LoadUploadService
     await closing;
   }
 
+  private warnUnsent(error: unknown): void {
+    this.logger.warn("the load could not be sent to the server", {
+      err: error,
+    });
+  }
+
   private async drain(): Promise<void> {
-    const sharer = await this.sharers.sharer();
-    if (sharer === null) {
-      return;
-    }
+    await Promise.all(
+      (await this.sharers.sharers()).map(async (sharer) => {
+        try {
+          await this.drainFor(sharer);
+        } catch (error) {
+          this.warnUnsent(error);
+        }
+      }),
+    );
+  }
+
+  private async drainFor(sharer: LoadSharer): Promise<void> {
     const before = LoadTime.hourOf(this.clock.now());
-    const upload =
-      (await this.sent.getById(
-        LoadUploadAggregate.idOf(sharer.organisationId, sharer.memberId),
-      )) ?? LoadUploadAggregate.start(sharer);
+    const upload = await this.uploadOf(sharer);
     while (await this.maySend(sharer)) {
       const batch = await this.nextBatch(upload.from(sharer.since), before);
       const last = batch.at(-1);
@@ -157,7 +176,7 @@ export class LoadUploadService
       const hours = batch.filter(
         ({ group }) => new LoadGroupVO(group).known() !== null,
       );
-      const rows = await this.rowsOf(hours);
+      const rows = await this.rowsOf(hours, sharer);
       const chunks = chunksOf(rows, LOAD_HOURS_LARGEST_BATCH);
       for (const [index, chunk] of chunks.entries()) {
         if (index > 0 && !(await this.maySend(sharer))) {
@@ -183,8 +202,30 @@ export class LoadUploadService
     }
   }
 
+  private async uploadOf(sharer: LoadSharer): Promise<LoadUploadAggregate> {
+    return (
+      (await this.sent.getById(
+        LoadUploadAggregate.idOf(sharer.organisationId, sharer.memberId),
+      )) ?? LoadUploadAggregate.start(sharer)
+    );
+  }
+
+  private async waiting(orgId: string): Promise<HeldAmount> {
+    const sharer = await this.sharers.sharerWith(orgId);
+    if (sharer === null) {
+      return { count: 0, bytes: null };
+    }
+    const upload = await this.uploadOf(sharer);
+    const count = await this.waitingLoad.countAfter(
+      upload.from(sharer.since),
+      LoadTime.hourOf(this.clock.now()),
+    );
+    return { count, bytes: null };
+  }
+
   private async rowsOf(
     hours: readonly RollUpAggregate[],
+    { organisationId }: LoadSharer,
   ): Promise<SharedLoadHour[]> {
     const first = hours.at(0);
     const last = hours.at(-1);
@@ -205,6 +246,7 @@ export class LoadUploadService
       taskRepos,
       machine: LoadMachines.of(this.system.machine()),
       limits: LIMITS,
+      namesUsage: await this.sharers.namesUsage(organisationId),
     });
   }
 
@@ -263,10 +305,9 @@ export class LoadUploadService
   }
 
   private async maySend(sharer: LoadSharer): Promise<boolean> {
-    const current = await this.sharers.sharer();
+    const current = await this.sharers.sharerWith(sharer.organisationId);
     return (
-      current?.organisationId === sharer.organisationId &&
-      current.memberId === sharer.memberId &&
+      current?.memberId === sharer.memberId &&
       current.since.getTime() === sharer.since.getTime() &&
       (await this.mayUpload(sharer.organisationId))
     );
@@ -276,7 +317,8 @@ export class LoadUploadService
     return (
       !this.rounds.isClosed &&
       (await this.server.connection(orgId))?.link === "reachable" &&
-      this.server.offers(orgId, LOAD_FEATURE)
+      this.server.offers(orgId, LOAD_FEATURE) &&
+      (await this.sharers.takes(orgId))
     );
   }
 }

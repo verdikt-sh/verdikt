@@ -1,4 +1,4 @@
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 import { type DynamicModule, Global, Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
@@ -51,9 +51,7 @@ function createProcessAdapter(
 function createRegistryAdapter(config: CoreConfigService): ProcessRegistryPort {
   return config.getAdapterMode() === "fake"
     ? new InMemoryProcessRegistryAdapter()
-    : new FileProcessRegistryAdapter(
-        join(dirname(config.getSqlitePath()), "processes.json"),
-      );
+    : new FileProcessRegistryAdapter(config.dataPath("processes.json"));
 }
 
 function createWatchdogAdapter(
@@ -64,7 +62,7 @@ function createWatchdogAdapter(
     ? new FakeWatchdogAdapter()
     : new NodeWatchdogAdapter({
         args,
-        logFile: join(dirname(config.getSqlitePath()), "logs", "watchdog.log"),
+        logFile: join(config.dataPath("logs"), "watchdog.log"),
       });
 }
 

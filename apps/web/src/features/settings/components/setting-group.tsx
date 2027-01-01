@@ -5,6 +5,7 @@ import { useFoundSetting } from "~/features/settings/hooks/use-found-setting";
 import type { Setting } from "~/features/settings/lib/setting";
 
 type SettingGroupProps = {
+  mark?: ReactNode;
   note?: ReactNode;
   action?: ReactNode;
   titleRef?: Ref<HTMLHeadingElement>;

@@ -37,6 +37,7 @@ const ownerSchema = z.object({
     "tool-call",
     "mcp-server",
     "variant-clone",
+    "stored-files",
     "lane-worktree",
     "claude-account",
     "agent-account",

@@ -8,6 +8,10 @@ The organisation's server, as this device sees it: the session that connects the
 The organisation's self-hosted Verdikt server, which the app connects to by its address.
 _Avoid_: backend, cloud, instance
 
+**Organisation signed out of**:
+An organisation whose session on this device ended without the user leaving it (ADR-0357).
+_Avoid_: former organisation, disconnected organisation
+
 **Server address**:
 The https origin the user types to reach the server, with http accepted on this device only.
 _Avoid_: server URL, endpoint
@@ -75,6 +79,10 @@ _Avoid_: share link, permalink
 **Link**:
 Whether the server answered the last call this launch: unchecked, reachable or unreachable.
 _Avoid_: connection status, connectivity, online
+
+**Reach**:
+The time during which the server answers without a break, from the moment the **Link** becomes reachable until it no longer is, or until the computer wakes from sleep, which starts a new one. Each has a number, so what was read in one is known to be old in the next.
+_Avoid_: online period, uptime
 
 **Check**:
 The call to the server that learns whether the versions go together, the link, and whether the session still holds.

@@ -1,10 +1,11 @@
 import { Injectable } from "@nestjs/common";
 import type { AnnotationAggregate } from "@repo/core/modules/load/domain/annotation/annotation.aggregate";
-import { HOUR_MS } from "@repo/core/modules/load/domain/load.catalog";
+import {
+  HOUR_MS,
+  PlayedNames,
+} from "@repo/core/modules/load/domain/load.catalog";
 import type { LoadMachine } from "@repo/core/modules/load/domain/load.types";
 import type { RollUpAggregate } from "@repo/core/modules/load/domain/roll-up/roll-up.aggregate";
-
-const LIST_SEPARATOR = ",";
 
 const USER_IN_REMOTE = /^[^@/]+@/u;
 
@@ -51,6 +52,7 @@ export interface LoadUploadInput {
   taskRepos: ReadonlyMap<string, string>;
   machine: LoadMachine;
   limits: LoadUploadLimits;
+  namesUsage: boolean;
 }
 
 interface HourNotes {
@@ -108,10 +110,7 @@ function valuesOf(kind: string, value: string): string[] {
     return value.split(" ", 1);
   }
   return kind === "skill" || kind === "flow"
-    ? value
-        .split(LIST_SEPARATOR)
-        .map((name) => name.trim())
-        .filter((name) => name !== "")
+    ? PlayedNames.sharedIn(value)
     : [value];
 }
 
@@ -231,8 +230,8 @@ export class LoadUploadDomainService {
       memoryPeak: figures.memoryPeak,
       versions: namesToSend(notes.versions, limits),
       commits: of("commit"),
-      skills: of("skill"),
-      flows: of("flow"),
+      skills: input.namesUsage ? of("skill") : [],
+      flows: input.namesUsage ? of("flow") : [],
       machine: machineToSend(notes.machine ?? input.machine, limits),
     };
   }

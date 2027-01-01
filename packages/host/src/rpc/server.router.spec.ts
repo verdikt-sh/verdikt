@@ -15,6 +15,7 @@ import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
 import { CostService } from "@repo/core/modules/cost/cost.service";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
@@ -169,6 +170,7 @@ describe("server access link procedures over a message port", () => {
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
       insights: app.get(InsightsService),
+      deviceStorage: app.get(DeviceStorageService),
       labels: app.get(LabelService),
       costs: app.get(CostService),
       team: app.get(TeamService),
@@ -225,6 +227,7 @@ describe("server access link procedures over a message port", () => {
         invitedBy: "Léa Moreau",
         email: null,
         copiesConversations: false,
+        sendRules: null,
       },
       suggestedName: "Alex Martin",
     });
@@ -251,6 +254,7 @@ describe("server access link procedures over a message port", () => {
         invitedBy: null,
         email: null,
         copiesConversations: false,
+        sendRules: null,
       },
       suggestedName: "Alex Martin",
     });
@@ -419,6 +423,7 @@ describe("server member procedures over a message port", () => {
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
       insights: app.get(InsightsService),
+      deviceStorage: app.get(DeviceStorageService),
       labels: app.get(LabelService),
       costs: app.get(CostService),
       team: app.get(TeamService),
@@ -470,6 +475,25 @@ describe("server member procedures over a message port", () => {
           role: "member",
           deviceCount: 2,
           you: false,
+        },
+      ],
+    });
+  });
+
+  it("names the organization it was signed out of, with its server", async () => {
+    await expect(client.server.listSignedOut()).resolves.toEqual({
+      organisations: [],
+    });
+
+    await script({ session: "revoked" });
+    await safe(client.server.check(ORG));
+
+    await expect(client.server.listSignedOut()).resolves.toEqual({
+      organisations: [
+        {
+          orgId: CONNECTED_ORGANISATION_ID,
+          name: "Northwind",
+          origin: "https://verdikt.northwind.dev",
         },
       ],
     });
@@ -576,6 +600,7 @@ describe("server member procedures over a message port", () => {
       perMonth: null,
       fullInDays: null,
       since: "2026-12-01T10:00:00.000Z",
+      whenFull: "stop",
     };
     await script({ features: ["insights"], insights: { alerts: [alert] } });
     const stream = await client.insights.watchStorageStatus({ after: 0 });
@@ -594,6 +619,7 @@ describe("server member procedures over a message port", () => {
             runningOut: true,
             since: alert.since,
             detail: [alert],
+            pending: [],
           },
         ],
         next: expect.any(Number),
@@ -724,9 +750,28 @@ describe("server member procedures over a message port", () => {
           count: 4,
           percent: 21,
           runningOut: false,
-          policy: { keep: true, maxAgeDays: 90, maxBytes: 20_000, revision: 2 },
+          policy: {
+            keep: true,
+            maxAgeDays: 90,
+            afterArchiveDays: 7,
+            maxBytes: 20_000,
+            whenFull: "stop",
+            revision: 2,
+          },
+          heldBytes: 900,
+          canStop: true,
+          pending: null,
         },
       ],
+      fixedKinds: [{ kind: "costs", bytes: 300, count: 2 }],
+      limit: {
+        maxBytes: 9_000,
+        percent: 47,
+        runningOut: false,
+        revision: 1,
+        pending: null,
+      },
+      heldUntil: null,
     };
     const figures = { cpuMedian: 12.5, cpuPeak: 180, memoryPeak: 2_000_000 };
     const seen = "2026-12-10T08:00:00.000Z";
@@ -770,11 +815,19 @@ describe("server member procedures over a message port", () => {
       kind: "conversations",
       keep: true,
       maxAgeDays: 90,
+      afterArchiveDays: null,
       maxBytes: null,
+      whenFull: "delete",
     } as const;
 
     await expect(client.insights.previewStoragePolicy(limits)).resolves.toEqual(
-      { bytes: 1_200, count: 3, revision: 1 },
+      {
+        bytes: 1_200,
+        count: 3,
+        revision: 1,
+        heldBytes: null,
+        effectiveAt: null,
+      },
     );
     await expect(
       codeOfCall(() =>
@@ -791,7 +844,7 @@ describe("server member procedures over a message port", () => {
         confirmed: true,
         revision: 1,
       }),
-    ).resolves.toEqual({ revision: 2 });
+    ).resolves.toEqual({ revision: 2, effectiveAt: null });
     await expect(
       codeOfCall(() =>
         client.insights.setStoragePolicy({
@@ -801,6 +854,124 @@ describe("server member procedures over a message port", () => {
         }),
       ),
     ).resolves.toBe(EXCEPTION_CODES.STORAGE_POLICY_CHANGED);
+  });
+
+  it("lets an admin undo a deletion that waits, and limit what the server keeps in all", async () => {
+    const byMember = [{ memberId: null, name: null, bytes: 1_200, count: 3 }];
+    await script({
+      features: ["insights", "storage-policies"],
+      insights: {
+        leaving: { bytes: 1_200, count: 3 },
+        breakdown: { byMember, byRepo: [], byTaskState: [] },
+      },
+    });
+    const kind = "conversations";
+
+    await expect(
+      client.insights.setStoragePolicy({
+        ...ORG,
+        kind,
+        keep: true,
+        maxAgeDays: null,
+        afterArchiveDays: 7,
+        maxBytes: null,
+        whenFull: "stop",
+        confirmed: true,
+        revision: 1,
+      }),
+    ).resolves.toEqual({ revision: 2, effectiveAt: expect.any(String) });
+    await expect(
+      client.insights.undoStoragePolicy({ ...ORG, kind, revision: 2 }),
+    ).resolves.toEqual({ revision: 3, effectiveAt: null });
+    await expect(
+      codeOfCall(() =>
+        client.insights.undoStoragePolicy({ ...ORG, kind, revision: 3 }),
+      ),
+    ).resolves.toBe(EXCEPTION_CODES.STORAGE_NOTHING_PENDING);
+    await expect(
+      client.insights.previewStorageLimit({ ...ORG, maxBytes: 9_000 }),
+    ).resolves.toEqual({ bytes: 0, effectiveAt: null });
+    await expect(
+      client.insights.setStorageLimit({ ...ORG, maxBytes: 9_000, revision: 0 }),
+    ).resolves.toEqual({ revision: 1 });
+    await expect(client.insights.storageBreakdown(ORG)).resolves.toEqual({
+      byMember,
+      byRepo: [],
+      byTaskState: [],
+    });
+  });
+
+  it("tells a member the storage policies, without a size", async () => {
+    const policy = {
+      keep: true,
+      maxAgeDays: 90,
+      afterArchiveDays: null,
+      maxBytes: null,
+      whenFull: "delete",
+    } as const;
+    await script({
+      features: ["insights", "storage-policies"],
+      insights: {
+        storage: {
+          total: 4_200,
+          disk: null,
+          perMonth: null,
+          curve: [],
+          kinds: [
+            {
+              kind: "conversations",
+              bytes: 4_200,
+              count: 4,
+              percent: null,
+              runningOut: false,
+              policy: { ...policy, revision: 1 },
+              heldBytes: 0,
+            },
+          ],
+          fixedKinds: [],
+          limit: {
+            maxBytes: 9_000,
+            percent: 47,
+            runningOut: false,
+            revision: 1,
+          },
+        },
+      },
+    });
+
+    await expect(client.insights.storagePolicies(ORG)).resolves.toEqual({
+      kinds: [{ kind: "conversations", ...policy, pending: null }],
+      limit: { maxBytes: 9_000, pending: null },
+      heldUntil: null,
+    });
+  });
+
+  it("sends SERVER.TOO_OLD for the storage policies of a server that tells members none", async () => {
+    await script({ features: ["insights"] });
+
+    await expect(
+      codeOfCall(() => client.insights.storagePolicies(ORG)),
+    ).resolves.toBe(EXCEPTION_CODES.SERVER_TOO_OLD);
+  });
+
+  it("sends SERVER.TOO_OLD for a storage rule the server does not know, and changes nothing", async () => {
+    await script({ features: ["insights"] });
+
+    await expect(
+      codeOfCall(() =>
+        client.insights.setStoragePolicy({
+          ...ORG,
+          kind: "conversations",
+          keep: true,
+          maxAgeDays: null,
+          afterArchiveDays: 7,
+          maxBytes: null,
+          whenFull: "delete",
+          confirmed: true,
+          revision: 1,
+        }),
+      ),
+    ).resolves.toBe(EXCEPTION_CODES.SERVER_TOO_OLD);
   });
 
   it("sends SERVER.TOO_OLD for the insights of a server that does not offer them", async () => {
@@ -843,6 +1014,7 @@ describe("server procedures over a message port", () => {
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
       insights: app.get(InsightsService),
+      deviceStorage: app.get(DeviceStorageService),
       labels: app.get(LabelService),
       costs: app.get(CostService),
       team: app.get(TeamService),

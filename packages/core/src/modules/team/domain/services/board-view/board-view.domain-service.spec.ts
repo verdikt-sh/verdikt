@@ -5,6 +5,13 @@ const CREATED = "2026-11-01T09:00:00.000Z";
 const ARCHIVED = "2026-11-02T09:00:00.000Z";
 const EDITED = "2026-11-03T09:00:00.000Z";
 
+const AWAY = {
+  isAway: true,
+  isLoading: false,
+  keptUntil: null,
+  isPinned: false,
+};
+
 describe("BoardViewDomainService", () => {
   const views = new BoardViewDomainService();
 
@@ -17,7 +24,13 @@ describe("BoardViewDomainService", () => {
             taskId: "task",
             memberId: "grace",
             title: "Their task",
-            documents: 2,
+            documents: {
+              count: 2,
+              awayBytes: 12,
+              isLoading: false,
+              keptUntil: new Date("2026-11-10T09:00:00.000Z"),
+              isPinned: false,
+            },
             changedAt: new Date(EDITED),
             activity: null,
           },
@@ -32,7 +45,13 @@ describe("BoardViewDomainService", () => {
           taskId: "task",
           memberId: "grace",
           title: "Their task",
-          documents: 2,
+          documents: {
+            count: 2,
+            awayBytes: 12,
+            isLoading: false,
+            keptUntil: "2026-11-10T09:00:00.000Z",
+            isPinned: false,
+          },
           changedAt: EDITED,
           activity: null,
         },
@@ -74,6 +93,7 @@ describe("BoardViewDomainService", () => {
             contentHash: "hash-plan",
             title: null,
             excerpt: null,
+            keeping: AWAY,
           },
         ],
         next: 3,
@@ -97,6 +117,7 @@ describe("BoardViewDomainService", () => {
       contentHash: "hash-spec",
       title: "spec.pdf",
       excerpt: "",
+      keeping: AWAY,
     };
     const view = views.task({
       task: {
@@ -126,6 +147,7 @@ describe("BoardViewDomainService", () => {
         openComments: 0,
         title: "spec.pdf",
         excerpt: "",
+        keeping: AWAY,
       },
     ]);
   });

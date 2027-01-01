@@ -3,10 +3,12 @@ import type {
   DocumentBytes,
   DocumentKind,
   FileRead,
+  MemberDocument,
+  MemberDocumentCopyState,
   MemberTaskView,
 } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "~/components/ui/tooltip";
@@ -96,6 +98,13 @@ const LINKS: ReaderLinks = {
   editorName: "Zed",
 };
 
+const AWAY: MemberDocumentCopyState = {
+  isAway: true,
+  isLoading: false,
+  keptUntil: null,
+  isPinned: false,
+};
+
 class FakeIntersectionObserver {
   public observe(): void {
     return;
@@ -133,7 +142,21 @@ function memberTab(path: string, kind: DocumentKind) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  const view: MemberTaskView = {
+  client.setQueryData(
+    memberTaskQuery(TASK_ID).queryKey,
+    memberView(path, { kind, keeping: null }),
+  );
+  return tabOf(client, {
+    path,
+    source: { kind: "member", owner: { name: "Grace Hopper" } },
+  });
+}
+
+function memberView(
+  path: string,
+  { kind, keeping }: Pick<MemberDocument, "kind" | "keeping">,
+): MemberTaskView {
+  return {
     task: {
       taskId: TASK_ID,
       title: "Their task",
@@ -155,15 +178,11 @@ function memberTab(path: string, kind: DocumentKind) {
         openComments: 0,
         title: path,
         excerpt: "",
+        keeping,
       },
     ],
     next: 0,
   };
-  client.setQueryData(memberTaskQuery(TASK_ID).queryKey, view);
-  return tabOf(client, {
-    path,
-    source: { kind: "member", owner: { name: "Grace Hopper" } },
-  });
 }
 
 function taskTab(path: string, kind: DocumentKind) {
@@ -321,6 +340,74 @@ it("draws a member's image, read through the team", async () => {
     path: "diagram.png",
   });
   expect(host.readBytes).not.toHaveBeenCalled();
+});
+
+it("says at once that a member's document is downloading, then draws it", async () => {
+  const read = Promise.withResolvers<FileRead>();
+  const bytes = Promise.withResolvers<DocumentBytes>();
+  host.readMemberDocument.mockReturnValue(read.promise);
+  host.readMemberBytes.mockReturnValue(bytes.promise);
+  const client = new QueryClient();
+  client.setQueryData(
+    memberTaskQuery(TASK_ID).queryKey,
+    memberView("spec.pdf", { kind: "pdf", keeping: AWAY }),
+  );
+  render(
+    tabOf(client, {
+      path: "spec.pdf",
+      source: { kind: "member", owner: { name: "Grace Hopper" } },
+    }),
+  );
+
+  expect(screen.getByRole("status")).toHaveTextContent(/^Downloading from/u);
+  read.resolve(unreadable(5));
+  await vi.waitFor(() => {
+    expect(host.readMemberBytes).toHaveBeenCalled();
+  });
+  expect(screen.getByRole("status")).toHaveTextContent(/^Downloading from/u);
+  bytes.resolve(bytesOf("spec.pdf", "application/pdf"));
+  expect(
+    await screen.findByRole("img", { name: "Page 1 of 2" }),
+  ).toBeInTheDocument();
+});
+
+it("opens a member's document by itself once it is here, though its read failed", async () => {
+  host.readMemberDocument.mockRejectedValueOnce(
+    new ORPCError("TEAM.DOCUMENT_UNAVAILABLE"),
+  );
+  host.readMemberDocument.mockResolvedValue(unreadable(5));
+  host.readMemberBytes.mockResolvedValue(
+    bytesOf("spec.pdf", "application/pdf"),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { queryKey } = memberTaskQuery(TASK_ID);
+  client.setQueryData(
+    queryKey,
+    memberView("spec.pdf", { kind: "pdf", keeping: AWAY }),
+  );
+  render(
+    tabOf(client, {
+      path: "spec.pdf",
+      source: { kind: "member", owner: { name: "Grace Hopper" } },
+    }),
+  );
+  await screen.findByText("spec.pdf is on the server, which can't be reached");
+
+  act(() => {
+    client.setQueryData(
+      queryKey,
+      memberView("spec.pdf", {
+        kind: "pdf",
+        keeping: { ...AWAY, isAway: false },
+      }),
+    );
+  });
+
+  expect(
+    await screen.findByRole("img", { name: "Page 1 of 2" }, { timeout: 4000 }),
+  ).toBeInTheDocument();
 });
 
 it("shows a member's other file as a card with no action, the file not being in a folder of this device", async () => {

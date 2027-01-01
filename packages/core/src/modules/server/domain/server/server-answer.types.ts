@@ -45,6 +45,20 @@ export type ConversationCopiesPage = {
   nextCursor: string | null;
 };
 
+export type ServerSideFile = {
+  id: string;
+  path: string;
+  chunks: number;
+  bytes: number;
+  hash: string;
+  complete: boolean;
+};
+
+export type ServerSideFilesPage = {
+  files: readonly ServerSideFile[];
+  nextCursor: string | null;
+};
+
 export type ConversationChunkContent = { hash: string; gzip: Uint8Array };
 
 export type ReadConversationChunkRefusal = "copy-gone" | "chunk-gone";
@@ -75,8 +89,3 @@ export type FrictionsStored = { stored: number };
 export type PutFrictionsRefusal = "invalid";
 
 export type ForbiddenRefusal = "forbidden";
-
-export type SetStoragePolicyRefusal =
-  | ForbiddenRefusal
-  | "confirmation-needed"
-  | "policy-changed";

@@ -71,8 +71,11 @@ it("says a file is not shared, naming the organisation that does not keep its ki
   renderBanner(ORG_ID, "spec.pdf");
 
   expect(
-    await screen.findByText("Not shared: PDFs are not kept by Northwind"),
+    await screen.findByText("Not shared: PDFs are not kept by Northwind."),
   ).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "Comments still go, with the passage they quote.",
+  );
 });
 
 it("shows nothing for a file the organisation keeps", async () => {

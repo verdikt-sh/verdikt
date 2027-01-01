@@ -2,6 +2,7 @@ import {
   type BeforeApplicationShutdown,
   Inject,
   Injectable,
+  type OnModuleInit,
 } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { CoalescedRun } from "@repo/core/libs/async/coalesced-run";
@@ -18,6 +19,8 @@ import { receivedCostsOf } from "@repo/core/modules/cost/mappers/shared-cost.map
 import { CostOutboxService } from "@repo/core/modules/cost/services/cost-outbox/cost-outbox.service";
 import { CostOwnerService } from "@repo/core/modules/cost/services/cost-owner/cost-owner.service";
 import { CostWatchService } from "@repo/core/modules/cost/services/cost-watch/cost-watch.service";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
+import { SendingChangedEvent } from "@repo/core/modules/device-storage/domain/sending-state/sending-changed.event";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
@@ -50,17 +53,22 @@ type CostSyncTrigger =
   | CostsSavedEvent
   | OrganisationReachedEvent
   | ResendStartedEvent
+  | SendingChangedEvent
   | ServerStateChangedEvent;
 
 @EventsHandler(
   CostsSavedEvent,
   OrganisationReachedEvent,
   ResendStartedEvent,
+  SendingChangedEvent,
   ServerStateChangedEvent,
 )
 @Injectable()
 export class CostSyncService
-  implements IEventHandler<CostSyncTrigger>, BeforeApplicationShutdown
+  implements
+    IEventHandler<CostSyncTrigger>,
+    OnModuleInit,
+    BeforeApplicationShutdown
 {
   private readonly logger: LoggerPort;
   private readonly lanes = new Map<string, Lane>();
@@ -74,9 +82,20 @@ export class CostSyncService
     private readonly server: ServerService,
     private readonly clock: ClockService,
     private readonly changes: CostWatchService,
+    private readonly storage: DeviceStorageService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "cost-sync" });
+  }
+
+  public onModuleInit(): void {
+    this.storage.holdWith({
+      kind: "costs",
+      held: async (orgId) => ({
+        count: await this.outbox.countWaiting(orgId),
+        bytes: null,
+      }),
+    });
   }
 
   public async handle(event: CostSyncTrigger): Promise<void> {
@@ -88,6 +107,13 @@ export class CostSyncService
         this.stop(event.orgId);
       }
       this.changes.changed();
+      return;
+    }
+    if (event instanceof SendingChangedEvent) {
+      const lane = this.lanes.get(event.orgId) ?? null;
+      if (lane !== null) {
+        await this.send(lane);
+      }
       return;
     }
     if (event instanceof ResendStartedEvent) {
@@ -227,10 +253,13 @@ export class CostSyncService
         await this.exchanges.forgotten(forgotten);
         continue;
       }
-      const { slots, sessions, sent } = await this.outbox.waiting(
-        exchange,
-        COSTS_PER_PAGE,
-      );
+      if (!(await this.storage.takes(orgId, "costs"))) {
+        return;
+      }
+      const { slots, sessions, sent } = await this.outbox.waiting(exchange, {
+        limit: COSTS_PER_PAGE,
+        withTitles: await this.storage.sends(orgId, "conversations"),
+      });
       if (slots.length + sessions.length === 0) {
         return;
       }

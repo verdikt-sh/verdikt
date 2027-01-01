@@ -1,8 +1,10 @@
 import { accountEmailSchema } from "@repo/sdk/server";
 import { useState } from "react";
 
+import { useStorageChoices } from "~/api/server-storage.queries";
 import { useConnect } from "~/api/server.mutations";
 import { useKnownConnections } from "~/api/server.queries";
+import { SentList } from "~/components/sent-list";
 import {
   type ConnectError,
   ConnectForm,
@@ -21,6 +23,7 @@ type Attempt = {
 };
 
 type ConnectContainerProps = {
+  server?: string | undefined;
   onConnected?: () => void;
 };
 
@@ -75,8 +78,12 @@ function errorOf(failure: Failure | null): ConnectError | null {
   };
 }
 
-export function ConnectContainer({ onConnected }: ConnectContainerProps) {
+export function ConnectContainer({
+  server,
+  onConnected,
+}: ConnectContainerProps) {
   const connect = useConnect();
+  const choices = useStorageChoices().data ?? null;
   const { connections } = useKnownConnections();
   const [attempt, setAttempt] = useState<Attempt>({
     failure: null,
@@ -95,9 +102,19 @@ export function ConnectContainer({ onConnected }: ConnectContainerProps) {
     <>
       {refusal.dialog}
       <ConnectForm
+        initialServer={server ?? ""}
         pending={connect.isPending}
         error={refusal.line ?? errorOf(failure)}
         failedBefore={attempt.failed}
+        sent={
+          <SentList
+            organisation={null}
+            rules={null}
+            copiesConversations
+            choices={choices}
+            mayReturn
+          />
+        }
         onConnect={(typed) => {
           const values = { ...typed, email: typed.email.trim() };
           const unfit = codeOfUnfit(values);

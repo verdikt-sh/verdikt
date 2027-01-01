@@ -21,7 +21,7 @@ const ACTION_LABELS: Record<NotificationKind, string> = {
   "needs-you": "Review",
   "step-failed": "Review",
   comment: "Open thread",
-  storage: "Open Storage",
+  storage: "Open Server storage",
 };
 
 const KIND_ICONS: Record<

@@ -12,4 +12,5 @@ export type RestoreEnd =
 
 export type AwaitRestoreResponseDto = RestoreEnd & {
   conflict: RestoreConflict | null;
+  lostDocuments: string[];
 };

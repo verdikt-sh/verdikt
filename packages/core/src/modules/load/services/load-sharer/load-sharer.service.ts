@@ -1,5 +1,8 @@
 import { Injectable } from "@nestjs/common";
-import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import {
+  DeviceStorageService,
+  type HeldSource,
+} from "@repo/core/modules/device-storage/device-storage.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
 
 export interface LoadSharer {
@@ -11,18 +14,37 @@ export interface LoadSharer {
 @Injectable()
 export class LoadSharerService {
   public constructor(
-    private readonly preferences: PreferenceService,
+    private readonly storage: DeviceStorageService,
     private readonly server: ServerService,
   ) {}
 
-  public async sharer(): Promise<LoadSharer | null> {
-    const sharing = await this.preferences.get("loadSharing");
-    if (sharing === null) {
-      return null;
-    }
-    const membership = await this.server.membership(sharing.organisationId);
-    return membership !== null && membership.memberId === sharing.memberId
-      ? { ...membership, since: new Date(sharing.since) }
-      : null;
+  public async sharers(): Promise<LoadSharer[]> {
+    const connections = await this.server.connections();
+    const sharers = await Promise.all(
+      connections.map(({ orgId }) => this.sharerWith(orgId)),
+    );
+    return sharers.filter((sharer) => sharer !== null);
+  }
+
+  public async sharerWith(orgId: string): Promise<LoadSharer | null> {
+    const since = await this.storage.sendingSince(orgId, "load");
+    const membership = await this.server.membership(orgId);
+    return since === null ||
+      membership === null ||
+      !(await this.storage.sends(orgId, "load"))
+      ? null
+      : { ...membership, since };
+  }
+
+  public holdWith(held: HeldSource["held"]): void {
+    this.storage.holdWith({ kind: "load", held });
+  }
+
+  public namesUsage(orgId: string): Promise<boolean> {
+    return this.storage.sends(orgId, "usage");
+  }
+
+  public takes(orgId: string): Promise<boolean> {
+    return this.storage.takes(orgId, "load");
   }
 }

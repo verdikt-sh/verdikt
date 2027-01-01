@@ -108,6 +108,12 @@ export class ConversationUploadAggregate extends Entity<ConversationUploadProps>
     return this.props.state === "following";
   }
 
+  public get takesSides(): boolean {
+    return (
+      this.props.nextSeq > 0 && ["following", "missing"].includes(this.state)
+    );
+  }
+
   public belongsTo({ orgId, owner }: ConversationUploadOwner): boolean {
     return this.props.orgId === orgId && this.props.owner === owner;
   }

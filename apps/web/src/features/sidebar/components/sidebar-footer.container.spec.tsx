@@ -451,7 +451,7 @@ it("shows an organisation being left as Leaving… in the footer's menu", async 
       mutationKey: orpc.sync.disconnect.mutationKey(),
       mutationFn: () => new Promise(() => undefined),
     })
-    .execute(CONTOSO.orgId);
+    .execute({ orgId: CONTOSO.orgId });
 
   await openMenu(/Northwind/);
 

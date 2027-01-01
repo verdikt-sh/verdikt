@@ -45,6 +45,7 @@ import {
 
 import "~/features/reader/components/find/find.css";
 import { useFindBar } from "~/features/reader/hooks/use-find-bar";
+import { useMemberDocumentState } from "~/features/reader/hooks/use-member-document-state";
 import { useOpenFile } from "~/features/reader/hooks/use-open-file";
 import type { PanelActions } from "~/features/reader/hooks/use-panel-actions";
 import type { ShownPlace } from "~/features/reader/hooks/use-panel-state";
@@ -229,7 +230,8 @@ export function TabReader({
   actions,
 }: TabReaderProps) {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
-  const file = useFileContent({ taskId, path }, source);
+  const { isAway, canOpen } = useMemberDocumentState({ taskId, path }, source);
+  const file = useFileContent({ taskId, path }, { source, canOpen });
   const missing = useMissingAtFirstRead(file, () => {
     actions.leaveOut(path);
   });
@@ -288,7 +290,7 @@ export function TabReader({
       </>
     ) : null;
   if (file.data === undefined) {
-    return <NotLoaded error={file.error} source={source} name={name} />;
+    return <NotLoaded error={file.error} isAway={isAway} name={name} />;
   }
   const read = file.data;
   if (missing) return <div className="min-h-0 flex-1" />;
@@ -336,7 +338,7 @@ export function TabReader({
           tabKey={readerKeyOf({ taskId, path })}
           kind={drawn}
           read={read}
-          ofMember={source.kind === "member"}
+          member={source.kind === "member" ? { isAway, canOpen } : null}
         />
       </div>
     );

@@ -3,41 +3,25 @@ import {
   type CommandPlan,
   type CommandRunner,
   type InputAt,
+  isAnswerOf,
   type OutputAt,
   planned,
   type RunnerInput,
 } from "@repo/host/command/command-plan";
 import { mistyped } from "@repo/host/command/command-refusal";
+import { keptText } from "@repo/host/command/kept-text";
+import { storedKindOf } from "@repo/host/command/stored-kinds";
 
-const KINDS = [
-  "conversations",
-  "documents",
-  "comments",
-  "frictions",
-  "skill-uses",
-  "load",
-] as const;
 const HELP = "verdikt help storage keep";
 
 type Limits = InputAt<"insights.previewStoragePolicy">;
 type Policy = OutputAt<"insights.storage">["kinds"][number]["policy"];
 
-function limitText({ keep, maxAgeDays, maxBytes }: Limits): string {
-  if (!keep) {
-    return "nothing";
-  }
-  const limits = [
-    ...(maxAgeDays === null ? [] : [`${String(maxAgeDays)} days`]),
-    ...(maxBytes === null ? [] : [`${bytesText(maxBytes)} at most`]),
-  ];
-  return limits.length === 0 ? "everything, forever" : limits.join(", ");
-}
-
 export class StorageKeepRunner implements CommandRunner<"storage keep"> {
   public async plan(input: RunnerInput<"storage keep">): Promise<CommandPlan> {
     const { shared, at } = input;
     const { insights } = at.host;
-    const kind = this.kindOf(input.words.kind);
+    const kind = storedKindOf(input.words.kind, HELP);
     const organization = await at.names.organization(shared.organization);
     const orgId = organization.id;
     const { kinds } = await insights.storage({ orgId, period: "30d" });
@@ -49,7 +33,7 @@ export class StorageKeepRunner implements CommandRunner<"storage keep"> {
       count === 0
         ? "It erases nothing now."
         : `It erases ${String(count)} now, ${bytesText(bytes)}, for everybody.`;
-    const keeps = `Keeps ${limitText(limits)}.`;
+    const keeps = `Keeps ${keptText(limits)}.`;
     return {
       kind: "do",
       preview: `${keeps} ${erases} Nothing was done.`,
@@ -62,26 +46,28 @@ export class StorageKeepRunner implements CommandRunner<"storage keep"> {
           },
         }),
       ],
-      after: () =>
-        Promise.resolve({
-          data: { ...limits, erased: { count, bytes } },
-          text: `Changed what is kept of ${kind}. ${keeps}`,
-        }),
+      after: (answers) => {
+        const effectiveAt =
+          answers.find((answer) =>
+            isAnswerOf("insights.setStoragePolicy", answer),
+          )?.output.effectiveAt ?? null;
+        const waits =
+          effectiveAt === null
+            ? ""
+            : ` It erases on ${effectiveAt}. Undo: verdikt storage undo ${kind}`;
+        return Promise.resolve({
+          data: { ...limits, erased: { count, bytes }, effectiveAt },
+          text: `Changed what is kept of ${kind}. ${keeps}${waits}`,
+        });
+      },
     };
-  }
-
-  private kindOf(word: string): (typeof KINDS)[number] {
-    const found = KINDS.find((kind) => kind === word);
-    if (found === undefined) {
-      throw mistyped(`The server stores: ${KINDS.join(", ")}.`, HELP);
-    }
-    return found;
   }
 
   private asked(
     { days, bytes, forever, nothing }: RunnerInput<"storage keep">["options"],
     now: Policy | null,
-  ): Pick<Limits, "keep" | "maxAgeDays" | "maxBytes"> {
+  ): Omit<Limits, "orgId" | "kind"> {
+    const whenFull = now?.whenFull ?? "delete";
     if (forever || nothing) {
       if (days !== null || bytes !== null || (forever && nothing)) {
         throw mistyped(
@@ -89,7 +75,13 @@ export class StorageKeepRunner implements CommandRunner<"storage keep"> {
           HELP,
         );
       }
-      return { keep: forever, maxAgeDays: null, maxBytes: null };
+      return {
+        keep: forever,
+        maxAgeDays: null,
+        afterArchiveDays: null,
+        maxBytes: null,
+        whenFull,
+      };
     }
     if (days === null && bytes === null) {
       throw mistyped("Say --days, --bytes, --forever or --nothing.", HELP);
@@ -98,6 +90,8 @@ export class StorageKeepRunner implements CommandRunner<"storage keep"> {
       keep: true,
       maxAgeDays:
         days === null ? (now?.maxAgeDays ?? null) : daysOf(days, HELP),
+      afterArchiveDays: now?.afterArchiveDays ?? null,
+      whenFull,
       maxBytes: bytes === null ? (now?.maxBytes ?? null) : bytesOf(bytes, HELP),
     };
   }

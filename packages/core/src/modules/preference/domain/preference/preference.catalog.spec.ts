@@ -68,9 +68,10 @@ describe("PREFERENCE_CATALOG", () => {
       "reportWriter",
       "reportPostsWithGh",
       "reportAttachesActions",
-      "loadSharing",
       "shortcuts",
       "serverUpdates",
+      "signedOutOrganisations",
+      "deviceStorage",
     ]);
     expect(PREFERENCE_CATALOG.localIdentity.defaultValue).toBeNull();
     expect(PREFERENCE_CATALOG.organisationIdentities.defaultValue).toEqual({});
@@ -89,7 +90,6 @@ describe("PREFERENCE_CATALOG", () => {
     expect(PREFERENCE_CATALOG.reportWriter.defaultValue).toBe("agent");
     expect(PREFERENCE_CATALOG.reportPostsWithGh.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.reportAttachesActions.defaultValue).toBe(true);
-    expect(PREFERENCE_CATALOG.loadSharing.defaultValue).toBeNull();
     expect(PREFERENCE_CATALOG.shortcuts.defaultValue).toEqual({});
   });
 

@@ -169,6 +169,20 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(followed.map(({ id }) => id)).toEqual([idOf(4), idOf(5)]);
     });
 
+    it("finds the uploads of the sessions asked, whoever owns them", async () => {
+      const other = { ...OWNER, owner: idOf(900) };
+      await uploads.save([
+        uploadOf(1),
+        uploadOf(2, { owner: other }),
+        uploadOf(3),
+      ]);
+
+      const found = await uploads.findOfSessions([idOf(101), idOf(102)]);
+
+      expect(found.map(({ id }) => id)).toEqual([idOf(1), idOf(2)]);
+      await expect(uploads.findOfSessions([])).resolves.toEqual([]);
+    });
+
     it("deletes an upload", async () => {
       const upload = uploadOf(1);
       await uploads.save(upload);

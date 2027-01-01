@@ -7,6 +7,10 @@ const LOCAL_IDENTITY = "localIdentity";
 
 export const SEED_DATABASE = "app.db";
 
+export function seedRepo(userData: string, name: string): string {
+  return join(userData, "seed-repos", name);
+}
+
 type Identity = { orgId: string; owner: string };
 
 export type SeededStatus = "idle" | "unread" | "failed";
@@ -25,7 +29,9 @@ export type SeedTaskInput = {
   pinned?: boolean;
   state?: "on" | "off";
   worktree?: "ready" | "failed";
+  worktreePath?: string;
   archivedAt?: Date;
+  touchedAt?: Date;
   archivedDocuments?: number;
   sessions?: readonly SeedSessionInput[];
 };
@@ -74,7 +80,7 @@ function repoIdOf(
   name: string,
   at: string,
 ): string {
-  const root = join(userData, "seed-repos", name);
+  const root = seedRepo(userData, name);
   const row = database.prepare("select id from repo where root = ?").get(root);
   if (typeof row?.id === "string") {
     return row.id;
@@ -100,7 +106,7 @@ function inTransaction<T>(database: DatabaseSync, write: () => T): T {
   }
 }
 
-function branchOf(taskId: string): string {
+export function branchOf(taskId: string): string {
   return `seed/${taskId}`;
 }
 
@@ -123,6 +129,29 @@ export function seedTasks(
     const insertWorktree = database.prepare(
       "insert into worktree (task_id, repo_id, path, branch, status, failure, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?)",
     );
+    const writeSessions = (
+      taskId: string,
+      {
+        sessions,
+        touchedAt,
+      }: { sessions: readonly SeedSessionInput[]; touchedAt: number },
+    ): void => {
+      for (const [place, session] of sessions.entries()) {
+        const createdAt = new Date(touchedAt - place * 1000).toISOString();
+        insertSession.run(
+          session.id ?? randomUUID(),
+          taskId,
+          randomUUID(),
+          session.title,
+          session.title,
+          session.status ?? "idle",
+          session.archivedAt?.toISOString() ?? null,
+          createdAt,
+          createdAt,
+          createdAt,
+        );
+      }
+    };
     const worktrees = join(userData, "seed-worktrees");
     return inTransaction(database, () => {
       const first = nextPosition(database);
@@ -131,12 +160,14 @@ export function seedTasks(
         const id = task.id ?? randomUUID();
         const archivedAt = task.archivedAt?.toISOString() ?? null;
         const repoName = task.repoName ?? "platform";
+        const touchedAt = task.touchedAt?.getTime() ?? now;
+        const touched = new Date(touchedAt).toISOString();
         insertTask.run(
           id,
           orgId,
           owner,
-          at,
-          at,
+          touched,
+          touched,
           task.title,
           repoName,
           first + index,
@@ -150,7 +181,7 @@ export function seedTasks(
           const repoId =
             repoIds.get(repoName) ?? repoIdOf(database, userData, repoName, at);
           repoIds.set(repoName, repoId);
-          const path = join(worktrees, id);
+          const path = task.worktreePath ?? join(worktrees, id);
           mkdirSync(path, { recursive: true });
           const failed = task.worktree === "failed";
           insertWorktree.run(
@@ -164,21 +195,7 @@ export function seedTasks(
             at,
           );
         }
-        for (const [place, session] of (task.sessions ?? []).entries()) {
-          const createdAt = new Date(now - place * 1000).toISOString();
-          insertSession.run(
-            session.id ?? randomUUID(),
-            id,
-            randomUUID(),
-            session.title,
-            session.title,
-            session.status ?? "idle",
-            session.archivedAt?.toISOString() ?? null,
-            createdAt,
-            createdAt,
-            createdAt,
-          );
-        }
+        writeSessions(id, { sessions: task.sessions ?? [], touchedAt });
         return id;
       });
     });

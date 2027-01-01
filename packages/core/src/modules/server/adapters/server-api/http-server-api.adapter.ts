@@ -20,7 +20,9 @@ import { HttpServerDocumentsClient } from "@repo/core/modules/server/adapters/se
 import { HttpServerFrictionsClient } from "@repo/core/modules/server/adapters/server-api/http-server-frictions.client";
 import { HttpServerInsightsClient } from "@repo/core/modules/server/adapters/server-api/http-server-insights.client";
 import { HttpServerLoadClient } from "@repo/core/modules/server/adapters/server-api/http-server-load.client";
+import { HttpServerSendingClient } from "@repo/core/modules/server/adapters/server-api/http-server-sending.client";
 import { HttpServerSkillUsesClient } from "@repo/core/modules/server/adapters/server-api/http-server-skill-uses.client";
+import { HttpServerStorageClient } from "@repo/core/modules/server/adapters/server-api/http-server-storage.client";
 import { knownChangesOf } from "@repo/core/modules/server/adapters/server-api/http-server-sync.mapper";
 import { HttpServerUpdatesClient } from "@repo/core/modules/server/adapters/server-api/http-server-updates.client";
 import type {
@@ -62,8 +64,6 @@ import {
 } from "@repo/core/modules/server/adapters/server-api/server-http.client";
 import { serverIdentityOf } from "@repo/core/modules/server/adapters/server-api/server-identity.mapper";
 import { WsPokeClient } from "@repo/core/modules/server/adapters/server-api/ws-poke.client";
-import type { ServerCosts } from "@repo/core/modules/server/domain/server/server-costs.types";
-import type { ServerUpdatesPort } from "@repo/core/modules/server/domain/server/server-update.types";
 import type {
   ServerCompatibility,
   ServerIdentity,
@@ -86,9 +86,11 @@ export interface HttpServerApiOptions {
 export class HttpServerApiAdapter implements ServerApiPort {
   private readonly http: ServerHttpClient;
   private readonly pokes: WsPokeClient;
-  public readonly costs: ServerCosts;
+  public readonly costs: ServerApiPort["costs"];
   public readonly insights: ServerInsightsPort;
-  public readonly updates: ServerUpdatesPort;
+  public readonly storage: ServerApiPort["storage"];
+  public readonly sending: ServerApiPort["sending"];
+  public readonly updates: ServerApiPort["updates"];
   public readonly load: ServerLoadPort;
   public readonly skillUses: ServerSkillUsesPort;
   public readonly documents: ServerDocumentsPort;
@@ -113,6 +115,8 @@ export class HttpServerApiAdapter implements ServerApiPort {
     );
     this.frictions = new HttpServerFrictionsClient(this.http, options.logger);
     this.insights = new HttpServerInsightsClient(this.http, options.logger);
+    this.storage = new HttpServerStorageClient(this.http, options.logger);
+    this.sending = new HttpServerSendingClient(this.http, options.logger);
     this.updates = new HttpServerUpdatesClient(this.http, options.logger);
     this.pokes = new WsPokeClient({
       handshakeTimeoutMs: timeoutMs,
@@ -234,6 +238,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
         organisation: link.organization.name,
         invitedBy: link.invitedBy,
         email: link.email,
+        sendRules: link.sendRules ?? null,
       }),
     });
   }

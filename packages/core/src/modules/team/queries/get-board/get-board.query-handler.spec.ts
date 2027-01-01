@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { TaskService } from "@repo/core/modules/task/task.service";
+import type { CardDocuments } from "@repo/core/modules/team/domain/board/board.types";
 import { GetBoardQuery } from "@repo/core/modules/team/queries/get-board/get-board.query";
 import { documentTaskId } from "@repo/core/test-utils/document-testing";
 import {
@@ -20,6 +21,16 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const CREATED = "2026-11-01T09:00:00.000Z";
 const EDITED = "2026-11-03T09:00:00.000Z";
+
+function here(count: number): CardDocuments {
+  return {
+    count,
+    awayBytes: 0,
+    isLoading: false,
+    keptUntil: null,
+    isPinned: false,
+  };
+}
 
 describe("GetBoardQueryHandler, on SQLite", () => {
   let directory: string;
@@ -61,7 +72,7 @@ describe("GetBoardQueryHandler, on SQLite", () => {
         taskId: documentTaskId(1),
         memberId: TEAM_ME,
         title: expect.any(String),
-        documents: 0,
+        documents: here(0),
         changedAt: expect.any(Date),
         activity: {
           flow: null,
@@ -76,7 +87,11 @@ describe("GetBoardQueryHandler, on SQLite", () => {
         taskId: theirTaskId(1),
         memberId: THEIR_OWNER,
         title: "Their task 1",
-        documents: 2,
+        documents: {
+          ...here(2),
+          awayBytes: 24,
+          isLoading: expect.any(Boolean),
+        },
         changedAt: new Date(EDITED),
         activity: null,
       },
@@ -84,7 +99,7 @@ describe("GetBoardQueryHandler, on SQLite", () => {
         taskId: theirTaskId(2),
         memberId: THEIR_OWNER,
         title: "Their task 2",
-        documents: 0,
+        documents: here(0),
         changedAt: new Date(CREATED),
         activity: null,
       },
@@ -115,7 +130,7 @@ describe("GetBoardQueryHandler, on SQLite", () => {
         taskId: documentTaskId(1),
         memberId: TEAM_ME,
         title: "Fix the login",
-        documents: 0,
+        documents: here(0),
         changedAt: summary?.createdAt,
         activity: {
           flow: null,

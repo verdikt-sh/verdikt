@@ -162,3 +162,12 @@ export interface AgentStart {
   workflowScript: string | null;
   skillsFolder: string | null;
 }
+
+export interface AgentSidePlace {
+  name: string;
+  folder: string;
+  needed: readonly string[];
+  databases: readonly string[];
+  leftOut: readonly string[];
+  mentioned: { database: string; as: RegExp } | null;
+}

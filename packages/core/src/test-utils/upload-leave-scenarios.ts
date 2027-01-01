@@ -138,9 +138,12 @@ async function keepMore({ bed }: UploadLeaveWorld): Promise<void> {
 
 async function leave(world: UploadLeaveWorld): Promise<void> {
   await world.bed.module.get(SyncEngineService).wake(null);
-  await world.bed.module
-    .get(CommandBus)
-    .execute(new DisconnectCommand({ orgId: FAKE_ORGANISATION_ID }));
+  await world.bed.module.get(CommandBus).execute(
+    new DisconnectCommand({
+      orgId: FAKE_ORGANISATION_ID,
+      leavesBehind: false,
+    }),
+  );
   world.sentAtTheLeave = world.sent;
 }
 

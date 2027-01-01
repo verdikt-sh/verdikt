@@ -269,7 +269,7 @@ function recordOfTask(task: PickedUpTaskAggregate): object {
 
 const REAL: Handlers<Action, PickedUpTaskAggregate, boolean> = {
   turn: (task, { state }) => task.turn(state, AT),
-  followMemberTask: (task, { state }) => task.followMemberTask(state),
+  followMemberTask: (task, { state }) => task.followMemberTask(state, AT),
   retitle: (task, action) => task.retitle(action.title),
   followFolder: (task, action) => task.followFolder(action.folder),
   putDown: (task, { at }) => task.putDown(new Date(at)),
@@ -279,6 +279,7 @@ const REAL: Handlers<Action, PickedUpTaskAggregate, boolean> = {
       memberName: action.memberName,
       taskFolder: action.folder,
       memberTaskState: action.state,
+      at: AT,
     }),
 };
 
@@ -316,9 +317,9 @@ function pickUpAs(Task: typeof PickedUpTaskAggregate): PickUp {
 }
 
 class ComesBackOn extends PickedUpTaskAggregate {
-  public override followMemberTask(state: MemberTaskState): boolean {
+  public override followMemberTask(state: MemberTaskState, at: Date): boolean {
     const mine = this.props.state;
-    const followed = super.followMemberTask(state);
+    const followed = super.followMemberTask(state, at);
     this.props.state = mine;
     return followed;
   }

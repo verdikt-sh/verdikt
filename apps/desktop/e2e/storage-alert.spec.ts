@@ -9,6 +9,7 @@ import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { withApp } from "./launch-app.js";
 import {
+  APP_URL,
   connectedApp,
   EMAIL,
   insightsRow,
@@ -88,7 +89,7 @@ function warningMark(within: Locator): Locator {
   return within.getByRole("img", { name: "Running out of storage" });
 }
 
-test("an admin finds the alert from the mark on Insights to the Storage tab, in both themes", async () => {
+test("an admin finds the alert from the mark on Insights to the settings of the server, in both themes", async () => {
   await withServer({
     script: READ_BY_AN_ADMIN,
     first: async (page) => {
@@ -113,13 +114,18 @@ test("an admin finds the alert from the mark on Insights to the Storage tab, in 
       await expect(page.locator("html")).toHaveClass(/\bdark\b/u);
       await expectNoAccessibilityViolations(page, { electron: true });
 
-      await banner.getByRole("button", { name: "Open Storage" }).click();
+      await banner.getByRole("link", { name: "Open Server storage" }).click();
 
-      await expect(tab).toHaveAttribute("aria-selected", "true");
+      await expect(page).toHaveURL(`${APP_URL}settings/server-storage`);
+      await expect(
+        page.getByRole("table", { name: "What the server keeps" }),
+      ).toBeVisible();
       await expect(banner).toBeVisible();
       await expect(
-        banner.getByRole("button", { name: "Open Storage" }),
+        banner.getByRole("link", { name: "Open Server storage" }),
       ).toHaveCount(0);
+      await expect(memberBanner(page)).toHaveCount(0);
+      await expectNoAccessibilityViolations(page, { electron: true });
     },
   });
 });

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { expect, it, vi } from "vitest";
 
@@ -35,7 +35,9 @@ const MISMATCH = {
 function open({
   connection = {},
   membersCommented = false,
+  onlyOnServer = null,
 }: {
+  onlyOnServer?: Props["onlyOnServer"];
   connection?: Partial<NonNullable<Props["connection"]>>;
   membersCommented?: boolean | null;
 }): { paragraph: string | null; points: (string | null)[] } {
@@ -50,6 +52,7 @@ function open({
         ...connection,
       }}
       membersCommented={membersCommented}
+      onlyOnServer={onlyOnServer}
       opener={null}
       onClose={vi.fn<() => void>()}
       onConfirm={vi.fn<() => void>()}
@@ -143,3 +146,46 @@ it.each([
     ).toBe(OUT);
   },
 );
+
+it("says what would be lost with the server's copies, and offers to bring it back first", () => {
+  const bringBack = vi.fn<() => void>();
+  open({
+    onlyOnServer: {
+      count: 2,
+      bytes: 3_000_000,
+      isComingBack: false,
+      bringBack,
+    },
+  });
+
+  const dialog = screen.getByRole("dialog", { name: "Move to Personal?" });
+  expect(dialog).toHaveTextContent(
+    "2 items, 3 MB, are kept only on the server of Northwind",
+  );
+  expect(dialog).toHaveTextContent(
+    "If you move the task now, the server deletes it all and nothing brings it back.",
+  );
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Bring back first" }),
+  );
+  expect(bringBack).toHaveBeenCalledOnce();
+  expect(
+    within(dialog).getByRole("button", { name: /^Move without them/u }),
+  ).toBeEnabled();
+});
+
+it("holds the move while they come back", () => {
+  open({
+    onlyOnServer: {
+      count: 1,
+      bytes: 3,
+      isComingBack: true,
+      bringBack: vi.fn<() => void>(),
+    },
+  });
+
+  expect(
+    screen.getByRole("button", { name: /^Move without them/u }),
+  ).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Bringing back…" })).toBeDisabled();
+});

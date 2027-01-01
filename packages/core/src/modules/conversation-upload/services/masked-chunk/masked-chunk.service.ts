@@ -5,6 +5,7 @@ import {
 } from "@repo/core/modules/conversation-upload/adapters/conversation-file/conversation-file.port";
 import type { ConversationUploadAggregate } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.aggregate";
 import { ConversationBeginningService } from "@repo/core/modules/conversation-upload/services/conversation-beginning/conversation-beginning.service";
+import { MaskedPlacesService } from "@repo/core/modules/conversation-upload/services/masked-places/masked-places.service";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -35,6 +36,7 @@ export class MaskedChunkService {
     private readonly files: ConversationFilePort,
     private readonly secrets: FlowSecretService,
     private readonly beginnings: ConversationBeginningService,
+    private readonly places: MaskedPlacesService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "conversation-upload" });
@@ -44,6 +46,9 @@ export class MaskedChunkService {
     upload: ConversationUploadAggregate,
     { start, end, tailStart }: ChunkSpan,
   ): Promise<MaskedChunk | NoChunk> {
+    if ((await this.places.recall(upload, { beside: false })) === "lost") {
+      return "secrets-lost";
+    }
     const mask = await this.secrets.byteMask();
     if (mask === null) {
       this.logger.warn(

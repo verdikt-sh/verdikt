@@ -1,9 +1,8 @@
 import { implement, type Router } from "@orpc/server";
 import type { ServerApiPort } from "@repo/core/modules/server/adapters/server-api/server-api.port";
-import type { PrunableKind } from "@repo/core/modules/server/domain/server/server-insights.types";
+import type { StoragePolicyLimits } from "@repo/core/modules/server/domain/server/server-storage.types";
 import {
   keyOf,
-  notCalled,
   refusedOr,
   type StubContext,
   valueOf,
@@ -58,40 +57,58 @@ function insightsRouterOf({
   };
 }
 
-function prunableOf(kind: StorageLimitsInput["kind"]): PrunableKind {
-  return kind === "replaced-documents" ? notCalled() : kind;
-}
-
 function storageRouterOf({
-  insights,
+  storage,
 }: ServerApiPort): Router<typeof storageContract, StubContext> {
   const os = implement(storageContract).$context<StubContext>();
   return {
-    read: os.read.handler(async ({ context, input, errors }) =>
-      refusedOr(await insights.storage(keyOf(context), input), {
-        forbidden: errors["AUTH.FORBIDDEN"],
-      }),
-    ),
+    read: os.read.handler(async ({ context, input, errors }) => {
+      const { kinds, limit, ...read } = refusedOr(
+        await storage.read(keyOf(context), input),
+        { forbidden: errors["AUTH.FORBIDDEN"] },
+      );
+      return {
+        ...read,
+        ...(limit === null ? {} : { limit }),
+        kinds: kinds.map(({ heldBytes, ...kind }) => ({
+          ...kind,
+          ...(heldBytes === null ? {} : { heldBytes }),
+        })),
+      };
+    }),
     status: os.status.handler(async ({ context }) =>
-      valueOf(await insights.storageStatus(keyOf(context))),
+      valueOf(await storage.status(keyOf(context))),
     ),
+    policies: os.policies.handler(async ({ context }) => {
+      const { kinds, limit, heldUntil, now } = valueOf(
+        await storage.policies(keyOf(context)),
+      );
+      return {
+        kinds: kinds.map(({ kind, pending, ...rules }) => ({
+          kind,
+          policy: { ...rules, revision: 0 },
+          pending,
+        })),
+        limit: { ...limit, revision: 0 },
+        heldUntil,
+        now,
+      };
+    }),
     previewPolicy: os.previewPolicy.handler(
-      async ({ context, input, errors }) =>
-        refusedOr(
-          await insights.previewStoragePolicy(keyOf(context), {
-            ...input,
-            kind: prunableOf(input.kind),
-          }),
-          {
-            forbidden: errors["AUTH.FORBIDDEN"],
-          },
-        ),
+      async ({ context, input, errors }) => {
+        const { heldBytes, ...preview } = refusedOr(
+          await storage.previewPolicy(keyOf(context), limitsOf(input)),
+          { forbidden: errors["AUTH.FORBIDDEN"] },
+        );
+        return { ...preview, ...(heldBytes === null ? {} : { heldBytes }) };
+      },
     ),
     setPolicy: os.setPolicy.handler(async ({ context, input, errors }) =>
       refusedOr(
-        await insights.setStoragePolicy(keyOf(context), {
-          ...input,
-          kind: prunableOf(input.kind),
+        await storage.setPolicy(keyOf(context), {
+          ...limitsOf(input),
+          confirmed: input.confirmed,
+          revision: input.revision,
         }),
         {
           forbidden: errors["AUTH.FORBIDDEN"],
@@ -100,11 +117,46 @@ function storageRouterOf({
         },
       ),
     ),
-    policies: os.policies.handler(notCalled),
-    undoPolicy: os.undoPolicy.handler(notCalled),
-    previewLimit: os.previewLimit.handler(notCalled),
-    setLimit: os.setLimit.handler(notCalled),
-    breakdown: os.breakdown.handler(notCalled),
+    undoPolicy: os.undoPolicy.handler(async ({ context, input, errors }) =>
+      refusedOr(
+        await storage.undoPolicy(keyOf(context), {
+          kind: input.kind,
+          revision: input.revision ?? 0,
+        }),
+        {
+          forbidden: errors["AUTH.FORBIDDEN"],
+          "nothing-pending": errors["STORAGE.NOTHING_PENDING"],
+          "policy-changed": errors["STORAGE.POLICY_CHANGED"],
+        },
+      ),
+    ),
+    previewLimit: os.previewLimit.handler(async ({ context, input, errors }) =>
+      refusedOr(await storage.previewLimit(keyOf(context), input.maxBytes), {
+        forbidden: errors["AUTH.FORBIDDEN"],
+      }),
+    ),
+    setLimit: os.setLimit.handler(async ({ context, input, errors }) =>
+      refusedOr(await storage.setLimit(keyOf(context), input), {
+        forbidden: errors["AUTH.FORBIDDEN"],
+        "policy-changed": errors["STORAGE.POLICY_CHANGED"],
+      }),
+    ),
+    breakdown: os.breakdown.handler(async ({ context, errors }) =>
+      refusedOr(await storage.breakdown(keyOf(context)), {
+        forbidden: errors["AUTH.FORBIDDEN"],
+      }),
+    ),
+  };
+}
+
+function limitsOf(input: StorageLimitsInput): StoragePolicyLimits {
+  return {
+    kind: input.kind,
+    keep: input.keep,
+    maxAgeDays: input.maxAgeDays,
+    afterArchiveDays: input.afterArchiveDays ?? null,
+    maxBytes: input.maxBytes,
+    whenFull: input.whenFull ?? "delete",
   };
 }
 

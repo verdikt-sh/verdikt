@@ -11,6 +11,7 @@ import {
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { cardDocuments } from "~/__tests__/card-documents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import type * as HeaderSlots from "~/components/app-shell/header-slot";
 import type * as Container from "~/features/board/board.container";
@@ -30,6 +31,8 @@ let queryClient: QueryClient;
 const host = vi.hoisted(() => ({
   mode: "organisation" as "organisation" | "solo",
   incompatibility: null as Incompatibility | null,
+  loadOnHover: true,
+  warmTask: vi.fn<(input: { taskId: string }) => Promise<null>>(),
   watchBoard:
     vi.fn<
       (
@@ -58,10 +61,17 @@ vi.mock("~/lib/host", async () => {
           ),
         ),
     },
-    sync: { mode: () => Promise.resolve({ mode: host.mode }) },
+    sync: {
+      mode: () => Promise.resolve({ mode: host.mode }),
+      status: () => new Promise(() => undefined),
+    },
     task: { list: () => new Promise(() => undefined) },
     flow: { taskRuns: () => new Promise(() => undefined) },
+    deviceStorage: {
+      choices: () => Promise.resolve({ loadOnHover: host.loadOnHover }),
+    },
     team: {
+      warmTask: (input: { taskId: string }) => host.warmTask(input),
       board: () => Promise.resolve({ members: [], cards: [], next: 0 }),
       watchBoard: (
         input: { after: number },
@@ -118,7 +128,7 @@ function card(taskId: string, memberId: string): Card {
     taskId,
     memberId,
     title: `Task ${taskId}`,
-    documents: 1,
+    documents: cardDocuments(1),
     activity: null,
     changedAt: "2026-11-24T10:00:00.000Z",
   };
@@ -186,6 +196,8 @@ beforeEach(async () => {
   host.mode = "organisation";
   host.incompatibility = null;
   host.watchBoard.mockReset();
+  host.loadOnHover = true;
+  host.warmTask.mockReset().mockResolvedValue(null);
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
@@ -366,4 +378,98 @@ it("counts the activity line in the height of the cards it has not shown yet", a
   expect(
     await screen.findByRole("list", { name: "Alex Martin's tasks" }),
   ).toHaveStyle({ "--list-height": `${100 * 89 + 99 * 6}px` });
+});
+
+const POINTED_FOR_MS = 150;
+
+function awayCard(taskId: string): Card {
+  return {
+    ...card(taskId, "lea"),
+    documents: cardDocuments(1, { awayBytes: 14_000_000 }),
+  };
+}
+
+async function colleaguesCards(
+  cards: Card[],
+): Promise<[HTMLElement, ...HTMLElement[]]> {
+  sendBoard([ME, LEA], cards);
+  renderBoard();
+  const column = await screen.findByRole("region", { name: "Léa Moreau" });
+  await vi.waitFor(() => {
+    expect(
+      queryClient
+        .getQueryCache()
+        .getAll()
+        .some(
+          ({ queryKey, state }) =>
+            JSON.stringify(queryKey).includes("choices") &&
+            state.data !== undefined,
+        ),
+    ).toBe(true);
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const [first, ...others] = within(column).getAllByRole("link");
+  if (first === undefined) throw new Error("the colleague has no card");
+  return [first, ...others];
+}
+
+function wait(milliseconds: number): void {
+  act(() => {
+    vi.advanceTimersByTime(milliseconds);
+  });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+it("loads the documents of a card pointed at for 150 ms, and of no card the pointer only crosses", async () => {
+  const [first, second = first] = await colleaguesCards([
+    awayCard("l-1"),
+    awayCard("l-2"),
+  ]);
+
+  fireEvent.pointerEnter(first);
+  wait(POINTED_FOR_MS - 1);
+  fireEvent.pointerLeave(first);
+  wait(POINTED_FOR_MS);
+  expect(host.warmTask).not.toHaveBeenCalled();
+
+  fireEvent.pointerEnter(second);
+  wait(POINTED_FOR_MS);
+  expect(host.warmTask.mock.calls).toEqual([[{ taskId: "l-2" }]]);
+});
+
+it("loads the documents of a card that holds the keyboard focus", async () => {
+  const [link] = await colleaguesCards([awayCard("l-1")]);
+
+  fireEvent.focus(link);
+  wait(POINTED_FOR_MS);
+
+  expect(host.warmTask).toHaveBeenCalledExactlyOnceWith({ taskId: "l-1" });
+});
+
+it("asks nothing for a card whose documents are here or already on their way", async () => {
+  const away = awayCard("l-2");
+  const links = await colleaguesCards([
+    card("l-1", "lea"),
+    { ...away, documents: { ...away.documents, isLoading: true } },
+  ]);
+
+  for (const link of links) {
+    fireEvent.pointerEnter(link);
+    wait(POINTED_FOR_MS);
+  }
+
+  expect(host.warmTask).not.toHaveBeenCalled();
+});
+
+it("loads nothing ahead when loading on hover is off", async () => {
+  host.loadOnHover = false;
+  const [link] = await colleaguesCards([awayCard("l-1")]);
+
+  fireEvent.pointerEnter(link);
+  wait(POINTED_FOR_MS);
+
+  expect(host.warmTask).not.toHaveBeenCalled();
 });

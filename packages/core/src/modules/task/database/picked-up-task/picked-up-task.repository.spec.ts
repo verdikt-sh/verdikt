@@ -19,6 +19,8 @@ import {
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+const AGAIN = new Date("2026-11-22T10:00:00.000Z");
+
 @Module({
   providers: [
     CoreDatabaseModule.provideTables(TASK_DB),
@@ -54,6 +56,7 @@ function shown(task: PickedUpTaskAggregate | null) {
         taskFolder: task.taskFolder,
         memberTaskState: task.memberTaskState,
         state: task.state,
+        updatedAt: task.updatedAt,
         putDownAt: task.putDownAt,
         createdAt: task.createdAt,
       };
@@ -97,7 +100,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
     it("keeps the task folder of its member and when it was put down, and clears it when picked up again", async () => {
       const saved = pickedUp(1, "2026-11-20T10:00:00.000Z");
       saved.followFolder("ship-the-sync");
-      saved.followMemberTask("archived");
+      saved.followMemberTask("archived", new Date("2026-11-21T09:00:00.000Z"));
       saved.putDown(new Date("2026-11-21T10:00:00.456Z"));
       await tasks.save(saved);
 
@@ -113,12 +116,14 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         memberName: "Grace",
         taskFolder: null,
         memberTaskState: "off",
+        at: AGAIN,
       });
       await tasks.save(put ?? saved);
       expect(shown(await tasks.getById(saved.taskId))).toMatchObject({
         taskFolder: "ship-the-sync",
         memberTaskState: "off",
         putDownAt: null,
+        updatedAt: AGAIN,
       });
     });
 
@@ -154,8 +159,13 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await tasks.save([first, second, third]);
 
       await expect(
-        tasks.turnTogether([first.taskId, second.taskId], "off"),
-      ).resolves.toMatchObject([{ taskId: first.taskId, state: "off" }]);
+        tasks.turnTogether([first.taskId, second.taskId], {
+          state: "off",
+          at: AGAIN,
+        }),
+      ).resolves.toMatchObject([
+        { taskId: first.taskId, state: "off", updatedAt: AGAIN },
+      ]);
 
       const all = await tasks.findAll();
       expect(all.map(({ state }) => state)).toEqual(["off", "off", "on"]);

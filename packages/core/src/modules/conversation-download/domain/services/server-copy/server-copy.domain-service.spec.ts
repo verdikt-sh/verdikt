@@ -2,7 +2,12 @@ import { ServerCopyDomainService } from "@repo/core/modules/conversation-downloa
 import { describe, expect, it } from "vitest";
 
 const CONVERSATION = "conversation-1";
-const WANTED = { conversationId: CONVERSATION, largestBytes: 1000 };
+const WANTED = {
+  conversationId: CONVERSATION,
+  largestBytes: 1000,
+  preferredId: null,
+  onlyId: null,
+};
 
 function copyOf(
   id: string,
@@ -33,6 +38,16 @@ describe("ServerCopyDomainService", () => {
     const begun = copyOf("b", { minute: 5, bytes: 10 });
 
     expect(service.of(WANTED, [begun, full])).toBe(full);
+  });
+
+  it("takes the copy this device sent last, though an older one is longer, while it is complete", () => {
+    const older = copyOf("a", { bytes: 900 });
+    const wanted = { ...WANTED, preferredId: "b" };
+    const sent = copyOf("b", { bytes: 10 });
+    const pruned = copyOf("b", { bytes: 10, complete: false });
+
+    expect(service.of(wanted, [older, sent])).toBe(sent);
+    expect(service.of(wanted, [older, pruned])).toBe(older);
   });
 
   it("takes, of two copies as long, the one that received something last", () => {

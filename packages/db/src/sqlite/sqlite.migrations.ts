@@ -103,6 +103,20 @@ import * as nameNotifiedEvents from "@repo/db/sqlite/migrations/0101-name-notifi
 import * as queueAutomationsChangedSignedOut from "@repo/db/sqlite/migrations/0102-queue-automations-changed-signed-out";
 import * as addCostExchangeResentAt from "@repo/db/sqlite/migrations/0103-add-cost-exchange-resent-at";
 import * as fillCostExchangeResentAt from "@repo/db/sqlite/migrations/0104-fill-cost-exchange-resent-at";
+import * as createSendRules from "@repo/db/sqlite/migrations/0105-create-send-rules";
+import * as createSendingState from "@repo/db/sqlite/migrations/0106-create-sending-state";
+import * as moveLoadSharing from "@repo/db/sqlite/migrations/0107-move-load-sharing";
+import * as createStoragePendingRemoval from "@repo/db/sqlite/migrations/0108-create-storage-pending-removal";
+import * as addMemberDocumentOpening from "@repo/db/sqlite/migrations/0109-add-member-document-opening";
+import * as countMemberDocumentsAsOpened from "@repo/db/sqlite/migrations/0110-count-member-documents-as-opened";
+import * as createStorageMeasure from "@repo/db/sqlite/migrations/0111-create-storage-measure";
+import * as createConversationSideUpload from "@repo/db/sqlite/migrations/0112-create-conversation-side-upload";
+import * as createStorageMove from "@repo/db/sqlite/migrations/0113-create-storage-move";
+import * as addPickedUpTaskUpdatedAt from "@repo/db/sqlite/migrations/0114-add-picked-up-task-updated-at";
+import * as countPickedUpTasksAsTurned from "@repo/db/sqlite/migrations/0115-count-picked-up-tasks-as-turned";
+import * as countPendingRemovalWait from "@repo/db/sqlite/migrations/0116-count-pending-removal-wait";
+import * as createStorageMoveProof from "@repo/db/sqlite/migrations/0117-create-storage-move-proof";
+import * as createConversationMaskedPlaces from "@repo/db/sqlite/migrations/0118-create-conversation-masked-places";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -214,4 +228,18 @@ export const sqliteMigrations: Migrations = {
   "0102-queue-automations-changed-signed-out": queueAutomationsChangedSignedOut,
   "0103-add-cost-exchange-resent-at": addCostExchangeResentAt,
   "0104-fill-cost-exchange-resent-at": fillCostExchangeResentAt,
+  "0105-create-send-rules": createSendRules,
+  "0106-create-sending-state": createSendingState,
+  "0107-move-load-sharing": moveLoadSharing,
+  "0108-create-storage-pending-removal": createStoragePendingRemoval,
+  "0109-add-member-document-opening": addMemberDocumentOpening,
+  "0110-count-member-documents-as-opened": countMemberDocumentsAsOpened,
+  "0111-create-storage-measure": createStorageMeasure,
+  "0112-create-conversation-side-upload": createConversationSideUpload,
+  "0113-create-storage-move": createStorageMove,
+  "0114-add-picked-up-task-updated-at": addPickedUpTaskUpdatedAt,
+  "0115-count-picked-up-tasks-as-turned": countPickedUpTasksAsTurned,
+  "0116-count-pending-removal-wait": countPendingRemovalWait,
+  "0117-create-storage-move-proof": createStorageMoveProof,
+  "0118-create-conversation-masked-places": createConversationMaskedPlaces,
 };

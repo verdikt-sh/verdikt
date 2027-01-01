@@ -1,3 +1,4 @@
+import type { PageCachesPort } from "@repo/core/modules/app-storage/adapters/page-caches/page-caches.port";
 import type {
   CoreEnvironmentKey,
   ReleaseChannel as CoreReleaseChannel,
@@ -39,6 +40,8 @@ export const HOST_THEME = "verdikt:host:theme";
 export const HOST_SHORTCUT_CHANGES = "verdikt:host:shortcut-changes";
 export const HOST_SECRET_REQUEST = "verdikt:host:secret-request";
 export const HOST_SECRET_ANSWER = "verdikt:host:secret-answer";
+export const HOST_CLEAR_PAGE_CACHE = "verdikt:host:clear-page-cache";
+export const HOST_PAGE_CACHE_CLEARED = "verdikt:host:page-cache-cleared";
 export const HOST_PICK_FOLDER = "verdikt:host:pick-folder";
 export const HOST_FOLDER_PICKED = "verdikt:host:folder-picked";
 export const HOST_NOTIFY = "verdikt:host:notify";
@@ -129,6 +132,26 @@ export type HostSecretAnswer = {
   type: typeof HOST_SECRET_ANSWER;
   id: string;
   text: string | null;
+};
+
+export const HOST_PAGE_CACHES = [
+  "files",
+  "code",
+  "shaders",
+] as const satisfies readonly Parameters<PageCachesPort["clear"]>[0][];
+
+export type HostPageCache = (typeof HOST_PAGE_CACHES)[number];
+
+export type ClearPageCacheMessage = {
+  type: typeof HOST_CLEAR_PAGE_CACHE;
+  requestId: string;
+  cache: HostPageCache;
+};
+
+export type PageCacheClearedMessage = {
+  type: typeof HOST_PAGE_CACHE_CLEARED;
+  requestId: string;
+  isCleared: boolean;
 };
 
 export const HOST_ENV = {
@@ -251,11 +274,20 @@ export type ParentToHostMessage =
   | { type: typeof HOST_WAKE }
   | { type: typeof HOST_SHUTDOWN }
   | HostSecretAnswer
+  | PageCacheClearedMessage
   | FolderPickedMessage
   | NotificationTestedMessage
   | AppAnsweredMessage
   | PresenceSeenMessage
   | NotificationPermissionMessage;
+
+const PARENT_SIGNALS = [
+  HOST_CONNECT,
+  HOST_PTY_CHANNEL,
+  HOST_PAGE_GONE,
+  HOST_WAKE,
+  HOST_SHUTDOWN,
+] as const;
 
 export type HostToParentMessage =
   | { type: typeof HOST_READY; bootMs: number; pid: number }
@@ -264,6 +296,7 @@ export type HostToParentMessage =
   | { type: typeof HOST_THEME; theme: HostTheme }
   | { type: typeof HOST_SHORTCUT_CHANGES; changes: ShortcutChanges }
   | HostSecretRequest
+  | ClearPageCacheMessage
   | PickFolderMessage
   | NotifyMessage
   | TestNotificationMessage
@@ -294,6 +327,21 @@ function field(value: unknown, name: string): unknown {
 
 function isRequestId(value: unknown): value is string {
   return typeof value === "string" && value !== "";
+}
+
+function isPageCacheAnswer(value: unknown): boolean {
+  return (
+    isRequestId(field(value, "requestId")) &&
+    typeof field(value, "isCleared") === "boolean"
+  );
+}
+
+function isPageCacheRequest(value: unknown): boolean {
+  const cache = field(value, "cache");
+  return (
+    isRequestId(field(value, "requestId")) &&
+    HOST_PAGE_CACHES.some((known) => known === cache)
+  );
 }
 
 function isPresence(value: unknown): value is HostPresence {
@@ -329,6 +377,9 @@ export function isParentToHostMessage(
       (text === null || typeof text === "string")
     );
   }
+  if (type === HOST_PAGE_CACHE_CLEARED) {
+    return isPageCacheAnswer(value);
+  }
   if (type === HOST_FOLDER_PICKED) {
     const path: unknown = Reflect.get(Object(value), "path");
     return (
@@ -360,13 +411,7 @@ export function isParentToHostMessage(
     return notificationPermissionSchema.safeParse(field(value, "permission"))
       .success;
   }
-  return (
-    type === HOST_CONNECT ||
-    type === HOST_PTY_CHANNEL ||
-    type === HOST_PAGE_GONE ||
-    type === HOST_WAKE ||
-    type === HOST_SHUTDOWN
-  );
+  return PARENT_SIGNALS.some((signal) => signal === type);
 }
 
 export function isHostToParentMessage(
@@ -385,6 +430,9 @@ export function isHostToParentMessage(
       isSecretAction(field(value, "action")) &&
       typeof field(value, "text") === "string"
     );
+  }
+  if (type === HOST_CLEAR_PAGE_CACHE) {
+    return isPageCacheRequest(value);
   }
   if (type === HOST_PICK_FOLDER) {
     return isRequestId(Reflect.get(Object(value), "requestId"));

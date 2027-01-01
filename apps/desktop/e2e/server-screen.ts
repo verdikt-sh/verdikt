@@ -93,6 +93,7 @@ async function openOrganizationSection(page: Page): Promise<void> {
     .getByRole("navigation", { name: "Settings" })
     .getByRole("group", { name: "Organization" })
     .getByRole("link")
+    .first()
     .click();
   await expect(page).toHaveURL(`${APP_URL}settings/organization`);
   await expect(organizationCard(page).or(linkForm(page))).toBeVisible();
@@ -230,6 +231,19 @@ export function insightsRow(page: Page): Locator {
   return sidebar(page)
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: /^Insights/u });
+}
+
+export async function openServerStorage(page: Page): Promise<Locator> {
+  await insightsRow(page).click();
+  const insights = page.getByRole("main", { name: "Insights" });
+  await insights.getByRole("tab", { name: /^Storage/u }).click();
+  await page
+    .getByRole("link", { name: "Change the rules in Settings" })
+    .click();
+  await expect(page).toHaveURL(`${APP_URL}settings/server-storage`);
+  const kept = page.getByRole("table", { name: "What the server keeps" });
+  await expect(kept).toBeVisible();
+  return kept;
 }
 
 export async function publicScheme(app: ElectronApplication): Promise<string> {

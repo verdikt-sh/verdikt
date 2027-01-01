@@ -1,4 +1,10 @@
-import type { ActivityFlow, BoardMember, Card, TaskActivity } from "@repo/sdk";
+import type {
+  ActivityFlow,
+  BoardMember,
+  Card,
+  CardDocuments,
+  TaskActivity,
+} from "@repo/sdk";
 import { create } from "zustand";
 
 type Whole = { members: readonly BoardMember[]; cards: readonly Card[] };
@@ -66,12 +72,22 @@ const useBoardStore = create<BoardState>()((set) => ({
   },
 }));
 
+function sameDocuments(one: CardDocuments, other: CardDocuments): boolean {
+  return (
+    one.count === other.count &&
+    one.awayBytes === other.awayBytes &&
+    one.isLoading === other.isLoading &&
+    one.keptUntil === other.keptUntil &&
+    one.isPinned === other.isPinned
+  );
+}
+
 function sameCard(one: Card, other: Card): boolean {
   return (
     one.taskId === other.taskId &&
     one.memberId === other.memberId &&
     one.title === other.title &&
-    one.documents === other.documents &&
+    sameDocuments(one.documents, other.documents) &&
     one.changedAt === other.changedAt &&
     sameActivity(one.activity, other.activity)
   );

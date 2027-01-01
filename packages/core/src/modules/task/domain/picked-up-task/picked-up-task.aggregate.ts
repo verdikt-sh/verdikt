@@ -28,6 +28,7 @@ export interface PickUpAgainInput {
   memberName: string;
   taskFolder: string | null;
   memberTaskState: MemberTaskState;
+  at: Date;
 }
 
 export class PickedUpTaskAggregate extends Entity<PickedUpTaskProps> {
@@ -110,7 +111,7 @@ export class PickedUpTaskAggregate extends Entity<PickedUpTaskProps> {
     );
   }
 
-  public followMemberTask(state: MemberTaskState): boolean {
+  public followMemberTask(state: MemberTaskState, at: Date): boolean {
     if (state === this.props.memberTaskState) {
       return false;
     }
@@ -118,6 +119,7 @@ export class PickedUpTaskAggregate extends Entity<PickedUpTaskProps> {
     if (this.hasEnded()) {
       this.props.state = "off";
     }
+    this.touch(at);
     return true;
   }
 
@@ -143,6 +145,7 @@ export class PickedUpTaskAggregate extends Entity<PickedUpTaskProps> {
     }
     this.props.putDownAt = at;
     this.props.state = "off";
+    this.touch(at);
     return true;
   }
 
@@ -151,6 +154,7 @@ export class PickedUpTaskAggregate extends Entity<PickedUpTaskProps> {
     memberName,
     taskFolder,
     memberTaskState,
+    at,
   }: PickUpAgainInput): boolean {
     if (!this.isPutDown()) {
       return false;
@@ -161,6 +165,7 @@ export class PickedUpTaskAggregate extends Entity<PickedUpTaskProps> {
     this.props.memberName = memberName;
     this.props.memberTaskState = memberTaskState;
     this.followFolder(taskFolder);
+    this.touch(at);
     return true;
   }
 }
