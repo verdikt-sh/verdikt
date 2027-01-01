@@ -34,6 +34,7 @@ import { ToolQuestionClosedEvent } from "@repo/core/modules/tool/domain/tool-cal
 import { ToolQuestionOpenedEvent } from "@repo/core/modules/tool/domain/tool-call/tool-question-opened.event";
 
 export const ACTIVITY_THROTTLE_MS = 3000;
+export const ACTIVITY_SHOWN_MS = 50;
 export const TASKS_PER_BATCH = 100;
 
 type ActivityTrigger =
@@ -84,6 +85,9 @@ export class TaskActivityRecorderService
   private readonly slots = new Map<string, Slot>();
   private readonly touched = new Set<string>();
   private readonly behind = new Set<string>();
+  private readonly unshown = new Set<string>();
+  private showing: ReturnType<typeof setTimeout> | null = null;
+  private showDue = false;
   private recording: Promise<void> | null = null;
   private readonly shown = new Map<string, TaskActivity>();
   private sessionTasks = new Map<string, string>();
@@ -122,6 +126,7 @@ export class TaskActivityRecorderService
       clearTimeout(timer);
     }
     this.slots.clear();
+    clearTimeout(this.showing ?? undefined);
     await this.recording;
   }
 
@@ -155,12 +160,31 @@ export class TaskActivityRecorderService
     const slot = this.slots.get(taskId) ?? null;
     if (slot !== null) {
       slot.again = true;
+      this.showSoon(taskId);
       return;
     }
     this.openSlot(taskId, false);
     this.behind.delete(taskId);
     this.touched.add(taskId);
     this.wake();
+  }
+
+  private showSoon(taskId: string): void {
+    this.unshown.add(taskId);
+    this.showing ??= this.showTimer();
+  }
+
+  private showTimer(): ReturnType<typeof setTimeout> {
+    const timer = setTimeout(() => {
+      this.showing = null;
+      if (this.unshown.size > 0) {
+        this.showing = this.showTimer();
+        this.showDue = true;
+        this.wake();
+      }
+    }, ACTIVITY_SHOWN_MS);
+    timer.unref();
+    return timer;
   }
 
   private openSlot(taskId: string, again: boolean): void {
@@ -239,14 +263,35 @@ export class TaskActivityRecorderService
   }
 
   private isBehind(): boolean {
-    return this.touched.size + this.behind.size > 0;
+    return this.showDue || this.touched.size + this.behind.size > 0;
   }
 
   private async recordBatches(): Promise<void> {
     await Promise.resolve();
     while (this.isBehind() && !this.closed) {
-      await this.recordBatch(this.nextBatch());
+      if (this.showDue) {
+        await this.showUnshown();
+      } else {
+        await this.recordBatch(this.nextBatch());
+      }
       await eventLoopTurn();
+    }
+  }
+
+  private async showUnshown(): Promise<void> {
+    const taskIds = [...this.unshown].slice(0, TASKS_PER_BATCH);
+    for (const taskId of taskIds) {
+      this.unshown.delete(taskId);
+    }
+    this.showDue = this.unshown.size > 0;
+    try {
+      this.announce(await this.reader.liveOf(taskIds));
+    } catch (error: unknown) {
+      if (!this.closed) {
+        this.logger.warn("the activity of tasks could not be shown", {
+          err: error,
+        });
+      }
     }
   }
 
@@ -256,6 +301,7 @@ export class TaskActivityRecorderService
     for (const taskId of taskIds) {
       this.touched.delete(taskId);
       this.behind.delete(taskId);
+      this.unshown.delete(taskId);
     }
     for (const taskId of announced) {
       this.openSlot(taskId, this.slots.get(taskId)?.again ?? false);
@@ -276,6 +322,9 @@ export class TaskActivityRecorderService
           err: error,
           taskId,
         });
+        if (announced.has(taskId)) {
+          this.showSoon(taskId);
+        }
         return;
       }
       for (const each of taskIds) {
@@ -312,7 +361,6 @@ export class TaskActivityRecorderService
           ([taskId]) => announced.has(taskId) && !gone.has(taskId),
         ),
       ),
-      new Set(changed.map(({ id }) => id)),
     );
   }
 
@@ -360,16 +408,11 @@ export class TaskActivityRecorderService
     return stored.update(record, at) ? stored : null;
   }
 
-  private announce(
-    lives: ReadonlyMap<string, TaskActivity>,
-    changed: ReadonlySet<string>,
-  ): void {
+  private announce(lives: ReadonlyMap<string, TaskActivity>): void {
     const news = [...lives].filter(([taskId, live]) => {
       const before = this.shown.get(taskId) ?? null;
       this.shown.set(taskId, live);
-      return (
-        changed.has(taskId) || before === null || !sameActivity(before, live)
-      );
+      return before === null || !sameActivity(before, live);
     });
     if (news.length > 0) {
       this.events.publish(
