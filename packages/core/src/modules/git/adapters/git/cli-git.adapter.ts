@@ -20,6 +20,7 @@ import {
 import { GitTreeClient } from "@repo/core/modules/git/adapters/git/git-tree.client";
 import { GitUncommittedClient } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
 import {
+  addArgsOf,
   entriesOf,
   removalOf,
 } from "@repo/core/modules/git/adapters/git/git-worktree.mapper";
@@ -86,23 +87,6 @@ function forceArgsOf(force: GitRemoveInput["force"]): string[] {
     return ["--force", "--force"];
   }
   return force ? ["--force"] : [];
-}
-
-function addArgsOf({
-  path,
-  branch,
-  base,
-  lockReason,
-  create,
-  force,
-}: AddWorktreeInput): string[] {
-  const lock = ["--lock", "--reason", lockReason, ...(force ? ["-f"] : [])];
-  if (branch === null) {
-    return ["worktree", "add", ...lock, "--detach", path, base];
-  }
-  return create
-    ? ["worktree", "add", "--no-track", ...lock, "-b", branch, path, base]
-    : ["worktree", "add", ...lock, path, branch];
 }
 
 export class CliGitAdapter implements GitPort {
@@ -239,16 +223,17 @@ export class CliGitAdapter implements GitPort {
     input: AddWorktreeInput,
   ): Promise<GitFailure | null> {
     const { git, root } = input;
-    const ran = await this.executable.launched(
-      this.executable.user({
-        invocation: {
-          git,
-          args: addArgsOf(input),
-          cwd: root,
-        },
-        timeoutMs: ADD_TIMEOUT_MS,
-      }),
-    );
+    const ran = await this.executable.uncrossed(async (tried) => {
+      const create =
+        input.create && (tried === 0 || !(await this.hasMadeBranch(input)));
+      const args = addArgsOf({ ...input, create });
+      return this.executable.launched(
+        this.executable.user({
+          invocation: { git, args, cwd: root },
+          timeoutMs: ADD_TIMEOUT_MS,
+        }),
+      );
+    });
     if (ran === null) {
       return "unknown";
     }
@@ -277,7 +262,7 @@ export class CliGitAdapter implements GitPort {
     git,
     root,
   }: GitRepositoryInput): Promise<GitWorktreeEntry[] | null> {
-    const ran = await this.executable.internal(
+    const ran = await this.executable.onWorktrees(
       { git, args: ["worktree", "list", "--porcelain", "-z"], cwd: root },
       { maxBytes: LIST_MAX_BYTES },
     );
@@ -290,7 +275,7 @@ export class CliGitAdapter implements GitPort {
     path,
     reason,
   }: GitLockInput): Promise<boolean> {
-    const ran = await this.executable.internal({
+    const ran = await this.executable.onWorktrees({
       git,
       args: ["worktree", "lock", "--reason", reason, path],
       cwd: root,
@@ -303,7 +288,7 @@ export class CliGitAdapter implements GitPort {
     root,
     path,
   }: GitWorktreePathInput): Promise<boolean> {
-    const ran = await this.executable.internal({
+    const ran = await this.executable.onWorktrees({
       git,
       args: ["worktree", "unlock", path],
       cwd: root,
@@ -322,7 +307,7 @@ export class CliGitAdapter implements GitPort {
       args: ["worktree", "remove", ...forceArgsOf(force), path],
       cwd: root,
     };
-    const ran = await this.executable.internal(invocation, {
+    const ran = await this.executable.onWorktrees(invocation, {
       timeoutMs: REMOVE_TIMEOUT_MS,
       overrides: await this.executable.filterOverrides(invocation),
     });
@@ -474,6 +459,19 @@ export class CliGitAdapter implements GitPort {
 
   public commitOf(input: GitRevisionInput): Promise<string | null> {
     return this.commits.commitOf(input);
+  }
+
+  private async hasMadeBranch({
+    git,
+    root,
+    branch,
+    base,
+  }: AddWorktreeInput): Promise<boolean> {
+    const [made, from] = await Promise.all([
+      this.commitOf({ git, root, revision: `refs/heads/${branch ?? ""}` }),
+      this.commitOf({ git, root, revision: base }),
+    ]);
+    return made !== null && made === from;
   }
 
   private async resolves(

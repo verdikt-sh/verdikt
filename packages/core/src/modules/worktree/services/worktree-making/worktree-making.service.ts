@@ -189,13 +189,11 @@ export class WorktreeMakingService {
   ): Promise<WorktreeView> {
     const folder = join(this.disk.worktreesFolder(), input.repoName);
     await this.refreshed(input);
+    if (again) {
+      await this.removals.clearFailedTry(input);
+    }
     return this.line
-      .run(folder, async () => {
-        if (again) {
-          await this.removals.clearFailedTry(input);
-        }
-        return this.creation.build(input, folder);
-      })
+      .add(folder, () => this.creation.build(input, folder))
       .then((worktree) => this.views.viewOf(worktree))
       .catch((error: unknown) => {
         this.logger.error("a worktree could not be written down", {

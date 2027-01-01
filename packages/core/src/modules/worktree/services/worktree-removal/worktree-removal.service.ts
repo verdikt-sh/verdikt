@@ -1,5 +1,3 @@
-import { dirname } from "node:path";
-
 import { Inject, Injectable } from "@nestjs/common";
 import {
   GitMissingException,
@@ -33,6 +31,8 @@ export interface RemoveWorktreeInput {
   repoRoot: string;
   discardUncommitted: boolean;
 }
+
+export type FailedTry = Pick<RemoveWorktreeInput, "taskId" | "repoRoot">;
 
 export type RemovalStop =
   | "no-worktree"
@@ -93,14 +93,9 @@ export class WorktreeRemovalService {
     this.logger = logging.child({ context: "worktree" });
   }
 
-  public async remove(input: RemoveWorktreeInput): Promise<WorktreeRemoval> {
-    const queued = await this.worktrees.getById(input.taskId);
-    if (queued?.ownsFolder() !== true) {
-      return NO_WORKTREE;
-    }
-    return this.line.run(dirname(queued.path), async () => {
-      const worktree = await this.worktrees.getById(input.taskId);
-      if (worktree === null || !worktree.isReady()) {
+  public remove(input: RemoveWorktreeInput): Promise<WorktreeRemoval> {
+    return this.line.onRemoval(input.taskId, async (worktree) => {
+      if (worktree === null) {
         return NO_WORKTREE;
       }
       const { path } = worktree;
@@ -110,13 +105,21 @@ export class WorktreeRemovalService {
     });
   }
 
-  public async clearFailedTry({
-    taskId,
-    repoRoot,
-  }: Pick<RemoveWorktreeInput, "taskId" | "repoRoot">): Promise<void> {
+  public async clearFailedTry(task: FailedTry): Promise<void> {
     try {
-      const failed = await this.worktrees.getById(taskId);
-      if (failed?.kind !== "worktree" || failed.isReady()) {
+      const failed = await this.failedTryOf(task.taskId);
+      if (failed !== null) {
+        await this.line.at(failed.path, () => this.clearInLine(task));
+      }
+    } catch (error) {
+      this.notCleared(error);
+    }
+  }
+
+  public async clearInLine({ taskId, repoRoot }: FailedTry): Promise<void> {
+    try {
+      const failed = await this.failedTryOf(taskId);
+      if (failed === null) {
         return;
       }
       const { path } = failed;
@@ -136,9 +139,7 @@ export class WorktreeRemovalService {
         });
       }
     } catch (error) {
-      this.logger.warn("the folder of a failed worktree could not be removed", {
-        err: error,
-      });
+      this.notCleared(error);
     }
   }
 
@@ -163,6 +164,19 @@ export class WorktreeRemovalService {
       });
       return { kind: "unreadable" };
     }
+  }
+
+  private async failedTryOf(taskId: string): Promise<WorktreeAggregate | null> {
+    const worktree = await this.worktrees.getById(taskId);
+    return worktree?.kind !== "worktree" || worktree.isReady()
+      ? null
+      : worktree;
+  }
+
+  private notCleared(error: unknown): void {
+    this.logger.warn("the folder of a failed worktree could not be removed", {
+      err: error,
+    });
   }
 
   private async removeInLine(input: RemovalInLine): Promise<WorktreeRemoval> {

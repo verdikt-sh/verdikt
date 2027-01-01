@@ -1,5 +1,3 @@
-import { dirname } from "node:path";
-
 import { Inject, Injectable } from "@nestjs/common";
 import { GitService } from "@repo/core/modules/git/git.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -8,10 +6,6 @@ import {
   WORKTREE_DISK_PORT,
   type WorktreeDiskPort,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
-import {
-  WORKTREE_REPOSITORY,
-  type WorktreeRepositoryPort,
-} from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
 import { LaneFolderDomainService } from "@repo/core/modules/worktree/domain/services/lane-folder/lane-folder.domain-service";
 import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktree-line/worktree-line.service";
 
@@ -60,8 +54,6 @@ export class WorktreeUncommittedService {
   private readonly logger: LoggerPort;
 
   public constructor(
-    @Inject(WORKTREE_REPOSITORY)
-    private readonly worktrees: WorktreeRepositoryPort,
     @Inject(WORKTREE_DISK_PORT) private readonly disk: WorktreeDiskPort,
     private readonly git: GitService,
     private readonly line: WorktreeLineService,
@@ -309,16 +301,12 @@ export class WorktreeUncommittedService {
       : null;
   }
 
-  private async inLine(
+  private inLine(
     { taskId, state }: TaskAndState,
     work: (place: UncommittedPlace | null) => Promise<UncommittedPutBack>,
   ): Promise<UncommittedPutBack> {
-    const queued = await this.folderOf(taskId);
-    if (queued === null) {
-      return NOTHING_THERE;
-    }
-    return this.line.run(dirname(queued), async () => {
-      const root = await this.folderOf(taskId);
+    return this.line.onWorktree(taskId, async (worktree) => {
+      const root = worktree?.path ?? null;
       if (root === null || (await this.disk.presence(root)) === "missing") {
         return NOTHING_THERE;
       }
@@ -344,10 +332,5 @@ export class WorktreeUncommittedService {
         return FAILED;
       }
     });
-  }
-
-  private async folderOf(taskId: string): Promise<string | null> {
-    const worktree = await this.worktrees.getById(taskId);
-    return worktree?.ownsFolder() === true ? worktree.path : null;
   }
 }

@@ -656,6 +656,115 @@ describe("CliGitAdapter's worktree add", () => {
   });
 });
 
+function saying(stderr: string): RunOutput {
+  return output(128, { stderr: encoder.encode(stderr) });
+}
+
+const UNREAD = saying(
+  "fatal: failed to read .git/worktrees/other/commondir: Undefined error: 0",
+);
+const FOLDER_GONE = saying(
+  "fatal: could not create directory of '.git/worktrees/fix': Invalid argument",
+);
+
+function crossedOnce(first: RunOutput, commits: Record<string, string> = {}) {
+  const processes = new RecordingProcesses();
+  let left: RunOutput | null = first;
+  processes.answer = ({ args }) => {
+    if (args.includes("rev-parse")) {
+      const commit = commits[args.at(-1) ?? ""];
+      return commit === undefined ? output(1) : output(0, { printed: commit });
+    }
+    const answer = args.includes("worktree") ? left : null;
+    left = args.includes("worktree") ? null : left;
+    return answer ?? output(0, { printed: "worktree /work/repo\0\0" });
+  };
+  return { processes, adapter: adapterOn(processes) };
+}
+
+function worktreeRuns(processes: RecordingProcesses): RunInput[] {
+  return processes.runs.filter(({ args }) => args.includes("worktree"));
+}
+
+describe("CliGitAdapter, when another git adds or removes a worktree at the same moment", () => {
+  const place = { git: "/usr/bin/git", root: ROOT, path: "/w/fix" };
+  const added = {
+    ...place,
+    branch: "ada/fix",
+    base: "main",
+    lockReason: "verdikt:7",
+    create: true,
+    force: false,
+  };
+
+  it.each([
+    {
+      does: "lists",
+      ask: (git: CliGitAdapter) => git.worktrees(place),
+      answer: [expect.anything()],
+    },
+    {
+      does: "locks",
+      ask: (git: CliGitAdapter) => git.lockWorktree({ ...place, reason: "x" }),
+      answer: true,
+    },
+    {
+      does: "unlocks",
+      ask: (git: CliGitAdapter) => git.unlockWorktree(place),
+      answer: true,
+    },
+    {
+      does: "removes",
+      ask: (git: CliGitAdapter) =>
+        git.removeWorktree({ ...place, force: true }),
+      answer: "removed",
+    },
+  ])("$does again", async ({ ask, answer }) => {
+    const { processes, adapter } = crossedOnce(UNREAD);
+
+    await expect(ask(adapter)).resolves.toEqual(answer);
+    expect(worktreeRuns(processes)).toHaveLength(2);
+  });
+
+  it("adds again, on the branch the first try had made", async () => {
+    const { processes, adapter } = crossedOnce(FOLDER_GONE, {
+      "refs/heads/ada/fix^{commit}": "1111",
+      "main^{commit}": "1111",
+    });
+
+    await expect(adapter.addWorktree(added)).resolves.toBeNull();
+    const [first, second] = worktreeRuns(processes);
+    expect(first?.args).toContain("-b");
+    expect(second?.args.slice(-2)).toEqual(["/w/fix", "ada/fix"]);
+    expect(second?.args).not.toContain("-b");
+  });
+
+  it("never adds on a branch that is not where the first try would have made it", async () => {
+    const { processes, adapter } = crossedOnce(FOLDER_GONE, {
+      "refs/heads/ada/fix^{commit}": "2222",
+      "main^{commit}": "1111",
+    });
+
+    await adapter.addWorktree(added);
+    expect(
+      worktreeRuns(processes).map(({ args }) => args.includes("-b")),
+    ).toEqual([true, true]);
+  });
+
+  it("never runs again for a folder it cannot make outside its own entries", async () => {
+    const { processes, adapter } = crossedOnce(
+      saying(
+        "fatal: could not create leading directories of '/w/worktrees/fix/.git': Permission denied",
+      ),
+    );
+
+    await adapter.addWorktree(added);
+    expect(
+      worktreeRuns(processes).filter(({ args }) => args.includes("add")),
+    ).toHaveLength(1);
+  });
+});
+
 describe("CliGitAdapter's uncommitted files", () => {
   const worktree = "/w/fix";
   const changed = "1 .M N... 100644 100644 100644 1111 2222 src/app.ts\0";

@@ -1,4 +1,4 @@
-import { basename, dirname, join } from "node:path";
+import { basename, join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -115,27 +115,22 @@ export class WorktreeLockedCopiesService {
       });
   }
 
-  public async write({
+  public write({
     taskId,
     content,
     folder,
   }: WriteLockedCopiesInput): Promise<LockedCopiesWritten | null> {
-    const queued = await this.readyPath(taskId);
-    if (queued === null) {
-      return null;
-    }
-    return this.line.run(dirname(queued), async () => {
-      const worktreePath = await this.readyPath(taskId);
-      return worktreePath === null
+    return this.line.onWorktree(taskId, async (worktree) =>
+      worktree === null
         ? null
         : this.disk.write({
-            worktreePath,
+            worktreePath: worktree.path,
             content: {
               ...content,
-              folder: this.nameOf(worktreePath, folder),
+              folder: this.nameOf(worktree.path, folder),
             },
-          });
-    });
+          }),
+    );
   }
 
   public async rewrite({
@@ -152,15 +147,11 @@ export class WorktreeLockedCopiesService {
     from,
     to,
   }: LeaveLockedFolderInput): Promise<void> {
-    const queued = await this.readyPath(taskId);
-    if (queued === null) {
-      return;
-    }
-    await this.line.run(dirname(queued), async () => {
-      const worktreePath = await this.readyPath(taskId);
-      if (worktreePath === null) {
+    await this.line.onWorktree(taskId, async (worktree) => {
+      if (worktree === null) {
         return;
       }
+      const worktreePath = worktree.path;
       const left = this.nameOf(worktreePath, from);
       if (left !== this.nameOf(worktreePath, to)) {
         await this.disk.remove({ worktreePath, folder: left });

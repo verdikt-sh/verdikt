@@ -1,4 +1,4 @@
-import { dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
 import {
@@ -128,15 +128,16 @@ export class WorktreeRecreationService {
     if (!queued.ownsFolder()) {
       return { kind: "already-registered", branch: queued.branch };
     }
-    return this.line.run(dirname(queued.path), async () => {
-      const worktree = await this.worktrees.getById(input.taskId);
-      if (worktree === null || !worktree.isReady()) {
-        return NO_WORKTREE;
-      }
-      return this.recreateInLine({ ...input, worktree }).catch(
-        (error: unknown) => this.failed(error),
-      );
-    });
+    const recreation = await this.inTurn(input);
+    if (recreation.kind !== "branch-elsewhere") {
+      return recreation;
+    }
+    const leaving = await this.leavingAt(recreation.path);
+    if (leaving === null) {
+      return recreation;
+    }
+    await this.line.at(leaving, () => Promise.resolve());
+    return this.inTurn(input);
   }
 
   public async branchOf({
@@ -162,6 +163,30 @@ export class WorktreeRecreationService {
       });
       return null;
     }
+  }
+
+  private inTurn(input: RecreateWorktreeInput): Promise<WorktreeRecreation> {
+    return this.line.onRecreation(input.taskId, async (worktree) => {
+      if (worktree === null) {
+        return NO_WORKTREE;
+      }
+      return this.recreateInLine({ ...input, worktree }).catch(
+        (error: unknown) => this.failed(error),
+      );
+    });
+  }
+
+  private async leavingAt(path: string): Promise<string | null> {
+    for (const busy of this.line.busyPaths()) {
+      const real = await this.disk.realPath(dirname(busy));
+      if (
+        busy === path ||
+        (real !== null && join(real, basename(busy)) === path)
+      ) {
+        return busy;
+      }
+    }
+    return null;
   }
 
   private async recreateInLine(

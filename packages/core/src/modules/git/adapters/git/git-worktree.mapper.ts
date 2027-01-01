@@ -1,4 +1,5 @@
 import type {
+  AddWorktreeInput,
   GitBranchPlace,
   GitRemoval,
   GitWorktreeEntry,
@@ -127,8 +128,25 @@ export function filterOverridesOf(printed: string): string[] {
 }
 
 const CROSSED =
-  /^fatal: failed to read (?:.*\/)?worktrees\/[^/]+\/commondir\b/mu;
+  /^fatal: (?:failed to read (?:.*\/)?worktrees\/[^/]+\/commondir\b|could not create (?:leading directories|directory) of '(?:.*\/)?worktrees\/[^/']+')/mu;
 
 export function isCrossedByAnotherWorktree(stderr: string): boolean {
   return CROSSED.test(stderr);
+}
+
+export function addArgsOf({
+  path,
+  branch,
+  base,
+  lockReason,
+  create,
+  force,
+}: AddWorktreeInput): string[] {
+  const lock = ["--lock", "--reason", lockReason, ...(force ? ["-f"] : [])];
+  if (branch === null) {
+    return ["worktree", "add", ...lock, "--detach", path, base];
+  }
+  return create
+    ? ["worktree", "add", "--no-track", ...lock, "-b", branch, path, base]
+    : ["worktree", "add", ...lock, path, branch];
 }
