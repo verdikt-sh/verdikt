@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import {
   afterEach,
   beforeEach,
+  describe,
   expect,
   it,
   type MockInstance,
@@ -19,6 +20,7 @@ import type * as Feed from "~/api/sync.queries";
 import {
   commentAuthorQuery,
   commentThreadsQuery,
+  membersQuery,
   openCommentCountsQuery,
   serverQuery,
   syncStatusQuery,
@@ -42,6 +44,7 @@ const host = vi.hoisted(() => ({
     next: 0,
   } as unknown,
   server: vi.fn<() => Promise<unknown>>(),
+  members: vi.fn<() => Promise<unknown>>(),
   watchStatus:
     vi.fn<
       (
@@ -66,7 +69,7 @@ vi.mock("~/lib/host", async () => {
     },
     server: {
       get: () => host.server(),
-      listMembers: () => Promise.resolve({ members: [] }),
+      listMembers: () => host.members(),
     },
     sync: {
       status: () => Promise.resolve(host.snapshot),
@@ -147,6 +150,7 @@ beforeEach(async () => {
   host.status = "connected";
   host.snapshot = snapshot({ state: "solo" }, 0);
   host.server.mockReset().mockResolvedValue({ connections: [], shown: null });
+  host.members.mockReset().mockResolvedValue("no member");
   host.watchStatus.mockReset();
   logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
@@ -503,4 +507,163 @@ it("leaves the tasks and comments alone while the host pulled nothing new", asyn
     expect(result.current).toBe("uploading");
   });
   expect(invalidated(keys)).toEqual([false, false, false, false, false, false]);
+});
+
+function pulls(count: number): SyncStatusSnapshot {
+  return {
+    ...snapshot({ state: "synced" }, 10 + count),
+    pulled: count,
+  };
+}
+
+function shownStatus(): SyncStatusSnapshot | undefined {
+  return queryClient.getQueryData(syncStatusQuery().queryKey);
+}
+
+describe("with the member list on screen", () => {
+  let answers: PromiseWithResolvers<string>[];
+  let leavePage: () => void;
+  let shownMembers: () => unknown;
+
+  beforeEach(async () => {
+    answers = [];
+    const page = new QueryObserver(queryClient, {
+      ...membersQuery("org-1"),
+      retry: false,
+    });
+    leavePage = page.subscribe(() => undefined);
+    shownMembers = () => page.getCurrentResult().data;
+    await vi.waitUntil(() => shownMembers() === "no member");
+    host.members.mockReset().mockImplementation(() => {
+      const answer = Promise.withResolvers<string>();
+      answers.push(answer);
+      return answer.promise;
+    });
+  });
+
+  afterEach(() => {
+    leavePage();
+  });
+
+  it("takes the next pull and reads its comments while the server has not answered for the members", async () => {
+    let reads = 0;
+    const threads = new QueryObserver(queryClient, {
+      queryKey: commentThreadsQuery("task-1", "plan.md").queryKey,
+      queryFn: () => {
+        reads += 1;
+        return Promise.resolve([]);
+      },
+    });
+    const closeThreads = threads.subscribe(() => undefined);
+    await vi.waitFor(() => {
+      expect(reads).toBe(1);
+    });
+    streams(pulls(1), pulls(2));
+
+    follow();
+
+    await vi.waitFor(() => {
+      expect(shownStatus()?.pulled).toBe(2);
+    });
+    expect(reads).toBe(3);
+    expect(shownMembers()).toBe("no member");
+    closeThreads();
+  });
+
+  it("says offline while the server has not answered for the members", async () => {
+    streams(pulls(1), {
+      ...pulls(1),
+      status: { state: "offline", waiting: 0, lastSyncedAt: null },
+      next: 12,
+    });
+
+    const { result } = follow();
+
+    await vi.waitFor(() => {
+      expect(result.current).toBe("offline");
+    });
+  });
+
+  it("asks the server for the members one request at a time, and once more for all the pulls that came meanwhile", async () => {
+    streams(...Array.from({ length: 50 }, (_, index) => pulls(index + 1)));
+
+    follow();
+    await vi.waitFor(() => {
+      expect(shownStatus()?.pulled).toBe(50);
+    });
+    expect(answers).toHaveLength(1);
+
+    answers[0]?.resolve("as of the first pull");
+    await vi.waitFor(() => {
+      expect(answers).toHaveLength(2);
+    });
+    answers[1]?.resolve("as of the last pull");
+
+    await vi.waitFor(() => {
+      expect(shownMembers()).toBe("as of the last pull");
+    });
+    expect(answers).toHaveLength(2);
+  });
+
+  it("asks for the members again at the pull after one the server refused", async () => {
+    const { promise: refused, resolve: pullAgain } =
+      Promise.withResolvers<null>();
+    host.watchStatus.mockImplementation(async (_input, { signal }) => {
+      async function* statuses() {
+        yield pulls(1);
+        await refused;
+        yield* hanging(signal, pulls(2));
+      }
+      return Promise.resolve(statuses());
+    });
+
+    follow();
+    await vi.waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    answers[0]?.reject(new Error("refused"));
+    await vi.waitFor(() => {
+      expect(queryClient.isFetching(membersQuery("org-1"))).toBe(0);
+    });
+    pullAgain(null);
+
+    await vi.waitFor(() => {
+      expect(answers).toHaveLength(2);
+    });
+  });
+
+  it("asks nothing more of the server once the member list is left, and reads it again when it is back", async () => {
+    streams(pulls(1), pulls(2));
+
+    follow();
+    await vi.waitFor(() => {
+      expect(shownStatus()?.pulled).toBe(2);
+    });
+    leavePage();
+    answers[0]?.resolve("as of the first pull");
+
+    await vi.waitFor(() => {
+      expect(
+        queryClient.getQueryState(membersQuery("org-1").queryKey),
+      ).toMatchObject({ data: "as of the first pull", isInvalidated: true });
+    });
+    expect(answers).toHaveLength(1);
+  });
+
+  it("asks nothing more of the server once the feed is stopped", async () => {
+    streams(pulls(1), pulls(2));
+
+    const { unmount } = follow();
+    await vi.waitFor(() => {
+      expect(shownStatus()?.pulled).toBe(2);
+    });
+    unmount();
+    answers[0]?.resolve("as of the first pull");
+
+    await vi.waitFor(() => {
+      expect(shownMembers()).toBe("as of the first pull");
+    });
+    await Promise.resolve();
+    expect(answers).toHaveLength(1);
+  });
 });
