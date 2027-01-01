@@ -4,6 +4,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { cardDocuments } from "~/__tests__/card-documents";
 import type * as Feed from "~/features/board/api/board.queries";
 import type * as BoardStore from "~/features/board/stores/board";
 
@@ -67,7 +68,7 @@ function card(taskId: string, changedAt: string): Card {
     taskId,
     memberId: "lea",
     title: `Task ${taskId}`,
-    documents: 1,
+    documents: cardDocuments(1),
     activity: null,
     changedAt,
   };
@@ -180,7 +181,7 @@ it("applies a delta after the whole board", async () => {
         { members: [LEA], cards: [A], removed: [], next: 3 },
         {
           members: null,
-          cards: [{ ...A, documents: 20 }, B],
+          cards: [{ ...A, documents: cardDocuments(20) }, B],
           removed: [],
           next: 4,
         },
@@ -192,7 +193,7 @@ it("applies a delta after the whole board", async () => {
   const { result } = follow();
 
   await vi.waitFor(() => {
-    expect(result.current.a?.documents).toBe(20);
+    expect(result.current.a?.documents.count).toBe(20);
   });
   await vi.waitFor(() => {
     expect(result.current.lea).toEqual(["a"]);

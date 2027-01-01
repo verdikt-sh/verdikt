@@ -17,6 +17,7 @@ import {
   SERVER_API_IMPLEMENTATIONS,
 } from "@repo/core/test-utils/server-api-implementations";
 import { DEFAULT_DOCUMENT_SETTINGS } from "@repo/server-contract/document-path";
+import { SEND_RULES_FEATURE } from "@repo/server-contract/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const SCRIPT: FakeServerScriptInput = {
@@ -414,6 +415,30 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
           organisation: "Northwind",
           invitedBy: "Léa Moreau",
           email: null,
+          sendRules: null,
+        },
+      });
+    });
+
+    it("says what the organization requires, before anybody joins", async () => {
+      await script({
+        features: [SEND_RULES_FEATURE],
+        sending: { rules: { side: "never" } },
+      });
+
+      await expect(
+        (await at(file))().inspectAccessLink(ORIGIN, INVITATION),
+      ).resolves.toMatchObject({
+        value: {
+          sendRules: [
+            { kind: "documents", rule: "required" },
+            { kind: "costs", rule: "required" },
+            { kind: "conversations", rule: "required" },
+            { kind: "side", rule: "never" },
+            { kind: "usage", rule: "required" },
+            { kind: "frictions", rule: "required" },
+            { kind: "load", rule: "choice" },
+          ],
         },
       });
     });

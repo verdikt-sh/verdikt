@@ -24,6 +24,7 @@ import type { DocumentSettings } from "@repo/server-contract/document-path";
 export interface SyncEntriesInput {
   name: SyncMutationName;
   ids: readonly string[];
+  onlySendable?: boolean;
 }
 
 @Injectable()
@@ -71,12 +72,14 @@ export class SyncOutboxesService {
 
   public async entriesOf(
     writer: SyncWriter,
-    { name, ids }: SyncEntriesInput,
+    { name, ...input }: SyncEntriesInput,
   ): Promise<SyncOutboxEntry[]> {
     const pages = await Promise.all(
       this.outboxes
         .filter((outbox) => outbox.name === name)
-        .map((outbox) => outbox.outboxPage({ ...writer, ids }, ids.length)),
+        .map((outbox) =>
+          outbox.outboxPage({ ...writer, ...input }, input.ids.length),
+        ),
     );
     return pages.flat();
   }

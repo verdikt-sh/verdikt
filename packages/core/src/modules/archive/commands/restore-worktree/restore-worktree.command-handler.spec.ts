@@ -47,6 +47,7 @@ describe("RestoreWorktreeCommandHandler", () => {
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
     });
     await expect(bed.worktreePresence(1)).resolves.toEqual({
       kind: "present",

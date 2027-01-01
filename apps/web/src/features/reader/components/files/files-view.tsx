@@ -27,6 +27,7 @@ import { useOpenFile } from "~/features/reader/hooks/use-open-file";
 import { editorLabel } from "~/features/reader/lib/opens-where";
 import { useOpenInEditor } from "~/hooks/use-open-path";
 import { formatCount } from "~/lib/count";
+import { NO_STAYS } from "~/lib/document-stay";
 import type { VersionedDocument } from "~/lib/document-versions";
 import { MESSAGES } from "~/lib/messages";
 
@@ -159,7 +160,7 @@ export function FilesView({
   };
   const taskFiles = taskFilesOf(
     worktreePath === null ? [] : (documents ?? []),
-    readAt,
+    { readAt, stays: NO_STAYS },
   );
   const search = useFileSearch({
     listId,

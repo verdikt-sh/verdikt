@@ -5,6 +5,7 @@ import {
   type OnApplicationBootstrap,
 } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import {
   LOAD_MINUTE_REPOSITORY,
   type LoadMinuteRepositoryPort,
@@ -35,6 +36,7 @@ import {
 import { LoadAnnotationService } from "@repo/core/modules/load/services/load-annotation/load-annotation.service";
 import { LoadContextService } from "@repo/core/modules/load/services/load-context/load-context.service";
 import { LoadSamplerService } from "@repo/core/modules/load/services/load-sampler/load-sampler.service";
+import { UnsentLoadService } from "@repo/core/modules/load/services/unsent-load/unsent-load.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
 @Injectable()
@@ -54,6 +56,8 @@ export class LoadHistoryService
     private readonly rollUps: LoadRollUpDomainService,
     private readonly context: LoadContextService,
     private readonly annotations: LoadAnnotationService,
+    private readonly storage: DeviceStorageService,
+    private readonly unsent: UnsentLoadService,
     private readonly clock: ClockService,
     private readonly logger: LoggingService,
     @Inject(LOAD_TIMINGS) private readonly timings: LoadTimings,
@@ -224,7 +228,19 @@ export class LoadHistoryService
   private async trim(now: Date): Promise<void> {
     const before = (days: number) => new Date(now.getTime() - days * DAY_MS);
     await this.minutes.deleteBefore(before(this.retention.minuteDays));
-    await this.hours.deleteBefore(before(this.retention.hourDays));
-    await this.annotations.trim(before(this.retention.hourDays));
+    const hourDays = await this.storage.loadDays();
+    if (hourDays === null) {
+      return;
+    }
+    const unsent = await this.unsent.oldestHour();
+    const kept = Math.min(
+      before(hourDays).getTime(),
+      Math.max(
+        unsent?.getTime() ?? now.getTime(),
+        before(this.retention.unsentHourDays).getTime(),
+      ),
+    );
+    await this.hours.deleteBefore(new Date(kept));
+    await this.annotations.trim(new Date(kept));
   }
 }

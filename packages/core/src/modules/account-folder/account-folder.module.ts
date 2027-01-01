@@ -1,4 +1,4 @@
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 import { type DynamicModule, Module } from "@nestjs/common";
 import { AccountFolderService } from "@repo/core/modules/account-folder/account-folder.service";
@@ -29,7 +29,7 @@ export class CoreAccountFolderModule {
                   root: join(FAKE_ROOT, layout.accounts),
                 })
               : new NodeAccountFolderAdapter({
-                  root: join(dirname(config.getSqlitePath()), layout.accounts),
+                  root: config.dataPath(layout.accounts),
                 }),
           inject: [CoreConfigService],
         },

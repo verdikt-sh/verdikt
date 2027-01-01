@@ -209,7 +209,7 @@ describe("SyncEngineService delivers every write as it last was", () => {
   it("sends a write made while the server was refusing the first upload of its row", async () => {
     const member = await bed.connect();
     await bed.core.commands.execute(
-      new DisconnectCommand({ orgId: member.orgId }),
+      new DisconnectCommand({ orgId: member.orgId, leavesBehind: false }),
     );
     await bed.core.createTask({ index: 1, title: "Fix the login" });
     await writtenIn(bed.core.module, member);
@@ -286,7 +286,7 @@ describe("SyncEngineService delivers every write as it last was", () => {
   it("deletes on the server a document whose file went away between two connections of an unfinished first upload", async () => {
     const member = await bed.connect();
     await bed.core.commands.execute(
-      new DisconnectCommand({ orgId: member.orgId }),
+      new DisconnectCommand({ orgId: member.orgId, leavesBehind: false }),
     );
     await bed.core.createTask({ index: 1, title: "Fix the login" });
     const folder = bed.core.taskFolderOf("fix-the-login");
@@ -945,7 +945,7 @@ describe("SyncEngineService delivers every write as it last was", () => {
       const scanned = documents.scan(documentTaskId(1));
       await reading;
       await bed.core.commands.execute(
-        new DisconnectCommand({ orgId: bed.orgId }),
+        new DisconnectCommand({ orgId: bed.orgId, leavesBehind: false }),
       );
       release();
       await scanned;

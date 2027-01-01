@@ -1,13 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { readList } from "@repo/core/libs/async/read-list";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
-import type { PickedUpTaskRepositoryPort } from "@repo/core/modules/task/database/picked-up-task/picked-up-task.repository.port";
+import type {
+  PickedUpTaskRepositoryPort,
+  PickedUpTasksTurn,
+} from "@repo/core/modules/task/database/picked-up-task/picked-up-task.repository.port";
 import {
   TASK_DB,
   type TaskDb,
 } from "@repo/core/modules/task/database/task.tables";
 import { PickedUpTaskAggregate } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
-import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 import { PickedUpTaskMapper } from "@repo/core/modules/task/mappers/picked-up-task.mapper";
 
 @Injectable()
@@ -72,6 +74,7 @@ export class PickedUpTaskRepository implements PickedUpTaskRepositoryPort {
             member_task_state: update.ref("excluded.member_task_state"),
             state: update.ref("excluded.state"),
             put_down_at: update.ref("excluded.put_down_at"),
+            updated_at: update.ref("excluded.updated_at"),
           })),
         )
         .execute();
@@ -80,14 +83,14 @@ export class PickedUpTaskRepository implements PickedUpTaskRepositoryPort {
 
   public async turnTogether(
     ids: readonly AggregateID[],
-    state: TaskState,
+    { state, at }: PickedUpTasksTurn,
   ): Promise<PickedUpTaskAggregate[]> {
     const rows = await this.db
       .transaction()
       .execute(async (trx) =>
         trx
           .updateTable("picked_up_task")
-          .set({ state })
+          .set({ state, updated_at: at })
           .where("task_id", "in", ids)
           .where("state", "<>", state)
           .returningAll()

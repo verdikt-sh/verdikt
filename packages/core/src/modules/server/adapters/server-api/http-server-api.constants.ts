@@ -13,10 +13,15 @@ import type {
   ReadConversationChunkRefusal,
   ReadDocumentRefusal,
   RevokeAccessLinkRefusal,
-  SetStoragePolicyRefusal,
   SignInRefusal,
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import type { SetSendRuleRefusal } from "@repo/core/modules/server/domain/server/server-sending.types";
+import type {
+  SetStorageLimitRefusal,
+  SetStoragePolicyRefusal,
+  UndoStoragePolicyRefusal,
+} from "@repo/core/modules/server/domain/server/server-storage.types";
 import type { StartServerUpdateRefusal } from "@repo/core/modules/server/domain/server/server-update.types";
 import { SIGN_IN_INVALID_EMAIL_CODE } from "@repo/server-contract/sign-in";
 
@@ -91,6 +96,26 @@ export const SET_STORAGE_POLICY_REFUSALS: readonly RefusalRule<SetStoragePolicyR
     { when: FORBIDDEN_STATUS, reason: "forbidden" },
   ];
 
+export const UNDO_STORAGE_POLICY_REFUSALS: readonly RefusalRule<UndoStoragePolicyRefusal>[] =
+  [
+    { when: "STORAGE.NOTHING_PENDING", reason: "nothing-pending" },
+    { when: "STORAGE.POLICY_CHANGED", reason: "policy-changed" },
+    { when: FORBIDDEN_STATUS, reason: "forbidden" },
+  ];
+
+export const SET_STORAGE_LIMIT_REFUSALS: readonly RefusalRule<SetStorageLimitRefusal>[] =
+  [
+    { when: "STORAGE.POLICY_CHANGED", reason: "policy-changed" },
+    { when: FORBIDDEN_STATUS, reason: "forbidden" },
+  ];
+
+export const SET_SEND_RULE_REFUSALS: readonly RefusalRule<SetSendRuleRefusal>[] =
+  [
+    { when: "SENDING.RULE_CHANGED", reason: "rule-changed" },
+    { when: "SENDING.RULE_REFUSED", reason: "rule-refused" },
+    { when: FORBIDDEN_STATUS, reason: "forbidden" },
+  ];
+
 export const START_SERVER_UPDATE_REFUSALS: readonly RefusalRule<StartServerUpdateRefusal>[] =
   [
     { when: "SERVER_UPDATE.NOT_OFFERED", reason: "not-offered" },
@@ -135,6 +160,10 @@ export const PUT_CONVERSATION_CHUNK_REFUSALS: readonly RefusalRule<PutConversati
 
 export const DELETE_CONVERSATION_COPIES_REFUSALS: readonly RefusalRule<DeleteConversationCopiesRefusal>[] =
   [{ when: SERVER_ERROR_STATUS, reason: "unfinished" }];
+
+export const LIST_SIDE_FILES_REFUSALS: readonly RefusalRule<"copy-gone">[] = [
+  { when: "CONVERSATIONS.NOT_FOUND", reason: "copy-gone" },
+];
 
 export const READ_CONVERSATION_CHUNK_REFUSALS: readonly RefusalRule<ReadConversationChunkRefusal>[] =
   [

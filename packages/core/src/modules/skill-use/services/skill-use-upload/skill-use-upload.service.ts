@@ -1,7 +1,9 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { CoalescedRun } from "@repo/core/libs/async/coalesced-run";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
+import { SendingChangedEvent } from "@repo/core/modules/device-storage/domain/sending-state/sending-changed.event";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
@@ -77,16 +79,20 @@ type UploadEvent =
   | SkillUseRecordedEvent
   | ServerStateChangedEvent
   | ServerCheckedEvent
+  | SendingChangedEvent
   | SyncOrganisationAttachedEvent;
 
 @EventsHandler(
   SkillUseRecordedEvent,
   ServerStateChangedEvent,
   ServerCheckedEvent,
+  SendingChangedEvent,
   SyncOrganisationAttachedEvent,
 )
 @Injectable()
-export class SkillUseUploadService implements IEventHandler<UploadEvent> {
+export class SkillUseUploadService
+  implements IEventHandler<UploadEvent>, OnModuleInit
+{
   private readonly logger: LoggerPort;
   private readonly rounds = new CoalescedRun(() => this.drain());
   private readonly reaches = new Map<string, Reaches>();
@@ -127,9 +133,20 @@ export class SkillUseUploadService implements IEventHandler<UploadEvent> {
     private readonly server: ServerService,
     private readonly sync: SyncService,
     private readonly clock: ClockService,
+    private readonly storage: DeviceStorageService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "skill-use-upload" });
+  }
+
+  public onModuleInit(): void {
+    this.storage.holdWith({
+      kind: "usage",
+      held: async (orgId) => ({
+        count: await this.waiting(orgId),
+        bytes: null,
+      }),
+    });
   }
 
   public handle(_event: UploadEvent): Promise<void> {
@@ -149,7 +166,7 @@ export class SkillUseUploadService implements IEventHandler<UploadEvent> {
     for (const { orgId, link } of await this.server.connections()) {
       if (
         link === "reachable" &&
-        this.mayUpload(orgId) &&
+        (await this.mayUpload(orgId)) &&
         (await this.sync.isAttached(orgId))
       ) {
         await this.drainFor(orgId);
@@ -161,13 +178,14 @@ export class SkillUseUploadService implements IEventHandler<UploadEvent> {
     const upload =
       (await this.uploads.getById(orgId)) ??
       SkillUseUploadAggregate.start({ orgId, at: this.clock.now() });
+    await this.sendPastAgain(upload);
     const { offset } = upload;
     const reaches = this.reachesOf(orgId, offset);
     const answers = await this.shipped(orgId, {
       kind: this.uses,
       reach: reaches.uses,
     });
-    if (answers && this.mayUpload(orgId)) {
+    if (answers && (await this.mayUpload(orgId))) {
       await (this.server.offers(orgId, FLOW_STEP_STARTS_FEATURE)
         ? this.shipped(orgId, { kind: this.starts, reach: reaches.starts })
         : this.leftBehind(orgId, reaches.starts));
@@ -196,8 +214,45 @@ export class SkillUseUploadService implements IEventHandler<UploadEvent> {
     return reaches;
   }
 
-  private mayUpload(orgId: string): boolean {
-    return !this.closed && this.server.offers(orgId, SKILL_USES_FEATURE);
+  private async mayUpload(orgId: string): Promise<boolean> {
+    return (
+      !this.closed &&
+      this.server.offers(orgId, SKILL_USES_FEATURE) &&
+      (await this.storage.takes(orgId, "usage"))
+    );
+  }
+
+  private async sendPastAgain(upload: SkillUseUploadAggregate): Promise<void> {
+    const { orgId } = upload;
+    const asked = await this.storage.pastOwed(orgId, "usage");
+    if (asked === null) {
+      return;
+    }
+    if (upload.offset > 0) {
+      upload.startOver(this.clock.now());
+      await this.uploads.save(upload);
+    }
+    this.reaches.delete(orgId);
+    await this.storage.pastSent({ orgId, kind: "usage", asked });
+  }
+
+  private async waiting(orgId: string): Promise<number> {
+    let from = (await this.uploads.getById(orgId))?.offset ?? 0;
+    let count = 0;
+    for (;;) {
+      const { lines, end } = await this.batches.readFrom({
+        orgId,
+        from,
+        sharedOf: (entry, scope) =>
+          this.uses.sharedOf(entry, scope) ??
+          this.starts.sharedOf(entry, scope),
+      });
+      count += lines.length;
+      if (end === from) {
+        return count;
+      }
+      from = end;
+    }
   }
 
   private async leftBehind(orgId: string, reach: Reach): Promise<void> {
@@ -356,7 +411,7 @@ export class SkillUseUploadService implements IEventHandler<UploadEvent> {
     placed: readonly PlacedLine<Line>[],
   ): Promise<"taken" | "refused" | "none"> {
     const { orgId, kind } = round;
-    if (round.asks === MOST_ASKS || !this.mayUpload(orgId)) {
+    if (round.asks === MOST_ASKS || !(await this.mayUpload(orgId))) {
       return "none";
     }
     round.asks += 1;

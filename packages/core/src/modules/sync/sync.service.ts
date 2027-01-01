@@ -10,6 +10,7 @@ import {
   type ServerDocumentReadInput,
   SyncDocumentService,
 } from "@repo/core/modules/sync/services/sync-document/sync-document.service";
+import { SyncOnlyOnServerService } from "@repo/core/modules/sync/services/sync-only-on-server/sync-only-on-server.service";
 import { SyncRefusalService } from "@repo/core/modules/sync/services/sync-refusal/sync-refusal.service";
 import type {
   RefusalNotice,
@@ -41,6 +42,7 @@ export class SyncService {
     private readonly refusals: SyncRefusalService,
     private readonly returns: SyncReturnService,
     private readonly returned: SyncReturnedTaskService,
+    public readonly onlyThere: SyncOnlyOnServerService,
     @Inject(SYNC_ORGANISATION_REPOSITORY)
     private readonly organisations: SyncOrganisationRepositoryPort,
   ) {}
@@ -48,6 +50,11 @@ export class SyncService {
   public async isAttached(orgId: string): Promise<boolean> {
     const attached = await this.organisations.findAttachedTo(orgId);
     return attached !== null && attached.stage !== "restamping";
+  }
+
+  public async rolledBackAt(orgId: string): Promise<Date | null> {
+    const resends = (await this.organisations.findAttachedTo(orgId))?.resends;
+    return resends?.owedAt ?? resends?.startedAt ?? null;
   }
 
   public watchStatus(
@@ -72,6 +79,17 @@ export class SyncService {
     owner: string;
   }): Promise<string[]> {
     return this.returned.withCopiesToDelete(member);
+  }
+
+  public deleteCopiesOfTasksAgain(tasks: {
+    orgId: string;
+    taskIds: readonly string[];
+  }): Promise<void> {
+    return this.returned.deleteCopiesOfTasksAgain(tasks);
+  }
+
+  public resumeReturns(): Promise<void> {
+    return this.returns.resume();
   }
 
   public markCopiesDeleted(task: {

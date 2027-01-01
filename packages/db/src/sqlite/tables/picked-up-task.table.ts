@@ -12,6 +12,7 @@ export interface PickedUpTaskTable {
   member_task_state: string;
   state: string;
   created_at: Date;
+  updated_at: Date;
 }
 
 export const PICKED_UP_TASK_COLUMNS = {
@@ -26,4 +27,5 @@ export const PICKED_UP_TASK_COLUMNS = {
   member_task_state: { kind: "text", nullable: false, optional: false },
   state: { kind: "text", nullable: false, optional: false },
   created_at: { kind: "timestamp", nullable: false, optional: false },
+  updated_at: { kind: "timestamp", nullable: false, optional: false },
 } as const satisfies TableColumns<PickedUpTaskTable>;

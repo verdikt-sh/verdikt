@@ -17,6 +17,8 @@ import {
   HOST_PRESENCE_SEEN,
   HOST_PTY_CHANNEL,
   HOST_READY,
+  HOST_CLEAR_PAGE_CACHE,
+  HOST_PAGE_CACHE_CLEARED,
   HOST_SECRET_ANSWER,
   HOST_SECRET_REQUEST,
   HOST_SHUTDOWN,
@@ -56,6 +58,10 @@ const FROM_THE_PARENT: { good: object; bad: object[] }[] = [
   {
     good: { type: HOST_SECRET_ANSWER, id: "r1", text: "sealed" },
     bad: [{ id: 1 }, { id: undefined }, { text: 1 }, { text: undefined }],
+  },
+  {
+    good: { type: HOST_PAGE_CACHE_CLEARED, requestId: "r1", isCleared: true },
+    bad: [{ requestId: "" }, { isCleared: undefined }],
   },
   {
     good: { type: HOST_SECRET_ANSWER, id: "r1", text: null },
@@ -128,6 +134,10 @@ const FROM_THE_HOST: { good: object; bad: object[] }[] = [
   {
     good: { type: HOST_SECRET_REQUEST, id: "r1", action: "encrypt", text: "a" },
     bad: [{ id: 1 }, { action: "burn" }, { text: null }],
+  },
+  {
+    good: { type: HOST_CLEAR_PAGE_CACHE, requestId: "r1", cache: "shaders" },
+    bad: [{ requestId: "" }, { cache: "cookies" }],
   },
   {
     good: { type: HOST_SECRET_REQUEST, id: "r1", action: "decrypt", text: "" },

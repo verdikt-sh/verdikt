@@ -25,6 +25,7 @@ import {
   FlowService,
 } from "@repo/core/modules/flow/flow.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import { ConversationCameBackEvent } from "@repo/core/modules/session/domain/session/conversation-came-back.event";
 import { SessionConversationLeftEvent } from "@repo/core/modules/session/domain/session/session-conversation-left.event";
 import { SessionEndedEvent } from "@repo/core/modules/session/domain/session/session-ended.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
@@ -535,6 +536,21 @@ describe("TokenReadingService", () => {
     await says({ id: "claude:one", at: at("11:59:58") });
     await replyEnded(FIRST);
     await readAgain();
+    expect(await gaps()).toEqual([]);
+    expect(await counted()).toEqual([["claude:one", FIRST]]);
+  });
+
+  it("counts a conversation once it came back from the server", async () => {
+    await startedSession(FIRST);
+    hears(FIRST, "Stop");
+    await replyEnded(FIRST);
+    await readAgain();
+    expect(await gaps()).toHaveLength(1);
+
+    await says({ id: "claude:one", at: at("11:59:58") });
+    await told(new ConversationCameBackEvent(TASK, FIRST));
+    await readAgain();
+
     expect(await gaps()).toEqual([]);
     expect(await counted()).toEqual([["claude:one", FIRST]]);
   });

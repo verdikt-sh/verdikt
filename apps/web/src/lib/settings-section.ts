@@ -4,11 +4,13 @@ export const SETTINGS_SECTIONS = [
   "appearance",
   "notifications",
   "shortcuts",
+  "storage",
   "agents",
   "open-in",
   "scripts",
   "secrets",
   "organization",
+  "server-storage",
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
@@ -18,11 +20,13 @@ export const SETTINGS_SECTION_LABELS: Record<SettingsSection, string> = {
   appearance: "Appearance",
   notifications: "Notifications",
   shortcuts: "Shortcuts",
+  storage: "Storage",
   agents: "Agents",
   "open-in": "Open in",
   scripts: "Scripts",
   secrets: "Secrets",
   organization: "Organization",
+  "server-storage": "Server storage",
 };
 
 export const SETTINGS_SECTION_WORDS: Record<SettingsSection, string> = {
@@ -30,12 +34,15 @@ export const SETTINGS_SECTION_WORDS: Record<SettingsSection, string> = {
   appearance: "theme system light dark mode",
   notifications: "alerts test",
   shortcuts: "keyboard keys",
+  storage: "disk space size free up remove keep sent browse everything stored",
   agents: `${AGENT_SEARCH_WORDS} effort instructions text given`,
   "open-in": "default editor finder terminal command",
   scripts: "launch teardown trust port worktree",
   secrets: "token key environment keychain",
   organization:
     "members invite join devices server sync connect disconnect export account",
+  "server-storage":
+    "members send require keep policy limit quota delete conversations documents size full",
 };
 
 export const SPACE_ACCOUNTS_ID = "space-accounts";

@@ -12,6 +12,7 @@ export interface SyncWriter {
 
 export interface SyncOutboxPageInput extends SyncWriter {
   ids?: readonly string[];
+  onlySendable?: boolean;
 }
 
 export interface SyncUploadScope extends SyncWriter {

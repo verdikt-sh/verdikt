@@ -2,6 +2,7 @@ import { CloudOff } from "lucide-react";
 
 import { useNotShared } from "~/api/document-sharing.queries";
 import { Banner } from "~/components/ui/banner";
+import { COMMENTS_STILL_GO } from "~/lib/sent-kinds";
 
 export function NotSharedBanner({
   taskId,
@@ -16,7 +17,8 @@ export function NotSharedBanner({
       tone="muted"
       role="status"
       icon={<CloudOff aria-hidden="true" />}
-      title={text}
+      title={`${text}.`}
+      note={COMMENTS_STILL_GO}
     />
   );
 }

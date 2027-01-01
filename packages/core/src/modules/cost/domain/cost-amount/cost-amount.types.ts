@@ -1,7 +1,7 @@
-import type { CostGapReason } from "@repo/core/modules/cost/domain/cost-gap/cost-gap.types";
+import type { ShownGapReason } from "@repo/core/modules/cost/domain/cost-gap/cost-gap.types";
 import type { CostStep } from "@repo/core/modules/cost/domain/cost-place/cost-place.types";
 
-export type NotKnownReason = CostGapReason | "no-price";
+export type NotKnownReason = ShownGapReason | "no-price";
 
 export interface NotKnown {
   reason: NotKnownReason;

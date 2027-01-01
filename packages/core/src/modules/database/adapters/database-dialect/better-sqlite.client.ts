@@ -49,8 +49,23 @@ class DiskFullStatement implements SqliteStatement {
   }
 }
 
-class DiskFullDatabase implements SqliteDatabase {
-  public constructor(private readonly database: SqliteDatabase) {}
+export interface OpenedSqlite extends SqliteDatabase {
+  numberOf(pragma: string): number;
+  pragma(pragma: string): void;
+}
+
+class DiskFullDatabase implements OpenedSqlite {
+  public constructor(private readonly database: Database.Database) {}
+
+  public numberOf(pragma: string): number {
+    return Number(
+      guarded(() => this.database.pragma(pragma, { simple: true })),
+    );
+  }
+
+  public pragma(pragma: string): void {
+    guarded(() => this.database.pragma(pragma));
+  }
 
   public close(): void {
     this.database.close();
@@ -65,7 +80,7 @@ export class BetterSqliteClient {
   public open(
     source: string | Buffer,
     pragmas: readonly string[],
-  ): SqliteDatabase {
+  ): OpenedSqlite {
     const database = new Database(source);
     for (const pragma of pragmas) {
       database.pragma(pragma);

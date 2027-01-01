@@ -3,9 +3,27 @@ import type {
   RunPlace,
   StepPlace,
 } from "@repo/core/modules/checkpoint/domain/checkpoint/checkpoint.types";
+import {
+  ARCHIVED_REFS,
+  REPLACED_REFS,
+} from "@repo/core/modules/worktree/domain/worktree/worktree.types";
 
+export const VERDIKT_REFS = "refs/verdikt/";
+
+const CHECKPOINT_REFS = "refs/verdikt/checkpoints";
 const LAST = "last";
 const SWITCH = "switch";
+
+export interface CodeKept {
+  taskId: string;
+  kind: "run-code" | "uncommitted-files";
+}
+
+const KINDS_OF_REFS = {
+  [CHECKPOINT_REFS]: "run-code",
+  [ARCHIVED_REFS]: "uncommitted-files",
+  [REPLACED_REFS]: "uncommitted-files",
+} as const;
 
 @Injectable()
 export class CheckpointRefDomainService {
@@ -13,8 +31,26 @@ export class CheckpointRefDomainService {
     return [this.ofTask(taskId), this.replacedOf(taskId)];
   }
 
+  public keptOf({ taskId, kind }: CodeKept): string[] {
+    return kind === "run-code"
+      ? [this.ofTask(taskId)]
+      : [`${ARCHIVED_REFS}/${taskId}`, this.replacedOf(taskId)];
+  }
+
+  public keptBy(ref: string): CodeKept | null {
+    for (const [refs, kind] of Object.entries(KINDS_OF_REFS)) {
+      const taskId = ref.startsWith(`${refs}/`)
+        ? ref.slice(refs.length + 1).split("/")[0]
+        : "";
+      if (taskId !== undefined && taskId !== "") {
+        return { taskId, kind };
+      }
+    }
+    return null;
+  }
+
   public ofTask(taskId: string): string {
-    return `refs/verdikt/checkpoints/${taskId}/`;
+    return `${CHECKPOINT_REFS}/${taskId}/`;
   }
 
   public ofRun({ taskId, runKey }: RunPlace): string {
@@ -55,6 +91,6 @@ export class CheckpointRefDomainService {
   }
 
   private replacedOf(taskId: string): string {
-    return `refs/verdikt/replaced/${taskId}/`;
+    return `${REPLACED_REFS}/${taskId}/`;
   }
 }

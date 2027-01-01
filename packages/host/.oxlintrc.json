@@ -34,6 +34,7 @@
   "rules": {
     "verdikt-core/agent-stays-in-its-folder": "error",
     "verdikt-core/imports-only-public-api": "error",
+    "verdikt-core/places-data-only-in-config": "error",
     "import/no-unassigned-import": [
       "error",
       {

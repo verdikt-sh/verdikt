@@ -220,6 +220,16 @@ export class RealServer {
     }
   }
 
+  public async frozen(during: () => Promise<void>): Promise<void> {
+    const { child } = this;
+    child?.kill("SIGSTOP");
+    try {
+      await during();
+    } finally {
+      child?.kill("SIGCONT");
+    }
+  }
+
   public async backUp(): Promise<ServerBackup> {
     this.backups += 1;
     const name = `backup-${String(this.backups)}`;
@@ -408,6 +418,14 @@ export class RealServer {
     return Number(row?.count ?? 0);
   }
 
+  public async endSessionsOf(email: string): Promise<void> {
+    await query(
+      this.databaseUrl,
+      "delete from auth_session where user_id in (select id from auth_user where email = $1)",
+      [email],
+    );
+  }
+
   public async sessionTokensOf(email: string): Promise<string[]> {
     const rows = await query<{ token: string }>(
       this.databaseUrl,
@@ -470,6 +488,25 @@ export class RealServer {
     return hash;
   }
 
+  public async setRuleAs(
+    sessionToken: string,
+    { path, rule }: { path: "sending/rules" | "storage/policy"; rule: object },
+  ): Promise<void> {
+    const response = await fetch(`${this.origin}/api/v1/${path}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${sessionToken}`,
+      },
+      body: JSON.stringify(rule),
+    });
+    if (!response.ok) {
+      throw new Error(
+        `the rule was refused: ${String(response.status)} ${await response.text()}`,
+      );
+    }
+  }
+
   public logs(): string {
     return this.output;
   }
@@ -494,7 +531,7 @@ export class RealServer {
       return [];
     }
     return readdirSync(this.blobDir, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile())
+      .filter((entry) => entry.isFile() && !entry.name.endsWith(".tmp"))
       .map((entry) =>
         join(entry.parentPath, entry.name).slice(this.blobDir.length + 1),
       )

@@ -117,11 +117,8 @@ export function useRestore(): (target: RestoreTarget) => void {
     sessionId: string | null,
   ): Promise<void> => {
     const onCheckout = worktree.kind === "checkout";
-    const { outcome, shown, step, conflict } = await restoreSettled.mutateAsync(
-      {
-        taskId,
-      },
-    );
+    const { outcome, shown, step, conflict, lostDocuments } =
+      await restoreSettled.mutateAsync({ taskId });
     if (outcome === "done") {
       if (onCheckout) {
         notify("TASK.CHECKOUT_RESTORED");
@@ -143,6 +140,12 @@ export function useRestore(): (target: RestoreTarget) => void {
           files: namedFiles(conflict.paths),
           commit: shortCommit(conflict.commit),
         },
+      });
+    }
+    if (lostDocuments.length > 0) {
+      notifyUntilDismissed("TASK.DOCUMENTS_LOST", {
+        about: taskId,
+        values: { title, files: namedFiles(lostDocuments) },
       });
     }
     await invalidatePresence(queryClient, taskId);

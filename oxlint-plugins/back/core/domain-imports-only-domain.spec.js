@@ -45,6 +45,13 @@ suite(rule, {
       source: 'import { readLabelParts } from "@repo/sdk/label";',
     },
     {
+      title: "the patterns a custom rule refuses, which core and UI share",
+      file: core(
+        "device-storage/domain/services/rule-pattern/rule-pattern.domain-service.ts",
+      ),
+      source: 'import { patternRefusalOf } from "@repo/sdk/rule-pattern";',
+    },
+    {
       title: "the model of a step, which core, host and UI share",
       file: core(
         "flow/domain/services/step-agent/step-agent.domain-service.ts",

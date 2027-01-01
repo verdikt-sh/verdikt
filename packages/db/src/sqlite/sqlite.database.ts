@@ -43,8 +43,8 @@ import {
   type CommentResolutionOutboxTable,
 } from "@repo/db/sqlite/tables/comment-resolution-outbox.table";
 import {
-  CONVERSATION_UPLOAD_COLUMNS,
-  type ConversationUploadTable,
+  CONVERSATION_UPLOADS_COLUMNS,
+  type ConversationUploadTables,
 } from "@repo/db/sqlite/tables/conversation-upload.table";
 import {
   COST_CONVERSATION_FILE_COLUMNS,
@@ -90,6 +90,10 @@ import {
   COST_SPACE_COLUMNS,
   type CostSpaceTable,
 } from "@repo/db/sqlite/tables/cost-space.table";
+import {
+  DEVICE_STORAGE_COLUMNS,
+  type DeviceStorageTables,
+} from "@repo/db/sqlite/tables/device-storage.table";
 import {
   DOCUMENT_FILE_COLUMNS,
   type DocumentFileTable,
@@ -169,8 +173,8 @@ import {
   type MemberDirectoryTable,
 } from "@repo/db/sqlite/tables/member-directory.table";
 import {
-  MEMBER_DOCUMENT_COPY_COLUMNS,
-  type MemberDocumentCopyTable,
+  MEMBER_DOCUMENT_COPIES_COLUMNS,
+  type MemberDocumentCopyTables,
 } from "@repo/db/sqlite/tables/member-document-copy.table";
 import {
   MEMBER_DOCUMENT_COLUMNS,
@@ -355,8 +359,6 @@ export interface HostTables {
   comment_resolution_outbox: CommentResolutionOutboxTable;
   comment_read_mark: CommentReadMarkTable;
   picked_up_task: PickedUpTaskTable;
-  member_document_copy: MemberDocumentCopyTable;
-  conversation_upload: ConversationUploadTable;
   session_screen: SessionScreenTable;
   task_label: TaskLabelTable;
   known_label_name: KnownLabelNameTable;
@@ -397,11 +399,19 @@ export interface HostTables {
   member_task_activity: MemberTaskActivityTable;
 }
 
-export type SqliteDatabase = SyncedDatabase & NotificationTables & HostTables;
+export type SqliteDatabase = SyncedDatabase &
+  NotificationTables &
+  MemberDocumentCopyTables &
+  DeviceStorageTables &
+  ConversationUploadTables &
+  HostTables;
 
 export const SQLITE_COLUMNS = {
   ...SYNCED_COLUMNS,
   ...NOTIFICATION_COLUMNS,
+  ...MEMBER_DOCUMENT_COPIES_COLUMNS,
+  ...DEVICE_STORAGE_COLUMNS,
+  ...CONVERSATION_UPLOADS_COLUMNS,
   preference: PREFERENCE_COLUMNS,
   repo: REPO_COLUMNS,
   worktree: WORKTREE_COLUMNS,
@@ -442,8 +452,6 @@ export const SQLITE_COLUMNS = {
   comment_resolution_outbox: COMMENT_RESOLUTION_OUTBOX_COLUMNS,
   comment_read_mark: COMMENT_READ_MARK_COLUMNS,
   picked_up_task: PICKED_UP_TASK_COLUMNS,
-  member_document_copy: MEMBER_DOCUMENT_COPY_COLUMNS,
-  conversation_upload: CONVERSATION_UPLOAD_COLUMNS,
   session_screen: SESSION_SCREEN_COLUMNS,
   task_label: TASK_LABEL_COLUMNS,
   known_label_name: KNOWN_LABEL_NAME_COLUMNS,

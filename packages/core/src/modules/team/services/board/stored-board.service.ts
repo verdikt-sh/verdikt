@@ -16,6 +16,7 @@ import type {
   BoardMember,
   BoardViewer,
   Card,
+  MemberDocumentCopyState,
   MemberTaskDetail,
 } from "@repo/core/modules/team/domain/board/board.types";
 import { CardDomainService } from "@repo/core/modules/team/domain/services/card/card.domain-service";
@@ -24,9 +25,17 @@ import type {
   BoardPort,
   BoardTaskQuery,
 } from "@repo/core/modules/team/services/board/board.port";
+import { MemberDocumentStatesService } from "@repo/core/modules/team/services/member-document-states/member-document-states.service";
 import { documentKindOf } from "@repo/server-contract/document-path";
 
 const YOU = "You";
+
+const NOT_HERE: MemberDocumentCopyState = {
+  isAway: true,
+  isLoading: false,
+  keptUntil: null,
+  isPinned: false,
+};
 
 @Injectable()
 export class StoredBoardService implements BoardPort {
@@ -40,6 +49,7 @@ export class StoredBoardService implements BoardPort {
     private readonly comments: CommentService,
     private readonly activities: TaskActivityService,
     private readonly cardRule: CardDomainService,
+    private readonly states: MemberDocumentStatesService,
   ) {}
 
   public async members(viewer: BoardViewer): Promise<BoardMember[]> {
@@ -72,10 +82,31 @@ export class StoredBoardService implements BoardPort {
     if (task === undefined) {
       return null;
     }
-    const [names, counts, activities] = await Promise.all([
+    const [names, counts, activities, copyStates] = await Promise.all([
       this.server.memberNames(viewer.orgId),
       this.comments.openThreadCounts([taskId]),
       this.activities.ofMemberTasks(viewer.orgId, [taskId]),
+      this.states.copyStates({
+        orgId: viewer.orgId,
+        taskIds: [taskId],
+        tasks: [
+          {
+            orgId: task.orgId,
+            taskId: task.id,
+            owner: task.owner,
+            repoName: task.repoName,
+            repoRemote: task.repoRemote,
+            archivedAt: task.archivedAt,
+          },
+        ],
+        documents: task.documents.map(({ id, path, contentHash, size }) => ({
+          id,
+          taskId: task.id,
+          path,
+          contentHash,
+          size,
+        })),
+      }),
     ]);
     const name = names.get(task.owner) ?? null;
     if (name === null) {
@@ -105,6 +136,7 @@ export class StoredBoardService implements BoardPort {
           contentHash: document.contentHash,
           title: null,
           excerpt: null,
+          keeping: copyStates.get(document.id) ?? NOT_HERE,
         }))
         .toSorted((left, right) => left.path.localeCompare(right.path)),
     };
@@ -130,6 +162,7 @@ export class StoredBoardService implements BoardPort {
         title: task.title,
         createdAt: task.createdAt,
         documentsUpdatedAt: updatedAts.get(task.taskId) ?? [],
+        documents: null,
         activity: activities.get(task.taskId) ?? null,
       }),
     );
@@ -147,7 +180,14 @@ export class StoredBoardService implements BoardPort {
     }
     const tasks = await this.db
       .selectFrom("member_task")
-      .select(["id", "owner", "title", "created_at"])
+      .select([
+        "id",
+        "owner",
+        "title",
+        "repo_name",
+        "repo_remote",
+        "created_at",
+      ])
       .where("org_id", "=", viewer.orgId)
       .where("archived_at", "is", null)
       .where("owner", "in", listed)
@@ -159,7 +199,7 @@ export class StoredBoardService implements BoardPort {
     }
     const documents = await this.db
       .selectFrom("member_document")
-      .select(["task_id", "updated_at"])
+      .select(["id", "task_id", "path", "content_hash", "size", "updated_at"])
       .where("org_id", "=", viewer.orgId)
       .$if(taskIds !== null, (query) =>
         query.where("task_id", "in", taskIds ?? []),
@@ -171,10 +211,28 @@ export class StoredBoardService implements BoardPort {
       dates.push(document.updated_at);
       updatedAts.set(document.task_id, dates);
     }
-    const activities = await this.activities.ofMemberTasks(
-      viewer.orgId,
-      taskIds,
-    );
+    const [activities, shown] = await Promise.all([
+      this.activities.ofMemberTasks(viewer.orgId, taskIds),
+      this.states.onCards({
+        orgId: viewer.orgId,
+        taskIds,
+        tasks: tasks.map((task) => ({
+          orgId: viewer.orgId,
+          taskId: task.id,
+          owner: task.owner,
+          repoName: task.repo_name,
+          repoRemote: task.repo_remote,
+          archivedAt: null,
+        })),
+        documents: documents.map((document) => ({
+          id: document.id,
+          taskId: document.task_id,
+          path: document.path,
+          contentHash: document.content_hash,
+          size: document.size,
+        })),
+      }),
+    ]);
     return tasks.map((task) =>
       this.cardRule.card({
         taskId: task.id,
@@ -182,6 +240,7 @@ export class StoredBoardService implements BoardPort {
         title: task.title,
         createdAt: task.created_at,
         documentsUpdatedAt: updatedAts.get(task.id) ?? [],
+        documents: shown.get(task.id) ?? null,
         activity: activities.get(task.id) ?? null,
       }),
     );

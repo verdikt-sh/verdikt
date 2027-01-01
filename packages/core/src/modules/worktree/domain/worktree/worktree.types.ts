@@ -2,6 +2,12 @@ import type { WorktreeFailure } from "@repo/core/modules/worktree/domain/worktre
 
 export const TASKS_FOLDER = ".verdikt/tasks";
 
+export const ARCHIVED_REFS = "refs/verdikt/archived";
+
+export const REPLACED_REFS = "refs/verdikt/replaced";
+
+export const RUN_REFS = "refs/verdikt/runs";
+
 export interface RemovalFacts {
   real: string | null;
   worktreesFolder: string | null;

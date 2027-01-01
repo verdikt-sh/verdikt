@@ -16,6 +16,7 @@ import {
   type FlowCostStep,
   FlowService,
 } from "@repo/core/modules/flow/flow.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
 import type { CostPlaceTable } from "@repo/db/sqlite/tables/cost-place.table";
 import type {
   ExpressionBuilder,
@@ -175,6 +176,7 @@ export class CostLineService {
   public constructor(
     @Inject(COST_DB) private readonly db: CostDb,
     private readonly flows: FlowService,
+    private readonly sessions: SessionService,
   ) {}
 
   public async read(ask: CostLinesAsk): Promise<CostLine[]> {
@@ -299,6 +301,7 @@ export class CostLineService {
         "member_id",
         "task_id",
         "session_id",
+        "conversation_id",
         "agent",
         "reason",
       ])
@@ -317,6 +320,11 @@ export class CostLineService {
     }
     const steps = await this.flows.costStepsOf(
       rows.map(({ session_id }) => session_id),
+    );
+    const moved = await this.sessions.kept.movedAmong(
+      rows.flatMap(({ conversation_id, reason, received }) =>
+        reason === "file-gone" && !received ? [conversation_id] : [],
+      ),
     );
     const places = new Map(counted.map((line) => [line.sessionId, line]));
     return rows.map((row) => {
@@ -340,7 +348,9 @@ export class CostLineService {
         usdNanos: 0,
         replies: 0,
         unpricedReplies: 0,
-        gap: gapReasonOf(row.reason),
+        gap: moved.has(row.conversation_id)
+          ? "only-on-server"
+          : gapReasonOf(row.reason),
       };
     });
   }

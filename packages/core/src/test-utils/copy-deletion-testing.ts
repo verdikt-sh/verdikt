@@ -19,7 +19,7 @@ export function runSync(context: Context): Promise<void> {
 export function returnTask(context: Context, taskId: string): Promise<void> {
   return context
     .get(CommandBus)
-    .execute(new MoveTaskToPersonalCommand({ taskId }));
+    .execute(new MoveTaskToPersonalCommand({ taskId, leavesBehind: false }));
 }
 
 export function moveTask(
@@ -35,7 +35,9 @@ export function leaveOrganisation(
   context: Context,
   orgId: string,
 ): Promise<void> {
-  return context.get(CommandBus).execute(new DisconnectCommand({ orgId }));
+  return context
+    .get(CommandBus)
+    .execute(new DisconnectCommand({ orgId, leavesBehind: false }));
 }
 
 export async function copyDeletionStates(context: Context): Promise<string[]> {

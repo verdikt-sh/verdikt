@@ -3,6 +3,7 @@ import { setImmediate } from "node:timers/promises";
 import { Module } from "@nestjs/common";
 import type { TestingModule } from "@nestjs/testing";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import { SessionEventRepository } from "@repo/core/modules/session/database/session-event/session-event.repository";
 import {
   SESSION_EVENT_REPOSITORY,
@@ -27,16 +28,21 @@ import {
 } from "@repo/core/test-utils/core-testing";
 import { startDatabaseUnderTest } from "@repo/core/test-utils/database-under-test";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
 const START = Date.parse("2026-11-16T10:00:00.000Z");
+
+const DAY_MS = 86_400_000;
+
+const STORAGE_UPKEEP_TIMER = 1;
 
 const LIMITS: SessionEventLogLimits = {
   batch: 100,
   waitMs: 500,
   buffered: 1000,
   kept: 100_000,
+  ceiling: 1_000_000,
   trimEvery: 1000,
 };
 
@@ -76,11 +82,16 @@ class HeldRepository implements SessionEventRepositoryPort {
     return this.real.delete(event);
   }
 
-  public async deleteBeyond(limit: number): Promise<void> {
+  public async deleteBeyond(
+    limit: number,
+    pinnedMonths: readonly string[],
+  ): Promise<void> {
     this.trims.push(limit);
-    await this.real.deleteBeyond(limit);
+    await this.real.deleteBeyond(limit, pinnedMonths);
   }
 }
+
+const eventsBound = vi.fn<DeviceStorageService["eventsBound"]>();
 
 function record(index: number): SessionEventRecord {
   return {
@@ -124,6 +135,7 @@ async function boot(limits: Partial<SessionEventLogLimits> = {}): Promise<{
         inject: [SessionEventRepository],
       },
       { provide: SESSION_EVENT_LOG_LIMITS, useValue: { ...LIMITS, ...limits } },
+      { provide: DeviceStorageService, useValue: { eventsBound } },
       SessionEventPayloadDomainService,
       SessionEventLogService,
     ],
@@ -195,10 +207,38 @@ function place(
 describe("SessionEventLogService", () => {
   const opened: TestingModule[] = [];
 
+  beforeEach(() => {
+    eventsBound.mockResolvedValue({ type: "latest", pinned: [] });
+  });
+
   afterEach(async () => {
     vi.useRealTimers();
     await Promise.all(opened.splice(0).map((module) => module.close()));
   });
+
+  it("drops no event at all while the choices cannot be read", async () => {
+    eventsBound.mockResolvedValue({ type: "unreadable" });
+
+    const booted = await boot();
+    opened.push(booted.module);
+
+    expect(booted.repository.trims).toEqual([]);
+  });
+
+  it.each([
+    { type: "age", days: 30, pinned: [] },
+    { type: "held", pinned: [] },
+  ] as const)(
+    "drops no event for their number, short of the ceiling, when the bound is $type",
+    async (bound) => {
+      eventsBound.mockResolvedValue(bound);
+
+      const booted = await boot();
+      opened.push(booted.module);
+
+      expect(booted.repository.trims).toEqual([1_000_000]);
+    },
+  );
 
   it("keeps only the most recent events when the host starts", async () => {
     const booted = await boot();
@@ -267,7 +307,7 @@ describe("SessionEventLogService", () => {
     await settled();
 
     expect(booted.repository.saves).toEqual([100]);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(STORAGE_UPKEEP_TIMER);
     const written = await booted.repository.findAll();
     expect(written).toHaveLength(100);
     expect(written[0]).toMatchObject({
@@ -306,13 +346,13 @@ describe("SessionEventLogService", () => {
     const booted = await boot();
     opened.push(booted.module);
 
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(STORAGE_UPKEEP_TIMER);
     booted.log.record(record(0));
-    expect(vi.getTimerCount()).toBe(1);
+    expect(vi.getTimerCount()).toBe(STORAGE_UPKEEP_TIMER + 1);
     await vi.advanceTimersByTimeAsync(500);
     await settled();
 
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(STORAGE_UPKEEP_TIMER);
   });
 
   it("drops the oldest events beyond 1000 waiting while a write is slow, and says how many", async () => {
@@ -544,6 +584,50 @@ describe("SessionEventLogService", () => {
           place("gone", { agent: "gone" }),
         ]),
       ).toEqual(["never", "never", "never", "unknown"]);
+    });
+
+    it("is unknown for a session older than the days the events are kept", async () => {
+      eventsBound.mockResolvedValue({
+        type: "age",
+        days: 30,
+        pinned: [],
+      });
+      const { log, module } = await heardBy({}, [
+        ["other", "first", "Stop", 1],
+      ]);
+      opened.push(module);
+      await vi.advanceTimersByTimeAsync(LIMITS.waitMs);
+      await settled();
+
+      expect(
+        await lastReplies(log, [
+          place("silent", { startedAt: new Date(START - 60 * DAY_MS) }),
+        ]),
+      ).toEqual(["unknown"]);
+    });
+
+    it("is unknown for a session of the months between a pinned one and the latest events", async () => {
+      eventsBound.mockResolvedValue({
+        type: "latest",
+        pinned: ["no-task:2026-01"],
+      });
+      const { log, module } = await heardBy({ kept: 2, trimEvery: 1 }, [
+        ["pinned", "first", "Stop", -300 * 24 * 60],
+        ["old", "first", "Stop", 1],
+        ["new", "first", "UserPromptSubmit", 5],
+        ["new", "first", "SessionEnd", 6],
+      ]);
+      opened.push(module);
+      await vi.advanceTimersByTimeAsync(LIMITS.waitMs);
+      await settled();
+
+      expect(
+        await lastReplies(log, [
+          place("pinned"),
+          place("lost", { startedAt: at(2) }),
+          place("new", { startedAt: at(5) }),
+        ]),
+      ).toEqual([at(-300 * 24 * 60), "unknown", "never"]);
     });
 
     it("is unknown once the log no longer goes back to the start of the session", async () => {

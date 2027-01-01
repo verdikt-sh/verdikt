@@ -1,4 +1,5 @@
 import { mkdirSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import {
   type ElectronApplication,
@@ -36,6 +37,8 @@ const UPDATE_VERDIKT =
   "Update Verdikt to 0.4.0 or later to sync with Northwind.";
 
 const UPDATE_SERVER = "Northwind's server needs an update to 0.1.0 or later.";
+
+const PAST_THE_FIRST_CHECKS_OF_A_LOST_SERVER_MS = 8_000;
 
 const LEFT_SETTINGS = new RegExp(
   `^${APP_URL}(new-task(?:\\?flow=none(?:&repo=[0-9a-f-]{36})?)?|tasks/[^/]+)$`,
@@ -115,6 +118,8 @@ async function expectTheBannerUntilCheckAgain(
     await expect(compatibilityBanner(page)).toContainText(title);
     await expect(sidebar(page)).toBeVisible();
 
+    await server.stop();
+    await sleep(PAST_THE_FIRST_CHECKS_OF_A_LOST_SERVER_MS);
     await server.restart();
     await compatibilityBanner(page)
       .getByRole("button", { name: "Check again" })

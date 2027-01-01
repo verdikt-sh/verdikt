@@ -4,8 +4,10 @@ import { join } from "node:path";
 
 import { CoreConversationDownloadModule } from "@repo/core/modules/conversation-download/conversation-download.module";
 import { ConversationDownloadService } from "@repo/core/modules/conversation-download/conversation-download.service";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import type { SessionKey } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerService } from "@repo/core/modules/server/server.service";
+import type { BroughtConversation } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
 import { ConversationKeptEvent } from "@repo/core/modules/session/domain/session/conversation-kept.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
@@ -18,6 +20,12 @@ import {
   type UploadBed,
   writeUploadScript,
 } from "@repo/core/test-utils/conversation-upload-testing";
+import {
+  deviceKindOf,
+  removeFrom,
+  turnOffTask,
+} from "@repo/core/test-utils/device-storage-testing";
+import { ruleSending } from "@repo/core/test-utils/sending-testing";
 import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import { firstSessionIdOf } from "@repo/core/test-utils/task-creation-testing";
 import {
@@ -153,6 +161,77 @@ describe("ConversationDownloadService", () => {
     await service().download(OF);
 
     await expect(sessions.lastScreen(SESSION)).resolves.toContain("⏺ Done.");
+  });
+
+  it("lists what a downloaded conversation takes, refuses to remove it while its task is on, then removes it", async () => {
+    await sent(bytesOf(MIB));
+    await service().download(OF);
+    const stored = { kind: "conversations", ids: [SESSION] } as const;
+
+    const [listed] = await deviceKindOf(bed.module, "conversations").list();
+    expect(listed).toMatchObject({
+      id: SESSION,
+      taskId: UPLOAD_TASK,
+      where: "device",
+      comesBack: "no",
+      writtenAt: expect.any(Number),
+    });
+    expect(listed?.bytes).toBeGreaterThanOrEqual(MIB);
+    await expect(removeFrom(bed.module, stored)).resolves.toMatchObject({
+      count: 0,
+    });
+    await expect(content()).resolves.not.toBeNull();
+    await turnOffTask(bed.module, UPLOAD_TASK);
+    await removeFrom(bed.module, stored);
+
+    await expect(content()).resolves.toBeNull();
+    await expect(
+      deviceKindOf(bed.module, "conversations").list(),
+    ).resolves.toEqual([]);
+  });
+
+  it("refuses to remove a conversation the server does not have whole", async () => {
+    await sent(bytesOf(MIB));
+    await service().download(OF);
+    await turnOffTask(bed.module, UPLOAD_TASK);
+    bed.files.write(UPLOAD_FILE, bytesOf(2 * MIB));
+
+    await expect(
+      removeFrom(bed.module, { kind: "conversations", ids: [SESSION] }),
+    ).resolves.toMatchObject({ count: 0 });
+    await expect(content()).resolves.not.toBeNull();
+  });
+
+  it("removes a conversation its organisation does not take, since nothing of it waits to be sent", async () => {
+    await sent(bytesOf(MIB));
+    await service().download(OF);
+    await turnOffTask(bed.module, UPLOAD_TASK);
+    bed.files.write(UPLOAD_FILE, bytesOf(2 * MIB));
+    await ruleSending(bed.module, {
+      orgId: CONNECTED_ORGANISATION_ID,
+      rules: { conversations: "never" },
+    });
+
+    await expect(
+      removeFrom(bed.module, { kind: "conversations", ids: [SESSION] }),
+    ).resolves.toMatchObject({ count: 1 });
+  });
+
+  it("refuses to remove a conversation the organisation is owed and nothing of was sent", async () => {
+    await bed.converse({ taskId: UPLOAD_TASK, file: UPLOAD_FILE });
+    await turnOffTask(bed.module, UPLOAD_TASK);
+    const unsent = () =>
+      bed.module
+        .get(DeviceStorageService)
+        .removalHeldAmong([{ kind: "conversations", id: SESSION }]);
+    await expect(unsent()).resolves.toEqual([]);
+
+    vi.spyOn(
+      bed.module.get(DeviceStorageService),
+      "pastOwed",
+    ).mockResolvedValue(1);
+
+    await expect(unsent()).resolves.toHaveLength(1);
   });
 
   it("does not ask again for a conversation it has, and asks for it anew once it has grown", async () => {
@@ -299,7 +378,7 @@ describe("ConversationDownloadService", () => {
     await expect(serverSide()).resolves.toEqual({ kind: "signed-out" });
     await expect(service().download(OF)).resolves.toBe("signed-out");
     await expect(
-      service().bringBack(OF, () => Promise.resolve()),
+      service().bringBack(OF, () => Promise.resolve("put-back")),
     ).resolves.toBe("unreachable");
   });
 
@@ -334,8 +413,9 @@ describe("ConversationDownloadService", () => {
       put.length = 0;
     });
 
-    async function putBack(from: string): Promise<void> {
-      put.push(await readFile(from, "utf8"));
+    async function putBack({ file }: BroughtConversation): Promise<"put-back"> {
+      put.push(await readFile(file, "utf8"));
+      return "put-back";
     }
 
     it("hands over the whole conversation, then keeps no download of it", async () => {

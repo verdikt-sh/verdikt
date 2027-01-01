@@ -6,7 +6,7 @@ import { cn } from "~/lib/cn";
 
 type PageProps = {
   children: React.ReactNode;
-  width?: "default" | "wide";
+  width?: "default" | "wide" | "settings";
   height?: "content" | "fill";
 };
 
@@ -24,11 +24,13 @@ type PageHeaderProps = {
   mark?: React.ReactNode;
   titleRef?: React.Ref<HTMLHeadingElement>;
   description?: React.ReactNode;
+  action?: React.ReactNode;
   scale?: "page" | "view" | "welcome" | "blocking" | "prompt";
 };
 
 type PageSectionProps = {
   title: string;
+  mark?: React.ReactNode;
   titleRole?: "label" | "group" | "heading";
   look?: "plain" | "ruled";
   titleRef?: React.Ref<HTMLHeadingElement>;
@@ -54,6 +56,7 @@ const SECTION_CLASSES = {
 const PAGE_CLASSES = {
   default: "max-w-160",
   wide: "max-w-270 pt-7",
+  settings: "max-w-270",
 } as const;
 
 const PAGE_HEIGHT_CLASSES = {
@@ -165,6 +168,7 @@ export function PageHeader({
   mark,
   titleRef,
   description,
+  action,
   scale = "page",
 }: PageHeaderProps) {
   const classes = HEADER_CLASSES[scale];
@@ -181,8 +185,8 @@ export function PageHeader({
       {title}
     </h1>
   );
-  return (
-    <div className={classes.header}>
+  const words = (
+    <>
       {mark === undefined ? (
         heading
       ) : (
@@ -194,6 +198,19 @@ export function PageHeader({
       {description !== undefined && (
         <p className={classes.description}>{description}</p>
       )}
+    </>
+  );
+  return action === undefined ? (
+    <div className={classes.header}>{words}</div>
+  ) : (
+    <div
+      className={cn(
+        "flex flex-wrap items-start justify-between gap-x-4 gap-y-2",
+        classes.header,
+      )}
+    >
+      <div className="min-w-0 flex-[1_1_12rem]">{words}</div>
+      {action}
     </div>
   );
 }
@@ -214,6 +231,7 @@ export function HeaderTitle({
 
 export function PageSection({
   title,
+  mark,
   titleRole = "label",
   look = "plain",
   titleRef,
@@ -250,6 +268,9 @@ export function PageSection({
       >
         {look === "ruled" ? (
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
+            {mark === undefined ? null : (
+              <span className="-mr-1 self-center">{mark}</span>
+            )}
             {heading}
           </div>
         ) : (

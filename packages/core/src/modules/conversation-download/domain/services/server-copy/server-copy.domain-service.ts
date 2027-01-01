@@ -4,22 +4,27 @@ import type { ServerConversationCopy } from "@repo/core/modules/server/domain/se
 export interface WantedConversation {
   conversationId: string;
   largestBytes: number;
+  preferredId: string | null;
+  onlyId: string | null;
 }
 
 @Injectable()
 export class ServerCopyDomainService {
   public of(
-    { conversationId, largestBytes }: WantedConversation,
+    { conversationId, largestBytes, preferredId, onlyId }: WantedConversation,
     copies: readonly ServerConversationCopy[],
   ): ServerConversationCopy | "not-kept" | "pruned" | "too-large" {
     const received = copies.filter(
-      (copy) => copy.conversationId === conversationId && copy.chunks > 0,
+      (copy) =>
+        copy.conversationId === conversationId &&
+        copy.chunks > 0 &&
+        (onlyId === null || copy.id === onlyId),
     );
+    const complete = received.filter((copy) => copy.complete);
     const whole =
-      received
-        .filter(({ complete }) => complete)
-        .toSorted((one, other) => this.longestFirst(one, other))
-        .at(0) ?? null;
+      complete.find(({ id }) => id === preferredId) ??
+      complete.toSorted((one, other) => this.longestFirst(one, other)).at(0) ??
+      null;
     if (whole === null) {
       return received.length > 0 ? "pruned" : "not-kept";
     }

@@ -1,7 +1,12 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { ClosableRun } from "@repo/core/libs/async/closable-run";
+import {
+  FILE_READS_AT_ONCE,
+  inBatches,
+} from "@repo/core/libs/async/in-batches";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
+import type { ClockTimer } from "@repo/core/modules/clock/adapters/clock/clock.port";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   CONVERSATION_FILE_PORT,
@@ -13,16 +18,25 @@ import {
 } from "@repo/core/modules/conversation-upload/database/conversation-upload/conversation-upload.repository.port";
 import { ConversationUploadAggregate } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.aggregate";
 import type { ConversationUploadOwner } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.types";
-import { ConversationChunkDomainService } from "@repo/core/modules/conversation-upload/domain/services/conversation-chunk/conversation-chunk.domain-service";
+import { ConversationPastService } from "@repo/core/modules/conversation-upload/services/conversation-past/conversation-past.service";
 import {
-  type ByteRange,
-  ConversationFollowDomainService,
-  type ConversationLimits,
-  type FollowStep,
-} from "@repo/core/modules/conversation-upload/domain/services/conversation-follow/conversation-follow.domain-service";
-import { ChunkDeliveryService } from "@repo/core/modules/conversation-upload/services/chunk-delivery/chunk-delivery.service";
+  ConversationSendService,
+  type Round,
+  type SendPace,
+} from "@repo/core/modules/conversation-upload/services/conversation-send/conversation-send.service";
 import { CopyDeletionService } from "@repo/core/modules/conversation-upload/services/copy-deletion/copy-deletion.service";
-import { MaskedChunkService } from "@repo/core/modules/conversation-upload/services/masked-chunk/masked-chunk.service";
+import { PastSendService } from "@repo/core/modules/conversation-upload/services/past-send/past-send.service";
+import { ServerRoomService } from "@repo/core/modules/conversation-upload/services/server-room/server-room.service";
+import { SideUploadService } from "@repo/core/modules/conversation-upload/services/side-upload/side-upload.service";
+import {
+  type WantedConversation,
+  WantedSendService,
+} from "@repo/core/modules/conversation-upload/services/wanted-send/wanted-send.service";
+import {
+  DeviceStorageService,
+  type HeldAmount,
+} from "@repo/core/modules/device-storage/device-storage.service";
+import { SendingChangedEvent } from "@repo/core/modules/device-storage/domain/sending-state/sending-changed.event";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
@@ -36,25 +50,19 @@ import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TaskMovedToOrganisationEvent } from "@repo/core/modules/task/domain/task/task-moved-to-organisation.event";
 import { TaskReturnedToPersonalEvent } from "@repo/core/modules/task/domain/task/task-returned-to-personal.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
-import {
-  CONVERSATION_CHUNK_LARGEST_BYTES,
-  CONVERSATION_COPY_LARGEST_BYTES,
-} from "@repo/server-contract/conversations.contract";
 import { CONVERSATIONS_FEATURE } from "@repo/server-contract/protocol";
 
 const RECONCILE_WITHIN_MS = 30 * 24 * 60 * 60 * 1000;
 
-const SHUTDOWN_WAIT_MS = 5000;
+const PAST_EVERY_MS = 2000;
 
-const LIMITS: ConversationLimits = {
-  copyLargestBytes: CONVERSATION_COPY_LARGEST_BYTES,
-  chunkLargestBytes: CONVERSATION_CHUNK_LARGEST_BYTES,
-};
+const SHUTDOWN_WAIT_MS = 5000;
 
 type UploadEvent =
   | ConversationKeptEvent
   | ServerStateChangedEvent
   | ServerCheckedEvent
+  | SendingChangedEvent
   | OrganisationLeftEvent
   | ReturnEndedEvent
   | TaskMovedToOrganisationEvent
@@ -65,12 +73,6 @@ type Kept = Pick<
   "conversationFile" | "conversationId" | "sessionId" | "taskId"
 >;
 
-type Round = "go-on" | "stop";
-
-type Sent = "again" | "changed" | "conflict" | "settled" | "stop";
-
-type Step = FollowStep | { kind: "missing" };
-
 function keyOf({ orgId, owner }: ConversationUploadOwner): string {
   return `${orgId}/${owner}`;
 }
@@ -79,13 +81,16 @@ function keyOf({ orgId, owner }: ConversationUploadOwner): string {
   ConversationKeptEvent,
   ServerStateChangedEvent,
   ServerCheckedEvent,
+  SendingChangedEvent,
   OrganisationLeftEvent,
   ReturnEndedEvent,
   TaskMovedToOrganisationEvent,
   TaskReturnedToPersonalEvent,
 )
 @Injectable()
-export class ConversationUploadService implements IEventHandler<UploadEvent> {
+export class ConversationUploadService
+  implements IEventHandler<UploadEvent>, OnModuleInit
+{
   private readonly logger: LoggerPort;
   private readonly rounds = new ClosableRun({
     work: () => this.drain(),
@@ -99,29 +104,44 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
   private readonly moved = new Set<string>();
   private readonly due = new Map<string, string>();
   private readonly reconciled = new Set<string>();
+  private readonly restarting = new Set<string>();
   private readonly left = new Set<string>();
   private readonly returned = new Map<string, string>();
   private swept = false;
-  private readonly storeFull = new Set<string>();
+  private readonly pace: SendPace = {
+    stops: () => this.rounds.isClosed,
+    asked: () => {},
+  };
+  private pastTimer: ClockTimer | null = null;
 
   public constructor(
     @Inject(CONVERSATION_UPLOAD_REPOSITORY)
     private readonly uploads: ConversationUploadRepositoryPort,
     @Inject(CONVERSATION_FILE_PORT)
     private readonly files: ConversationFilePort,
-    private readonly follow: ConversationFollowDomainService,
-    private readonly chunks: ConversationChunkDomainService,
     private readonly server: ServerService,
     private readonly tasks: TaskService,
     private readonly sessions: SessionService,
     private readonly clock: ClockService,
-    private readonly masked: MaskedChunkService,
-    private readonly delivery: ChunkDeliveryService,
     private readonly copies: CopyDeletionService,
+    private readonly sides: SideUploadService,
     private readonly sync: SyncService,
+    private readonly storage: DeviceStorageService,
+    private readonly past: ConversationPastService,
+    private readonly pasts: PastSendService,
+    private readonly sending: ConversationSendService,
+    private readonly room: ServerRoomService,
+    private readonly wanted: WantedSendService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "conversation-upload" });
+  }
+
+  public onModuleInit(): void {
+    this.storage.holdWith({
+      kind: "conversations",
+      held: (orgId) => this.waiting(orgId),
+    });
   }
 
   public handle(event: UploadEvent): Promise<void> {
@@ -135,7 +155,7 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
       this.left.add(event.orgId);
     }
     if (event instanceof ServerCheckedEvent) {
-      this.storeFull.delete(event.orgId);
+      this.room.checked(event.orgId);
     }
     if (event instanceof TaskMovedToOrganisationEvent) {
       this.moved.add(event.taskId);
@@ -146,11 +166,23 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     return this.rounds.run();
   }
 
+  public sendAgain(uploadId: string): Promise<void> {
+    this.restarting.add(uploadId);
+    return this.rounds.run();
+  }
+
+  public sendWanted(wanted: WantedConversation): Promise<void> {
+    this.wanted.want(wanted);
+    return this.rounds.run();
+  }
+
   public onApplicationBootstrap(): void {
     void this.rounds.run();
   }
 
   public async beforeApplicationShutdown(): Promise<void> {
+    this.pastTimer?.cancel();
+    this.pastTimer = null;
     await this.rounds.close(SHUTDOWN_WAIT_MS);
   }
 
@@ -191,8 +223,34 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     await this.forgetReturned();
     await this.followMoved();
     await this.keepAll();
-    for (const { orgId } of await this.server.connections()) {
+    await this.restart();
+    const orgIds = (await this.server.connections()).map(({ orgId }) => orgId);
+    for (const orgId of orgIds) {
       await this.drainOrganisation(orgId);
+    }
+    const past = await this.sides.drain(orgIds, {
+      isClosed: () => this.rounds.isClosed,
+      isInterrupted: () => this.kept.length > 0,
+    });
+    if (past === "more") {
+      this.sendPastLater();
+    }
+  }
+
+  private async restart(): Promise<void> {
+    for (const id of this.restarting) {
+      this.restarting.delete(id);
+      const upload = await this.uploads.getById(id);
+      if (
+        upload?.isFollowing === true &&
+        (await this.files.size(upload.file)) !== null
+      ) {
+        this.sides.restarted(upload);
+        await this.sending.change(upload, (at) =>
+          upload.restart(uuidV7(at), at),
+        );
+        this.due.set(id, keyOf(upload));
+      }
     }
   }
 
@@ -226,12 +284,53 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
       }
       this.due.delete(id);
     }
+    const turn = {
+      isClosed: () => this.rounds.isClosed,
+      isInterrupted: () => this.kept.length > 0,
+    };
+    const wanted = await this.wanted.send(owner, turn);
+    const past = await this.pasts.send(owner, turn);
+    if (wanted === "more" || past === "more") {
+      this.sendPastLater();
+    }
+  }
+
+  private sendPastLater(): void {
+    if (this.pastTimer !== null || this.rounds.isClosed) {
+      return;
+    }
+    const at = new Date(this.clock.now().getTime() + PAST_EVERY_MS);
+    this.pastTimer = this.clock.timer(at, () => {
+      this.pastTimer = null;
+      void this.rounds.run();
+    });
+  }
+
+  private async waiting(orgId: string): Promise<HeldAmount> {
+    const owner = await this.memberOf(orgId);
+    if (owner === null) {
+      return { count: 0, bytes: 0 };
+    }
+    const left = await inBatches(
+      await this.uploads.findFollowedSince(owner, new Date(0)),
+      {
+        size: FILE_READS_AT_ONCE,
+        map: async ({ file, offset }) =>
+          ((await this.files.size(file).catch(() => null)) ?? 0) - offset,
+      },
+    );
+    const waiting = left.filter((bytes) => bytes > 0);
+    return {
+      count: waiting.length,
+      bytes: waiting.reduce((sum, bytes) => sum + bytes, 0),
+    };
   }
 
   private async forgetLeft(): Promise<void> {
     if (!this.swept && !(await this.server.hasUnreadableSession())) {
       const connections = await this.server.connections();
       await this.uploads.deleteOutside(connections.map(({ orgId }) => orgId));
+      await this.past.removeEveryUnpacked();
       const again = await this.sync.returnedTasksInOrganisationAgain();
       again.forEach((taskId) => this.moved.add(taskId));
       this.swept = true;
@@ -310,7 +409,7 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     try {
       const upload = await this.uploads.getById(id);
       return upload !== null && upload.isFollowing && upload.belongsTo(owner)
-        ? await this.upload(upload)
+        ? await this.sending.send(upload, this.pace)
         : "go-on";
     } catch (error) {
       this.logger.warn("a conversation could not be uploaded", {
@@ -334,138 +433,12 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     this.reconciled.add(key);
   }
 
-  private async upload(upload: ConversationUploadAggregate): Promise<Round> {
-    let conflicted = false;
-    while (!this.rounds.isClosed && !this.storeFull.has(upload.orgId)) {
-      const step = await this.stepOf(upload);
-      if (step.kind === "caught-up") {
-        return "go-on";
-      }
-      if (step.kind === "missing") {
-        await this.change(upload, (at) => upload.missing(at));
-        return "go-on";
-      }
-      if (step.kind === "too-large") {
-        await this.change(upload, (at) => upload.tooLarge(at));
-        return "go-on";
-      }
-      if (step.kind === "rewritten") {
-        await this.change(upload, (at) => upload.restart(uuidV7(at), at));
-        continue;
-      }
-      const sent = await this.send(upload, step);
-      if (sent === "stop") {
-        return "stop";
-      }
-      if (sent === "settled" || sent === "changed") {
-        return "go-on";
-      }
-      if (sent === "conflict") {
-        const again = conflicted;
-        conflicted = true;
-        await this.change(upload, (at) =>
-          again
-            ? upload.refuse("conflict", at)
-            : upload.restart(uuidV7(at), at),
-        );
-        if (again) {
-          return "go-on";
-        }
-      }
-    }
-    return "stop";
-  }
-
-  private async stepOf(upload: ConversationUploadAggregate): Promise<Step> {
-    const size = await this.files.size(upload.file);
-    if (size === null) {
-      return { kind: "missing" };
-    }
-    const tail = this.follow.tailToCheck(upload, size);
-    const tailHash =
-      tail === null
-        ? null
-        : this.chunks.hashOf(
-            await this.files.read(upload.file, {
-              start: tail.start,
-              length: tail.end - tail.start,
-            }),
-          );
-    return this.follow.next(upload, { size, tailHash, limits: LIMITS });
-  }
-
-  private async send(
-    upload: ConversationUploadAggregate,
-    { start, end }: ByteRange,
-  ): Promise<Sent> {
-    if (upload.pendingEnd === null) {
-      await this.change(upload, (at) => upload.pending(end, at));
-    }
-    const tail = this.follow.tailBefore(end);
-    const span = { start, end, tailStart: tail.start };
-    const chunk = await this.masked.read(upload, span);
-    if (chunk === "secrets-unreadable") {
-      return "stop";
-    }
-    if (chunk === "secrets-lost") {
-      await this.change(upload, (at) => upload.refuse(chunk, at));
-      return "settled";
-    }
-    if (chunk === "changed" || chunk === "undated") {
-      return "changed";
-    }
-    const answer = await this.delivery.deliver(upload, {
-      start,
-      raw: chunk.raw,
-    });
-    if (answer === "never-shared") {
-      await this.uploads.delete(upload);
-      return "settled";
-    }
-    if (answer === "task-elsewhere") {
-      return "settled";
-    }
-    if (answer === "stored") {
-      const hash = this.chunks.hashOf(chunk.tail);
-      await this.change(upload, (at) =>
-        upload.stored({ end, tail: { start: tail.start, hash } }, at),
-      );
-      return "again";
-    }
-    if (answer === "server-away") {
-      return "stop";
-    }
-    if (answer === "conflict") {
-      return answer;
-    }
-    if (answer === "store-full") {
-      this.storeFull.add(upload.orgId);
-      this.logger.warn(
-        "the server keeps no more conversations until it is checked again",
-        { orgId: upload.orgId },
-      );
-      return "stop";
-    }
-    await this.change(upload, (at) =>
-      answer === "too-large" ? upload.tooLarge(at) : upload.refuse(answer, at),
-    );
-    return "settled";
-  }
-
-  private async change(
-    upload: ConversationUploadAggregate,
-    apply: (at: Date) => void,
-  ): Promise<void> {
-    apply(this.clock.now());
-    await this.uploads.save(upload);
-  }
-
   private async mayUpload(orgId: string): Promise<boolean> {
     return (
       !this.rounds.isClosed &&
-      !this.storeFull.has(orgId) &&
       (await this.server.connection(orgId))?.link === "reachable" &&
-      this.server.offers(orgId, CONVERSATIONS_FEATURE)
+      this.server.offers(orgId, CONVERSATIONS_FEATURE) &&
+      (await this.room.takes(orgId, "conversations"))
     );
   }
 

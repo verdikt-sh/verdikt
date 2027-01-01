@@ -2399,3 +2399,144 @@ describe("the SQLite migrations, for the events notified", () => {
     ).resolves.toEqual([]);
   });
 });
+
+describe("the SQLite migrations, for the member who shares the load", () => {
+  const ORG = "0193f5a0-7c1e-7a00-8000-000000000001";
+  const OTHER_ORG = "0193f5a0-7c1e-7a00-8000-000000000002";
+  const ME = "0193f5a0-7c1e-7a00-8000-0000000000a1";
+  const SINCE = "2026-12-01T10:00:00.000Z";
+
+  let db: Kysely<any>;
+
+  beforeEach(async () => {
+    db = new Kysely({
+      dialect: new SqliteDialect({ database: new Database(":memory:") }),
+    });
+    await new DatabaseMigrator(
+      db,
+      migrationsBefore("0107-move-load-sharing"),
+    ).migrateToLatest();
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  async function movedFrom(before: Readonly<Record<string, string>>) {
+    const rows = Object.entries(before).map(([name, value]) => ({
+      name,
+      value,
+      created_at: AT,
+      updated_at: AT,
+    }));
+    if (rows.length > 0) {
+      await db.insertInto("preference").values(rows).execute();
+    }
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+    const kept: { name: string; value: string }[] = await db
+      .selectFrom("preference")
+      .select(["name", "value"])
+      .orderBy("name")
+      .execute();
+    const states: { org_id: string; member_id: string; kinds_json: string }[] =
+      await db
+        .selectFrom("sending_state")
+        .select(["org_id", "member_id", "kinds_json"])
+        .execute();
+    return {
+      names: kept.map(({ name }) => name),
+      choices: kept.map(({ value }) => value),
+      states: states.map((state) => ({
+        ...state,
+        kinds_json: JSON.parse(state.kinds_json),
+      })),
+    };
+  }
+
+  const SAID_YES = JSON.stringify({
+    v: 1,
+    value: { organisationId: ORG, memberId: ME, since: SINCE },
+  });
+
+  it("keeps the yes for that organisation alone, from when it was given", async () => {
+    const moved = await movedFrom({ loadSharing: SAID_YES });
+
+    expect(moved.names).toEqual(["deviceStorage"]);
+    expect(JSON.parse(moved.choices[0] ?? "")).toMatchObject({
+      v: 1,
+      value: {
+        defaults: { keep: {}, send: {} },
+        organisations: { [ORG]: { keep: {}, send: { load: true } } },
+      },
+    });
+    expect(moved.states).toEqual([
+      {
+        org_id: ORG,
+        member_id: ME,
+        kinds_json: {
+          v: 1,
+          value: {
+            load: {
+              sends: true,
+              rule: "choice",
+              isFull: false,
+              since: SINCE,
+              pastAsked: 0,
+              pastSent: 0,
+            },
+          },
+        },
+      },
+    ]);
+  });
+
+  it("keeps the storage choices already made", async () => {
+    const organisations = {
+      [ORG]: { keep: { conversations: 7 }, send: { usage: false } },
+      [OTHER_ORG]: { keep: {}, send: {} },
+    };
+    const moved = await movedFrom({
+      deviceStorage: JSON.stringify({
+        v: 1,
+        value: { loadOnHover: false, organisations },
+      }),
+      loadSharing: SAID_YES,
+    });
+
+    expect(JSON.parse(moved.choices[0] ?? "")).toEqual({
+      v: 1,
+      value: {
+        loadOnHover: false,
+        organisations: {
+          ...organisations,
+          [ORG]: {
+            keep: { conversations: 7 },
+            send: { usage: false, load: true },
+          },
+        },
+      },
+    });
+  });
+
+  it.each([
+    { said: "nothing", before: {} },
+    { said: "no", before: { loadSharing: '{"v":1,"value":null}' } },
+    { said: "something unreadable", before: { loadSharing: "{not json" } },
+  ])("makes nobody share who said $said", async ({ before }) => {
+    await expect(movedFrom(before)).resolves.toEqual({
+      names: [],
+      choices: [],
+      states: [],
+    });
+  });
+
+  it("leaves storage choices it cannot read as they are, and shares nothing", async () => {
+    await expect(
+      movedFrom({ deviceStorage: "{not json", loadSharing: SAID_YES }),
+    ).resolves.toEqual({
+      names: ["deviceStorage"],
+      choices: ["{not json"],
+      states: [],
+    });
+  });
+});

@@ -5,6 +5,7 @@ import { useSearchedWorktreeFiles } from "~/features/reader/api/file.queries";
 import { opensWhere } from "~/features/reader/lib/opens-where";
 import type { PathTarget } from "~/features/reader/lib/reader-document";
 import { formatAge } from "~/lib/age";
+import type { DocumentStay } from "~/lib/document-stay";
 import { filesOf, type VersionedDocument } from "~/lib/document-versions";
 import {
   createFileSearch,
@@ -14,7 +15,16 @@ import {
 import { iconKindOf } from "~/lib/icon-kind";
 import { keptFileSearch, rememberFileSearch } from "~/lib/task-panels";
 
-export type TaskFile = { document: VersionedDocument; age: string };
+export type TaskFile = {
+  document: VersionedDocument;
+  age: string;
+  stay: DocumentStay | null;
+};
+
+type FilesRead = {
+  readAt: Date;
+  stays: ReadonlyMap<string, DocumentStay>;
+};
 
 export type FileOption = {
   path: string;
@@ -24,6 +34,7 @@ export type FileOption = {
   icon: FileIconKind;
   target: PathTarget;
   document: VersionedDocument | null;
+  stay: DocumentStay | null;
 };
 
 type SearchedFiles = {
@@ -75,7 +86,7 @@ function documentOptions(
   query: string,
 ): FileOption[] {
   const option = (
-    { document, age }: TaskFile,
+    { document, age, stay }: TaskFile,
     positions: readonly number[],
   ) => ({
     path: document.front.path,
@@ -85,6 +96,7 @@ function documentOptions(
     icon: document.front.document.kind,
     target: "tab" as const,
     document,
+    stay,
   });
   if (query === "") {
     return documents.map((file) => option(file, NO_POSITIONS));
@@ -100,11 +112,12 @@ function documentOptions(
 
 export function taskFilesOf(
   documents: readonly VersionedDocument[],
-  readAt: Date,
+  { readAt, stays }: FilesRead,
 ): TaskFile[] {
   return documents.map((document) => ({
     document,
     age: formatAge(new Date(document.front.document.modifiedAt), readAt),
+    stay: stays.get(document.front.path) ?? null,
   }));
 }
 
@@ -153,6 +166,7 @@ export function useFileSearch({
     icon: iconKindOf(match.path),
     target: opensWhere(match.path),
     document: null,
+    stay: null,
   }));
   const options = [...artifacts, ...worktree];
   const shown = Math.min(selected, Math.max(0, options.length - 1));

@@ -15,6 +15,11 @@ import type {
 import { SkillUseUploadService } from "@repo/core/modules/skill-use/services/skill-use-upload/skill-use-upload.service";
 import { SyncOrganisationAttachedEvent } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation-attached.event";
 import {
+  heldSending,
+  ruleSending,
+  backWithRulesUnread,
+} from "@repo/core/test-utils/sending-testing";
+import {
   type AttachedSync,
   bootSkillUseUploads,
   type KnownTasks,
@@ -255,6 +260,95 @@ describe("SkillUseUploadService", () => {
     expect(await offset()).toBe(file.text().length);
   });
 
+  it.each([
+    { held: "turned off", ruled: { rules: { usage: "never" } }, waiting: null },
+    {
+      held: "full",
+      ruled: { full: ["usage"] },
+      waiting: { count: 2, bytes: null },
+    },
+  ] as const)(
+    "sends nothing while the usage is $held, keeps its place, and counts what waits",
+    async ({ ruled, waiting }) => {
+      await connect();
+      const kept = record();
+      await recorded();
+      const before = await offset();
+      await ruleSending(module, { orgId, ...ruled });
+      record();
+      recordStart();
+      record({ org: OTHER_ORG, task: OTHER_TASK });
+
+      await recorded();
+      expect(sent()).toEqual([kept.id]);
+      expect(await offset()).toBe(before);
+      await expect(
+        heldSending(module, { orgId, kind: "usage" }),
+      ).resolves.toEqual(waiting);
+    },
+  );
+
+  it("sends what waited once there is room, and nothing twice", async () => {
+    await connect();
+    const kept = record();
+    await recorded();
+    await ruleSending(module, { orgId, full: ["usage"] });
+    const held = record();
+    await recorded();
+
+    await ruleSending(module, { orgId });
+    await recorded();
+
+    expect(sent()).toEqual([kept.id, held.id]);
+  });
+
+  it.each([
+    { rule: "never", leaves: false },
+    { rule: "required", leaves: true },
+  ] as const)(
+    "holds what was done out of reach until the rules are read again, then follows them ($rule)",
+    async ({ rule, leaves }) => {
+      await connect();
+      let made = "";
+      const read = await backWithRulesUnread({
+        module,
+        orgId,
+        kind: "usage",
+        features: ["skill-uses"],
+        was: "required",
+        rule,
+        script: (changes) => writeSkillUseScript(directory, changes),
+        meanwhile: () => {
+          made = record().id;
+          return Promise.resolve();
+        },
+      });
+      await recorded();
+      expect(sent()).toEqual([]);
+
+      await read();
+      await recorded();
+      expect(sent()).toEqual(leaves ? [made] : []);
+    },
+  );
+
+  it("sends the past again once the usage is turned on, a single time", async () => {
+    await connect();
+    const kept = record();
+    await recorded();
+    await ruleSending(module, { orgId, rules: { usage: "never" } });
+    const held = record();
+    await recorded();
+
+    await ruleSending(module, { orgId });
+    await recorded();
+    expect(sent()).toEqual([kept.id, kept.id, held.id]);
+
+    await recorded();
+    await uploads.handle(new ServerCheckedEvent(orgId));
+    expect(sent()).toHaveLength(3);
+  });
+
   it("sends a long file in batches of 500, from where the last round stopped", async () => {
     await connect();
     for (let index = 0; index < 1200; index += 1) {
@@ -429,6 +523,19 @@ describe("SkillUseUploadService", () => {
 
     expect(api.batches).toEqual([]);
     expect(await offset()).toBe(file.text().length);
+  });
+
+  it("keeps on the device what was done in a task taken back to Personal, then deleted", async () => {
+    await script({ features: ["skill-uses", "flow-step-starts"] });
+    await connect();
+    tasks.deleted.add(PERSONAL_TASK);
+    record({ task: PERSONAL_TASK });
+    recordStart({ task: PERSONAL_TASK });
+
+    await recorded();
+
+    expect(sent()).toEqual([]);
+    expect(startsSent()).toEqual([]);
   });
 
   it("keeps on the device, with a warning, a use the server would refuse, and sends the rest", async () => {

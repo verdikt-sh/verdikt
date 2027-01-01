@@ -27,6 +27,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import {
+  CONNECTED_TO_NORTHWIND,
+  NORTHWIND_ID,
+  serverWith,
+} from "~/__tests__/server-state";
+import {
   HeaderSlot,
   HeaderSlotProvider,
 } from "~/components/app-shell/header-slot";
@@ -54,6 +59,8 @@ const host = vi.hoisted(() => ({
   worktreePresence: vi.fn<(input: unknown) => Promise<unknown>>(),
   flowRun: vi.fn<(input: unknown) => Promise<unknown>>(),
   workflowPhases: vi.fn<(input: unknown) => Promise<unknown>>(),
+  moves: vi.fn<() => Promise<unknown>>(),
+  server: vi.fn<() => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/notify", async () => {
@@ -90,6 +97,8 @@ vi.mock("~/lib/host", async () => {
         }),
       openTask: (input: unknown) => host.openTask(input),
     },
+    deviceStorage: { onlyOnServer: () => host.moves() },
+    server: { get: () => host.server() },
     script: {
       get: (input: unknown) => host.get(input),
       watchRun: (input: unknown) => host.watchRun(input),
@@ -236,6 +245,8 @@ beforeEach(() => {
   host.run.mockResolvedValue(scriptRun("running"));
   host.worktreePresence.mockReturnValue(new Promise(() => undefined));
   host.flowRun.mockResolvedValue(null);
+  host.moves.mockResolvedValue({ moves: [] });
+  host.server.mockResolvedValue(serverWith(null));
   takeWake(SESSION_ID);
   endWaking(SESSION_ID);
   host.find.mockResolvedValue({
@@ -796,6 +807,45 @@ it("bars a task that is off with the cause when the host refused to turn it on a
     "The session could not be resumed.",
   );
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+});
+
+it("says a session whose conversation is only on the server gets it back while it resumes", async () => {
+  host.server.mockResolvedValue(CONNECTED_TO_NORTHWIND);
+  host.turnSession.mockReturnValue(new Promise(() => undefined));
+  host.moves.mockResolvedValue({
+    moves: [
+      {
+        kind: "conversations",
+        id: SESSION_ID,
+        name: "Fix the login",
+        bytes: 2048,
+        taskId: TASK_ID,
+        taskTitle: "Fix the login",
+        organisationId: NORTHWIND_ID,
+        state: "moved",
+        reason: null,
+        leavesAt: null,
+      },
+    ],
+  });
+  openSession({
+    tasks: [task({ orgId: NORTHWIND_ID, sessions: [session("off")] })],
+    flowConversations: [],
+    toolConversations: [],
+  });
+  const button = await resumeButton();
+  await vi.waitFor(() => {
+    expect(host.moves).toHaveBeenCalledWith();
+  });
+  expect(
+    screen.getByText("This session is off. Its conversation is kept."),
+  ).toBeInTheDocument();
+
+  fireEvent.click(button);
+
+  expect(
+    await screen.findByText("Bringing its conversation back from Northwind"),
+  ).toBeInTheDocument();
 });
 
 it("greys Resume out when Claude Code is missing, and resumes nothing", async () => {

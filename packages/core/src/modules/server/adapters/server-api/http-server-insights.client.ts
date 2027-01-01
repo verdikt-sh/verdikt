@@ -1,9 +1,6 @@
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { answerOf } from "@repo/core/modules/server/adapters/server-api/http-server-answer.mapper";
-import {
-  FORBIDDEN_REFUSALS,
-  SET_STORAGE_POLICY_REFUSALS,
-} from "@repo/core/modules/server/adapters/server-api/http-server-api.constants";
+import { FORBIDDEN_REFUSALS } from "@repo/core/modules/server/adapters/server-api/http-server-api.constants";
 import type {
   ForbiddenRefusal,
   InsightsComments,
@@ -16,17 +13,9 @@ import type {
   InsightsOverview,
   InsightsSkills,
   InsightsSkillsFilters,
-  InsightsStorage,
-  InsightsStorageFilters,
   ServerAnswer,
   ServerInsightsPort,
   SessionKey,
-  SetStoragePolicyRefusal,
-  StoragePolicyChange,
-  StoragePolicyLimits,
-  StoragePolicyPreview,
-  StoragePolicySet,
-  StorageStatus,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import type { ServerHttpClient } from "@repo/core/modules/server/adapters/server-api/server-http.client";
 import { z } from "zod";
@@ -97,14 +86,6 @@ const commentsSchema = z.object({
   ),
 });
 
-const policyPreviewSchema = z.object({
-  bytes: countSchema,
-  count: countSchema,
-  revision: countSchema,
-});
-
-const policySetSchema = z.object({ revision: countSchema });
-
 const usedSkillSchema = z.object({
   skill: z.string(),
   level: z.enum(["org", "repo"]).catch("repo"),
@@ -152,28 +133,6 @@ const overviewSchema = z.object({
     .default(null),
 });
 
-const storageSchema = z.object({
-  total: countSchema,
-  disk: diskSchema.nullable(),
-  perMonth: z.number().int().nullable(),
-  curve: z.array(z.object({ day: z.string(), bytes: countSchema })),
-  kinds: z.array(
-    z.object({
-      kind: z.string(),
-      bytes: countSchema,
-      count: countSchema,
-      percent: countSchema.nullable(),
-      runningOut: z.boolean(),
-      policy: z.object({
-        keep: z.boolean(),
-        maxAgeDays: countSchema.nullable(),
-        maxBytes: countSchema.nullable(),
-        revision: countSchema,
-      }),
-    }),
-  ),
-});
-
 const loadFiguresSchema = z.object({
   cpuMedian: z.number().min(0),
   cpuPeak: z.number().min(0),
@@ -207,24 +166,6 @@ const loadSchema = z.object({
       lastSeenAt: z.string(),
     }),
   ),
-});
-
-const storageStatusSchema = z.object({
-  runningOut: z.boolean(),
-  since: z.string().nullable(),
-  detail: z
-    .array(
-      z.object({
-        subject: z.string(),
-        bytes: countSchema,
-        limit: countSchema,
-        percent: countSchema,
-        perMonth: z.number().int().nullable(),
-        fullInDays: countSchema.nullable(),
-        since: z.string(),
-      }),
-    )
-    .nullable(),
 });
 
 function sent({ period, repo, member }: InsightsFilters) {
@@ -387,94 +328,6 @@ export class HttpServerInsightsClient implements ServerInsightsPort {
         outcome,
         refusals: FORBIDDEN_REFUSALS,
         toValue: (load) => load,
-      },
-      this.logger,
-    );
-  }
-
-  public async storage(
-    key: SessionKey,
-    { period }: InsightsStorageFilters,
-  ): Promise<ServerAnswer<InsightsStorage, ForbiddenRefusal>> {
-    const outcome = await this.http.call({
-      key,
-      send: (client, options) => client.storage.read({ period }, options),
-      schemaOf: () => storageSchema,
-    });
-    return answerOf(
-      {
-        procedure: "storage.read",
-        outcome,
-        refusals: FORBIDDEN_REFUSALS,
-        toValue: (storage) => storage,
-      },
-      this.logger,
-    );
-  }
-
-  public async storageStatus(
-    key: SessionKey,
-  ): Promise<ServerAnswer<StorageStatus>> {
-    const outcome = await this.http.call({
-      key,
-      send: (client, options) => client.storage.status(undefined, options),
-      schemaOf: () => storageStatusSchema,
-    });
-    return answerOf(
-      {
-        procedure: "storage.status",
-        outcome,
-        refusals: [],
-        toValue: (status) => status,
-      },
-      this.logger,
-    );
-  }
-
-  public async previewStoragePolicy(
-    key: SessionKey,
-    { kind, keep, maxAgeDays, maxBytes }: StoragePolicyLimits,
-  ): Promise<ServerAnswer<StoragePolicyPreview, ForbiddenRefusal>> {
-    const outcome = await this.http.call({
-      key,
-      send: (client, options) =>
-        client.storage.previewPolicy(
-          { kind, keep, maxAgeDays, maxBytes },
-          options,
-        ),
-      schemaOf: () => policyPreviewSchema,
-    });
-    return answerOf(
-      {
-        procedure: "storage.previewPolicy",
-        outcome,
-        refusals: FORBIDDEN_REFUSALS,
-        toValue: (preview) => preview,
-      },
-      this.logger,
-    );
-  }
-
-  public async setStoragePolicy(
-    key: SessionKey,
-    change: StoragePolicyChange,
-  ): Promise<ServerAnswer<StoragePolicySet, SetStoragePolicyRefusal>> {
-    const { kind, keep, maxAgeDays, maxBytes, confirmed, revision } = change;
-    const outcome = await this.http.call({
-      key,
-      send: (client, options) =>
-        client.storage.setPolicy(
-          { kind, keep, maxAgeDays, maxBytes, confirmed, revision },
-          options,
-        ),
-      schemaOf: () => policySetSchema,
-    });
-    return answerOf(
-      {
-        procedure: "storage.setPolicy",
-        outcome,
-        refusals: SET_STORAGE_POLICY_REFUSALS,
-        toValue: (set) => set,
       },
       this.logger,
     );

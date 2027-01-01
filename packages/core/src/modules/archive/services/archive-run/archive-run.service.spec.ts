@@ -408,6 +408,7 @@ describe("ArchiveRunService on this device's git and disk", () => {
     expect(await readFile(join(back, "changed.txt"), "utf8")).toBe("mine\n");
     expect(settled).toMatchObject({
       outcome: "done",
+      lostDocuments: [],
       conflict: {
         paths: [
           "README.md",

@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import {
   DOWNLOAD_LIMITS,
   type DownloadLimits,
@@ -12,6 +14,7 @@ import type {
   DownloadOf,
   DownloadsPrune,
   WholeCopy,
+  WholeSideFile,
 } from "@repo/core/modules/conversation-download/adapters/downloaded-conversation/downloaded-conversation.port";
 
 interface MemoryDownload {
@@ -23,6 +26,7 @@ interface MemoryDownload {
 
 export class InMemoryDownloadedConversationAdapter implements DownloadedConversationPort {
   private readonly downloads = new Map<string, MemoryDownload>();
+  private readonly beside = new Map<string, Uint8Array>();
 
   public constructor(
     private readonly limits: DownloadLimits = DOWNLOAD_LIMITS,
@@ -43,6 +47,17 @@ export class InMemoryDownloadedConversationAdapter implements DownloadedConversa
 
   public read(sessionId: string): Uint8Array | null {
     return this.downloads.get(sessionId)?.conversation ?? null;
+  }
+
+  public sizes(): Promise<ReadonlyMap<string, number>> {
+    return Promise.resolve(
+      new Map(
+        [...this.downloads].map(([sessionId, download]) => [
+          sessionId,
+          this.bytesOf(download),
+        ]),
+      ),
+    );
   }
 
   public among(sessionIds: readonly string[]): Promise<ReadonlySet<string>> {
@@ -103,6 +118,34 @@ export class InMemoryDownloadedConversationAdapter implements DownloadedConversa
     return "assembled";
   }
 
+  public async addBeside(
+    { sessionId, copyId }: DownloadOf,
+    { hash, bytes, chunks }: WholeSideFile,
+  ): Promise<string | null> {
+    const parts: Uint8Array[] = [];
+    for await (const chunk of chunks) {
+      const raw = await unpacked(chunk);
+      if (raw === null) {
+        return null;
+      }
+      parts.push(raw);
+    }
+    const whole = Buffer.concat(parts);
+    if (
+      whole.length !== bytes ||
+      createHash("sha256").update(whole).digest("hex") !== hash
+    ) {
+      return null;
+    }
+    const file = `/downloads/${sessionId}/${copyId}.beside/${hash}`;
+    this.beside.set(file, whole);
+    return file;
+  }
+
+  public readBeside(file: string): Uint8Array | null {
+    return this.beside.get(file) ?? null;
+  }
+
   public discardChunks({ sessionId, copyId }: DownloadOf): Promise<void> {
     this.downloads.get(sessionId)?.chunks.delete(copyId);
     return Promise.resolve();
@@ -110,6 +153,11 @@ export class InMemoryDownloadedConversationAdapter implements DownloadedConversa
 
   public remove(sessionId: string): Promise<void> {
     this.downloads.delete(sessionId);
+    for (const file of this.beside.keys()) {
+      if (file.startsWith(`/downloads/${sessionId}/`)) {
+        this.beside.delete(file);
+      }
+    }
     return Promise.resolve();
   }
 
@@ -122,22 +170,24 @@ export class InMemoryDownloadedConversationAdapter implements DownloadedConversa
   }
 
   public prune({ at, busy }: DownloadsPrune): Promise<void> {
-    const uses = [...this.downloads.entries()].map(
-      ([sessionId, { conversation, chunks, usedAt }]) => ({
-        sessionId,
-        usedAt,
-        bytes: [...chunks.values()]
-          .flatMap((held) => [...held.values()])
-          .reduce(
-            (total, { gzip }) => total + gzip.length,
-            conversation?.length ?? 0,
-          ),
-      }),
-    );
+    const uses = [...this.downloads.entries()].map(([sessionId, download]) => ({
+      sessionId,
+      usedAt: download.usedAt,
+      bytes: this.bytesOf(download),
+    }));
     for (const sessionId of toPrune(uses, { at, busy, limits: this.limits })) {
       this.downloads.delete(sessionId);
     }
     return Promise.resolve();
+  }
+
+  private bytesOf({ conversation, chunks }: MemoryDownload): number {
+    return [...chunks.values()]
+      .flatMap((held) => [...held.values()])
+      .reduce(
+        (total, { gzip }) => total + gzip.length,
+        conversation?.length ?? 0,
+      );
   }
 
   private chunksOf({

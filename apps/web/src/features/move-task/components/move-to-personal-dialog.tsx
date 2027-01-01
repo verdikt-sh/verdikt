@@ -3,6 +3,8 @@ import { Cloud, MessageSquare, Users } from "lucide-react";
 
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { type DialogPoint, DialogPoints } from "~/components/dialog-points";
+import { OnlyOnServerNote } from "~/components/only-on-server-note";
+import type { OnlyOnServer } from "~/lib/only-on-server";
 import { type SharingHold, sharingHoldOf } from "~/lib/sharing-hold";
 
 type LeftConnection = Pick<
@@ -15,6 +17,7 @@ type MoveToPersonalDialogProps = {
   connection: LeftConnection | null;
   membersCommented: boolean | null;
   accountPoints?: readonly DialogPoint[];
+  onlyOnServer?: OnlyOnServer | null;
   opener: HTMLElement | null;
   onClose: () => void;
   onConfirm: () => void;
@@ -83,6 +86,7 @@ export function MoveToPersonalDialog({
   connection,
   membersCommented,
   accountPoints = [],
+  onlyOnServer = null,
   opener,
   onClose,
   onConfirm,
@@ -91,12 +95,21 @@ export function MoveToPersonalDialog({
     <ConfirmDialog
       title="Move to Personal?"
       description={`The task leaves ${organisation}, and you keep working on it as before. ${TEAM_SEES[sharingHoldOf(connection)]}`}
-      confirmLabel="Move"
+      confirmLabel={onlyOnServer === null ? "Move" : "Move without them"}
+      ready={onlyOnServer?.isComingBack !== true}
       variant="default"
       focus={{ opener, moveOn: () => opener?.focus() }}
       onClose={onClose}
       onConfirm={onConfirm}
     >
+      {onlyOnServer === null ? null : (
+        <OnlyOnServerNote
+          organisation={organisation}
+          only={onlyOnServer}
+          isReachable={connection?.link !== "unreachable"}
+          otherwise="If you move the task now, the server deletes it all and nothing brings it back."
+        />
+      )}
       <DialogPoints
         points={[
           ...accountPoints,

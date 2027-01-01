@@ -11,12 +11,11 @@ import {
   readdir,
   rename,
   rm,
-  stat,
   utimes,
 } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
 import { pipeline } from "node:stream/promises";
-import { createGunzip, createGzip } from "node:zlib";
+import { createGunzip } from "node:zlib";
 
 import { lastBufferLines, wholeLinesEnd } from "@repo/core/libs/fs/file-lines";
 import { isTaken } from "@repo/core/libs/fs/fs-errors";
@@ -39,11 +38,16 @@ export interface SourceFile {
   path: string;
   relativePath: string;
   size: number;
+  mtimeMs: number;
 }
 
-interface Source {
+export interface Source {
   size: number;
   mtimeMs: number;
+}
+
+function temporaryBeside(file: string): string {
+  return join(dirname(file), `.${randomUUID()}.tmp`);
 }
 
 export async function regularFile(path: string): Promise<Source | null> {
@@ -100,7 +104,7 @@ async function carryFolder(
   if (!(await exists(from))) {
     return;
   }
-  const temporary = `${to}.${randomUUID()}.tmp`;
+  const temporary = temporaryBeside(to);
   try {
     await mkdir(dirname(to), { recursive: true, mode: FOLDER_MODE });
     await cp(from, temporary, { recursive: true, verbatimSymlinks: true });
@@ -126,36 +130,28 @@ async function setAside(place: ConversationPlace): Promise<string> {
   return `${place.file}${suffix}.folders`;
 }
 
-export async function filesUnder(root: string): Promise<SourceFile[]> {
-  let entries;
-  try {
-    entries = await readdir(root, { recursive: true, withFileTypes: true });
-  } catch {
-    return [];
+export async function filesUnder(
+  root: string,
+): Promise<{ files: SourceFile[]; others: string[] }> {
+  if (!(await exists(root))) {
+    return { files: [], others: [] };
   }
   const files: SourceFile[] = [];
-  for (const entry of entries.filter((one) => one.isFile())) {
+  const others: string[] = [];
+  for (const entry of await readdir(root, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
     const path = join(entry.parentPath, entry.name);
-    const found = await regularFile(path);
+    const relativePath = relative(root, path);
+    const found = entry.isFile() ? await regularFile(path) : null;
     if (found !== null) {
-      files.push({
-        path,
-        relativePath: relative(root, path),
-        size: found.size,
-      });
+      files.push({ path, relativePath, ...found });
+    } else if (!entry.isFile() && !entry.isDirectory()) {
+      others.push(relativePath);
     }
   }
-  return files;
-}
-
-export async function gzipTo(from: string, to: string): Promise<number> {
-  await mkdir(dirname(to), { recursive: true });
-  await pipeline(
-    createReadStream(from),
-    createGzip(),
-    createWriteStream(to, { mode: FILE_MODE }),
-  );
-  return (await stat(to)).size;
+  return { files, others };
 }
 
 async function putNew(
@@ -163,9 +159,15 @@ async function putNew(
   write: (file: WriteStream) => Promise<void>,
 ): Promise<void> {
   await mkdir(dirname(to), { recursive: true });
-  const temporary = `${to}.${randomUUID()}.tmp`;
+  const temporary = temporaryBeside(to);
   try {
-    await write(createWriteStream(temporary, { mode: FILE_MODE, flags: "wx" }));
+    await write(
+      createWriteStream(temporary, {
+        mode: FILE_MODE,
+        flags: "wx",
+        flush: true,
+      }),
+    );
     const now = new Date();
     await utimes(temporary, now, now);
     await link(temporary, to);
@@ -245,13 +247,17 @@ export async function carryConversation(
   for (const folder of folders) {
     await carryFolder(folder, aside);
   }
-  const temporary = `${to.file}.${randomUUID()}.tmp`;
+  const temporary = temporaryBeside(to.file);
   try {
     await copyFile(from.file, temporary);
     await rename(temporary, to.file);
   } finally {
     await rm(temporary, { force: true });
   }
+}
+
+export function copyNew(from: string, to: string): Promise<void> {
+  return putNew(to, (file) => pipeline(createReadStream(from), file));
 }
 
 export async function copyWholeLines(from: string, to: string): Promise<void> {

@@ -1,14 +1,22 @@
 import type { FakeConversationShelf } from "@repo/core/modules/server/adapters/server-api/fake-conversation-shelf.fixture";
-import type { Unidentified } from "@repo/core/modules/server/adapters/server-api/fake-server-api.constants";
+import {
+  refused,
+  type Unidentified,
+} from "@repo/core/modules/server/adapters/server-api/fake-server-api.constants";
 import type { Granted } from "@repo/core/modules/server/adapters/server-api/fake-server-api.types";
 import type {
   ConversationChunkContent,
   ConversationCopiesPage,
   ConversationCopiesWindow,
+  MovedCopies,
+  PutConversationChunkRefusal,
   ReadConversationChunkRefusal,
   ServerAnswer,
   ServerConversationCopiesPort,
+  ServerSideFilesPage,
   SessionKey,
+  SideFileChunkUpload,
+  SideFilesWindow,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 
 const PAGE = 2;
@@ -50,5 +58,46 @@ export class FakeConversationCopies implements ServerConversationCopiesPort {
   > {
     const granted = await this.member(session);
     return "failure" in granted ? granted : this.shelf.read(granted, chunk);
+  }
+
+  public async appendSide(
+    session: SessionKey,
+    chunk: SideFileChunkUpload,
+  ): Promise<ServerAnswer<null, PutConversationChunkRefusal>> {
+    const granted = await this.member(session);
+    return "failure" in granted ? granted : this.shelf.putSide(granted, chunk);
+  }
+
+  public async listSides(
+    session: SessionKey,
+    { copyId, cursor }: SideFilesWindow,
+  ): Promise<ServerAnswer<ServerSideFilesPage, "copy-gone">> {
+    const granted = await this.member(session);
+    if ("failure" in granted) {
+      return granted;
+    }
+    const sides = this.shelf.sidesOf(granted, copyId);
+    if (sides === null) {
+      return refused("copy-gone");
+    }
+    const left = sides.filter(({ id }) => cursor === null || id > cursor);
+    const files = left.slice(0, PAGE);
+    return {
+      ok: true,
+      value: {
+        files,
+        nextCursor: left.length > PAGE ? (files.at(-1)?.id ?? null) : null,
+      },
+    };
+  }
+
+  public async markMoved(
+    session: SessionKey,
+    marked: MovedCopies,
+  ): Promise<ServerAnswer<string[]>> {
+    const granted = await this.member(session);
+    return "failure" in granted
+      ? granted
+      : { ok: true, value: this.shelf.markMoved(granted, marked) };
   }
 }

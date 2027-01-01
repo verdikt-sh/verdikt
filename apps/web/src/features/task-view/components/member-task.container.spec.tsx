@@ -38,6 +38,8 @@ const host = vi.hoisted(() => ({
   mode: "organisation" as "organisation" | "solo",
   incompatibility: null as Incompatibility | null,
   foundAgent: { installation: { path: "/usr/local/bin/claude" } } as unknown,
+  changeChoices: vi.fn<(input: unknown) => Promise<null>>(),
+  syncState: "idle",
   task: vi.fn<(input: { taskId: string }) => Promise<unknown>>(),
   tasks: [] as unknown[],
   labels: vi.fn<() => Promise<unknown>>(),
@@ -52,7 +54,7 @@ const host = vi.hoisted(() => ({
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
-  const { serverWith, SHOWING_NORTHWIND } =
+  const { NORTHWIND_ID, serverWith, SHOWING_NORTHWIND } =
     await import("~/__tests__/server-state");
   const client = {
     cost: { ofTask: () => new Promise(() => undefined) },
@@ -75,7 +77,14 @@ vi.mock("~/lib/host", async () => {
           ),
         ),
     },
-    sync: { mode: () => Promise.resolve({ mode: host.mode }) },
+    sync: {
+      mode: () => Promise.resolve({ mode: host.mode }),
+      status: () =>
+        Promise.resolve({
+          orgId: NORTHWIND_ID,
+          status: { state: host.syncState },
+        }),
+    },
     session: { create: () => new Promise(() => undefined) },
     flow: { taskRuns: () => Promise.resolve({ runs: [] }) },
     agentProvider: {
@@ -90,6 +99,9 @@ vi.mock("~/lib/host", async () => {
           toolConversations: [],
         }),
       create: () => Promise.resolve({}),
+    },
+    deviceStorage: {
+      changeChoices: (input: unknown) => host.changeChoices(input),
     },
     team: {
       pickUp: () => new Promise(() => undefined),
@@ -148,6 +160,7 @@ function memberDocument(
     openComments: 0,
     title: null,
     excerpt: null,
+    keeping: null,
     ...fields,
   };
 }
@@ -241,6 +254,8 @@ beforeEach(() => {
   host.mode = "organisation";
   host.incompatibility = null;
   host.foundAgent = { installation: { path: "/usr/local/bin/claude" } };
+  host.changeChoices.mockReset().mockResolvedValue(null);
+  host.syncState = "idle";
   host.task.mockReset();
   host.tasks = [];
   host.labels.mockReset().mockReturnValue(new Promise(() => undefined));
@@ -590,5 +605,116 @@ it("says the page could not load when the task cannot be read", async () => {
 
   expect(
     await screen.findByText("This page could not load"),
+  ).toBeInTheDocument();
+});
+
+const HERE = {
+  isAway: false,
+  isLoading: false,
+  keptUntil: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+  isPinned: false,
+};
+
+function holding(archivedAt: string | null = null): void {
+  host.task.mockResolvedValue({
+    ...VIEW,
+    task: { ...VIEW.task, archivedAt },
+    documents: [
+      memberDocument("away.md", {
+        size: 14_000_000,
+        keeping: { ...HERE, isAway: true },
+      }),
+      memberDocument("coming.md", {
+        keeping: { ...HERE, isAway: true, isLoading: true },
+      }),
+      memberDocument("here.md", { keeping: HERE }),
+      memberDocument("pinned.md", { keeping: { ...HERE, isPinned: true } }),
+    ],
+  });
+}
+
+it.each(["grid", "list"])(
+  "says where each document is, in the %s",
+  async (view) => {
+    holding();
+    openTask(`/board/tasks/${TASK_ID}?view=${view}`);
+
+    const documents = await screen.findByRole("list", { name: "Documents" });
+    const texts = within(documents)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(texts).toEqual([
+      expect.stringMatching(/away\.md.*On the server.*14 MB/u),
+      expect.stringMatching(/coming\.md.*Downloading…/u),
+      expect.stringMatching(/here\.md.*Here for 7 days/u),
+      expect.stringMatching(/pinned\.md.*Always kept on this Mac/u),
+    ]);
+  },
+);
+
+it("always keeps the task, so the documents added later too, and takes it back when it could not be saved", async () => {
+  holding();
+  const refusal = Promise.withResolvers<null>();
+  host.changeChoices.mockReturnValue(refusal.promise);
+  openTask();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Always keep on this Mac" }),
+  );
+
+  expect(
+    await screen.findByRole("button", { name: "Stop always keeping" }),
+  ).toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(host.changeChoices).toHaveBeenCalledExactlyOnceWith({
+      change: {
+        type: "pin",
+        items: [{ kind: "member-documents", id: `task:${TASK_ID}` }],
+      },
+    });
+  });
+
+  refusal.reject(new Error("no"));
+  expect(
+    await screen.findByRole("button", { name: "Always keep on this Mac" }),
+  ).toBeInTheDocument();
+});
+
+it("does not offer to keep the documents of an archived task, but lets go of the ones always kept", async () => {
+  holding("2026-11-25T10:00:00.000Z");
+  openTask();
+  await screen.findByText("On the server", { exact: false });
+
+  expect(
+    screen.queryByRole("button", { name: "Always keep on this Mac" }),
+  ).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Stop always keeping" }));
+  await vi.waitFor(() => {
+    expect(host.changeChoices).toHaveBeenCalledWith({
+      change: {
+        type: "unpin",
+        items: [
+          `task:${TASK_ID}`,
+          ...["away.md", "coming.md", "here.md", "pinned.md"].map(
+            (path) => `id-${path}`,
+          ),
+        ].map((id) => ({ kind: "member-documents", id })),
+      },
+    });
+  });
+});
+
+it("says the server cannot be reached while a document is only there", async () => {
+  host.syncState = "offline";
+  holding();
+  openTask();
+
+  expect(
+    await screen.findByText(
+      "Can't reach Northwind. What is not on this Mac opens once the server answers.",
+      {},
+      { timeout: 4000 },
+    ),
   ).toBeInTheDocument();
 });

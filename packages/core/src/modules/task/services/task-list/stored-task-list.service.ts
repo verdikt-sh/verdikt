@@ -381,7 +381,10 @@ export class StoredTaskListService implements TaskListPort {
       state: "on",
       at: this.clock.now(),
     });
-    await this.pickedUp.turnTogether(taskIds, "on");
+    await this.pickedUp.turnTogether(taskIds, {
+      state: "on",
+      at: this.clock.now(),
+    });
   }
 
   private async keptOff(taskIds: readonly string[]): Promise<void> {
@@ -396,7 +399,11 @@ export class StoredTaskListService implements TaskListPort {
     if (others.length === 0) {
       return;
     }
-    for (const { id } of await this.pickedUp.turnTogether(others, "off")) {
+    const theirs = await this.pickedUp.turnTogether(others, {
+      state: "off",
+      at: this.clock.now(),
+    });
+    for (const { id } of theirs) {
       this.#unfinished.add(id);
     }
   }

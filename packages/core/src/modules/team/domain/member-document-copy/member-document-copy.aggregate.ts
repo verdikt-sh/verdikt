@@ -5,9 +5,16 @@ export interface MemberDocumentCopyProps {
   taskId: string;
   path: string;
   contentHash: string;
+  lastOpenedAt: Date;
+  size: number | null;
 }
 
-export interface KeepMemberDocumentCopyInput extends MemberDocumentCopyProps {
+export interface KeepMemberDocumentCopyInput extends Omit<
+  MemberDocumentCopyProps,
+  "lastOpenedAt" | "size"
+> {
+  lastOpenedAt?: Date;
+  size?: number;
   at: Date;
 }
 
@@ -21,11 +28,13 @@ const KEY_SEPARATOR = ":";
 export class MemberDocumentCopyAggregate extends Entity<MemberDocumentCopyProps> {
   public static keep({
     at,
+    lastOpenedAt = at,
+    size,
     ...props
   }: KeepMemberDocumentCopyInput): MemberDocumentCopyAggregate {
     return new MemberDocumentCopyAggregate({
       id: MemberDocumentCopyAggregate.idOf(props),
-      props,
+      props: { ...props, lastOpenedAt, size: size ?? null },
       createdAt: at,
       updatedAt: at,
     });
@@ -56,6 +65,14 @@ export class MemberDocumentCopyAggregate extends Entity<MemberDocumentCopyProps>
 
   public get contentHash(): string {
     return this.props.contentHash;
+  }
+
+  public get lastOpenedAt(): Date {
+    return this.props.lastOpenedAt;
+  }
+
+  public get size(): number | null {
+    return this.props.size;
   }
 
   public holds(contentHash: string): boolean {

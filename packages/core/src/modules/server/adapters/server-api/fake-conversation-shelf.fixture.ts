@@ -8,10 +8,13 @@ import type { Granted } from "@repo/core/modules/server/adapters/server-api/fake
 import type {
   ConversationChunkContent,
   ConversationChunkUpload,
+  MovedCopies,
   PutConversationChunkRefusal,
   ReadConversationChunkRefusal,
   ServerAnswer,
   ServerConversationCopy,
+  ServerSideFile,
+  SideFileChunkUpload,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   CONVERSATION_CHUNK_LARGEST_BYTES,
@@ -38,6 +41,14 @@ interface ShelvedCopy {
   storedBytes: number;
   prunedChunks: number;
   updatedAt: Date;
+  side: ShelvedSide | null;
+  isMoved: boolean;
+}
+
+interface ShelvedSide {
+  of: string;
+  path: string;
+  wholeHash: string | null;
 }
 
 const STORED = { ok: true, value: null } as const;
@@ -56,13 +67,77 @@ async function unzipped(
   }
 }
 
+interface ShelvedChunkInput extends ConversationChunkUpload {
+  side?: ShelvedSide | null;
+}
+
+function isSameSide(
+  one: ShelvedSide | null,
+  other: ShelvedSide | null,
+): boolean {
+  return one?.of === other?.of && one?.path === other?.path;
+}
+
 export class FakeConversationShelf {
   private readonly copies = new Map<string, ShelvedCopy>();
 
-  public async put(
-    { script, account }: Granted,
-    chunk: ConversationChunkUpload,
+  public async putSide(
+    member: Granted,
+    { copyId, fileId, path, wholeHash, ...chunk }: SideFileChunkUpload,
   ): Promise<ServerAnswer<null, PutConversationChunkRefusal>> {
+    const main = this.copies.get(copyId) ?? null;
+    if (main?.side !== null || !this.isOf(member, main)) {
+      return refused("conflict");
+    }
+    const { conversationId, sessionId, taskId } = main;
+    const put = await this.put(member, {
+      ...chunk,
+      copyId: fileId,
+      conversationId,
+      sessionId,
+      taskId,
+      side: { of: copyId, path, wholeHash: null },
+    });
+    const file = this.copies.get(fileId) ?? null;
+    if (put.ok && wholeHash !== null && file?.side != null) {
+      file.side.wholeHash = wholeHash;
+      for (const [id, { side }] of this.copies) {
+        if (side?.of === copyId && side.path === path && id !== fileId) {
+          this.copies.delete(id);
+        }
+      }
+    }
+    return put;
+  }
+
+  public sidesOf(member: Granted, copyId: string): ServerSideFile[] | null {
+    const main = this.copies.get(copyId) ?? null;
+    if (main?.side !== null || !this.isOf(member, main)) {
+      return null;
+    }
+    return [...this.copies]
+      .flatMap(([id, { side, chunks, rawBytes, prunedChunks }]) =>
+        side?.of !== copyId || side.wholeHash === null
+          ? []
+          : [
+              {
+                id,
+                path: side.path,
+                chunks: chunks.length,
+                bytes: rawBytes,
+                hash: side.wholeHash,
+                complete: prunedChunks === 0,
+              },
+            ],
+      )
+      .toSorted((one, other) => (one.id < other.id ? -1 : 1));
+  }
+
+  public async put(
+    member: Granted,
+    { side = null, ...chunk }: ShelvedChunkInput,
+  ): Promise<ServerAnswer<null, PutConversationChunkRefusal>> {
+    const { script, account } = member;
     const orgId = script.organisationId;
     const owner = memberIdOf(account.email);
     const storeLimit = script.conversationsMaxBytes;
@@ -87,13 +162,15 @@ export class FakeConversationShelf {
       storedBytes: 0,
       prunedChunks: 0,
       updatedAt: new Date(),
+      side,
+      isMoved: false,
     };
     if (
-      copy.orgId !== orgId ||
-      copy.owner !== owner ||
+      !this.isOf(member, copy) ||
       copy.conversationId !== chunk.conversationId ||
       copy.sessionId !== chunk.sessionId ||
-      copy.taskId !== chunk.taskId
+      copy.taskId !== chunk.taskId ||
+      !isSameSide(copy.side, side)
     ) {
       return refused("conflict");
     }
@@ -136,11 +213,18 @@ export class FakeConversationShelf {
       if (
         copy.orgId === script.organisationId &&
         copy.owner === owner &&
-        copy.taskId === taskId
+        copy.taskId === taskId &&
+        !this.isOnlyCopy(copy)
       ) {
         this.copies.delete(copyId);
       }
     }
+  }
+
+  private isOnlyCopy({ isMoved, side }: ShelvedCopy): boolean {
+    return (
+      isMoved || (side !== null && this.copies.get(side.of)?.isMoved === true)
+    );
   }
 
   public ownOf(
@@ -150,7 +234,9 @@ export class FakeConversationShelf {
     return [...this.copies.entries()]
       .filter(
         ([, copy]) =>
-          this.isOf(member, copy) && sessionIds.includes(copy.sessionId),
+          copy.side === null &&
+          this.isOf(member, copy) &&
+          sessionIds.includes(copy.sessionId),
       )
       .toSorted(([one], [other]) => (one < other ? 1 : -1))
       .map(([id, copy]) => ({
@@ -185,6 +271,26 @@ export class FakeConversationShelf {
     }
   }
 
+  public markMoved(
+    member: Granted,
+    { copyIds, isMoved }: MovedCopies,
+  ): string[] {
+    return copyIds.filter((copyId) => {
+      const copy = this.copies.get(copyId) ?? null;
+      if (copy?.side !== null || !this.isOf(member, copy)) {
+        return false;
+      }
+      copy.isMoved = isMoved;
+      return true;
+    });
+  }
+
+  public movedIds(): string[] {
+    return [...this.copies].flatMap(([id, { isMoved }]) =>
+      isMoved ? [id] : [],
+    );
+  }
+
   private isOf({ script, account }: Granted, copy: ShelvedCopy): boolean {
     return (
       copy.orgId === script.organisationId &&
@@ -192,9 +298,15 @@ export class FakeConversationShelf {
     );
   }
 
+  public heldRaw(): Uint8Array[] {
+    return [...this.copies.values()].map(({ chunks }) =>
+      Buffer.concat(chunks.map(({ raw }) => raw)),
+    );
+  }
+
   public copiesOf(taskId: string): Uint8Array[] {
     return [...this.copies.values()]
-      .filter((copy) => copy.taskId === taskId)
+      .filter((copy) => copy.side === null && copy.taskId === taskId)
       .map(({ chunks }) => Buffer.concat(chunks.map(({ raw }) => raw)));
   }
 

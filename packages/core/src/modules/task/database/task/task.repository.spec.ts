@@ -45,6 +45,7 @@ class TaskFixtureModule {}
 class TaskTableFixtureModule {}
 
 const CREATED = new Date("2026-11-14T10:00:00.123Z");
+const RETURNED = new Date("2026-12-30T08:00:00.000Z");
 const LATER = new Date("2026-11-14T10:05:00.456Z");
 const MOVED_ID = "0190a3c2-7b1e-7c00-8000-000000000000";
 const OWNERSHIP = {
@@ -351,6 +352,28 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       ]);
     });
 
+    it("finds the tasks of a list with the deleted ones when asked for them", async () => {
+      const deleted = task(2, 1);
+      await tasks.save([task(1, 0), deleted]);
+      deleted.delete(LATER);
+      await tasks.delete(deleted);
+
+      const found = await tasks.findByIdsWithDeleted([
+        task(1, 0).id,
+        deleted.id,
+        task(9, 0).id,
+      ]);
+
+      expect(
+        found
+          .map(({ id, orgId }) => [id, orgId])
+          .toSorted(([a = ""], [b = ""]) => a.localeCompare(b)),
+      ).toEqual([
+        [task(1, 0).id, task(1, 0).orgId],
+        [deleted.id, deleted.orgId],
+      ]);
+    });
+
     it("lists the tasks that are on in their order, and turns off those of a list in one write announced once", async () => {
       await opened();
       const off = task(3, 0);
@@ -513,6 +536,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           orgId: ORG_ID,
           taskIds: null,
           to: local,
+          at: RETURNED,
         });
 
         const rows = [
@@ -520,11 +544,21 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           ...(await tasks.findArchived()),
         ];
         expect(
-          rows.map(({ id, orgId, owner }) => ({ id, orgId, owner })),
+          rows.map(({ id, orgId, owner, updatedAt }) => ({
+            id,
+            orgId,
+            owner,
+            updatedAt,
+          })),
         ).toEqual([
-          { id: task(1, 0).id, ...local },
-          { id: MOVED_ID, orgId: other, owner: "me elsewhere" },
-          { id: archived.id, ...local },
+          { id: task(1, 0).id, ...local, updatedAt: RETURNED },
+          {
+            id: MOVED_ID,
+            orgId: other,
+            owner: "me elsewhere",
+            updatedAt: CREATED,
+          },
+          { id: archived.id, ...local, updatedAt: RETURNED },
         ]);
         expect(seen.toSorted()).toEqual([task(1, 0).id, archived.id]);
         await expect(entries()).resolves.toEqual([

@@ -1,25 +1,37 @@
 import type { FileContent } from "@repo/sdk";
-import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useEffect, useEffectEvent, useState } from "react";
 
+import { ArchivedNote } from "~/components/app-shell/archived-page-state";
 import { FileNotShown } from "~/features/reader/components/panel/file-not-shown";
-import type { ReaderSource } from "~/features/reader/lib/reader-document";
+import { isUnavailable } from "~/features/reader/lib/unavailable-document";
+import { useCurrentConnection } from "~/hooks/use-current-connection";
+import { useOrganisationName } from "~/hooks/use-organisation-name";
+import { messageText } from "~/lib/message-text";
 import { MESSAGES } from "~/lib/messages";
+
+function Downloading() {
+  const organisation = useOrganisationName(useCurrentConnection().orgId);
+  return (
+    <ArchivedNote
+      busy
+      text={messageText("READER.DOWNLOADING", { organisation })}
+    />
+  );
+}
 
 export function NotLoaded({
   error,
-  source,
+  isAway,
   name,
 }: {
   error: Error | null;
-  source: ReaderSource;
+  isAway: boolean;
   name: string;
 }) {
-  if (error === null) return <div className="min-h-0 flex-1" />;
-  if (
-    source.kind === "member" &&
-    exceptionCodeOf(error) === "TEAM.DOCUMENT_UNAVAILABLE"
-  ) {
+  if (error === null) {
+    return isAway ? <Downloading /> : <div className="min-h-0 flex-1" />;
+  }
+  if (isUnavailable(error)) {
     return (
       <FileNotShown name={name} why="READER.MEMBER_DOCUMENT_UNAVAILABLE" />
     );

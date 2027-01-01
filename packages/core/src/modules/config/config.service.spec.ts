@@ -241,6 +241,8 @@ describe("CoreConfigModule", () => {
     }).compile();
 
     const config = module.get(CoreConfigService);
+    expect(config.dataPath("conversations")).toBe("/data/conversations");
+    expect(config.findDataFolder()).toBe("/data");
     expect(config.getSqlitePath()).toBe("/data/inbox.sqlite");
     expect(config.getPort()).toBe(7001);
   });

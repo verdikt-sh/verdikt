@@ -1,6 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
-import type { MemberDocumentCopyRepositoryPort } from "@repo/core/modules/team/database/member-document-copy/member-document-copy.repository.port";
+import type {
+  MemberDocumentCopyOpening,
+  MemberDocumentCopyRelease,
+  MemberDocumentCopyRepositoryPort,
+} from "@repo/core/modules/team/database/member-document-copy/member-document-copy.repository.port";
 import {
   TEAM_DB,
   type TeamDb,
@@ -61,12 +65,7 @@ export class MemberDocumentCopyRepository implements MemberDocumentCopyRepositor
           .onRef("member_task.org_id", "=", "member_document_copy.org_id"),
       )
       .selectAll("member_document_copy")
-      .where((where) =>
-        where.or([
-          where("member_task.id", "is", null),
-          where("member_task.archived_at", "is not", null),
-        ]),
-      )
+      .where("member_task.id", "is", null)
       .orderBy("member_document_copy.task_id")
       .orderBy("member_document_copy.path")
       .execute();
@@ -88,7 +87,6 @@ export class MemberDocumentCopyRepository implements MemberDocumentCopyRepositor
           .onRef("member_document.path", "=", "member_document_copy.path"),
       )
       .selectAll("member_document_copy")
-      .where("member_task.archived_at", "is", null)
       .where("member_document.id", "is", null)
       .orderBy("member_document_copy.task_id")
       .orderBy("member_document_copy.path")
@@ -116,7 +114,75 @@ export class MemberDocumentCopyRepository implements MemberDocumentCopyRepositor
             org_id: update.ref("excluded.org_id"),
             content_hash: update.ref("excluded.content_hash"),
             copied_at: update.ref("excluded.copied_at"),
+            last_opened_at: update.ref("excluded.last_opened_at"),
+            size: update.ref("excluded.size"),
           })),
+        )
+        .execute();
+      await trx
+        .deleteFrom("member_document_released")
+        .where("document_id", "in", (query) =>
+          query
+            .selectFrom("member_document")
+            .innerJoin("member_document_copy", (join) =>
+              join
+                .onRef(
+                  "member_document_copy.task_id",
+                  "=",
+                  "member_document.task_id",
+                )
+                .onRef(
+                  "member_document_copy.path",
+                  "=",
+                  "member_document.path",
+                ),
+            )
+            .select("member_document.id")
+            .where(
+              "member_document.task_id",
+              "in",
+              rows.map(({ task_id }) => task_id),
+            ),
+        )
+        .execute();
+    });
+  }
+
+  public async open({
+    taskId,
+    path,
+    at,
+  }: MemberDocumentCopyOpening): Promise<void> {
+    await this.db.transaction().execute(async (trx) => {
+      await trx
+        .updateTable("member_document_copy")
+        .set({ last_opened_at: at })
+        .where("task_id", "=", taskId)
+        .where("path", "=", path)
+        .execute();
+    });
+  }
+
+  public async release({
+    copy,
+    documentId,
+    at,
+  }: MemberDocumentCopyRelease): Promise<void> {
+    await this.db.transaction().execute(async (trx) => {
+      await trx
+        .deleteFrom("member_document_copy")
+        .where("task_id", "=", copy.taskId)
+        .where("path", "=", copy.path)
+        .execute();
+      await trx
+        .insertInto("member_document_released")
+        .values({
+          document_id: documentId,
+          org_id: copy.orgId,
+          released_at: at,
+        })
+        .onConflict((conflict) =>
+          conflict.column("document_id").doUpdateSet({ released_at: at }),
         )
         .execute();
     });
@@ -135,6 +201,10 @@ export class MemberDocumentCopyRepository implements MemberDocumentCopyRepositor
     await this.db.transaction().execute(async (trx) => {
       await trx
         .deleteFrom("member_document_copy")
+        .where("org_id", "=", orgId)
+        .execute();
+      await trx
+        .deleteFrom("member_document_released")
         .where("org_id", "=", orgId)
         .execute();
     });

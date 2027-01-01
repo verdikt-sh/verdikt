@@ -1,11 +1,6 @@
 import { MemberAvatar } from "~/components/member-avatar";
+import { memberLabel } from "~/features/insights/lib/member-label";
 import { cn } from "~/lib/cn";
-
-const FORMER_MEMBER = "Former member";
-
-function memberLabel(name: string | null): string {
-  return name ?? FORMER_MEMBER;
-}
 
 export function MemberCell({ name }: { name: string | null }) {
   const label = memberLabel(name);

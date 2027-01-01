@@ -63,6 +63,7 @@ describe("RestoreService.settled", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "failed",
       conflict: null,
+      lostDocuments: [],
       step: "worktree",
     });
     vi.spyOn(bed.module.get(TaskService), "restore").mockRejectedValueOnce(
@@ -74,6 +75,7 @@ describe("RestoreService.settled", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "none",
       conflict: null,
+      lostDocuments: [],
     });
   });
 });
@@ -113,6 +115,7 @@ describe("RestoreService.snapshot", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "failed",
       conflict: null,
+      lostDocuments: [],
       step: "worktree",
     });
 
@@ -184,6 +187,7 @@ describe("RestoreService.snapshot", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "none",
       conflict: null,
+      lostDocuments: [],
     });
   });
 });
@@ -240,6 +244,7 @@ describe("RestoreService.stop by an archive", () => {
       await expect(bed.restoreSettled(1)).resolves.toEqual({
         outcome: "failed",
         conflict: null,
+        lostDocuments: [],
         step,
       });
       write("notes.md", "The notes");
@@ -350,6 +355,7 @@ describe("RestoreService.stop by an archive", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "failed",
       conflict: null,
+      lostDocuments: [],
       step: "launch",
     });
     bed.disk.files.delete(`${FOLDER}/plan.md`);
@@ -368,6 +374,7 @@ describe("RestoreService.stop by an archive", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "failed",
       conflict: null,
+      lostDocuments: [],
       step: "documents",
     });
     await expect(bed.archive(1)).rejects.toThrow("not all back");
@@ -403,6 +410,7 @@ describe("RestoreService.stop by an archive", () => {
       await expect(bed.restoreSettled(1)).resolves.toEqual({
         outcome: "failed",
         conflict: null,
+        lostDocuments: [],
         step: "documents",
       });
       write("notes.md", "The notes");
@@ -444,6 +452,7 @@ describe("RestoreService.stop by an archive", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "failed",
       conflict: null,
+      lostDocuments: [],
       step: "documents",
     });
   });
@@ -505,6 +514,7 @@ describe("RestoreService.load after a stop", () => {
       await expect(bed.restoreSettled(1)).resolves.toEqual({
         outcome: "failed",
         conflict: null,
+        lostDocuments: [],
         step,
       });
     },
@@ -525,6 +535,7 @@ describe("RestoreService.load after a stop", () => {
       await expect(bed.restoreSettled(1)).resolves.toEqual({
         outcome: "failed",
         conflict: null,
+        lostDocuments: [],
         step: "worktree",
       });
       await bed.restore(1);
@@ -556,6 +567,7 @@ describe("RestoreService.load after a stop", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "none",
       conflict: null,
+      lostDocuments: [],
     });
   });
 
@@ -568,6 +580,7 @@ describe("RestoreService.load after a stop", () => {
       await expect(bed.restoreSettled(1)).resolves.toEqual({
         outcome: "none",
         conflict: null,
+        lostDocuments: [],
       });
     },
   );
@@ -622,12 +635,14 @@ describe("RestoreService.load after a stop", () => {
       await expect(outcome).resolves.toEqual({
         outcome: "none",
         conflict: null,
+        lostDocuments: [],
       });
       expect(turnOn).not.toHaveBeenCalled();
       bed = await reopenArchives(first, options());
       await expect(bed.restoreSettled(1)).resolves.toEqual({
         outcome: "failed",
         conflict: null,
+        lostDocuments: [],
         step,
       });
       await expect(bed.restoreRuns.findAll()).resolves.toMatchObject([
@@ -719,6 +734,7 @@ describe("RestoreService.startWorktree", () => {
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
     });
     expect(recreate).toHaveBeenCalledTimes(1);
     await expect(bed.worktreePresence(1)).resolves.toEqual({
@@ -776,6 +792,7 @@ describe("RestoreService.startWorktree", () => {
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
     });
     expect(recreate).toHaveBeenCalledTimes(1);
   });
@@ -798,6 +815,7 @@ describe("RestoreService.startWorktree", () => {
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
     });
     expect(recreate).toHaveBeenCalledTimes(1);
   });
@@ -827,6 +845,7 @@ describe("RestoreService.startWorktree", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "failed",
       conflict: null,
+      lostDocuments: [],
       step: "worktree",
     });
     await expect(bed.restoreRuns.findAll()).resolves.toMatchObject([
@@ -843,6 +862,7 @@ describe("RestoreService.startWorktree", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "failed",
       conflict: null,
+      lostDocuments: [],
       step: "documents",
     });
     vi.spyOn(bed.module.get(TaskService), "turnOff").mockRejectedValueOnce(
@@ -857,6 +877,7 @@ describe("RestoreService.startWorktree", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "none",
       conflict: null,
+      lostDocuments: [],
     });
   });
 
@@ -868,6 +889,7 @@ describe("RestoreService.startWorktree", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "failed",
       conflict: null,
+      lostDocuments: [],
       step: "worktree",
     });
     await expect(bed.restoreRun(1)).resolves.toMatchObject({
@@ -895,6 +917,7 @@ describe("RestoreService.startWorktree", () => {
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
     });
   });
 });
@@ -942,6 +965,7 @@ describe("RestoreService with a live run no runner holds", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "failed",
       conflict: null,
+      lostDocuments: [],
       step: "worktree",
     });
     await expect(bed.restoreRuns.findAll()).resolves.toMatchObject([
@@ -980,6 +1004,7 @@ describe("RestoreService with a live run no runner holds", () => {
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
     });
     expect(recreate).toHaveBeenCalledTimes(1);
   });
@@ -1010,6 +1035,7 @@ describe("RestoreService with a live run no runner holds", () => {
     await expect(bed.restoreSettled(1)).resolves.toMatchObject({
       outcome: "done",
       conflict: null,
+      lostDocuments: [],
     });
   });
 
@@ -1026,6 +1052,7 @@ describe("RestoreService with a live run no runner holds", () => {
     await expect(bed.restoreSettled(1)).resolves.toEqual({
       outcome: "failed",
       conflict: null,
+      lostDocuments: [],
       step: "worktree",
     });
   });

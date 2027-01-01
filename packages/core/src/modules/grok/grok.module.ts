@@ -1,5 +1,3 @@
-import { dirname, join } from "node:path";
-
 import { Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { FakeGrokAdapter } from "@repo/core/modules/grok/adapters/grok/fake-grok.adapter";
@@ -42,11 +40,8 @@ const PRINT_FOLDER = "grok-print";
         config.getAdapterMode() === "fake"
           ? new FakeGrokAdapter()
           : new NodeGrokAdapter({
-              pluginFolder: join(
-                dirname(config.getSqlitePath()),
-                PLUGIN_FOLDER,
-              ),
-              printFolder: join(dirname(config.getSqlitePath()), PRINT_FOLDER),
+              pluginFolder: config.dataPath(PLUGIN_FOLDER),
+              printFolder: config.dataPath(PRINT_FOLDER),
               processes,
               shell,
               logger: logging.child({ context: "grok" }),

@@ -10,6 +10,12 @@ import {
   type GitHistoryPort,
 } from "@repo/core/modules/git/adapters/git-history/git-history.port";
 import {
+  GIT_STORAGE_PORT,
+  type GitRefSize,
+  type GitRefSizesInput,
+  type GitStoragePort,
+} from "@repo/core/modules/git/adapters/git-storage/git-storage.port";
+import {
   GIT_SWITCH_PORT,
   type GitCheckoutInput,
   type GitCheckpoint,
@@ -91,6 +97,8 @@ export type GitCommitFileInput = Omit<GitTreeFileInput, "git">;
 export type GitFilePathsInput = Omit<GitPathsInput, "git">;
 export type GitFilesChangedInput = Omit<GitChangedFilesInput, "git">;
 export type GitFilesRestoreInput = Omit<GitRestoreInput, "git">;
+export type { GitRefSize };
+
 export type GitWorktreeSnapshotInput = Omit<GitSnapshotInput, "git">;
 export type GitRefInput = Omit<GitSetRefInput, "git">;
 export type GitRefsInput = Omit<GitRefPrefixInput, "git">;
@@ -145,6 +153,7 @@ export class GitService {
     private readonly shellEnvironment: ShellEnvironmentService,
     @Inject(GIT_SWITCH_PORT) private readonly switches: GitSwitchPort,
     @Inject(GIT_HISTORY_PORT) private readonly history: GitHistoryPort,
+    @Inject(GIT_STORAGE_PORT) private readonly stored: GitStoragePort,
   ) {}
 
   public async findRepository(folder: string): Promise<GitRepository | null> {
@@ -307,6 +316,20 @@ export class GitService {
     return this.port.recasedFiles({ ...input, git: await this.probe() });
   }
 
+  public async ignoredFiles(root: string): Promise<string[] | null> {
+    return this.port.ignored.list({ root, git: await this.probe() });
+  }
+
+  public async seenFiles(root: string): Promise<string[] | null> {
+    return this.port.ignored.seen({ root, git: await this.probe() });
+  }
+
+  public async onlyIgnored(
+    input: GitFilePathsInput,
+  ): Promise<Set<string> | null> {
+    return this.port.ignored.among({ ...input, git: await this.probe() });
+  }
+
   public async heldFiles(
     input: GitFilePathsInput,
   ): Promise<Set<string> | null> {
@@ -323,6 +346,12 @@ export class GitService {
     input: GitCommittedFileInput,
   ): Promise<GitFileCommit | null> {
     return this.history.lastCommitOf({ ...input, git: await this.probe() });
+  }
+
+  public async refSizes(
+    input: Omit<GitRefSizesInput, "git">,
+  ): Promise<GitRefSize[] | null> {
+    return this.stored.refSizes({ ...input, git: await this.probe() });
   }
 
   public async treeFile(

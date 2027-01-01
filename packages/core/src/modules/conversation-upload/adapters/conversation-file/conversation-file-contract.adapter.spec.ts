@@ -99,6 +99,16 @@ describe.each([
     ).toBe("789");
   });
 
+  it("removes a file once, and says nothing when it is already gone", async () => {
+    const { files, path, write } = await bed();
+    await write("a.jsonl", "{}\n");
+
+    await files.remove(path("a.jsonl"));
+    await files.remove(path("a.jsonl"));
+
+    expect(await files.size(path("a.jsonl"))).toBeNull();
+  });
+
   it("fails to read a file that is not there", async () => {
     const { files, path } = await bed();
 

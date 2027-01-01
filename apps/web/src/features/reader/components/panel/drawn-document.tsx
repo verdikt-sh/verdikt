@@ -5,8 +5,8 @@ import { useDocumentBytes } from "~/features/reader/api/document-bytes.queries";
 import { ImageReader } from "~/features/reader/components/image/image-reader";
 import { FileCard } from "~/features/reader/components/panel/file-card";
 import { FileNotShown } from "~/features/reader/components/panel/file-not-shown";
+import { NotLoaded } from "~/features/reader/components/panel/tab-reader-states";
 import { LoadedPdfReader } from "~/features/reader/components/pdf/loaded-pdf-reader";
-import { MESSAGES } from "~/lib/messages";
 
 type DrawnKind = Extract<DocumentKind, "image" | "pdf" | "other-file">;
 
@@ -17,7 +17,7 @@ type DrawnDocumentProps = {
   tabKey: string;
   kind: DrawnKind;
   read: FileContent;
-  ofMember: boolean;
+  member: { isAway: boolean; canOpen: boolean } | null;
 };
 
 type DrawnBodyProps = Omit<DrawnDocumentProps, "kind"> & {
@@ -39,34 +39,39 @@ function DrawnBody({
   tabKey,
   kind,
   read,
-  ofMember,
+  member,
 }: DrawnBodyProps) {
-  const bytes = useDocumentBytes({
-    taskId,
-    path,
-    version: `${read.modifiedAt}:${read.size}`,
-    ofMember,
-  });
+  const bytes = useDocumentBytes(
+    {
+      taskId,
+      path,
+      version: `${read.modifiedAt}:${read.size}`,
+      ofMember: member !== null,
+    },
+    member?.canOpen === true,
+  );
   const card = (
     <FileCard
       taskId={taskId}
       path={path}
       name={name}
       size={read.size}
-      opens={!ofMember}
+      opens={member === null}
     />
   );
   if (bytes.error !== null) {
     return exceptionCodeOf(bytes.error) === "DOCUMENT.TOO_LARGE_TO_SHOW" ? (
       card
     ) : (
-      <p className="px-4 py-3 text-row-muted">
-        {MESSAGES["FILES.NOT_LOADED"].text}
-      </p>
+      <NotLoaded error={bytes.error} isAway={false} name={name} />
     );
   }
   if (bytes.data === undefined) {
-    return <div className="min-h-0 flex-1 bg-muted/40" />;
+    return member?.isAway === true ? (
+      <NotLoaded error={null} isAway name={name} />
+    ) : (
+      <div className="min-h-0 flex-1 bg-muted/40" />
+    );
   }
   if (bytes.data === null) {
     return <FileNotShown name={name} why="READER.NOT_IN_TASK" />;
@@ -87,7 +92,7 @@ export function DrawnDocument(props: DrawnDocumentProps) {
         path={props.path}
         name={props.name}
         size={read.size}
-        opens={!props.ofMember}
+        opens={props.member === null}
       />
     );
   }

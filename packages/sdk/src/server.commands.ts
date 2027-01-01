@@ -9,6 +9,11 @@ export const serverCommands = {
     effect: "read",
     example: "verdikt organization list",
   },
+  listSignedOut: {
+    none: "plumbing",
+    because:
+      "Names, for the screens, the organizations this device was signed out of",
+  },
   connect: {
     command: "organization connect <address> <email>",
     help: "Connect this device to an organization, the password typed apart",

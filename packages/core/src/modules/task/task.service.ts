@@ -145,6 +145,10 @@ function summaryOf(task: TaskAggregate): TaskSummary {
 
 export type { ArchivedRunSource };
 
+function ownerOfTask(task: TaskAggregate): TaskOwner & { taskId: string } {
+  return { taskId: task.id, orgId: task.orgId, owner: task.owner };
+}
+
 @Injectable()
 export class TaskService implements OnApplicationBootstrap {
   private readonly logger: LoggerPort;
@@ -357,12 +361,21 @@ export class TaskService implements OnApplicationBootstrap {
     return new Map(tasks.map((task) => [task.id, task.orgId]));
   }
 
+  public async lastOrgIdsOf(
+    taskIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string | null>> {
+    const tasks = await this.tasks.findByIdsWithDeleted([...new Set(taskIds)]);
+    return new Map(tasks.map((task) => [task.id, task.orgId]));
+  }
+
   public async owners(): Promise<(TaskOwner & { taskId: string })[]> {
-    return (await this.everyTask()).map((task) => ({
-      taskId: task.id,
-      orgId: task.orgId,
-      owner: task.owner,
-    }));
+    return (await this.everyTask()).map(ownerOfTask);
+  }
+
+  public async ownersAmong(
+    taskIds: readonly string[],
+  ): Promise<(TaskOwner & { taskId: string })[]> {
+    return (await this.tasks.findByIds(taskIds)).map(ownerOfTask);
   }
 
   public async factsOf(

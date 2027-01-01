@@ -61,7 +61,7 @@ describe("FlowRunInputsService", () => {
     return module;
   }
 
-  it("keeps the secret values of a run in the keychain, masks them, and forgets them with the run", async () => {
+  it("keeps the secret values of a run in the keychain, masks them, forgets them with the run, and still masks them until Verdikt quits", async () => {
     const store = keyring();
     const first = await boot(store);
     await first.get(FlowRunInputsService).keep(RUN, KEPT);
@@ -78,9 +78,7 @@ describe("FlowRunInputsService", () => {
     await inputs.forget(RUN);
 
     await expect(inputs.valuesOf(RUN)).resolves.toBeNull();
-    expect(next.get(SecretMaskService).text(`echo ${TOKEN}`)).toBe(
-      `echo ${TOKEN}`,
-    );
+    expect(next.get(SecretMaskService).text(`echo ${TOKEN}`)).toBe("echo ••••");
     const after = await store.read(FLOW_RUN_INPUTS);
     expect(after.state === "kept" && after.value).not.toContain(TOKEN);
   });

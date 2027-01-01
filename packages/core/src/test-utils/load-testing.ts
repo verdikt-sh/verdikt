@@ -3,6 +3,7 @@ import { CqrsModule, EventBus } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import type { FakeClockAdapter } from "@repo/core/modules/clock/adapters/clock/fake-clock.adapter";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/in-memory-database-dialect.adapter";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import {
   type FlowRunView,
   FlowService,
@@ -30,6 +31,7 @@ import { LoadAnnotationService } from "@repo/core/modules/load/services/load-ann
 import { LoadContextService } from "@repo/core/modules/load/services/load-context/load-context.service";
 import { LoadHistoryService } from "@repo/core/modules/load/services/load-history/load-history.service";
 import { LoadSamplerService } from "@repo/core/modules/load/services/load-sampler/load-sampler.service";
+import { UnsentLoadService } from "@repo/core/modules/load/services/unsent-load/unsent-load.service";
 import type { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 import {
   ProcessService,
@@ -123,7 +125,11 @@ export class FakeLoadSources {
                   sessionId,
                   {
                     flowName: run.flowName,
+                    flowPersonal: false,
                     skill: step?.kind === "skill" ? step.skill : null,
+                    skillPersonal:
+                      step?.kind === "skill" &&
+                      step.version?.level === "personal",
                     done: run.done,
                     next: run.next,
                   },
@@ -132,6 +138,19 @@ export class FakeLoadSources {
         }),
       ),
     );
+  }
+}
+
+export class FakeLoadStorage {
+  public days: number | null = 90;
+  public unsentFrom: Date | null = null;
+
+  public loadDays(): Promise<number | null> {
+    return Promise.resolve(this.days);
+  }
+
+  public oldestHour(): Promise<Date | null> {
+    return Promise.resolve(this.unsentFrom);
   }
 }
 
@@ -145,6 +164,7 @@ export interface LoadBed {
   system: FakeSystemAdapter;
   snapshots: FakeSnapshots;
   context: FakeLoadContext;
+  storage: FakeLoadStorage;
   sampler: LoadSamplerService;
   history: LoadHistoryService;
   annotations: LoadAnnotationService;
@@ -160,6 +180,7 @@ class LoadTestingModule {
     snapshots: FakeSnapshots;
     sources: FakeLoadSources;
     system: FakeSystemAdapter;
+    storage: FakeLoadStorage;
   }): DynamicModule {
     return {
       module: LoadTestingModule,
@@ -168,6 +189,8 @@ class LoadTestingModule {
         ...loadProviders(options),
         { provide: ProcessService, useValue: options.snapshots },
         { provide: GitService, useValue: options.sources },
+        { provide: DeviceStorageService, useValue: options.storage },
+        { provide: UnsentLoadService, useValue: options.storage },
         { provide: FlowService, useValue: options.sources },
         { provide: SystemService, useValue: new SystemService(options.system) },
       ],
@@ -188,12 +211,19 @@ export async function bootLoad(
   const system = new FakeSystemAdapter();
   const snapshots = new FakeSnapshots();
   const context = new FakeLoadContext();
+  const storage = new FakeLoadStorage();
   const { module, clock, logger } = await createCoreTestingModule({
     dialect: new InMemoryDatabaseDialectAdapter(),
     migrations: sqliteMigrations,
     ...(options.env === undefined ? {} : { env: options.env }),
     imports: [
-      LoadTestingModule.with({ ...options, snapshots, sources, system }),
+      LoadTestingModule.with({
+        ...options,
+        snapshots,
+        sources,
+        system,
+        storage,
+      }),
     ],
     overrides: [
       { provide: PROCESS_USAGE_PORT, useValue: usage },
@@ -217,6 +247,7 @@ export async function bootLoad(
     system,
     snapshots,
     context,
+    storage,
     sampler: module.get(LoadSamplerService),
     history: module.get(LoadHistoryService),
     annotations: module.get(LoadAnnotationService),

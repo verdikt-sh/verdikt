@@ -17,8 +17,12 @@ import {
 import type { FakeClockAdapter } from "@repo/core/modules/clock/adapters/clock/fake-clock.adapter";
 import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/in-memory-database-dialect.adapter";
+import { CommandStoredFilesAdapter } from "@repo/core/modules/device-storage/adapters/stored-files/command-stored-files.adapter";
+import { STORED_FILES_PORT } from "@repo/core/modules/device-storage/adapters/stored-files/stored-files.port";
 import { FakeFileWatcherAdapter } from "@repo/core/modules/file-watcher/adapters/file-watcher/fake-file-watcher.adapter";
 import { FILE_WATCHER_PORT } from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
+import { CliGitStorageAdapter } from "@repo/core/modules/git/adapters/git-storage/cli-git-storage.adapter";
+import { GIT_STORAGE_PORT } from "@repo/core/modules/git/adapters/git-storage/git-storage.port";
 import { CliGitSwitchAdapter } from "@repo/core/modules/git/adapters/git-switch/cli-git-switch.adapter";
 import { GIT_SWITCH_PORT } from "@repo/core/modules/git/adapters/git-switch/git-switch.port";
 import { CliGitAdapter } from "@repo/core/modules/git/adapters/git/cli-git.adapter";
@@ -73,6 +77,8 @@ import {
   type TaskResponseDto,
   TaskService,
 } from "@repo/core/modules/task/task.service";
+import { IGNORED_FILES_DISK_PORT } from "@repo/core/modules/worktree/adapters/ignored-files-disk/ignored-files-disk.port";
+import { NodeIgnoredFilesDiskAdapter } from "@repo/core/modules/worktree/adapters/ignored-files-disk/node-ignored-files-disk.adapter";
 import { InMemoryLockedCopiesDiskAdapter } from "@repo/core/modules/worktree/adapters/locked-copies-disk/in-memory-locked-copies-disk.adapter";
 import { LOCKED_COPIES_DISK_PORT } from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
 import { NodeLockedCopiesDiskAdapter } from "@repo/core/modules/worktree/adapters/locked-copies-disk/node-locked-copies-disk.adapter";
@@ -178,6 +184,11 @@ export function realGitAndDisk({
   return [
     { provide: GIT_PORT, useValue: new CliGitAdapter(options) },
     { provide: GIT_SWITCH_PORT, useValue: new CliGitSwitchAdapter(options) },
+    { provide: GIT_STORAGE_PORT, useValue: new CliGitStorageAdapter(options) },
+    {
+      provide: STORED_FILES_PORT,
+      useValue: new CommandStoredFilesAdapter(processes),
+    },
     { provide: SHELL_ENVIRONMENT_PORT, useValue: shell },
     ...realDisks(keptDocuments),
   ];
@@ -188,6 +199,10 @@ export function realDisks(keptDocuments: string): Override[] {
     {
       provide: WORKTREE_DISK_PORT,
       useValue: new NodeWorktreeDiskAdapter({ keptDocuments }),
+    },
+    {
+      provide: IGNORED_FILES_DISK_PORT,
+      useValue: new NodeIgnoredFilesDiskAdapter({ warn: () => undefined }),
     },
     {
       provide: LOCKED_COPIES_DISK_PORT,

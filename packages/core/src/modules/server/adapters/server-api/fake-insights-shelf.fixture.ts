@@ -18,16 +18,9 @@ import type {
   InsightsPeriod,
   InsightsSkills,
   InsightsSkillsFilters,
-  InsightsStorage,
   ServerAnswer,
   ServerInsightsPort,
   SessionKey,
-  SetStoragePolicyRefusal,
-  StoragePolicyChange,
-  StoragePolicyLimits,
-  StoragePolicyPreview,
-  StoragePolicySet,
-  StorageStatus,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { INSIGHTS_MINE_FEATURE } from "@repo/server-contract/protocol";
 
@@ -83,21 +76,11 @@ const NO_LOAD: InsightsLoad = {
   byCommit: [],
 };
 
-const NO_STORAGE: InsightsStorage = {
-  total: 0,
-  disk: null,
-  perMonth: null,
-  curve: [],
-  kinds: [],
-};
-
 const CALLS = {
   person: "byPerson",
   flow: "byFlow",
   agent: "byAgent",
 } as const;
-
-type SetPolicy = InsightsStorage["kinds"][number]["policy"];
 
 interface Reader extends Granted {
   own: string | null;
@@ -119,13 +102,10 @@ function holds(
 }
 
 export class FakeInsightsShelf implements ServerInsightsPort {
-  private readonly set = new Map<string, SetPolicy>();
-
   public constructor(
-    private readonly readers: {
-      actor: (session: SessionKey) => Promise<Granted | Denied>;
-      member: (session: SessionKey) => Promise<Granted | Unidentified>;
-    },
+    private readonly member: (
+      session: SessionKey,
+    ) => Promise<Granted | Unidentified>,
   ) {}
 
   public async filters(
@@ -270,81 +250,8 @@ export class FakeInsightsShelf implements ServerInsightsPort {
     };
   }
 
-  public async storage(
-    session: SessionKey,
-  ): Promise<ServerAnswer<InsightsStorage, ForbiddenRefusal>> {
-    const granted = await this.readers.actor(session);
-    if ("failure" in granted) {
-      return granted;
-    }
-    return { ok: true, value: this.stored(granted) };
-  }
-
-  public async storageStatus(
-    session: SessionKey,
-  ): Promise<ServerAnswer<StorageStatus>> {
-    const granted = await this.readers.member(session);
-    if ("failure" in granted) {
-      return granted;
-    }
-    const { alerts } = granted.script.insights;
-    return {
-      ok: true,
-      value: {
-        runningOut: alerts.length > 0,
-        since:
-          alerts
-            .map(({ since }) => since)
-            .toSorted()
-            .at(-1) ?? null,
-        detail: granted.account.role === "member" ? null : alerts,
-      },
-    };
-  }
-
-  public async previewStoragePolicy(
-    session: SessionKey,
-    { kind }: StoragePolicyLimits,
-  ): Promise<ServerAnswer<StoragePolicyPreview, ForbiddenRefusal>> {
-    const granted = await this.readers.actor(session);
-    if ("failure" in granted) {
-      return granted;
-    }
-    const { leaving } = granted.script.insights;
-    return {
-      ok: true,
-      value: { ...leaving, revision: this.revisionOf(granted, kind) },
-    };
-  }
-
-  public async setStoragePolicy(
-    session: SessionKey,
-    {
-      kind,
-      keep,
-      maxAgeDays,
-      maxBytes,
-      confirmed,
-      revision,
-    }: StoragePolicyChange,
-  ): Promise<ServerAnswer<StoragePolicySet, SetStoragePolicyRefusal>> {
-    const granted = await this.readers.actor(session);
-    if ("failure" in granted) {
-      return granted;
-    }
-    if (this.revisionOf(granted, kind) !== revision) {
-      return { ok: false, failure: "refused", reason: "policy-changed" };
-    }
-    if (!confirmed && granted.script.insights.leaving.count > 0) {
-      return { ok: false, failure: "refused", reason: "confirmation-needed" };
-    }
-    const next = revision + 1;
-    this.set.set(kind, { keep, maxAgeDays, maxBytes, revision: next });
-    return { ok: true, value: { revision: next } };
-  }
-
   private async reader(session: SessionKey): Promise<Reader | Denied> {
-    const granted = await this.readers.member(session);
+    const granted = await this.member(session);
     if ("failure" in granted) {
       return granted;
     }
@@ -355,21 +262,5 @@ export class FakeInsightsShelf implements ServerInsightsPort {
     return script.features.includes(INSIGHTS_MINE_FEATURE)
       ? { script, account, own: memberIdOf(account.email) }
       : FORBIDDEN;
-  }
-
-  private stored({ script }: Granted): InsightsStorage {
-    const storage = script.insights.storage ?? NO_STORAGE;
-    return {
-      ...storage,
-      kinds: storage.kinds.map((stored) => ({
-        ...stored,
-        policy: this.set.get(stored.kind) ?? stored.policy,
-      })),
-    };
-  }
-
-  private revisionOf(granted: Granted, kind: string): number {
-    const stored = this.stored(granted).kinds.find((one) => one.kind === kind);
-    return (this.set.get(kind) ?? stored?.policy)?.revision ?? 1;
   }
 }

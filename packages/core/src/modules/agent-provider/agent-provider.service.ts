@@ -46,6 +46,7 @@ export type {
   AgentReport,
   AgentSessionLaunch,
   AgentSessions,
+  AgentSidePlace,
   AgentSkill,
   AgentSkills,
   AgentStart,

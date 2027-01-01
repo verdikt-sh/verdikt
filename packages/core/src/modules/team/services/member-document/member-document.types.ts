@@ -19,11 +19,25 @@ export interface MemberDocumentKeeping {
   orgId: string;
   taskId: string;
   document: MemberDocumentFacts;
+  isAsked: boolean;
+}
+
+export interface HeldCopy {
+  documentId: string;
+  orgId: string;
+  taskId: string;
+  path: string;
+  lastOpenedAt: Date;
+  archivedAt: Date | null;
 }
 
 export type LoadOutcome = "held" | "loaded" | "failed";
 
-export type MemberDocumentKeepOutcome = "kept" | "skipped" | "write-failed";
+export type MemberDocumentKeepOutcome =
+  | "kept"
+  | "skipped"
+  | "no-room"
+  | "write-failed";
 
 export interface CopyHome {
   place: MemberDocumentCopyPlace;

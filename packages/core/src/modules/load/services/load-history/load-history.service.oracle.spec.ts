@@ -1,4 +1,5 @@
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import { CONTAINER_PORT } from "@repo/core/modules/load/adapters/container/container.port";
 import { PROCESS_USAGE_PORT } from "@repo/core/modules/load/adapters/process-usage/process-usage.port";
 import { LOAD_MINUTE_REPOSITORY } from "@repo/core/modules/load/database/load-minute/load-minute.repository.port";
@@ -18,6 +19,7 @@ import { LoadAnnotationService } from "@repo/core/modules/load/services/load-ann
 import { LoadContextService } from "@repo/core/modules/load/services/load-context/load-context.service";
 import { LoadHistoryService } from "@repo/core/modules/load/services/load-history/load-history.service";
 import { LoadSamplerService } from "@repo/core/modules/load/services/load-sampler/load-sampler.service";
+import { UnsentLoadService } from "@repo/core/modules/load/services/unsent-load/unsent-load.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import {
@@ -507,6 +509,8 @@ function live(bed: LoadBed, rollUps: LoadRollUpDomainService): Life {
     rollUps,
     context,
     annotations,
+    module.get(DeviceStorageService),
+    module.get(UnsentLoadService),
     clock,
     logger,
     module.get(LOAD_TIMINGS),

@@ -28,7 +28,9 @@ const LIMITS = {
   kind: "frictions",
   keep: true,
   maxAgeDays: 30,
+  afterArchiveDays: null,
   maxBytes: null,
+  whenFull: "delete",
 } as const;
 
 function preview(): PreviewStoragePolicyQuery {
@@ -87,9 +89,14 @@ describe("setting what the server keeps", () => {
     await expect(previews.execute(preview())).resolves.toEqual({
       bytes: 1_200,
       count: 3,
+      heldBytes: null,
+      effectiveAt: null,
       revision: 1,
     });
-    await expect(sets.execute(set(true, 1))).resolves.toEqual({ revision: 2 });
+    await expect(sets.execute(set(true, 1))).resolves.toEqual({
+      revision: 2,
+      effectiveAt: null,
+    });
   });
 
   it("asks for a confirmation when the limit deletes something", async () => {

@@ -9,6 +9,7 @@ import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { AutomationSavedEvent } from "@repo/core/modules/automation/automation.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CommentThreadSavedEvent } from "@repo/core/modules/comment/domain/comment-thread/comment-thread-saved.event";
+import { SendingChangedEvent } from "@repo/core/modules/device-storage/domain/sending-state/sending-changed.event";
 import { LabelsSavedEvent } from "@repo/core/modules/label/label.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -57,7 +58,8 @@ type SyncTrigger =
   | DocumentSavedEvent
   | TaskActivitySavedEvent
   | AutomationSavedEvent
-  | LabelsSavedEvent;
+  | LabelsSavedEvent
+  | SendingChangedEvent;
 
 @EventsHandler(
   ServerStateChangedEvent,
@@ -68,6 +70,7 @@ type SyncTrigger =
   TaskActivitySavedEvent,
   AutomationSavedEvent,
   LabelsSavedEvent,
+  SendingChangedEvent,
 )
 @Injectable()
 export class SyncEngineService

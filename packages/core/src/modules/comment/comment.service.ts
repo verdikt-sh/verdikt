@@ -28,6 +28,7 @@ import type { CommentThreadResponseDto } from "@repo/core/modules/comment/mapper
 import { CommentAuthorService } from "@repo/core/modules/comment/services/comment-author/comment-author.service";
 import {
   CommentCountService,
+  type MemberCommentSize,
   type OpenThreadCounts,
 } from "@repo/core/modules/comment/services/comment-count/comment-count.service";
 import { CommentOutboxService } from "@repo/core/modules/comment/services/comment-outbox/comment-outbox.service";
@@ -325,6 +326,10 @@ export class CommentService {
     taskIds: readonly string[] | null,
   ): Promise<OpenThreadCounts> {
     return this.counts.openThreadCounts(taskIds);
+  }
+
+  public memberSizes(): Promise<MemberCommentSize[]> {
+    return this.counts.memberSizes();
   }
 
   public taskOfThread(threadId: string): Promise<string | null> {

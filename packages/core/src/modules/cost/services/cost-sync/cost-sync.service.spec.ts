@@ -20,6 +20,7 @@ import type { GetTaskCostResponseDto } from "@repo/core/modules/cost/queries/get
 import { CostQueueService } from "@repo/core/modules/cost/services/cost-queue/cost-queue.service";
 import { CostRecordService } from "@repo/core/modules/cost/services/cost-record/cost-record.service";
 import { COSTS_SENT_EVERY_MS } from "@repo/core/modules/cost/services/cost-sync/cost-sync.service";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import { ResendStartedEvent } from "@repo/core/modules/sync/domain/sync-organisation/resend-started.event";
 import {
   openCostGap,
@@ -35,6 +36,11 @@ import {
   NORTHWIND_ID,
   SAM,
 } from "@repo/core/test-utils/macs-on-one-server";
+import {
+  heldSending,
+  backWithRulesUnread,
+  ruleSending,
+} from "@repo/core/test-utils/sending-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const NORTHWIND: CostReportSpace = {
@@ -308,6 +314,60 @@ describe("costs between the devices and members of an organisation", () => {
     await shows(marie, { usd: 2 });
   });
 
+  it.each([
+    {
+      held: "turned off",
+      sending: { rules: { costs: "never" }, revision: 1 },
+      waiting: null,
+    },
+    {
+      held: "full",
+      sending: { full: ["costs"], revision: 1 },
+      waiting: { count: 1, bytes: null },
+    },
+  ] as const)(
+    "sends no cost while they are $held, though it still takes a task back, then sends each once",
+    async ({ sending, waiting }) => {
+      const features = ["labels", "costs", "send-rules"];
+      await macs.answers("ok", { features });
+      const sam = await macs.open({ email: SAM, index: 2 });
+      const marie = await macs.open();
+      await work(sam, { id: "a", usd: 1, index: 2 });
+      await synced(sam, marie);
+      await shows(marie, { usd: 1 });
+
+      await macs.answers("ok", {
+        features,
+        sending: {
+          ...sending,
+          full: [...("full" in sending ? sending.full : [])],
+        },
+      });
+      await macs.checked(sam);
+      await vi.waitFor(async () => {
+        const storage = sam.bed.module.get(DeviceStorageService, {
+          strict: false,
+        });
+        expect(await storage.takes(NORTHWIND_ID, "costs")).toBe(false);
+      }, SOON);
+      await work(sam, { id: "b", usd: 2, index: 3 });
+      await synced(sam, marie);
+      expect((await reportOn(marie)).total.usd).toBe(1);
+      await expect(
+        heldSending(sam.bed.module, { orgId: NORTHWIND_ID, kind: "costs" }),
+      ).resolves.toEqual(waiting);
+
+      await macs.toPersonal(sam, 2);
+      await synced(sam, marie);
+      await shows(marie, { usd: 0 });
+
+      await macs.answers("ok", { features, sending: { revision: 2 } });
+      await macs.checked(sam);
+      await synced(sam, marie);
+      await shows(marie, { usd: 2 });
+    },
+  );
+
   it("sends a personal flow or skill without its name, and still says it is one", async () => {
     const marie = await macs.open();
     const sam = await macs.open({ email: SAM, index: 2 });
@@ -530,4 +590,72 @@ describe("costs between the devices and members of an organisation", () => {
     await shows(there, { usd: 2, space: MINE });
     expect((await reportOn(there)).rows).toEqual([]);
   });
+
+  it("names a session to the organisation only while its conversations are sent there", async () => {
+    const marie = await macs.open();
+    const sam = await macs.open({ email: SAM, index: 2 });
+    const named = async (
+      conversations: "never" | "required",
+      title: string | null,
+    ) => {
+      await ruleSending(sam.bed.module, {
+        orgId: NORTHWIND_ID,
+        rules: { conversations },
+      });
+      await synced(sam, marie);
+      await vi.waitFor(async () => {
+        await macs.checked(marie);
+        expect(await sessionsHeldBy(marie)).toEqual([title]);
+      }, SOON);
+    };
+    await startCostSession(sam.bed.module, {
+      id: "session of b",
+      taskId: documentTaskId(2),
+      conversationId: "c",
+      conversationFile: null,
+      startedAt: sam.bed.clock.now(),
+    });
+    await titleCostSession(sam.bed.module, {
+      id: "session of b",
+      title: "Let the intern go",
+    });
+    await work(sam, { id: "b", usd: 2, index: 2 });
+
+    await named("never", null);
+    await shows(marie, { usd: 2 });
+    await named("required", "Let the intern go");
+    await named("never", null);
+  });
+
+  it.each([
+    { rule: "never", leaves: false },
+    { rule: "required", leaves: true },
+  ] as const)(
+    "holds what was done out of reach until the rules are read again, then follows them ($rule)",
+    async ({ rule, leaves }) => {
+      const sam = await macs.open({ email: SAM, index: 2 });
+      const marie = await macs.open();
+      const read = await backWithRulesUnread({
+        module: sam.bed.module,
+        orgId: NORTHWIND_ID,
+        kind: "costs",
+        features: ["labels", "costs"],
+        was: "required",
+        rule,
+        script: ({ answers, ...changes }) =>
+          macs.answers(answers === "unreachable" ? answers : "ok", {
+            ...changes,
+            features: [...(changes.features ?? [])],
+          }),
+        meanwhile: () => work(sam, { id: "a", usd: 1, index: 2 }),
+      });
+      await macs.checked(marie);
+      await synced(sam, marie);
+      expect((await reportOn(marie)).total.usd).toBe(0);
+
+      await read();
+      await synced(sam, marie);
+      await shows(marie, { usd: leaves ? 1 : 0 });
+    },
+  );
 });

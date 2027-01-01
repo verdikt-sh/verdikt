@@ -80,6 +80,12 @@ describe("GetMemberTaskQueryHandler, on SQLite", () => {
           contentHash: "hash-plan",
           title: null,
           excerpt: null,
+          keeping: {
+            isAway: true,
+            isLoading: expect.any(Boolean),
+            keptUntil: null,
+            isPinned: false,
+          },
         },
         {
           id: theirDocument(1).id,
@@ -91,6 +97,12 @@ describe("GetMemberTaskQueryHandler, on SQLite", () => {
           contentHash: "hash-plan",
           title: null,
           excerpt: null,
+          keeping: {
+            isAway: true,
+            isLoading: expect.any(Boolean),
+            keptUntil: null,
+            isPinned: false,
+          },
         },
       ],
       next: 0,

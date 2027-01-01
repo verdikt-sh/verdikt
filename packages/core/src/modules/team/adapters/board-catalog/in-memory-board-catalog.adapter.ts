@@ -8,8 +8,9 @@ import type {
 } from "@repo/core/modules/team/adapters/board-catalog/board-catalog.port";
 import type {
   Card,
-  MemberDocumentFacts,
+  CardDocuments,
   MemberTaskDetail,
+  ShownMemberDocument,
 } from "@repo/core/modules/team/domain/board/board.types";
 import type { BoardPulsePort } from "@repo/core/modules/team/services/board/board-pulse.port";
 import { documentKindOf } from "@repo/server-contract/document-path";
@@ -203,6 +204,16 @@ function activityOf(index: number): TaskActivity | null {
   return ACTIVITIES[index % ACTIVITIES.length] ?? null;
 }
 
+function allHere(count: number): CardDocuments {
+  return {
+    count,
+    awayBytes: 0,
+    isLoading: false,
+    keptUntil: null,
+    isPinned: false,
+  };
+}
+
 export class InMemoryBoardCatalogAdapter
   implements BoardCatalogPort, BoardPulsePort
 {
@@ -227,7 +238,7 @@ export class InMemoryBoardCatalogAdapter
       taskId: `0193f5a0-7c1e-7a00-8000-${hex(index, 12)}`,
       memberId: this.#members[index % this.#members.length]?.id ?? "",
       title: taskTitle(index),
-      documents: 1 + (index % DOCUMENT_TEXTS.length),
+      documents: allHere(1 + (index % DOCUMENT_TEXTS.length)),
       changedAt: this.minutesAgo(index),
       activity: activityOf(index),
     }));
@@ -277,7 +288,9 @@ export class InMemoryBoardCatalogAdapter
     if (card === undefined) {
       return [];
     }
-    card.documents = 1 + (card.documents % DOCUMENT_TEXTS.length);
+    card.documents = allHere(
+      1 + (card.documents.count % DOCUMENT_TEXTS.length),
+    );
     card.changedAt = this.clock.now();
     return [card.taskId];
   }
@@ -288,18 +301,26 @@ export class InMemoryBoardCatalogAdapter
   }: {
     card: Card;
     index: number;
-  }): MemberDocumentFacts[] {
-    return DOCUMENT_TEXTS.slice(0, card.documents).map((text, position) => ({
-      id: `0193f5a0-7c1e-7c00-8000-${hex(index * DOCUMENT_TEXTS.length + position, 12)}`,
-      path: text.path,
-      kind: documentKindOf(text.path) ?? "other-file",
-      size: text.bytes.length,
-      updatedAt: position === 0 ? card.changedAt : this.minutesAgo(index + 1),
-      openComments: position === 0 ? index % 3 : 0,
-      contentHash: text.contentHash,
-      title: null,
-      excerpt: null,
-    }));
+  }): ShownMemberDocument[] {
+    return DOCUMENT_TEXTS.slice(0, card.documents.count).map(
+      (text, position) => ({
+        id: `0193f5a0-7c1e-7c00-8000-${hex(index * DOCUMENT_TEXTS.length + position, 12)}`,
+        path: text.path,
+        kind: documentKindOf(text.path) ?? "other-file",
+        size: text.bytes.length,
+        updatedAt: position === 0 ? card.changedAt : this.minutesAgo(index + 1),
+        openComments: position === 0 ? index % 3 : 0,
+        contentHash: text.contentHash,
+        title: null,
+        excerpt: null,
+        keeping: {
+          isAway: false,
+          isLoading: false,
+          keptUntil: null,
+          isPinned: false,
+        },
+      }),
+    );
   }
 
   private minutesAgo(minutes: number): Date {

@@ -5,6 +5,7 @@ import {
   type InMemoryDisk,
   InMemoryKeptDocumentsClient,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/in-memory-kept-documents.client";
+import { InMemoryLeavingDocumentsClient } from "@repo/core/modules/worktree/adapters/worktree-disk/in-memory-leaving-documents.client";
 import { InMemoryTaskFolderClient } from "@repo/core/modules/worktree/adapters/worktree-disk/in-memory-task-folder.client";
 import {
   type BringFileInput,
@@ -55,6 +56,8 @@ const LANE_FOLDERS = new LaneFolderDomainService();
 
 const PARENT = "..";
 
+const KEPT_DOCUMENTS_FOLDER = "/verdikt/archived-documents";
+
 export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
   public readonly files = new Map<string, string>();
   public readonly modifiedAt = new Map<string, Date>();
@@ -69,6 +72,7 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
   private readsFail = false;
   private readonly keptDocumentsClient: InMemoryKeptDocumentsClient;
   private readonly taskFolder: InMemoryTaskFolderClient;
+  public readonly leaving: InMemoryLeavingDocumentsClient;
 
   public constructor(kept = "/fake/app-data/archived-documents") {
     const disk: InMemoryDisk = {
@@ -83,6 +87,11 @@ export class InMemoryWorktreeDiskAdapter implements WorktreeDiskPort {
     };
     this.keptDocumentsClient = new InMemoryKeptDocumentsClient(kept, disk);
     this.taskFolder = new InMemoryTaskFolderClient(disk);
+    this.leaving = new InMemoryLeavingDocumentsClient(kept, disk);
+  }
+
+  public keptDocumentsFolder(): string {
+    return KEPT_DOCUMENTS_FOLDER;
   }
 
   public worktreesFolder(): string {

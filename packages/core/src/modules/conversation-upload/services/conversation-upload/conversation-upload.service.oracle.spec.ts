@@ -2,6 +2,7 @@ import { gunzipSync } from "node:zlib";
 
 import { Test } from "@nestjs/testing";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CONVERSATION_FILE_PORT } from "@repo/core/modules/conversation-upload/adapters/conversation-file/conversation-file.port";
 import {
   CONVERSATION_UPLOAD_REPOSITORY,
@@ -20,12 +21,22 @@ import {
   type FollowedPosition,
   type FollowStep,
 } from "@repo/core/modules/conversation-upload/domain/services/conversation-follow/conversation-follow.domain-service";
+import { PastPaceDomainService } from "@repo/core/modules/conversation-upload/domain/services/past-pace/past-pace.domain-service";
 import { ConversationUploadMapper } from "@repo/core/modules/conversation-upload/mappers/conversation-upload.mapper";
 import { ChunkDeliveryService } from "@repo/core/modules/conversation-upload/services/chunk-delivery/chunk-delivery.service";
 import { ConversationBeginningService } from "@repo/core/modules/conversation-upload/services/conversation-beginning/conversation-beginning.service";
+import { ConversationPastService } from "@repo/core/modules/conversation-upload/services/conversation-past/conversation-past.service";
+import { ConversationSendService } from "@repo/core/modules/conversation-upload/services/conversation-send/conversation-send.service";
 import { ConversationUploadService } from "@repo/core/modules/conversation-upload/services/conversation-upload/conversation-upload.service";
 import { CopyDeletionService } from "@repo/core/modules/conversation-upload/services/copy-deletion/copy-deletion.service";
 import { MaskedChunkService } from "@repo/core/modules/conversation-upload/services/masked-chunk/masked-chunk.service";
+import { MaskedPlacesService } from "@repo/core/modules/conversation-upload/services/masked-places/masked-places.service";
+import { PastSendService } from "@repo/core/modules/conversation-upload/services/past-send/past-send.service";
+import { ServerRoomService } from "@repo/core/modules/conversation-upload/services/server-room/server-room.service";
+import { SideUploadService } from "@repo/core/modules/conversation-upload/services/side-upload/side-upload.service";
+import { WantedSendService } from "@repo/core/modules/conversation-upload/services/wanted-send/wanted-send.service";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
+import { SendingChangedEvent } from "@repo/core/modules/device-storage/domain/sending-state/sending-changed.event";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type {
@@ -82,6 +93,7 @@ type Action =
   | { kind: "secrets"; readable: boolean }
   | { kind: "kept"; times: number; trouble: Trouble }
   | { kind: "checked"; trouble: Trouble }
+  | { kind: "taken"; takes: boolean; trouble: Trouble }
   | { kind: "restart"; days: number; locked: boolean; trouble: Trouble };
 
 interface History {
@@ -96,6 +108,7 @@ const SECOND_MS = 1000;
 const DAY_MS = 86_400_000;
 const FOLLOWED_DAYS = 30;
 const MOST_CALLS = 200;
+const MOST_PAST_CHUNKS = 4;
 const RUNS = 100;
 
 const ORG = "0190a3c2-7b1e-7c00-8000-0000000000a1";
@@ -128,6 +141,13 @@ const LAWS: Law[] = [
       'ADR-0112: "put end to end in the order of their numbers, the chunks of a copy give the file back"',
   },
   {
+    id: "sends-the-past-once-turned-on",
+    statement:
+      "nothing is sent while conversations are not taken, and once they are again the conversation goes whole, whatever its age, at most four chunks a round, before its past counts as sent",
+    authority:
+      'conversation-upload GLOSSARY "Past conversation"; ADR-0355: "at most four chunks a round"',
+  },
+  {
     id: "one-chunk-at-a-time",
     statement: "no chunk is sent while another is in flight",
     authority: 'ADR-0112: "sends one chunk at a time"',
@@ -135,7 +155,7 @@ const LAWS: Law[] = [
 ];
 
 const LIMITS =
-  "One conversation of one member, over a repository in memory that stores the mapped rows and a server that judges a chunk as ChunkDomainService of apps/server does, without pruning. No flow secret is set, only the reading of them fails: what the mask hides is left to the service spec. A rewrite always changes the last 64 KiB sent, since one that keeps them is not seen, by design. A file that changes between its size and its bytes being read is left to the service spec, and several organisations and members too. No task was returned to Personal, so no deletion of copies is asked: that is left to the spec of CopyDeletionService.";
+  "One conversation of one member, over a repository in memory that stores the mapped rows and a server that judges a chunk as ChunkDomainService of apps/server does, without pruning. No flow secret is set, only the reading of them fails: what the mask hides is left to the service spec. A rewrite always changes the last 64 KiB sent, since one that keeps them is not seen, by design. A file that changes between its size and its bytes being read is left to the service spec, and several organisations and members too. No task was returned to Personal, so no deletion of copies is asked: that is left to the spec of CopyDeletionService. The files beside the conversation are left to the spec of SideUploadService.";
 
 const size = fc.oneof(
   { weight: 5, arbitrary: fc.integer({ min: 1, max: 300 }) },
@@ -210,6 +230,14 @@ const histories: fc.Arbitrary<History> = fc.record({
         }),
       },
       {
+        weight: 3,
+        arbitrary: fc.record({
+          kind: fc.constant("taken" as const),
+          takes: fc.boolean(),
+          trouble,
+        }),
+      },
+      {
         weight: 2,
         arbitrary: fc.record({
           kind: fc.constant("restart" as const),
@@ -267,6 +295,9 @@ interface Model {
   storeFull: boolean;
   closed: boolean;
   secretsReadable: boolean;
+  takes: boolean;
+  past: "none" | "owed" | "failed";
+  listed: { file: string; session: number } | null;
   states: Set<string>;
 }
 
@@ -388,7 +419,18 @@ function modelReplaced(row: ModelRow, file: ModelFile): boolean {
   );
 }
 
-function modelUpload(model: Model, row: ModelRow): "go-on" | "stop" {
+function modelSends(model: Model, pace: { asks: number } | null): boolean {
+  return (
+    !model.closed &&
+    !model.storeFull &&
+    (pace === null || pace.asks < MOST_PAST_CHUNKS)
+  );
+}
+
+function modelUpload(
+  model: Model,
+  { row, pace }: { row: ModelRow; pace: { asks: number } | null },
+): "go-on" | "stop" {
   let conflicted = false;
   const change = (changes: Partial<ModelRow>): void => {
     Object.assign(row, changes, { updatedAt: model.now });
@@ -404,7 +446,7 @@ function modelUpload(model: Model, row: ModelRow): "go-on" | "stop" {
       version: null,
     });
   };
-  while (!model.closed && !model.storeFull) {
+  while (modelSends(model, pace)) {
     const file = model.files.get(row.file);
     if (file === undefined) {
       model.states.add("missing");
@@ -430,6 +472,7 @@ function modelUpload(model: Model, row: ModelRow): "go-on" | "stop" {
       return "stop";
     }
     const { version } = file;
+    if (pace !== null) pace.asks += 1;
     const answer = modelCall(model, {
       row,
       chunk: { start: row.offset, length: end - row.offset, version },
@@ -456,8 +499,61 @@ function modelUpload(model: Model, row: ModelRow): "go-on" | "stop" {
   return "stop";
 }
 
+function modelPast(model: Model): void {
+  if (model.past !== "owed") return;
+  model.listed ??= { file: model.file, session: model.session };
+  const { listed } = model;
+  const file = model.files.get(listed.file);
+  const known = model.row;
+  try {
+    if (
+      file !== undefined &&
+      known?.state !== "refused" &&
+      known?.state !== "too-large"
+    ) {
+      const row: ModelRow = known ?? {
+        file: listed.file,
+        session: listed.session,
+        copy: (model.copies += 1),
+        offset: 0,
+        seq: 0,
+        pending: null,
+        version: null,
+        state: "following",
+        refusal: null,
+        updatedAt: model.now,
+      };
+      if (known === null) {
+        modelSave(model, row);
+      } else if (known.file !== listed.file || known.state === "missing") {
+        modelSave(model, {
+          ...known,
+          file: listed.file,
+          session: listed.session,
+          state: "following",
+          updatedAt: model.now,
+        });
+      }
+      const sent = modelUpload(model, {
+        row: { ...(model.row ?? row) },
+        pace: { asks: 0 },
+      });
+      if (sent === "stop") return;
+      model.states.add("sent the past");
+    }
+    model.past = "none";
+  } catch (error) {
+    if (!(error instanceof SaveFailed)) throw error;
+    model.past = "failed";
+  }
+}
+
 function modelRound(model: Model): void {
-  if (model.closed || model.storeFull) return;
+  if (modelLive(model) === "go-on") modelPast(model);
+}
+
+function modelLive(model: Model): "go-on" | "stop" {
+  if (model.closed || model.storeFull || !model.takes) return "stop";
   if (!model.reconciled) {
     model.reconciled = true;
     const since = model.now - FOLLOWED_DAYS * DAY_MS;
@@ -466,18 +562,19 @@ function modelRound(model: Model): void {
       else model.states.add("left after 30 days");
     }
   }
-  if (!model.due || model.row === null) return;
+  if (!model.due || model.row === null) return "go-on";
   try {
     if (
       model.row.state === "following" &&
-      modelUpload(model, { ...model.row }) === "stop"
+      modelUpload(model, { row: { ...model.row }, pace: null }) === "stop"
     ) {
-      return;
+      return "stop";
     }
   } catch (error) {
     if (!(error instanceof SaveFailed)) throw error;
   }
   model.due = false;
+  return "go-on";
 }
 
 function begin(subject: Model, given: Trouble): void {
@@ -534,6 +631,16 @@ const MODEL: Handlers<Action, Model, void> = {
     model.storeFull = false;
     modelRound(model);
   },
+  taken: (model, { takes, trouble: given }) => {
+    begin(model, given);
+    if (takes && !model.takes) {
+      model.past = "owed";
+      model.listed = null;
+    }
+    model.takes = takes;
+    if (!takes) model.states.add("not taken");
+    if (!model.closed) modelRound(model);
+  },
   restart: (model, { days, locked, trouble: given }) => {
     begin(model, given);
     model.now += days * DAY_MS;
@@ -541,6 +648,8 @@ const MODEL: Handlers<Action, Model, void> = {
     model.storeFull = false;
     model.due = false;
     model.reconciled = false;
+    if (model.past === "failed") model.past = "owed";
+    model.listed = null;
     if (locked) model.states.add("started with the keychain unreadable");
     else modelRound(model);
     modelRound(model);
@@ -583,6 +692,9 @@ function simulate(history: History): {
     storeFull: false,
     closed: false,
     secretsReadable: true,
+    takes: true,
+    past: "none",
+    listed: null,
     states: new Set(),
   };
   const observations: Observation[] = [];
@@ -611,6 +723,7 @@ function simulate(history: History): {
               },
       },
       { checkpoint: "server-copy", value: isGivenBack },
+      { checkpoint: "past", value: model.past !== "none" },
       { checkpoint: "in-flight", value: model.calls.length > 0 ? 1 : 0 },
     );
   }
@@ -647,6 +760,14 @@ class MemoryUploads implements ConversationUploadRepositoryPort {
         (upload) =>
           upload.belongsTo(owner) && upload.conversationId === conversationId,
       ) ?? null
+    );
+  }
+
+  public async findOfSessions(
+    sessionIds: readonly string[],
+  ): Promise<ConversationUploadAggregate[]> {
+    return (await this.findAll()).filter(({ sessionId }) =>
+      sessionIds.includes(sessionId),
     );
   }
 
@@ -839,6 +960,34 @@ class JudgingServer {
   }
 }
 
+class AnsweringStorage {
+  public taking = true;
+  private asked = 0;
+  private sent = 0;
+
+  public answer(takes: boolean): void {
+    if (takes && !this.taking) this.asked += 1;
+    this.taking = takes;
+  }
+
+  public get isPastOwed(): boolean {
+    return this.asked > this.sent;
+  }
+
+  public takes(): Promise<boolean> {
+    return Promise.resolve(this.taking);
+  }
+
+  public pastOwed(): Promise<number | null> {
+    return Promise.resolve(this.taking && this.isPastOwed ? this.asked : null);
+  }
+
+  public pastSent({ asked }: { asked: number }): Promise<void> {
+    this.sent = asked;
+    return Promise.resolve();
+  }
+}
+
 interface World {
   clock: { ms: number };
   files: SizedConversationFile;
@@ -850,6 +999,8 @@ interface World {
   uploads: MemoryUploads;
   server: JudgingServer;
   secrets: { readable: boolean };
+  storage: AnsweringStorage;
+  located: { session: number; file: string };
   service: ConversationUploadService;
   quitting: Promise<void>;
   start: () => Promise<ConversationUploadService>;
@@ -896,7 +1047,7 @@ const DRIVER: Handlers<Action, World, Promise<void> | void> = {
   },
   remove: (world) => {
     world.sizes.delete(world.file);
-    world.files.remove(world.file);
+    void world.files.remove(world.file);
   },
   move: (world) => {
     const known = world.sizes.get(world.file);
@@ -927,6 +1078,12 @@ const DRIVER: Handlers<Action, World, Promise<void> | void> = {
   checked: async (world, { trouble: given }) => {
     arm(world, given);
     await world.service.handle(new ServerCheckedEvent(ORG));
+    await world.quitting;
+  },
+  taken: async (world, { takes, trouble: given }) => {
+    arm(world, given);
+    world.storage.answer(takes);
+    await world.service.handle(new SendingChangedEvent(ORG));
     await world.quitting;
   },
   restart: async (world, { days, locked, trouble: given }) => {
@@ -970,6 +1127,8 @@ async function worldOf(
   const uploads = new MemoryUploads();
   const server = new JudgingServer();
   const secrets = { readable: true };
+  const storage = new AnsweringStorage();
+  const located = { session: 0, file: fileName(0) };
   const start = async (): Promise<ConversationUploadService> => {
     const module = await Test.createTestingModule({
       providers: [
@@ -977,14 +1136,39 @@ async function worldOf(
         ConversationChunkDomainService,
         ConversationBeginningService,
         MaskedChunkService,
+        ConversationSendService,
+        PastSendService,
+        WantedSendService,
         ChunkDeliveryService,
         CopyDeletionService,
+        ServerRoomService,
+        PastPaceDomainService,
+        ConversationPastService,
+        { provide: DeviceStorageService, useValue: storage },
+        {
+          provide: CoreConfigService,
+          useValue: {
+            hasDataFolder: () => true,
+            dataPath: (name: string) => `/verdikt/${name}`,
+          },
+        },
+        {
+          provide: SideUploadService,
+          useValue: {
+            caughtUp: () => "go-on",
+            drain: () => Promise.resolve("done"),
+          },
+        },
         {
           provide: SyncService,
           useValue: {
             returnedTasksInOrganisationAgain: () => Promise.resolve([]),
             tasksWithCopiesToDelete: () => Promise.resolve([]),
           },
+        },
+        {
+          provide: MaskedPlacesService,
+          useValue: { recall: () => Promise.resolve("known") },
         },
         {
           provide: FlowSecretService,
@@ -1007,13 +1191,34 @@ async function worldOf(
         { provide: ServerService, useValue: server },
         {
           provide: TaskService,
-          useValue: { sharedOwnerOf: () => Promise.resolve({ orgId: ORG }) },
+          useValue: {
+            sharedOwnerOf: () => Promise.resolve({ orgId: ORG }),
+            owners: () =>
+              Promise.resolve([{ taskId: TASK, orgId: ORG, owner: MEMBER }]),
+          },
         },
-        { provide: SessionService, useValue: {} },
+        {
+          provide: SessionService,
+          useValue: {
+            conversationHistory: () => ({
+              ofTasks: () =>
+                Promise.resolve([
+                  {
+                    taskId: TASK,
+                    sessionId: String(located.session),
+                    conversationId: CONVERSATION,
+                    file: located.file,
+                  },
+                ]),
+              unpackKept: () => Promise.resolve(false),
+            }),
+          },
+        },
         {
           provide: ClockService,
           useValue: new ClockService({
             now: () => new Date(clock.ms),
+            elapsed: () => clock.ms,
             timeZone: () => "UTC",
             timer: () => ({ cancel: ignore }),
           }),
@@ -1039,6 +1244,8 @@ async function worldOf(
     uploads,
     server,
     secrets,
+    storage,
+    located,
     service: await start(),
     quitting: Promise.resolve(),
     start,
@@ -1084,6 +1291,7 @@ async function observeWorld(world: World, observe: Observe): Promise<void> {
         },
   );
   observe("server-copy", isWhole);
+  observe("past", world.storage.isPastOwed);
   observe("in-flight", server.mostInFlight);
 }
 
@@ -1111,6 +1319,10 @@ function driverWith(
         action.kind === "kept"
           ? world.file
           : ((await world.uploads.findAll()).at(0)?.file ?? world.file);
+      Object.assign(world.located, {
+        session: world.session,
+        file: world.file,
+      });
       await dispatch(DRIVER, { subject: world, action });
       if ("trouble" in action) await observeWorld(world, observe);
     }
@@ -1149,6 +1361,7 @@ const ORACLE: Oracle<History> = {
     calls: "sends-what-the-file-added",
     upload: "follows-until-it-settles",
     "server-copy": "server-copy-gives-the-file-back",
+    past: "sends-the-past-once-turned-on",
     "in-flight": "one-chunk-at-a-time",
   },
   histories,
@@ -1265,6 +1478,38 @@ const ORACLE: Oracle<History> = {
         },
       ],
     },
+    "a conversation left for 31 days while conversations are not taken": {
+      size: 100,
+      actions: [
+        { kind: "taken", takes: false, trouble: CALM },
+        { kind: "kept", times: 1, trouble: CALM },
+        {
+          kind: "restart",
+          days: FOLLOWED_DAYS + 1,
+          locked: false,
+          trouble: CALM,
+        },
+        { kind: "taken", takes: true, trouble: CALM },
+      ],
+    },
+    "a past cut twice, then turned off and on": {
+      size: 2 * MIB + 5,
+      actions: [
+        { kind: "taken", takes: false, trouble: CALM },
+        {
+          kind: "taken",
+          takes: true,
+          trouble: { call: { at: 1, answer: "answer-lost" }, save: null },
+        },
+        { kind: "taken", takes: false, trouble: CALM },
+        {
+          kind: "taken",
+          takes: true,
+          trouble: { call: { at: 0, answer: "unreachable" }, save: null },
+        },
+        { kind: "checked", trouble: CALM },
+      ],
+    },
     "a position left for 31 days": {
       size: 100,
       actions: [
@@ -1306,6 +1551,8 @@ const ORACLE: Oracle<History> = {
       "quit-while-sending",
       "grows-while-sending",
       "rewritten-while-sending",
+      "not taken",
+      "sent the past",
     ],
     classify: (history) => simulate(history).states,
   },
@@ -1364,6 +1611,8 @@ exhaustiveSuite<History, number, Action>(ORACLE, {
     "keep, the range not written": keptWith({ save: 1 }),
     "keep, the position not written": keptWith({ save: 2 }),
     "check the server": { kind: "checked", trouble: CALM },
+    "turn conversations off": { kind: "taken", takes: false, trouble: CALM },
+    "turn conversations on": { kind: "taken", takes: true, trouble: CALM },
     restart: { kind: "restart", days: 0, locked: false, trouble: CALM },
     "restart on the last day": {
       kind: "restart",

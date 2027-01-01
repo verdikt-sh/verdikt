@@ -99,11 +99,15 @@ export function takeTaskBack(
   bed: SyncDeliveryBed,
   taskId: string,
 ): Promise<void> {
-  return bed.core.commands.execute(new MoveTaskToPersonalCommand({ taskId }));
+  return bed.core.commands.execute(
+    new MoveTaskToPersonalCommand({ taskId, leavesBehind: false }),
+  );
 }
 
 export function leaveTheOrganisation(bed: SyncDeliveryBed): Promise<void> {
-  return bed.core.commands.execute(new DisconnectCommand({ orgId: bed.orgId }));
+  return bed.core.commands.execute(
+    new DisconnectCommand({ orgId: bed.orgId, leavesBehind: false }),
+  );
 }
 
 export function holdPickedUpTask(

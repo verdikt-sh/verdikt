@@ -228,6 +228,7 @@ export const moveTaskToOrganisationInputSchema = z.object({
 
 export const moveTaskToPersonalInputSchema = z.object({
   taskId: z.uuid(),
+  leavesBehind: z.boolean().optional(),
 });
 
 export const moveToPersonalFactsSchema = z.strictObject({
@@ -298,6 +299,7 @@ export const restoreFailureCauseSchema = z.enum([
   "git-too-old",
   "timed-out",
   "uncommitted-not-put-back",
+  "documents-on-server",
   "flow-not-back",
   "interrupted",
   "unknown",
@@ -344,6 +346,7 @@ export const restoreOutcomeSchema = z.strictObject({
   conflict: z
     .strictObject({ paths: z.array(z.string()), commit: z.string() })
     .nullable(),
+  lostDocuments: z.array(z.string()),
 });
 
 export const restoreWorktreeInputSchema = z.object({

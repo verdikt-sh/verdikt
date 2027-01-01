@@ -6,6 +6,9 @@ import { CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { SqliteDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/sqlite-database-dialect.adapter";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { InMemoryStoredFilesAdapter } from "@repo/core/modules/device-storage/adapters/stored-files/in-memory-stored-files.adapter";
+import { STORED_FILES_PORT } from "@repo/core/modules/device-storage/adapters/stored-files/stored-files.port";
+import { CoreDeviceStorageModule } from "@repo/core/modules/device-storage/device-storage.module";
 import type { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
 import type { Unidentified } from "@repo/core/modules/server/adapters/server-api/fake-server-api.constants";
@@ -147,10 +150,20 @@ export class SkillUseServer
 export class KnownTasks {
   public readonly orgs = new Map<string, string>();
 
+  public readonly deleted = new Set<string>();
+
+  public lastOrgIdsOf(
+    taskIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    return Promise.resolve(
+      new Map([...this.orgs].filter(([taskId]) => taskIds.includes(taskId))),
+    );
+  }
+
   public ownershipOf(
     taskId: string,
   ): Promise<{ orgId: string; owner: string } | null> {
-    const orgId = this.orgs.get(taskId);
+    const orgId = this.deleted.has(taskId) ? undefined : this.orgs.get(taskId);
     return Promise.resolve(
       orgId === undefined ? null : { orgId, owner: "alex" },
     );
@@ -185,6 +198,7 @@ export async function bootSkillUseUploads(
   const sync = new AttachedSync();
 
   @Module({
+    imports: [CoreDeviceStorageModule],
     providers: [
       CoreDatabaseModule.provideTables(SKILL_USE_DB),
       {
@@ -225,6 +239,10 @@ export async function bootSkillUseUploads(
     ],
     overrides: [
       { provide: SERVER_API_PORT, useValue: api },
+      {
+        provide: STORED_FILES_PORT,
+        useValue: new InMemoryStoredFilesAdapter(),
+      },
       ...withoutComputerName(),
     ],
   });

@@ -276,7 +276,9 @@ async function writeNotes(world: LeaveWorld, content: string): Promise<void> {
 }
 
 function leave({ bed }: LeaveWorld): Promise<unknown> {
-  return bed.core.commands.execute(new DisconnectCommand({ orgId: bed.orgId }));
+  return bed.core.commands.execute(
+    new DisconnectCommand({ orgId: bed.orgId, leavesBehind: false }),
+  );
 }
 
 function openThread(

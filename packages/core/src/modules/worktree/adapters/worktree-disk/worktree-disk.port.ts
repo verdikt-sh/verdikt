@@ -1,3 +1,4 @@
+import type { SetAsideOutcome } from "@repo/core/libs/fs/leave-once-confirmed";
 import type { RemovalFacts } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
 
 export const WORKTREE_DISK_PORT = Symbol("WORKTREE_DISK_PORT");
@@ -142,8 +143,39 @@ export interface BringFileInput extends BroughtFile {
   worktree: string;
 }
 
+export interface KeptContents {
+  contents: string;
+  files: { path: string; bytes: number; hash: string }[];
+}
+
+export interface LeavingDocuments {
+  leavingId: string;
+  contents: string;
+}
+
+export interface KeepFilesInput {
+  taskId: string;
+  files: readonly PutBackFile[];
+}
+
+export interface HeldDocuments {
+  taskId: string;
+  bytes: number;
+}
+
+export interface LeavingDocumentsPort {
+  held(): Promise<HeldDocuments[]>;
+  contentsOf(taskId: string): Promise<KeptContents | null>;
+  setAside(taskId: string, leaving: LeavingDocuments): Promise<SetAsideOutcome>;
+  putBack(leavingId: string): Promise<void>;
+  drop(leavingId: string): Promise<void>;
+  keepFiles(input: KeepFilesInput): Promise<boolean>;
+}
+
 export interface WorktreeDiskPort {
+  readonly leaving: LeavingDocumentsPort;
   worktreesFolder(): string;
+  keptDocumentsFolder(): string;
   osUserName(): string | null;
   folders(path: string): Promise<string[]>;
   writeTaskFile(input: TaskFileInput): Promise<void>;

@@ -25,6 +25,7 @@ const host = vi.hoisted(() => ({
   connect: vi.fn<(input: unknown) => Promise<unknown>>(),
   disconnect: vi.fn<(input: unknown) => Promise<unknown>>(),
   setPreference: vi.fn<(input: unknown) => Promise<unknown>>(),
+  choices: vi.fn<() => Promise<unknown>>(),
   notify: vi.fn(),
 }));
 
@@ -34,6 +35,11 @@ vi.mock("~/lib/host", async () => {
     server: {
       get: () => host.server(),
       connect: (input: unknown) => host.connect(input),
+    },
+    deviceStorage: {
+      choices: () => host.choices(),
+      onlyOnServer: () => Promise.resolve({ moves: [] }),
+      bringBack: () => new Promise(() => undefined),
     },
     sync: { disconnect: (input: unknown) => host.disconnect(input) },
     task: { list: () => Promise.resolve([]) },
@@ -57,6 +63,8 @@ beforeEach(() => {
   host.server.mockReset();
   host.server.mockResolvedValue(serverWith(null));
   host.disconnect.mockReset();
+  host.choices.mockReset();
+  host.choices.mockResolvedValue({ scopes: [] });
   host.notify.mockReset();
   host.connect.mockReset();
   host.setPreference.mockReset();
@@ -204,6 +212,7 @@ it("removes the organisation through the disconnect dialog, then clears the erro
   });
   expect(host.disconnect).toHaveBeenCalledExactlyOnceWith({
     orgId: NORTHWIND_ID,
+    leavesBehind: false,
   });
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -286,4 +295,20 @@ it("offers no removal when it cannot read this Mac's connections", async () => {
   expect(
     screen.queryByRole("button", { name: /remove Northwind/iu }),
   ).not.toBeInTheDocument();
+});
+
+it("comes with the server of the organization to sign in to again", async () => {
+  const queryClient = new QueryClient();
+  render(
+    <QueryClientProvider client={queryClient}>
+      <ConnectContainer
+        server="https://verdikt.northwind.dev"
+        onConnected={() => undefined}
+      />
+    </QueryClientProvider>,
+  );
+
+  expect(await screen.findByLabelText("Server")).toHaveValue(
+    "https://verdikt.northwind.dev",
+  );
 });

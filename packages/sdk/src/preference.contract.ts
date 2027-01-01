@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { organisationIdSchema, sendKindSchema } from "./server.contract.js";
 import { DARK_THEMES, LIGHT_THEMES } from "./themes.gen.js";
 
 export const themeModeSchema = z.enum(["system", "light", "dark"]);
@@ -145,3 +146,192 @@ export type Preferences = z.infer<typeof preferencesSchema>;
 export type SetPreferenceInput = z.infer<typeof setPreferenceInputSchema>;
 export type PickThemeInput = z.infer<typeof pickThemeInputSchema>;
 export type PreferenceDone = z.infer<typeof preferenceDoneSchema>;
+
+export const deviceKindSchema = z.enum([
+  "ignored-files",
+  "worktrees",
+  "run-code",
+  "conversations",
+  "archived-documents",
+  "uncommitted-files",
+  "member-documents",
+  "member-rows",
+  "session-events",
+  "scripts",
+  "costs",
+  "load",
+  "usage",
+  "backups",
+  "caches",
+  "database",
+  "accounts",
+  "logs",
+]);
+
+export const storageScopeSchema = z.union([
+  z.enum(["default", "personal"]),
+  organisationIdSchema,
+]);
+
+export const storedItemRefSchema = z.strictObject({
+  kind: deviceKindSchema,
+  id: z.string().min(1),
+});
+
+export const storageDeleteAfterSchema = z
+  .union([z.literal(30), z.literal(90), z.literal(365)])
+  .nullable();
+
+export const storageMoveAfterSchema = z
+  .union([z.literal(0), z.literal(7), z.literal(30)])
+  .nullable();
+
+export const sessionEventsKeptSchema = z
+  .union([z.literal(30), z.literal(90)])
+  .nullable();
+
+export const loadKeptSchema = z.union([
+  z.literal(30),
+  z.literal(90),
+  z.literal(365),
+]);
+
+export const backupsKeptSchema = z.union([
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+]);
+
+export const documentsAheadSchema = z.enum(["none", "small", "all"]);
+
+export const documentDaysSchema = z
+  .union([z.literal(1), z.literal(7), z.literal(30)])
+  .nullable();
+
+export const onArchiveDaysSchema = z.union([
+  z.literal(0),
+  z.literal(7),
+  z.literal(30),
+]);
+
+export const keepRulesSchema = z.strictObject({
+  "run-code": storageDeleteAfterSchema,
+  "uncommitted-files": storageDeleteAfterSchema,
+  conversations: storageMoveAfterSchema,
+  "archived-documents": storageMoveAfterSchema,
+  "session-events": sessionEventsKeptSchema,
+  load: loadKeptSchema,
+  backups: backupsKeptSchema,
+  ahead: documentsAheadSchema,
+  documentDays: documentDaysSchema,
+  onArchive: onArchiveDaysSchema,
+});
+
+export const keepRuleNameSchema = keepRulesSchema.keyof();
+
+export const chosenKeepRulesSchema = z.strictObject({
+  "run-code": storageDeleteAfterSchema.exactOptional(),
+  "uncommitted-files": storageDeleteAfterSchema.exactOptional(),
+  conversations: storageMoveAfterSchema.exactOptional(),
+  "archived-documents": storageMoveAfterSchema.exactOptional(),
+  "session-events": sessionEventsKeptSchema.exactOptional(),
+  load: loadKeptSchema.exactOptional(),
+  backups: backupsKeptSchema.exactOptional(),
+  ahead: documentsAheadSchema.exactOptional(),
+  documentDays: documentDaysSchema.exactOptional(),
+  onArchive: onArchiveDaysSchema.exactOptional(),
+});
+
+export const chosenSendsSchema = z.partialRecord(sendKindSchema, z.boolean());
+
+export const storageAtLimitSchema = z.enum(["make-room", "stop"]);
+
+export const newCustomRuleSchema = z.strictObject({
+  pattern: z.string().max(200),
+  scope: z.union([z.enum(["all", "personal"]), organisationIdSchema]),
+  action: z.discriminatedUnion("type", [
+    z.strictObject({
+      type: z.literal("remove"),
+      unusedDays: z.union([
+        z.literal(1),
+        z.literal(7),
+        z.literal(30),
+        z.literal(90),
+      ]),
+    }),
+    z.strictObject({ type: z.literal("never-send") }),
+  ]),
+});
+
+export const customRuleSchema = newCustomRuleSchema.extend({ id: z.uuid() });
+
+export const storageExceptionSubjectSchema = z.strictObject({
+  type: z.enum(["member", "repository"]),
+  id: z.string().min(1),
+});
+
+export const storageExceptionSchema = z.strictObject({
+  subject: storageExceptionSubjectSchema.extend({ name: z.string() }),
+  act: z.enum(["always-keep", "never-ahead"]),
+});
+
+export const storedItemRefsSchema = z
+  .array(storedItemRefSchema)
+  .min(1)
+  .max(1000);
+
+export const storageChoicesChangeSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    type: z.literal("choose"),
+    scope: storageScopeSchema,
+    keep: chosenKeepRulesSchema,
+    send: chosenSendsSchema,
+  }),
+  z.strictObject({
+    type: z.literal("inherit"),
+    scope: storageScopeSchema,
+    keep: z.array(keepRuleNameSchema),
+    send: z.array(sendKindSchema),
+  }),
+  z.strictObject({ type: z.literal("reset"), scope: storageScopeSchema }),
+  z.strictObject({
+    type: z.literal("device"),
+    settings: z.strictObject({
+      maxBytes: z.number().int().positive().nullable().exactOptional(),
+      atLimit: storageAtLimitSchema.exactOptional(),
+      removeAgentFiles: z.boolean().exactOptional(),
+      loadOnHover: z.boolean().exactOptional(),
+    }),
+  }),
+  z.strictObject({
+    type: z.literal("except"),
+    exception: storageExceptionSchema,
+  }),
+  z.strictObject({
+    type: z.literal("unexcept"),
+    subject: storageExceptionSubjectSchema,
+  }),
+  z.strictObject({ type: z.literal("pin"), items: storedItemRefsSchema }),
+  z.strictObject({ type: z.literal("unpin"), items: storedItemRefsSchema }),
+  z.strictObject({
+    type: z.literal("save-rule"),
+    rule: newCustomRuleSchema.extend({ id: z.uuid().nullable() }),
+  }),
+  z.strictObject({ type: z.literal("remove-rule"), id: z.uuid() }),
+]);
+
+export type DeviceKind = z.infer<typeof deviceKindSchema>;
+
+export type StorageScope = z.infer<typeof storageScopeSchema>;
+
+export type StoredItemRef = z.infer<typeof storedItemRefSchema>;
+
+export type KeepRules = z.infer<typeof keepRulesSchema>;
+
+export type KeepRuleName = z.infer<typeof keepRuleNameSchema>;
+
+export type CustomRule = z.infer<typeof customRuleSchema>;
+
+export type StorageException = z.infer<typeof storageExceptionSchema>;
+
+export type StorageChoicesChange = z.infer<typeof storageChoicesChangeSchema>;

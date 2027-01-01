@@ -573,6 +573,43 @@ function scrollListTo(list: HTMLElement, top: number): void {
   fireEvent.scroll(list);
 }
 
+describe("VirtualList with known heights", () => {
+  const rows = rowsOf(3000);
+
+  function listOf(rowHeight: (row: Row) => number, rowKey = rowKeyOf) {
+    return (
+      <VirtualList
+        aria-label="Known rows"
+        role="list"
+        rows={rows}
+        rowKey={rowKey}
+        rowHeight={rowHeight}
+        keepMounted={[]}
+        keepVisible={null}
+        renderRow={rowKeyOf}
+      />
+    );
+  }
+
+  it("does not lay out every row again when the user scrolls", () => {
+    const keyOf = vi.fn((row: Row) => row.key);
+    render(listOf(rowHeightOf, keyOf));
+    keyOf.mockClear();
+    act(() => {
+      scrollListTo(screen.getByRole("list", { name: "Known rows" }), 50_000);
+    });
+    expect(screen.getByText("row-500")).toBeInTheDocument();
+    expect(keyOf.mock.calls.length).toBeLessThan(100);
+  });
+
+  it("lays the rows out again when their height changes", () => {
+    const { container, rerender } = render(listOf(() => 100));
+    expect(container.innerHTML).toContain("--list-height: 300000px");
+    rerender(listOf(() => 40));
+    expect(container.innerHTML).toContain("--list-height: 120000px");
+  });
+});
+
 describe("VirtualList with measured rows", () => {
   beforeEach(() => {
     vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(

@@ -4,7 +4,7 @@ import type {
   CostReportInput,
   CostScope,
 } from "@repo/sdk";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { useAgentCan, useInstalledAgents } from "~/api/agent.queries";
 import { useCostChoices, useCostReport } from "~/api/cost.queries";
@@ -47,6 +47,7 @@ type CostsTabProps = {
   space: CostScope["space"];
   organisation: string | null;
   managed: boolean;
+  notSending: ReactNode;
   scrollParent: HTMLElement | null;
 };
 
@@ -56,6 +57,7 @@ type CostsProps = {
   asked: Asked;
   report: CostReport;
   names: LabelNaming | null;
+  notSending: ReactNode;
   today: Day;
   scrollParent: HTMLElement;
   onChange: ChangeView;
@@ -121,6 +123,7 @@ export function CostsTab({
   space,
   organisation,
   managed,
+  notSending,
   scrollParent,
 }: CostsTabProps) {
   const { view, change } = useCostView(space, {
@@ -204,6 +207,7 @@ export function CostsTab({
           <Costs
             asked={asked}
             report={report.data}
+            notSending={notSending}
             names={names}
             today={today}
             scrollParent={scrollParent}
@@ -219,6 +223,7 @@ function Costs({
   asked,
   report,
   names,
+  notSending,
   today,
   scrollParent,
   onChange,
@@ -274,7 +279,10 @@ function Costs({
           />
         </>
       )}
-      <CountedSince report={report} />
+      <div className="flex flex-col gap-1">
+        {notSending}
+        <CountedSince report={report} />
+      </div>
     </>
   );
 }

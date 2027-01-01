@@ -8,6 +8,7 @@ import type {
 } from "@repo/core/modules/team/domain/board/board.types";
 import { BoardService } from "@repo/core/modules/team/services/board/board.service";
 import { MemberDocumentService } from "@repo/core/modules/team/services/member-document/member-document.service";
+import { MemberTaskWarmingService } from "@repo/core/modules/team/services/member-task-warming/member-task-warming.service";
 
 export interface WatchMemberTaskInput {
   taskId: string;
@@ -32,9 +33,10 @@ interface Loading {
 interface Publish {
   taskId: string;
   watched: Watched;
+  isShownOnly: boolean;
 }
 
-interface Load extends Publish {
+interface Load extends Omit<Publish, "isShownOnly"> {
   detail: MemberTaskDetail;
 }
 
@@ -55,11 +57,12 @@ export class MemberTaskService {
   public constructor(
     private readonly board: BoardService,
     private readonly memberDocuments: MemberDocumentService,
+    private readonly warming: MemberTaskWarmingService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "team" });
-    board.follow((taskIds) => {
-      void this.refresh(taskIds);
+    board.follow((taskIds, origin) => {
+      void this.refresh(taskIds, { isShownOnly: origin === "copies" });
     });
   }
 
@@ -79,7 +82,7 @@ export class MemberTaskService {
       loading.again = true;
       loading.retried = true;
     }
-    void this.refresh(taskIds);
+    void this.refresh(taskIds, { isShownOnly: false });
   }
 
   public async *watch(
@@ -89,7 +92,7 @@ export class MemberTaskService {
     const watched = this.view(taskId);
     try {
       if (watched.stream.latest === null) {
-        await this.publish({ taskId, watched });
+        await this.publish({ taskId, watched, isShownOnly: false });
       }
       for await (const { value, next } of watched.stream.changes({
         after,
@@ -102,12 +105,15 @@ export class MemberTaskService {
     }
   }
 
-  private async refresh(taskIds: readonly string[] | null): Promise<void> {
+  private async refresh(
+    taskIds: readonly string[] | null,
+    { isShownOnly }: { isShownOnly: boolean },
+  ): Promise<void> {
     for (const taskId of taskIds ?? [...this.#watched.keys()]) {
       const watched = this.#watched.get(taskId) ?? null;
       try {
         if (watched !== null) {
-          await this.publish({ taskId, watched });
+          await this.publish({ taskId, watched, isShownOnly });
         }
       } catch (error) {
         this.logger.warn("a member task could not be read again", {
@@ -123,11 +129,23 @@ export class MemberTaskService {
     return detail === null ? null : this.memberDocuments.withReadings(detail);
   }
 
-  private async publish({ taskId, watched }: Publish): Promise<void> {
+  private async publish({
+    taskId,
+    watched,
+    isShownOnly,
+  }: Publish): Promise<void> {
     const detail = await this.detailOf(taskId);
     watched.stream.publish(detail);
-    if (detail !== null) {
+    if (detail !== null && !isShownOnly) {
       void this.load({ taskId, watched, detail });
+      void this.warm(taskId, watched);
+    }
+  }
+
+  private async warm(taskId: string, { left }: Watched): Promise<void> {
+    await this.memberDocuments.settled();
+    if (!this.#failed.has(taskId)) {
+      await this.warming.onOpen({ taskId }, { signal: left.signal });
     }
   }
 
@@ -169,14 +187,16 @@ export class MemberTaskService {
     }
     const current = this.#watched.get(taskId) ?? null;
     if ((loading.again || loaded > 0) && current !== null) {
-      await this.publish({ taskId, watched: current }).catch(
-        (error: unknown) => {
-          this.logger.warn("a member task could not be read again", {
-            err: error,
-            taskId,
-          });
-        },
-      );
+      await this.publish({
+        taskId,
+        watched: current,
+        isShownOnly: false,
+      }).catch((error: unknown) => {
+        this.logger.warn("a member task could not be read again", {
+          err: error,
+          taskId,
+        });
+      });
     }
   }
 

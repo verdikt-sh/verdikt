@@ -201,8 +201,8 @@ export class RestoreService {
     }
     const run = await this.known(taskId);
     return run?.hasFailed() === true
-      ? { outcome: "failed", step: run.step, conflict: null }
-      : { outcome: "none", conflict: null };
+      ? { outcome: "failed", step: run.step, conflict: null, lostDocuments: [] }
+      : { outcome: "none", conflict: null, lostDocuments: [] };
   }
 
   private async known(taskId: string): Promise<RestoreRunAggregate | null> {

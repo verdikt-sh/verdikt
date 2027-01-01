@@ -31,3 +31,42 @@ export type PullResult = {
   storage: number | null;
   history: SyncHistory | null;
 };
+
+export type SyncMutationName =
+  | "task.save"
+  | "commentThread.save"
+  | "commentThread.resolve"
+  | "comment.save"
+  | "document.save"
+  | "taskActivity.save"
+  | "automation.save"
+  | "task.label"
+  | "labelName.save";
+
+export type SyncMutation = {
+  id: number;
+  name: SyncMutationName;
+  args: Readonly<Record<string, unknown>>;
+};
+
+export type PushBatch = {
+  clientId: string;
+  mutations: readonly SyncMutation[];
+};
+
+export type PushOutcome = "applied" | "already-applied" | "refused";
+
+export type PushedMutation = {
+  id: number;
+  outcome: PushOutcome;
+  code: string | null;
+};
+
+export type PushAnswer =
+  | {
+      kind: "pushed";
+      lastMutationId: number;
+      results: readonly PushedMutation[];
+      reached: number;
+    }
+  | { kind: "out-of-order"; lastMutationId: number };

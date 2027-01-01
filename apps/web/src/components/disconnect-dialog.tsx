@@ -2,6 +2,7 @@ import { Check, CloudOff, CloudUpload, Link2Off } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { type DialogPoint, DialogPoints } from "~/components/dialog-points";
+import { OnlyOnServerNote } from "~/components/only-on-server-note";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import {
@@ -15,11 +16,14 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { useConfirmDialog } from "~/hooks/use-confirm";
+import type { OnlyOnServer } from "~/lib/only-on-server";
 import { formatUnsentReturns } from "~/lib/unsent-item";
 
 type DisconnectDialogProps = {
   organisation: string;
   notSent?: number;
+  onlyOnServer?: OnlyOnServer | null;
+  isReachable?: boolean;
   busy: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -52,6 +56,8 @@ function notSentPoint(count: number): DialogPoint {
 export function DisconnectDialog({
   organisation,
   notSent = 0,
+  onlyOnServer = null,
+  isReachable = true,
   busy,
   onCancel,
   onConfirm,
@@ -62,7 +68,8 @@ export function DisconnectDialog({
       ? document.activeElement
       : null,
   );
-  useConfirmDialog(onConfirm, !busy);
+  const waits = busy || onlyOnServer?.isComingBack === true;
+  useConfirmDialog(onConfirm, !waits);
   const points = notSent > 0 ? [notSentPoint(notSent), ...POINTS] : POINTS;
 
   return (
@@ -91,9 +98,17 @@ export function DisconnectDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
+          {onlyOnServer === null ? null : (
+            <OnlyOnServerNote
+              organisation={organisation}
+              only={onlyOnServer}
+              isReachable={isReachable}
+              otherwise="If you disconnect now, it all stays there, and connecting again does not bring it back."
+            />
+          )}
           <DialogPoints points={points} />
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter className="flex-wrap">
           <DialogClose asChild>
             <Button ref={cancel} variant="ghost" size="sm" disabled={busy}>
               Cancel
@@ -102,10 +117,10 @@ export function DisconnectDialog({
           <Button
             variant="destructive"
             size="sm"
-            disabled={busy}
+            disabled={waits}
             onClick={onConfirm}
           >
-            Disconnect
+            {onlyOnServer === null ? "Disconnect" : "Leave them and disconnect"}
             <ShortcutHint
               id="confirm"
               tone="on-destructive"

@@ -9,6 +9,7 @@ export class MoveTaskToPersonalCommandHandler implements ICommandHandler<MoveTas
   public constructor(private readonly returns: SyncReturnService) {}
 
   public execute({ props }: MoveTaskToPersonalCommand): Promise<void> {
-    return this.returns.moveToPersonal(props.taskId);
+    const { taskId, leavesBehind } = props;
+    return this.returns.moveToPersonal(taskId, { leavesBehind });
   }
 }

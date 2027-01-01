@@ -1,6 +1,7 @@
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 import { Injectable } from "@nestjs/common";
+import { RUN_REFS } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
 
 const LANE_REFS = "lanes";
 const LAST_LEFT = "last";
@@ -119,6 +120,6 @@ export class LaneFolderDomainService {
   }
 
   private laneRefsOf({ taskId, laneId }: LaneRefsInput): string {
-    return `refs/verdikt/runs/${taskId}/${LANE_REFS}/${laneId}`;
+    return `${RUN_REFS}/${taskId}/${LANE_REFS}/${laneId}`;
   }
 }

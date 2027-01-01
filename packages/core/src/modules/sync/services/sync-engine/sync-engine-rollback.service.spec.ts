@@ -620,6 +620,7 @@ describe("SyncEngineService facing a server that went back in time", () => {
     const put = vi.spyOn(ServerService.prototype, "putDocument");
 
     await bed.restart();
+    await bed.server.check(bed.orgId);
     await bed.settle();
 
     expect(put.mock.calls.map(([{ upload }]) => upload.hash)).toContain(held);

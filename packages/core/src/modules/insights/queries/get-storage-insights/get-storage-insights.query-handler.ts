@@ -14,9 +14,10 @@ export class GetStorageInsightsQueryHandler implements IQueryHandler<GetStorageI
     props,
   }: GetStorageInsightsQuery): Promise<GetStorageInsightsResponseDto> {
     const { orgId, ...filters } = props;
-    return this.server.callInsights({
+    return this.server.offered.storage({
+      needsPolicies: false,
       orgId,
-      send: (insights, session) => insights.storage(session, filters),
+      send: (storage, session) => storage.read(session, filters),
       refusals: {
         forbidden: () =>
           new ServerNotAllowedException("The server no longer allows this"),

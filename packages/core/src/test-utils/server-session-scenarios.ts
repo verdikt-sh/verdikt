@@ -111,7 +111,9 @@ export const SERVER_SESSION_OPERATIONS = {
   signOut: {
     name: "its organisation is left",
     run: ({ bed }) =>
-      bed.core.commands.execute(new DisconnectCommand({ orgId: bed.orgId })),
+      bed.core.commands.execute(
+        new DisconnectCommand({ orgId: bed.orgId, leavesBehind: false }),
+      ),
   },
   unlock: {
     name: "the keychain opens",

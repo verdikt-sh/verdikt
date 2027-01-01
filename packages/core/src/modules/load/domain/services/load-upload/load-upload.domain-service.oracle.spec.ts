@@ -68,9 +68,13 @@ const NOTES: Note[] = [
   ...TASKS.flatMap((taskId): Note[] => [
     { kind: "commit", taskId, value: "c1 ada/secret-task" },
     { kind: "commit", taskId, value: "c2 ada/secret-task" },
-    { kind: "skill", taskId, value: "review, ship" },
+    {
+      kind: "skill",
+      taskId,
+      value: "personal:diary, shared:review, shared:ship",
+    },
     { kind: "skill", taskId, value: "" },
-    { kind: "flow", taskId, value: "audit, ship" },
+    { kind: "flow", taskId, value: "old, personal:mine, shared:ship" },
     { kind: "script", taskId, value: "dev 0a1b" },
   ]),
 ];
@@ -185,7 +189,8 @@ function rowOf(history: History, counted: Counted): object {
     listed(
       values
         .flatMap((value) => value.split(", "))
-        .filter((name) => name !== ""),
+        .filter((name) => name.startsWith("shared:"))
+        .map((name) => name.slice("shared:".length)),
     );
   const chip = inEffect(history, { hour, kind: "machine", taskId: null }).at(
     -1,
@@ -256,6 +261,7 @@ function inputOf(history: History): LoadUploadInput {
     ]),
     machine: NOW,
     limits: LIMITS,
+    namesUsage: true,
   };
 }
 
@@ -289,9 +295,9 @@ const ORACLE: Oracle<History> = {
     {
       id: "an-hour-with-what-explains-it",
       statement:
-        "a row holds its hour's figures with the versions, the machine and, for a task or the tasks of a repo with load that hour, the commits, skills and flows in effect during it: the last one before it and each one within it",
+        "a row holds its hour's figures with the versions, the machine and, for a task or the tasks of a repo with load that hour, the commits, skills and flows in effect during it that are not personal: the last one before it and each one within it",
       authority:
-        'ADR-0171: "for a task, or for the tasks of a repo with load that hour, the commits (the hash alone, never the branch, whose name comes from the task), skills and flows of that hour", "no path, no argument and no account"; docs/load-history.md: "the last `machine` annotation before the hour ended, or the machine now", "no remote that is a path of the disk", "none for Verdikt itself"; load-upload.spec "names only the last commit before the hour, whatever order the annotations come in, one made as it starts, and none made as it ends"',
+        'ADR-0171: "for a task, or for the tasks of a repo with load that hour, the commits (the hash alone, never the branch, whose name comes from the task), skills and flows of that hour", "no path, no argument and no account"; ADR-0355: "a personal one is never named"; docs/load-history.md: "the last `machine` annotation before the hour ended, or the machine now", "no remote that is a path of the disk", "none for Verdikt itself"; load-upload.spec "names only the last commit before the hour, whatever order the annotations come in, one made as it starts, and none made as it ends"',
     },
   ],
   limits:

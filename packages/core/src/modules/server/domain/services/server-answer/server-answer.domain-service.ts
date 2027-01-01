@@ -8,6 +8,7 @@ import type {
   ReadConversationChunkRefusal,
   PutDocumentRefusal,
   ReadDocumentRefusal,
+  ServerSideFilesPage,
   SentDocument,
   SignInRefusal,
   SignOutDeviceRefusal,
@@ -32,6 +33,11 @@ export type Refusals<Value, Refusal extends string> = Record<
   Refusal,
   () => ExceptionBase | { value: Value }
 >;
+
+export const LIST_SIDE_FILES_REFUSALS: Refusals<
+  ServerSideFilesPage | "copy-gone",
+  "copy-gone"
+> = { "copy-gone": () => ({ value: "copy-gone" }) };
 
 export const READ_CONVERSATION_CHUNK_REFUSALS: Refusals<
   ReadConversationChunk,

@@ -11,6 +11,7 @@ import { useEffect } from "react";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
+import { readStoredAgain } from "~/lib/read-stored-again";
 
 function statusesKey() {
   return orpc.insights.watchStorageStatus.key();
@@ -36,13 +37,7 @@ function readAgainWhereItMoved(
   );
   for (const { orgId, storageNumber } of organisations) {
     if (known.has(orgId) && known.get(orgId) !== storageNumber) {
-      const input = { input: { orgId } };
-      void queryClient.invalidateQueries({
-        queryKey: orpc.insights.storage.key(input),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: orpc.insights.overview.key(input),
-      });
+      void readStoredAgain(queryClient, orgId);
     }
   }
 }

@@ -1,8 +1,8 @@
 import { Injectable } from "@nestjs/common";
+import { BYTE_MASK } from "@repo/core/modules/flow-secret/domain/flow-secret/byte-mask.catalog";
 
 export const MASK = "••••";
 
-const BYTE_MASK = 0x2a;
 const BASE64_OFFSETS = [0, 1, 2] as const;
 const BITS_PER_BYTE = 8;
 const BITS_PER_BASE64_CHAR = 6;
@@ -17,11 +17,17 @@ export interface MaskedValue {
   value: string;
 }
 
+export interface ByteSpan {
+  start: number;
+  end: number;
+}
+
 export interface SecretMask {
   longestForm: number;
   text: (text: string) => string;
   cutAt: (text: string) => number;
   bytes: (bytes: Uint8Array) => Uint8Array;
+  spans: (bytes: Uint8Array) => ByteSpan[];
 }
 
 interface Form {
@@ -29,9 +35,7 @@ interface Form {
   shown: string;
 }
 
-interface Span {
-  start: number;
-  end: number;
+interface Span extends ByteSpan {
   shown: string;
 }
 
@@ -101,7 +105,7 @@ function merged(spans: readonly Span[]): Span[] {
   return groups;
 }
 
-function spansIn(
+function everySpanIn(
   haystack: string,
   { forms, cut }: { forms: readonly Form[]; cut: boolean },
 ): Span[] {
@@ -117,7 +121,14 @@ function spansIn(
       spans.push(tail);
     }
   }
-  return merged(spans);
+  return spans;
+}
+
+function spansIn(
+  haystack: string,
+  search: { forms: readonly Form[]; cut: boolean },
+): Span[] {
+  return merged(everySpanIn(haystack, search));
 }
 
 function shownText(text: string, forms: readonly Form[]): string {
@@ -172,6 +183,11 @@ export class SecretMaskDomainService {
       text: (text) => shownText(text, forms),
       cutAt: (text) => safeCut(text, forms),
       bytes: (bytes) => maskedBytes(bytes, byteForms),
+      spans: (bytes) =>
+        everySpanIn(Buffer.from(bytes).toString("latin1"), {
+          forms: byteForms,
+          cut: false,
+        }).map(({ start, end }) => ({ start, end })),
     };
   }
 }

@@ -3,12 +3,8 @@ import { type ReactNode, useState } from "react";
 import { ErrorLine } from "~/components/error-line";
 import { Button } from "~/components/ui/button";
 import { FieldLine, FormFoot } from "~/features/settings/components/field-line";
-import {
-  SettingGroup,
-  SettingNote,
-} from "~/features/settings/components/setting-group";
+import { SettingGroup } from "~/features/settings/components/setting-group";
 import { useConfirm } from "~/hooks/use-confirm";
-import { MESSAGES } from "~/lib/messages";
 
 export type ConnectValues = { server: string; email: string; password: string };
 
@@ -19,22 +15,26 @@ export type ConnectError = {
 };
 
 type ConnectFormProps = {
+  initialServer: string;
   onConnect: (values: ConnectValues) => void;
   pending: boolean;
   error: ConnectError | null;
   failedBefore: boolean;
+  sent: ReactNode;
 };
 
 const FORM_ERROR_ID = "connect-form-error";
 const PASSWORD_ID = "connect-password";
 
 export function ConnectForm({
+  initialServer,
   onConnect,
   pending,
   error,
   failedBefore,
+  sent,
 }: ConnectFormProps) {
-  const [server, setServer] = useState("");
+  const [server, setServer] = useState(initialServer);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const errorOn = (...fields: ConnectError["field"][]): ConnectError | null =>
@@ -89,9 +89,7 @@ export function ConnectForm({
           onChange={setPassword}
           error={errorOn("password", "credentials")}
         />
-        <SettingNote>
-          {MESSAGES["CONNECT.COPIES_CONVERSATIONS"].text}
-        </SettingNote>
+        <div className="pt-5">{sent}</div>
         <FormFoot
           note={
             formError === null ? (

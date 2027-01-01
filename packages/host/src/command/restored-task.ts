@@ -42,9 +42,16 @@ function endedText(
       : [
           `These files hold conflicts between what was kept and the branch: ${outcome.conflict.paths.join(", ")}.`,
         ];
+  const lost =
+    outcome.lostDocuments.length === 0
+      ? []
+      : [
+          `These documents were only on the server, which no longer has them: ${outcome.lostDocuments.join(", ")}.`,
+        ];
   return [
     `Restored ${title} (${short})${outcome.path === null ? "" : ` in ${outcome.path}`}. ${back(short)}`,
     ...conflict,
+    ...lost,
   ].join("\n");
 }
 

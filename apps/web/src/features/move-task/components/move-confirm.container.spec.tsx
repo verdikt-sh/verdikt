@@ -1,5 +1,9 @@
 import { ORPCError } from "@orpc/client";
-import type { MoveToPersonalFacts, Server } from "@repo/sdk";
+import type {
+  DeviceStorageChoices,
+  MoveToPersonalFacts,
+  Server,
+} from "@repo/sdk";
 import type { AgentAccountOverviewSnapshot } from "@repo/sdk/agent-account";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -25,6 +29,7 @@ import {
   overviewOf,
   WORK_ACCOUNT,
 } from "~/__tests__/agent-accounts";
+import { scopeSettings, storageChoices } from "~/__tests__/device-storage";
 import { NORTHWIND_ID, serverWith } from "~/__tests__/server-state";
 import { Button } from "~/components/ui/button";
 import { MoveConfirmContainer } from "~/features/move-task/move-confirm.container";
@@ -45,6 +50,7 @@ const host = vi.hoisted(() => ({
   agent: "claude",
   get: vi.fn<() => Promise<Server>>(),
   check: vi.fn<(input: unknown) => Promise<null>>(),
+  choices: vi.fn<() => Promise<DeviceStorageChoices>>(),
   move: vi.fn<(input: unknown) => Promise<null>>(),
   moveToPersonal: vi.fn<(input: unknown) => Promise<null>>(),
   facts: vi.fn<(input: unknown) => Promise<MoveToPersonalFacts>>(),
@@ -56,6 +62,7 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () =>
   (await import("~/__tests__/fake-host")).fakeHost({
     agentAccount: { overview: host.accounts },
+    deviceStorage: { choices: host.choices },
     server: { get: host.get, check: host.check },
     preference: { set: host.setPreference },
     task: {
@@ -104,12 +111,20 @@ function answerCopies(
   );
 }
 
+function answerSends(settings: Parameters<typeof scopeSettings>[1] = {}): void {
+  host.choices.mockResolvedValue(
+    storageChoices([scopeSettings(NORTHWIND_ID, settings)]),
+  );
+}
+
 beforeEach(() => {
   host.agent = "claude";
   host.accounts.mockReset();
   host.accounts.mockReturnValue(host.never());
   host.get.mockReset();
   answerCopies(true);
+  host.choices.mockReset();
+  answerSends();
   host.check.mockReset();
   host.check.mockReturnValue(host.never());
   host.move.mockReset();
@@ -190,9 +205,9 @@ function descriptionOf(dialog: HTMLElement): string | null {
 it.each([
   {
     copies: true,
-    says: " Its conversations are copied to the server, and no other member sees them.",
+    says: " Its conversations are copied to the server, and no other member sees them. Its costs are sent too.",
   },
-  { copies: false, says: "" },
+  { copies: false, says: " Its costs are sent too." },
   {
     copies: null,
     says: " If the server keeps conversations, the task's are copied to it, and no other member sees them.",
@@ -211,6 +226,46 @@ it.each([
   },
 );
 
+it.each([
+  {
+    what: "no documents",
+    rules: { documents: "never" },
+    says: "Your team will see the task and its comments, with the passages they quote. Its documents are not sent.",
+  },
+  {
+    what: "no conversations",
+    rules: { conversations: "never" },
+    says: "Its conversations are not sent.",
+  },
+  {
+    what: "the rest of the conversations",
+    rules: { side: "required" },
+    says: "Its conversations are copied to the server with the rest of them, such as subagents and large results, which can hold code. No other member sees them.",
+  },
+] as const)(
+  "says what is really sent when the rules send $what",
+  async ({ rules, says }) => {
+    answerSends({ rules });
+
+    const dialog = await openQuestion();
+
+    await waitFor(() => {
+      expect(descriptionOf(dialog)).toContain(says);
+    });
+  },
+);
+
+it("does not name the costs when they are not sent", async () => {
+  answerSends({ rules: { costs: "never" } });
+
+  const dialog = await openQuestion();
+
+  await waitFor(() => {
+    expect(descriptionOf(dialog)).toContain("Its conversations are copied");
+  });
+  expect(descriptionOf(dialog)).not.toContain("costs");
+});
+
 it("opens before the host answers, without claiming to know what the server keeps", async () => {
   host.get.mockReturnValue(host.never());
 
@@ -225,7 +280,7 @@ it("asks the server again while it is open, and follows what it answers", async 
   answerCopies(false);
   const dialog = await openQuestion();
   await waitFor(() => {
-    expect(descriptionOf(dialog)).toBe(WHAT_MOVES);
+    expect(descriptionOf(dialog)).toBe(`${WHAT_MOVES} Its costs are sent too.`);
   });
   expect(host.check).toHaveBeenCalledExactlyOnceWith({ orgId: NORTHWIND_ID });
 
@@ -405,6 +460,7 @@ it.each([
     });
     expect(host.moveToPersonal).toHaveBeenCalledExactlyOnceWith({
       taskId: TASK_ID,
+      leavesBehind: false,
     });
     expect(host.move).not.toHaveBeenCalled();
 

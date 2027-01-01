@@ -12,6 +12,10 @@ import {
 import { SCRIPT_SETTINGS } from "~/features/settings/lib/script-settings";
 import type { Setting } from "~/features/settings/lib/setting";
 import { shortcutSettings } from "~/features/settings/lib/shortcut-settings";
+import {
+  SHARED_STORAGE_SETTINGS,
+  STORAGE_SETTINGS,
+} from "~/features/settings/lib/storage-settings";
 import { search } from "~/lib/match";
 import {
   SETTINGS_SECTION_LABELS,
@@ -62,11 +66,15 @@ export function searchableSettings({
       ? Object.values(ORGANISATION_NOTIFICATION_SETTINGS)
       : []),
     ...shortcutSettings(platform),
+    ...Object.values(STORAGE_SETTINGS),
+    ...(inOrganisation ? Object.values(SHARED_STORAGE_SETTINGS) : []),
     ...Object.values(AGENT_SETTINGS),
     ...(severalAccounts ? Object.values(SPACE_ACCOUNT_SETTINGS) : []),
     ...Object.values(ADDITION_SETTINGS),
     ...Object.values(SCRIPT_SETTINGS),
-    ...pages(organization),
+    ...pages(organization).filter(
+      ({ section }) => inOrganisation || section !== "server-storage",
+    ),
   ].filter(({ id }) => !absent.includes(id));
 }
 

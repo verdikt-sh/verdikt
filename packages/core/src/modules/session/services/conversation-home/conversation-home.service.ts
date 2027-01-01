@@ -15,8 +15,10 @@ import {
   CONVERSATION_STORE_PORT,
   type ConversationPlace,
   type ConversationStorePort,
+  type LocatedConversation,
 } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
 import { ConversationFileDomainService } from "@repo/core/modules/session/domain/services/conversation-file/conversation-file.domain-service";
+import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 
 const SEPARATOR = "/";
 
@@ -35,6 +37,29 @@ export class ConversationHomeService {
     private readonly accounts: AgentAccountService,
     private readonly agents: AgentProviderService,
   ) {}
+
+  public placeOf(session: SessionAggregate): LocatedConversation | null {
+    const { agent, conversationId, conversationFile: file } = session;
+    const conversation =
+      this.agents.find(agent)?.sessions?.conversation ?? null;
+    return file === null
+      ? null
+      : this.besideIt({ conversationId, file }, conversation);
+  }
+
+  public besideIt(
+    place: ConversationPlace,
+    conversation: AgentConversation | null,
+  ): LocatedConversation {
+    return { ...place, beside: conversation?.sidePlaces?.(place.file) ?? [] };
+  }
+
+  public continuesFromServer({ agent }: SessionAggregate): boolean {
+    return (
+      this.agents.find(agent)?.sessions?.conversation?.continuesFromServer ===
+      true
+    );
+  }
 
   public startsIn(sessionId: string, home: AccountConversations): void {
     this.homes.set(sessionId, home);

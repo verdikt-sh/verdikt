@@ -9,6 +9,7 @@ export class DisconnectCommandHandler implements ICommandHandler<DisconnectComma
   public constructor(private readonly leave: SyncLeaveService) {}
 
   public execute({ props }: DisconnectCommand): Promise<void> {
-    return this.leave.disconnect(props.orgId);
+    const { orgId, leavesBehind } = props;
+    return this.leave.disconnect(orgId, { leavesBehind });
   }
 }

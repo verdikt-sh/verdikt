@@ -109,8 +109,6 @@ export type PageCode =
   | "MEMBERS.NOT_LOADED"
   | "DEVICES.LOADING"
   | "DEVICES.NOT_LOADED"
-  | "CONVERSATIONS.COPIED_TO_SERVER"
-  | "CONNECT.COPIES_CONVERSATIONS"
   | "ACCESS_LINK.NOT_COPIED"
   | "ACCESS_LINK.NOT_REVOKED"
   | "SHARING.APP_TOO_OLD"
@@ -129,6 +127,7 @@ export type PageCode =
   | "OPEN_IN.FILE_NOT_FOUND"
   | "DOCUMENTS.NOT_LOADED"
   | "SESSION.NOT_RESUMED"
+  | "SESSION.COMING_BACK"
   | "SESSION.WAKING"
   | "SESSION.FAILED"
   | "SESSION.NOT_CREATED"
@@ -229,12 +228,6 @@ export const PAGE_MESSAGES = {
   },
   "DEVICES.LOADING": { text: "Loading your devices…" },
   "DEVICES.NOT_LOADED": { text: "Your devices could not be loaded." },
-  "CONVERSATIONS.COPIED_TO_SERVER": {
-    text: "Your conversations are copied to the server and shown to no other member. They hold what your agents read and ran. No other code or terminal output leaves this device.",
-  },
-  "CONNECT.COPIES_CONVERSATIONS": {
-    text: "The conversations of the organization's tasks are copied to its server, unless it turned the copy off. No other member sees them.",
-  },
   "ACCESS_LINK.NOT_COPIED": {
     text: "Couldn't copy the link",
     detail: "Select it in the box and copy it yourself.",
@@ -433,6 +426,9 @@ export const PAGE_MESSAGES = {
   "OPEN_IN.FILE_NOT_FOUND": { text: "{path} is not in this task" },
   "DOCUMENTS.NOT_LOADED": { text: "Documents could not be loaded." },
   "SESSION.NOT_RESUMED": { text: "The session could not be resumed." },
+  "SESSION.COMING_BACK": {
+    text: "Bringing its conversation back from {organisation}",
+  },
   "SESSION.WAKING": { text: "Waking…" },
   "SESSION.FAILED": {
     text: "{agent} stopped with an error, so this session is off. Its conversation is kept.",

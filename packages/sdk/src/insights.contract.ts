@@ -2,6 +2,16 @@ import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
 import {
+  insightsPolicyRulesSchema,
+  insightsStorageLimitInputSchema,
+  insightsStorageLimitPreviewInputSchema,
+  insightsStorageLimitPreviewSchema,
+  insightsStorageLimitSchema,
+  insightsStorageLimitSetSchema,
+  insightsStoragePoliciesSchema,
+  storageWhenFullSchema,
+} from "./insights-policies.js";
+import {
   organisationIdSchema,
   organisationInputSchema,
 } from "./server.contract.js";
@@ -214,18 +224,25 @@ export const insightsStorageInputSchema = insightsFiltersInputSchema.pick({
   period: true,
 });
 
+export const insightsPendingDeletionSchema = z.strictObject({
+  effectiveAt: z.string(),
+  bytes: z.number().int().min(0),
+  count: z.number().int().min(0),
+  replaces: insightsPolicyRulesSchema,
+});
+
 export const insightsStoredKindSchema = z.strictObject({
   kind: z.string(),
   bytes: z.number().int().min(0),
   count: z.number().int().min(0),
   percent: z.number().int().min(0).nullable(),
   runningOut: z.boolean(),
-  policy: z.strictObject({
-    keep: z.boolean(),
-    maxAgeDays: z.number().int().min(0).nullable(),
-    maxBytes: z.number().int().min(0).nullable(),
+  policy: insightsPolicyRulesSchema.extend({
     revision: z.number().int().min(0),
   }),
+  heldBytes: z.number().int().min(0).nullable(),
+  canStop: z.boolean(),
+  pending: insightsPendingDeletionSchema.nullable(),
 });
 
 export const insightsStorageSchema = z.strictObject({
@@ -236,6 +253,15 @@ export const insightsStorageSchema = z.strictObject({
     z.strictObject({ day: z.string(), bytes: z.number().int().min(0) }),
   ),
   kinds: z.array(insightsStoredKindSchema),
+  fixedKinds: z.array(
+    z.strictObject({
+      kind: z.string(),
+      bytes: z.number().int().min(0),
+      count: z.number().int().min(0),
+    }),
+  ),
+  limit: insightsStorageLimitSchema.nullable(),
+  heldUntil: z.string().nullable(),
 });
 
 export const insightsPrunableKindSchema = z.enum([
@@ -245,6 +271,7 @@ export const insightsPrunableKindSchema = z.enum([
   "frictions",
   "skill-uses",
   "load",
+  "replaced-documents",
 ]);
 
 export const insightsStorageLimitsInputSchema = z.strictObject({
@@ -252,13 +279,17 @@ export const insightsStorageLimitsInputSchema = z.strictObject({
   kind: insightsPrunableKindSchema,
   keep: z.boolean(),
   maxAgeDays: z.number().int().min(1).max(3650).nullable(),
+  afterArchiveDays: z.number().int().min(1).max(3650).nullable(),
   maxBytes: z.number().int().min(1).nullable(),
+  whenFull: storageWhenFullSchema,
 });
 
 export const insightsStoragePreviewSchema = z.strictObject({
   bytes: z.number().int().min(0),
   count: z.number().int().min(0),
   revision: z.number().int().min(0),
+  heldBytes: z.number().int().min(0).nullable(),
+  effectiveAt: z.string().nullable(),
 });
 
 export const insightsStoragePolicyInputSchema =
@@ -269,6 +300,40 @@ export const insightsStoragePolicyInputSchema =
 
 export const insightsStoragePolicySchema = z.strictObject({
   revision: z.number().int().min(0),
+  effectiveAt: z.string().nullable(),
+});
+
+export const insightsUndoStoragePolicyInputSchema = z.strictObject({
+  orgId: organisationIdSchema,
+  kind: insightsPrunableKindSchema,
+  revision: z.number().int().min(0),
+});
+
+export const insightsStoredShareSchema = z.strictObject({
+  bytes: z.number().int().min(0),
+  count: z.number().int().min(0),
+});
+
+export const insightsStorageBreakdownSchema = z.strictObject({
+  byMember: z.array(
+    insightsStoredShareSchema.extend({
+      memberId: z.string().nullable(),
+      name: z.string().nullable(),
+    }),
+  ),
+  byRepo: z.array(
+    insightsStoredShareSchema.extend({ repo: z.string().nullable() }),
+  ),
+  byTaskState: z.array(
+    insightsStoredShareSchema.extend({
+      state: z.enum([
+        "open",
+        "archived-under-90-days",
+        "archived-over-90-days",
+        "unknown",
+      ]),
+    }),
+  ),
 });
 
 export const insightsStorageAlertSchema = z.strictObject({
@@ -279,6 +344,7 @@ export const insightsStorageAlertSchema = z.strictObject({
   perMonth: z.number().int().nullable(),
   fullInDays: z.number().int().min(0).nullable(),
   since: z.string(),
+  whenFull: storageWhenFullSchema,
 });
 
 export const insightsStorageStatusSchema = z.strictObject({
@@ -287,6 +353,13 @@ export const insightsStorageStatusSchema = z.strictObject({
   runningOut: z.boolean(),
   since: z.string().nullable(),
   detail: z.array(insightsStorageAlertSchema).nullable(),
+  pending: z.array(
+    z.strictObject({
+      subject: z.string(),
+      bytes: z.number().int().min(0),
+      effectiveAt: z.string(),
+    }),
+  ),
 });
 
 export const insightsStorageStatusesSchema = z.strictObject({
@@ -313,12 +386,27 @@ export const insightsContract = {
   overview: oc.input(insightsFiltersInputSchema).output(insightsOverviewSchema),
   load: oc.input(insightsFiltersInputSchema).output(insightsLoadSchema),
   storage: oc.input(insightsStorageInputSchema).output(insightsStorageSchema),
+  storagePolicies: oc
+    .input(organisationInputSchema)
+    .output(insightsStoragePoliciesSchema),
   previewStoragePolicy: oc
     .input(insightsStorageLimitsInputSchema)
     .output(insightsStoragePreviewSchema),
   setStoragePolicy: oc
     .input(insightsStoragePolicyInputSchema)
     .output(insightsStoragePolicySchema),
+  undoStoragePolicy: oc
+    .input(insightsUndoStoragePolicyInputSchema)
+    .output(insightsStoragePolicySchema),
+  previewStorageLimit: oc
+    .input(insightsStorageLimitPreviewInputSchema)
+    .output(insightsStorageLimitPreviewSchema),
+  setStorageLimit: oc
+    .input(insightsStorageLimitInputSchema)
+    .output(insightsStorageLimitSetSchema),
+  storageBreakdown: oc
+    .input(organisationInputSchema)
+    .output(insightsStorageBreakdownSchema),
   watchStorageStatus: oc
     .input(watchStorageStatusInputSchema)
     .output(eventIterator(insightsStorageStatusesSchema)),
@@ -371,6 +459,15 @@ export type InsightsStorageLimitsInput = z.infer<
 >;
 export type InsightsStoragePreview = z.infer<
   typeof insightsStoragePreviewSchema
+>;
+export type InsightsPendingDeletion = z.infer<
+  typeof insightsPendingDeletionSchema
+>;
+export type InsightsUndoStoragePolicyInput = z.infer<
+  typeof insightsUndoStoragePolicyInputSchema
+>;
+export type InsightsStorageBreakdown = z.infer<
+  typeof insightsStorageBreakdownSchema
 >;
 export type InsightsStoragePolicyInput = z.infer<
   typeof insightsStoragePolicyInputSchema

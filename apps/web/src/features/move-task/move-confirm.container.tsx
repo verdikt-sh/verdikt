@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent } from "react";
 
 import { useAccountsOfAgent } from "~/api/agent-account.queries";
 import { useAgentNames } from "~/api/agent.queries";
+import { useStorageChoices } from "~/api/server-storage.queries";
 import { useCheckServer } from "~/api/server.mutations";
 import { useServer } from "~/api/server.queries";
 import {
@@ -22,6 +23,7 @@ import {
   useMoveRequestActions,
 } from "~/hooks/use-move-request";
 import { noticeSessionEnded } from "~/hooks/use-server-check";
+import { useServerOnly } from "~/hooks/use-server-only";
 import {
   accountName,
   accountOfSpace,
@@ -31,6 +33,7 @@ import {
 import type { Space } from "~/lib/in-space";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { notifyFailure, notifyWithAction } from "~/lib/notify";
+import { kindsSentTo } from "~/lib/sent-kinds";
 import { type SharingHold, sharingHoldOf } from "~/lib/sharing-hold";
 
 const MoveConfirmDialog = loadedComponent(
@@ -60,6 +63,8 @@ const MOVED_TO_PERSONAL = {
   paused: "TASK.MOVED_WHILE_PAUSED",
 } as const satisfies Record<SharingHold, string>;
 
+type MoveAnswer = { hold: SharingHold; leavesBehind: boolean };
+
 type AccountMove = { from: Space; to: Space; name: string };
 
 export function MoveConfirmContainer() {
@@ -67,10 +72,16 @@ export function MoveConfirmContainer() {
   const request = useMoveRequest();
   const { close } = useMoveRequestActions();
   const connection = useAskedConnection(request);
+  const choices = useStorageChoices().data ?? null;
   const membersCommented = useMembersCommented(
     request?.target.orgId === null ? request.taskId : null,
   );
   const accountPointsOf = useAccountPoints(request?.taskId ?? null);
+  const onlyOnServer = useServerOnly({
+    orgId: request?.target.orgId === null ? request.target.from.orgId : null,
+    taskId: request?.taskId ?? null,
+    enabled: request?.target.orgId === null,
+  });
   if (request === null) {
     return null;
   }
@@ -88,24 +99,36 @@ export function MoveConfirmContainer() {
         connection={connection}
         membersCommented={membersCommented}
         accountPoints={accountPoints}
+        onlyOnServer={onlyOnServer}
         opener={opener}
         onClose={close}
         onConfirm={() => {
-          move(request, sharingHoldOf(connection));
+          move(request, {
+            hold: sharingHoldOf(connection),
+            leavesBehind: onlyOnServer !== null,
+          });
         }}
       />
     );
   }
+  const copiesConversations = connection?.copiesConversations ?? null;
   return (
     <MoveConfirmDialog
       key={`${taskId} ${target.orgId}`}
       organisation={target.name}
-      copiesConversations={connection?.copiesConversations ?? null}
+      copiesConversations={copiesConversations}
+      sent={kindsSentTo(choices, {
+        orgId: target.orgId,
+        copiesConversations,
+      })}
       accountPoints={accountPoints}
       opener={opener}
       onClose={close}
       onConfirm={() => {
-        move(request, sharingHoldOf(connection));
+        move(request, {
+          hold: sharingHoldOf(connection),
+          leavesBehind: false,
+        });
       }}
     />
   );
@@ -183,19 +206,19 @@ function onError(error: unknown): void {
   notifyFailure(error, "UNEXPECTED");
 }
 
-function useMove(): (request: MoveRequest, hold: SharingHold) => void {
+function useMove(): (request: MoveRequest, answer: MoveAnswer) => void {
   const { mutate: moveToOrganisation } = useMoveTaskToOrganisation();
   const { mutate: moveToPersonal } = useMoveTaskToPersonal();
   const showSpace = useShowSpace();
   const navigate = useNavigate();
-  return ({ taskId, target }, hold) => {
+  return ({ taskId, target }, { hold, leavesBehind }) => {
     const onAction = () => {
       showSpace(target.orgId);
       void navigate({ to: "/tasks/$taskId", params: { taskId } });
     };
     if (target.orgId === null) {
       moveToPersonal(
-        { taskId, from: target.from.orgId },
+        { taskId, from: target.from.orgId, leavesBehind },
         {
           onSuccess: () => {
             notifyWithAction(MOVED_TO_PERSONAL[hold], {

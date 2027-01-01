@@ -1,6 +1,7 @@
 import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/in-memory-database-dialect.adapter";
 import { PostgresDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/postgres-database-dialect.adapter";
+import { SqliteDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/sqlite-database-dialect.adapter";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
 import type { DatabaseKind } from "@repo/db/table-columns/table-columns";
@@ -26,6 +27,10 @@ export function testDatabaseKind(
     );
   }
   return value;
+}
+
+export function databaseInFile(filename: string): DatabaseDialectPort {
+  return new SqliteDatabaseDialectAdapter({ filename });
 }
 
 export async function startDatabaseUnderTest(

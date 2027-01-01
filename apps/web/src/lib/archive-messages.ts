@@ -52,12 +52,14 @@ export type ArchiveCode =
   | "TASK.RESTORED"
   | "TASK.CHECKOUT_RESTORED"
   | "TASK.RESTORED_OVER"
+  | "TASK.DOCUMENTS_LOST"
   | "TASK.RESTORE_INCOMPLETE"
   | "RESTORE.BRANCH_ELSEWHERE"
   | "RESTORE.BRANCH_MISSING"
   | "RESTORE.BRANCH_MISSING_KEPT"
   | "RESTORE.LOCKED_BY_OTHER"
   | "RESTORE.UNCOMMITTED_NOT_PUT_BACK"
+  | "RESTORE.DOCUMENTS_ON_SERVER"
   | "RESTORE.FLOW_NOT_BACK"
   | "RESTORE.INTERRUPTED"
   | "RESTORE.UNKNOWN"
@@ -226,6 +228,10 @@ export const ARCHIVE_MESSAGES = {
     detail:
       "{title} · {files}. The other version is kept in commit {commit}: run git show {commit} in the worktree to see it.",
   },
+  "TASK.DOCUMENTS_LOST": {
+    text: "Some documents did not come back",
+    detail: "{title} · its server no longer has {files}.",
+  },
   "TASK.RESTORE_INCOMPLETE": {
     text: "The task could not be restored",
     detail: "It stopped at: {step}",
@@ -241,6 +247,9 @@ export const ARCHIVE_MESSAGES = {
   },
   "RESTORE.LOCKED_BY_OTHER": {
     text: "Another Git process holds the repository.",
+  },
+  "RESTORE.DOCUMENTS_ON_SERVER": {
+    text: "The documents of this task are only on its organization's server, which did not give them back. Connect to it, then try again.",
   },
   "RESTORE.UNCOMMITTED_NOT_PUT_BACK": {
     text: "Its uncommitted files could not be put back. They are still kept.",

@@ -45,12 +45,12 @@ import {
   type CommandChannelInput,
   SessionCommandChannelService,
 } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
-import {
-  type ConversationBroughtBack,
-  type DownloadedConversations,
-  SessionConversationBringBackService,
+import type {
+  ConversationBroughtBack,
+  DownloadedConversations,
 } from "@repo/core/modules/session/services/session-conversation-bring-back/session-conversation-bring-back.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
+import { SessionCopyService } from "@repo/core/modules/session/services/session-copy/session-copy.service";
 import {
   SessionEnvironmentService,
   type SessionTools,
@@ -86,6 +86,7 @@ import {
   SessionStatusService,
   type WatchStatusesOptions,
 } from "@repo/core/modules/session/services/session-status/session-status.service";
+import { SessionStorageService } from "@repo/core/modules/session/services/session-storage/session-storage.service";
 import {
   type SessionTitleChange,
   SessionTitleService,
@@ -174,7 +175,7 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly hookAnswers: SessionHookAnswersService,
     private readonly log: SessionEventLogService,
     private readonly conversations: SessionConversationService,
-    private readonly broughtBack: SessionConversationBringBackService,
+    public readonly kept: SessionCopyService,
     private readonly history: ConversationHistoryService,
     private readonly programs: SessionProgramService,
     private readonly titles: SessionTitleService,
@@ -191,6 +192,7 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly rights: SessionRightsService,
     private readonly gestures: SessionGestureService,
     private readonly messages: SessionMessageService,
+    public readonly storage: SessionStorageService,
   ) {}
 
   public onApplicationBootstrap(): Promise<void> {
@@ -268,7 +270,7 @@ export class SessionService implements OnApplicationBootstrap {
 
   public showDownloadsOf(downloads: DownloadedConversations): void {
     this.screens.showDownloadsOf(downloads);
-    this.broughtBack.bringBackFrom(downloads);
+    this.kept.bringBackFrom(downloads);
   }
 
   public conversationHistory(): ConversationHistory {
@@ -335,7 +337,7 @@ export class SessionService implements OnApplicationBootstrap {
   }
 
   public bringConversationBack(sessionId: string): Promise<void> {
-    return this.broughtBack.bringBack(sessionId);
+    return this.kept.bringBack(sessionId);
   }
 
   public canContinue(sessionId: string): Promise<boolean> {
@@ -362,10 +364,8 @@ export class SessionService implements OnApplicationBootstrap {
     return this.programs.isLive(sessionId);
   }
 
-  public async rename(sessionId: string, title: string): Promise<void> {
-    await this.writer.change(sessionId, (session, at) =>
-      session.rename(title, at),
-    );
+  public async rename(id: string, title: string): Promise<void> {
+    await this.writer.change(id, (session, at) => session.rename(title, at));
   }
 
   public async archive(sessionId: string): Promise<void> {

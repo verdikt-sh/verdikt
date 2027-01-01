@@ -20,6 +20,7 @@ import { SetSecretCommandHandler } from "@repo/core/modules/flow-secret/commands
 import { SecretMaskDomainService } from "@repo/core/modules/flow-secret/domain/services/secret-mask/secret-mask.domain-service";
 import { SecretShelfDomainService } from "@repo/core/modules/flow-secret/domain/services/secret-shelf/secret-shelf.domain-service";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
+import { FleetingSecretService } from "@repo/core/modules/flow-secret/services/fleeting-secret/fleeting-secret.service";
 import {
   FlowRunInputsService,
   RUN_INPUTS_FILE_PORT,
@@ -73,6 +74,7 @@ const RUN_INPUTS_FILE = ["verdikt", "flow-run-inputs.json"] as const;
     SecretLookupService,
     FlowSecretService,
     FlowRunInputsService,
+    FleetingSecretService,
     KeptInputsService,
     SetSecretCommandHandler,
     DeleteSecretCommandHandler,

@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type { VariantPlace } from "@repo/core/modules/flow/domain/flow/variant.types";
+import { RUN_REFS } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
 import {
   absoluteVariantDirOf,
   namesAVariant,
@@ -60,7 +61,7 @@ export class VariantPlaceDomainService {
   }
 
   public taskRefs(taskId: string): string {
-    return `refs/verdikt/runs/${taskId}/`;
+    return `${RUN_REFS}/${taskId}/`;
   }
 
   public startRef(step: VariantStepPlace): string {

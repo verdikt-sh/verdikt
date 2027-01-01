@@ -10,6 +10,7 @@ import { useAgentAccountsFeed } from "~/api/agent-account.queries";
 import { useAutomationFeed, useShownTaskFeed } from "~/api/automation.queries";
 import { useCommandQuestionFeed } from "~/api/command-question.queries";
 import { useCostFeed } from "~/api/cost.queries";
+import { useDeviceStorageFeed } from "~/api/device-storage-feed.queries";
 import { useFlowCatalogFeed, useFlowRunFeed } from "~/api/flow.queries";
 import { useLiveScriptsFeed } from "~/api/live-scripts.queries";
 import { usePreferences } from "~/api/preference.queries";
@@ -29,6 +30,7 @@ import { QuitConfirmContainer } from "~/features/session-status/quit-confirm.con
 import { SessionStatusContainer } from "~/features/session-status/session-status.container";
 import { OpenFileContainer } from "~/features/shortcuts/open-file.container";
 import { ShortcutsContainer } from "~/features/shortcuts/shortcuts.container";
+import { SignedOutBannerContainer } from "~/features/signed-out/signed-out-banner.container";
 import { StorageBannerContainer } from "~/features/storage-alert/storage-banner.container";
 import { StorageStatusContainer } from "~/features/storage-alert/storage-status.container";
 import { SyncStatusContainer } from "~/features/sync/sync-status.container";
@@ -65,6 +67,7 @@ function OpenAppFeeds() {
   useAutomationFeed();
   useShownTaskFeed(useOwnTaskId());
   useCostFeed();
+  useDeviceStorageFeed();
 
   return (
     <>
@@ -101,6 +104,7 @@ function RootLayout() {
           <TerminalAttachContainer />
           {open && <OpenAppFeeds />}
           {open && <StorageBannerContainer />}
+          {open && <SignedOutBannerContainer />}
           <Outlet />
         </BannerSlotProvider>
       </TooltipProvider>

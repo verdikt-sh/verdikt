@@ -21,6 +21,7 @@ import type {
   RestoreEnd,
 } from "@repo/core/modules/archive/queries/await-restore/await-restore.response.dto";
 import type { RestoreRunResponseDto } from "@repo/core/modules/archive/queries/get-restore-run/get-restore-run.response.dto";
+import { MovedDocumentsService } from "@repo/core/modules/archive/services/moved-documents/moved-documents.service";
 import { RestoreWatchService } from "@repo/core/modules/archive/services/restore-run/restore-watch.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -108,6 +109,7 @@ export class RestoreRunService
     private readonly sessions: SessionService,
     private readonly ports: PortService,
     private readonly sync: SyncService,
+    private readonly moved: MovedDocumentsService,
     private readonly clock: ClockService,
     logging: LoggingService,
   ) {
@@ -239,7 +241,8 @@ export class RestoreRunService
       conflict = noted;
     };
     const end = await this.ended(run, { ...options, signal, noteConflict });
-    return { ...end, conflict };
+    const lostDocuments = this.moved.takeLost(run.taskId);
+    return { ...end, conflict, lostDocuments };
   }
 
   private async ended(
@@ -269,6 +272,10 @@ export class RestoreRunService
     await settledOrAborted(after, signal);
     signal.throwIfAborted();
     await this.forgetArchiveRun(run.taskId);
+    if (!(await this.moved.bringBack(run.taskId))) {
+      return this.failed(run, { cause: "documents-on-server", detail: null });
+    }
+    signal.throwIfAborted();
     const failure = await this.recreate(run.taskId, branch);
     if (failure !== null) {
       return this.failed(run, failure);
@@ -289,6 +296,7 @@ export class RestoreRunService
     signal.throwIfAborted();
     await this.reach(run, "documents");
     run.putBack(await this.putBackDocuments(run.taskId), this.clock.now());
+    await this.moved.settle(run.taskId);
     signal.throwIfAborted();
     if (!(await this.flows.bringRunsBack(run.taskId, signal))) {
       signal.throwIfAborted();

@@ -8,8 +8,11 @@ function niceStep(smallest: number): number {
   return nice * magnitude;
 }
 
-export function niceScale(most: number): { top: number; ticks: number[] } {
-  const step = niceStep(Math.max(1, most / MOST_STEPS));
+export function niceScale(
+  most: number,
+  mostSteps = MOST_STEPS,
+): { top: number; ticks: number[] } {
+  const step = niceStep(Math.max(1, most / mostSteps));
   const steps = Math.max(1, Math.ceil(most / step));
   return {
     top: steps * step,

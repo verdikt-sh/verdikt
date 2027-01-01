@@ -1,3 +1,4 @@
+import type { DisconnectInput } from "@repo/sdk";
 import {
   useMutation,
   useMutationState,
@@ -15,7 +16,7 @@ export function useDisconnect() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: orpc.sync.disconnect.mutationKey(),
-    mutationFn: (orgId: string) => orpc.sync.disconnect.call({ orgId }),
+    mutationFn: (input: DisconnectInput) => orpc.sync.disconnect.call(input),
     onSettled: () =>
       Promise.all([
         invalidateServerState(queryClient),
@@ -36,7 +37,13 @@ export function useLeaving(): ReadonlySet<string> {
     select: (mutation) => mutation.state.variables,
   });
   return new Set(
-    leaving.filter((orgId): orgId is string => typeof orgId === "string"),
+    leaving.flatMap((input) =>
+      input instanceof Object &&
+      "orgId" in input &&
+      typeof input.orgId === "string"
+        ? [input.orgId]
+        : [],
+    ),
   );
 }
 

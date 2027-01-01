@@ -86,7 +86,9 @@ describe("MoveTaskToPersonalCommandHandler", () => {
   });
 
   function toPersonal(taskId = TASK): Promise<void> {
-    return bed.core.commands.execute(new MoveTaskToPersonalCommand({ taskId }));
+    return bed.core.commands.execute(
+      new MoveTaskToPersonalCommand({ taskId, leavesBehind: false }),
+    );
   }
 
   function toOrganisation(orgId = bed.orgId): Promise<void> {
@@ -712,7 +714,7 @@ describe("MoveTaskToPersonalCommandHandler", () => {
     await reached.promise;
 
     const leaving = bed.core.commands.execute(
-      new DisconnectCommand({ orgId: bed.orgId }),
+      new DisconnectCommand({ orgId: bed.orgId, leavesBehind: false }),
     );
     await vi.waitFor(async () => {
       const identities = await bed.core.module
@@ -911,7 +913,7 @@ describe("MoveTaskToPersonalCommandHandler", () => {
     await toPersonal();
 
     await bed.core.commands.execute(
-      new DisconnectCommand({ orgId: bed.orgId }),
+      new DisconnectCommand({ orgId: bed.orgId, leavesBehind: false }),
     );
 
     await expect(records()).resolves.toEqual([]);

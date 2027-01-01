@@ -97,6 +97,21 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       );
     }
 
+    it("measures the rows of members' threads and comments, by task", async () => {
+      await expect(comments.memberSizes()).resolves.toEqual([]);
+
+      await theirThread();
+
+      await expect(comments.memberSizes()).resolves.toEqual([
+        {
+          orgId: me.orgId,
+          taskId: COMMENT_TASK_ID,
+          bytes: expect.any(Number),
+          rows: 2,
+        },
+      ]);
+    });
+
     it("shows my thread no more once its last comment, their reply, is deleted after mine", async () => {
       await writeCommentThread(bed.commands, {
         threadId: id(10),

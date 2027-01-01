@@ -11,6 +11,7 @@ import {
   type TeamDb,
 } from "@repo/core/modules/team/database/team.tables";
 import { MemberDocumentCopyAggregate } from "@repo/core/modules/team/domain/member-document-copy/member-document-copy.aggregate";
+import { MemberMirrorService } from "@repo/core/modules/team/services/member-mirror/member-mirror.service";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import {
   startDatabaseUnderTest,
@@ -26,6 +27,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
       provide: MEMBER_DOCUMENT_COPY_REPOSITORY,
       useClass: MemberDocumentCopyRepository,
     },
+    MemberMirrorService,
   ],
 })
 class MemberDocumentCopyFixtureModule {}
@@ -38,6 +40,10 @@ const AT = new Date("2026-11-20T10:00:00.123Z");
 
 function taskIdOf(index: number): string {
   return `0193f5a0-7c1e-7a00-8000-${String(index).padStart(12, "0")}`;
+}
+
+function documentIdOf(index: number): string {
+  return `0193f5a0-7c1e-7d00-8000-${String(index).padStart(12, "0")}`;
 }
 
 function copyOf(
@@ -69,6 +75,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
   () => {
     let module: TestingModule;
     let copies: MemberDocumentCopyRepositoryPort;
+    let released: MemberMirrorService;
     let db: TeamDb;
 
     beforeEach(async () => {
@@ -81,6 +88,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       copies = module.get<symbol, MemberDocumentCopyRepositoryPort>(
         MEMBER_DOCUMENT_COPY_REPOSITORY,
       );
+      released = module.get(MemberMirrorService);
       db = module.get<symbol, TeamDb>(TEAM_DB);
     });
 
@@ -113,7 +121,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await db
         .insertInto("member_document")
         .values({
-          id: `0193f5a0-7c1e-7d00-8000-${String(index).padStart(12, "0")}`,
+          id: documentIdOf(index),
           org_id: ORG,
           owner: "member-grace",
           task_id: taskIdOf(index),
@@ -151,7 +159,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       ]);
     });
 
-    it("finds stale the copies of an archived task, a deleted task and a task gone from the mirror, not of a live one", async () => {
+    it("finds stale the copies of a deleted task and a task gone from the mirror, not of a live or an archived one", async () => {
       await mirror(1);
       await mirror(2, { archived: true });
       await mirror(4, { orgId: OTHER_ORG });
@@ -166,13 +174,12 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       const stale = await copies.findStale();
 
       expect(stale.map(({ taskId, path }) => [taskId, path])).toEqual([
-        [taskIdOf(2), "plan.md"],
         [taskIdOf(3), "plan.md"],
         [taskIdOf(4), "plan.md"],
       ]);
     });
 
-    it("finds dropped the copies of a live task whose path the task no longer holds", async () => {
+    it("finds dropped the copies of a mirrored task, archived or not, whose path the task no longer holds", async () => {
       await mirror(1);
       await mirror(2, { archived: true });
       await hold(1, "plan.md");
@@ -187,7 +194,67 @@ describe.runIf(testDatabaseKind() === "sqlite")(
 
       expect(dropped.map(({ taskId, path }) => [taskId, path])).toEqual([
         [taskIdOf(1), "repo/notes.md"],
+        [taskIdOf(2), "plan.md"],
       ]);
+    });
+
+    it("moves the last opening of a held copy, and holds none it had not", async () => {
+      const opened = new Date("2026-11-25T10:00:00.000Z");
+      const saved = copyOf(1);
+      await copies.save(saved);
+
+      await copies.open({ taskId: taskIdOf(1), path: "plan.md", at: opened });
+      await copies.open({ taskId: taskIdOf(2), path: "plan.md", at: opened });
+
+      expect(
+        (await copies.findAll()).map(({ id, lastOpenedAt }) => [
+          id,
+          lastOpenedAt,
+        ]),
+      ).toEqual([[saved.id, opened]]);
+    });
+
+    it("remembers a released document until it is copied again", async () => {
+      const documentId = documentIdOf(1);
+      await mirror(1);
+      await hold(1, "plan.md");
+      const saved = copyOf(1);
+      await copies.save(saved);
+
+      await copies.release({ copy: saved, documentId, at: AT });
+      await copies.release({ copy: saved, documentId, at: AT });
+
+      await expect(copies.findAll()).resolves.toEqual([]);
+      await expect(
+        released.findReleased([documentId, documentIdOf(2)]),
+      ).resolves.toEqual(new Set([documentId]));
+
+      await copies.save(saved);
+
+      await expect(released.findReleased([documentId])).resolves.toEqual(
+        new Set(),
+      );
+    });
+
+    it("forgets the released documents gone from the mirror, and those of an organisation left", async () => {
+      await mirror(1);
+      await hold(1, "plan.md");
+      for (const index of [1, 2]) {
+        await copies.release({
+          copy: copyOf(index),
+          documentId: documentIdOf(index),
+          at: AT,
+        });
+      }
+      const both = [documentIdOf(1), documentIdOf(2)];
+
+      await released.forgetReleased();
+      await expect(released.findReleased(both)).resolves.toEqual(
+        new Set([documentIdOf(1)]),
+      );
+
+      await copies.removeByOrganisation(ORG);
+      await expect(released.findReleased(both)).resolves.toEqual(new Set());
     });
 
     it("removes every copy of one task and leaves the others", async () => {

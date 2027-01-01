@@ -22,11 +22,12 @@ import {
   type MemberDocumentCopyRepositoryPort,
 } from "@repo/core/modules/team/database/member-document-copy/member-document-copy.repository.port";
 import { MemberDocumentCopyAggregate } from "@repo/core/modules/team/domain/member-document-copy/member-document-copy.aggregate";
+import { SMALL_DOCUMENT_BYTES } from "@repo/core/modules/team/domain/services/document-keeping/document-keeping.domain-service";
 import { BoardService } from "@repo/core/modules/team/services/board/board.service";
 import { DueMemberDocumentsService } from "@repo/core/modules/team/services/member-document-copy/due-member-documents.service";
+import { HeldMemberDocumentsService } from "@repo/core/modules/team/services/member-document-copy/held-member-documents.service";
 import {
   BACKGROUND_COPIES_AT_ONCE,
-  BACKGROUND_COPY_BYTES,
   MemberDocumentCopyService,
 } from "@repo/core/modules/team/services/member-document-copy/member-document-copy.service";
 import { MemberDocumentReaderService } from "@repo/core/modules/team/services/member-document-reader/member-document-reader.service";
@@ -109,7 +110,7 @@ describe("MemberDocumentCopyService", () => {
         taskId: theirTaskId(index),
         path: "plan.md",
         contentHash: "a".repeat(64),
-        at: AT,
+        at: new Date(),
       }),
     );
   }
@@ -125,7 +126,7 @@ describe("MemberDocumentCopyService", () => {
         taskId: theirTaskId(1),
         path,
         contentHash: "a".repeat(64),
-        at: AT,
+        at: new Date(),
       }),
     );
   }
@@ -516,7 +517,7 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
         taskId: theirTaskId(2),
         path: "plan.md",
         contentHash: "a".repeat(64),
-        at: AT,
+        at: new Date(),
       }),
     );
     await service.wake();
@@ -653,7 +654,7 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
   it("never asks for a document above 1 MiB, and keeps it once read on demand", async () => {
     const large = await shelveTheirDocument(bed, {
       index: 1,
-      text: "x".repeat(BACKGROUND_COPY_BYTES + 1),
+      text: "x".repeat(SMALL_DOCUMENT_BYTES + 1),
       path: "large.md",
     });
     const reads = vi.spyOn(bed.server, "readDocument");
@@ -707,7 +708,9 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
 
   it("leaves no timer behind once a pass is done", async () => {
     const documents = await shelve(3);
-    vi.useFakeTimers({ toFake: ["setTimeout", "setInterval"] });
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+    });
 
     await pull(documents);
     await service.wake();
@@ -801,6 +804,9 @@ describe("MemberDocumentCopyService, copying many documents to the disk of this 
     const files = await filesUnder(join(root, TEAM_ORG, theirTaskId(1)));
     expect(files).toHaveLength(MANY_DOCUMENTS);
     expect(files.filter((name) => name.endsWith(".writing"))).toEqual([]);
+    const held = await bed.module.get(HeldMemberDocumentsService).findHeld();
+    expect(new Set(held.map(({ path }) => path)).size).toBe(MANY_DOCUMENTS);
+    expect(held).toHaveLength(MANY_DOCUMENTS);
 
     await bed.module.get(MemberDocumentCopyService).wake();
 

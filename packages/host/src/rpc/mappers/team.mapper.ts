@@ -1,5 +1,6 @@
 import { PickUpMemberTaskCommand } from "@repo/core/modules/team/commands/pick-up-member-task/pick-up-member-task.command";
 import { PutDownMemberTaskCommand } from "@repo/core/modules/team/commands/put-down-member-task/put-down-member-task.command";
+import { WarmMemberTaskCommand } from "@repo/core/modules/team/commands/warm-member-task/warm-member-task.command";
 import { GetBoardQuery } from "@repo/core/modules/team/queries/get-board/get-board.query";
 import type { GetBoardResponseDto } from "@repo/core/modules/team/queries/get-board/get-board.response.dto";
 import { GetMemberTaskQuery } from "@repo/core/modules/team/queries/get-member-task/get-member-task.query";
@@ -28,6 +29,8 @@ import type {
   PickUpRepoInput,
   ReadMemberDocumentInput,
   TaskActivity,
+  WarmedTask,
+  WarmTaskInput,
 } from "@repo/sdk";
 
 export { toFileRead as toMemberDocumentRead } from "@repo/host/rpc/mappers/document.mapper";
@@ -42,7 +45,13 @@ function toCard(card: CoreCard): Card {
     taskId: card.taskId,
     memberId: card.memberId,
     title: card.title,
-    documents: card.documents,
+    documents: {
+      count: card.documents.count,
+      awayBytes: card.documents.awayBytes,
+      isLoading: card.documents.isLoading,
+      keptUntil: card.documents.keptUntil?.toISOString() ?? null,
+      isPinned: card.documents.isPinned,
+    },
     changedAt: card.changedAt.toISOString(),
     activity: card.activity === null ? null : toTaskActivity(card.activity),
   };
@@ -156,6 +165,12 @@ export function toMemberTask(read: MemberTaskRead | null): MemberTaskView {
       openComments: document.openComments,
       title: document.title,
       excerpt: document.excerpt,
+      keeping: {
+        isAway: document.keeping.isAway,
+        isLoading: document.keeping.isLoading,
+        keptUntil: document.keeping.keptUntil?.toISOString() ?? null,
+        isPinned: document.keeping.isPinned,
+      },
     })),
     next: read.next,
   };
@@ -172,4 +187,14 @@ export function toPutDownMemberTaskCommand({
   taskId,
 }: PutDownInput): PutDownMemberTaskCommand {
   return new PutDownMemberTaskCommand({ taskId });
+}
+
+export function toWarmMemberTaskCommand({
+  taskId,
+}: WarmTaskInput): WarmMemberTaskCommand {
+  return new WarmMemberTaskCommand({ taskId });
+}
+
+export function toWarmedTask({ downloaded, away }: WarmedTask): WarmedTask {
+  return { downloaded, away };
 }

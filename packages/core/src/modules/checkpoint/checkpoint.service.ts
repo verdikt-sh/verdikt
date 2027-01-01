@@ -16,7 +16,11 @@ import type {
   RunCodeInput,
   RunsOfTask,
 } from "@repo/core/modules/checkpoint/domain/checkpoint/run-code.types";
-import { CheckpointRefDomainService } from "@repo/core/modules/checkpoint/domain/services/checkpoint-ref/checkpoint-ref.domain-service";
+import {
+  CheckpointRefDomainService,
+  type CodeKept,
+  VERDIKT_REFS,
+} from "@repo/core/modules/checkpoint/domain/services/checkpoint-ref/checkpoint-ref.domain-service";
 import { CodeRefusalDomainService } from "@repo/core/modules/checkpoint/domain/services/code-refusal/code-refusal.domain-service";
 import { BranchChoiceService } from "@repo/core/modules/checkpoint/services/branch-choice/branch-choice.service";
 import {
@@ -55,6 +59,8 @@ export type {
   RunCodeCounts,
   TakenCheckpoint,
 };
+
+export type KeptPlaces = ReadonlyMap<string, readonly string[]>;
 
 export interface OutlookInput {
   taskId: string;
@@ -353,6 +359,75 @@ export class CheckpointService {
       await this.branches.forget(taskId);
       await this.journal.forget(taskId);
     });
+  }
+
+  public async keptIn(roots: readonly string[]): Promise<KeptPlaces> {
+    const places = new Map<string, string[]>();
+    for (const root of roots) {
+      const keys = new Set(
+        (await this.refsIn(root)).flatMap((ref) => {
+          const kept = this.refs.keptBy(ref);
+          return kept === null ? [] : [this.keyOf(kept)];
+        }),
+      );
+      for (const key of keys) {
+        places.set(key, [...(places.get(key) ?? []), root]);
+      }
+    }
+    return places;
+  }
+
+  public removeKept(
+    kept: CodeKept,
+    { places, isFree }: { places: KeptPlaces; isFree: () => Promise<boolean> },
+  ): Promise<boolean> {
+    return this.queue.run(kept.taskId, async () => {
+      const roots = places.get(this.keyOf(kept)) ?? [];
+      const isHalfway =
+        (await this.journal.of(kept.taskId))?.state === "under-way";
+      return (
+        roots.length > 0 &&
+        !isHalfway &&
+        (await isFree()) &&
+        this.removeFrom(kept, roots)
+      );
+    });
+  }
+
+  private async removeFrom(
+    kept: CodeKept,
+    roots: readonly string[],
+  ): Promise<boolean> {
+    const prefixes = this.refs.keptOf(kept);
+    for (const ref of this.taken) {
+      if (prefixes.some((prefix) => ref.startsWith(prefix))) {
+        this.taken.delete(ref);
+      }
+    }
+    for (const root of roots) {
+      for (const prefix of prefixes) {
+        if (!(await this.git.deleteRefs({ root, prefix }))) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  private keyOf({ taskId, kind }: CodeKept): string {
+    return `${kind}/${taskId}`;
+  }
+
+  private async refsIn(root: string): Promise<string[]> {
+    try {
+      const refs = await this.git.refsUnder({ root, prefix: VERDIKT_REFS });
+      return refs.map(({ ref }) => ref);
+    } catch (error) {
+      this.logger.warn("the code kept in a repository could not be listed", {
+        err: error,
+      });
+      return [];
+    }
   }
 
   private async inWorkspace<T>(

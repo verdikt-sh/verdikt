@@ -9,13 +9,12 @@ import type {
   InsightsOverview,
   InsightsSkills,
   InsightsSkillsInput,
-  InsightsStorage,
-  InsightsStorageInput,
+  InsightsStorageBreakdown,
+  SendCoverage,
 } from "@repo/sdk";
 import {
   keepPreviousData,
   useQuery,
-  useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
 
@@ -93,23 +92,16 @@ export function useInsightsLoad(
   );
 }
 
-export function useInsightsStorage(
-  input: InsightsStorageInput,
-): UseQueryResult<InsightsStorage> {
+export function useStorageBreakdown(
+  orgId: string,
+): UseQueryResult<InsightsStorageBreakdown> {
   return useQuery(
-    orpc.insights.storage.queryOptions({
-      input,
-      placeholderData: keepPreviousData,
-    }),
+    orpc.insights.storageBreakdown.queryOptions({ input: { orgId } }),
   );
 }
 
-export function useReadStorageAgain(
-  input: InsightsStorageInput,
-): () => Promise<InsightsStorage> {
-  const queryClient = useQueryClient();
-  return () =>
-    queryClient.query(
-      orpc.insights.storage.queryOptions({ input, staleTime: 0 }),
-    );
+export function useSendCoverage(orgId: string): UseQueryResult<SendCoverage> {
+  return useQuery(
+    orpc.deviceStorage.sendCoverage.queryOptions({ input: { orgId } }),
+  );
 }

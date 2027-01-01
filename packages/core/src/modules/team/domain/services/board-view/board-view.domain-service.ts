@@ -53,6 +53,12 @@ export class BoardViewDomainService {
         openComments: document.openComments,
         title: document.title,
         excerpt: document.excerpt,
+        keeping: {
+          isAway: document.keeping.isAway,
+          isLoading: document.keeping.isLoading,
+          keptUntil: document.keeping.keptUntil?.toISOString() ?? null,
+          isPinned: document.keeping.isPinned,
+        },
       })),
       next,
     };
@@ -63,7 +69,13 @@ export class BoardViewDomainService {
       taskId: card.taskId,
       memberId: card.memberId,
       title: card.title,
-      documents: card.documents,
+      documents: {
+        count: card.documents.count,
+        awayBytes: card.documents.awayBytes,
+        isLoading: card.documents.isLoading,
+        keptUntil: card.documents.keptUntil?.toISOString() ?? null,
+        isPinned: card.documents.isPinned,
+      },
       changedAt: card.changedAt.toISOString(),
       activity: card.activity,
     };

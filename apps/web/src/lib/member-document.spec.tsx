@@ -21,6 +21,7 @@ function memberDocument(
     openComments: 0,
     title: null,
     excerpt: null,
+    keeping: null,
     ...fields,
   };
 }

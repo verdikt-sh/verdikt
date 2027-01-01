@@ -1,8 +1,7 @@
-import { dirname, join } from "node:path";
-
 import { Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreDeviceStorageModule } from "@repo/core/modules/device-storage/device-storage.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { InMemorySkillUseFileAdapter } from "@repo/core/modules/skill-use/adapters/skill-use-file/in-memory-skill-use-file.adapter";
@@ -27,6 +26,7 @@ export const SKILL_USE_FILE_NAME = "skill-uses.jsonl";
 
 @Module({
   imports: [
+    CoreDeviceStorageModule,
     CorePreferenceModule,
     CoreTaskModule,
     CoreWorktreeModule,
@@ -39,9 +39,7 @@ export const SKILL_USE_FILE_NAME = "skill-uses.jsonl";
       useFactory: (config: CoreConfigService): SkillUseFilePort =>
         config.getAdapterMode() === "fake"
           ? new InMemorySkillUseFileAdapter()
-          : new NodeSkillUseFileAdapter(
-              join(dirname(config.getSqlitePath()), SKILL_USE_FILE_NAME),
-            ),
+          : new NodeSkillUseFileAdapter(config.dataPath(SKILL_USE_FILE_NAME)),
       inject: [CoreConfigService],
     },
     CoreDatabaseModule.provideTables(SKILL_USE_DB),

@@ -2,6 +2,7 @@ import type { MemberDocument } from "@repo/sdk";
 import { useId } from "react";
 
 import { GroupTitle } from "~/components/group-title";
+import { KeepDocuments } from "~/components/keep-documents";
 import {
   FileGroups,
   NoDocumentsYet,
@@ -17,13 +18,16 @@ import {
 } from "~/features/reader/hooks/use-file-search";
 import { useOpenFile } from "~/features/reader/hooks/use-open-file";
 import { editorLabel } from "~/features/reader/lib/opens-where";
+import { useKeepDocuments } from "~/hooks/use-keep-documents";
 import { useNow } from "~/hooks/use-now";
+import { staysOf } from "~/lib/document-stay";
 import { memberDocumentsOf } from "~/lib/member-document";
 
 type MemberFilesPopoverProps = {
   taskId: string;
   branch: string | null;
   documents: readonly MemberDocument[];
+  archived: boolean;
   openTabs: readonly string[];
   onCopyBranch: (branch: string) => void;
   onWarm: () => void;
@@ -41,14 +45,20 @@ const EDITOR_NAME = editorLabel(undefined);
 export function MemberFiles({
   taskId,
   documents,
+  archived,
   openTabs,
   onWarm,
   onOpened = () => undefined,
 }: MemberFilesProps) {
   const listId = useId();
   const now = useNow();
+  const keeping = useKeepDocuments({ taskId, documents, archived });
   const openFile = useOpenFile(taskId);
-  const files = taskFilesOf(memberDocumentsOf(documents), now);
+  const shown = memberDocumentsOf(documents);
+  const files = taskFilesOf(shown, {
+    readAt: now,
+    stays: staysOf(shown, { documents, now }),
+  });
   const search = useFileSearch({
     listId,
     documents: files,
@@ -103,6 +113,9 @@ export function MemberFiles({
                 ))}
               </div>
             )}
+            <div className="px-2 pt-2">
+              <KeepDocuments keeping={keeping} />
+            </div>
           </>
         )}
       </div>

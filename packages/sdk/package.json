@@ -32,6 +32,8 @@
     "./preference": "./src/preference.contract.ts",
     "./release": "./src/release.contract.ts",
     "./repo": "./src/repo.contract.ts",
+    "./rule-pattern": "./src/rule-pattern.ts",
+    "./send-rule": "./src/send-rule.ts",
     "./server": "./src/server.contract.ts",
     "./session": "./src/session.contract.ts",
     "./start-choice": "./src/start-choice.ts",
@@ -55,6 +57,7 @@
   "dependencies": {
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
+    "@repo/server-contract": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

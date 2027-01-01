@@ -85,6 +85,10 @@ export class ConversationQueueService {
     looked.resolve();
   }
 
+  public apart<T>(conversationId: string, work: () => Promise<T>): Promise<T> {
+    return this.queue.run(conversationId, work);
+  }
+
   public async start<T>(
     sessionId: string,
     { signal, runId, start }: QueuedStart<T>,

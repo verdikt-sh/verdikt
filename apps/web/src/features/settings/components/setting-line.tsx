@@ -28,6 +28,7 @@ type SettingChoiceProps<Value extends string> = SettingName & {
   detail?: ReactNode;
   value: Value;
   options: readonly { value: Value; label: string }[];
+  disabled?: boolean;
   onValueChange: (value: Value) => void;
 };
 
@@ -93,6 +94,7 @@ export function SettingSwitch({
 export function SettingChoice<Value extends string>({
   value,
   options,
+  disabled = false,
   onValueChange,
   ...line
 }: SettingChoiceProps<Value>) {
@@ -105,6 +107,7 @@ export function SettingChoice<Value extends string>({
         aria-labelledby={titleId}
         aria-describedby={line.detail === undefined ? undefined : detailId}
         value={value}
+        disabled={disabled}
         onValueChange={(picked) => {
           const chosen = options.find((option) => option.value === picked);
           if (chosen !== undefined) {

@@ -184,6 +184,7 @@ describe("SyncLeaveService", () => {
         member_task_state: "active",
         state: "on",
         created_at: AT,
+        updated_at: AT,
       })
       .execute();
   }
@@ -225,7 +226,9 @@ describe("SyncLeaveService", () => {
   }
 
   function disconnect(): Promise<void> {
-    return bed.commands.execute(new DisconnectCommand({ orgId: NORTHWIND_ID }));
+    return bed.commands.execute(
+      new DisconnectCommand({ orgId: NORTHWIND_ID, leavesBehind: false }),
+    );
   }
 
   it("gives my tasks, comments and documents of the organisation back to Personal", async () => {

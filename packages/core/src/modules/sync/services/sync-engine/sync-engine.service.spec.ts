@@ -46,6 +46,7 @@ import {
   type DocumentBed,
   documentTaskId,
 } from "@repo/core/test-utils/document-testing";
+import { ruleSending } from "@repo/core/test-utils/sending-testing";
 import {
   CONNECTED_ORGANISATION_ID,
   withoutComputerName,
@@ -214,7 +215,9 @@ describe("SyncEngineService", () => {
     return (await organisations.findAttached()).at(0) ?? null;
   }
 
-  async function connect(): Promise<void> {
+  async function connect(
+    beforeSync: () => Promise<void> = () => Promise.resolve(),
+  ): Promise<void> {
     await server.connect({
       server: "https://verdikt.northwind.dev",
       email: EMAIL,
@@ -227,6 +230,7 @@ describe("SyncEngineService", () => {
       owner: membership?.memberId ?? "",
     };
     await writtenIn(bed.module, member);
+    await beforeSync();
     await engine.wake(null);
   }
 
@@ -1146,6 +1150,37 @@ describe("SyncEngineService", () => {
       await connect();
 
       expect(steps).toEqual(["task.save", "content", "document.save"]);
+    });
+
+    it("ends the first upload without the documents turned off, and sends them once they are required", async () => {
+      await bed.createTask({ index: 1, title: "Fix the login" });
+      for (let index = 1; index <= 45; index += 1) {
+        bed.disk.writeFile({
+          path: `${bed.taskFolderOf("fix-the-login")}/plan-${String(index)}.md`,
+          content: `# Plan ${String(index)}`,
+        });
+      }
+
+      await connect(() =>
+        ruleSending(bed.module, {
+          orgId: member.orgId,
+          rules: { documents: "never" },
+        }),
+      );
+
+      expect(rowsOf(attempts, "document.save")).toEqual([]);
+      await expect(attachedRow()).resolves.toMatchObject({ stage: "live" });
+      await expect(shownState()).resolves.toBe("synced");
+
+      await ruleSending(bed.module, {
+        orgId: member.orgId,
+        rules: { documents: "required" },
+      });
+      await engine.wake(null);
+
+      const sent = rowsOf(attempts, "document.save");
+      expect(new Set(sent).size).toBe(46);
+      expect(sent).toHaveLength(46);
     });
 
     it("counts the documents of the first upload, and waits for the next trigger while their content cannot reach the server", async () => {

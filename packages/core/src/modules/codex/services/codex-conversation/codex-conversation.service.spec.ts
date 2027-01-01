@@ -44,6 +44,10 @@ describe("CodexConversationService", () => {
     expect(conversation.folder()).toBe("/work/codex/sessions");
   });
 
+  it("keeps the whole of a conversation in its file", () => {
+    expect(conversation.sidePlaces).toBeNull();
+  });
+
   it.each([
     { inside: ["2026", "12", "25", FILE], named: true },
     { inside: ["2026", "12", FILE], named: false },

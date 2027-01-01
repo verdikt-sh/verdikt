@@ -27,6 +27,7 @@ export interface ProcessOwner {
     | "tool-call"
     | "mcp-server"
     | "variant-clone"
+    | "stored-files"
     | "lane-worktree"
     | "claude-account"
     | "agent-account";

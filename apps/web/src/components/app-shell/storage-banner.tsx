@@ -1,12 +1,21 @@
 import { BannerPortal } from "~/components/app-shell/banner-slot";
-import { Banner } from "~/components/ui/banner";
+import { Banner, type BannerAction } from "~/components/ui/banner";
 import { WarningDot } from "~/components/ui/warning-dot";
-import { MESSAGES, messageOf } from "~/lib/messages";
+import { MESSAGES } from "~/lib/messages";
 
-type StorageBannerProps = { organisation: string; onDismiss: () => void };
+type StorageBannerProps = {
+  title: string;
+  detail: string | undefined;
+  actions?: BannerAction[];
+  onDismiss: () => void;
+};
 
-export function StorageBanner({ organisation, onDismiss }: StorageBannerProps) {
-  const message = messageOf("STORAGE.RUNNING_OUT", { organisation });
+export function StorageBanner({
+  title,
+  detail,
+  actions = [],
+  onDismiss,
+}: StorageBannerProps) {
   return (
     <BannerPortal>
       <div className="shrink-0 px-4 py-3">
@@ -15,9 +24,10 @@ export function StorageBanner({ organisation, onDismiss }: StorageBannerProps) {
           role="status"
           edge="around"
           icon={<WarningDot />}
-          title={message.text}
-          detail={message.detail}
+          title={title}
+          detail={detail}
           actions={[
+            ...actions,
             {
               label: MESSAGES["STORAGE.RUNNING_OUT"].action,
               onClick: onDismiss,

@@ -5,7 +5,16 @@ import {
 } from "@repo/core/modules/comment/database/comment.tables";
 import { type Expression, expressionBuilder, type SqlBool, sql } from "kysely";
 
+const ROW_FRAME_BYTES = 200;
+
 export type OpenThreadCounts = ReadonlyMap<string, ReadonlyMap<string, number>>;
+
+export interface MemberCommentSize {
+  orgId: string;
+  taskId: string;
+  bytes: number;
+  rows: number;
+}
 
 interface OpenThreadRow {
   task_id: string;
@@ -34,6 +43,38 @@ export class CommentCountService {
       counts.set(row.task_id, paths);
     }
     return counts;
+  }
+
+  public async memberSizes(): Promise<MemberCommentSize[]> {
+    const { rows } = await sql<{
+      org_id: string;
+      task_id: string;
+      bytes: number | string;
+      kept: number | string;
+    }>`
+      with held as (
+        select org_id, task_id,
+               octet_length(path) + octet_length(anchor_json) + ${sql.lit(ROW_FRAME_BYTES)} as bytes
+          from member_comment_thread
+        union all
+        select member_comment.org_id,
+               coalesce(theirs.task_id, mine.task_id) as task_id,
+               octet_length(member_comment.body) + ${sql.lit(ROW_FRAME_BYTES)} as bytes
+          from member_comment
+          left join member_comment_thread as theirs on theirs.id = member_comment.thread_id
+          left join comment_thread as mine on mine.id = member_comment.thread_id
+      )
+      select org_id, task_id, sum(bytes) as bytes, count(*) as kept
+        from held
+       where task_id is not null
+       group by org_id, task_id
+    `.execute(this.db);
+    return rows.map((row) => ({
+      orgId: row.org_id,
+      taskId: row.task_id,
+      bytes: Number(row.bytes),
+      rows: Number(row.kept),
+    }));
   }
 
   public async hasMemberComments(taskId: string): Promise<boolean> {

@@ -210,6 +210,13 @@ export type ConversationPlacesAsk =
   | { sessionIds: readonly string[] }
   | { conversationIds: readonly string[] };
 
+export interface TaskConversation {
+  sessionId: string;
+  taskId: string;
+  conversationId: string;
+  file: string;
+}
+
 export interface SessionConversation {
   sessionId: string;
   conversationId: string;

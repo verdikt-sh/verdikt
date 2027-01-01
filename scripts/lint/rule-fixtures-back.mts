@@ -321,6 +321,19 @@ function moduleLayout(home: string, modules: string): Sample[] {
       silent: [],
     },
     {
+      guards: "a module places a file beside the database itself",
+      path: `${home}/services/lint-fixture-data/lint-fixture-data.service.ts`,
+      source: lines(
+        `import type { CoreConfigService } from "@repo/core/modules/config/config.service";`,
+        "",
+        "export function lintFixtureData(config: CoreConfigService): string {",
+        "  return config.getSqlitePath();",
+        "}",
+      ),
+      fires: ["verdikt-core/places-data-only-in-config"],
+      silent: [],
+    },
+    {
       guards: "a module reads the types of another module's port",
       path: `${home}/services/lint-fixture-port-type/lint-fixture-port-type.service.ts`,
       source: lines(

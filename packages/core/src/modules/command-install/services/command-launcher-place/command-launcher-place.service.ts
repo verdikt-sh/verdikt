@@ -129,14 +129,14 @@ export class CommandLauncherPlaceService {
   private target(): CommandLauncherTarget | null {
     const executable = this.config.getAgentCommandExecutable();
     const client = this.config.getCommandClient();
-    const database = this.config.findSqlitePath();
-    return executable === null || client === null || database === null
+    const dataFolder = this.config.findDataFolder();
+    return executable === null || client === null || dataFolder === null
       ? null
       : {
           name: NAMES[this.config.getReleaseChannel()],
           executable,
           client,
-          dataFolder: dirname(database),
+          dataFolder,
           opens: this.config.getReleaseChannel() !== "dev",
         };
   }

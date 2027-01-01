@@ -10,7 +10,7 @@ export const DEFAULT_LOAD_TIMINGS = {
 
 export const DEFAULT_LOAD_RETENTION = {
   minuteDays: 7,
-  hourDays: 90,
+  unsentHourDays: 365,
 };
 
 export type LoadTimings = typeof DEFAULT_LOAD_TIMINGS;

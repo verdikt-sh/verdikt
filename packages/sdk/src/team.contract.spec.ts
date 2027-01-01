@@ -12,13 +12,21 @@ import {
   memberTaskViewSchema,
   pickUpInputSchema,
   readMemberDocumentInputSchema,
+  warmedTaskSchema,
+  warmTaskInputSchema,
 } from "./team.contract.js";
 
 const CARD = {
   taskId: "0193f5a0-7c1e-7a00-8000-000000000001",
   memberId: "0190a3c2-7b1e-7c00-8000-0000000000e2",
   title: "Their task",
-  documents: 2,
+  documents: {
+    count: 2,
+    awayBytes: 2048,
+    isLoading: false,
+    keptUntil: "2026-11-10T09:00:00.000Z",
+    isPinned: false,
+  },
   changedAt: "2026-11-03T09:00:00.000Z",
   activity: null,
 };
@@ -45,18 +53,25 @@ const TASK = {
       openComments: 1,
       title: null,
       excerpt: null,
+      keeping: {
+        isAway: true,
+        isLoading: false,
+        keptUntil: null,
+        isPinned: false,
+      },
     },
   ],
   next: 4,
 };
 
 describe("teamContract", () => {
-  it("is mounted on the host contract as team, with its board, its task, their streams, the content of a document, its bytes, the path of its copy, the repository a member task would be picked up in, the pick up of a member task and its put down", () => {
+  it("is mounted on the host contract as team, with its board, its task, their streams, the warming of a task, the content of a document, its bytes, the path of its copy, the repository a member task would be picked up in, the pick up of a member task and its put down", () => {
     expect(Object.keys(hostContract.team)).toEqual([
       "board",
       "watchBoard",
       "task",
       "watchTask",
+      "warmTask",
       "readDocument",
       "readDocumentBytes",
       "documentPath",
@@ -77,6 +92,27 @@ describe("teamContract", () => {
       readMemberDocumentInputSchema.safeParse({
         ...input,
         path: "a".repeat(1025),
+      }).success,
+    ).toBe(false);
+  });
+
+  it("warms a task by its id, and answers what came and what stays away", () => {
+    expect(warmTaskInputSchema.safeParse({ taskId: "t1" }).success).toBe(false);
+    expect(warmedTaskSchema.parse({ downloaded: 2, away: 1 })).toEqual({
+      downloaded: 2,
+      away: 1,
+    });
+  });
+
+  it("refuses a document neither here, loading nor away", () => {
+    const [document] = TASK.documents;
+
+    expect(
+      memberTaskViewSchema.safeParse({
+        ...TASK,
+        documents: [
+          { ...document, keeping: { ...document?.keeping, isAway: "gone" } },
+        ],
       }).success,
     ).toBe(false);
   });

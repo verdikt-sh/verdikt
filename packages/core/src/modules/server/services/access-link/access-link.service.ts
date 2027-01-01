@@ -36,6 +36,7 @@ import type {
   OpenedAccessLink,
 } from "@repo/core/modules/server/services/access-link/access-link.types";
 import { CONVERSATIONS_FEATURE } from "@repo/server-contract/protocol";
+import { SEND_KINDS } from "@repo/server-contract/send-rule";
 
 interface Pending {
   opened: OpenedAccessLink;
@@ -43,6 +44,18 @@ interface Pending {
   host: string;
   inspected: AccessLink | null;
   inspecting: Promise<AccessLink> | null;
+}
+
+function namedRules(
+  rules: InspectedAccessLink["sendRules"],
+): AccessLink["sendRules"] {
+  if (rules === null) {
+    return null;
+  }
+  return SEND_KINDS.flatMap((kind) => {
+    const named = rules.find((entry) => entry.kind === kind);
+    return named === undefined ? [] : [{ kind, rule: named.rule }];
+  });
 }
 
 interface Acceptance {
@@ -154,6 +167,7 @@ export class AccessLinkService {
               origin,
               CONVERSATIONS_FEATURE,
             ),
+            sendRules: namedRules(found.sendRules),
           };
     pending.inspected = inspected;
     return inspected;
@@ -233,6 +247,7 @@ export class AccessLinkService {
       invitedBy: null,
       email: null,
       copiesConversations: false,
+      sendRules: null,
     };
   }
 

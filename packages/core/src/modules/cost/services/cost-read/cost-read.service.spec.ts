@@ -4,6 +4,7 @@ import { GetTaskCostQuery } from "@repo/core/modules/cost/queries/get-task-cost/
 import type { GetTaskCostResponseDto } from "@repo/core/modules/cost/queries/get-task-cost/get-task-cost.response.dto";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
 import { openCostGap, saveCosts } from "@repo/core/test-utils/cost-testing";
 import {
   bootDocuments,
@@ -244,5 +245,31 @@ describe("the cost of a task", () => {
       .attachOrganisation({ orgId: ORG, owner: ME });
 
     await expect(costOf(THEIR_TASK)).resolves.toBeNull();
+  });
+
+  it("says that a conversation is only on the server, instead of deleted", async () => {
+    vi.spyOn(
+      bed.module.get(SessionService).kept,
+      "movedAmong",
+    ).mockResolvedValue(new Set(["conversation of moved"]));
+    for (const sessionId of ["moved", "deleted"]) {
+      await openCostGap(bed.module, {
+        taskId: TASK,
+        sessionId,
+        reason: "file-gone",
+      });
+    }
+
+    const cost = await costOf(TASK);
+
+    expect(
+      cost?.sessions.map(({ sessionId, amount }) => [
+        sessionId,
+        amount.notKnown.map(({ reason }) => reason),
+      ]),
+    ).toEqual([
+      ["moved", ["only-on-server"]],
+      ["deleted", ["file-gone"]],
+    ]);
   });
 });

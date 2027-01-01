@@ -1,10 +1,9 @@
-import { dirname, join } from "node:path";
-
 import { Module } from "@nestjs/common";
 import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-account.module";
 import { CoreAgentProviderModule } from "@repo/core/modules/agent-provider/agent-provider.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreDeviceStorageModule } from "@repo/core/modules/device-storage/device-storage.module";
 import { FAKE_AGENT_PLUGIN_FOLDER } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.constants";
 import {
   AGENT_PLUGIN_PORT,
@@ -80,10 +79,12 @@ import {
 import { ConversationQueueService } from "@repo/core/modules/session/services/conversation-queue/conversation-queue.service";
 import { EarlierConversationService } from "@repo/core/modules/session/services/earlier-conversation/earlier-conversation.service";
 import { EarlierStepService } from "@repo/core/modules/session/services/earlier-step/earlier-step.service";
+import { KeptConversationService } from "@repo/core/modules/session/services/kept-conversation/kept-conversation.service";
 import { SessionAgentService } from "@repo/core/modules/session/services/session-agent/session-agent.service";
 import { SessionCommandChannelService } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
 import { SessionConversationBringBackService } from "@repo/core/modules/session/services/session-conversation-bring-back/session-conversation-bring-back.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
+import { SessionCopyService } from "@repo/core/modules/session/services/session-copy/session-copy.service";
 import { SessionCountService } from "@repo/core/modules/session/services/session-count/session-count.service";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import {
@@ -102,6 +103,7 @@ import {
 } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.config";
 import { SessionLastReplyService } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.service";
 import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
+import { SessionLeavingService } from "@repo/core/modules/session/services/session-leaving/session-leaving.service";
 import { SessionMailboxService } from "@repo/core/modules/session/services/session-mailbox/session-mailbox.service";
 import { SessionMessageService } from "@repo/core/modules/session/services/session-message/session-message.service";
 import { SessionOpeningService } from "@repo/core/modules/session/services/session-opening/session-opening.service";
@@ -124,6 +126,7 @@ import {
 } from "@repo/core/modules/session/services/session-status-report/session-status-report.config";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
+import { SessionStorageService } from "@repo/core/modules/session/services/session-storage/session-storage.service";
 import { SessionTitleService } from "@repo/core/modules/session/services/session-title/session-title.service";
 import { SessionToolQuestionService } from "@repo/core/modules/session/services/session-tool-question/session-tool-question.service";
 import {
@@ -138,9 +141,14 @@ import { SessionWriteService } from "@repo/core/modules/session/services/session
 import { SessionService } from "@repo/core/modules/session/session.service";
 
 @Module({
-  imports: [CoreAgentAccountModule, CoreAgentProviderModule],
+  imports: [
+    CoreAgentAccountModule,
+    CoreAgentProviderModule,
+    CoreDeviceStorageModule,
+  ],
   providers: [
     CoreDatabaseModule.provideTables(SESSION_DB),
+    CoreDatabaseModule.provideReader(),
     { provide: SESSION_REPOSITORY, useClass: SessionRepository },
     { provide: SESSION_EVENT_REPOSITORY, useClass: SessionEventRepository },
     { provide: SESSION_SCREEN_REPOSITORY, useClass: SessionScreenRepository },
@@ -188,7 +196,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
               client,
             })
           : new FileAgentPluginAdapter({
-              folder: join(dirname(config.getSqlitePath()), "agent-plugin"),
+              folder: config.dataPath("agent-plugin"),
               executable,
               client,
             });
@@ -201,7 +209,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
         config.getAdapterMode() === "fake"
           ? new FakeCommandMailboxAdapter()
           : new FileCommandMailboxAdapter({
-              folder: join(dirname(config.getSqlitePath()), "command-mailbox"),
+              folder: config.dataPath("command-mailbox"),
             }),
       inject: [CoreConfigService],
     },
@@ -211,7 +219,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
         config.getAdapterMode() === "fake"
           ? new FakeWorkflowRunAdapter()
           : new ClaudeWorkflowRunAdapter({
-              root: join(dirname(config.getSqlitePath()), "workflows"),
+              root: config.dataPath("workflows"),
             }),
       inject: [CoreConfigService],
     },
@@ -221,7 +229,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
         config.getAdapterMode() === "fake"
           ? new InMemoryConversationStoreAdapter()
           : new FileConversationStoreAdapter({
-              root: join(dirname(config.getSqlitePath()), "conversations"),
+              root: config.dataPath("conversations"),
             }),
       inject: [CoreConfigService],
     },
@@ -258,6 +266,9 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionEventLogService,
     SessionStatusService,
     SessionConversationBringBackService,
+    KeptConversationService,
+    SessionCopyService,
+    SessionLeavingService,
     SessionConversationService,
     SessionCountService,
     ConversationHistoryService,
@@ -286,6 +297,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionRecordService,
     SessionProgramService,
     SessionRightsService,
+    SessionStorageService,
     SessionMessageService,
     SessionService,
     CreateSessionCommandHandler,

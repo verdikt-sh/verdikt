@@ -3,11 +3,17 @@ import type { BoardMember } from "@repo/sdk";
 import { MemberAvatar } from "~/components/member-avatar";
 import { VirtualColumnList } from "~/components/virtual-columns";
 import { BoardCard } from "~/features/board/components/board-card";
+import type { Warming } from "~/features/board/hooks/use-warm-on-point";
 import { showsActivity } from "~/features/board/lib/card-activity";
 import { readBoardCard, useBoardColumn } from "~/features/board/stores/board";
 import { formatCount } from "~/lib/count";
 
-type BoardColumnProps = { member: BoardMember; scrollParent: HTMLElement };
+type BoardColumnProps = {
+  member: BoardMember;
+  scrollParent: HTMLElement;
+  warming: Warming;
+  offline: boolean;
+};
 
 const CARD_HEIGHT = 60;
 
@@ -20,7 +26,12 @@ function estimateCard(taskId: string): number {
   return showsActivity(activity) ? CARD_HEIGHT + ACTIVITY_HEIGHT : CARD_HEIGHT;
 }
 
-export function BoardColumn({ member, scrollParent }: BoardColumnProps) {
+export function BoardColumn({
+  member,
+  scrollParent,
+  warming,
+  offline,
+}: BoardColumnProps) {
   const ids = useBoardColumn(member.id);
   const name = member.you ? `${member.name} (you)` : member.name;
   return (
@@ -38,7 +49,14 @@ export function BoardColumn({ member, scrollParent }: BoardColumnProps) {
         gap={CARD_GAP}
         scrollParent={scrollParent}
         aria-label={`${member.name}'s tasks`}
-        renderRow={(taskId) => <BoardCard taskId={taskId} mine={member.you} />}
+        renderRow={(taskId) => (
+          <BoardCard
+            taskId={taskId}
+            mine={member.you}
+            warming={warming}
+            offline={offline}
+          />
+        )}
       />
     </section>
   );

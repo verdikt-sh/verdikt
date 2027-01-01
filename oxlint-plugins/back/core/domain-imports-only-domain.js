@@ -9,6 +9,7 @@ const contractPrefix = "@repo/server-contract/";
 const workspacePrefix = "@repo/";
 const sharedRules = new Set([
   "@repo/sdk/label",
+  "@repo/sdk/rule-pattern",
   "@repo/sdk/step-model",
   "@repo/sdk/variant-path",
 ]);
@@ -21,7 +22,7 @@ export const domainImportsOnlyDomain = {
     type: "problem",
     docs: {
       description:
-        "Let a file under a core module's `domain/` import only its module's domain, `@repo/core/libs/`, the events and exceptions of the modules, the outside libraries the hexagonal rule lets it, and `@repo/sdk/variant-path`, `@repo/sdk/label` and `@repo/sdk/step-model`, the variant folder layout, the label grammar and the model of a step core, host and UI share, so dependencies point inward.",
+        "Let a file under a core module's `domain/` import only its module's domain, `@repo/core/libs/`, the events and exceptions of the modules, the outside libraries the hexagonal rule lets it, and `@repo/sdk/variant-path`, `@repo/sdk/label`, `@repo/sdk/rule-pattern` and `@repo/sdk/step-model`, the variant folder layout, the label grammar, the patterns a custom rule refuses and the model of a step core, host and UI share, so dependencies point inward.",
     },
     schema: [],
     messages: {

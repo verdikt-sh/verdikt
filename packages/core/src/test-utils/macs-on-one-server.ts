@@ -4,6 +4,7 @@ import type { DynamicModule, Type } from "@nestjs/common";
 import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
 import { FakeServerApiAdapter } from "@repo/core/modules/server/adapters/server-api/fake-server-api.adapter";
+import type { FakeServerScriptInput } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import { SERVER_API_PORT } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
 import { ServerService } from "@repo/core/modules/server/server.service";
@@ -51,7 +52,12 @@ export class MacsOnOneServer {
     {
       role = "owner",
       features = ["labels", "costs"],
-    }: { role?: "owner" | "member"; features?: string[] } = {},
+      sending,
+    }: {
+      role?: "owner" | "member";
+      features?: string[];
+      sending?: FakeServerScriptInput["sending"];
+    } = {},
   ): Promise<void> {
     return writeFile(
       this.scriptFile,
@@ -62,6 +68,7 @@ export class MacsOnOneServer {
         release: "0.1.0",
         protocol: 1,
         features,
+        sending,
         appFloor: { protocol: 1, release: "0.1.0" },
         accounts: [
           { email: MARIE, password: "pw", role },
@@ -113,12 +120,16 @@ export class MacsOnOneServer {
   }
 
   public leave({ bed }: ConnectedMac): Promise<void> {
-    return bed.module.get(SyncLeaveService).disconnect(NORTHWIND_ID);
+    return bed.module
+      .get(SyncLeaveService)
+      .disconnect(NORTHWIND_ID, { leavesBehind: false });
   }
 
   public async toPersonal({ bed }: ConnectedMac, index: number): Promise<void> {
     const taskId = documentTaskId(index);
-    await bed.commands.execute(new MoveTaskToPersonalCommand({ taskId }));
+    await bed.commands.execute(
+      new MoveTaskToPersonalCommand({ taskId, leavesBehind: false }),
+    );
   }
 
   public async toOrganisation(

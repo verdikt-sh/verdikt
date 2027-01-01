@@ -7,7 +7,7 @@ import {
   type LoadBed,
 } from "@repo/core/test-utils/load-testing";
 import { sql } from "kysely";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK = "task-a";
 const SHA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -214,8 +214,12 @@ describe("LoadAnnotationService", () => {
 
     expect(await ofKinds("commit", "skill", "flow")).toEqual([
       { task_id: TASK, kind: "commit", value: `${SHA} ada/login` },
-      { task_id: TASK, kind: "flow", value: "review, rpi" },
-      { task_id: TASK, kind: "skill", value: "code-review, outline" },
+      { task_id: TASK, kind: "flow", value: "shared:review, shared:rpi" },
+      {
+        task_id: TASK,
+        kind: "skill",
+        value: "shared:code-review, shared:outline",
+      },
     ]);
   });
 
@@ -322,8 +326,34 @@ describe("LoadAnnotationService", () => {
     await bed.history.flush();
 
     expect(await ofKinds("skill", "flow")).toEqual([
-      { task_id: TASK, kind: "flow", value: "fix then ship" },
-      { task_id: TASK, kind: "skill", value: "planreview" },
+      { task_id: TASK, kind: "flow", value: "shared:fix then ship" },
+      { task_id: TASK, kind: "skill", value: "shared:planreview" },
+    ]);
+  });
+
+  it("marks a skill and a flow only the user has, so the upload can leave their names out", async () => {
+    onTask(null);
+    vi.spyOn(bed.sources, "playsOf").mockResolvedValue(
+      new Map([
+        [
+          "session-a",
+          {
+            flowName: "mine",
+            flowPersonal: true,
+            skill: "diary",
+            skillPersonal: true,
+            done: false,
+            next: null,
+          },
+        ],
+      ]),
+    );
+
+    await bed.history.flush();
+
+    expect(await ofKinds("skill", "flow")).toEqual([
+      { task_id: TASK, kind: "flow", value: "personal:mine" },
+      { task_id: TASK, kind: "skill", value: "personal:diary" },
     ]);
   });
 
@@ -425,8 +455,8 @@ describe("LoadAnnotationService", () => {
     await bed.history.flush();
 
     expect(await ofKinds("skill", "flow")).toEqual([
-      { task_id: TASK, kind: "flow", value: "rpi" },
-      { task_id: TASK, kind: "skill", value: "outline" },
+      { task_id: TASK, kind: "flow", value: "shared:rpi" },
+      { task_id: TASK, kind: "skill", value: "shared:outline" },
     ]);
   });
 
@@ -487,8 +517,8 @@ describe("LoadAnnotationService", () => {
     await bed.history.flush();
 
     expect(await ofKinds("skill", "flow")).toEqual([
-      { task_id: TASK, kind: "flow", value: "rpi" },
-      { task_id: TASK, kind: "skill", value: "research" },
+      { task_id: TASK, kind: "flow", value: "shared:rpi" },
+      { task_id: TASK, kind: "skill", value: "shared:research" },
       { task_id: TASK, kind: "flow", value: "" },
       { task_id: TASK, kind: "skill", value: "" },
     ]);

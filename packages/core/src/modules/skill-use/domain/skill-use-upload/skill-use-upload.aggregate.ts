@@ -29,6 +29,11 @@ export class SkillUseUploadAggregate extends Entity<SkillUseUploadProps> {
     return this.props.offset;
   }
 
+  public startOver(at: Date): void {
+    this.props.offset = 0;
+    this.touch(at);
+  }
+
   public advance(offset: number, at: Date): void {
     if (offset <= this.props.offset) {
       return;

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { DynamicModule } from "@nestjs/common";
 import { SqliteDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/sqlite-database-dialect.adapter";
 import { GIT_PORT } from "@repo/core/modules/git/adapters/git/git.port";
+import { InMemorySecretStoreAdapter } from "@repo/core/modules/secret-store/adapters/secret-store/in-memory-secret-store.adapter";
 import {
   SECRET_STORE_PORT,
   type SecretStorePort,
@@ -96,4 +97,14 @@ export async function openDeliveryApp(
   return machine === null
     ? bed
     : { ...bed, git: machine.git, disk: machine.disk };
+}
+
+export function secretsOf(keychain: Keychain): InMemorySecretStoreAdapter {
+  return new InMemorySecretStoreAdapter({
+    encrypt: async (plain) => {
+      await keychain.held;
+      return keychain.locked ? null : plain;
+    },
+    decrypt: (cipher) => Promise.resolve(keychain.locked ? null : cipher),
+  });
 }

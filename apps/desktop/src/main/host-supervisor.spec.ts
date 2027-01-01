@@ -21,6 +21,8 @@ import {
   HOST_PICK_FOLDER,
   HOST_PTY_CHANNEL,
   HOST_READY,
+  HOST_CLEAR_PAGE_CACHE,
+  HOST_PAGE_CACHE_CLEARED,
   HOST_SECRET_ANSWER,
   HOST_SECRET_REQUEST,
   HOST_SHORTCUT_CHANGES,
@@ -486,6 +488,30 @@ describe("HostSupervisor", () => {
       [],
     );
     expect(forceKill).toHaveBeenCalledExactlyOnceWith(4242, "SIGKILL");
+  });
+
+  it("hands on a cache of the pages to clear, and posts the answer back", () => {
+    const asked: unknown[] = [];
+    const supervisor = supervisorWith({});
+    supervisor.onClearPageCache((message) => asked.push(message));
+    supervisor.start();
+    const message = {
+      type: HOST_CLEAR_PAGE_CACHE,
+      requestId: "request-1",
+      cache: "code",
+    } as const;
+
+    forked[0]?.emit("message", message);
+    forked[0]?.emit("message", { ...message, cache: "cookies" });
+    const answer = {
+      type: HOST_PAGE_CACHE_CLEARED,
+      requestId: "request-1",
+      isCleared: true,
+    } as const;
+    supervisor.pageCacheCleared(answer);
+
+    expect(asked).toEqual([message]);
+    expect(forked[0]?.postMessage).toHaveBeenCalledWith(answer, []);
   });
 
   it("hands on a folder pick the host asks for, which does not make it ready, and posts the answer back", async () => {

@@ -5,6 +5,7 @@ import { gunzipSync } from "node:zlib";
 
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { ConversationUploadAggregate } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.aggregate";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { SecretStoreService } from "@repo/core/modules/secret-store/secret-store.service";
 import type {
@@ -15,6 +16,7 @@ import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/serv
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import { ServerOtherMemberException } from "@repo/core/modules/server/domain/server/server.exceptions";
 import { ServerService } from "@repo/core/modules/server/server.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
 import { OrganisationLeftEvent } from "@repo/core/modules/sync/domain/sync-organisation/organisation-left.event";
 import {
   bootUploads,
@@ -30,6 +32,11 @@ import {
   writeUploadScript,
 } from "@repo/core/test-utils/conversation-upload-testing";
 import { recordConversation } from "@repo/core/test-utils/flow-testing";
+import {
+  heldSending,
+  ruleSending,
+  backWithRulesUnread,
+} from "@repo/core/test-utils/sending-testing";
 import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -48,6 +55,10 @@ const OTHER_CONVERSATION = "5c2a7d2f-3d5e-4f60-9bac-1d2e3f4a5b6c";
 const THIRD_FILE = "/conversations/6d3b8e3a.jsonl";
 
 const THIRD_CONVERSATION = "6d3b8e3a-4e6f-4071-8cbd-2e3f4a5b6c7d";
+
+function pastTaskId(index: number): string {
+  return `0190a3c2-7b1e-7c00-8000-0000000001${String(index).padStart(2, "0")}`;
+}
 
 function refused(reason: PutConversationChunkRefusal) {
   return { ok: false, failure: "refused", reason } as const;
@@ -129,6 +140,213 @@ describe("ConversationUploadService", () => {
   afterEach(async () => {
     await Promise.all(beds.map(({ module }) => module.close()));
     await rm(directory, { recursive: true, force: true });
+  });
+
+  describe("what the organisation and the member decided", () => {
+    const orgId = CONNECTED_ORGANISATION_ID;
+    const never = { conversations: "never" } as const;
+
+    async function past(
+      bed: UploadBed,
+      { count, size }: { count: number; size: number },
+    ): Promise<string[]> {
+      const files: string[] = [];
+      for (let index = 0; index < count; index += 1) {
+        const file = `/conversations/past-${String(index)}.jsonl`;
+        await bed.task(pastTaskId(index), orgId);
+        await bed.converse({ taskId: pastTaskId(index), file });
+        bed.files.write(file, bytesOf(size, index));
+        files.push(file);
+      }
+      return files;
+    }
+
+    async function toThePast(bed: UploadBed): Promise<void> {
+      const storage = bed.module.get(DeviceStorageService);
+      await vi.waitFor(
+        async () => {
+          bed.clock.advance(2000);
+          await bed.settle();
+          expect(await storage.pastOwed(orgId, "conversations")).toBeNull();
+        },
+        { timeout: 10_000 },
+      );
+    }
+
+    it.each([
+      { held: "turned off", ruled: { rules: never } },
+      { held: "full", ruled: { full: ["conversations"] } },
+    ] as const)(
+      "stops between two chunks once conversations are $held, and goes on from there later",
+      async ({ ruled }) => {
+        const bed = await connected();
+        bed.files.write(UPLOAD_FILE, bytesOf(2.5 * MIB));
+        const letGo = bed.api.holdChunk();
+        const sending = bed.kept();
+        await vi.waitFor(() => {
+          expect(bed.api.chunks).toHaveLength(1);
+        });
+        await ruleSending(bed.module, { orgId, ...ruled });
+        letGo();
+        await sending;
+        await bed.settle();
+        expect(bed.api.chunks).toHaveLength(1);
+
+        await ruleSending(bed.module, { orgId });
+        await bed.settle();
+        expect(bed.api.chunks.map(({ start }) => start)).toEqual([
+          0,
+          MIB,
+          2 * MIB,
+        ]);
+        await toThePast(bed);
+        expect(bed.api.chunks).toHaveLength(3);
+      },
+    );
+
+    it("records what is kept while they are off, and sends nothing of it", async () => {
+      const bed = await connected();
+      await ruleSending(bed.module, { orgId, rules: never });
+      bed.files.write(UPLOAD_FILE, bytesOf(100));
+
+      await bed.kept();
+      expect(bed.api.chunks).toHaveLength(0);
+      expect(await bed.rows()).toMatchObject([{ offset: 0 }]);
+    });
+
+    it("sends the past once they are turned on, whatever its age, and each chunk once", async () => {
+      const bed = await connected();
+      const files = await past(bed, { count: 3, size: 100 });
+      await ruleSending(bed.module, { orgId, rules: never });
+      bed.clock.advance(60 * DAY_MS);
+      await bed.settle();
+      expect(bed.api.chunks).toHaveLength(0);
+
+      await ruleSending(bed.module, { orgId });
+      await toThePast(bed);
+
+      expect(bed.api.chunks).toHaveLength(files.length);
+      await ruleSending(bed.module, { orgId, rules: never });
+      await ruleSending(bed.module, { orgId });
+      await toThePast(bed);
+      expect(bed.api.chunks).toHaveLength(files.length);
+    });
+
+    it("sends the past a few chunks at a time, and what is kept meanwhile first", async () => {
+      const bed = await connected();
+      await past(bed, { count: 2, size: 6 * MIB });
+      await ruleSending(bed.module, { orgId, rules: never });
+      await ruleSending(bed.module, { orgId });
+      await bed.settle();
+      await vi.waitFor(() => {
+        expect(bed.api.chunks.length).toBeGreaterThanOrEqual(4);
+      });
+      const before = bed.api.chunks.length;
+      bed.files.write(UPLOAD_FILE, bytesOf(50));
+
+      await bed.kept();
+
+      expect(bed.api.chunks[before]?.conversationId).toBe(UPLOAD_CONVERSATION);
+      expect(bed.api.chunks.length - before).toBeLessThanOrEqual(5);
+      await toThePast(bed);
+      expect(bed.api.chunks).toHaveLength(13);
+    });
+
+    it("starts no second copy from a kept copy shorter than what the server has", async () => {
+      const bed = await connected();
+      const [file = ""] = await past(bed, { count: 1, size: 100 });
+      await ruleSending(bed.module, { orgId, rules: never });
+      await ruleSending(bed.module, { orgId });
+      await toThePast(bed);
+      expect(bed.api.chunks).toHaveLength(1);
+      await bed.files.remove(file);
+      vi.spyOn(
+        bed.module.get(SessionService).conversationHistory(),
+        "unpackKept",
+      ).mockImplementation((_sessionId, to) => {
+        bed.files.write(to.file, bytesOf(60));
+        return Promise.resolve(true);
+      });
+
+      await ruleSending(bed.module, { orgId, rules: never });
+      await ruleSending(bed.module, { orgId });
+      await toThePast(bed);
+
+      expect(bed.api.chunks).toHaveLength(1);
+      expect(await bed.rows()).toMatchObject([{ file, offset: 100 }]);
+    });
+
+    it("tries again at a later round a past conversation it could not read", async () => {
+      const bed = await connected();
+      const [file = ""] = await past(bed, { count: 1, size: 100 });
+      await ruleSending(bed.module, { orgId, rules: never });
+      const size = bed.files.size.bind(bed.files);
+      let broken = true;
+      vi.spyOn(bed.files, "size").mockImplementation((path) =>
+        broken && path === file
+          ? Promise.reject(new Error("EIO: i/o error, stat"))
+          : size(path),
+      );
+
+      await ruleSending(bed.module, { orgId });
+      await bed.settle();
+      expect(bed.api.chunks).toHaveLength(0);
+      broken = false;
+      await toThePast(bed);
+
+      expect(bed.api.chunks).toHaveLength(1);
+    });
+
+    it("sends from the copy kept here the past whose file the agent deleted, then removes what it unpacked", async () => {
+      const bed = await connected();
+      const [file = ""] = await past(bed, { count: 1, size: 100 });
+      await bed.files.remove(file);
+      const unpacked: string[] = [];
+      vi.spyOn(
+        bed.module.get(SessionService).conversationHistory(),
+        "unpackKept",
+      ).mockImplementation((_sessionId, to) => {
+        unpacked.push(to.file);
+        bed.files.write(to.file, bytesOf(100));
+        return Promise.resolve(true);
+      });
+      await ruleSending(bed.module, { orgId, rules: never });
+
+      await ruleSending(bed.module, { orgId });
+      await toThePast(bed);
+
+      expect(bed.api.chunks).toHaveLength(1);
+      expect(unpacked).toHaveLength(1);
+      expect(await bed.files.size(unpacked[0] ?? "")).toBeNull();
+      expect(await bed.rows()).toMatchObject([{ file, offset: 100 }]);
+    });
+
+    it("goes on with the past after a restart", async () => {
+      const bed = await connected();
+      await past(bed, { count: 2, size: 6 * MIB });
+      await ruleSending(bed.module, { orgId, rules: never });
+      await ruleSending(bed.module, { orgId });
+      await bed.settle();
+
+      const restarted = await startedAgain(bed);
+      await toThePast(restarted);
+
+      const ranges = restarted.api.chunks.map(
+        ({ copyId, seq }) => `${copyId} ${String(seq)}`,
+      );
+      expect(new Set(ranges).size).toBe(12);
+    });
+
+    it("counts what waits for room", async () => {
+      const bed = await connected();
+      await ruleSending(bed.module, { orgId, full: ["conversations"] });
+      bed.files.write(UPLOAD_FILE, bytesOf(100));
+      await bed.kept();
+
+      await expect(
+        heldSending(bed.module, { orgId, kind: "conversations" }),
+      ).resolves.toEqual({ count: 1, bytes: 100 });
+    });
   });
 
   describe("sending a kept conversation", () => {
@@ -1132,5 +1350,63 @@ describe("ConversationUploadService", () => {
 
       expect(bed.api.chunks).toEqual([]);
     });
+  });
+
+  it.each([
+    { rule: "never", leaves: false },
+    { rule: "required", leaves: true },
+  ] as const)(
+    "holds what was done out of reach until the rules are read again, then follows them ($rule)",
+    async ({ rule, leaves }) => {
+      const bed = await connected();
+      const read = await backWithRulesUnread({
+        module: bed.module,
+        orgId: CONNECTED_ORGANISATION_ID,
+        kind: "conversations",
+        features: ["conversations"],
+        was: "required",
+        rule,
+        script: (changes) => bed.script(changes),
+        meanwhile: async () => {
+          bed.files.write(UPLOAD_FILE, bytesOf(100));
+          await bed.kept();
+        },
+      });
+      await bed.settle();
+      expect(bed.api.chunks).toEqual([]);
+
+      await read();
+      await bed.settle();
+      expect(bed.api.chunks).toHaveLength(leaves ? 1 : 0);
+    },
+  );
+
+  it("sends nothing at a restart before the rules are read, when they were refused while the app was closed", async () => {
+    const bed = await connected();
+    await backWithRulesUnread({
+      module: bed.module,
+      orgId: CONNECTED_ORGANISATION_ID,
+      kind: "conversations",
+      features: ["conversations"],
+      was: "required",
+      rule: "never",
+      script: (changes) => bed.script(changes),
+      meanwhile: async () => {
+        bed.files.write(UPLOAD_FILE, bytesOf(100));
+        await bed.kept();
+      },
+    });
+    await bed.module.close();
+    beds = beds.filter((open) => open !== bed);
+    const again = await boot({ api: bed.api, files: bed.files });
+    const storage = again.module.get(DeviceStorageService);
+    await expect(
+      storage.sends(CONNECTED_ORGANISATION_ID, "conversations"),
+    ).resolves.toBe(true);
+
+    await again.server.check(CONNECTED_ORGANISATION_ID);
+    await again.settle();
+
+    expect(again.api.chunks).toEqual([]);
   });
 });

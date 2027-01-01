@@ -13,11 +13,11 @@ import {
   type WorktreeRepositoryPort,
 } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
 import { LaneFolderDomainService } from "@repo/core/modules/worktree/domain/services/lane-folder/lane-folder.domain-service";
+import {
+  ARCHIVED_REFS,
+  REPLACED_REFS,
+} from "@repo/core/modules/worktree/domain/worktree/worktree.types";
 import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktree-line/worktree-line.service";
-
-const ARCHIVED_REFS = "refs/verdikt/archived";
-
-const REPLACED_REFS = "refs/verdikt/replaced";
 
 export interface UncommittedConflict {
   paths: string[];

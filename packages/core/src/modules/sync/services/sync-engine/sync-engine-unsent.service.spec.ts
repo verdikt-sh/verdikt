@@ -350,6 +350,7 @@ describe("SyncEngineService never stops at a write that does not go", () => {
     });
 
     await bed.restart();
+    await bed.server.check(bed.orgId);
     await bed.settle();
 
     expect(bed.documentsOnServer().map(({ name }) => name)).toContain(

@@ -1,5 +1,4 @@
 import type { EnableCompileCacheResult } from "node:module";
-import { dirname } from "node:path";
 
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
@@ -11,6 +10,7 @@ import { CommandQuestionService } from "@repo/core/modules/command-question/comm
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CostService } from "@repo/core/modules/cost/cost.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
@@ -51,6 +51,7 @@ import {
   HOST_PRESENCE_SEEN,
   HOST_READY,
   HOST_PTY_CHANNEL,
+  HOST_PAGE_CACHE_CLEARED,
   HOST_SECRET_ANSWER,
   HOST_SERVICE,
   HOST_SHORTCUT_CHANGES,
@@ -73,6 +74,7 @@ import { HostRpcServer, type ServerPort } from "@repo/host/rpc/rpc.server";
 import { AppRequestChannel } from "@repo/host/transport/app-request-channel";
 import { FolderPickChannel } from "@repo/host/transport/folder-pick-channel";
 import { NotificationChannel } from "@repo/host/transport/notification-channel";
+import { PageCacheChannel } from "@repo/host/transport/page-cache-channel";
 import {
   createParentChannel,
   type ParentChannel,
@@ -88,6 +90,8 @@ const THEME_PREFERENCES: ReadonlySet<PreferenceName> = new Set([
 ]);
 const SHUTDOWN_TIMEOUT_MS = 3000;
 const SECRET_TIMEOUT_MS = 60_000;
+
+const PAGE_CACHE_TIMEOUT_MS = 60_000;
 const PRESENCE_TIMEOUT_MS = 2000;
 
 class HostCrash extends Error {
@@ -171,6 +175,12 @@ async function main({
       hostLogger?.warn("the parent answered a secret request no one waits for");
     },
   });
+  const pageCaches = new PageCacheChannel({
+    send: (message) => {
+      channel.send(message);
+    },
+    timeoutMs: PAGE_CACHE_TIMEOUT_MS,
+  });
   const folders = new FolderPickChannel({
     send: (message) => {
       channel.send(message);
@@ -194,6 +204,7 @@ async function main({
   });
   channel.onParentLost(() => {
     secrets.parentLost();
+    pageCaches.parentLost();
     folders.parentLost();
     notifications.parentLost();
     presence.parentLost();
@@ -209,6 +220,10 @@ async function main({
   channel.onMessage((message, ports) => {
     if (message.type === HOST_SECRET_ANSWER) {
       secrets.answer(message);
+      return;
+    }
+    if (message.type === HOST_PAGE_CACHE_CLEARED) {
+      pageCaches.cleared(message);
       return;
     }
     if (message.type === HOST_FOLDER_PICKED) {
@@ -268,6 +283,7 @@ async function main({
         env: null,
         run,
         cipher: secrets,
+        pageCaches,
         testServerFile: readTestSeam(process.env, HOST_ENV.testServer),
         testSyncFile: readTestSeam(process.env, HOST_ENV.testSync),
         testReleasesUrl: readTestSeam(process.env, HOST_ENV.testReleases),
@@ -311,6 +327,7 @@ async function main({
     archives: app.get(ArchiveService),
     sync: app.get(SyncService),
     insights: app.get(InsightsService),
+    deviceStorage: app.get(DeviceStorageService),
     labels: app.get(LabelService),
     costs: app.get(CostService),
     team: app.get(TeamService),
@@ -325,7 +342,7 @@ async function main({
     app: desktop,
     processes,
     logger: logger.child({ context: "command" }),
-    dataFolder: dirname(app.get(CoreConfigService).getSqlitePath()),
+    folder: app.get(CoreConfigService).dataPath("command"),
   });
   commandDoors.listenToSessions();
   const rpc = new HostRpcServer(

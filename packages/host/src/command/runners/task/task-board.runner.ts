@@ -30,7 +30,7 @@ async function board(host: ReadingHost): Promise<CommandOutput> {
         { head: "member", cell: ({ memberId }) => names.get(memberId) ?? null },
         { head: "doing", cell: ({ activity }) => activityDoing(activity) },
         { head: "flow", cell: ({ activity }) => activityFlow(activity) },
-        { head: "documents", cell: ({ documents }) => documents },
+        { head: "documents", cell: ({ documents }) => documents.count },
         { head: "changed", cell: ({ changedAt }) => changedAt },
       ],
     }),

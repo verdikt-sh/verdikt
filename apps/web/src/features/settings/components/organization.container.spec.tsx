@@ -3,6 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { scopeSettings, storageChoices } from "~/__tests__/device-storage";
 import { renderAt } from "~/__tests__/render-at";
 import {
   NORTHWIND_ID,
@@ -87,6 +88,7 @@ const host = vi.hoisted(() => ({
   renameAccount: vi.fn<(input: unknown) => Promise<null>>(),
   notify: vi.fn(),
   syncStatus: vi.fn<() => Promise<unknown>>(),
+  choices: vi.fn<() => Promise<unknown>>(),
   never: () => new Promise(() => undefined),
 }));
 
@@ -120,6 +122,7 @@ vi.mock("~/lib/host", async () => {
       status: () => host.syncStatus(),
       disconnect: host.never,
     },
+    deviceStorage: { choices: () => host.choices() },
     export: { run: host.never, reveal: host.never },
     serverUpdate: { read: () => Promise.resolve(null) },
   };
@@ -135,6 +138,8 @@ beforeEach(() => {
   host.get.mockReset();
   host.get.mockResolvedValue(serverWith(null));
   host.current = NORTHWIND_ID;
+  host.choices.mockReset();
+  host.choices.mockResolvedValue(storageChoices([scopeSettings(NORTHWIND_ID)]));
   host.setPreference.mockReset();
   host.setPreference.mockImplementation(() => {
     host.current = NORTHWIND_ID;
@@ -1525,4 +1530,38 @@ describe("connected while sharing is paused", () => {
     expect(screen.getByText("The member list is paused")).toBeInTheDocument();
     expect(host.listMembers).not.toHaveBeenCalled();
   });
+});
+
+it.each([
+  {
+    what: "everything the rules send",
+    copies: true,
+    rules: {},
+    says: "Tasks, comments, labels, documents, costs, conversations, skill and flow uses and frictions. No other member can read your conversations.",
+  },
+  {
+    what: "no conversation the rules refuse",
+    copies: true,
+    rules: { conversations: "never" },
+    says: "Tasks, comments, labels, documents, costs, skill and flow uses and frictions. Your conversations are not sent.",
+  },
+  {
+    what: "nothing about conversations when the server keeps none",
+    copies: false,
+    rules: {},
+    says: "Tasks, comments, labels, documents, costs, skill and flow uses and frictions.",
+  },
+] as const)("says what is sent: $what", async ({ copies, rules, says }) => {
+  host.get.mockResolvedValue(
+    serverWith({ ...CONNECTION, copiesConversations: copies }),
+  );
+  host.choices.mockResolvedValue(
+    storageChoices([scopeSettings(NORTHWIND_ID, { rules })]),
+  );
+  renderOrganization();
+
+  expect(await screen.findByText(says)).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "See what is sent" }),
+  ).toHaveAttribute("href", `/settings/storage?scope=${NORTHWIND_ID}`);
 });

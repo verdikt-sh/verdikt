@@ -258,3 +258,41 @@ export function storageText({
     }),
   ]);
 }
+
+const SHARE_COLUMNS = [
+  { head: "size", cell: ({ bytes }: { bytes: number }) => bytesText(bytes) },
+  { head: "count", cell: ({ count }: { count: number }) => count },
+];
+
+export function storageBreakdownText({
+  byMember,
+  byRepo,
+  byTaskState,
+}: OutputAt<"insights.storageBreakdown">): string {
+  return whole([
+    table(byMember, {
+      none: "No member stores anything.",
+      columns: [
+        {
+          head: "member",
+          cell: ({ name, memberId }) => name ?? memberId ?? "members who left",
+        },
+        ...SHARE_COLUMNS,
+      ],
+    }),
+    table(byRepo, {
+      none: "No repo stores anything.",
+      columns: [
+        { head: "repo", cell: ({ repo }) => repo ?? "no repo" },
+        ...SHARE_COLUMNS,
+      ],
+    }),
+    table(byTaskState, {
+      none: "No task stores anything.",
+      columns: [
+        { head: "tasks", cell: ({ state }) => state },
+        ...SHARE_COLUMNS,
+      ],
+    }),
+  ]);
+}

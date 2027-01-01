@@ -1072,17 +1072,33 @@ verdikt mcp sign-in linear ship --repo storefront
 
 ## `insights`, `storage`
 
-| Command                  | What it does                                               | Effect     | Undo |
-| ------------------------ | ---------------------------------------------------------- | ---------- | ---- |
-| `insights frictions`     | List what slowed agents down                               | Reads      |      |
-| `insights conversations` | Count the conversations by member and by repo              | Reads      |      |
-| `insights comments`      | Count the comments by member and by document               | Reads      |      |
-| `insights skills`        | Count which skills and flows are used, and by whom         | Reads      |      |
-| `insights overview`      | Print the figures of an organization over a period         | Reads      |      |
-| `insights load`          | Print the load tasks put on the devices                    | Reads      |      |
-| `insights storage`       | Print what the server of an organization stores            | Reads      |      |
-| `storage keep <kind>`    | Choose what the server keeps, it erases what is older      | Asks first |      |
-| `storage status`         | Say whether the server of an organization runs out of room | Reads      |      |
+| Command                               | What it does                                                       | Effect     | Undo |
+| ------------------------------------- | ------------------------------------------------------------------ | ---------- | ---- |
+| `insights frictions`                  | List what slowed agents down                                       | Reads      |      |
+| `insights conversations`              | Count the conversations by member and by repo                      | Reads      |      |
+| `insights comments`                   | Count the comments by member and by document                       | Reads      |      |
+| `insights skills`                     | Count which skills and flows are used, and by whom                 | Reads      |      |
+| `insights overview`                   | Print the figures of an organization over a period                 | Reads      |      |
+| `insights load`                       | Print the load tasks put on the devices                            | Reads      |      |
+| `insights storage`                    | Print what the server of an organization stores                    | Reads      |      |
+| `storage policies`                    | Print what the server of an organization keeps, and how long       | Reads      |      |
+| `storage keep <kind>`                 | Choose what the server keeps, it erases what is older              | Asks first |      |
+| `storage undo <kind>`                 | Undo a deletion the server has not done yet                        | Acts       |      |
+| `storage limit <size>`                | Limit what the server keeps in all, none for no limit              | Asks first |      |
+| `storage status`                      | Say whether the server of an organization runs out of room         | Reads      |      |
+| `storage list`                        | Print what Verdikt keeps on this device, and its size              | Reads      |      |
+| `storage items [kind]`                | List what is kept, the largest first                               | Reads      |      |
+| `storage settings`                    | Print what this device keeps and what it sends                     | Reads      |      |
+| `storage set <setting> <value>`       | Change what this device keeps or sends, inherit for the default    | Asks first |      |
+| `storage pending`                     | List the removals that wait, and when each happens                 | Reads      |      |
+| `storage cancel <removal>`            | Cancel a removal that waits, by its id                             | Acts       |      |
+| `storage free <group...>`             | Remove custom-rules, backups, caches or member-documents           | Asks first |      |
+| `storage remove <kind> <item...>`     | Remove what is kept from this device, by the ids of storage items  | Asks first |      |
+| `storage bring-back <kind> <item...>` | Bring back what is only on the server, by the ids of storage items | Acts       |      |
+| `storage moves`                       | Say what moves to the server, and why the rest stays               | Reads      |      |
+| `storage clear`                       | Empty the caches of Verdikt on this device                         | Acts       |      |
+| `storage sends`                       | Print what an organization requires its members to send            | Reads      |      |
+| `storage require <kind> <rule>`       | Set what members send: required, choice or never                   | Asks first |      |
 
 Options:
 
@@ -1122,6 +1138,9 @@ Options:
   - `--organization <name>`: The organization, the one shown when left out
 - `verdikt insights storage`
   - `--period <period>`: 7d, 30d, 90d or 1y
+  - `--whose`: Whose it is: by member, repo and task
+  - `--organization <name>`: The organization, the one shown when left out
+- `verdikt storage policies`
   - `--organization <name>`: The organization, the one shown when left out
 - `verdikt storage keep <kind>`
   - `--days <days>`: Erase what is older than this
@@ -1131,8 +1150,33 @@ Options:
   - `--organization <name>`: The organization, the one shown when left out
   - `--dry-run`: Say what would happen, do nothing
   - `--yes`: Do it without the y/N question, for a script. An agent is asked all the same
+- `verdikt storage undo <kind>`
+  - `--organization <name>`: The organization, the one shown when left out
+- `verdikt storage limit <size>`
+  - `--organization <name>`: The organization, the one shown when left out
+  - `--yes`: Do it without the y/N question, for a script. An agent is asked all the same
 - `verdikt storage status`
   - `--watch`: Keep printing as it changes
+- `verdikt storage items [kind]`
+  - `--search <words>`: Only the ones with these words
+  - `--from <cursor>`: The next page, by the cursor given
+  - `--personal`: Only what your Personal tasks keep
+  - `--organization <name>`: The organization, the one shown when left out
+- `verdikt storage set <setting> <value>`
+  - `--personal`: Only for your Personal tasks
+  - `--organization <name>`: The organization, the one shown when left out
+  - `--dry-run`: Say what would happen, do nothing
+  - `--yes`: Do it without the y/N question, for a script. An agent is asked all the same
+- `verdikt storage free <group...>`
+  - `--dry-run`: Say what would happen, do nothing
+  - `--yes`: Do it without the y/N question, for a script. An agent is asked all the same
+- `verdikt storage remove <kind> <item...>`
+  - `--yes`: Do it without the y/N question, for a script. An agent is asked all the same
+- `verdikt storage sends`
+  - `--members`: Whether each member sends it, for who manages it
+  - `--organization <name>`: The organization, the one shown when left out
+- `verdikt storage require <kind> <rule>`
+  - `--organization <name>`: The organization, the one shown when left out
 
 Examples:
 
@@ -1144,8 +1188,25 @@ verdikt insights skills --period 30d
 verdikt insights overview --period 30d
 verdikt insights load --period 7d
 verdikt insights storage
+verdikt storage policies
 verdikt storage keep conversations --days 90 --dry-run
+verdikt storage undo conversations
+verdikt storage limit 200GB
 verdikt storage status
+verdikt storage list
+verdikt storage items conversations
+verdikt storage settings
+verdikt storage set documentDays 30
+verdikt storage set send-conversations off
+verdikt storage pending
+verdikt storage cancel 7f3a
+verdikt storage free caches backups --dry-run
+verdikt storage remove run-code 7f3a
+verdikt storage bring-back conversations 7f3a
+verdikt storage moves
+verdikt storage clear
+verdikt storage sends --members
+verdikt storage require conversations choice
 ```
 
 ## `preference`, `shortcut`
@@ -1388,40 +1449,45 @@ verdikt completion fish > ~/.config/fish/completions/verdikt.fish
 
 ## What has no command, and why
 
-| In the app                        | Why                                                                                                             |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `system.watchCommandWrites`       | Tells the window to read again after a command wrote                                                            |
-| `terminal.open`                   | Opens a terminal the window draws; `session on` starts a session without one                                    |
-| `terminal.resize`                 | Follows the size of the terminal the window draws                                                               |
-| `terminal.attach`                 | Gives the window the keystrokes and the drawing of a terminal; `session screen` prints it                       |
-| `terminal.close`                  | Closes a terminal the window draws; `session off` stops a session                                               |
-| `task.watchRestore`               | Draws each step of a restore as it goes; `task restore --wait` waits for its end                                |
-| `session.view`                    | Says which session the window shows, which drives its unread marks                                              |
-| `repo.taskStart`                  | Says which branch the New task dialog starts from when it opens beside a task; a command names it with --branch |
-| `sync.announcement`               | Counts what a first sync would send, which nothing asks for today                                               |
-| `agentProvider.signIn`            | Fills the line of an agent in the settings, beside the command that signs it in                                 |
-| `serverUpdate.acknowledge`        | it closes the notice of an update that ended in the sidebar                                                     |
-| `script.stepTest`                 | Reads a test already played, for a screen opened again; `flow test` prints its own as it plays                  |
-| `comment.countOpen`               | Counts the open comments of each document for a badge; `comment list` reads them                                |
-| `checkpoint.putBackSeen`          | Closes the notice of the task page that says Verdikt put the files back                                         |
-| `notification.addTool`            | Trusts a script and lets it answer for the person, who decides it in the window                                 |
-| `notification.changeTool`         | Lets a tool answer or prompt for the person, who decides it in the window                                       |
-| `notification.removeTool`         | Goes with adding a tool, which only the window does                                                             |
-| `notification.testTool`           | The answer to the test shows on the page of the tool                                                            |
-| `notification.sent`               | Fills the page of the tool; `tool calls` lists the calls of a tool                                              |
-| `taskPanel.list`                  | Says which tabs the panel of a task has open on this window                                                     |
-| `taskPanel.keep`                  | Remembers the tabs and the scroll of the panel of a task                                                        |
-| `tool.files`                      | Fills the list a file input is picked from; a shell completes the path itself                                   |
-| `tool.watchCalls`                 | Only tells the window to read its list again; `tool wait` follows a call                                        |
-| `tool.watchTaskCalls`             | Only tells the window to read its list again; `tool wait` follows a call                                        |
-| `agentAccount.watchOverview`      | Keeps the accounts the page shows up to date.                                                                   |
-| `automation.watchShownTask`       | Says which task a window shows, so that its run is not archived under the eyes of its reader                    |
-| `label.undoNames`                 | Puts back what the last rename of a window changed, with what that window kept of it                            |
-| `verdikt:app-link-request`        | Asks for the link that opened the app and waits for the window                                                  |
-| `verdikt:host-port-request`       | Hands the window the port it speaks to the host through                                                         |
-| `verdikt:host-extra-port-request` | Hands the window one more port to the host                                                                      |
-| `verdikt:host-restart-request`    | Starts the host again when it is gone, and the host is who answers a command; `app open` does it                |
-| `verdikt:shortcut-recording`      | Lets the window hear the keys of a shortcut being recorded; `preference set shortcuts` changes them             |
-| `verdikt:typing-ready`            | Says the window can take the keys typed while it opened                                                         |
-| `platform`                        | Tells the page which system it runs on                                                                          |
-| `pathOfFile`                      | Finds the path of a file dropped on the window                                                                  |
+| In the app                         | Why                                                                                                             |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `system.watchCommandWrites`        | Tells the window to read again after a command wrote                                                            |
+| `terminal.open`                    | Opens a terminal the window draws; `session on` starts a session without one                                    |
+| `terminal.resize`                  | Follows the size of the terminal the window draws                                                               |
+| `terminal.attach`                  | Gives the window the keystrokes and the drawing of a terminal; `session screen` prints it                       |
+| `terminal.close`                   | Closes a terminal the window draws; `session off` stops a session                                               |
+| `task.watchRestore`                | Draws each step of a restore as it goes; `task restore --wait` waits for its end                                |
+| `session.view`                     | Says which session the window shows, which drives its unread marks                                              |
+| `repo.taskStart`                   | Says which branch the New task dialog starts from when it opens beside a task; a command names it with --branch |
+| `sync.announcement`                | Counts what a first sync would send, which nothing asks for today                                               |
+| `agentProvider.signIn`             | Fills the line of an agent in the settings, beside the command that signs it in                                 |
+| `server.listSignedOut`             | Names, for the screens, the organizations this device was signed out of                                         |
+| `serverUpdate.acknowledge`         | it closes the notice of an update that ended in the sidebar                                                     |
+| `script.stepTest`                  | Reads a test already played, for a screen opened again; `flow test` prints its own as it plays                  |
+| `comment.countOpen`                | Counts the open comments of each document for a badge; `comment list` reads them                                |
+| `checkpoint.putBackSeen`           | Closes the notice of the task page that says Verdikt put the files back                                         |
+| `deviceStorage.previewCustomRules` | Shows what the rules on a file or folder name match                                                             |
+| `deviceStorage.watchChanges`       | Tells the screens which part of the storage to read again                                                       |
+| `deviceStorage.onlyOnServer`       | Asked by the window before it leaves a server; storage moves says it                                            |
+| `team.warmTask`                    | a page asks for it before a member's task is opened                                                             |
+| `notification.addTool`             | Trusts a script and lets it answer for the person, who decides it in the window                                 |
+| `notification.changeTool`          | Lets a tool answer or prompt for the person, who decides it in the window                                       |
+| `notification.removeTool`          | Goes with adding a tool, which only the window does                                                             |
+| `notification.testTool`            | The answer to the test shows on the page of the tool                                                            |
+| `notification.sent`                | Fills the page of the tool; `tool calls` lists the calls of a tool                                              |
+| `taskPanel.list`                   | Says which tabs the panel of a task has open on this window                                                     |
+| `taskPanel.keep`                   | Remembers the tabs and the scroll of the panel of a task                                                        |
+| `tool.files`                       | Fills the list a file input is picked from; a shell completes the path itself                                   |
+| `tool.watchCalls`                  | Only tells the window to read its list again; `tool wait` follows a call                                        |
+| `tool.watchTaskCalls`              | Only tells the window to read its list again; `tool wait` follows a call                                        |
+| `agentAccount.watchOverview`       | Keeps the accounts the page shows up to date.                                                                   |
+| `automation.watchShownTask`        | Says which task a window shows, so that its run is not archived under the eyes of its reader                    |
+| `label.undoNames`                  | Puts back what the last rename of a window changed, with what that window kept of it                            |
+| `verdikt:app-link-request`         | Asks for the link that opened the app and waits for the window                                                  |
+| `verdikt:host-port-request`        | Hands the window the port it speaks to the host through                                                         |
+| `verdikt:host-extra-port-request`  | Hands the window one more port to the host                                                                      |
+| `verdikt:host-restart-request`     | Starts the host again when it is gone, and the host is who answers a command; `app open` does it                |
+| `verdikt:shortcut-recording`       | Lets the window hear the keys of a shortcut being recorded; `preference set shortcuts` changes them             |
+| `verdikt:typing-ready`             | Says the window can take the keys typed while it opened                                                         |
+| `platform`                         | Tells the page which system it runs on                                                                          |
+| `pathOfFile`                       | Finds the path of a file dropped on the window                                                                  |

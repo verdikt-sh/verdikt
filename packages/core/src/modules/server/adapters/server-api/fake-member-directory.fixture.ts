@@ -1,4 +1,7 @@
-import type { ScriptedMember } from "@repo/core/modules/server/adapters/server-api/fake-server-api.types";
+import type {
+  Granted,
+  ScriptedMember,
+} from "@repo/core/modules/server/adapters/server-api/fake-server-api.types";
 import type {
   DirectoryMember,
   Member,
@@ -34,6 +37,11 @@ export class FakeMemberDirectory {
 
   public nameOf({ id, name }: ScriptedMember): string {
     return this.renamed.get(id) ?? name;
+  }
+
+  public nameIn({ script, account }: Granted): string | null {
+    const member = script.members.find(({ email }) => email === account.email);
+    return member === undefined ? null : this.nameOf(member);
   }
 
   public rename(member: ScriptedMember, name: string): void {

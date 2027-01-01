@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 import { FakeGitCommits } from "@repo/core/modules/git/adapters/git/fake-git-commit.mapper";
+import { FakeGitIgnored } from "@repo/core/modules/git/adapters/git/fake-git-ignored.mapper";
 import {
   addTo,
   baseRefOf,
@@ -98,7 +99,7 @@ export class FakeGitAdapter implements GitPort {
   private readonly repositories = new Map<string, FakeRepository>();
   private readonly heads = new Map<string, string>();
   private readonly commits = new FakeGitCommits();
-  private readonly ignored = new Map<string, ReadonlySet<string>>();
+  public readonly ignored = new FakeGitIgnored(this.repositories);
   private readonly fetches = new Map<string, number>();
   public readonly setAsideFiles = noFiles;
   public readonly recasedFiles = noFiles;
@@ -358,12 +359,12 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public ignore(root: string, paths: readonly string[]): void {
-    this.ignored.set(root, new Set(paths));
+    this.ignored.ignore(root, paths);
   }
 
   public ignoredPaths({ root }: GitPathsInput): Promise<Set<string> | null> {
     return Promise.resolve(
-      this.repositories.has(root) ? new Set(this.ignored.get(root)) : null,
+      this.repositories.has(root) ? this.ignored.in(root) : null,
     );
   }
 
@@ -489,9 +490,8 @@ export class FakeGitAdapter implements GitPort {
 
   private known(root: string, commit: string): boolean {
     this.commits.known(FAKE_HEAD, new Map());
-    return (
-      this.repositoryOf(root) !== null && this.commits.treeOf(commit) !== null
-    );
+    const isRepository = this.repositoryOf(root) !== null;
+    return isRepository && this.commits.treeOf(commit) !== null;
   }
 
   private registered(path: string): RegisteredWorktree | null {

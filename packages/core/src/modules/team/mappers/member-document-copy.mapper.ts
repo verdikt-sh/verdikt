@@ -3,6 +3,16 @@ import { MemberDocumentCopyAggregate } from "@repo/core/modules/team/domain/memb
 import type { MemberDocumentCopyTable } from "@repo/db/sqlite/tables/member-document-copy.table";
 import type { Insertable, Selectable } from "kysely";
 
+export function openedAtOf({
+  last_opened_at,
+  copied_at,
+}: Pick<
+  Selectable<MemberDocumentCopyTable>,
+  "last_opened_at" | "copied_at"
+>): Date {
+  return last_opened_at ?? copied_at;
+}
+
 export class MemberDocumentCopyMapper implements PersistenceMapper<
   MemberDocumentCopyAggregate,
   MemberDocumentCopyTable
@@ -20,6 +30,8 @@ export class MemberDocumentCopyMapper implements PersistenceMapper<
         taskId: row.task_id,
         path: row.path,
         contentHash: row.content_hash,
+        lastOpenedAt: openedAtOf(row),
+        size: row.size,
       },
       createdAt: row.copied_at,
       updatedAt: row.copied_at,
@@ -35,6 +47,8 @@ export class MemberDocumentCopyMapper implements PersistenceMapper<
       org_id: copy.orgId,
       content_hash: copy.contentHash,
       copied_at: copy.updatedAt,
+      last_opened_at: copy.lastOpenedAt,
+      size: copy.size,
     };
   }
 }

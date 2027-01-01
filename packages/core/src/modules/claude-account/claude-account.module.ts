@@ -1,4 +1,4 @@
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 import { Module } from "@nestjs/common";
 import { CoreAccountFolderModule } from "@repo/core/modules/account-folder/account-folder.module";
@@ -36,8 +36,7 @@ import { ProcessService } from "@repo/core/modules/process/process.service";
           ? new FakeClaudeAccountAdapter()
           : new NodeClaudeAccountAdapter(processes, {
               signInFolder: join(
-                dirname(config.getSqlitePath()),
-                CLAUDE_FOLDER_LAYOUT.accounts,
+                config.dataPath(CLAUDE_FOLDER_LAYOUT.accounts),
                 SIGN_IN_FOLDER,
               ),
               timeoutMs: CLAUDE_ACCOUNT_TIMEOUT_MS,

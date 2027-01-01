@@ -1,4 +1,4 @@
-import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
+import { uuidV7, uuidV7From } from "@repo/core/libs/ids/uuid-v7";
 import { describe, expect, it } from "vitest";
 
 const UUID_V7 =
@@ -28,6 +28,14 @@ describe("uuidV7", () => {
     const at = new Date(0x01_23_45_67_89_ab);
 
     expect(uuidV7(at).slice(0, 13)).toBe("01234567-89ab");
+  });
+
+  it("says where the ids of a moment start", () => {
+    const at = new Date("2026-11-01T00:00:00.000Z");
+    const start = uuidV7From(at);
+
+    expect(uuidV7(at) > start).toBe(true);
+    expect(uuidV7(new Date(at.getTime() - 1)) < start).toBe(true);
   });
 
   it("sorts by time, and differs at the same millisecond", () => {

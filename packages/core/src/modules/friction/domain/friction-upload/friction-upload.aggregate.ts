@@ -37,6 +37,11 @@ export class FrictionUploadAggregate extends Entity<FrictionUploadProps> {
     return this.props.offset;
   }
 
+  public startOver(at: Date): void {
+    this.props.offset = 0;
+    this.touch(at);
+  }
+
   public advanceTo(end: number, at: Date): void {
     this.props.offset = end;
     this.touch(at);

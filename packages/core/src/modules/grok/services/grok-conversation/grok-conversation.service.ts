@@ -11,6 +11,7 @@ import {
   carriedConversationTo,
   GROK_PROJECTS_FOLDER,
   insideProjectOf,
+  sidePlacesOf,
 } from "@repo/core/modules/grok/domain/grok-agent/grok-conversation.catalog";
 import { GrokHomeService } from "@repo/core/modules/grok/services/grok-home/grok-home.service";
 import { z } from "zod";
@@ -85,6 +86,10 @@ export class GrokConversationService implements AgentConversation {
   public readonly namedBy = "verdikt";
 
   public readonly unhookedIn = null;
+
+  public readonly continuesFromServer = true;
+
+  public readonly sidePlaces = sidePlacesOf;
 
   public readonly turnIn = turnIn;
 

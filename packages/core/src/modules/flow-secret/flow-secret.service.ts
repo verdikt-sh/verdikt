@@ -15,6 +15,7 @@ import {
   SecretShelfDomainService,
 } from "@repo/core/modules/flow-secret/domain/services/secret-shelf/secret-shelf.domain-service";
 import { FILE_OFFERED } from "@repo/core/modules/flow-secret/flow-secret.config";
+import { FleetingSecretService } from "@repo/core/modules/flow-secret/services/fleeting-secret/fleeting-secret.service";
 import {
   FlowRunInputsService,
   type RunSecrets,
@@ -145,6 +146,7 @@ export class FlowSecretService implements OnApplicationBootstrap {
     private readonly lookups: SecretLookupService,
     private readonly kept: KeptInputsService,
     private readonly events: EventBus,
+    public readonly fleeting: FleetingSecretService,
   ) {}
 
   public onApplicationBootstrap(): void {
@@ -204,10 +206,11 @@ export class FlowSecretService implements OnApplicationBootstrap {
     if (shelved.state === "unreadable") {
       return null;
     }
-    const mask = this.masks.current();
+    await this.fleeting.load();
+    const { longestForm: reach, bytes } = this.masks.current();
     return {
-      reach: mask.longestForm,
-      bytes: mask.bytes,
+      reach,
+      bytes,
       since: this.keeper.shelfOf(shelved).startedAgainAt,
     };
   }

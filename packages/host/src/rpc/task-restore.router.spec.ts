@@ -11,6 +11,7 @@ import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
 import { CostService } from "@repo/core/modules/cost/cost.service";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
@@ -76,6 +77,7 @@ describe("the restores over the host router", () => {
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
       insights: app.get(InsightsService),
+      deviceStorage: app.get(DeviceStorageService),
       labels: app.get(LabelService),
       costs: app.get(CostService),
       team: app.get(TeamService),
@@ -148,6 +150,7 @@ describe("the restores over the host router", () => {
         shown: shownOf(path),
         step: null,
         conflict: null,
+        lostDocuments: [],
       },
     );
     await expect(client.task.restoreRun({ taskId: TASK })).resolves.toEqual({
@@ -175,6 +178,7 @@ describe("the restores over the host router", () => {
         shown: null,
         step: "worktree",
         conflict: null,
+        lostDocuments: [],
       },
     );
     const snapshot = await client.task.restoreRun({ taskId: TASK });
@@ -205,7 +209,14 @@ describe("the restores over the host router", () => {
     await start();
 
     await expect(client.task.restoreSettled({ taskId: TASK })).resolves.toEqual(
-      { outcome: "none", path: null, shown: null, step: null, conflict: null },
+      {
+        outcome: "none",
+        path: null,
+        shown: null,
+        step: null,
+        conflict: null,
+        lostDocuments: [],
+      },
     );
     await expect(client.task.restoreRun({ taskId: TASK })).resolves.toEqual({
       run: null,

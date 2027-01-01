@@ -72,9 +72,9 @@ it("groups the sections under You, Work and Organization, named after the one sh
           .map((link) => link.textContent),
       ]),
   ).toEqual([
-    ["You", "General", "Appearance", "Notifications", "Shortcuts"],
+    ["You", "General", "Appearance", "Notifications", "Shortcuts", "Storage"],
     ["Work", "Agents", "Open in", "Scripts", "Secrets"],
-    ["Organization", "Northwind"],
+    ["Organization", "Northwind", "Server storage"],
   ]);
 });
 

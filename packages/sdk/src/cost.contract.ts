@@ -5,6 +5,7 @@ export const notKnownReasonSchema = z.enum([
   "agent-reports-nothing",
   "history-off",
   "file-gone",
+  "only-on-server",
   "read-failed",
   "format-unknown",
   "no-price",

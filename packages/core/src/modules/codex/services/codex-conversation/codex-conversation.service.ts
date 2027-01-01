@@ -169,6 +169,10 @@ export class CodexConversationService implements AgentConversation {
 
   public readonly unhookedIn = unhookedIn;
 
+  public readonly continuesFromServer = false;
+
+  public readonly sidePlaces = null;
+
   public constructor(private readonly home: CodexHomeService) {}
 
   public folder(): string {

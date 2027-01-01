@@ -1,8 +1,7 @@
-import { dirname, join } from "node:path";
-
 import { Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreDeviceStorageModule } from "@repo/core/modules/device-storage/device-storage.module";
 import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
 import { FileFrictionLogAdapter } from "@repo/core/modules/friction/adapters/friction-log/file-friction-log.adapter";
 import {
@@ -19,7 +18,7 @@ import { FrictionService } from "@repo/core/modules/friction/friction.service";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 
 @Module({
-  imports: [CoreFlowSecretModule, CoreTaskModule],
+  imports: [CoreDeviceStorageModule, CoreFlowSecretModule, CoreTaskModule],
   providers: [
     CoreDatabaseModule.provideTables(FRICTION_DB),
     { provide: FRICTION_UPLOAD_REPOSITORY, useClass: FrictionUploadRepository },
@@ -29,7 +28,7 @@ import { CoreTaskModule } from "@repo/core/modules/task/task.module";
         config.getAdapterMode() === "fake"
           ? new InMemoryFrictionLogAdapter()
           : new FileFrictionLogAdapter({
-              path: join(dirname(config.getSqlitePath()), "frictions.jsonl"),
+              path: config.dataPath("frictions.jsonl"),
             }),
       inject: [CoreConfigService],
     },

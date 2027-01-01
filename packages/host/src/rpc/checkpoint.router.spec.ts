@@ -13,6 +13,7 @@ import { ReadPutBackCommand } from "@repo/core/modules/checkpoint/commands/read-
 import { GetPutBackQuery } from "@repo/core/modules/checkpoint/queries/get-put-back/get-put-back.query";
 import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
 import { CostService } from "@repo/core/modules/cost/cost.service";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { WorkFromRunCommand } from "@repo/core/modules/flow/commands/work-from-run/work-from-run.command";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -75,6 +76,7 @@ beforeEach(async () => {
     archives: app.get(ArchiveService),
     sync: app.get(SyncService),
     insights: app.get(InsightsService),
+    deviceStorage: app.get(DeviceStorageService),
     labels: app.get(LabelService),
     costs: app.get(CostService),
     team: app.get(TeamService),

@@ -7,6 +7,7 @@ import { commandInstallContract } from "./command-install.contract.js";
 import { commandQuestionContract } from "./command-question.contract.js";
 import { commentContract } from "./comment.contract.js";
 import { costContract } from "./cost.contract.js";
+import { deviceStorageContract } from "./device-storage.contract.js";
 import { documentContract } from "./document.contract.js";
 import { exportContract } from "./export.contract.js";
 import { flowSecretContract } from "./flow-secret.contract.js";
@@ -62,6 +63,7 @@ export const hostContract = {
   comment: commentContract,
   export: exportContract,
   insights: insightsContract,
+  deviceStorage: deviceStorageContract,
   label: labelContract,
   cost: costContract,
   team: teamContract,
@@ -258,9 +260,12 @@ export {
 
 export * from "./sync.contract.js";
 
+export type * from "./preference.contract.js";
 export {
+  deviceKindSchema,
   effortSchema,
   firstLaunchSchema,
+  keepRuleNameSchema,
   modelSchema,
   permissionModeSchema,
   preferenceContract,
@@ -268,19 +273,8 @@ export {
   preferencesSchema,
   reportWriterSchema,
   setPreferenceInputSchema,
+  storageChoicesChangeSchema,
   themeModeSchema,
-  type DarkTheme,
-  type Effort,
-  type FirstLaunch,
-  type LightTheme,
-  type Model,
-  type PermissionMode,
-  type PreferenceDone,
-  type Preferences,
-  type ReportWriter,
-  type PickThemeInput,
-  type SetPreferenceInput,
-  type ThemeMode,
 } from "./preference.contract.js";
 
 export {
@@ -365,6 +359,8 @@ export {
   signOutDeviceInputSchema,
   organisationIdSchema,
   organisationInputSchema,
+  sendKindSchema,
+  sendRuleSchema,
   serverConnectedSchema,
   type OrganisationInput,
   type ServerConnected,
@@ -383,12 +379,15 @@ export {
   type PendingAccessLink,
   type RenameAccountInput,
   type RevokeAccessLinkInput,
+  type SendKind,
+  type SendRule,
   type Server,
   type ServerConnection,
   type ServerDone,
   type ServerIncompatibility,
   type ServerLink,
   type ServerRole,
+  type SignedOutOrganisations,
   type SignOutDeviceInput,
 } from "./server.contract.js";
 
@@ -449,7 +448,11 @@ export type * from "./flow.contract.js";
 export type * from "./flow-local.js";
 export type * from "./flow-step.js";
 export type * from "./flow-run-step.js";
+export type * from "./device-storage.contract.js";
+export { freeUpGroupSchema } from "./device-storage.contract.js";
+export type * from "./insights-policies.js";
 export type * from "./insights.contract.js";
+export { insightsPrunableKindSchema } from "./insights.contract.js";
 export type * from "./server-update.contract.js";
 export type * from "./label.contract.js";
 export type * from "./cost.contract.js";

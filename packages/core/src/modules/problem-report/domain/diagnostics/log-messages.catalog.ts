@@ -55,6 +55,8 @@ export const HAND_WRITTEN_LOG_MESSAGES: readonly string[] = [
   "the secrets file could not be read",
   "the secrets file has an unknown shape",
   "the secrets file is not JSON",
+  "the server keeps no more conversations until it is checked again",
+  "the server keeps no more files beside conversations until it is checked again",
   "the server refused a batch of flow step starts, which waits for a server that takes it",
   "the server refused a batch of skill uses, which waits for a server that takes it",
   "the session dropped while it opened could not be signed out",

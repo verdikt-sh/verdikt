@@ -10,11 +10,13 @@ import {
 } from "@repo/server-contract/document-path";
 import { documentSettingsSchema } from "@repo/server-contract/documents.contract";
 import { insightsLoadSchema } from "@repo/server-contract/insights.contract";
+import { SEND_KINDS, SEND_RULES } from "@repo/server-contract/send-rule";
 import {
   serverUpdateRunSchema,
   serverUpdateSchema,
 } from "@repo/server-contract/server-update.contract";
 import { signInRequestSchema } from "@repo/server-contract/sign-in";
+import { STORED_TASK_STATES } from "@repo/server-contract/storage.contract";
 import { z } from "zod";
 
 export const FAKE_ORGANISATION_ID = "0193f5a0-7c1e-7a00-8000-000000000001";
@@ -37,6 +39,16 @@ const usedSkillSchema = z.object({
 
 const diskSchema = z.object({ total: z.number(), free: z.number() });
 
+const policyRulesSchema = z.object({
+  keep: z.boolean(),
+  maxAgeDays: z.number().nullable(),
+  afterArchiveDays: z.number().nullable().default(null),
+  maxBytes: z.number().nullable(),
+  whenFull: z.enum(["delete", "stop"]).default("delete"),
+});
+
+const shareSchema = z.object({ bytes: z.number(), count: z.number() });
+
 const storageSchema = z.object({
   total: z.number(),
   disk: diskSchema.nullable(),
@@ -49,15 +61,57 @@ const storageSchema = z.object({
       count: z.number(),
       percent: z.number().nullable(),
       runningOut: z.boolean(),
-      policy: z.object({
-        keep: z.boolean(),
-        maxAgeDays: z.number().nullable(),
-        maxBytes: z.number().nullable(),
-        revision: z.number(),
-      }),
+      policy: policyRulesSchema.extend({ revision: z.number() }),
+      heldBytes: z.number().nullable().default(null),
+      canStop: z.boolean().default(true),
+      pending: shareSchema
+        .extend({ effectiveAt: z.string(), replaces: policyRulesSchema })
+        .nullable()
+        .default(null),
     }),
   ),
+  fixedKinds: z.array(shareSchema.extend({ kind: z.string() })).default([]),
+  limit: z
+    .object({
+      maxBytes: z.number().nullable(),
+      percent: z.number().nullable(),
+      runningOut: z.boolean(),
+      revision: z.number(),
+      pending: z
+        .object({
+          effectiveAt: z.string(),
+          bytes: z.number(),
+          replaces: z.number().nullable(),
+        })
+        .nullable()
+        .default(null),
+    })
+    .nullable()
+    .default(null),
 });
+
+const breakdownSchema = z
+  .object({
+    byMember: z.array(
+      shareSchema.extend({
+        memberId: z.string().nullable(),
+        name: z.string().nullable(),
+      }),
+    ),
+    byRepo: z.array(shareSchema.extend({ repo: z.string().nullable() })),
+    byTaskState: z.array(
+      shareSchema.extend({ state: z.enum(STORED_TASK_STATES) }),
+    ),
+  })
+  .default({ byMember: [], byRepo: [], byTaskState: [] });
+
+const sendingSchema = z
+  .object({
+    rules: z.partialRecord(z.enum(SEND_KINDS), z.enum(SEND_RULES)).default({}),
+    full: z.array(z.string()).default([]),
+    revision: z.number().int().default(0),
+  })
+  .default({ rules: {}, full: [], revision: 0 });
 
 const storageAlertSchema = z.object({
   subject: z.string(),
@@ -67,6 +121,7 @@ const storageAlertSchema = z.object({
   perMonth: z.number().nullable(),
   fullInDays: z.number().nullable(),
   since: z.string(),
+  whenFull: z.enum(["delete", "stop"]).default("delete"),
 });
 
 const tileSchema = z.object({ current: z.number(), previous: z.number() });
@@ -230,9 +285,15 @@ export const fakeServerScriptSchema = z.object({
       storage: storageSchema.nullable().default(null),
       storageNumber: z.number().int().nullable().default(null),
       alerts: z.array(storageAlertSchema).default([]),
+      breakdown: breakdownSchema,
       leaving: z
-        .object({ bytes: z.number(), count: z.number() })
-        .default({ bytes: 0, count: 0 }),
+        .object({
+          bytes: z.number(),
+          count: z.number(),
+          heldBytes: z.number().nullable().default(null),
+        })
+        .default({ bytes: 0, count: 0, heldBytes: null }),
+      heldUntil: z.string().nullable().default(null),
     })
     .default({
       frictions: [],
@@ -244,8 +305,11 @@ export const fakeServerScriptSchema = z.object({
       storage: null,
       storageNumber: null,
       alerts: [],
-      leaving: { bytes: 0, count: 0 },
+      breakdown: { byMember: [], byRepo: [], byTaskState: [] },
+      leaving: { bytes: 0, count: 0, heldBytes: null },
+      heldUntil: null,
     }),
+  sending: sendingSchema,
   serverUpdate: z
     .object({
       way: z.enum(["none", "compose", "cloud-run"]).default("none"),

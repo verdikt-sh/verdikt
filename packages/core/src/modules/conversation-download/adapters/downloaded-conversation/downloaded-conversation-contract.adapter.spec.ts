@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { gzipSync } from "node:zlib";
 
 import type { DownloadLimits } from "@repo/core/modules/conversation-download/adapters/downloaded-conversation/downloaded-conversation.constants";
@@ -110,6 +111,17 @@ describe.each(ADAPTERS)("DownloadedConversationPort (%s)", (_, bedOf) => {
     await expect(port.heldChunks(OF)).resolves.toEqual(new Set());
   });
 
+  it("sizes each conversation it holds", async () => {
+    await expect(port.sizes()).resolves.toEqual(new Map());
+    await port.addChunk(OF, chunkOf(0, "hello"));
+    await port.assemble(OF, { chunks: 1, bytes: 5 });
+
+    const sizes = await port.sizes();
+
+    expect([...sizes.keys()]).toEqual([OF.sessionId]);
+    expect(sizes.get(OF.sessionId)).toBeGreaterThanOrEqual(5);
+  });
+
   it("refuses a chunk that is not what its hash says, or not gzip", async () => {
     const chunk = chunkOf(0, "hello");
 
@@ -121,6 +133,44 @@ describe.each(ADAPTERS)("DownloadedConversationPort (%s)", (_, bedOf) => {
     ).resolves.toBe(false);
 
     await expect(port.heldChunks(OF)).resolves.toEqual(new Set());
+  });
+
+  describe("a file beside the conversation", () => {
+    const whole = "hello world";
+    const side = (...chunks: ReturnType<typeof chunkOf>[]) => ({
+      hash: chunkOf(0, whole).hash,
+      bytes: whole.length,
+      chunks: Readable.from(chunks),
+    });
+
+    it("is staged whole, and is the same when asked again", async () => {
+      await downloaded(OF.sessionId, { text: "hello", usedAt: NOW });
+
+      await expect(
+        port.addBeside(OF, side(chunkOf(0, "hello "), chunkOf(1, "world"))),
+      ).resolves.toEqual(expect.any(String));
+      await expect(
+        port.addBeside(OF, side(chunkOf(0, "hello "), chunkOf(1, "world"))),
+      ).resolves.toEqual(expect.any(String));
+    });
+
+    it.each([
+      {
+        what: "a chunk is damaged",
+        last: { ...chunkOf(1, "world"), hash: "" },
+      },
+      { what: "a chunk is another", last: chunkOf(1, "wurld") },
+      { what: "a chunk is missing", last: null },
+    ])("is refused when $what", async ({ last }) => {
+      await downloaded(OF.sessionId, { text: "hello", usedAt: NOW });
+
+      await expect(
+        port.addBeside(
+          OF,
+          side(chunkOf(0, "hello "), ...(last === null ? [] : [last])),
+        ),
+      ).resolves.toBeNull();
+    });
   });
 
   it("assembles nothing while a chunk is missing, and keeps the ones it has", async () => {

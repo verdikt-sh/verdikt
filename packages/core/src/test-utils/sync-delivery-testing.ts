@@ -6,7 +6,6 @@ import { join } from "node:path";
 import type { DynamicModule } from "@nestjs/common";
 import type { SyncTable } from "@repo/core/libs/sync/sync-table";
 import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
-import { InMemorySecretStoreAdapter } from "@repo/core/modules/secret-store/adapters/secret-store/in-memory-secret-store.adapter";
 import { FakeMutationLedger } from "@repo/core/modules/server/adapters/server-api/fake-mutation-ledger.fixture";
 import {
   type PullResult,
@@ -46,6 +45,7 @@ import {
   type Keychain,
   openDeliveryApp,
   type Outside,
+  secretsOf,
   SCRIPT_FILE,
 } from "@repo/core/test-utils/sync-delivery-app";
 import {
@@ -55,6 +55,7 @@ import {
 import {
   answering,
   COLLEAGUE_ID,
+  type DeliveryScriptInput,
   EMAIL,
   OTHER_EMAIL,
 } from "@repo/core/test-utils/sync-delivery-server";
@@ -63,7 +64,6 @@ import { sql } from "kysely";
 import { vi } from "vitest";
 
 const NORTHWIND = "https://verdikt.northwind.dev";
-
 const CONTOSO = "https://verdikt.contoso.dev";
 
 export const CONTOSO_ID = "0193f5a0-7c1e-7a00-8000-00000000c050";
@@ -195,6 +195,11 @@ export class SyncDeliveryBed {
   public async settle(): Promise<void> {
     await this.engine.wake(null);
     await this.engine.wake(null);
+  }
+
+  public script(changes: DeliveryScriptInput): Promise<void> {
+    const file = join(this.outside.directory, SCRIPT_FILE);
+    return writeFile(file, answering(changes));
   }
 
   public pushThrough(carrier: Carrier | null): void {
@@ -465,7 +470,7 @@ export async function bootSyncDelivery({
 }): Promise<SyncDeliveryBed> {
   const directory = await mkdtemp(join(tmpdir(), "verdikt-delivery-"));
   const scriptFile = join(directory, SCRIPT_FILE);
-  await writeFile(scriptFile, answering("ok", features));
+  await writeFile(scriptFile, answering({ features }));
   const api = new RecordingServer(scriptFile);
   api.organisations.set(CONTOSO, {
     organisationId: CONTOSO_ID,
@@ -476,13 +481,7 @@ export async function bootSyncDelivery({
     directory,
     imports,
     keychain,
-    secrets: new InMemorySecretStoreAdapter({
-      encrypt: async (plain) => {
-        await keychain.held;
-        return keychain.locked ? null : plain;
-      },
-      decrypt: (cipher) => Promise.resolve(keychain.locked ? null : cipher),
-    }),
+    secrets: secretsOf(keychain),
     api,
     features,
     machine: null,

@@ -1,7 +1,8 @@
 import { Injectable } from "@nestjs/common";
-import type {
-  SyncOutboxEntry,
-  SyncRow,
+import {
+  type SyncOutboxEntry,
+  type SyncRow,
+  WITHDRAWN_REVISION,
 } from "@repo/core/libs/sync/sync-outbox";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -36,9 +37,11 @@ const REFUSED_CONTENTS: Record<PutDocumentRefusal, RefusedContent> = {
 };
 
 export type CarryOutcome =
-  | { kind: "carried" | "moved" | "held-back" }
+  | { kind: "carried" | "moved" | "held-back" | "waits" }
   | { kind: "unsent"; reason: UnsentReason }
   | { kind: "failed"; failure: SendFailure };
+
+const WAITS: CarryOutcome = { kind: "waits" };
 
 export interface CarriedEntry {
   entry: SyncOutboxEntry;
@@ -75,21 +78,44 @@ export class SyncDocumentCarryService {
     pass: SyncPass,
     entries: readonly SyncOutboxEntry[],
   ): Promise<CarriedEntry[]> {
-    const group = await this.group(entries);
+    const group = await this.group(entries, await this.waiting(pass, entries));
     const sentTogether = group.reduce(
       (sum, { content }) => sum + (content?.bytes.byteLength ?? 0),
       0,
     );
-    return Promise.all(
+    const carried = await Promise.all(
       group.map(async ({ entry, content, outcome }) => ({
         entry,
         outcome: outcome ?? (await this.put(pass, { content, sentTogether })),
       })),
     );
+    const waiting = await this.waiting(
+      pass,
+      carried
+        .filter(({ outcome }) => outcome.kind === "carried")
+        .map(({ entry }) => entry),
+    );
+    return carried.map(({ entry, outcome }) => ({
+      entry,
+      outcome: waiting.has(entry) ? WAITS : outcome,
+    }));
+  }
+
+  private async waiting(
+    { organisation: { orgId } }: SyncPass,
+    entries: readonly SyncOutboxEntry[],
+  ): Promise<ReadonlySet<SyncOutboxEntry>> {
+    const rows = entries.flatMap(({ args, revision }) =>
+      isDocumentSave(args) && revision !== WITHDRAWN_REVISION ? [args] : [],
+    );
+    const sendable = await this.documents.sendableOf(orgId, rows);
+    const waiting = new Set<SyncRow>(rows.filter((row) => !sendable.has(row)));
+    return new Set(entries.filter(({ args }) => waiting.has(args)));
   }
 
   private async group(
     entries: readonly SyncOutboxEntry[],
+    waiting: ReadonlySet<SyncOutboxEntry>,
   ): Promise<Prepared[]> {
     const group: Prepared[] = [];
     let bytes = 0;
@@ -98,7 +124,9 @@ export class SyncDocumentCarryService {
       if (contents === CONTENTS_AT_ONCE.rows) {
         break;
       }
-      const prepared = await this.readable(entry);
+      const prepared: Prepared = waiting.has(entry)
+        ? { entry, content: null, outcome: WAITS }
+        : await this.readable(entry);
       if (prepared.content !== null) {
         const size = prepared.content.bytes.byteLength;
         if (contents > 0 && bytes + size > CONTENTS_AT_ONCE.bytes) {

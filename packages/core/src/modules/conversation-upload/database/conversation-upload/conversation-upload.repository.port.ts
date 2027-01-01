@@ -11,6 +11,9 @@ export interface ConversationUploadRepositoryPort extends RepositoryPort<Convers
     owner: ConversationUploadOwner,
     conversationId: string,
   ): Promise<ConversationUploadAggregate | null>;
+  findOfSessions(
+    sessionIds: readonly string[],
+  ): Promise<ConversationUploadAggregate[]>;
   findFollowedSince(
     owner: ConversationUploadOwner,
     since: Date,

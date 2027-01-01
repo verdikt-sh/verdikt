@@ -1,5 +1,7 @@
 import type {
   DocumentKind,
+  MemberDocument,
+  MemberDocumentCopyState,
   MemberDocumentPath,
   MemberTaskView,
 } from "@repo/sdk";
@@ -99,14 +101,28 @@ export function useMemberTask(
   return query;
 }
 
+function useMemberDocument(
+  taskId: string | null,
+  path: string,
+): MemberDocument | null {
+  const { data } = useQuery<MemberTaskView, Error, MemberDocument | null>({
+    ...(taskId === null ? NO_MEMBER_TASK : memberTaskQuery(taskId)),
+    select: (view) =>
+      view?.documents.find((document) => document.path === path) ?? null,
+  });
+  return data ?? null;
+}
+
 export function useMemberDocumentKind(
   taskId: string | null,
   path: string,
 ): DocumentKind | null {
-  const { data } = useQuery<MemberTaskView, Error, DocumentKind | null>({
-    ...(taskId === null ? NO_MEMBER_TASK : memberTaskQuery(taskId)),
-    select: (view) =>
-      view?.documents.find((document) => document.path === path)?.kind ?? null,
-  });
-  return data ?? null;
+  return useMemberDocument(taskId, path)?.kind ?? null;
+}
+
+export function useMemberDocumentKeeping(
+  taskId: string | null,
+  path: string,
+): MemberDocumentCopyState | null {
+  return useMemberDocument(taskId, path)?.keeping ?? null;
 }

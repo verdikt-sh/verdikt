@@ -43,7 +43,7 @@ export class PickedUpTaskMapper implements PersistenceMapper<
         state: taskStateOf(row.state),
       },
       createdAt: row.created_at,
-      updatedAt: row.created_at,
+      updatedAt: row.updated_at,
     });
   }
 
@@ -62,6 +62,7 @@ export class PickedUpTaskMapper implements PersistenceMapper<
       put_down_at: task.putDownAt,
       state: task.storedState,
       created_at: task.createdAt,
+      updated_at: task.updatedAt,
     };
   }
 }

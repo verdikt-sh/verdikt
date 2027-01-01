@@ -11,10 +11,12 @@ import type {
   InsightsSkills,
   InsightsSkillsInput,
   InsightsStorage,
+  InsightsStorageBreakdown,
   InsightsStorageInput,
-  InsightsStorageLimitsInput,
-  InsightsStoragePolicyInput,
-  InsightsStoredKind,
+  OrganisationSendRules,
+  SendCoverage,
+  SendKind,
+  SendRule,
 } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -34,6 +36,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { seedCurrentConnection } from "~/__tests__/current-connection";
@@ -57,7 +60,11 @@ import {
 
 type Connection = NonNullable<Parameters<typeof seedCurrentConnection>[1]>;
 
-type CostsOf = { space: CostScope["space"]; managed: boolean };
+type CostsOf = {
+  space: CostScope["space"];
+  managed: boolean;
+  notSending: ReactNode;
+};
 
 const host = vi.hoisted(() => ({
   filters: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -68,9 +75,9 @@ const host = vi.hoisted(() => ({
   overview: vi.fn<(input: InsightsFiltersInput) => Promise<unknown>>(),
   load: vi.fn<(input: InsightsFiltersInput) => Promise<unknown>>(),
   storage: vi.fn<(input: InsightsStorageInput) => Promise<unknown>>(),
-  preview: vi.fn<(input: InsightsStorageLimitsInput) => Promise<unknown>>(),
-  setPolicy: vi.fn<(input: InsightsStoragePolicyInput) => Promise<unknown>>(),
-  saveRefused: vi.fn<() => void>(),
+  breakdown: vi.fn<() => Promise<unknown>>(),
+  sendRules: vi.fn<() => Promise<unknown>>(),
+  coverage: vi.fn<() => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -85,23 +92,31 @@ vi.mock("~/lib/host", async () => {
       overview: host.overview as never,
       load: host.load as never,
       storage: host.storage as never,
-      previewStoragePolicy: host.preview as never,
-      setStoragePolicy: host.setPolicy as never,
+      storageBreakdown: host.breakdown as never,
+    },
+    deviceStorage: {
+      sendRules: host.sendRules as never,
+      sendCoverage: host.coverage as never,
+    },
+    server: {
+      listMembers: () =>
+        Promise.resolve({
+          members: [{ id: LEA, you: true }],
+          links: [],
+        }) as never,
     },
   });
 });
 
-vi.mock("~/lib/notify", async (original) => ({
-  ...(await original<object>()),
-  notifySaveRefused: host.saveRefused,
-}));
-
 vi.mock("~/features/insights/components/costs/costs-tab", () => ({
-  CostsTab: ({ space, managed }: CostsOf) => (
-    <p>
-      Costs of {space.kind === "mine" ? "mine" : space.orgId}
-      {managed ? ", managed" : ""}
-    </p>
+  CostsTab: ({ space, managed, notSending }: CostsOf) => (
+    <>
+      <p>
+        Costs of {space.kind === "mine" ? "mine" : space.orgId}
+        {managed ? ", managed" : ""}
+      </p>
+      {notSending}
+    </>
   ),
 }));
 
@@ -178,7 +193,12 @@ const CONVERSATIONS: InsightsConversations = {
     },
   ],
   byRepo: [
-    { repo: "platform", conversations: 25, tasks: 11, bytes: 1_023_000_000 },
+    {
+      repo: "platform",
+      conversations: 25,
+      tasks: 11,
+      bytes: 1_023_000_000,
+    },
     { repo: null, conversations: 1, tasks: 1, bytes: 1_000_000 },
   ],
 };
@@ -266,9 +286,23 @@ const OVERVIEW: InsightsOverview = {
   },
 };
 
-const POLICY = { keep: true, maxAgeDays: null, maxBytes: null, revision: 1 };
+const POLICY = {
+  keep: true,
+  maxAgeDays: null,
+  afterArchiveDays: null,
+  maxBytes: null,
+  whenFull: "delete",
+  revision: 1,
+} as const;
 
-const KEPT = { percent: null, runningOut: false, policy: POLICY };
+const KEPT = {
+  percent: null,
+  runningOut: false,
+  policy: POLICY,
+  heldBytes: null,
+  canStop: true,
+  pending: null,
+};
 
 const STORAGE: InsightsStorage = {
   total: 41_800_000_000,
@@ -285,7 +319,38 @@ const STORAGE: InsightsStorage = {
     { ...KEPT, kind: "load", bytes: 0, count: 0 },
     { ...KEPT, kind: "later-kind", bytes: 92_000_000, count: 1 },
   ],
+  fixedKinds: [{ kind: "costs", bytes: 35_000_000, count: 1 }],
+  limit: null,
+  heldUntil: null,
 };
+
+const BREAKDOWN: InsightsStorageBreakdown = {
+  byMember: [
+    { memberId: LEA, name: "Léa Moreau", bytes: 4_800_000_000, count: 1 },
+    { memberId: "m2", name: "Sam Roy", bytes: 7_100_000_000, count: 1 },
+    { memberId: null, name: null, bytes: 1_100_000_000, count: 1 },
+  ],
+  byRepo: [
+    { repo: "platform", bytes: 11_600_000_000, count: 1 },
+    { repo: null, bytes: 1_400_000_000, count: 1 },
+  ],
+  byTaskState: [
+    { state: "open", bytes: 5_900_000_000, count: 1 },
+    { state: "archived-over-90-days", bytes: 7_100_000_000, count: 1 },
+    { state: "archived-under-90-days", bytes: 0, count: 1 },
+    { state: "unknown", bytes: 0, count: 1 },
+  ],
+};
+
+const SENT = [
+  "documents",
+  "costs",
+  "conversations",
+  "side",
+  "usage",
+  "frictions",
+  "load",
+] as const;
 
 const FRICTIONS_TAB = "/insights?tab=frictions";
 
@@ -383,6 +448,41 @@ const LOAD: InsightsLoad = {
   ],
 };
 
+function sendRules(
+  rules: Partial<Record<SendKind, SendRule>> = {},
+): OrganisationSendRules {
+  return {
+    rules: SENT.map((kind) => ({
+      kind,
+      rule: rules[kind] ?? "choice",
+      canRequire: kind !== "load",
+      isFull: false,
+      held: null,
+    })),
+    revision: 1,
+    isOffered: true,
+  };
+}
+
+function coverage(
+  sams: Partial<Record<SendKind, "does-not" | "not-known">>,
+): SendCoverage {
+  return {
+    members: [
+      {
+        memberId: "m2",
+        name: "Sam Roy",
+        kinds: SENT.map((kind) => ({ kind, coverage: sams[kind] ?? "sends" })),
+      },
+      {
+        memberId: LEA,
+        name: "Léa Moreau",
+        kinds: SENT.map((kind) => ({ kind, coverage: "sends" })),
+      },
+    ],
+  };
+}
+
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -395,9 +495,9 @@ beforeEach(() => {
   host.overview.mockReset();
   host.load.mockReset();
   host.storage.mockReset();
-  host.preview.mockReset();
-  host.setPolicy.mockReset();
-  host.saveRefused.mockReset();
+  host.breakdown.mockReset();
+  host.sendRules.mockReset();
+  host.coverage.mockReset();
   host.filters.mockResolvedValue({
     members: [{ id: LEA, name: "Léa Moreau" }],
     repos: ["platform", "widget"],
@@ -409,6 +509,9 @@ beforeEach(() => {
   host.overview.mockResolvedValue(OVERVIEW);
   host.load.mockResolvedValue(LOAD);
   host.storage.mockResolvedValue(STORAGE);
+  host.breakdown.mockResolvedValue(BREAKDOWN);
+  host.sendRules.mockResolvedValue(sendRules());
+  host.coverage.mockResolvedValue(coverage({}));
 });
 
 function open(
@@ -443,8 +546,13 @@ function open(
     search: { middlewares: insightsSearchMiddlewares },
     component: InsightsContainer,
   });
+  const settings = createRoute({
+    getParentRoute: () => root,
+    path: "/settings/server-storage",
+    component: () => <p>Server storage page</p>,
+  });
   const router = createRouter({
-    routeTree: root.addChildren([app.addChildren([home, insights])]),
+    routeTree: root.addChildren([app.addChildren([home, insights]), settings]),
     history: createMemoryHistory({ initialEntries: [at] }),
   });
   const view = render(
@@ -841,6 +949,12 @@ it.each([
     expect(await screen.findByText("2 frictions")).toBeInTheDocument();
   },
 );
+
+function barsOf(list: HTMLElement): (string | null)[] {
+  return within(list)
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+}
 
 function rowsOf(table: HTMLElement): (string | null)[][] {
   return within(table)
@@ -1245,22 +1359,38 @@ it("shows what the server stores: its total, its disk, its growth and each kind,
   expect(
     screen.getByText("158.2 GB free on the server's disk of 200 GB"),
   ).toBeInTheDocument();
-  expect(
-    screen.getByRole("progressbar", { name: "Used on the server's disk" }),
-  ).toHaveValue(20.9);
   expect(screen.getByRole("figure")).toHaveTextContent(
     "Total stored: 28 GB on 7 Nov, 41.8 GB on 5 Dec",
   );
-  expect(rowsOf(screen.getByRole("table", { name: "By kind" }))).toEqual([
-    ["Conversations", "38.4 GB"],
-    ["Comments", "215 MB"],
-    ["later-kind", "92 MB"],
-    ["Load history", "0 kB"],
+  expect(barsOf(screen.getByRole("list", { name: "By kind" }))).toEqual([
+    "Conversations38.4 GB",
+    "Comments215 MB",
+    "later-kind92 MB",
+    "Costs35 MB",
   ]);
   expect(host.storage).toHaveBeenCalledExactlyOnceWith({
     orgId: NORTHWIND_ID,
     period: "90d",
   });
+});
+
+it("adds up the small kinds in one line, so the card stays as tall as the total", async () => {
+  host.storage.mockResolvedValue({
+    ...STORAGE,
+    fixedKinds: ["costs", "tasks", "automations", "members"].map(
+      (kind, at) => ({ kind, bytes: 35_000_000 - at * 10_000_000, count: 1 }),
+    ),
+  });
+  open(NORTHWIND, "/insights?tab=storage");
+
+  expect(barsOf(await screen.findByRole("list", { name: "By kind" }))).toEqual([
+    "Conversations38.4 GB",
+    "Comments215 MB",
+    "later-kind92 MB",
+    "Costs35 MB",
+    "Tasks, labels and activity25 MB",
+    "2 others20 MB",
+  ]);
 });
 
 it.each([
@@ -1284,350 +1414,175 @@ it("leaves out the curve of a single day, and the disk of a server without one",
 
   expect(await screen.findByText("By kind")).toBeInTheDocument();
   expect(screen.queryByRole("figure")).not.toBeInTheDocument();
-  expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  expect(screen.queryByText(/on the server's disk/u)).not.toBeInTheDocument();
 });
 
-it("has no repo and no member to filter the storage by, and says why", async () => {
-  open(NORTHWIND, "/insights?tab=storage&repo=widget");
+it("filters the storage by its period alone, from the card of the total", async () => {
+  const { router } = open(NORTHWIND, "/insights?tab=storage");
 
-  const repo = await screen.findByRole("combobox", { name: "Repo All" });
-  expect(repo).toHaveAttribute("aria-disabled", "true");
-  expect(screen.getByRole("combobox", { name: "Member All" })).toHaveAttribute(
-    "aria-disabled",
-    "true",
-  );
-  await userEvent.click(repo);
-  expect(screen.queryByRole("option")).not.toBeInTheDocument();
+  await choose(/^Period/, "Last 90 days");
 
-  await userEvent.hover(repo);
-  expect(await screen.findByRole("tooltip")).toHaveTextContent(
-    "Storage covers every repo and member",
-  );
+  await waitFor(() => {
+    expect(router.state.location.search).toMatchObject({ period: "90d" });
+  });
+  expect(screen.getAllByRole("combobox")).toHaveLength(1);
 });
 
-const LIMITED = { ...POLICY, maxBytes: 40_000_000_000 };
+it("changes no rule from the storage, and leads to the settings that do", async () => {
+  const { router } = open(NORTHWIND, "/insights?tab=storage");
+  await screen.findByRole("list", { name: "By kind" });
 
-const KEPT_90_DAYS = {
-  orgId: NORTHWIND_ID,
-  kind: "conversations",
-  keep: true,
-  maxAgeDays: 90,
-  maxBytes: null,
-};
+  expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("link", { name: "Change the rules in Settings" }),
+  );
 
-const OLDER_THAN_90_DAYS = { bytes: 17_300_000_000, count: 812, revision: 1 };
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe("/settings/server-storage");
+  });
+});
 
-const NEARLY_FULL = {
-  ...STORAGE,
-  kinds: STORAGE.kinds.map((stored) =>
-    stored.kind === "conversations"
-      ? { ...stored, policy: LIMITED, percent: 96, runningOut: true }
-      : stored,
-  ),
-};
-
-function withConversations(policy: InsightsStoredKind["policy"]) {
-  return {
-    ...STORAGE,
-    kinds: STORAGE.kinds.map((stored) =>
-      stored.kind === "conversations" ? { ...stored, policy } : stored,
-    ),
-  };
-}
-
-function keeping(age: string) {
-  return screen.findByRole("combobox", { name: `Conversations for ${age}` });
-}
-
-function refusal(code: string) {
-  return new ORPCError(code, { defined: true, status: 409, message: code });
-}
-
-it("lists what the server keeps of each kind, and sets only the kinds it can delete", async () => {
-  host.storage.mockResolvedValue(NEARLY_FULL);
+it("says who sends what, the reader first, and the rule of each kind", async () => {
+  host.sendRules.mockResolvedValue(sendRules({ documents: "required" }));
+  host.coverage.mockResolvedValue(
+    coverage({ costs: "not-known", load: "does-not" }),
+  );
   open(NORTHWIND, "/insights?tab=storage");
 
-  const table = await screen.findByRole("table", {
-    name: "What the server keeps",
+  const table = await screen.findByRole("table", { name: "Who sends what" });
+  await waitFor(() => {
+    expect(rowsOf(table)).toEqual([
+      ["Kind", "You", "Sam Roy", "Rule"],
+      ["Documents", "Sends", "Sends", "Required"],
+      ["Costs", "Sends", "Not known", "Member decides"],
+      ["Conversations", "Sends", "Sends", "Member decides"],
+      ["The rest of a conversation", "Sends", "Sends", "Member decides"],
+      ["Skill and flow uses", "Sends", "Sends", "Member decides"],
+      ["Frictions", "Sends", "Sends", "Member decides"],
+      ["Load of the computer", "Sends", "Does not send", "Member decides"],
+    ]);
   });
-  expect(
-    within(table)
-      .getAllByRole("row")
-      .slice(1)
-      .map((row) => [
-        within(row).getAllByRole("cell")[0]?.textContent,
-        within(row).queryAllByRole("combobox").length,
-      ]),
-  ).toEqual([
-    ["Conversations", 2],
-    ["Comments", 2],
-    ["Load history", 2],
-    ["later-kind", 0],
+});
+
+it("shows the first members of who sends what, and all of them when asked", async () => {
+  host.coverage.mockResolvedValue({
+    members: Array.from({ length: 30 }, (_, at) => ({
+      memberId: `m${String(at)}`,
+      name: `Member ${String(at)}`,
+      kinds: [],
+    })),
+  });
+  open(NORTHWIND, "/insights?tab=storage");
+  const table = await screen.findByRole("table", { name: "Who sends what" });
+  expect(within(table).getAllByRole("columnheader")).toHaveLength(22);
+
+  fireEvent.click(screen.getByRole("button", { name: "Show all 30 members" }));
+
+  expect(within(table).getAllByRole("columnheader")).toHaveLength(32);
+});
+
+it("says where what is stored comes from, by member, repository or task state", async () => {
+  open(NORTHWIND, "/insights?tab=storage");
+
+  const list = await screen.findByRole("list", {
+    name: "Where it comes from",
+  });
+  await waitFor(() => {
+    expect(barsOf(list)).toEqual([
+      "Sam Roy7.1 GB",
+      "You4.8 GB",
+      "Members who left1.1 GB",
+    ]);
+  });
+
+  await userEvent.click(screen.getByRole("radio", { name: "Repository" }));
+  expect(barsOf(list)).toEqual(["platform11.6 GB", "No repository1.4 GB"]);
+
+  await userEvent.click(screen.getByRole("radio", { name: "Task state" }));
+  expect(barsOf(list)).toEqual([
+    "Archived over 90 days ago7.1 GB",
+    "Open5.9 GB",
   ]);
-  expect(within(table).getByText("38.4 GB")).toHaveTextContent("38.4 GB · 96%");
+});
+
+it("folds the smallest sources into one row", async () => {
+  host.breakdown.mockResolvedValue({
+    ...BREAKDOWN,
+    byMember: Array.from({ length: 13 }, (_, index) => ({
+      memberId: `m${String(index)}`,
+      name: `Member ${String(index)}`,
+      bytes: (13 - index) * 1_000_000,
+      count: 1,
+    })),
+  });
+  open(NORTHWIND, "/insights?tab=storage");
+
+  const rows = barsOf(
+    await screen.findByRole("list", { name: "Where it comes from" }),
+  );
+  expect(rows).toHaveLength(11);
+  expect(rows.at(-1)).toEqual("3 others6 MB");
+});
+
+it("says what a server without these figures cannot tell, and shows the rest", async () => {
+  const tooOld = new ORPCError("SERVER.TOO_OLD", {
+    defined: true,
+    status: 409,
+    message: "SERVER.TOO_OLD",
+  });
+  host.breakdown.mockRejectedValue(tooOld);
+  host.coverage.mockRejectedValue(tooOld);
+  open(NORTHWIND, "/insights?tab=storage");
+
   expect(
-    within(table).getByRole("progressbar", {
-      name: "Conversations, of their limit",
-    }),
-  ).toHaveAttribute("data-tone", "warning");
+    await screen.findByText("This server is too old to say who sends what."),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText("This server is too old to say where it comes from."),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("list", { name: "By kind" })).toBeInTheDocument();
 });
 
-it("applies a change that deletes nothing at once", async () => {
-  host.preview.mockResolvedValue({ bytes: 0, count: 0, revision: 1 });
-  host.setPolicy.mockResolvedValue({ revision: 2 });
-  open(NORTHWIND, "/insights?tab=storage");
-  await keeping("Forever");
-  host.storage.mockResolvedValue(
-    withConversations({ ...POLICY, maxAgeDays: 365, revision: 2 }),
-  );
-
-  await choose("Conversations for Forever", "1 year");
-
-  expect(await keeping("1 year")).toBeInTheDocument();
-  await waitFor(() => {
-    expect(host.storage).toHaveBeenCalledTimes(2);
-  });
-  expect(host.setPolicy).toHaveBeenCalledExactlyOnceWith({
-    ...KEPT_90_DAYS,
-    maxAgeDays: 365,
-    confirmed: false,
-    revision: 1,
-  });
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-});
-
-it("asks before a change that deletes, names what goes, and applies it once confirmed", async () => {
-  host.preview.mockResolvedValue(OLDER_THAN_90_DAYS);
-  host.setPolicy.mockResolvedValue({ revision: 2 });
+it("reads who sends what again when it could not be loaded", async () => {
+  host.coverage.mockRejectedValueOnce(new Error("offline"));
   open(NORTHWIND, "/insights?tab=storage");
 
-  await choose("Conversations for Forever", "90 days");
+  await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
 
-  const dialog = await screen.findByRole("dialog", {
-    name: "Keep conversations for 90 days?",
-  });
-  expect(dialog).toHaveTextContent(
-    "This deletes the conversations older than 90 days: about 17.3 GB, for every member.",
-  );
-  expect(host.preview).toHaveBeenCalledExactlyOnceWith(KEPT_90_DAYS);
-  expect(host.setPolicy).not.toHaveBeenCalled();
-
-  await userEvent.click(
-    within(dialog).getByRole("button", { name: /^Delete and apply/ }),
-  );
-
-  await waitFor(() => {
-    expect(host.setPolicy).toHaveBeenCalledExactlyOnceWith({
-      ...KEPT_90_DAYS,
-      confirmed: true,
-      revision: 1,
-    });
-  });
+  expect(
+    await screen.findByRole("table", { name: "Who sends what" }),
+  ).toBeInTheDocument();
 });
 
 it.each([
+  ["costs", "1 member does not send costs."],
+  ["frictions", "1 member does not send frictions."],
   [
-    "a shared kind",
-    "Comments for Forever",
-    "90 days",
-    "Keep comments for 90 days?",
-    "the comments older than 90 days",
+    "overview",
+    "1 member does not send skill and flow uses and 1 member does not send frictions.",
   ],
-  [
-    "a smaller size",
-    "Conversations up to No limit",
-    "20 GB",
-    "Keep up to 20 GB of conversations?",
-    "the oldest conversations",
-  ],
-  [
-    "a shorter age",
-    "Load history for Forever",
-    "30 days",
-    "Keep load history for 30 days?",
-    "the load history older than 30 days",
-  ],
-])(
-  "names %s in its confirmation",
-  async (_case, control, option, title, gone) => {
-    host.preview.mockResolvedValue(OLDER_THAN_90_DAYS);
-    open(NORTHWIND, "/insights?tab=storage");
-
-    await choose(control, option);
-
-    expect(
-      await screen.findByRole("dialog", { name: title }),
-    ).toHaveTextContent(`This deletes ${gone}: about 17.3 GB`);
-  },
-);
-
-it("asks before it stops keeping a kind, which deletes all of it", async () => {
-  host.preview.mockResolvedValue({ ...OLDER_THAN_90_DAYS, count: 4 });
-  open(NORTHWIND, "/insights?tab=storage");
-
-  await userEvent.click(
-    await screen.findByRole("switch", { name: "Keep conversations" }),
+])("says on the %s tab whose figures are missing", async (tab, text) => {
+  host.coverage.mockResolvedValue(
+    coverage({ costs: "does-not", frictions: "does-not", usage: "does-not" }),
   );
+  const { router } = open(NORTHWIND, `/insights?tab=${tab}`);
 
-  expect(
-    await screen.findByRole("dialog", { name: "Stop keeping conversations?" }),
-  ).toHaveTextContent("This deletes all the conversations: about 17.3 GB");
-  expect(host.preview).toHaveBeenCalledExactlyOnceWith({
-    ...KEPT_90_DAYS,
-    maxAgeDays: null,
-    keep: false,
-  });
-});
-
-it("asks in other words when keeping a kind again deletes some of it", async () => {
-  host.storage.mockResolvedValue(withConversations({ ...POLICY, keep: false }));
-  host.preview.mockResolvedValue(OLDER_THAN_90_DAYS);
-  open(NORTHWIND, "/insights?tab=storage");
-
-  await userEvent.click(
-    await screen.findByRole("switch", { name: "Keep conversations" }),
-  );
-
-  expect(
-    await screen.findByRole("dialog", {
-      name: "Change how conversations are kept?",
-    }),
-  ).toBeInTheDocument();
-});
-
-it("deletes nothing when the admin cancels, and shows the setting as it was", async () => {
-  host.preview.mockResolvedValue(OLDER_THAN_90_DAYS);
-  open(NORTHWIND, "/insights?tab=storage");
-  await choose("Conversations for Forever", "90 days");
-  expect(await screen.findByRole("dialog")).toBeInTheDocument();
-
-  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-
-  expect(await keeping("Forever")).toBeInTheDocument();
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(host.setPolicy).not.toHaveBeenCalled();
-});
-
-it("asks again, on the setting as it is now, when someone changed it before the preview", async () => {
-  host.preview.mockResolvedValue({ ...OLDER_THAN_90_DAYS, revision: 2 });
-  open(NORTHWIND, "/insights?tab=storage");
-  await keeping("Forever");
-  host.storage.mockResolvedValue(
-    withConversations({ ...LIMITED, revision: 2 }),
-  );
-
-  await choose("Conversations for Forever", "90 days");
-
-  expect(await screen.findByRole("dialog")).toHaveTextContent(
-    "Someone changed this setting meanwhile. This deletes",
-  );
-  expect(host.preview).toHaveBeenLastCalledWith({
-    ...KEPT_90_DAYS,
-    maxBytes: 40_000_000_000,
-  });
-  expect(host.setPolicy).not.toHaveBeenCalled();
-});
-
-it("asks again, before it deletes anything, when someone changed the setting under the confirmation", async () => {
-  host.preview.mockResolvedValueOnce(OLDER_THAN_90_DAYS);
-  host.preview.mockResolvedValue({
-    bytes: 30_000_000_000,
-    count: 900,
-    revision: 2,
-  });
-  host.setPolicy.mockRejectedValueOnce(refusal("STORAGE.POLICY_CHANGED"));
-  host.setPolicy.mockResolvedValue({ revision: 3 });
-  open(NORTHWIND, "/insights?tab=storage");
-  await choose("Conversations for Forever", "90 days");
-  const first = await screen.findByRole("dialog");
-  host.storage.mockResolvedValue(
-    withConversations({ ...LIMITED, revision: 2 }),
-  );
-
-  await userEvent.click(
-    within(first).getByRole("button", { name: /^Delete and apply/ }),
-  );
-
-  const again = await screen.findByText(
-    /^Someone changed this setting meanwhile.*about 30 GB/u,
-  );
-  expect(again).toBeInTheDocument();
-  await userEvent.click(
-    screen.getByRole("button", { name: /^Delete and apply/ }),
-  );
-  await waitFor(() => {
-    expect(host.setPolicy).toHaveBeenLastCalledWith({
-      ...KEPT_90_DAYS,
-      maxBytes: 40_000_000_000,
-      confirmed: true,
-      revision: 2,
-    });
-  });
-});
-
-it("asks when the server finds something to delete that the preview did not", async () => {
-  host.preview.mockResolvedValueOnce({ bytes: 0, count: 0, revision: 1 });
-  host.preview.mockResolvedValue(OLDER_THAN_90_DAYS);
-  host.setPolicy.mockRejectedValue(refusal("STORAGE.CONFIRMATION_NEEDED"));
-  open(NORTHWIND, "/insights?tab=storage");
-
-  await choose("Conversations for Forever", "90 days");
-
-  const dialog = await screen.findByRole("dialog");
-  expect(dialog).toHaveTextContent("about 17.3 GB");
-  expect(dialog).not.toHaveTextContent("Someone changed");
-  expect(host.setPolicy).toHaveBeenCalledTimes(1);
-});
-
-it("stops after a few tries on a setting that keeps changing, and says so", async () => {
-  host.preview.mockResolvedValue({ bytes: 0, count: 0, revision: 9 });
-  open(NORTHWIND, "/insights?tab=storage");
-
-  await choose("Conversations for Forever", "90 days");
+  expect(await screen.findByText(text)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("link", { name: "See who sends what" }));
 
   await waitFor(() => {
-    expect(host.saveRefused).toHaveBeenCalledOnce();
+    expect(router.state.location.search).toMatchObject({ tab: "storage" });
   });
-  expect(await keeping("Forever")).toBeInTheDocument();
-  expect(host.setPolicy).not.toHaveBeenCalled();
 });
 
-it("says a change the server refused, and shows the setting as it was", async () => {
-  host.preview.mockResolvedValue({ bytes: 0, count: 0, revision: 1 });
-  host.setPolicy.mockRejectedValue(new Error("offline"));
-  open(NORTHWIND, "/insights?tab=storage");
+it("says nothing of missing figures to a member, who reads their own", async () => {
+  host.coverage.mockResolvedValue(coverage({ frictions: "does-not" }));
+  open(AS_MEMBER);
 
-  await choose("Conversations for Forever", "90 days");
+  await screen.findByText("2 frictions");
 
-  await waitFor(() => {
-    expect(host.saveRefused).toHaveBeenCalledOnce();
-  });
-  expect(await keeping("Forever")).toBeInTheDocument();
-});
-
-it("takes one change at a time", async () => {
-  host.preview.mockReturnValue(new Promise(() => undefined));
-  open(NORTHWIND, "/insights?tab=storage");
-  await choose("Conversations for Forever", "90 days");
-
-  await choose("Load history for Forever", "30 days");
-
-  expect(host.preview).toHaveBeenCalledOnce();
-  expect(
-    screen.getByRole("combobox", { name: "Load history for Forever" }),
-  ).toBeInTheDocument();
-});
-
-it("keeps offering a limit that is not among the usual ones", async () => {
-  host.storage.mockResolvedValue(
-    withConversations({ ...POLICY, maxAgeDays: 45, maxBytes: 50_000_000_000 }),
-  );
-  open(NORTHWIND, "/insights?tab=storage");
-
-  expect(await keeping("45 days")).toBeInTheDocument();
-  expect(
-    screen.getByRole("combobox", { name: "Conversations up to 50 GB" }),
-  ).toBeInTheDocument();
+  expect(screen.queryByText(/does not send/u)).not.toBeInTheDocument();
+  expect(host.coverage).not.toHaveBeenCalled();
 });
 
 function runningOut(queryClient: QueryClient, orgId = NORTHWIND_ID): void {
@@ -1658,7 +1613,7 @@ function runningOut(queryClient: QueryClient, orgId = NORTHWIND_ID): void {
   });
 }
 
-it("warns of the storage running out, on every tab, and opens Storage from it", async () => {
+it("warns of the storage running out, on every tab, and opens the settings of the server from it", async () => {
   const { router, queryClient } = open();
   await screen.findByText("2 frictions");
   runningOut(queryClient);
@@ -1671,18 +1626,10 @@ it("warns of the storage running out, on every tab, and opens Storage from it", 
     screen.getByRole("tab", { name: /^Storage\s*Running out of storage$/ }),
   ).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("button", { name: "Open Storage" }));
+  fireEvent.click(screen.getByRole("link", { name: "Open Server storage" }));
 
   await waitFor(() => {
-    expect(router.state.location.search).toMatchObject({ tab: "storage" });
-  });
-  expect(
-    screen.getByText("Conversations are at 96% of their limit"),
-  ).toBeInTheDocument();
-  await waitFor(() => {
-    expect(
-      screen.queryByRole("button", { name: "Open Storage" }),
-    ).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/settings/server-storage");
   });
 });
 

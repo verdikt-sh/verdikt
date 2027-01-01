@@ -17,6 +17,8 @@ import {
   toPutDownMemberTaskCommand,
   toReadMemberDocumentBytesQuery,
   toReadMemberDocumentQuery,
+  toWarmedTask,
+  toWarmMemberTaskCommand,
 } from "@repo/host/rpc/mappers/team.mapper";
 import { hostContract } from "@repo/sdk";
 
@@ -34,6 +36,11 @@ export const teamRouter = {
   ),
   watchTask: os.team.watchTask.handler(({ context, input, signal }) =>
     context.team.watchTask(input, { signal }),
+  ),
+  warmTask: os.team.warmTask.handler(async ({ context, input }) =>
+    toWarmedTask(
+      await context.commandBus.execute(toWarmMemberTaskCommand(input)),
+    ),
   ),
   readDocument: os.team.readDocument.handler(async ({ context, input }) =>
     toMemberDocumentRead(

@@ -4,6 +4,10 @@ import {
   type TeamDb,
 } from "@repo/core/modules/team/database/team.tables";
 import type { MemberDocumentFacts } from "@repo/core/modules/team/domain/board/board.types";
+import type {
+  KeptDocument,
+  MissingCopy,
+} from "@repo/core/modules/team/domain/member-document-copy/document-keeping.types";
 import { documentKindOf } from "@repo/server-contract/document-path";
 
 export interface DueMemberDocument {
@@ -12,8 +16,11 @@ export interface DueMemberDocument {
   document: MemberDocumentFacts;
 }
 
+export interface MissingMemberDocument extends KeptDocument, MissingCopy {}
+
 export interface DueMemberDocumentsQuery {
-  maxSize: number;
+  taskId: string | null;
+  isWanted: (document: MissingMemberDocument) => boolean;
 }
 
 @Injectable()
@@ -21,7 +28,8 @@ export class DueMemberDocumentsService {
   public constructor(@Inject(TEAM_DB) private readonly db: TeamDb) {}
 
   public async findDue({
-    maxSize,
+    taskId,
+    isWanted,
   }: DueMemberDocumentsQuery): Promise<DueMemberDocument[]> {
     const rows = await this.db
       .selectFrom("member_document")
@@ -40,6 +48,11 @@ export class DueMemberDocumentsService {
             "member_document.content_hash",
           ),
       )
+      .leftJoin(
+        "member_document_released",
+        "member_document_released.document_id",
+        "member_document.id",
+      )
       .select([
         "member_document.id",
         "member_document.org_id",
@@ -48,27 +61,46 @@ export class DueMemberDocumentsService {
         "member_document.content_hash",
         "member_document.size",
         "member_document.updated_at",
+        "member_task.owner",
+        "member_task.repo_name",
+        "member_task.repo_remote",
+        "member_document_released.released_at",
       ])
       .where("member_task.archived_at", "is", null)
-      .where("member_document.size", "<=", maxSize)
       .where("member_document_copy.task_id", "is", null)
+      .$if(taskId !== null, (query) =>
+        query.where("member_document.task_id", "=", taskId ?? ""),
+      )
       .orderBy("member_document.updated_at", "desc")
       .orderBy("member_document.id")
       .execute();
-    return rows.map((row) => ({
-      orgId: row.org_id,
-      taskId: row.task_id,
-      document: {
-        id: row.id,
-        path: row.path,
-        kind: documentKindOf(row.path) ?? "other-file",
-        size: row.size,
-        updatedAt: row.updated_at,
-        openComments: 0,
-        contentHash: row.content_hash,
-        title: null,
-        excerpt: null,
-      },
-    }));
+    return rows
+      .filter((row) =>
+        isWanted({
+          orgId: row.org_id,
+          taskId: row.task_id,
+          documentId: row.id,
+          owner: row.owner,
+          repoName: row.repo_name,
+          repoRemote: row.repo_remote,
+          size: row.size,
+          isReleased: row.released_at !== null,
+        }),
+      )
+      .map((row) => ({
+        orgId: row.org_id,
+        taskId: row.task_id,
+        document: {
+          id: row.id,
+          path: row.path,
+          kind: documentKindOf(row.path) ?? "other-file",
+          size: row.size,
+          updatedAt: row.updated_at,
+          openComments: 0,
+          contentHash: row.content_hash,
+          title: null,
+          excerpt: null,
+        },
+      }));
   }
 }

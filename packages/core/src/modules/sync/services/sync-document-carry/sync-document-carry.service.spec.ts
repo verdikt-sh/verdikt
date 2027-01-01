@@ -45,6 +45,7 @@ describe("SyncDocumentCarryService", () => {
   let kept: Map<string, string>;
   let sent: string[];
   let scanned: string[];
+  let held: Set<string>;
   let carrier: SyncDocumentCarryService;
 
   beforeEach(() => {
@@ -52,9 +53,12 @@ describe("SyncDocumentCarryService", () => {
     kept = new Map();
     sent = [];
     scanned = [];
+    held = new Set();
     const documents = {
       read: readFrom(inWorktree),
       readKept: readFrom(kept),
+      sendableOf: (_orgId: string, rows: readonly DocumentSaveArgs[]) =>
+        Promise.resolve(new Set(rows.filter(({ id }) => !held.has(id)))),
       scan: (taskId: string) => {
         scanned.push(taskId);
         return Promise.resolve();
@@ -106,5 +110,16 @@ describe("SyncDocumentCarryService", () => {
     await carried([changed, plan]);
 
     expect(sent).toEqual([plan.contentHash]);
+  });
+
+  it("neither reads nor sends a document that waits", async () => {
+    const plan = saved("plan", "The plan");
+    inWorktree.set(plan.path, "The plan");
+    held.add("plan");
+
+    await expect(carried([plan])).resolves.toEqual(["waits"]);
+
+    expect(sent).toEqual([]);
+    expect(scanned).toEqual([]);
   });
 });

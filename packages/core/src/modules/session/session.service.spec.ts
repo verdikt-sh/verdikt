@@ -2094,7 +2094,8 @@ describe("SessionService", () => {
           bringBack: async (session, putBack) => {
             asked.push(session);
             if (answer instanceof Error) throw answer;
-            if (answer === "put-back") await putBack(DOWNLOAD);
+            if (answer === "put-back")
+              await putBack({ file: DOWNLOAD, beside: [] });
             return answer;
           },
         });

@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { useCachedTaskSessions } from "~/api/task-list.queries";
 import { Card } from "~/components/ui/card";
 import { CardActivity } from "~/features/board/components/card-activity";
+import { CardDocuments } from "~/features/board/components/card-documents";
+import type { Warming } from "~/features/board/hooks/use-warm-on-point";
 import { useBoardCard } from "~/features/board/stores/board";
 import { useNow } from "~/hooks/use-now";
 import { formatAgeOrDay } from "~/lib/age";
@@ -14,6 +16,8 @@ import { useTaskLanding } from "~/lib/task-landing";
 type BoardCardProps = {
   taskId: string;
   mine: boolean;
+  warming: Warming;
+  offline: boolean;
 };
 
 const LINK_CLASSES =
@@ -32,7 +36,7 @@ function MyTaskLink({ taskId, body }: { taskId: string; body: ReactNode }) {
   );
 }
 
-export function BoardCard({ taskId, mine }: BoardCardProps) {
+export function BoardCard({ taskId, mine, warming, offline }: BoardCardProps) {
   const card = useBoardCard(taskId);
   const now = useNow();
   if (card === undefined) {
@@ -45,14 +49,17 @@ export function BoardCard({ taskId, mine }: BoardCardProps) {
         {card.title}
       </span>
       <span className="flex items-center gap-2.5 text-detail-muted">
-        <span className="flex items-center gap-1">
+        <span className="flex shrink-0 items-center gap-1">
           <FileText aria-hidden="true" className="size-3" />
-          {documentsOf(card.documents)}
+          {documentsOf(card.documents.count)}
         </span>
+        {!mine && (
+          <CardDocuments documents={card.documents} offline={offline} />
+        )}
         <time
           dateTime={card.changedAt}
           title="Last modified"
-          className="ml-auto text-detail tabular-nums"
+          className="ml-auto shrink-0 text-detail tabular-nums"
         >
           {formatAgeOrDay(changedAt, now)}
         </time>
@@ -67,6 +74,14 @@ export function BoardCard({ taskId, mine }: BoardCardProps) {
       to="/board/tasks/$taskId"
       params={{ taskId }}
       className={LINK_CLASSES}
+      onPointerEnter={() => {
+        warming.onPoint(taskId);
+      }}
+      onPointerLeave={warming.onLeave}
+      onFocus={() => {
+        warming.onPoint(taskId);
+      }}
+      onBlur={warming.onLeave}
     >
       {body}
     </Link>

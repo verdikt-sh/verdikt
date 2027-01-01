@@ -2,6 +2,7 @@ import type { BoardMember, Card } from "@repo/sdk";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { cardDocuments } from "~/__tests__/card-documents";
 import type * as BoardStore from "~/features/board/stores/board";
 
 let store: typeof BoardStore;
@@ -17,7 +18,7 @@ function card(
     taskId,
     memberId: "lea",
     title: `Task ${taskId}`,
-    documents: 1,
+    documents: cardDocuments(1),
     activity: null,
     ...changes,
   };
@@ -132,15 +133,41 @@ it("applies a delta that keeps the order without touching the column", () => {
 
   act(() => {
     result.current.writes.apply({
-      cards: [{ ...A, documents: 30 }],
+      cards: [{ ...A, documents: cardDocuments(30) }],
       removed: [],
     });
   });
 
-  expect(result.current.a?.documents).toBe(30);
+  expect(result.current.a?.documents.count).toBe(30);
   expect(result.current.b).toBe(before.b);
   expect(result.current.lea).toBe(before.lea);
   expect(result.current.me).toBe(before.me);
+});
+
+it("changes only the card whose documents download, and keeps it as it is when nothing differs", () => {
+  const { result } = board();
+  act(() => {
+    result.current.writes.replace({ members: [ME, LEA], cards: [A, B, MINE] });
+  });
+  const before = result.current;
+
+  act(() => {
+    result.current.writes.apply({
+      cards: [{ ...A, documents: cardDocuments(1) }],
+      removed: [],
+    });
+  });
+  expect(result.current.a).toBe(before.a);
+
+  act(() => {
+    result.current.writes.apply({
+      cards: [{ ...A, documents: cardDocuments(1, { isLoading: true }) }],
+      removed: [],
+    });
+  });
+  expect(result.current.a?.documents.isLoading).toBe(true);
+  expect(result.current.b).toBe(before.b);
+  expect(result.current.lea).toBe(before.lea);
 });
 
 it("moves a card up its column when it changes last, and leaves the other columns alone", () => {

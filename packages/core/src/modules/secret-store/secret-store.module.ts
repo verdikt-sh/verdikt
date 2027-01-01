@@ -1,5 +1,3 @@
-import { dirname, join } from "node:path";
-
 import { type DynamicModule, Global, Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -34,7 +32,7 @@ export class CoreSecretStoreModule {
             config.getAdapterMode() === "fake"
               ? new InMemorySecretStoreAdapter()
               : new EncryptedFileSecretStoreAdapter({
-                  path: join(dirname(config.getSqlitePath()), SECRETS_FILE),
+                  path: config.dataPath(SECRETS_FILE),
                   cipher,
                   logger: logging.child({ context: "secret-store" }),
                 }),

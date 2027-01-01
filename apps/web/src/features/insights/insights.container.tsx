@@ -1,7 +1,7 @@
 import type { ServerConnection } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   type ComponentType,
   type ReactNode,
@@ -10,10 +10,13 @@ import {
   useState,
 } from "react";
 
+import { useServerStorage } from "~/api/server-storage.queries";
 import { useStorageStatus } from "~/api/storage-status.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { SharingPaused } from "~/components/sharing-paused";
+import { StorageAlertBanner } from "~/components/storage-alert-banner";
+import { Button } from "~/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { WarningDot } from "~/components/ui/warning-dot";
 import {
@@ -24,7 +27,6 @@ import {
   useInsightsLoad,
   useInsightsOverview,
   useInsightsSkills,
-  useInsightsStorage,
 } from "~/features/insights/api/insights.queries";
 import { CommentsTab } from "~/features/insights/components/comments-tab";
 import { ConversationsTab } from "~/features/insights/components/conversations-tab";
@@ -34,32 +36,34 @@ import { InsightsFilters } from "~/features/insights/components/insights-filters
 import { InsightsProblem } from "~/features/insights/components/insights-problem";
 import { InsightsTitle } from "~/features/insights/components/insights-title";
 import { LoadTab } from "~/features/insights/components/load-tab";
+import { NotSendingNotice } from "~/features/insights/components/not-sending-notice";
 import { OverviewTab } from "~/features/insights/components/overview-tab";
 import { SkillsTab } from "~/features/insights/components/skills-tab";
-import { StorageAlertBanner } from "~/features/insights/components/storage-alert-banner";
 import { StorageTab } from "~/features/insights/components/storage-tab";
-import { useSettled } from "~/features/insights/hooks/use-settled";
 import {
   ShowsMembers,
   useShowsMembers,
 } from "~/features/insights/hooks/use-shows-members";
-import { fullestOf } from "~/features/insights/lib/storage-alert-text";
+import { readsWhoSends } from "~/features/insights/lib/not-sending";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
+import { useSettled } from "~/hooks/use-settled";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { insightsTabsOf, readsEveryone } from "~/lib/insights-access";
 import type { InsightsSearch, InsightsTab } from "~/lib/insights-search";
 import { MESSAGES } from "~/lib/messages";
+import { fullestOf } from "~/lib/storage-alert-text";
 
 type InsightsProps = { connection: ServerConnection; chosen: InsightsSearch };
+
+type ViewProps = InsightsProps & {
+  onChange: (next: Partial<InsightsSearch>) => void;
+};
 
 type TabbedInsightsProps = InsightsProps & { tabs: readonly InsightsTab[] };
 
 type ServerTab = Exclude<InsightsTab, "costs">;
 
-type ServerInsightsProps = InsightsProps & {
-  tab: ServerTab;
-  onChange: (next: Partial<InsightsSearch>) => void;
-};
+type ServerInsightsProps = ViewProps & { tab: ServerTab };
 
 type CostsProps = {
   connection: ServerConnection | null;
@@ -89,7 +93,7 @@ const TAB_NAMES: Record<InsightsTab, string> = {
   storage: "Storage",
 };
 
-const VIEWS: Record<ServerTab, ComponentType<InsightsProps>> = {
+const VIEWS: Record<ServerTab, ComponentType<ViewProps>> = {
   overview: Overview,
   skills: Skills,
   frictions: Frictions,
@@ -155,6 +159,7 @@ function CostsAlone({ connection }: Pick<CostsProps, "connection">) {
 }
 
 function Costs({ connection, scrollParent }: CostsProps) {
+  const managed = connection !== null && readsEveryone(connection);
   return (
     <CostsTab
       space={
@@ -163,7 +168,10 @@ function Costs({ connection, scrollParent }: CostsProps) {
           : { kind: "organisation", orgId: connection.orgId }
       }
       organisation={connection?.organisation.name ?? null}
-      managed={connection !== null && readsEveryone(connection)}
+      managed={managed}
+      notSending={
+        managed && <NotSendingNotice tab="costs" connection={connection} />
+      }
       scrollParent={scrollParent}
     />
   );
@@ -244,9 +252,23 @@ function ServerInsights(shown: ServerInsightsProps) {
         <>
           {showsMembers && (
             <HeaderPortal slot="actions">
-              <span className="hidden text-item-detail-muted sm:inline">
-                {MESSAGES["INSIGHTS.NOT_ALLOWED"].text}
-              </span>
+              {shown.tab === "storage" ? (
+                <Button asChild variant="ghost" size="sm">
+                  <Link
+                    to="/settings/server-storage"
+                    aria-label="Change the rules in Settings"
+                  >
+                    <span className="sm:hidden">Rules</span>
+                    <span className="hidden sm:inline">
+                      Change the rules in Settings
+                    </span>
+                  </Link>
+                </Button>
+              ) : (
+                <span className="hidden text-item-detail-muted sm:inline">
+                  {MESSAGES["INSIGHTS.NOT_ALLOWED"].text}
+                </span>
+              )}
             </HeaderPortal>
           )}
           <ServerFigures {...shown} />
@@ -271,6 +293,7 @@ function ServerFigures({
   const choices = useInsightsChoices(connection.orgId);
   const status = useStorageStatus(connection.orgId);
   const alert = fullestOf(status?.detail ?? []);
+  const showsMembers = useShowsMembers();
   const Shown = VIEWS[tab];
 
   if (
@@ -289,24 +312,21 @@ function ServerFigures({
   }
   return (
     <>
-      <InsightsFilters
-        chosen={chosen}
-        choices={choices.data ?? null}
-        onChange={onChange}
-      />
-      {alert !== undefined && (
-        <StorageAlertBanner
-          alert={alert}
-          onOpenStorage={
-            tab === "storage"
-              ? null
-              : () => {
-                  onChange({ tab: "storage" });
-                }
-          }
-        />
+      {tab !== "storage" && (
+        <InsightsFilters
+          chosen={chosen}
+          choices={choices.data ?? null}
+          onChange={onChange}
+        >
+          {showsMembers && readsWhoSends(tab) && (
+            <NotSendingNotice tab={tab} connection={connection} />
+          )}
+        </InsightsFilters>
       )}
-      <Shown connection={connection} chosen={chosen} />
+      {alert !== undefined && (
+        <StorageAlertBanner alert={alert} offersSettings />
+      )}
+      <Shown connection={connection} chosen={chosen} onChange={onChange} />
     </>
   );
 }
@@ -419,12 +439,19 @@ function Load({ connection, chosen }: InsightsProps) {
   );
 }
 
-function Storage({ connection, chosen: { period } }: InsightsProps) {
-  const storage = useInsightsStorage({ orgId: connection.orgId, period });
+function Storage({ connection, chosen: { period }, onChange }: ViewProps) {
+  const storage = useServerStorage({ orgId: connection.orgId, period });
   return (
     <InsightsAnswer query={storage} connection={connection}>
       {(found) => (
-        <StorageTab storage={found} orgId={connection.orgId} period={period} />
+        <StorageTab
+          storage={found}
+          orgId={connection.orgId}
+          period={period}
+          onPeriod={(next) => {
+            onChange({ period: next });
+          }}
+        />
       )}
     </InsightsAnswer>
   );

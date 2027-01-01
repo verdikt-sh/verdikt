@@ -63,7 +63,10 @@ export function toSyncAnnouncement({
 }
 
 export function toDisconnectCommand(input: DisconnectInput): DisconnectCommand {
-  return new DisconnectCommand({ orgId: input.orgId });
+  return new DisconnectCommand({
+    orgId: input.orgId,
+    leavesBehind: input.leavesBehind ?? false,
+  });
 }
 
 export function toWakeSyncCommand(input: WakeSyncInput): WakeSyncCommand {

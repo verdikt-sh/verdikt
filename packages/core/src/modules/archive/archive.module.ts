@@ -27,6 +27,8 @@ import { ArchivedConversationService } from "@repo/core/modules/archive/services
 import { ArchivedDocumentService } from "@repo/core/modules/archive/services/archived-document/archived-document.service";
 import { ArchivedTaskService } from "@repo/core/modules/archive/services/archived-task/archived-task.service";
 import { DeletedFlowService } from "@repo/core/modules/archive/services/deleted-flow/deleted-flow.service";
+import { MovedDocumentsService } from "@repo/core/modules/archive/services/moved-documents/moved-documents.service";
+import { RemovalHoldService } from "@repo/core/modules/archive/services/removal-hold/removal-hold.service";
 import { RestoreRunService } from "@repo/core/modules/archive/services/restore-run/restore-run.service";
 import { RestoreWatchService } from "@repo/core/modules/archive/services/restore-run/restore-watch.service";
 import { RestoreService } from "@repo/core/modules/archive/services/restore-run/restore.service";
@@ -35,18 +37,21 @@ import { WorktreePresenceService } from "@repo/core/modules/archive/services/wor
 import { CoreAutomationModule } from "@repo/core/modules/automation/automation.module";
 import { CoreConversationDownloadModule } from "@repo/core/modules/conversation-download/conversation-download.module";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreDeviceStorageModule } from "@repo/core/modules/device-storage/device-storage.module";
 import { CoreDocumentModule } from "@repo/core/modules/document/document.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { CoreScriptModule } from "@repo/core/modules/script/script.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreShareableDocumentModule } from "@repo/core/modules/shareable-document/shareable-document.module";
+import { CoreStorageMoveModule } from "@repo/core/modules/storage-move/storage-move.module";
 import { CoreTaskPanelModule } from "@repo/core/modules/task-panel/task-panel.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
 
 @Module({
   imports: [
+    CoreDeviceStorageModule,
     CoreAutomationModule,
     CoreTaskModule,
     CoreScriptModule,
@@ -58,13 +63,16 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CoreFlowModule,
     CoreShareableDocumentModule,
     CoreConversationDownloadModule,
+    CoreStorageMoveModule,
   ],
   providers: [
     CoreDatabaseModule.provideTables(ARCHIVE_DB),
     { provide: ARCHIVE_RUN_REPOSITORY, useClass: ArchiveRunRepository },
     { provide: RESTORE_RUN_REPOSITORY, useClass: RestoreRunRepository },
     ArchiveRunService,
+    RemovalHoldService,
     RestoreWatchService,
+    MovedDocumentsService,
     RestoreRunService,
     UnattendedArchiveService,
     WorktreePresenceService,

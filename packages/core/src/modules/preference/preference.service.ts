@@ -81,21 +81,34 @@ export class PreferenceService {
     if (imposed !== undefined) {
       return imposed;
     }
-    const fallback = PREFERENCE_CATALOG[name].defaultValue;
-    try {
-      const found = await this.preferences.getById(name);
-      return found?.isNamed(name) ? found.value() : fallback;
-    } catch (error) {
-      if (!isUnreadable(error)) {
-        throw error;
-      }
+    const read = await this.readable(name);
+    if (read === "unreadable") {
       this.logger.error(
         "a stored preference is unreadable, its default applies",
         {
           name,
         },
       );
-      return fallback;
+      return PREFERENCE_CATALOG[name].defaultValue;
+    }
+    return read.value;
+  }
+
+  public async readable<Name extends PreferenceName>(
+    name: Name,
+  ): Promise<{ value: PreferenceValues[Name] } | "unreadable"> {
+    try {
+      const found = await this.preferences.getById(name);
+      return {
+        value: found?.isNamed(name)
+          ? found.value()
+          : PREFERENCE_CATALOG[name].defaultValue,
+      };
+    } catch (error) {
+      if (!isUnreadable(error)) {
+        throw error;
+      }
+      return "unreadable";
     }
   }
 

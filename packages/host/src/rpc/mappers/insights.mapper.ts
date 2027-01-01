@@ -1,5 +1,3 @@
-import { SetStoragePolicyCommand } from "@repo/core/modules/insights/commands/set-storage-policy/set-storage-policy.command";
-import type { SetStoragePolicyResponseDto } from "@repo/core/modules/insights/commands/set-storage-policy/set-storage-policy.response.dto";
 import { GetCommentInsightsQuery } from "@repo/core/modules/insights/queries/get-comment-insights/get-comment-insights.query";
 import type { GetCommentInsightsResponseDto } from "@repo/core/modules/insights/queries/get-comment-insights/get-comment-insights.response.dto";
 import { GetConversationInsightsQuery } from "@repo/core/modules/insights/queries/get-conversation-insights/get-conversation-insights.query";
@@ -10,18 +8,14 @@ import { GetLoadInsightsQuery } from "@repo/core/modules/insights/queries/get-lo
 import type { GetLoadInsightsResponseDto } from "@repo/core/modules/insights/queries/get-load-insights/get-load-insights.response.dto";
 import { GetSkillInsightsQuery } from "@repo/core/modules/insights/queries/get-skill-insights/get-skill-insights.query";
 import type { GetSkillInsightsResponseDto } from "@repo/core/modules/insights/queries/get-skill-insights/get-skill-insights.response.dto";
-import { GetStorageInsightsQuery } from "@repo/core/modules/insights/queries/get-storage-insights/get-storage-insights.query";
-import type { GetStorageInsightsResponseDto } from "@repo/core/modules/insights/queries/get-storage-insights/get-storage-insights.response.dto";
 import { ListInsightFiltersQuery } from "@repo/core/modules/insights/queries/list-insight-filters/list-insight-filters.query";
 import type { ListInsightFiltersResponseDto } from "@repo/core/modules/insights/queries/list-insight-filters/list-insight-filters.response.dto";
 import { ListInsightFrictionsQuery } from "@repo/core/modules/insights/queries/list-insight-frictions/list-insight-frictions.query";
 import type { ListInsightFrictionsResponseDto } from "@repo/core/modules/insights/queries/list-insight-frictions/list-insight-frictions.response.dto";
-import { PreviewStoragePolicyQuery } from "@repo/core/modules/insights/queries/preview-storage-policy/preview-storage-policy.query";
-import type { PreviewStoragePolicyResponseDto } from "@repo/core/modules/insights/queries/preview-storage-policy/preview-storage-policy.response.dto";
+import { toDisk } from "@repo/host/rpc/mappers/insights-storage.mapper";
 import type {
   InsightsComments,
   InsightsConversations,
-  InsightsDisk,
   InsightsFilterChoices,
   InsightsFiltersInput,
   InsightsFriction,
@@ -31,15 +25,27 @@ import type {
   InsightsOverview,
   InsightsSkills,
   InsightsSkillsInput,
-  InsightsStorage,
-  InsightsStorageInput,
-  InsightsStorageLimitsInput,
-  InsightsStoragePolicy,
-  InsightsStoragePolicyInput,
-  InsightsStoragePreview,
   InsightsTile,
   OrganisationInput,
 } from "@repo/sdk";
+
+export {
+  toGetStorageInsightsQuery,
+  toStorage,
+  toPreviewStoragePolicyQuery,
+  toStoragePreview,
+  toSetStoragePolicyCommand,
+  toStoragePolicy,
+  toUndoStoragePolicyCommand,
+  toPreviewStorageLimitQuery,
+  toStorageLimitPreview,
+  toSetStorageLimitCommand,
+  toStorageLimitSet,
+  toGetStorageBreakdownQuery,
+  toStorageBreakdown,
+  toGetStoragePoliciesQuery,
+  toStoragePolicies,
+} from "@repo/host/rpc/mappers/insights-storage.mapper";
 
 export function toListInsightFiltersQuery({
   orgId,
@@ -232,10 +238,6 @@ function toTile({ current, previous }: InsightsTile): InsightsTile {
   return { current, previous };
 }
 
-function toDisk({ total, free }: InsightsDisk): InsightsDisk {
-  return { total, free };
-}
-
 export function toGetLoadInsightsQuery({
   orgId,
   period,
@@ -283,87 +285,4 @@ export function toLoad(found: GetLoadInsightsResponseDto): InsightsLoad {
       memoryPeak: row.memoryPeak,
     })),
   };
-}
-
-export function toGetStorageInsightsQuery({
-  orgId,
-  period,
-}: InsightsStorageInput): GetStorageInsightsQuery {
-  return new GetStorageInsightsQuery({ orgId, period });
-}
-
-export function toStorage(
-  found: GetStorageInsightsResponseDto,
-): InsightsStorage {
-  return {
-    total: found.total,
-    disk: found.disk === null ? null : toDisk(found.disk),
-    perMonth: found.perMonth,
-    curve: found.curve.map(({ day, bytes }) => ({ day, bytes })),
-    kinds: found.kinds.map(
-      ({ kind, bytes, count, percent, runningOut, policy }) => ({
-        kind,
-        bytes,
-        count,
-        percent,
-        runningOut,
-        policy: {
-          keep: policy.keep,
-          maxAgeDays: policy.maxAgeDays,
-          maxBytes: policy.maxBytes,
-          revision: policy.revision,
-        },
-      }),
-    ),
-  };
-}
-
-export function toPreviewStoragePolicyQuery({
-  orgId,
-  kind,
-  keep,
-  maxAgeDays,
-  maxBytes,
-}: InsightsStorageLimitsInput): PreviewStoragePolicyQuery {
-  return new PreviewStoragePolicyQuery({
-    orgId,
-    kind,
-    keep,
-    maxAgeDays,
-    maxBytes,
-  });
-}
-
-export function toStoragePreview({
-  bytes,
-  count,
-  revision,
-}: PreviewStoragePolicyResponseDto): InsightsStoragePreview {
-  return { bytes, count, revision };
-}
-
-export function toSetStoragePolicyCommand({
-  orgId,
-  kind,
-  keep,
-  maxAgeDays,
-  maxBytes,
-  confirmed,
-  revision,
-}: InsightsStoragePolicyInput): SetStoragePolicyCommand {
-  return new SetStoragePolicyCommand({
-    orgId,
-    kind,
-    keep,
-    maxAgeDays,
-    maxBytes,
-    confirmed,
-    revision,
-  });
-}
-
-export function toStoragePolicy({
-  revision,
-}: SetStoragePolicyResponseDto): InsightsStoragePolicy {
-  return { revision };
 }

@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import { DatabaseDiskFullException } from "@repo/core/libs/exceptions/exception";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
+import type { DatabaseReader } from "@repo/core/modules/database/adapters/database-dialect/apart-reads.client";
 import {
   DATABASE_DIALECT,
   type DatabaseDialectPort,
@@ -33,7 +34,13 @@ import {
 } from "@repo/db/table-columns/table-columns";
 import { Kysely } from "kysely";
 
+export type { DatabaseReader };
+
+export const DATABASE_READER = Symbol("DATABASE_READER");
+
 type KnownTables = SqliteDatabase & PostgresDatabase;
+
+export type DeviceTable = keyof SqliteDatabase;
 
 export type ModuleTables<Name extends keyof KnownTables> = {
   [Table in Name]: KnownTables[Table];
@@ -63,6 +70,16 @@ export interface CoreDatabaseVariantOptions {
   columns?: ColumnsByTable;
   onMigrating?: () => void;
   migrate?: MigrationMoment;
+}
+
+export interface DatabaseRoom {
+  giveBack(): Promise<void>;
+}
+
+export interface DurableWrites {
+  run<Tables, Result>(
+    work: (db: Kysely<Tables>) => Promise<Result>,
+  ): Promise<Result>;
 }
 
 interface MigrateOptions {
@@ -178,6 +195,34 @@ export class CoreDatabaseModule {
     };
   }
 
+  public static provideReader(): FactoryProvider<DatabaseReader> {
+    return {
+      provide: DATABASE_READER,
+      useFactory: (database: DatabaseService) => database.reader(),
+      inject: [DatabaseService],
+    };
+  }
+
+  public static provideRoom(token: symbol): FactoryProvider {
+    return {
+      provide: token,
+      useFactory: (database: DatabaseService): DatabaseRoom => ({
+        giveBack: () => database.giveRoomBack(),
+      }),
+      inject: [DatabaseService],
+    };
+  }
+
+  public static provideDurableWrites(token: symbol): FactoryProvider {
+    return {
+      provide: token,
+      useFactory: (database: DatabaseService): DurableWrites => ({
+        run: (work) => database.durably(work),
+      }),
+      inject: [DatabaseService],
+    };
+  }
+
   private static async connect(options: {
     dialect: DatabaseDialectPort;
     migrations: Migrations | null;
@@ -199,6 +244,9 @@ export class CoreDatabaseModule {
       db: db.withPlugin(plugin),
       kind: dialect.kind,
       logger,
+      readApart: dialect.readApart,
+      giveRoomBack: () => dialect.giveRoomBack(),
+      durably: (work) => dialect.durably(work),
       migrate:
         migrations === null
           ? null

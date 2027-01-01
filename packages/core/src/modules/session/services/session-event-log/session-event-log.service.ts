@@ -8,6 +8,8 @@ import {
 import { readList } from "@repo/core/libs/async/read-list";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -38,6 +40,8 @@ import {
   type SessionEventLogLimits,
 } from "@repo/core/modules/session/services/session-event-log/session-event-log.config";
 
+const DAY_MS = 86_400_000;
+const SHORTEST_DAYS = 30;
 const MOMENTS = 40;
 const EVERYTHING_HEARD = new Date(0);
 
@@ -95,6 +99,8 @@ export class SessionEventLogService
     private readonly limits: SessionEventLogLimits,
     @Inject(SESSION_DB) private readonly db: SessionDb,
     private readonly agents: AgentProviderService,
+    private readonly storage: DeviceStorageService,
+    private readonly clock: ClockService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-event-log" });
@@ -279,20 +285,37 @@ export class SessionEventLogService
       .orderBy("id")
       .limit(1)
       .executeTakeFirst();
-    if (
-      oldest === undefined ||
-      startedAt.every((start) => start >= oldest.created_at)
-    ) {
+    if (oldest === undefined) {
       return EVERYTHING_HEARD;
     }
-    const full = await this.db
+    const bound = await this.storage.eventsBound();
+    const hasGaps = bound.type !== "unreadable" && bound.pinned.length > 0;
+    if (!hasGaps && startedAt.every((start) => start >= oldest.created_at)) {
+      return EVERYTHING_HEARD;
+    }
+    const isLatest = bound.type === "latest";
+    const last =
+      hasGaps || isLatest
+        ? await this.oldestOf(isLatest ? this.limits.kept : this.limits.ceiling)
+        : oldest.created_at;
+    const from = hasGaps || last === null ? last : oldest.created_at;
+    if (isLatest) {
+      return from ?? EVERYTHING_HEARD;
+    }
+    const days = bound.type === "age" ? bound.days : SHORTEST_DAYS;
+    const since = this.clock.now().getTime() - days * DAY_MS;
+    return new Date(Math.max(since, from?.getTime() ?? 0));
+  }
+
+  private async oldestOf(newest: number): Promise<Date | null> {
+    const row = await this.db
       .selectFrom("session_event")
-      .select("id")
-      .orderBy("id")
+      .select("created_at")
+      .orderBy("id", "desc")
       .limit(1)
-      .offset(this.limits.kept - 1)
+      .offset(newest - 1)
       .executeTakeFirst();
-    return full === undefined ? EVERYTHING_HEARD : oldest.created_at;
+    return row?.created_at ?? null;
   }
 
   private schedule(): void {
@@ -364,7 +387,13 @@ export class SessionEventLogService
 
   private async trim(): Promise<void> {
     try {
-      await this.events.deleteBeyond(this.limits.kept);
+      const bound = await this.storage.eventsBound();
+      if (bound.type !== "unreadable") {
+        await this.events.deleteBeyond(
+          bound.type === "latest" ? this.limits.kept : this.limits.ceiling,
+          bound.pinned,
+        );
+      }
     } catch (error) {
       this.logger.error("the oldest session events could not be deleted", {
         err: error,

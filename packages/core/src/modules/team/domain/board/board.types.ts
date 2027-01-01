@@ -32,11 +32,19 @@ export interface CardActivity {
   unread: number;
 }
 
+export interface CardDocuments {
+  count: number;
+  awayBytes: number;
+  isLoading: boolean;
+  keptUntil: Date | null;
+  isPinned: boolean;
+}
+
 export interface Card {
   taskId: string;
   memberId: string;
   title: string;
-  documents: number;
+  documents: CardDocuments;
   changedAt: Date;
   activity: CardActivity | null;
 }
@@ -77,19 +85,31 @@ export interface MemberDocumentFacts {
   excerpt: string | null;
 }
 
+export interface MemberDocumentCopyState {
+  isAway: boolean;
+  isLoading: boolean;
+  keptUntil: Date | null;
+  isPinned: boolean;
+}
+
+export interface ShownMemberDocument extends MemberDocumentFacts {
+  keeping: MemberDocumentCopyState;
+}
+
 export interface MemberTaskDetail {
   task: MemberTaskFacts;
   member: { id: string; name: string };
   activity: CardActivity | null;
-  documents: MemberDocumentFacts[];
+  documents: ShownMemberDocument[];
 }
 
 export interface MemberTaskRead extends MemberTaskDetail {
   next: number;
 }
 
-export interface CardView extends Omit<Card, "changedAt"> {
+export interface CardView extends Omit<Card, "changedAt" | "documents"> {
   changedAt: string;
+  documents: Omit<CardDocuments, "keptUntil"> & { keptUntil: string | null };
 }
 
 export interface BoardChangeView extends Omit<BoardChange, "cards"> {
@@ -109,6 +129,9 @@ export interface MemberDocumentFactsView extends Omit<
   "updatedAt" | "contentHash"
 > {
   updatedAt: string;
+  keeping: Omit<MemberDocumentCopyState, "keptUntil"> & {
+    keptUntil: string | null;
+  };
 }
 
 export interface MemberTaskView {

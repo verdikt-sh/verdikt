@@ -1,4 +1,15 @@
-import type { TableColumns } from "@repo/db/table-columns/table-columns";
+import {
+  CONVERSATION_MASKED_PLACES_COLUMNS,
+  type ConversationMaskedPlacesTable,
+} from "@repo/db/sqlite/tables/conversation-masked-places.table";
+import {
+  CONVERSATION_SIDE_UPLOAD_COLUMNS,
+  type ConversationSideUploadTable,
+} from "@repo/db/sqlite/tables/conversation-side-upload.table";
+import type {
+  DatabaseColumns,
+  TableColumns,
+} from "@repo/db/table-columns/table-columns";
 
 export interface ConversationUploadTable {
   id: string;
@@ -20,7 +31,7 @@ export interface ConversationUploadTable {
   updated_at: Date;
 }
 
-export const CONVERSATION_UPLOAD_COLUMNS = {
+const CONVERSATION_UPLOAD_COLUMNS = {
   id: { kind: "text", nullable: false, optional: false },
   org_id: { kind: "text", nullable: false, optional: false },
   owner: { kind: "text", nullable: false, optional: false },
@@ -39,3 +50,15 @@ export const CONVERSATION_UPLOAD_COLUMNS = {
   created_at: { kind: "timestamp", nullable: false, optional: false },
   updated_at: { kind: "timestamp", nullable: false, optional: false },
 } as const satisfies TableColumns<ConversationUploadTable>;
+
+export interface ConversationUploadTables {
+  conversation_masked_places: ConversationMaskedPlacesTable;
+  conversation_side_upload: ConversationSideUploadTable;
+  conversation_upload: ConversationUploadTable;
+}
+
+export const CONVERSATION_UPLOADS_COLUMNS = {
+  conversation_masked_places: CONVERSATION_MASKED_PLACES_COLUMNS,
+  conversation_side_upload: CONVERSATION_SIDE_UPLOAD_COLUMNS,
+  conversation_upload: CONVERSATION_UPLOAD_COLUMNS,
+} as const satisfies DatabaseColumns<ConversationUploadTables>;

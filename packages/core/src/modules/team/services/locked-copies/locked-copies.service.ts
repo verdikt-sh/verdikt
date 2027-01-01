@@ -28,8 +28,10 @@ export class LockedCopiesService {
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "team" });
-    board.follow((taskIds) => {
-      void this.rewrite(taskIds);
+    board.follow((taskIds, origin) => {
+      if (origin !== "copies") {
+        void this.rewrite(taskIds);
+      }
     });
   }
 

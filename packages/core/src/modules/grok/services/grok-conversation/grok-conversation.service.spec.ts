@@ -56,6 +56,26 @@ describe("GrokConversationService", () => {
     });
   });
 
+  it("cannot go on without the database of its session, and names the tool outputs it wrote", () => {
+    const file = `/own/agent-host/projects/repo/agent-transcripts/${CONVERSATION}/${FILE}`;
+
+    expect(conversation.sidePlaces(file)).toMatchObject([
+      {
+        name: "session",
+        folder: `/own/agent-host/sessions/${CONVERSATION}`,
+        needed: ["session.sqlite", "meta.json"],
+        databases: ["session.sqlite"],
+      },
+      {
+        name: "agent-tools",
+        folder: "/own/agent-host/projects/repo/agent-tools",
+        needed: [],
+        mentioned: { database: "session/session.sqlite" },
+      },
+    ]);
+    expect(conversation.sidePlaces("/elsewhere/other.jsonl")).toEqual([]);
+  });
+
   it("reads what the user asked, out of what Grok puts around it, and what Grok answered", () => {
     const asked = line("user", [
       "<timestamp>Monday</timestamp>\n<user_query>\nFix the login\n</user_query>",

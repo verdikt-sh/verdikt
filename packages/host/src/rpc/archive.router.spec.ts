@@ -12,6 +12,7 @@ import { AutomationService } from "@repo/core/modules/automation/automation.serv
 import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
 import { ConversationDownloadService } from "@repo/core/modules/conversation-download/conversation-download.service";
 import { CostService } from "@repo/core/modules/cost/cost.service";
+import { DeviceStorageService } from "@repo/core/modules/device-storage/device-storage.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
@@ -78,6 +79,7 @@ describe("the archived conversations over the host router", () => {
       costs: app.get(CostService),
       automations: app.get(AutomationService),
       insights: app.get(InsightsService),
+      deviceStorage: app.get(DeviceStorageService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
       tools: app.get(ToolService),

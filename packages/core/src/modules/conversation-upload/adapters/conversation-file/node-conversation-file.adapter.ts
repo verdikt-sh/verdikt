@@ -1,4 +1,4 @@
-import { open, stat } from "node:fs/promises";
+import { open, rm, stat } from "node:fs/promises";
 
 import type {
   ConversationFilePort,
@@ -24,6 +24,10 @@ export class NodeConversationFileAdapter implements ConversationFilePort {
       }
       throw error;
     }
+  }
+
+  public remove(path: string): Promise<void> {
+    return rm(path, { recursive: true, force: true });
   }
 
   public async read(

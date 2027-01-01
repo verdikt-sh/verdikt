@@ -20,6 +20,8 @@ export const COST_GAP_REASONS = [
 
 export type CostGapReason = (typeof COST_GAP_REASONS)[number];
 
+export type ShownGapReason = CostGapReason | "only-on-server";
+
 export type UntoldReason = Exclude<CostGapReason, "format-unknown">;
 
 export interface UncountedTime {

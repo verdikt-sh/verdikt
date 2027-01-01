@@ -54,7 +54,9 @@ export interface FlowCostStep {
 
 export interface SessionPlayView {
   flowName: string;
+  flowPersonal: boolean;
   skill: string | null;
+  skillPersonal: boolean;
   done: boolean;
   next: StepTarget | null;
 }

@@ -9,7 +9,6 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   DOWNLOADED_CONVERSATION_PORT,
   type DownloadedConversationPort,
-  type DownloadOf,
 } from "@repo/core/modules/conversation-download/adapters/downloaded-conversation/downloaded-conversation.port";
 import type {
   ConversationAvailability,
@@ -17,18 +16,27 @@ import type {
   NoServerCopy,
 } from "@repo/core/modules/conversation-download/domain/conversation-download/conversation-download.types";
 import { ServerCopyDomainService } from "@repo/core/modules/conversation-download/domain/services/server-copy/server-copy.domain-service";
+import { BesideDownloadService } from "@repo/core/modules/conversation-download/services/beside-download/beside-download.service";
+import {
+  type Away,
+  CopyFetchService,
+  type CopyOnServer,
+} from "@repo/core/modules/conversation-download/services/copy-fetch/copy-fetch.service";
+import { CoreConversationUploadService } from "@repo/core/modules/conversation-upload/conversation-upload.service";
+import {
+  DeviceStorageService,
+  type ListedItem,
+  listedItem,
+  type RemoveOne,
+} from "@repo/core/modules/device-storage/device-storage.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import {
-  isServerWide,
-  ServerAppTooOldException,
-  ServerSessionEndedException,
-  ServerTooOldException,
-} from "@repo/core/modules/server/domain/server/server.exceptions";
+import { isServerWide } from "@repo/core/modules/server/domain/server/server.exceptions";
 import {
   type ServerConversationCopy,
   ServerService,
 } from "@repo/core/modules/server/server.service";
+import type { BroughtConversation } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
 import {
   type ConversationBroughtBack,
   type DownloadedConversations,
@@ -39,10 +47,6 @@ import { TaskService } from "@repo/core/modules/task/task.service";
 import { CONVERSATION_COPY_LARGEST_BYTES } from "@repo/server-contract/conversations.contract";
 
 export type { ConversationAvailability, ConversationDownload, NoServerCopy };
-
-const CHUNKS_AT_ONCE = 4;
-
-const ASSEMBLY_TURNS = 2;
 
 const BROUGHT_NOTHING: Record<
   ConversationDownload,
@@ -66,16 +70,21 @@ export interface SessionOfTask {
   sessionId: string;
 }
 
-interface OnServer {
-  orgId: string;
-  copy: ServerConversationCopy;
+export interface ProvenCopy extends SessionOfTask {
+  copyId: string;
+  paths: ReadonlySet<string>;
 }
 
-type Found = OnServer | NoServerCopy;
+export type NotFetched = "damaged" | "gone" | "outdated" | "unreachable";
 
-type Away = "app-outdated" | "server-away" | "server-outdated" | "signed-out";
+interface CopyChoice {
+  preferredId: string | null;
+  onlyId: string | null;
+}
 
-type Fetched = Away | "corrupted" | "fetched" | "not-kept" | "pruned";
+const ANY_COPY: CopyChoice = { preferredId: null, onlyId: null };
+
+type Found = CopyOnServer | NoServerCopy;
 
 @Injectable()
 export class ConversationDownloadService
@@ -87,6 +96,7 @@ export class ConversationDownloadService
 {
   private readonly logger: LoggerPort;
   private readonly running = new Map<string, Promise<ConversationDownload>>();
+  private readonly bringing = new Set<string>();
   private closed = false;
   private pruning: Promise<void> = Promise.resolve();
 
@@ -94,11 +104,15 @@ export class ConversationDownloadService
     @Inject(DOWNLOADED_CONVERSATION_PORT)
     private readonly downloads: DownloadedConversationPort,
     private readonly copies: ServerCopyDomainService,
+    private readonly beside: BesideDownloadService,
+    private readonly fetching: CopyFetchService,
+    private readonly uploads: CoreConversationUploadService,
     private readonly server: ServerService,
     private readonly sessions: SessionService,
     private readonly tasks: TaskService,
     private readonly sync: SyncService,
     private readonly clock: ClockService,
+    private readonly storage: DeviceStorageService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "conversation-download" });
@@ -106,6 +120,12 @@ export class ConversationDownloadService
 
   public onModuleInit(): void {
     this.sessions.showDownloadsOf(this);
+    this.storage.registerListed({
+      name: "conversations",
+      isSlow: false,
+      items: () => this.stored(),
+      remove: () => this.removal(),
+    });
   }
 
   public onApplicationBootstrap(): void {
@@ -140,7 +160,15 @@ export class ConversationDownloadService
     if (running !== null) {
       return running;
     }
-    const download = this.run(session).finally(() => {
+    return this.begun(session, null);
+  }
+
+  private begun(
+    session: SessionOfTask,
+    onlyId: string | null,
+  ): Promise<ConversationDownload> {
+    const { sessionId } = session;
+    const download = this.run(session, onlyId).finally(() => {
       this.running.delete(sessionId);
     });
     this.running.set(sessionId, download);
@@ -158,31 +186,158 @@ export class ConversationDownloadService
 
   public async bringBack(
     session: SessionOfTask,
-    putBack: (from: string) => Promise<void>,
+    putBack: (
+      brought: BroughtConversation,
+    ) => Promise<"put-back" | "incomplete">,
   ): Promise<ConversationBroughtBack> {
-    const { sessionId } = session;
-    const ended = await this.download(session);
-    const file = await this.fileOf(sessionId);
-    if (file === null) {
-      return BROUGHT_NOTHING[ended];
+    this.bringing.add(session.sessionId);
+    try {
+      return await this.bringBackNow(session, putBack);
+    } finally {
+      this.bringing.delete(session.sessionId);
     }
-    await putBack(file);
+  }
+
+  public async fetchProven<Result>(
+    copy: ProvenCopy,
+    use: (brought: BroughtConversation) => Promise<Result>,
+  ): Promise<Result | NotFetched> {
+    const { sessionId } = copy;
+    this.bringing.add(sessionId);
+    try {
+      return await this.fetchProvenNow(copy, use);
+    } catch (error) {
+      if (!isServerWide(error)) {
+        throw error;
+      }
+      return BROUGHT_NOTHING[this.fetching.away(error)];
+    } finally {
+      this.bringing.delete(sessionId);
+    }
+  }
+
+  private async fetchProvenNow<Result>(
+    { copyId, paths, ...session }: ProvenCopy,
+    use: (brought: BroughtConversation) => Promise<Result>,
+  ): Promise<Result | NotFetched> {
+    const { taskId, sessionId } = session;
+    for (
+      let other = this.running.get(sessionId);
+      other !== undefined;
+      other = this.running.get(sessionId)
+    ) {
+      await other.catch(() => null);
+    }
+    const ended = await this.begun(session, copyId);
+    if (ended !== "downloaded") {
+      return ended === "corrupted" ? "damaged" : BROUGHT_NOTHING[ended];
+    }
+    const found = await this.downloads.find(sessionId);
+    const owner = await this.tasks.sharedOwnerOf(taskId);
+    if (found?.copyId !== copyId || owner === null) {
+      return "unreachable";
+    }
+    const { files, damaged } = await this.beside.fetchProven(
+      { orgId: owner.orgId, of: { sessionId, copyId } },
+      paths,
+    );
+    if (damaged.length > 0) {
+      return "damaged";
+    }
+    const used = await use({ file: found.file, beside: files });
+    await this.forget(sessionId);
+    return used;
+  }
+
+  private async forget(sessionId: string): Promise<void> {
     await this.downloads.remove(sessionId).catch((error: unknown) => {
       this.logger.warn("a conversation put back was left among the downloads", {
         sessionId,
         err: error,
       });
     });
+  }
+
+  private async bringBackNow(
+    session: SessionOfTask,
+    putBack: (
+      brought: BroughtConversation,
+    ) => Promise<"put-back" | "incomplete">,
+  ): Promise<ConversationBroughtBack> {
+    const { taskId, sessionId } = session;
+    const ended = await this.download(session);
+    const file = await this.fileOf(sessionId);
+    const copyId = (await this.downloads.find(sessionId))?.copyId ?? null;
+    const owner = await this.tasks.sharedOwnerOf(taskId);
+    if (file === null || copyId === null || owner === null) {
+      return BROUGHT_NOTHING[ended];
+    }
+    const beside =
+      (await this.beside.fetch({
+        orgId: owner.orgId,
+        of: { sessionId, copyId },
+      })) ?? ((await this.hasNoneBeside(sessionId, copyId)) ? [] : null);
+    if (beside === null) {
+      return "unreachable";
+    }
+    if ((await putBack({ file, beside })) === "incomplete") {
+      return "gone";
+    }
+    await this.forget(sessionId);
     return "put-back";
   }
 
-  private async run({
-    taskId,
-    sessionId,
-  }: SessionOfTask): Promise<ConversationDownload> {
+  private async hasNoneBeside(
+    sessionId: string,
+    copyId: string,
+  ): Promise<boolean> {
+    const sent = await this.uploads.serverCopyOf(sessionId);
+    return (
+      sent?.copyId === copyId &&
+      !sent.beside.some(({ state }) => state === "sent")
+    );
+  }
+
+  private async stored(): Promise<ListedItem[]> {
+    const stored = await this.sessions.storage.conversations(
+      await this.downloads.sizes(),
+    );
+    return stored.map(({ sessionId, taskId, title, bytes, lastActiveAt }) =>
+      listedItem({
+        id: sessionId,
+        name: title ?? sessionId,
+        bytes,
+        taskId,
+        writtenAt: lastActiveAt,
+      }),
+    );
+  }
+
+  private removal(): Promise<RemoveOne> {
+    return Promise.resolve(async ({ id }) => {
+      if (this.running.has(id)) {
+        return false;
+      }
+      const dropped = await this.sessions.storage.dropCopies([id]);
+      const isDownloaded = (await this.downloads.among([id])).has(id);
+      if (isDownloaded) {
+        await this.downloads.remove(id);
+      }
+      return isDownloaded || dropped.length > 0;
+    });
+  }
+
+  private async run(
+    { taskId, sessionId }: SessionOfTask,
+    onlyId: string | null,
+  ): Promise<ConversationDownload> {
     await this.pruning;
+    const sent = await this.uploads.serverCopyOf(sessionId);
+    const preferredId = sent?.hasReachedEnd === true ? sent.copyId : null;
     const found =
-      (await this.findOnServer(taskId)).get(sessionId) ?? "not-kept";
+      (await this.findOnServer(taskId, { preferredId, onlyId })).get(
+        sessionId,
+      ) ?? "not-kept";
     if (typeof found === "string") {
       return found;
     }
@@ -194,7 +349,10 @@ export class ConversationDownloadService
     }
     const of = { sessionId, copyId: copy.id };
     try {
-      const downloaded = await this.fetchWhole(of, found);
+      const downloaded = await this.fetching.fetchWhole(of, {
+        onServer: found,
+        isClosed: () => this.closed,
+      });
       await this.downloads.used(sessionId, this.clock.now());
       return downloaded;
     } catch (error) {
@@ -205,99 +363,9 @@ export class ConversationDownloadService
     }
   }
 
-  private async fetchWhole(
-    of: DownloadOf,
-    onServer: OnServer,
-  ): Promise<ConversationDownload> {
-    for (let turn = 0; turn < ASSEMBLY_TURNS; turn += 1) {
-      const fetched = await this.fetchMissing(of, onServer);
-      if (fetched !== "fetched") {
-        return fetched;
-      }
-      const assembled = await this.downloads.assemble(of, onServer.copy);
-      if (assembled === "assembled") {
-        return "downloaded";
-      }
-      if (assembled === "other-size") {
-        break;
-      }
-    }
-    return this.corrupted(of);
-  }
-
-  private async fetchMissing(
-    of: DownloadOf,
-    { orgId, copy }: OnServer,
-  ): Promise<Fetched | "interrupted"> {
-    const held = await this.downloads.heldChunks(of);
-    const missing = Array.from({ length: copy.chunks }, (_, seq) => seq).filter(
-      (seq) => !held.has(seq),
-    );
-    for (let from = 0; from < missing.length; from += CHUNKS_AT_ONCE) {
-      if (this.closed) {
-        return "interrupted";
-      }
-      const fetched = await Promise.all(
-        missing
-          .slice(from, from + CHUNKS_AT_ONCE)
-          .map((seq) => this.fetch(of, { orgId, seq })),
-      );
-      const failed = fetched.find((each) => each !== "fetched") ?? null;
-      if (failed !== null) {
-        return failed;
-      }
-    }
-    return "fetched";
-  }
-
-  private async fetch(
-    of: DownloadOf,
-    { orgId, seq }: { orgId: string; seq: number },
-  ): Promise<Fetched> {
-    try {
-      const chunk = await this.server.readConversationChunk({
-        orgId,
-        copyId: of.copyId,
-        seq,
-      });
-      if (typeof chunk === "string") {
-        return chunk === "copy-gone" ? "not-kept" : "pruned";
-      }
-      return (await this.downloads.addChunk(of, { seq, ...chunk }))
-        ? "fetched"
-        : this.corrupted(of);
-    } catch (error) {
-      if (!isServerWide(error)) {
-        throw error;
-      }
-      return this.away(error);
-    }
-  }
-
-  private away(error: unknown): Away {
-    this.logger.info("a conversation download waits for the server", {
-      err: error,
-    });
-    if (error instanceof ServerSessionEndedException) {
-      return "signed-out";
-    }
-    if (error instanceof ServerAppTooOldException) {
-      return "app-outdated";
-    }
-    return error instanceof ServerTooOldException
-      ? "server-outdated"
-      : "server-away";
-  }
-
-  private corrupted(of: DownloadOf): "corrupted" {
-    this.logger.warn("a downloaded conversation is not what the server lists", {
-      ...of,
-    });
-    return "corrupted";
-  }
-
   private async findOnServer(
     taskId: string,
+    choice: CopyChoice = ANY_COPY,
   ): Promise<ReadonlyMap<string, Found>> {
     const conversations = await this.sessions.conversationsOf(taskId);
     const found = new Map<string, Found>();
@@ -326,7 +394,11 @@ export class ConversationDownloadService
         typeof copies === "string"
           ? copies
           : this.copies.of(
-              { conversationId, largestBytes: CONVERSATION_COPY_LARGEST_BYTES },
+              {
+                conversationId,
+                largestBytes: CONVERSATION_COPY_LARGEST_BYTES,
+                ...choice,
+              },
               copies,
             );
       found.set(sessionId, typeof copy === "string" ? copy : { orgId, copy });
@@ -348,7 +420,7 @@ export class ConversationDownloadService
       if (!isServerWide(error)) {
         throw error;
       }
-      return this.away(error);
+      return this.fetching.away(error);
     }
   }
 
@@ -371,7 +443,7 @@ export class ConversationDownloadService
     try {
       await this.downloads.prune({
         at: this.clock.now(),
-        busy: new Set(this.running.keys()),
+        busy: new Set([...this.running.keys(), ...this.bringing]),
       });
     } catch (error) {
       this.logger.warn("the downloaded conversations could not be pruned", {

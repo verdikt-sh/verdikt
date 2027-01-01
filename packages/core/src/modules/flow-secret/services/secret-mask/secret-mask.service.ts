@@ -28,10 +28,13 @@ export class SecretMaskService {
   private readonly shell = new Map<string, string>();
   private readonly envFiles = new Map<string, Set<string>>();
   private readonly runs = new Map<string, readonly MaskedValue[]>();
+  private readonly remembered = new Set<string>();
   private mask: SecretMask;
+  private fleeting: { values: string; mask: SecretMask };
 
   public constructor(private readonly masks: SecretMaskDomainService) {
     this.mask = masks.maskOf([]);
+    this.fleeting = { values: "[]", mask: this.mask };
   }
 
   public text(text: string): string {
@@ -77,28 +80,64 @@ export class SecretMaskService {
   }
 
   public forgetRun(runId: string): void {
-    if (this.runs.delete(runId)) {
-      this.rebuild();
+    const values = this.runs.get(runId) ?? [];
+    this.runs.delete(runId);
+    this.remember(values.map(({ value }) => value));
+  }
+
+  public remember(values: readonly string[]): void {
+    for (const value of values) {
+      this.remembered.add(value);
     }
+    this.rebuild();
+  }
+
+  public ofFleeting(): SecretMask {
+    const shelved = new Set(maskable(this.shelved()).map(({ value }) => value));
+    const values = [
+      ...new Set(
+        maskable(this.unshelved())
+          .map(({ value }) => value)
+          .filter((value) => !shelved.has(value)),
+      ),
+    ].toSorted();
+    const known = JSON.stringify(values);
+    if (known !== this.fleeting.values) {
+      this.fleeting = {
+        values: known,
+        mask: this.masks.maskOf(values.map((value) => ({ name: null, value }))),
+      };
+    }
+    return this.fleeting.mask;
   }
 
   public maskWith(values: readonly MaskedValue[]): SecretMask {
     return this.masks.maskOf(maskable([...this.all(), ...values]));
   }
 
+  private all(): MaskedValue[] {
+    return [...this.unshelved(), ...this.shelved()];
+  }
+
   private rebuild(): void {
     this.mask = this.masks.maskOf(maskable(this.all()));
   }
 
-  private all(): MaskedValue[] {
+  private shelved(): MaskedValue[] {
     return [
       ...this.shelf.retired.map((value) => ({ name: null, value })),
+      ...this.shelf.secrets.map(({ name, value }) => ({ name, value })),
+    ];
+  }
+
+  private unshelved(): MaskedValue[] {
+    return [
+      ...[...this.remembered].map((value) => ({ name: null, value })),
       ...[...this.runs.values()].flat(),
       ...[...this.envFiles].flatMap(([name, values]) =>
         [...values].map((value) => ({ name, value })),
       ),
       ...[...this.shell].map(([name, value]) => ({ name, value })),
-      ...this.shelf.secrets.map(({ name, value }) => ({ name, value })),
     ];
   }
 }

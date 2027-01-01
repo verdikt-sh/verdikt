@@ -44,6 +44,7 @@ import { GetAccessLinkQueryHandler } from "@repo/core/modules/server/queries/get
 import { GetServerQueryHandler } from "@repo/core/modules/server/queries/get-server/get-server.query-handler";
 import { ListDevicesQueryHandler } from "@repo/core/modules/server/queries/list-devices/list-devices.query-handler";
 import { ListMembersQueryHandler } from "@repo/core/modules/server/queries/list-members/list-members.query-handler";
+import { ListSignedOutOrganisationsQueryHandler } from "@repo/core/modules/server/queries/list-signed-out-organisations/list-signed-out-organisations.query-handler";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { AccessLinkService } from "@repo/core/modules/server/services/access-link/access-link.service";
 import { ConversationCopiesService } from "@repo/core/modules/server/services/conversation-copies/conversation-copies.service";
@@ -52,9 +53,11 @@ import { MemberService } from "@repo/core/modules/server/services/member/member.
 import { ServerCallsService } from "@repo/core/modules/server/services/server-calls/server-calls.service";
 import { ServerConnectionsService } from "@repo/core/modules/server/services/server-connections/server-connections.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
+import { ServerOfferedService } from "@repo/core/modules/server/services/server-offered/server-offered.service";
 import { ServerUpdatesService } from "@repo/core/modules/server/services/server-updates/server-updates.service";
 import { SessionAdoptionService } from "@repo/core/modules/server/services/session-adoption/session-adoption.service";
 import { SessionSecretService } from "@repo/core/modules/server/services/session-secret/session-secret.service";
+import { SignedOutOrganisationsService } from "@repo/core/modules/server/services/signed-out-organisations/signed-out-organisations.service";
 
 export interface ServerModuleOptions {
   scriptFile: string | null;
@@ -126,12 +129,15 @@ export class CoreServerModule {
         ServerFeaturesService,
         ServerConnectionsService,
         ServerCallsService,
+        SignedOutOrganisationsService,
         ServerUpdatesService,
+        ServerOfferedService,
         ConversationCopiesService,
         SessionSecretService,
         SessionAdoptionService,
         GetServerQueryHandler,
         ListDevicesQueryHandler,
+        ListSignedOutOrganisationsQueryHandler,
         ConnectServerCommandHandler,
         CheckServerCommandHandler,
         SignOutDeviceCommandHandler,

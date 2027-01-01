@@ -283,7 +283,7 @@ test("a session the server revoked brings the app back to solo, with a notice, a
       const notice = toast(page, "You were signed out of Northwind.");
       await expect(notice).toBeVisible();
       await expect(notice).toContainText(
-        "Verdikt is in solo mode. Your work is on this device.",
+        "Verdikt is in solo mode. What is on this device stays here.",
       );
       await expect(
         sidebar(page).locator("footer").getByText("Local only"),

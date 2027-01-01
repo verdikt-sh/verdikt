@@ -29,7 +29,7 @@ export interface WatchBoardOptions {
   signal?: AbortSignal | undefined;
 }
 
-export type BoardChangeOrigin = "server" | "this-mac";
+export type BoardChangeOrigin = "server" | "this-mac" | "copies";
 
 export type BoardFollower = (
   taskIds: readonly string[] | null,
@@ -103,6 +103,10 @@ export class BoardService {
 
   public edited(taskIds: Iterable<string>): void {
     this.changed(taskIds, "this-mac");
+  }
+
+  public copiesMoved(taskIds: Iterable<string>): void {
+    this.changed(taskIds, "copies");
   }
 
   public resend(): void {

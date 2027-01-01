@@ -35,6 +35,7 @@ const INVITATION = {
   invitedBy: "Léa Moreau",
   email: null,
   copiesConversations: false,
+  sendRules: null,
 };
 
 const PASSWORD = "staple-battery-horse";
@@ -46,6 +47,7 @@ const host = vi.hoisted(() => ({
   setPreference: vi.fn<(input: unknown) => Promise<null>>(),
   dismissAccessLink: vi.fn<() => Promise<null>>(),
   disconnect: vi.fn<(input: unknown) => Promise<unknown>>(),
+  choices: vi.fn<() => Promise<unknown>>(),
   notify: vi.fn(),
 }));
 
@@ -67,6 +69,11 @@ vi.mock("~/lib/host", async () => {
       disconnect: (input: unknown) => host.disconnect(input),
     },
     task: { list: () => Promise.resolve([]) },
+    deviceStorage: {
+      choices: () => host.choices(),
+      onlyOnServer: () => Promise.resolve({ moves: [] }),
+      bringBack: () => new Promise(() => undefined),
+    },
   };
   return {
     hostPlatform: "darwin",
@@ -94,6 +101,8 @@ beforeEach(() => {
   host.dismissAccessLink.mockReset();
   host.dismissAccessLink.mockResolvedValue(null);
   host.disconnect.mockReset();
+  host.choices.mockReset();
+  host.choices.mockResolvedValue({ scopes: [] });
   host.notify.mockReset();
 });
 
@@ -190,8 +199,9 @@ it("announces nothing of what is on this device, since joining shares no Persona
   ).toBeInTheDocument();
   expect(screen.queryByRole("note")).not.toBeInTheDocument();
   expect(document.body).toHaveTextContent(
-    /^\+NJoin NorthwindLéa Moreau invited you to Northwind on verdikt\.northwind\.dev\. Create your password to sign in\.EmailYour namePasswordConfirm passwordCreate password and join⌘↵Not now$/u,
+    /^\+NJoin NorthwindLéa Moreau invited you to Northwind on verdikt\.northwind\.dev\. Create your password to sign in\.EmailYour namePasswordConfirm passwordWhat is sent to Northwind.*under Storage\.Create password and join⌘↵Not now$/u,
   );
+  expect(document.body).toHaveTextContent("Personal tasks are never sent.");
 });
 
 it("goes back to the app when no link waits", async () => {
@@ -583,6 +593,7 @@ it("removes the organisation, then forgets the link and opens Settings › Organ
   expect(await screen.findByText("Organization settings")).toBeInTheDocument();
   expect(host.disconnect).toHaveBeenCalledExactlyOnceWith({
     orgId: NORTHWIND_ID,
+    leavesBehind: false,
   });
   expect(host.notify).toHaveBeenCalledExactlyOnceWith("SYNC.DISCONNECTED");
   expect(host.dismissAccessLink).toHaveBeenCalledOnce();
@@ -684,3 +695,70 @@ it("offers no removal when the core refuses and this Mac's connections could not
     screen.queryByRole("button", { name: "Remove Northwind from this Mac" }),
   ).not.toBeInTheDocument();
 });
+
+function whatIsSent(): (string | null)[] {
+  return within(screen.getByRole("list"))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+}
+
+it("lists what the rules of the organization send, before joining it", async () => {
+  host.getAccessLink.mockResolvedValue({
+    link: {
+      ...INVITATION,
+      copiesConversations: true,
+      sendRules: [
+        { kind: "documents", rule: "choice" },
+        { kind: "costs", rule: "never" },
+        { kind: "conversations", rule: "required" },
+      ],
+    },
+    suggestedName: null,
+  });
+  openJoin();
+
+  const sent = await screen.findByRole("region", {
+    name: "What is sent to Northwind",
+  });
+  expect(sent).not.toHaveTextContent("These are the usual rules");
+  expect(whatIsSent()).toEqual([
+    "Tasks, comments and labelsThe shared board is made of them. Their activity goes too, and a private copy of your automations.Always",
+    "DocumentsEvery member can read them.Your choice, on",
+    "ConversationsOnly their author can read them.Always",
+    expect.stringMatching(/^The rest of a conversation.*Your choice, off$/u),
+    expect.stringMatching(/^Skill and flow uses.*Always$/u),
+    expect.stringMatching(/^Frictions.*Always$/u),
+    expect.stringMatching(/^Load of the computer.*Your choice, off$/u),
+  ]);
+});
+
+it("says the usual rules when the server tells none, without the conversations it does not copy", async () => {
+  openJoin();
+
+  expect(
+    await screen.findByText(/^These are the usual rules/u),
+  ).toBeInTheDocument();
+  expect(whatIsSent()).toHaveLength(6);
+  expect(screen.queryByText("Conversations")).not.toBeInTheDocument();
+});
+
+it.each([
+  { kind: "invitation", isSaid: false },
+  { kind: "reset", isSaid: true },
+] as const)(
+  "says earlier choices apply again only to who may have been in it before ($kind)",
+  async ({ kind, isSaid }) => {
+    host.getAccessLink.mockResolvedValue({
+      link: { ...INVITATION, kind },
+      suggestedName: null,
+    });
+    openJoin();
+
+    const sent = await screen.findByRole("region", {
+      name: "What is sent to Northwind",
+    });
+    expect(
+      within(sent).queryAllByText(/your choices there apply again\./u),
+    ).toHaveLength(isSaid ? 1 : 0);
+  },
+);

@@ -11,6 +11,7 @@ export const TASK_REPOSITORY = Symbol("TASK_REPOSITORY");
 export interface TaskRepositoryPort extends RepositoryPort<TaskAggregate> {
   findArchived(): Promise<TaskAggregate[]>;
   findByIds(ids: readonly AggregateID[]): Promise<TaskAggregate[]>;
+  findByIdsWithDeleted(ids: readonly AggregateID[]): Promise<TaskAggregate[]>;
   findTurnedOn(): Promise<TaskAggregate[]>;
   turnTogether(
     ids: readonly AggregateID[],
@@ -18,7 +19,7 @@ export interface TaskRepositoryPort extends RepositoryPort<TaskAggregate> {
   ): Promise<TaskAggregate[]>;
   applyRemote(tasks: readonly TaskAggregate[]): Promise<void>;
   moveToOrganisation(task: TaskAggregate): Promise<void>;
-  returnToPersonal(input: TaskReturn): Promise<void>;
+  returnToPersonal(input: TaskReturn & { at: Date }): Promise<void>;
 }
 
 export interface TaskTurnTogether {

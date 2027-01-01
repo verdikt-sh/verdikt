@@ -15,6 +15,7 @@ import { commandInstallCommands } from "./command-install.commands.js";
 import { commandQuestionCommands } from "./command-question.commands.js";
 import { commentCommands } from "./comment.commands.js";
 import { costCommands } from "./cost.commands.js";
+import { deviceStorageCommands } from "./device-storage.commands.js";
 import { documentCommands } from "./document.commands.js";
 import { electronBridgeCommands } from "./electron-bridge.commands.js";
 import { exportCommands } from "./export.commands.js";
@@ -71,6 +72,7 @@ export const procedureCommands = {
   checkpoint: checkpointCommands,
   export: exportCommands,
   insights: insightsCommands,
+  deviceStorage: deviceStorageCommands,
   team: teamCommands,
   notification: notificationCommands,
   taskPanel: taskPanelCommands,

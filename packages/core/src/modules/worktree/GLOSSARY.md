@@ -69,7 +69,7 @@ The uncommitted files a removal would take off the disk, with the lines each add
 _Avoid_: dirty files, diff, changes
 
 **Uncommitted copy**:
-The uncommitted files of an archived task's worktree, with the artifacts of its runs and the state of its unfinished ones but no other ignored file, kept as a commit from its archive until its restore (ADR-0255, ADR-0284).
+The uncommitted files of an archived task's worktree, with the artifacts of its runs and the state of its unfinished ones but no other ignored file, kept as a commit from its archive until its restore or its removal by hand (ADR-0255, ADR-0284).
 _Avoid_: stash, autosave
 
 **Detached ref**:
@@ -89,8 +89,16 @@ The copy of a task's chosen documents, kept in the app's data outside every work
 _Avoid_: backup, snapshot
 
 **Copy set aside**:
-Kept documents that could not be read, renamed rather than deleted so that the next copy of the task does not replace them.
+Kept documents renamed rather than deleted: those that could not be read, so that the next copy of the task does not replace them, and those a **Storage move** takes away, until it is sure (ADR-0357).
 _Avoid_: corrupt backup, quarantine
+
+**Ignored file**:
+A file or a folder of a worktree that git ignores, holding nothing git tracks, no repository and nothing of Verdikt's own (ADR-0352).
+_Avoid_: junk, excluded file
+
+**File set aside**:
+An **Ignored file** moved into a private folder beside its worktree, about to be deleted, or put back when its removal is no longer asked for.
+_Avoid_: trashed file, quarantined file
 
 **Worktree failure**:
 Why a worktree could not be made, as one of a closed set of reasons kept with the worktree; a worktree is never made again on its own.

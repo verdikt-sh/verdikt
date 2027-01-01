@@ -114,9 +114,10 @@ export class StorageStatusService implements IEventHandler<StorageStatusTrigger>
     if (!this.server.offers(orgId, INSIGHTS_FEATURE)) {
       return this.statuses.get(orgId) ?? null;
     }
-    return this.server.callInsights({
+    return this.server.offered.storage({
+      needsPolicies: false,
       orgId,
-      send: (insights, session) => insights.storageStatus(session),
+      send: (storage, session) => storage.status(session),
       refusals: {},
     });
   }

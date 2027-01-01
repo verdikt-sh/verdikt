@@ -11,8 +11,8 @@ import {
 import { useDevices, useMembers, useServer } from "~/api/server.queries";
 import { useDisconnect, useLeaving } from "~/api/sync.mutations";
 import { useLiveUpdates } from "~/api/sync.queries";
+import { DisconnectQuestion } from "~/components/app-shell/disconnect-question";
 import { Page, PageHeader } from "~/components/app-shell/page";
-import { DisconnectDialog } from "~/components/disconnect-dialog";
 import { ExportButton } from "~/components/export-button";
 import { OrganisationTile } from "~/components/organisation-tile";
 import { SharingPaused } from "~/components/sharing-paused";
@@ -30,6 +30,7 @@ import {
   type Confirmation,
   OrganizationConfirmation,
 } from "~/features/settings/components/organization-confirmation";
+import { SentLine } from "~/features/settings/components/sent-line";
 import { ServerLine } from "~/features/settings/components/server-line";
 import { ServerVersion } from "~/features/settings/components/server-version";
 import { SettingGroup } from "~/features/settings/components/setting-group";
@@ -99,11 +100,13 @@ function AccountLine({ connection }: { connection: ServerConnection }) {
 }
 
 function JoinOrLeave({ orgId, organisation }: JoinOrLeaveProps) {
+  const connections = useServer().data?.connections ?? [];
+  const link = connections.find((one) => one.orgId === orgId)?.link;
   const disconnect = useDisconnect();
   const notSent = useNotSent() ?? NOTHING_NOT_SENT;
   const [asking, setAsking] = useState(false);
-  const confirm = (): void => {
-    disconnect.mutateAsync(orgId).then(
+  const confirm = (leavesBehind: boolean): void => {
+    disconnect.mutateAsync({ orgId, leavesBehind }).then(
       () => {
         setAsking(false);
         notify("SYNC.DISCONNECTED");
@@ -139,9 +142,11 @@ function JoinOrLeave({ orgId, organisation }: JoinOrLeaveProps) {
         </Button>
       </SettingLine>
       {asking && (
-        <DisconnectDialog
+        <DisconnectQuestion
+          orgId={orgId}
           organisation={organisation}
           notSent={notSentTotal(notSent)}
+          isReachable={link !== "unreachable"}
           busy={disconnect.isPending}
           onCancel={() => {
             setAsking(false);
@@ -298,6 +303,7 @@ export function OrganizationContainer({
           />
           <ServerVersion orgId={shown} />
           <AccountLine connection={connection} />
+          <SentLine connection={connection} />
         </SettingGroup>
         {(devices.data !== undefined || !paused) && (
           <DevicesSection

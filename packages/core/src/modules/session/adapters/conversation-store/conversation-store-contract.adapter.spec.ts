@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   lstat,
   mkdir,
@@ -20,9 +21,13 @@ import type {
   CarriedFolder,
   ConversationPlace,
   ConversationStorePort,
+  LocatedConversation,
+  ProvenFile,
 } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
 import { FileConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/file-conversation-store.adapter";
 import { InMemoryConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/in-memory-conversation-store.adapter";
+import { besideClaude } from "@repo/core/test-utils/agent-testing";
+import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
 
 const SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
@@ -36,6 +41,7 @@ interface Store {
   port: ConversationStorePort;
   projects: string;
   write: (path: string, content: string) => Promise<void>;
+  writeDatabase: (path: string, values: readonly string[]) => Promise<void>;
   link: (path: string) => Promise<void>;
   remove: (path: string) => Promise<void>;
   read: (path: string) => Promise<string | null>;
@@ -70,6 +76,15 @@ async function realStore(
     write: async (path, content) => {
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, content);
+    },
+    writeDatabase: async (path, values) => {
+      await mkdir(dirname(path), { recursive: true });
+      const database = new Database(path);
+      database.exec("CREATE TABLE IF NOT EXISTS item (value TEXT)");
+      for (const value of values) {
+        database.prepare("INSERT INTO item VALUES (?)").run(value);
+      }
+      database.close();
     },
     link: async (path) => {
       await mkdir(dirname(path), { recursive: true });
@@ -112,6 +127,10 @@ function memoryStore(
       port.write(path, content);
       return Promise.resolve();
     },
+    writeDatabase: (path, values) => {
+      port.write(path, `${port.read(path) ?? ""}${values.join("\n")}`);
+      return Promise.resolve();
+    },
     link: (path) => {
       port.link(path);
       return Promise.resolve();
@@ -136,7 +155,7 @@ describe.each<[string, OpenStore]>([
   ["InMemoryConversationStoreAdapter", memoryStore],
 ])("%s keeps the conversation store port's contract", (_name, open) => {
   let store: Store;
-  let place: ConversationPlace;
+  let place: LocatedConversation;
   let toolResult: string;
 
   async function openWith(
@@ -144,10 +163,10 @@ describe.each<[string, OpenStore]>([
   ): Promise<void> {
     store = await open(limits);
     const folder = join(store.projects, "-work-repo");
-    place = {
+    place = besideClaude({
       conversationId: CONVERSATION,
       file: join(folder, `${CONVERSATION}.jsonl`),
-    };
+    });
     toolResult = join(folder, CONVERSATION, "tool-results", "call-1.txt");
   }
 
@@ -174,6 +193,13 @@ describe.each<[string, OpenStore]>([
   async function seed(conversation = '{"type":"user"}\n'): Promise<void> {
     await store.write(place.file, conversation);
     await store.write(toolResult, "a tool result");
+  }
+
+  async function keptCopy(): Promise<string> {
+    await openWith();
+    await seed();
+    await store.port.keep(SESSION, { place, at: AT });
+    return (await store.port.keptWhole(SESSION, CONVERSATION))?.copy ?? "";
   }
 
   async function lose(): Promise<void> {
@@ -220,6 +246,27 @@ describe.each<[string, OpenStore]>([
     );
   });
 
+  it("does not write over its copy when told to only add to it, and the conversation is another one now", async () => {
+    await openWith();
+    await seed("first\nsecond\n");
+    await store.port.keep(SESSION, { place, at: AT });
+    const keep = () =>
+      store.port.keep(SESSION, { place, at: AT, onlyAdds: true });
+
+    await store.write(place.file, "first\nsecond\nthird\n");
+    await expect(keep()).resolves.toBe("kept");
+    for (const other of ["third\n", "a longer one, written in its place\n"]) {
+      await store.write(place.file, other);
+      await expect(keep()).resolves.toBe("replaced");
+    }
+
+    await lose();
+    await store.port.putBack(SESSION, place);
+    await expect(store.read(place.file)).resolves.toBe(
+      "first\nsecond\nthird\n",
+    );
+  });
+
   it("has nothing to keep when the conversation is not there, and nothing to put back when nothing was kept", async () => {
     await openWith();
 
@@ -244,8 +291,8 @@ describe.each<[string, OpenStore]>([
   });
 
   it.each([
-    ["more bytes", { toolResultsBytes: 5 }],
-    ["more files", { toolResultsFiles: 0 }],
+    ["more bytes", { besideBytes: 5 }],
+    ["more files", { besideFiles: 0 }],
   ])(
     "keeps the conversation alone when its tool results hold %s than their bound",
     async (_case, limits) => {
@@ -279,7 +326,7 @@ describe.each<[string, OpenStore]>([
     await store.write(from, "from the server\n");
     const before = Date.now() - 1000;
 
-    await store.port.putBackFrom(from, place);
+    await store.port.putBackFrom({ file: from, beside: [] }, place);
 
     await expect(store.read(place.file)).resolves.toBe("from the server\n");
     await expect(store.read(from)).resolves.toBe("from the server\n");
@@ -292,26 +339,28 @@ describe.each<[string, OpenStore]>([
     const whole = `${"x".repeat(70_000)}\nsecond\n`;
     await store.write(from, `${whole}{"cut":"${"y".repeat(150_000)}`);
 
-    await store.port.putBackFrom(from, place);
+    await store.port.putBackFrom({ file: from, beside: [] }, place);
     await expect(store.read(place.file)).resolves.toBe(whole);
 
     await lose();
     await store.write(from, '{"cut":');
-    await expect(store.port.putBackFrom(from, place)).rejects.toThrow(
-      "no whole line",
-    );
+    await expect(
+      store.port.putBackFrom({ file: from, beside: [] }, place),
+    ).rejects.toThrow("no whole line");
     await expect(store.read(place.file)).resolves.toBeNull();
   });
 
   it("never writes another file over a conversation that is there, and fails without that file", async () => {
     await openWith();
     const from = join(store.projects, "elsewhere.jsonl");
-    await expect(store.port.putBackFrom(from, place)).rejects.toThrow(from);
+    await expect(
+      store.port.putBackFrom({ file: from, beside: [] }, place),
+    ).rejects.toThrow(from);
     await expect(store.read(place.file)).resolves.toBeNull();
     await store.write(from, "from the server\n");
     await seed("said here\n");
 
-    await store.port.putBackFrom(from, place);
+    await store.port.putBackFrom({ file: from, beside: [] }, place);
 
     await expect(store.read(place.file)).resolves.toBe("said here\n");
   });
@@ -333,26 +382,42 @@ describe.each<[string, OpenStore]>([
     await lose();
 
     await expect(
-      store.port.putBack(SESSION, {
-        conversationId: OTHER_CONVERSATION,
-        file: join(dirname(place.file), `${OTHER_CONVERSATION}.jsonl`),
-      }),
+      store.port.putBack(
+        SESSION,
+        besideClaude({
+          conversationId: OTHER_CONVERSATION,
+          file: join(dirname(place.file), `${OTHER_CONVERSATION}.jsonl`),
+        }),
+      ),
     ).resolves.toBe("no-copy");
   });
 
-  it("lets go of the oldest copies past its bound, never the one it just wrote", async () => {
-    await openWith({ storeBytes: 1 });
+  it("lists its copies with their size, and drops those it is asked to", async () => {
+    await openWith();
+    await expect(store.port.copies()).resolves.toEqual([]);
     await seed();
-    await store.port.keep(OTHER_SESSION, { place: place, at: AT });
+    await store.port.keep(SESSION, { place, at: AT });
+    await store.port.keep(OTHER_SESSION, { place, at: LATER });
+
+    const copies = await store.port.copies();
+    expect(
+      copies.toSorted((one, other) =>
+        one.sessionId.localeCompare(other.sessionId),
+      ),
+    ).toEqual([
+      { sessionId: SESSION, bytes: expect.any(Number), copiedAt: AT },
+      { sessionId: OTHER_SESSION, bytes: expect.any(Number), copiedAt: LATER },
+    ]);
 
     await expect(
-      store.port.keep(SESSION, { place: place, at: LATER }),
-    ).resolves.toBe("kept");
+      store.port.drop([SESSION, "session-not-kept"]),
+    ).resolves.toEqual([SESSION]);
+    await expect(store.port.copies()).resolves.toMatchObject([
+      { sessionId: OTHER_SESSION },
+    ]);
+    await expect(store.port.putBack(SESSION, place)).resolves.toBe("present");
     await lose();
-    await expect(store.port.putBack(OTHER_SESSION, place)).resolves.toBe(
-      "no-copy",
-    );
-    await expect(store.port.putBack(SESSION, place)).resolves.toBe("put-back");
+    await expect(store.port.putBack(SESSION, place)).resolves.toBe("no-copy");
   });
 
   it("copies regular files only: a linked conversation is not there, and a linked tool result is left out", async () => {
@@ -382,6 +447,322 @@ describe.each<[string, OpenStore]>([
     await lose();
 
     await expect(store.port.putBack(SESSION, place)).resolves.toBe("no-copy");
+  });
+
+  async function textOf(path: string | null): Promise<string> {
+    const kept = await store.port.keptWhole(SESSION, CONVERSATION);
+    const pieces: Uint8Array[] = [];
+    for await (const piece of store.port.readKept(SESSION, {
+      copy: kept?.copy ?? "",
+      path,
+    })) {
+      pieces.push(piece);
+    }
+    return Buffer.concat(pieces).toString("utf8");
+  }
+
+  const brought = (name: string): string =>
+    join(store.projects, "downloads", name);
+
+  describe("with the files its agent keeps beside it", () => {
+    let subagent: string;
+    let session: string;
+    let tools: string;
+
+    async function openWithSession(
+      limits: Partial<ConversationStoreLimits> = {},
+    ): Promise<void> {
+      await openWith(limits);
+      const folder = dirname(place.file);
+      subagent = join(folder, CONVERSATION, "subagents", "agent-a1.jsonl");
+      session = join(folder, "sessions", CONVERSATION);
+      tools = join(folder, "shared-tools");
+      place = {
+        ...place,
+        beside: [
+          ...place.beside,
+          {
+            name: "session",
+            folder: session,
+            needed: ["session.sqlite", "meta.json"],
+            databases: ["session.sqlite"],
+            leftOut: [".lock", "-wal", "-shm", "-journal"],
+            mentioned: null,
+          },
+          {
+            name: "tools",
+            folder: tools,
+            needed: [],
+            databases: [],
+            leftOut: [],
+            mentioned: {
+              database: "session/session.sqlite",
+              as: /shared-tools\/(?<name>[\w.-]+)/gu,
+            },
+          },
+        ],
+      };
+      await seed();
+      await store.write(subagent, "a subagent\n");
+      await store.writeDatabase(join(session, "session.sqlite"), [
+        "read /work/shared-tools/mine.txt for the rest",
+      ]);
+      await store.write(join(session, "meta.json"), "{}");
+      await store.write(join(session, "held.lock"), "1");
+      await store.write(join(tools, "mine.txt"), "a large output");
+      await store.write(join(tools, "theirs.txt"), "of another conversation");
+    }
+
+    async function loseAll(): Promise<void> {
+      await lose();
+      await store.remove(session);
+      await store.remove(tools);
+    }
+
+    it("keeps them all, leaves out locks and what another conversation wrote, and puts every one back", async () => {
+      await openWithSession();
+      await store.port.keep(SESSION, { place, at: AT });
+      const kept = await store.port.keptWhole(SESSION, CONVERSATION);
+      expect(kept?.files.map(({ path }) => path).toSorted()).toEqual([
+        "session/meta.json",
+        "session/session.sqlite",
+        "subagents/agent-a1.jsonl",
+        "tool-results/call-1.txt",
+        "tools/mine.txt",
+      ]);
+      expect(kept?.files.filter(({ isDatabase }) => isDatabase)).toMatchObject([
+        { path: "session/session.sqlite" },
+      ]);
+      await loseAll();
+
+      await expect(store.port.putBack(SESSION, place)).resolves.toBe(
+        "put-back",
+      );
+
+      await expect(store.read(subagent)).resolves.toBe("a subagent\n");
+      await expect(store.read(join(tools, "mine.txt"))).resolves.toBe(
+        "a large output",
+      );
+      await expect(
+        store.read(join(session, "session.sqlite")),
+      ).resolves.toContain("shared-tools/mine.txt");
+      await expect(store.namesIn(tools)).resolves.toEqual(["mine.txt"]);
+      await expect(store.read(join(session, "held.lock"))).resolves.toBeNull();
+    });
+
+    it("gives back the bytes and the hash of each, and those of the conversation", async () => {
+      await openWithSession();
+      await store.port.keep(SESSION, { place, at: AT });
+
+      const kept = await store.port.keptWhole(SESSION, CONVERSATION);
+
+      expect(kept?.bytes).toBe('{"type":"user"}\n'.length);
+      await expect(textOf(null)).resolves.toBe('{"type":"user"}\n');
+      await expect(textOf("subagents/agent-a1.jsonl")).resolves.toBe(
+        "a subagent\n",
+      );
+      expect(kept?.files).toContainEqual({
+        path: "subagents/agent-a1.jsonl",
+        bytes: 11,
+        hash: createHash("sha256").update("a subagent\n").digest("hex"),
+        isDatabase: false,
+        source: expect.objectContaining({ size: 11 }) as unknown,
+      });
+      const values: string[] = [];
+      for await (const value of store.port.valuesOf(SESSION, {
+        copy: kept?.copy ?? "",
+        path: "session/session.sqlite",
+      })) {
+        values.push(Buffer.from(value ?? []).toString("utf8"));
+      }
+      expect(values).toContain("read /work/shared-tools/mine.txt for the rest");
+      await expect(
+        store.port.keptWhole(SESSION, OTHER_CONVERSATION),
+      ).resolves.toBeNull();
+    });
+
+    it("copies again when one of them alone changed, and not when nothing did", async () => {
+      await openWithSession();
+      await store.port.keep(SESSION, { place, at: AT });
+      await expect(store.port.keep(SESSION, { place, at: AT })).resolves.toBe(
+        "unchanged",
+      );
+      await store.write(subagent, "a subagent\nthat went on\n");
+
+      await expect(store.port.keep(SESSION, { place, at: AT })).resolves.toBe(
+        "kept",
+      );
+
+      await expect(textOf("subagents/agent-a1.jsonl")).resolves.toBe(
+        "a subagent\nthat went on\n",
+      );
+      await expect(textOf(null)).resolves.toBe('{"type":"user"}\n');
+    });
+
+    it("holds on to one its agent deleted since", async () => {
+      await openWithSession();
+      await store.port.keep(SESSION, { place, at: AT });
+      await store.remove(subagent);
+      await store.write(place.file, '{"type":"user"}\n{"type":"user"}\n');
+      await store.port.keep(SESSION, { place, at: LATER });
+      await loseAll();
+
+      await store.port.putBack(SESSION, place);
+
+      await expect(store.read(subagent)).resolves.toBe("a subagent\n");
+    });
+
+    it("never writes over one that is there, and puts back the missing ones beside it", async () => {
+      await openWithSession();
+      await store.port.keep(SESSION, { place, at: AT });
+      await store.remove(place.file);
+      await store.remove(toolResult);
+      await store.write(subagent, "written since\n");
+
+      await store.port.putBack(SESSION, place);
+
+      await expect(store.read(subagent)).resolves.toBe("written since\n");
+      await expect(store.read(toolResult)).resolves.toBe("a tool result");
+    });
+
+    it("says which are too large for it, and keeps the others", async () => {
+      await openWithSession({ sideFileBytes: 12 });
+      await store.port.keep(SESSION, { place, at: AT });
+
+      const kept = await store.port.keptWhole(SESSION, CONVERSATION);
+
+      expect(kept?.leftBehind).toContainEqual({
+        path: "tool-results/call-1.txt",
+        why: "too-large",
+      });
+      expect(kept?.files.map(({ path }) => path)).toContain(
+        "subagents/agent-a1.jsonl",
+      );
+    });
+
+    it("never lets go of one only it has, however much its agent wrote since", async () => {
+      await openWithSession({ besideFiles: 5 });
+      await store.port.keep(SESSION, { place, at: AT });
+      await store.remove(subagent);
+      await store.write(join(dirname(toolResult), "a-first.txt"), "newer");
+
+      await store.port.keep(SESSION, { place, at: LATER });
+
+      const kept = await store.port.keptWhole(SESSION, CONVERSATION);
+      expect(kept?.files.map(({ path }) => path)).toContain(
+        "subagents/agent-a1.jsonl",
+      );
+      expect(kept?.leftBehind).toHaveLength(1);
+    });
+
+    it("says that a link among them was not copied", async () => {
+      await openWithSession();
+      await store.link(join(dirname(toolResult), "linked.txt"));
+
+      await store.port.keep(SESSION, { place, at: AT });
+
+      const kept = await store.port.keptWhole(SESSION, CONVERSATION);
+      expect(kept?.leftBehind).toEqual([
+        { path: "tool-results/linked.txt", why: "unreadable" },
+      ]);
+    });
+
+    it("leaves a copy in use readable while a newer one replaces it, and drops none in use", async () => {
+      await openWithSession();
+      await store.port.keep(SESSION, { place, at: AT });
+      const kept = await store.port.keptWhole(SESSION, CONVERSATION);
+
+      await store.port.hold(SESSION, async () => {
+        await store.write(subagent, "a subagent\nthat went on\n");
+        await store.port.keep(SESSION, { place, at: LATER });
+        const pieces: Uint8Array[] = [];
+        for await (const piece of store.port.readKept(SESSION, {
+          copy: kept?.copy ?? "",
+          path: "subagents/agent-a1.jsonl",
+        })) {
+          pieces.push(piece);
+        }
+        expect(Buffer.concat(pieces).toString("utf8")).toBe("a subagent\n");
+        await expect(store.port.drop([SESSION])).resolves.toEqual([]);
+      });
+
+      await expect(store.port.drop([SESSION])).resolves.toEqual([SESSION]);
+    });
+
+    it("has no copy to put back without the ones the agent cannot do without", async () => {
+      await openWithSession({ sideFileBytes: 2 });
+      await store.port.keep(SESSION, { place, at: AT });
+      await expect(store.port.isWhole(SESSION, place)).resolves.toBe(true);
+      await loseAll();
+
+      await expect(store.port.isWhole(SESSION, place)).resolves.toBe(false);
+      await expect(store.port.putBack(SESSION, place)).resolves.toBe("no-copy");
+      await expect(store.read(place.file)).resolves.toBeNull();
+    });
+
+    async function arrived(): Promise<void> {
+      await openWithSession();
+      await loseAll();
+      await store.write(brought("main"), "from the server\n");
+      await store.write(brought("agent"), "its subagent\n");
+      await store.write(brought("meta"), "{}");
+      await store.writeDatabase(brought("db"), ["what it said"]);
+    }
+
+    describe("brought from elsewhere", () => {
+      it("puts each at its place, and never outside the folders of its agent", async () => {
+        await arrived();
+
+        await expect(
+          store.port.putBackFrom(
+            {
+              file: brought("main"),
+              beside: [
+                { path: "subagents/agent-a1.jsonl", file: brought("agent") },
+                { path: "session/session.sqlite", file: brought("db") },
+                { path: "session/meta.json", file: brought("meta") },
+                { path: "session/held.lock", file: brought("agent") },
+                { path: "elsewhere/agent.jsonl", file: brought("agent") },
+                { path: "subagents/../../../a.jsonl", file: brought("agent") },
+              ],
+            },
+            place,
+          ),
+        ).resolves.toBe("put-back");
+
+        await expect(store.read(place.file)).resolves.toBe("from the server\n");
+        await expect(store.read(subagent)).resolves.toBe("its subagent\n");
+        await expect(
+          store.read(join(session, "session.sqlite")),
+        ).resolves.toContain("what it said");
+        expect((await store.namesIn(session)).toSorted()).toEqual([
+          "meta.json",
+          "session.sqlite",
+        ]);
+        await expect(
+          store.read(join(dirname(store.projects), "a.jsonl")),
+        ).resolves.toBeNull();
+      });
+
+      it("puts nothing back without one its agent cannot do without", async () => {
+        await arrived();
+
+        await expect(
+          store.port.putBackFrom(
+            {
+              file: brought("main"),
+              beside: [{ path: "session/meta.json", file: brought("meta") }],
+            },
+            place,
+          ),
+        ).resolves.toBe("incomplete");
+
+        await expect(store.read(place.file)).resolves.toBeNull();
+        await expect(
+          store.read(join(session, "meta.json")),
+        ).resolves.toBeNull();
+      });
+    });
   });
 
   describe("carried to another account", () => {
@@ -585,6 +966,22 @@ describe.each<[string, OpenStore]>([
     await expect(store.read(toolResult)).resolves.toBeNull();
   });
 
+  it("unpacks the copy it keeps somewhere else, over what is there, and says when it keeps none", async () => {
+    await openWith();
+    await seed("first\nsecond\n");
+    await store.port.keep(SESSION, { place, at: AT });
+    await lose();
+    const to = { ...place, file: join(dirname(place.file), "sent.jsonl") };
+
+    await expect(store.port.unpack(SESSION, to)).resolves.toBe(true);
+    await expect(store.port.unpack(SESSION, to)).resolves.toBe(true);
+    await expect(store.read(to.file)).resolves.toBe("first\nsecond\n");
+    await expect(store.read(place.file)).resolves.toBeNull();
+    await expect(
+      store.port.unpack(SESSION, { ...to, conversationId: OTHER_CONVERSATION }),
+    ).resolves.toBe(false);
+  });
+
   it("holds nothing of a conversation it never kept, nor of another one than it kept", async () => {
     await openWith();
     const read = { place, maxBytes: 100 };
@@ -606,5 +1003,305 @@ describe.each<[string, OpenStore]>([
     await expect(
       store.port.lastLines(SESSION, { place: other, maxBytes: 100 }),
     ).resolves.toBeNull();
+  });
+
+  describe("what leaves", () => {
+    const LEAVING = "0190a3c2-7b1e-7c00-9000-0000000000a1";
+
+    it("sets the copy aside and leaves the agent's own files, then puts it back as it was", async () => {
+      const copy = await keptCopy();
+
+      await expect(
+        store.port.leaving.setAside(SESSION, {
+          leavingId: LEAVING,
+          copy,
+          place: null,
+        }),
+      ).resolves.toBe("set-aside");
+      await expect(
+        store.port.keptWhole(SESSION, CONVERSATION),
+      ).resolves.toBeNull();
+      await expect(store.read(place.file)).resolves.not.toBeNull();
+
+      await store.port.leaving.putBack(LEAVING);
+      await expect(
+        store.port.keptWhole(SESSION, CONVERSATION),
+      ).resolves.toMatchObject({ copy });
+    });
+
+    it("takes exactly the files of that conversation with it when asked to, and puts them back", async () => {
+      const copy = await keptCopy();
+      const neighbour = join(
+        dirname(place.file),
+        `${OTHER_CONVERSATION}.jsonl`,
+      );
+      await store.write(neighbour, "of another conversation");
+
+      await store.port.leaving.setAside(SESSION, {
+        leavingId: LEAVING,
+        copy,
+        place,
+      });
+      await expect(store.read(place.file)).resolves.toBeNull();
+      await expect(store.read(toolResult)).resolves.toBeNull();
+      await expect(store.read(neighbour)).resolves.toBe(
+        "of another conversation",
+      );
+
+      await store.port.leaving.putBack(LEAVING);
+      await expect(store.read(place.file)).resolves.toBe('{"type":"user"}\n');
+      await expect(store.read(toolResult)).resolves.toBe("a tool result");
+    });
+
+    it("touches nothing when the copy is not the one that was proven", async () => {
+      const copy = await keptCopy();
+      await store.write(place.file, '{"type":"user"}\n{"type":"assistant"}\n');
+      await store.port.keep(SESSION, { place, at: LATER });
+
+      await expect(
+        store.port.leaving.setAside(SESSION, {
+          leavingId: LEAVING,
+          copy,
+          place,
+        }),
+      ).resolves.toBe("changed");
+      await expect(store.read(place.file)).resolves.not.toBeNull();
+      await expect(
+        store.port.keptWhole(SESSION, CONVERSATION),
+      ).resolves.not.toBeNull();
+    });
+
+    it("touches nothing when the agent wrote more since", async () => {
+      const copy = await keptCopy();
+      await store.write(place.file, '{"type":"user"}\n{"type":"assistant"}\n');
+
+      await expect(
+        store.port.leaving.setAside(SESSION, {
+          leavingId: LEAVING,
+          copy,
+          place,
+        }),
+      ).resolves.toBe("changed");
+      await expect(store.read(place.file)).resolves.not.toBeNull();
+    });
+
+    it("deletes for good only what was set aside, and says nothing when asked twice", async () => {
+      const copy = await keptCopy();
+      await store.port.leaving.setAside(SESSION, {
+        leavingId: LEAVING,
+        copy,
+        place,
+      });
+
+      await store.port.leaving.drop(LEAVING);
+      await store.port.leaving.drop(LEAVING);
+      await store.port.leaving.putBack(LEAVING);
+
+      await expect(store.read(place.file)).resolves.toBeNull();
+      await expect(
+        store.port.keptWhole(SESSION, CONVERSATION),
+      ).resolves.toBeNull();
+    });
+
+    describe("once what it held is proven to be on a server", () => {
+      let files: ProvenFile[];
+
+      const proven = () => ({ place, files });
+
+      const fromServer = async () => {
+        await store.write(brought("main"), contents.get(place.file) ?? "");
+        await store.write(brought("result"), contents.get(toolResult) ?? "");
+        return {
+          file: brought("main"),
+          beside: [
+            { path: "tool-results/call-1.txt", file: brought("result") },
+          ],
+        };
+      };
+
+      const contents = new Map<string, string>();
+
+      async function prove(
+        prepare: () => Promise<void> = () => Promise.resolve(),
+      ): Promise<void> {
+        await openWith();
+        await seed();
+        await prepare();
+        await store.port.keep(SESSION, { place, at: AT });
+        contents.clear();
+        for (const file of [place.file, toolResult]) {
+          contents.set(file, (await store.read(file)) ?? "");
+        }
+        const kept = await store.port.keptWhole(SESSION, CONVERSATION);
+        const main = contents.get(place.file) ?? "";
+        const hash = createHash("sha256").update(main).digest("hex");
+        files = [
+          {
+            path: null,
+            bytes: main.length,
+            hash,
+            sentHash: hash,
+            isDatabase: false,
+            source: kept?.source ?? { size: 0, mtimeMs: 0 },
+          },
+          ...(kept?.files ?? []).map((side) => ({
+            ...side,
+            sentHash: side.hash,
+          })),
+        ];
+      }
+
+      it("knows it is whole here, even when it went on", async () => {
+        await prove();
+        await expect(store.port.leaving.holds(proven())).resolves.toBe("all");
+
+        await store.write(
+          place.file,
+          `${contents.get(place.file) ?? ""}{"type":"assistant"}\n`,
+        );
+        await expect(store.port.leaving.holds(proven())).resolves.toBe("all");
+      });
+
+      it("knows a fragment, and a missing file, from the whole", async () => {
+        await prove();
+        await store.remove(dirname(toolResult));
+        await expect(store.port.leaving.holds(proven())).resolves.toBe("other");
+
+        await store.write(place.file, '{"type":"assistant"}\n');
+        await expect(store.port.leaving.holds(proven())).resolves.toBe("other");
+
+        await store.remove(place.file);
+        await expect(store.port.leaving.holds(proven())).resolves.toBe(
+          "nothing",
+        );
+      });
+
+      it("puts the proven files back and keeps what stood in their place aside", async () => {
+        await prove();
+        const download = await fromServer();
+        await store.write(place.file, '{"type":"assistant"}\n');
+        await store.write(toolResult, "something else");
+
+        await expect(
+          store.port.leaving.putProvenBack(download, proven()),
+        ).resolves.toEqual({ kind: "put-back", lost: [] });
+
+        await expect(store.read(place.file)).resolves.toBe(
+          contents.get(place.file),
+        );
+        await expect(store.read(toolResult)).resolves.toBe("a tool result");
+        const asides = await Promise.all(
+          [dirname(place.file), dirname(toolResult)].map(async (folder) =>
+            (await store.namesIn(folder))
+              .filter((name) => name.includes(".aside-"))
+              .map((name) => join(folder, name)),
+          ),
+        );
+        await expect(
+          Promise.all(asides.flat().map((file) => store.read(file))),
+        ).resolves.toEqual(['{"type":"assistant"}\n', "something else"]);
+      });
+
+      describe("with a database beside it", () => {
+        const NAME = "session/session.sqlite";
+        const SAID = ["what it said", "what it answered", "x".repeat(20_000)];
+        let database: string;
+
+        async function withDatabase(): Promise<void> {
+          const folder = join(dirname(place.file), "session");
+          database = join(folder, "session.sqlite");
+          place = {
+            ...place,
+            beside: [
+              ...place.beside,
+              {
+                name: "session",
+                folder,
+                needed: ["session.sqlite"],
+                databases: ["session.sqlite"],
+                leftOut: ["-wal", "-shm"],
+                mentioned: null,
+              },
+            ],
+          };
+          await store.writeDatabase(database, SAID);
+        }
+
+        async function proveWithDatabase(): Promise<void> {
+          await prove(withDatabase);
+          expect(files.map(({ path }) => path)).toContain(NAME);
+        }
+
+        it("does not take a database begun again for the one that was proven", async () => {
+          await proveWithDatabase();
+          await expect(store.port.leaving.holds(proven())).resolves.toBe("all");
+
+          await store.remove(database);
+          await store.writeDatabase(database, []);
+
+          await expect(store.port.leaving.holds(proven())).resolves.toBe(
+            "other",
+          );
+        });
+
+        it("does not take it either once the conversation went on", async () => {
+          await proveWithDatabase();
+          await store.remove(database);
+          await store.writeDatabase(database, []);
+          await store.write(
+            place.file,
+            `${contents.get(place.file) ?? ""}{"type":"assistant"}\n`,
+          );
+
+          await expect(store.port.leaving.holds(proven())).resolves.toBe(
+            "other",
+          );
+        });
+
+        it("knows the database that was only written again, or that went on with the conversation", async () => {
+          await proveWithDatabase();
+          await store.remove(database);
+          await store.writeDatabase(database, SAID);
+          await expect(store.port.leaving.holds(proven())).resolves.toBe("all");
+
+          await store.writeDatabase(database, ["y".repeat(20_000)]);
+          await store.write(
+            place.file,
+            `${contents.get(place.file) ?? ""}{"type":"assistant"}\n`,
+          );
+          await expect(store.port.leaving.holds(proven())).resolves.toBe("all");
+        });
+      });
+
+      it("touches nothing when what came is not what was proven", async () => {
+        await prove();
+        const download = await fromServer();
+        await store.write(brought("result"), "damaged");
+        await store.write(place.file, '{"type":"assistant"}\n');
+        await store.remove(dirname(toolResult));
+
+        await expect(
+          store.port.leaving.putProvenBack(download, proven()),
+        ).resolves.toEqual({ kind: "damaged" });
+        await expect(store.read(place.file)).resolves.toBe(
+          '{"type":"assistant"}\n',
+        );
+        await expect(store.read(toolResult)).resolves.toBeNull();
+      });
+
+      it("names the files that did not come", async () => {
+        await prove();
+        const { file } = await fromServer();
+        await lose();
+
+        await expect(
+          store.port.leaving.putProvenBack({ file, beside: [] }, proven()),
+        ).resolves.toEqual({
+          kind: "put-back",
+          lost: ["tool-results/call-1.txt"],
+        });
+        await expect(store.read(place.file)).resolves.not.toBeNull();
+      });
+    });
   });
 });

@@ -44,7 +44,7 @@ import {
   writeSyncedLabel,
 } from "@repo/core/test-utils/label-sync-testing";
 import {
-  seeServerFeatures,
+  openServerConnection,
   soloServerModules,
 } from "@repo/core/test-utils/server-testing";
 import {
@@ -164,8 +164,9 @@ async function bootWith({
     outbox,
     attach: async (attached) => {
       writer = attached;
-      seeServerFeatures(bed.module, {
+      openServerConnection(bed.module, {
         orgId: attached.orgId,
+        memberId: attached.owner,
         features: [TASK_ACTIVITY_FEATURE, AUTOMATIONS_FEATURE, LABELS_FEATURE],
       });
       await bed.module.get(PreferenceService).attachOrganisation(attached);

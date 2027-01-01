@@ -1,6 +1,10 @@
+import { createHash } from "node:crypto";
 import { isAbsolute, posix } from "node:path";
 
-import type { PutBackFile } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
+import type {
+  KeptContents,
+  PutBackFile,
+} from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
 import { TASKS_FOLDER } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
 import { z } from "zod";
 
@@ -63,6 +67,17 @@ export function leftCopiesOf(
     tmp: ours.filter((name) => name.endsWith(STAGED_SUFFIX)),
     old: ours.filter((name) => name.endsWith(ASIDE_SUFFIX)),
   };
+}
+
+export function keptContentsOf(files: KeptContents["files"]): KeptContents {
+  const sorted = files.toSorted((one, other) =>
+    one.path < other.path ? -1 : 1,
+  );
+  const digest = createHash("sha256");
+  for (const { path, hash } of sorted) {
+    digest.update(`${path}\0${hash}\n`);
+  }
+  return { contents: digest.digest("hex"), files: sorted };
 }
 
 export function firstOfEachPath(files: readonly PutBackFile[]): PutBackFile[] {

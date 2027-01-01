@@ -74,6 +74,7 @@ import {
   type WorktreeProbeRequest,
 } from "@repo/core/modules/worktree/services/worktree-file/worktree-file.service";
 import { WorktreeHeadService } from "@repo/core/modules/worktree/services/worktree-head/worktree-head.service";
+import { WorktreeIgnoredService } from "@repo/core/modules/worktree/services/worktree-ignored/worktree-ignored.service";
 import {
   type LeaveLockedFolderInput,
   type RewriteLockedCopiesInput,
@@ -122,11 +123,7 @@ export type {
 export type { FileWatch, FileWatchSignal, LanePlace, LaneStep, TaskFolderName };
 export type { UncommittedConflict } from "@repo/core/modules/worktree/services/worktree-uncommitted/worktree-uncommitted.service";
 export type { CreateWorktreeInput, TaskFileDeletion, WorktreeView };
-export type {
-  KeepTaskDocumentsInput,
-  KeptFiles,
-  PutBackTaskFilesInput,
-} from "@repo/core/modules/worktree/services/worktree-documents/worktree-documents.service";
+export type { KeepTaskDocumentsInput, KeptFiles, PutBackTaskFilesInput };
 export type { RemovalStop, RemoveWorktreeInput, WorktreeRemoval };
 export type {
   RecreateWorktreeInput,
@@ -179,7 +176,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     private readonly makings: WorktreeMakingService,
     private readonly removal: WorktreeRemovalService,
     private readonly recreation: WorktreeRecreationService,
-    private readonly documents: WorktreeDocumentsService,
+    public readonly documents: WorktreeDocumentsService,
     private readonly uncommitted: WorktreeUncommittedService,
     private readonly lockedCopies: WorktreeLockedCopiesService,
     private readonly waits: WorktreeWaitService,
@@ -188,6 +185,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     private readonly laneArchives: LaneArchiveService,
     private readonly brought: BroughtFilesService,
     private readonly heads: WorktreeHeadService,
+    public readonly ignored: WorktreeIgnoredService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });

@@ -11,7 +11,7 @@ import {
 
 import { boardColumns, memberTask, openBoard } from "./board-screen.js";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
-import { pngOf, writeTaskFile } from "./drawn-files.js";
+import { pdfOf, pngOf, writeTaskFile } from "./drawn-files.js";
 import { withApp } from "./launch-app.js";
 import {
   copiedFromHeader,
@@ -39,6 +39,7 @@ const NEW_PLAN = ["# The plan", "", "We shard the store by tenant.", ""].join(
   "\n",
 );
 const DIAGRAM = pngOf(4, 3);
+const LARGE_PDF = Buffer.concat([pdfOf(1), Buffer.alloc(3_000_000, " ")]);
 const COPIES = "shared-documents";
 const READ_ONLY = 0o444;
 const TWO_APPS_IN_A_WHILE = 240_000;
@@ -258,6 +259,70 @@ test("on a real server, a colleague's document and image are on this device befo
           })
           .toBe(NEW_PLAN);
         expect(copyOf(myData, shared.taskId, "plan.md")?.mode).toBe(READ_ONLY);
+      });
+    });
+  });
+});
+
+test("on a real server, a colleague's large document stays there until I point at its card, which says it downloads, then how long it stays, and always keeping the task takes the documents added later", async () => {
+  test.setTimeout(TWO_APPS_IN_A_WHILE);
+  await withRealServer(async (server) => {
+    const ownerToken = await server.createOwner(OWNER);
+    await server.accept(await server.createInvitation(ownerToken), MEMBER);
+
+    await withApp(test.info().outputPath("sam", "user-data"), async (sam) => {
+      const samPage = await openApp(sam, "light");
+      await connectAs(sam, samPage, server, MEMBER);
+      const shared = await createTask(sam, samPage, TITLE);
+      writeTaskFile(shared.taskFolder, "report.pdf", LARGE_PDF);
+      await sharedDocumentOf(server, shared.taskId, "report.pdf");
+
+      const myData = test.info().outputPath("me", "user-data");
+      await withApp(myData, async (me) => {
+        const page = await openApp(me, "light");
+        await connectAs(me, page, server, OWNER);
+        await openBoard(page);
+        const card = samsCard(page, TITLE);
+        await expect(card).toContainText(/Not on this \w+ yet/u);
+        expect(copiedBytesOf(myData, shared.taskId, "report.pdf")).toBeNull();
+
+        await server.frozen(async () => {
+          await card.hover();
+          await expect(card).toContainText("Downloading");
+        });
+        await expect(card).toContainText("Here for 7 days");
+        expect(
+          copiedBytesOf(myData, shared.taskId, "report.pdf")?.equals(LARGE_PDF),
+        ).toBe(true);
+
+        await card.click();
+        const documents = memberTask(page).getByRole("list", {
+          name: "Documents",
+        });
+        await expect(documents).toContainText("Here for 7 days");
+        await memberTask(page)
+          .getByRole("button", { name: /^Always keep on/u })
+          .click();
+        await expect(documents).toContainText("Always kept on");
+        await openBoard(page);
+
+        await comeToTheFront(samPage);
+        writeTaskFile(shared.taskFolder, "annex.pdf", LARGE_PDF);
+        await sharedDocumentOf(server, shared.taskId, "annex.pdf");
+
+        await comeToTheFront(page);
+        await expect
+          .poll(
+            () =>
+              copiedBytesOf(myData, shared.taskId, "annex.pdf")?.length ?? 0,
+            { timeout: 30_000 },
+          )
+          .toBe(LARGE_PDF.length);
+        await expect(card).toContainText("Always kept on");
+        await card.click();
+        await expect(
+          documents.getByRole("listitem").filter({ hasText: "annex.pdf" }),
+        ).toContainText("Always kept on");
       });
     });
   });

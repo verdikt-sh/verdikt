@@ -107,6 +107,7 @@ function MemberTaskPanel({
   const files = {
     taskId,
     documents: view.documents,
+    archived: view.task.archivedAt !== null,
     openTabs: shown.tabs,
     onWarm: warmTabReader,
   };

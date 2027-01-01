@@ -18,6 +18,9 @@ export const COST_MESSAGES = {
   "COST.file-gone": {
     text: "Its conversation was deleted before Verdikt could read it.",
   },
+  "COST.only-on-server": {
+    text: "Its conversation is only on the server. Its cost is counted once it comes back.",
+  },
   "COST.read-failed": {
     text: "Verdikt could not read this session yet. It keeps trying.",
   },

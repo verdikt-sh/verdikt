@@ -118,6 +118,7 @@ const DONE: RestoreOutcome = {
   shown: "~/Verdikt/worktrees/platform/rate-limiting",
   step: null,
   conflict: null,
+  lostDocuments: [],
 };
 
 let queryClient: QueryClient;
@@ -335,6 +336,30 @@ it("stays where the user went when the restore of a task without a session ends"
   expect(router.state.location.pathname).toBe("/archived");
 });
 
+it("says which documents of the task its server no longer has", async () => {
+  host.restoreSettled.mockResolvedValue({
+    ...DONE,
+    lostDocuments: ["docs/plan.md", "report.md"],
+  });
+  host.restore.mockResolvedValue(answer(SESSION));
+  await mount("/archived");
+
+  restore(TARGET);
+
+  await vi.waitFor(() => {
+    expect(host.notifyUntilDismissed).toHaveBeenCalledWith(
+      "TASK.DOCUMENTS_LOST",
+      {
+        about: RESTORED,
+        values: {
+          title: expect.any(String) as unknown,
+          files: "docs/plan.md, report.md",
+        },
+      },
+    );
+  });
+});
+
 it.each(["done", "failed"] as const)(
   "says which files replaced another version, and the commit that keeps it, when the restore is %s",
   async (outcome) => {
@@ -528,6 +553,7 @@ it("says at which step a restore stopped when the task is no longer on screen", 
     shown: null,
     step: "documents",
     conflict: null,
+    lostDocuments: [],
   });
 
   await vi.waitFor(() => {
@@ -544,6 +570,7 @@ it("leaves a failed restore to the screen of the task when it is on screen", asy
     shown: null,
     step: "worktree",
     conflict: null,
+    lostDocuments: [],
   });
   host.restore.mockResolvedValue(answer(SESSION));
   await mount("/archived");
