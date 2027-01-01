@@ -87,7 +87,7 @@ const KEEPS_NO_PDF = {
 };
 const SEEDED = 450;
 const UPLOADS_A_LOT = 240_000;
-const CONVERSATIONS = "conversations/";
+const NOT_DOCUMENTS = ["conversations/", "restore-marks/"];
 const MEMBER = { email: "sam@northwind.dev", password: "member-password-1" };
 
 useRealPostgres();
@@ -230,10 +230,14 @@ function documentTextsIn(...taskFolders: string[]): string[] {
   );
 }
 
-function documentBlobsOf(server: RealServer): string[] {
+function documentKeysOf(server: RealServer): string[] {
   return server
     .blobs()
-    .filter((key) => !key.startsWith(CONVERSATIONS))
+    .filter((key) => !NOT_DOCUMENTS.some((space) => key.startsWith(space)));
+}
+
+function documentBlobsOf(server: RealServer): string[] {
+  return documentKeysOf(server)
     .map((key) => server.blobContent(key))
     .toSorted();
 }
@@ -327,7 +331,9 @@ test("the documents of a task moved into the organisation go up with it, an imag
         .map((row) => row.content_hash)
         .toSorted((a, b) => String(a).localeCompare(String(b))),
     ).toEqual(hashes);
-    expect(server.blobs().map((key) => key.split("/").at(-1))).toEqual(hashes);
+    expect(documentKeysOf(server).map((key) => key.split("/").at(-1))).toEqual(
+      hashes,
+    );
     const everything = JSON.stringify(dump);
     expect(everything).not.toContain(IN_THE_REPO);
     expect(everything).not.toContain(IN_THE_TERMINAL);

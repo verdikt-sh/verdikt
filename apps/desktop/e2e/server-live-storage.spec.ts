@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 
 import {
   type ElectronApplication,
@@ -17,8 +16,6 @@ import {
 } from "./host-client-probe.js";
 import { withApp } from "./launch-app.js";
 import {
-  openFiles,
-  tab,
   taskDocumentRow,
   taskPanel,
   writeTaskDocument,
@@ -35,7 +32,7 @@ import {
   insightsRow,
   organizationCard,
 } from "./server-screen.js";
-import { openSessionView, sessionRow } from "./session-screen.js";
+import { openSessionView } from "./session-screen.js";
 import { leaveSettings, OWNER, rowsOf, syncStatus } from "./sync-screen.js";
 
 const MEMBER = { email: "sam@northwind.dev", password: "member-password-1" };
@@ -172,7 +169,7 @@ function holdsThePlan(server: RealServer): boolean {
   return server.blobs().some((key) => server.blobContent(key) === PLAN);
 }
 
-test("a policy that keeps no document and no comment takes them from the server and from the other member, and leaves the author their file", async () => {
+test("a policy that keeps no document and no comment deletes nothing at once, on the server nor for the other member", async () => {
   test.setTimeout(TWO_APPS_AT_ONCE);
   await withRealServer(async (server) => {
     const ownerToken = await server.createOwner(OWNER);
@@ -220,25 +217,12 @@ test("a policy that keeps no document and no comment takes them from the server 
 
         await expectSharedWithSam(samPage, {
           taskId,
-          documents: 0,
+          documents: SHARED_DOCUMENTS.length,
         });
       });
 
-      await expect.poll(() => holdsThePlan(server)).toBe(false);
-      await sessionRow(page, TITLE).click();
-      const planTab = tab(page, "plan.md");
-      await planTab.hover();
-      await openFiles(page).getByLabel("Close plan.md").click();
-      await expect(planTab).toHaveCount(0);
-      await taskDocumentRow(page, "plan.md").getByRole("link").click();
-      await expect(openFiles(page)).toContainText("plan.md");
-      await expect(taskPanel(page)).toContainText(
-        "We throttle every token by key.",
-      );
-      await expect(counter).toHaveCount(0);
-      expect(readFileSync(join(created.taskFolder, "plan.md"), "utf8")).toBe(
-        PLAN,
-      );
+      expect(await sharedNames(server, taskId)).toEqual(SHARED_DOCUMENTS);
+      expect(holdsThePlan(server)).toBe(true);
     });
   });
 });
