@@ -41,7 +41,9 @@ When it receives the notifications of Verdikt
   Verdikt stops it when the answer comes from elsewhere.
 
 When what it finds starts an automation
-  Put it in ~/.verdikt/tools and say trigger: true, without confirm:.
+  Say trigger: true, without confirm:. In ~/.verdikt/tools it is the user's own.
+  In .verdikt/tools it is the repository's: it starts the automations of that
+  repository only, and each person trusts it again when it changes.
   Verdikt runs it again and again, 60 seconds at most, with nobody to ask.
   Look for what changed since ${SINCE_VARIABLE}, an ISO time, and only read:
   Verdikt remembers what it saw. When it is not set, look at the last day.

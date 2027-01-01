@@ -3,6 +3,7 @@ import type {
   ToolCall,
   ToolDetail,
   ToolGroups,
+  ToolLevel,
   TriggerTool,
 } from "@repo/sdk";
 import {
@@ -78,7 +79,11 @@ export function useToolDetail(
   );
 }
 
-export function useToolToTrust({ repoId, name }: ToolRef): {
+export function useToolToTrust({
+  level,
+  repoId,
+  name,
+}: ToolRef & { level: ToolLevel }): {
   tool: ToolDetail | null;
   loading: boolean;
   failed: boolean;
@@ -88,8 +93,9 @@ export function useToolToTrust({ repoId, name }: ToolRef): {
     ...toolQuery({ repoId, name }),
     staleTime: 0,
   });
+  const found = query.data ?? null;
   return {
-    tool: query.data ?? null,
+    tool: found?.level === level ? found : null,
     loading: query.isPending,
     failed: query.isError && query.data === undefined,
     reread: () => {

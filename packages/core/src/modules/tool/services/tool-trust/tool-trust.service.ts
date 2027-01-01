@@ -52,6 +52,17 @@ export class ToolTrustService {
     );
   }
 
+  public async approveShown(
+    placed: PlacedTool | null,
+    fingerprint: string,
+  ): Promise<boolean> {
+    if (placed?.tool.fingerprint !== fingerprint) {
+      return false;
+    }
+    await this.approve(placed);
+    return true;
+  }
+
   public async approve({
     tool,
     root,

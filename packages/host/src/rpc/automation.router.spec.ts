@@ -345,7 +345,7 @@ describe("the automation routes", () => {
         name: ref.name,
         fingerprint: tools[0]?.fingerprint ?? "",
       }),
-    ).toEqual({ outcome: "not-personal", tool: null });
+    ).toEqual({ outcome: "missing", tool: null });
     expect(
       await client.automation.trustTool({
         ...ref,

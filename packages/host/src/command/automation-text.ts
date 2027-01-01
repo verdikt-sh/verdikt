@@ -184,7 +184,7 @@ const STOPPED: Readonly<
   "key-refused": ({ tool, word }) =>
     `the key of the tool ${tool} was refused. Change it: verdikt secret set <name>, then: verdikt automation resume ${word}`,
   "tool-missing": ({ tool, word }) =>
-    `the tool ${tool} is no longer one of your tools that start automations. Put it back, then: verdikt automation resume ${word}`,
+    `the tool ${tool} is no longer a tool that starts automations. Put it back, then: verdikt automation resume ${word}`,
   "tool-changed": ({ tool, word }) =>
     `the tool ${tool} changed since you trusted it: verdikt automation approve ${word}`,
   "tool-untrusted": ({ tool, word }) =>
@@ -261,7 +261,7 @@ export function stateText(automation: Automation): string {
 export function startText(starts: AutomationStart): string {
   return starts.kind === "schedule"
     ? starts.cron
-    : `the tool ${starts.tool.name}`;
+    : `the tool ${starts.tool.name}${starts.tool.level === "project" ? " of the repo" : ""}`;
 }
 
 function fieldText({ part, value }: Cron): string {
@@ -295,7 +295,6 @@ export function errorTexts(
     launchText,
     inputs,
     secrets,
-    tool,
     cron,
   }: AutomationErrors,
   token: string,
@@ -336,9 +335,6 @@ export function errorTexts(
       : [
           "The keychain did not keep the secret inputs. Unlock it, then try again.",
         ]),
-    ...(tool === null
-      ? []
-      : ["Only a personal tool can start an automation for now."]),
     ...(cron === null ? [] : [scheduleProblemText(cron)]),
   ];
 }

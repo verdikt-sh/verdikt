@@ -42,13 +42,11 @@ function NoTool({ id }: { id: string }) {
       <FieldLabel asChild>
         <span>Tool</span>
       </FieldLabel>
-      <p className="text-item">
-        None of your tools can start an automation yet.
-      </p>
+      <p className="text-item">No tool can start this automation yet.</p>
       <FieldDescription scale="note">
-        It takes a script that looks somewhere and prints what it found, with{" "}
-        <InlineCode>trigger: true</InlineCode> in its header. In New tool, say
-        what to watch and an agent writes it.
+        It takes a script, of yours or of the repository, that looks somewhere
+        and prints what it found, with <InlineCode>trigger: true</InlineCode> in
+        its header. In New tool, say what to watch and an agent writes it.
       </FieldDescription>
       <div>
         <Link
@@ -63,6 +61,23 @@ function NoTool({ id }: { id: string }) {
   );
 }
 
+function ToolName({
+  name,
+  repoName,
+}: {
+  name: string;
+  repoName: string | null;
+}) {
+  return (
+    <>
+      <span className="font-mono text-row">{name}</span>
+      {repoName !== null && (
+        <span className="ml-2 text-note-muted">{repoName}</span>
+      )}
+    </>
+  );
+}
+
 function ToolOption({
   tool,
   repoName,
@@ -72,10 +87,7 @@ function ToolOption({
 }) {
   return (
     <SelectItem value={triggerToolKeyOf(tool)} textValue={tool.name}>
-      <span className="font-mono text-row">{tool.name}</span>
-      {repoName !== null && (
-        <span className="ml-2 text-note-muted">{repoName}</span>
-      )}
+      <ToolName name={tool.name} repoName={repoName} />
       {tool.problem !== null && (
         <span className="ml-2 text-note-muted">cannot run</span>
       )}
@@ -157,7 +169,9 @@ export function TriggerToolChoice({
               ref === null ? (
                 "Choose a tool"
               ) : (
-                <span className="font-mono text-row">{ref.name}</span>
+                <span>
+                  <ToolName name={ref.name} repoName={repoNameOf(ref.repoId)} />
+                </span>
               )
             }
           />

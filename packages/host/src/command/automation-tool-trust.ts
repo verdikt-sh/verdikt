@@ -15,7 +15,12 @@ import {
   trustNames,
   trustReviewed,
 } from "@repo/host/command/script-review";
-import type { Automation, AutomationDetail, StartTool } from "@repo/sdk";
+import type {
+  Automation,
+  AutomationDetail,
+  StartTool,
+  TrustToolInput,
+} from "@repo/sdk";
 
 export class AutomationToolTrust {
   public constructor(private readonly at: RunnerPlace) {}
@@ -26,7 +31,7 @@ export class AutomationToolTrust {
   }
 
   public async plan(detail: AutomationDetail): Promise<CommandPlan> {
-    const { id, name, starts } = detail.automation;
+    const { id, name, starts, repo } = detail.automation;
     const see = `verdikt automation show ${shellWord(name)}`;
     if (starts.kind !== "tool") {
       throw new CommandRefusal({
@@ -35,7 +40,13 @@ export class AutomationToolTrust {
         help: see,
       });
     }
-    const tool = await this.toolNamed(starts.tool.name, see);
+    const { level } = starts.tool;
+    const ref = {
+      level,
+      repoId: level === "personal" ? null : repo.id,
+      name: starts.tool.name,
+    };
+    const tool = await this.toolNamed(ref, see);
     const asked: TrustAsked = {
       questions: [],
       tools: [tool],
@@ -44,9 +55,7 @@ export class AutomationToolTrust {
     };
     reviewScripts(this.at, trustReviewed(asked));
     const input = {
-      level: "personal" as const,
-      repoId: null,
-      name: tool.name,
+      ...ref,
       fingerprint: tool.fingerprint,
     };
     const grants = await new AutomationLaunch(this.at).grantsOf(detail);
@@ -87,9 +96,12 @@ export class AutomationToolTrust {
     };
   }
 
-  private async toolNamed(name: string, help: string): Promise<StartTool> {
-    const detail = await this.at.host.tool.get({ repoId: null, name });
-    if (detail === null) {
+  private async toolNamed(
+    { level, repoId, name }: Omit<TrustToolInput, "fingerprint">,
+    help: string,
+  ): Promise<StartTool> {
+    const detail = await this.at.host.tool.get({ repoId, name });
+    if (detail?.level !== level) {
       throw new CommandRefusal({
         code: "COMMAND.NOT_READY",
         message: `The tool ${quoted(name)} is no longer there.`,

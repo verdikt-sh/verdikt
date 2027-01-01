@@ -7,6 +7,7 @@ import type {
   FlowGroups,
   Preferences,
   PreparedStart,
+  Repo,
   SchedulePreview,
   Server,
   ToolDetailRead,
@@ -58,6 +59,7 @@ const host = vi.hoisted(() => ({
   groups: vi.fn<() => Promise<FlowGroups>>(),
   triggers: vi.fn<() => Promise<TriggerTools>>(),
   tool: vi.fn<() => Promise<ToolDetailRead>>(),
+  repos: vi.fn<() => Promise<{ repos: Repo[] }>>(),
   server: vi.fn<() => Promise<Server>>(),
   trust: vi.fn<(input: TrustToolInput) => Promise<ToolTrusted>>(),
   action: vi.fn<(code: string, options: { onAction: () => void }) => void>(),
@@ -97,7 +99,7 @@ vi.mock("~/lib/host", async () => {
         }),
     },
     repo: {
-      list: () => Promise.resolve({ repos: [REPO] }),
+      list: () => host.repos(),
       branches: () => Promise.resolve({ branches: [], failure: null }),
     },
     agentProvider: {
@@ -226,6 +228,27 @@ const BUILDS: TriggerTool = {
   saysWhoActed: false,
 };
 
+const WEBSITE: Repo = {
+  ...REPO,
+  id: "00000000-0000-4000-8000-0000000000b2",
+  name: "website",
+  root: "/code/website",
+};
+
+const OF_PLATFORM: TriggerTool = {
+  ...READY,
+  level: "project",
+  repoId: REPO.id,
+};
+
+const OF_WEBSITE: TriggerTool = { ...OF_PLATFORM, repoId: WEBSITE.id };
+
+const PERSONAL_FLOW = {
+  id: "personal:fix-ticket",
+  level: "personal",
+  repoPath: null,
+} as const;
+
 const NOTHING_TO_ASK: PreparedStart = {
   permissionMode: null,
   flow: null,
@@ -247,7 +270,6 @@ const NO_ERRORS: AutomationErrors = {
   launchText: null,
   inputs: [],
   secrets: null,
-  tool: null,
   cron: null,
 };
 
@@ -387,6 +409,7 @@ beforeEach(() => {
   host.get.mockResolvedValue({ automation: detailOf() });
   host.triggers.mockResolvedValue({ tools: [READY, BUILDS] });
   host.tool.mockResolvedValue(null);
+  host.repos.mockResolvedValue({ repos: [REPO] });
   host.server.mockResolvedValue({ connections: [], shown: null });
   host.prepare.mockResolvedValue(NOTHING_TO_ASK);
   host.preview.mockResolvedValue({ problem: null, next: [] });
@@ -489,6 +512,104 @@ function scriptOf(trust: "new" | "changed"): ToolDetailRead {
   );
 }
 
+describe("a tool of a repository", () => {
+  beforeEach(() => {
+    host.repos.mockResolvedValue({ repos: [REPO, WEBSITE] });
+    host.triggers.mockResolvedValue({
+      tools: [OF_PLATFORM, OF_WEBSITE, READY, BUILDS],
+    });
+  });
+
+  it("is offered beside the user's own, for the repository of the flow alone, and says which one it is", async () => {
+    openAt(NEW);
+    await startFromTool();
+    const box = screen.getByRole("combobox", { name: "Tool" });
+    box.focus();
+    await userEvent.keyboard("{Enter}");
+
+    expect(
+      (await screen.findAllByRole("option")).map((one) => one.textContent),
+    ).toEqual(["tickets/readyplatform", "tickets/ready", "builds/broken"]);
+    await userEvent.click(
+      screen.getByRole("option", { name: /^tickets\/ready\s*platform/u }),
+    );
+    expect(box).toHaveTextContent("tickets/readyplatform");
+    await press("Create");
+
+    expect(await startsSent()).toMatchObject({
+      tool: { level: "project", name: READY.name },
+    });
+  });
+
+  it("is taken alone when the others belong to other repositories", async () => {
+    host.triggers.mockResolvedValue({ tools: [OF_WEBSITE, OF_PLATFORM] });
+    openAt(NEW);
+    await startFromTool();
+    await press("Create");
+
+    expect(await startsSent()).toMatchObject({
+      tool: { level: "project", name: READY.name },
+    });
+  });
+
+  it("stays chosen but blocks when the flow turns out to run in another one", async () => {
+    openAt("/automations/new");
+    await startFromTool(/^tickets\/ready\s*website/u);
+    await chooseIn("Flow", /^\/fix-ticket/u);
+
+    expect(
+      await screen.findByText(
+        "tickets/ready belongs to website, and this automation runs in platform. Choose a tool of platform or one of yours.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Tool" })).toHaveTextContent(
+      "tickets/readywebsite",
+    );
+    await press("Create");
+    expect(host.create).not.toHaveBeenCalled();
+
+    await chooseIn("Tool", /^tickets\/ready\s*platform/u);
+    await press("Create");
+    expect(await startsSent()).toMatchObject({
+      tool: { level: "project", name: READY.name },
+    });
+  });
+
+  it("is not swapped for the one of the same name when the user changes the repository", async () => {
+    flowWith(PERSONAL_FLOW);
+    const saved = detailOf({
+      tool: { level: "project", name: READY.name },
+      fills: { inputs: { ticket: "id", details: "title" }, launchText: null },
+    });
+    host.get.mockResolvedValue({
+      automation: {
+        ...saved,
+        automation: {
+          ...saved.automation,
+          flow: {
+            id: PERSONAL_FLOW.id,
+            level: "personal",
+            name: "fix-ticket",
+          },
+        },
+      },
+    });
+    openAt(`/automations/${ID}/edit`);
+    expect(
+      await screen.findByText("Tickets that are ready to be worked on."),
+    ).toBeVisible();
+    await chooseIn("Repository", /^website/u);
+
+    expect(
+      await screen.findByText(
+        "tickets/ready belongs to platform, and this automation runs in website. Choose a tool of website or one of yours.",
+      ),
+    ).toBeVisible();
+    await press("Save");
+    expect(host.update).not.toHaveBeenCalled();
+  });
+});
+
 describe("the tool that starts it", () => {
   it("says how to make a tool when there is none, and does not save", async () => {
     host.triggers.mockResolvedValue({ tools: [] });
@@ -496,9 +617,7 @@ describe("the tool that starts it", () => {
     await startFromTool();
 
     expect(
-      await screen.findByText(
-        "None of your tools can start an automation yet.",
-      ),
+      await screen.findByText("No tool can start this automation yet."),
     ).toBeVisible();
     const make = screen.getByRole("link", { name: "New tool" });
     expect(make).toHaveAttribute(
@@ -1088,10 +1207,10 @@ describe("saving", () => {
     );
   });
 
-  it("shows on the tool what the host refused, with the form as it was", async () => {
+  it("shows what the host refused, with the form as it was", async () => {
     host.create.mockResolvedValue({
       automation: null,
-      errors: { ...NO_ERRORS, tool: "not-personal" },
+      errors: { ...NO_ERRORS, flow: "missing" },
     });
     openAt(NEW);
     await startFromTool(/^tickets\/ready/u);
@@ -1105,9 +1224,7 @@ describe("saving", () => {
     });
 
     expect(
-      await screen.findByText(
-        "tickets/ready belongs to a repository, and such a tool cannot start an automation yet. Choose another tool.",
-      ),
+      await screen.findByText(/fix-ticket is no longer there/u),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "Everyone" })).toHaveAttribute(
       "aria-current",

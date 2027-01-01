@@ -139,7 +139,6 @@ function isRefused(errors: AutomationErrors): boolean {
     errors.launchText !== null ||
     errors.inputs.length > 0 ||
     errors.secrets !== null ||
-    errors.tool !== null ||
     errors.cron !== null
   );
 }
@@ -326,10 +325,6 @@ export class AutomationChangeService {
       repo: repo === null ? "missing" : null,
       launchText: this.launchTextError(input, flow),
       secrets: null,
-      tool:
-        input.starts.kind === "tool" && input.starts.tool.level !== "personal"
-          ? "not-personal"
-          : null,
       cron:
         input.starts.kind === "schedule"
           ? this.schedule.problemOf(input.starts.cron)

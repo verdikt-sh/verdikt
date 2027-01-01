@@ -1,4 +1,9 @@
-import type { AutomationTrigger, FlowEntry, TriggerTool } from "@repo/sdk";
+import type {
+  AutomationTrigger,
+  FlowEntry,
+  Repo,
+  TriggerTool,
+} from "@repo/sdk";
 
 import { useTriggerTools } from "~/api/tool.queries";
 import {
@@ -9,9 +14,12 @@ import {
   fillsAskedBy,
 } from "~/features/automations/lib/event-fills";
 import {
+  canStartIn,
+  elsewhereOf,
   fillsKeyOf,
   givenValuesOf,
   peopleOf,
+  type ToolElsewhere,
   type TriggerDraft,
   triggerToolKeyOf,
   type TriggerToolRef,
@@ -25,6 +33,7 @@ export type TriggerForm = {
   failed: boolean;
   reread: () => void;
   ref: TriggerToolRef | null;
+  elsewhere: ToolElsewhere | null;
   tool: TriggerTool | null;
   values: FormValues;
   fields: readonly EventField[] | null;
@@ -37,6 +46,8 @@ export type TriggerForm = {
 
 type Changes = {
   flow: FlowEntry | null;
+  repo: Repo | null;
+  repos: readonly Repo[];
   draft: TriggerDraft;
   onChange: (trigger: TriggerDraft) => void;
 };
@@ -79,10 +90,13 @@ function fillsIn(
 
 export function useTriggerForm({
   flow,
+  repo,
+  repos,
   draft,
   onChange,
 }: Changes): TriggerForm {
-  const { tools, failed, reread } = useTriggerTools();
+  const { tools: known, failed, reread } = useTriggerTools();
+  const tools = known?.filter((one) => canStartIn(one, repo)) ?? null;
   const alone = onlyOneOf(tools);
   const ref = draft.tool ?? (alone === null ? null : refOf(alone));
   const key = ref === null ? null : triggerToolKeyOf(ref);
@@ -109,6 +123,7 @@ export function useTriggerForm({
     failed,
     reread,
     ref,
+    elsewhere: elsewhereOf(ref, { repo, repos }),
     tool,
     values,
     fields,

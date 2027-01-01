@@ -289,6 +289,66 @@ describe("AutomationAggregate", () => {
     });
   });
 
+  describe("a tool of its repo, when the repo changes", () => {
+    const OF_REPO = {
+      tool: { level: "project", name: "ready-tickets" },
+    } as const;
+
+    function inRepo(
+      repo: { id: string | null; remote: string | null },
+      starts: Partial<ToolStart> = OF_REPO,
+    ) {
+      return AutomationAggregate.create({
+        id: "automation",
+        owner: { orgId: "org", owner: "me" },
+        draft: {
+          ...DRAFT,
+          starts: { ...TOOL, ...starts },
+          repo: { name: "platform", ...repo },
+        },
+        at: AT,
+      });
+    }
+
+    it("is another tool in another repo, whose events are new", () => {
+      const before = inRepo({ id: "r1", remote: "github.com/a/one" });
+      const after = inRepo({ id: "r2", remote: "github.com/a/two" });
+
+      expect(after.readingAfter(before)).toBe("starts-again");
+      expect(after.forgetsEventsOf(before)).toBe(true);
+      expect(after.triggerTool).toEqual({
+        level: "project",
+        repoId: "r2",
+        name: "ready-tickets",
+      });
+    });
+
+    it("stays the same tool once the same repo is connected again", () => {
+      const before = inRepo({ id: "r1", remote: "github.com/a/one" });
+      const after = inRepo({ id: "r2", remote: "github.com/a/one" });
+
+      expect(after.readingAfter(before)).toBe("goes-on");
+      expect(after.forgetsEventsOf(before)).toBe(false);
+    });
+
+    it("is another tool in another repo, neither of them connected here", () => {
+      const before = inRepo({ id: null, remote: "github.com/a/one" });
+      const after = inRepo({ id: null, remote: "github.com/a/two" });
+
+      expect(after.readingAfter(before)).toBe("starts-again");
+      expect(after.forgetsEventsOf(before)).toBe(true);
+    });
+
+    it("changes nothing for a personal tool", () => {
+      const before = inRepo({ id: "r1", remote: null }, {});
+      const after = inRepo({ id: "r2", remote: null }, {});
+
+      expect(after.readingAfter(before)).toBe("goes-on");
+      expect(after.forgetsEventsOf(before)).toBe(false);
+      expect(after.triggerTool?.repoId).toBeNull();
+    });
+  });
+
   describe("what a change does to the reading of its trigger", () => {
     it.each([
       {

@@ -14,6 +14,7 @@ import type {
   TriggerTool,
   TriggerToolRef,
 } from "@repo/core/modules/tool/tool.service";
+import { disconnectBedRepo } from "@repo/core/test-utils/flow-testing";
 import {
   bootRealTools,
   type RealToolBed,
@@ -23,11 +24,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SLOW_MS = 30_000;
 const NAME = "watch/ready";
-const REF: TriggerToolRef = { level: "personal", name: NAME };
+const REF: TriggerToolRef = { level: "personal", repoId: null, name: NAME };
 const SINCE = new Date("2026-03-01T10:00:00Z");
 const SECRET = "sk-very-secret-9876";
 const NONE: TriggerAnswer = { kind: "read", me: null, events: [] };
 const PRINTS_NONE = `echo '{"events": []}'`;
+
+function prints(title: string): string {
+  return `printf '{"events": [{"id": "e1", "title": "${title} %s"}]}' "$(basename "$PWD")"`;
+}
 
 describe("ToolTriggerService", { timeout: SLOW_MS }, () => {
   let top: string;
@@ -132,7 +137,7 @@ describe("ToolTriggerService", { timeout: SLOW_MS }, () => {
       expect(JSON.stringify(tool)).not.toContain(SECRET);
     });
 
-    it("lists the personal tools that say trigger: true, with the fields of an event", async () => {
+    it("lists the tools that say trigger: true, those of each repo too, with the fields of an event", async () => {
       await put(
         [PRINTS_NONE],
         ["# inputs:", "#   team: { type: text }", "# outputs: [by, url]"],
@@ -144,6 +149,7 @@ describe("ToolTriggerService", { timeout: SLOW_MS }, () => {
       );
 
       await expect(bed.tools.triggerTools()).resolves.toMatchObject([
+        { name: "shared", level: "project", repoId: bed.repoId, trust: "new" },
         {
           name: NAME,
           level: "personal",
@@ -166,6 +172,106 @@ describe("ToolTriggerService", { timeout: SLOW_MS }, () => {
         false,
       );
       expect((await found()).trust).toBe("new");
+    });
+  });
+
+  describe("a tool of a repo", () => {
+    const AT = `a repo/.verdikt/tools/${NAME}.sh`;
+    const HEADER = ["#!/bin/sh", "# Finds.", "# trigger: true"];
+
+    function ofRepo(): TriggerToolRef {
+      return { level: "project", repoId: bed.repoId, name: NAME };
+    }
+
+    async function putInRepo(...lines: string[]): Promise<void> {
+      await bed.put(AT, [...HEADER, ...lines, ""].join("\n"));
+    }
+
+    async function trustInRepo(): Promise<void> {
+      const tool = await bed.tools.triggerTool(ofRepo());
+      await expect(
+        bed.tools.trustTrigger(ofRepo(), tool?.fingerprint ?? ""),
+      ).resolves.toBe(true);
+    }
+
+    function readInRepo(): Promise<TriggerAnswer> {
+      return bed.tools.readTrigger({
+        tool: ofRepo(),
+        values: {},
+        since: SINCE,
+      });
+    }
+
+    it("runs in the main checkout, beside the personal tool of its name", async () => {
+      await putTrusted([prints("mine in")]);
+      await putInRepo(prints("project in"));
+
+      await expect(readInRepo()).resolves.toMatchObject({
+        kind: "not-run",
+        reason: "untrusted",
+      });
+      await trustInRepo();
+
+      await expect(readInRepo()).resolves.toMatchObject({
+        events: [{ title: "project in a repo" }],
+      });
+      await expect(read()).resolves.toMatchObject({
+        events: [{ title: "mine in home" }],
+      });
+    });
+
+    it("waits to be trusted again once a new version is pulled", async () => {
+      await putInRepo(PRINTS_NONE);
+      await trustInRepo();
+      await putInRepo(PRINTS_NONE, "true");
+
+      await expect(readInRepo()).resolves.toMatchObject({
+        kind: "not-run",
+        reason: "changed",
+      });
+    });
+
+    it("never gives its place to the personal tool of its name", async () => {
+      await putTrusted([prints("mine in")]);
+      const { fingerprint } = await found();
+
+      await expect(bed.tools.triggerTool(ofRepo())).resolves.toBeNull();
+      await expect(bed.tools.trustTrigger(ofRepo(), fingerprint)).resolves.toBe(
+        false,
+      );
+      await expect(readInRepo()).resolves.toMatchObject({
+        kind: "not-run",
+        reason: "missing",
+      });
+    });
+
+    it("is missing once its repo is disconnected, or not known here", async () => {
+      await putInRepo(PRINTS_NONE);
+      await trustInRepo();
+      await disconnectBedRepo(bed);
+
+      await expect(readInRepo()).resolves.toMatchObject({
+        kind: "not-run",
+        reason: "missing",
+      });
+      await expect(
+        bed.tools.triggerTool({ ...ofRepo(), repoId: null }),
+      ).resolves.toBeNull();
+      await expect(bed.tools.triggerTools()).resolves.toEqual([]);
+    });
+
+    it("finds its secret in the .env of the repo", async () => {
+      await bed.put("a repo/.env", `WATCH_KEY=${SECRET}\n`);
+      await bed.put(
+        AT,
+        [...HEADER, "# secrets: [WATCH_KEY]", PRINTS_NONE, ""].join("\n"),
+      );
+      await trustInRepo();
+
+      expect((await bed.tools.triggerTool(ofRepo()))?.secrets).toMatchObject([
+        { name: "WATCH_KEY", ready: true },
+      ]);
+      await expect(readInRepo()).resolves.toEqual(NONE);
     });
   });
 

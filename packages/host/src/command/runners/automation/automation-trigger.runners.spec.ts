@@ -76,11 +76,14 @@ describe("the commands of an automation a tool starts", () => {
     ).mockImplementation(reads);
   }
 
-  async function follows(): Promise<string> {
+  async function follows(
+    level: "personal" | "project" = "personal",
+  ): Promise<string> {
     await automations.recovered();
-    const [repo] = await bed.app
+    const connected = await bed.app
       .get(RepoService, { strict: false })
       .connected();
+    const repo = connected.find(({ root }) => root === COMMAND_ROOT);
     const { automation } = await automations.create({
       orgId: null,
       agent: null,
@@ -89,7 +92,7 @@ describe("the commands of an automation a tool starts", () => {
       repoId: repo?.id ?? "",
       launchText: null,
       inputs: {},
-      starts: TOOL_START,
+      starts: { ...TOOL_START, tool: { ...TOOL_START.tool, level } },
     });
     const id = automation?.id ?? "";
     await vi.waitFor(async () => {
@@ -140,6 +143,49 @@ describe("the commands of an automation a tool starts", () => {
     await vi.waitFor(async () => {
       await expect(shown()).resolves.toMatch(/^state +on$/mu);
     });
+  });
+
+  it("trusts the tool of the repo and never shows the personal one of its name in its place", async () => {
+    await follows("project");
+    await expect(
+      bed.run(["automation", "approve", "Fix tickets"]),
+    ).resolves.toMatchObject({ exit: 1 });
+
+    fakeToolDiskOf(bed.app).put(
+      `${COMMAND_ROOT}/.verdikt/tools/ready-tickets.py`,
+      SOURCE.replace("the tickets", "what the repo shares"),
+    );
+    await bed.run(["automation", "resume", "Fix tickets"]);
+    await vi.waitFor(async () => {
+      await expect(shown()).resolves.toContain("nobody trusted the tool");
+    });
+    await expect(
+      bed.run(["automation", "approve", "Fix tickets"]),
+    ).resolves.toMatchObject({
+      exit: 0,
+      err: expect.stringContaining("Finds what the repo shares."),
+      out: expect.stringContaining('Trusted the tool "ready-tickets"'),
+    });
+  });
+
+  it("does not hand a project tool over to the one of its name in another repo", async () => {
+    answerLooks();
+    await bed.addRepo("/code/website");
+    fakeFlowDiskOf(bed.app).put("/code/website/.verdikt/flows", [
+      { name: "report", text: "steps:\n  - id: review\n    ask: Send it?\n" },
+    ]);
+    await follows("project");
+    const move = ["automation", "change", "Fix tickets", "--repo", "website"];
+
+    await expect(bed.run(move)).resolves.toMatchObject({
+      exit: 1,
+      err: expect.stringContaining(
+        'the tool ready-tickets of the repo "platform", which cannot start it in "website"',
+      ),
+    });
+    await expect(
+      bed.run([...move, "--cron", "0 9 * * 1"]),
+    ).resolves.toMatchObject({ exit: 0 });
   });
 
   it("looks when asked, and says what it came to", async () => {
