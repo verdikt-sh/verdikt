@@ -1405,6 +1405,7 @@ verdikt completion fish > ~/.config/fish/completions/verdikt.fish
 | `task.watchRestore`               | Draws each step of a restore as it goes; `task restore --wait` waits for its end                                |
 | `session.view`                    | Says which session the window shows, which drives its unread marks                                              |
 | `repo.taskStart`                  | Says which branch the New task dialog starts from when it opens beside a task; a command names it with --branch |
+| `repo.fetchAhead`                 | Fetches the repo while the user writes in New task; a command waits for the fetch as it creates the task        |
 | `sync.announcement`               | Counts what a first sync would send, which nothing asks for today                                               |
 | `agentProvider.signIn`            | Fills the line of an agent in the settings, beside the command that signs it in                                 |
 | `serverUpdate.acknowledge`        | it closes the notice of an update that ended in the sidebar                                                     |

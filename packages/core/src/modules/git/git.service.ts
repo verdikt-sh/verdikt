@@ -331,8 +331,16 @@ export class GitService {
     return this.port.treeFile({ ...input, git: await this.probe() });
   }
 
-  public async fetch(root: string, remote: string): Promise<boolean> {
-    return this.port.fetch({ git: await this.probe(), root, remote });
+  public async fetch(
+    root: string,
+    { remote, unattended }: { remote: string; unattended: boolean },
+  ): Promise<boolean> {
+    return this.port.fetch({
+      git: await this.probe(),
+      root,
+      remote,
+      unattended,
+    });
   }
 
   public async defaultBase(root: string): Promise<string | null> {

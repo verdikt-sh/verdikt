@@ -1,15 +1,19 @@
-import type { Repo, RepoBranch, RepoList } from "@repo/sdk";
+import type { FlowSummary, Repo, RepoBranch, RepoList } from "@repo/sdk";
 import type { DisconnectRepoInput } from "@repo/sdk/repo";
 import {
   type QueryClient,
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useEffect, useEffectEvent, useRef } from "react";
 
 import { orpc } from "~/lib/host";
 import { repoListQuery } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
+import { startRefOf } from "~/lib/start-ask";
 import { startBranchOf } from "~/lib/start-branches";
+
+const FETCHED_AHEAD_AGAIN_AFTER_MS = 5000;
 
 type StartBranchChoice = { repoId: string; branch: RepoBranch };
 
@@ -74,4 +78,41 @@ export function useChooseStartBranch() {
       },
     }),
   );
+}
+
+export function useFetchAhead(
+  repo: Repo | null,
+  flow: Pick<FlowSummary, "onCheckout"> | null,
+): () => void {
+  const asked = useRef<{ start: string; at: number } | null>(null);
+  const repoId = flow?.onCheckout === true ? null : (repo?.id ?? null);
+  const startRef = startRefOf(repo);
+
+  const ask = (start: string): void => {
+    const now = Date.now();
+    const last = asked.current;
+    if (
+      repoId === null ||
+      (last?.start === start &&
+        Math.abs(now - last.at) < FETCHED_AHEAD_AGAIN_AFTER_MS)
+    ) {
+      return;
+    }
+    asked.current = { start, at: now };
+    orpc.repo.fetchAhead.call({ repoId, startRef }).catch(() => undefined);
+  };
+
+  const start = `${repoId ?? ""} ${startRef ?? ""}`;
+  const moved = useEffectEvent((to: string) => {
+    if (asked.current !== null) {
+      ask(to);
+    }
+  });
+  useEffect(() => {
+    moved(start);
+  }, [start]);
+
+  return () => {
+    ask(start);
+  };
 }

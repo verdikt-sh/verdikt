@@ -6,6 +6,7 @@ import {
   toGetTaskStartQuery,
   toTaskStart,
   toChooseStartBranchCommand,
+  toFetchAheadCommand,
   toListBranchesQuery,
   toAddRepoCommand,
   toAddRepoFolderCommand,
@@ -44,5 +45,8 @@ export const repoRouter = {
     toRepoDone(
       await context.commandBus.execute(toChooseStartBranchCommand(input)),
     ),
+  ),
+  fetchAhead: os.repo.fetchAhead.handler(async ({ context, input }) =>
+    toRepoDone(await context.commandBus.execute(toFetchAheadCommand(input))),
   ),
 };

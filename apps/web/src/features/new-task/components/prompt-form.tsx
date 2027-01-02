@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { useAgentsNamed } from "~/api/agent.queries";
+import { useFetchAhead } from "~/api/repo.mutations";
 import { AgentMenus } from "~/components/agent-menus/agent-menus";
 import { DraftLabels } from "~/components/app-shell/draft-labels";
 import { ErrorLine } from "~/components/error-line";
@@ -84,6 +85,11 @@ export function PromptForm({
   const agents = agentsNamed(version.flow?.agents ?? [chosen.id]);
   const localDraft = localDraftOf(prompt, flows.flows);
   const onCheckout = flowNamedIn(prompt, flows.flows)?.onCheckout ?? false;
+  const fetchAhead = useFetchAhead(repo, { onCheckout });
+  const write = (text: string): void => {
+    draft.change(text);
+    fetchAhead();
+  };
   const tooLong = isTooLong(prompt);
   useEffect(() => {
     field.current?.focus();
@@ -169,7 +175,7 @@ export function PromptForm({
               aria-invalid={missing || undefined}
               aria-describedby={missing ? errorId : undefined}
               value={prompt}
-              onChange={draft.change}
+              onChange={write}
               skills={skills.skills}
               flows={flows.flows}
               calling={calling}
@@ -231,7 +237,7 @@ export function PromptForm({
             start={startBranch}
             onCheckout={onCheckout}
             empty={prompt.trim() === ""}
-            onWrite={draft.change}
+            onWrite={write}
             field={field}
           />
         </div>

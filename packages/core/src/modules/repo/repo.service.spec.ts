@@ -14,7 +14,15 @@ import {
   bootTaskCreation,
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from "vitest";
 
 function namesOf(views: { name: string }[]): string[] {
   return views.map(({ name }) => name);
@@ -28,6 +36,12 @@ function holdFetch(git: TaskCreationBed["git"]): PromiseWithResolvers<void> {
     return fetch(input);
   });
   return held;
+}
+
+async function settled(): Promise<void> {
+  for (let turn = 0; turn < 20; turn += 1) {
+    await setImmediate();
+  }
 }
 
 describe("RepoService", () => {
@@ -260,6 +274,268 @@ describe("RepoService", () => {
 
       await expect(commit()).resolves.toBe(PUSHED);
       expect(bed.git.fetchesOf(ROOT)).toBe(1);
+    });
+  });
+
+  describe("fetchAhead", () => {
+    const ROOT = "/code/platform";
+    const PUSHED = "c".repeat(40);
+    const PUSHED_SINCE = "d".repeat(40);
+    let repos: RepoService;
+    let repo: RepoView;
+    let fetchNow: TaskCreationBed["git"]["fetch"];
+    let fetch: MockInstance<TaskCreationBed["git"]["fetch"]>;
+
+    beforeEach(async () => {
+      repos = bed.module.get(RepoService);
+      const { id } = await bed.addRepo({
+        root: ROOT,
+        branches: ["main"],
+        remotes: { origin: ["main", "next"], upstream: ["main"] },
+      });
+      repo = await repos.get(id);
+      bed.git.pushToOrigin({ root: ROOT, commit: PUSHED, tree: {} });
+      fetchNow = bed.git.fetch.bind(bed.git);
+      fetch = vi.spyOn(bed.git, "fetch");
+    });
+
+    function holdNextFetch(): PromiseWithResolvers<void> {
+      const held = Promise.withResolvers<void>();
+      fetch.mockImplementationOnce(async (input) => {
+        await held.promise;
+        return fetchNow(input);
+      });
+      return held;
+    }
+
+    async function commit(): Promise<string | null> {
+      return (await repos.base(repo))?.commit ?? null;
+    }
+
+    async function ahead(startRef: string | null = null): Promise<void> {
+      const calls = fetch.mock.calls.length;
+      repos.fetchAhead(repo, startRef);
+      await vi.waitFor(() => {
+        expect(fetch).toHaveBeenCalledTimes(calls + 1);
+      });
+      await settled();
+    }
+
+    it("spares the new task its fetch for ten seconds, then no longer", async () => {
+      await ahead();
+      await expect(commit()).resolves.toBe(PUSHED);
+      bed.git.pushToOrigin({ root: ROOT, commit: PUSHED_SINCE, tree: {} });
+
+      bed.clock.advance(10 * 1000 - 1);
+      await repos.freshStart(repo, null);
+      await expect(commit()).resolves.toBe(PUSHED);
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      bed.clock.advance(1);
+      await repos.freshStart(repo, null);
+      await expect(commit()).resolves.toBe(PUSHED_SINCE);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("counts the ten seconds from its start, whatever time the remote took", async () => {
+      const held = holdNextFetch();
+      repos.fetchAhead(repo, null);
+      await settled();
+      bed.clock.advance(25 * 1000);
+      held.resolve();
+      await settled();
+      bed.git.pushToOrigin({ root: ROOT, commit: PUSHED_SINCE, tree: {} });
+
+      await repos.freshStart(repo, null);
+
+      await expect(commit()).resolves.toBe(PUSHED_SINCE);
+    });
+
+    it("spares nothing once the clock went back before it", async () => {
+      await ahead();
+      bed.clock.advance(-60 * 60 * 1000);
+
+      await repos.freshStart(repo, null);
+
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("fetches again each time it is asked, so that a long draft stays fresh", async () => {
+      await ahead();
+      bed.clock.advance(5 * 1000);
+      bed.git.pushToOrigin({ root: ROOT, commit: PUSHED_SINCE, tree: {} });
+
+      await ahead();
+      bed.clock.advance(8 * 1000);
+      await repos.freshStart(repo, null);
+
+      await expect(commit()).resolves.toBe(PUSHED_SINCE);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("is one fetch for two windows that ask at once", async () => {
+      const held = holdNextFetch();
+      repos.fetchAhead(repo, null);
+      repos.fetchAhead(repo, null);
+      await settled();
+      repos.fetchAhead(repo, null);
+      await settled();
+      held.resolve();
+      await settled();
+
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      { first: "the one ahead", aheadFirst: true },
+      { first: "that of the new task", aheadFirst: false },
+    ])(
+      "still under way at the launch, lets the first to succeed start the task: $first",
+      async ({ aheadFirst }) => {
+        const heldAhead = holdNextFetch();
+        const heldOwn = holdNextFetch();
+        repos.fetchAhead(repo, null);
+        await settled();
+        const asked = repos.freshStart(repo, null);
+        await settled();
+        (aheadFirst ? heldAhead : heldOwn).resolve();
+
+        await asked;
+
+        await expect(commit()).resolves.toBe(PUSHED);
+        expect(fetch).toHaveBeenCalledTimes(2);
+        heldAhead.resolve();
+        heldOwn.resolve();
+        await settled();
+      },
+    );
+
+    it("does not start the task when it began too long ago, however soon it ends", async () => {
+      const heldAhead = holdNextFetch();
+      const heldOwn = holdNextFetch();
+      const ended = vi.fn<() => void>();
+      repos.fetchAhead(repo, null);
+      await settled();
+      bed.clock.advance(10 * 1000);
+      const asked = repos.freshStart(repo, null).then(ended);
+      await settled();
+      heldAhead.resolve();
+      await settled();
+      expect(ended).not.toHaveBeenCalled();
+
+      heldOwn.resolve();
+      await asked;
+
+      expect(ended).toHaveBeenCalledOnce();
+    });
+
+    it("may not ask the user anything, where the fetch of a new task may", async () => {
+      await ahead();
+      bed.clock.advance(60 * 1000);
+      await repos.freshStart(repo, null);
+
+      expect(fetch.mock.calls.map(([{ unattended }]) => unattended)).toEqual([
+        true,
+        false,
+      ]);
+    });
+
+    it("leaves the new task to wait for its own fetch when it fails first", async () => {
+      const refused = Promise.withResolvers<boolean>();
+      fetch.mockReturnValueOnce(refused.promise);
+      const held = holdNextFetch();
+      const ended = vi.fn<() => void>();
+      repos.fetchAhead(repo, null);
+      await settled();
+      const asked = repos.freshStart(repo, null).then(ended);
+      await settled();
+      refused.resolve(false);
+      await settled();
+      expect(ended).not.toHaveBeenCalled();
+      held.resolve();
+
+      await asked;
+
+      await expect(commit()).resolves.toBe(PUSHED);
+    });
+
+    it("leaves a remote that failed alone for five minutes", async () => {
+      fetch.mockResolvedValueOnce(false);
+      await ahead();
+
+      bed.clock.advance(5 * 60 * 1000 - 1);
+      repos.fetchAhead(repo, null);
+      await settled();
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      bed.clock.advance(1);
+      await ahead();
+      await expect(commit()).resolves.toBe(PUSHED);
+    });
+
+    it("lets a new task wait ninety seconds at most when both hang", async () => {
+      const held = [holdNextFetch(), holdNextFetch()];
+      const ended = vi.fn<() => void>();
+      repos.fetchAhead(repo, null);
+      await settled();
+      const asked = repos.freshStart(repo, null).then(ended);
+
+      bed.clock.advance(89 * 1000);
+      await settled();
+      expect(ended).not.toHaveBeenCalled();
+      bed.clock.advance(1000);
+      await asked;
+
+      expect(ended).toHaveBeenCalledOnce();
+      for (const one of held) one.resolve();
+      await settled();
+    });
+
+    it("spares only the remote and the repo it fetched", async () => {
+      const { id } = await bed.addRepo({
+        root: "/code/widget",
+        remotes: { origin: ["main"] },
+      });
+      await ahead("refs/remotes/upstream/main");
+
+      await repos.freshStart(repo, "refs/remotes/origin/next");
+      await repos.freshStart(await repos.get(id), null);
+      await repos.freshStart(repo, "refs/remotes/upstream/main");
+
+      expect(
+        fetch.mock.calls.map(([{ root, remote }]) => `${root} ${remote}`),
+      ).toEqual([
+        "/code/platform upstream",
+        "/code/platform origin",
+        "/code/widget origin",
+      ]);
+    });
+
+    it("does not let the fetch of another task spare the next one", async () => {
+      await repos.freshStart(repo, null);
+
+      await repos.freshStart(repo, null);
+
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("fetches nothing for a local branch, nor for a repo without a remote", async () => {
+      const { id } = await bed.addRepo({ root: "/code/local" });
+
+      repos.fetchAhead(repo, "refs/heads/main");
+      repos.fetchAhead(await repos.get(id), null);
+      await settled();
+
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("counts as the fetch of the repo for five minutes", async () => {
+      await ahead();
+
+      repos.fetchBase(repo);
+      await settled();
+
+      expect(fetch).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -1,3 +1,4 @@
+import { realpath } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 
 import { LruMap } from "@repo/core/libs/cache/lru-map";
@@ -6,6 +7,10 @@ import {
   succeeded,
   text,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
+import {
+  UNATTENDED_CONFIG,
+  unattendedEnvOf,
+} from "@repo/core/modules/git/adapters/git/git-unattended.mapper";
 import type { GitReadInvocation } from "@repo/core/modules/git/adapters/git/git-uncommitted.client";
 import {
   filterOverridesOf,
@@ -71,6 +76,30 @@ export class GitExecutableClient {
   private readonly told = new LruMap<true>(FAILURES_TOLD_MAX_LENGTH);
 
   public constructor(private readonly options: GitExecutableOptions) {}
+
+  public async unattended({
+    invocation,
+    timeoutMs,
+  }: {
+    invocation: GitReadInvocation;
+    timeoutMs: number;
+  }): Promise<RunOutput> {
+    const ssh = await this.internal({
+      ...invocation,
+      args: ["config", "--get", "core.sshCommand"],
+    });
+    const inherited = this.options.shell.agentEnvironment({});
+    return this.run({
+      invocation,
+      config: UNATTENDED_CONFIG,
+      env: unattendedEnvOf(inherited, {
+        ssh: succeeded(ssh) ? text(ssh.output) : "",
+        agent: await realpath(inherited.SSH_AUTH_SOCK ?? "").catch(() => null),
+      }),
+      timeoutMs,
+      maxBytes: MAX_BYTES,
+    });
+  }
 
   public async locate(searchPath: string): Promise<string | null> {
     const candidates = searchPath

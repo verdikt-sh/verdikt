@@ -413,16 +413,15 @@ export class CliGitAdapter implements GitPort {
     return this.trees.file(input);
   }
 
-  public async fetch({ git, root, remote }: GitFetchInput): Promise<boolean> {
+  public async fetch(input: GitFetchInput): Promise<boolean> {
+    const { git, root, remote, unattended = false } = input;
+    const args = ["fetch", "--quiet", "--no-tags", remote];
+    const run = {
+      invocation: { git, args, cwd: root },
+      timeoutMs: FETCH_TIMEOUT_MS,
+    };
     const ran = await this.executable.launched(
-      this.executable.user({
-        invocation: {
-          git,
-          args: ["fetch", "--quiet", "--no-tags", remote],
-          cwd: root,
-        },
-        timeoutMs: FETCH_TIMEOUT_MS,
-      }),
+      unattended ? this.executable.unattended(run) : this.executable.user(run),
     );
     if (ran === null || !succeeded(ran)) {
       this.options.logger.warn("git could not fetch a remote", {
