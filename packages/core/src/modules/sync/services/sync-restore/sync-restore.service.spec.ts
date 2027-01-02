@@ -41,6 +41,8 @@ interface Bed {
   unwritable: Set<string>;
   notTheTasks: Set<string>;
   refusedBytes: Set<string>;
+  kept: Map<string, Uint8Array>;
+  keptUnreadable: boolean;
   read: string[];
   given: PutBackFile[][];
   warnings: string[];
@@ -151,6 +153,10 @@ const documents: RestoreDocuments & SyncDocumentContents = {
         ? listed.filter(({ path }) => !bed.notTheTasks.has(path))
         : null,
     ),
+  readKept: ({ path }) =>
+    bed.keptUnreadable
+      ? Promise.reject(new Error("the kept copy cannot be read"))
+      : Promise.resolve(bed.kept.get(path) ?? null),
   accepts: async ({ path, contentHash }, bytes) =>
     !bed.refusedBytes.has(path) &&
     (await documentContentHash(bytes)) === contentHash,
@@ -187,6 +193,8 @@ describe("SyncRestoreService.putBack", () => {
       unwritable: new Set(),
       notTheTasks: new Set(),
       refusedBytes: new Set(),
+      kept: new Map(),
+      keptUnreadable: false,
       read: [],
       given: [],
       warnings: [],
@@ -289,6 +297,44 @@ describe("SyncRestoreService.putBack", () => {
 
     await expect(restores().putBack(TASK_ID)).resolves.toBeNull();
     expect(bed.read).toEqual([]);
+  });
+
+  it("takes from the kept copy what the server listed with the same content, and reads the rest", async () => {
+    await serverHolds(`${FOLDER}/same.md`, "# Same");
+    await serverHolds(`${FOLDER}/rewritten.md`, "# Rewritten since");
+    await serverHolds(`${FOLDER}/cut.md`, "# Cut short");
+    await serverHolds(`${FOLDER}/unkept.md`, "# Not kept");
+    bed.kept.set(`${FOLDER}/same.md`, bytesOf("# Same"));
+    bed.kept.set(`${FOLDER}/rewritten.md`, bytesOf("# As archived"));
+    bed.kept.set(`${FOLDER}/cut.md`, bytesOf("# Cut"));
+
+    const paths = await restores().putBack(TASK_ID);
+
+    expect(bed.read.toSorted()).toEqual(["doc-2", "doc-3", "doc-4"]);
+    expect(paths).toHaveLength(4);
+    expect(
+      bed.given.flat().map(({ content }) => new TextDecoder().decode(content)),
+    ).toEqual(["# Same", "# Rewritten since", "# Cut short", "# Not kept"]);
+  });
+
+  it("reads every document when the kept copy cannot be read", async () => {
+    await serverHolds(`${FOLDER}/plan.md`, "# Plan");
+    bed.keptUnreadable = true;
+
+    await expect(restores().putBack(TASK_ID)).resolves.toEqual([
+      `${FOLDER}/plan.md`,
+    ]);
+    expect(bed.read).toEqual(["doc-1"]);
+  });
+
+  it("puts back nothing older when a rewritten document cannot be read, and leaves it to the kept copy as without a server", async () => {
+    await serverHolds(`${FOLDER}/plan.md`, "# Rewritten since");
+    bed.kept.set(`${FOLDER}/plan.md`, bytesOf("# As archived"));
+    bed.broken.add("doc-1");
+
+    await expect(restores().putBack(TASK_ID)).resolves.toEqual([]);
+    expect(bed.given.flat()).toEqual([]);
+    expect(bed.warnings).toContain("the server did not give a document back");
   });
 
   it("answers nothing for a task without a worktree", async () => {
