@@ -58,8 +58,10 @@ function show({
 }
 
 function inCommentHost(target: EventTarget | null): boolean {
+  const element = target instanceof Text ? target.parentElement : target;
   return (
-    target instanceof Element && target.closest("[data-comment-host]") !== null
+    element instanceof Element &&
+    element.closest("[data-comment-host]") !== null
   );
 }
 
@@ -141,8 +143,9 @@ export function useAnchorRows({
     paint(active);
     const list = container();
     let frame = 0;
-    const observer = new MutationObserver(() => {
+    const observer = new MutationObserver((mutations) => {
       if (frame !== 0) return;
+      if (mutations.every(({ target }) => inCommentHost(target))) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
         paint(active);
