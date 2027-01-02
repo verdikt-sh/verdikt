@@ -9,6 +9,7 @@ import type {
   AutomationPause,
   AutomationRepo,
   AutomationStart,
+  AutomationToolRef,
   EventFills,
   ReadingChange,
   ToolStart,
@@ -98,6 +99,13 @@ function startAfter(
 function isSameStart(one: AutomationStart, other: AutomationStart): boolean {
   return (
     JSON.stringify(startShared(one)) === JSON.stringify(startShared(other))
+  );
+}
+
+function holdsSameTools(one: AutomationRepo, other: AutomationRepo): boolean {
+  return (
+    (one.id !== null && one.id === other.id) ||
+    (one.remote !== null && one.remote === other.remote)
   );
 }
 
@@ -245,6 +253,15 @@ export class AutomationAggregate extends Entity<AutomationProps> {
       : null;
   }
 
+  public get triggerTool(): AutomationToolRef | null {
+    const { starts, repo } = this.props;
+    if (starts.kind !== "tool") {
+      return null;
+    }
+    const { level, name } = starts.tool;
+    return { level, repoId: level === "personal" ? null : repo.id, name };
+  }
+
   public get enabled(): boolean {
     return this.props.enabled;
   }
@@ -283,7 +300,7 @@ export class AutomationAggregate extends Entity<AutomationProps> {
     if (reads === null) {
       return read === null ? "goes-on" : "ends";
     }
-    return read !== null && readsAlike(read, reads)
+    return read !== null && readsAlike(read, reads) && this.keepsToolOf(before)
       ? "goes-on"
       : "starts-again";
   }
@@ -293,7 +310,16 @@ export class AutomationAggregate extends Entity<AutomationProps> {
     const { starts } = this.props;
     return (
       known?.kind === "tool" &&
-      (starts.kind !== "tool" || !readsAlike(known, starts))
+      (starts.kind !== "tool" ||
+        !readsAlike(known, starts) ||
+        !this.keepsToolOf(before))
+    );
+  }
+
+  private keepsToolOf(before: AutomationAggregate | null): boolean {
+    return (
+      this.triggerTool?.level !== "project" ||
+      (before !== null && holdsSameTools(before.repo, this.props.repo))
     );
   }
 

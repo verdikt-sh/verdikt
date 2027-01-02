@@ -3,14 +3,14 @@ import type { Message } from "~/lib/page-messages";
 export type TriggerFormCode =
   | "TRIGGER.TRUST_CHANGED"
   | "TRIGGER.TRUST_FAILED"
-  | "TRIGGER.TRUST_NOT_PERSONAL"
   | "TRIGGER.TOOL_GONE"
   | "TRIGGER.SCRIPT_NOT_LOADED"
   | "TRIGGER.TOOLS_NOT_LOADED"
   | "TRIGGER.TOOL_BLANK"
   | "TRIGGER.TOOL_MISSING"
   | "TRIGGER.TOOL_BROKEN"
-  | "TRIGGER.TOOL_NOT_PERSONAL"
+  | "TRIGGER.TOOL_ELSEWHERE"
+  | "TRIGGER.TOOL_OF_ANOTHER_REPO"
   | "TRIGGER.PEOPLE_BLANK"
   | "TRIGGER.FIELD_GONE";
 
@@ -20,9 +20,6 @@ export const TRIGGER_FORM_MESSAGES = {
   },
   "TRIGGER.TRUST_FAILED": {
     text: "This tool could not be trusted. Try again.",
-  },
-  "TRIGGER.TRUST_NOT_PERSONAL": {
-    text: "A tool of a repository cannot start an automation yet.",
   },
   "TRIGGER.TOOL_GONE": { text: "This tool is no longer there." },
   "TRIGGER.SCRIPT_NOT_LOADED": {
@@ -38,8 +35,11 @@ export const TRIGGER_FORM_MESSAGES = {
     text: "{tool} is no longer there, or its header no longer says trigger: true. Choose another tool.",
   },
   "TRIGGER.TOOL_BROKEN": { text: "{tool} cannot run: {problem}" },
-  "TRIGGER.TOOL_NOT_PERSONAL": {
-    text: "{tool} belongs to a repository, and such a tool cannot start an automation yet. Choose another tool.",
+  "TRIGGER.TOOL_ELSEWHERE": {
+    text: "{tool} belongs to {owner}, and this automation runs in {repo}. Choose a tool of {repo} or one of yours.",
+  },
+  "TRIGGER.TOOL_OF_ANOTHER_REPO": {
+    text: "{tool} belongs to another repository, and this automation runs in {repo}. Choose a tool of {repo} or one of yours.",
   },
   "TRIGGER.PEOPLE_BLANK": {
     text: "Write the id of one person at least, or choose Only me.",

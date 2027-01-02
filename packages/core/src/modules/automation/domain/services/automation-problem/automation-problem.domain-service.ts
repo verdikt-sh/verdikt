@@ -113,7 +113,7 @@ export class AutomationProblemDomainService {
       },
       "tool-missing": {
         happens: "Tool missing",
-        body: `${tool} is no longer one of your tools that start automations. Put it back or choose another one.`,
+        body: `${tool} is no longer a tool that starts automations. Put it back or choose another one.`,
       },
       "tool-changed": {
         happens: "Needs your approval",

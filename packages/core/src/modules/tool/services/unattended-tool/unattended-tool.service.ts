@@ -79,8 +79,11 @@ export class UnattendedToolService {
     private readonly watch: ToolCallWatchService,
   ) {}
 
-  public all(use: UnattendedUse): Promise<UnattendedTool[]> {
-    return this.found(({ header }) => header[use]);
+  public all(
+    use: UnattendedUse,
+    root = this.disk.home(),
+  ): Promise<UnattendedTool[]> {
+    return this.found(root, ({ header }) => header[use]);
   }
 
   public async named(
@@ -88,6 +91,7 @@ export class UnattendedToolService {
     name: string,
   ): Promise<UnattendedTool | null> {
     const [tool = null] = await this.found(
+      this.disk.home(),
       (one) => one.header[use] && one.name === name,
     );
     return tool;
@@ -99,11 +103,7 @@ export class UnattendedToolService {
       name,
       worktree: null,
     });
-    if (placed?.tool.fingerprint !== fingerprint) {
-      return false;
-    }
-    await this.trust.approve(placed);
-    return true;
+    return this.trust.approveShown(placed, fingerprint);
   }
 
   public async run({
@@ -129,9 +129,9 @@ export class UnattendedToolService {
   }
 
   private async found(
+    root: string,
     isWanted: (tool: ReadTool) => boolean,
   ): Promise<UnattendedTool[]> {
-    const root = this.disk.home();
     const tools = (await this.folders.read(join(root, TOOLS_FOLDER))).filter(
       isWanted,
     );

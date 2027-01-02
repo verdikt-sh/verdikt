@@ -115,7 +115,7 @@ export class AutomationProblemService implements OnModuleInit, QuietTaskSource {
     if (failure === null) {
       this.#resumed.delete(automation.id);
     }
-    const tool = this.toolOf(automation);
+    const tool = automation.triggerTool?.name ?? null;
     if (tool === null || toldAt?.getTime() === toldBefore?.getTime()) {
       return;
     }
@@ -138,20 +138,26 @@ export class AutomationProblemService implements OnModuleInit, QuietTaskSource {
       const { id, name } = automation;
       const resumed = this.#resumed.get(id) ?? null;
       this.#resumed.delete(id);
-      const tool = this.toolOf(automation);
-      if (tool === null || !this.problems.isNewStop(stop, resumed)) {
+      const { triggerTool } = automation;
+      if (triggerTool === null || !this.problems.isNewStop(stop, resumed)) {
         return;
       }
       const secrets =
         stop === "key-refused"
-          ? ((
-              await this.tools.triggerTool({ level: "personal", name: tool })
-            )?.secrets.map(({ name: secret }) => secret) ?? [])
+          ? ((await this.tools.triggerTool(triggerTool))?.secrets.map(
+              ({ name: secret }) => secret,
+            ) ?? [])
           : [];
       await this.notifications.tellAutomationTrigger({
         automationId: id,
         automation: name,
-        ...this.problems.stopWords({ stop, tool, secrets, problem, asked }),
+        ...this.problems.stopWords({
+          stop,
+          tool: triggerTool.name,
+          secrets,
+          problem,
+          asked,
+        }),
       });
     });
   }
@@ -212,10 +218,6 @@ export class AutomationProblemService implements OnModuleInit, QuietTaskSource {
     return (
       reading !== null && (reading.stop !== null || reading.toldAt !== null)
     );
-  }
-
-  private toolOf({ starts }: AutomationAggregate): string | null {
-    return starts.kind === "tool" ? starts.tool.name : null;
   }
 
   private rememberTried({ occurrences, heldBefore }: OccurrencesChanged): void {

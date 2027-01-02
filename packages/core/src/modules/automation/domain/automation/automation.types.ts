@@ -37,6 +37,12 @@ export interface AutomationAgent {
 
 export type AutomationToolLevel = "project" | "personal";
 
+export interface AutomationToolRef {
+  level: AutomationToolLevel;
+  repoId: string | null;
+  name: string;
+}
+
 export interface ScheduleStart {
   kind: "schedule";
   cron: string;
@@ -139,6 +145,5 @@ export interface AutomationErrors {
   launchText: "missing" | "too-long" | null;
   inputs: AutomationInputFault[];
   secrets: "not-kept" | null;
-  tool: "not-personal" | null;
   cron: ScheduleProblem | null;
 }

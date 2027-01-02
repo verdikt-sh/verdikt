@@ -43,6 +43,14 @@ const KEYED_SCRIPT = `#!/bin/sh
 cat "$HOME/found.json"
 `;
 
+const PROJECT_TOOL_SCRIPT = `#!/bin/sh
+# Finds the tickets of the repository.
+#
+# trigger: true
+# outputs: [by]
+cat "$HOME/of-the-repo.json"
+`;
+
 const FLOW = `version: 2
 description: Fix a ticket
 inputs:
@@ -79,9 +87,13 @@ function put(path: string, text: string): void {
   renameSync(draft, path);
 }
 
-function toolFinds(home: string, found: readonly Found[]): void {
+function toolFinds(
+  home: string,
+  found: readonly Found[],
+  file = "found.json",
+): void {
   put(
-    join(home, "found.json"),
+    join(home, file),
     JSON.stringify({
       me: ME,
       events: found.map(({ id, title, by = ME }) => ({
@@ -288,5 +300,69 @@ test("a trigger that lacks its secret stays stopped after Resume, on its page an
       await expect(banner).toBeVisible();
       await expect(toLookAt).toBeVisible();
     }
+  });
+});
+
+test("a tool of the repository starts an automation, never the personal one of its name, and a commit that changes it stops the trigger", async () => {
+  const platform = repoWithFixFlow();
+  const inRepo = join(platform.root, ".verdikt", "tools", `${TOOL}.sh`);
+  put(inRepo, PROJECT_TOOL_SCRIPT);
+  commitAll(platform.root, "add the tool that finds tickets");
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    const home = await homeOf(app);
+    const main = page.getByTestId("main");
+    const ofRepo = (found: readonly Found[]): void => {
+      toolFinds(home, found, "of-the-repo.json");
+    };
+    put(join(home, ".verdikt", "tools", `${TOOL}.sh`), TOOL_SCRIPT);
+    toolFinds(home, []);
+    ofRepo([]);
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Automations" })
+      .click();
+    await page.getByRole("link", { name: "New automation" }).click();
+    await page.getByRole("button", { name: "From a tool" }).click();
+    await page.getByRole("combobox", { name: "Flow" }).click();
+    await page.getByRole("option", { name: /^\/fix/u }).click();
+    await page.getByRole("combobox", { name: "Tool" }).click();
+    await page.getByRole("option").filter({ hasText: "platform" }).click();
+    await expect(main).toContainText("Finds the tickets of the repository.");
+    await page.getByRole("button", { name: "Create" }).click();
+    await expect(page.getByRole("dialog")).toContainText("of-the-repo.json");
+    await trust(page, "Let Verdikt run this tool by itself?");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Trust and save/u })
+      .click();
+
+    await main.getByRole("link", { name: "Fix", exact: true }).click();
+    const status = page.getByRole("group", { name: "What starts it" });
+    const look = status.getByRole("button", { name: "Look now" });
+    await expect(status).toContainText("Last look");
+    const first = { id: "r1", title: "Found by the repository" };
+    toolFinds(home, [{ id: "p1", title: "Found by the personal tool" }]);
+    ofRepo([first]);
+    await look.click();
+    await expect(runs(page)).toHaveCount(1);
+    await expect(runs(page)).toContainText(first.title);
+    await expect(runs(page)).toContainText("Waits for you");
+
+    put(inRepo, `${PROJECT_TOOL_SCRIPT}# changed\n`);
+    commitAll(platform.root, "change the tool that finds tickets");
+    ofRepo([first, { id: "r2", title: "Found after the change" }]);
+    await look.click();
+    const banner = main.getByRole("status").filter({ hasText: TOOL });
+    await expect(banner).toBeVisible();
+    await expect(runs(page)).toHaveCount(1);
+    await banner.getByRole("button", { name: "Review" }).click();
+    await trust(page, "Trust this change?");
+    await expect(banner).toBeHidden();
+    await expect(runs(page)).toHaveCount(2);
+    await expect(runs(page).first()).toContainText("Found after the change");
+    await expect(main).not.toContainText("Found by the personal tool");
   });
 });

@@ -84,19 +84,19 @@ export class TriggerLookService {
   }
 
   public async ask({
-    starts: { tool, values, whose },
+    automation: { triggerTool: tool },
+    starts: { values, whose },
     reading,
     at,
   }: LookedAutomation): Promise<LookAnswer> {
     if (!this.network.isOnline()) {
       return { kind: "failed", failure: "offline", said: null };
     }
-    const { level, name } = tool;
-    if (level !== "personal") {
+    if (tool === null) {
       return { kind: "stopped", stop: "tool-missing", said: null };
     }
     const answer = await this.tools.readTrigger({
-      tool: { level, name },
+      tool,
       values: Object.fromEntries(
         Object.entries(values).map(([input, value]) => [input, [value]]),
       ),

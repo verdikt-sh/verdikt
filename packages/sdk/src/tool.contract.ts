@@ -400,7 +400,7 @@ export const trustToolInputSchema = z.strictObject({
 });
 
 export const toolTrustedSchema = z.strictObject({
-  outcome: z.enum(["trusted", "changed", "missing", "not-personal"]),
+  outcome: z.enum(["trusted", "changed", "missing"]),
   tool: triggerToolSchema.nullable(),
 });
 

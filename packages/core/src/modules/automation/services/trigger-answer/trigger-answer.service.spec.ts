@@ -113,9 +113,9 @@ describe("TriggerAnswerService", () => {
     return detail;
   }
 
-  async function follows(): Promise<string> {
+  async function follows(starts: ToolStart = EVERYONE): Promise<string> {
     await bed.automations.recovered();
-    const { id } = await createAutomation(bed, { starts: EVERYONE });
+    const { id } = await createAutomation(bed, { starts });
     await vi.waitFor(async () => {
       expect((await shown(id)).reading?.lookedAt).toEqual(bed.clock.now());
     });
@@ -328,16 +328,32 @@ describe("TriggerAnswerService", () => {
       expect(trusts).not.toHaveBeenCalled();
     });
 
-    it("trusts no tool of a repo, which anyone who pushes could change", async () => {
+    it("resumes what the tool of a repo starts, and not what the personal tool of its name does", async () => {
+      const mine = await follows();
+      await answered(mine, CHANGED);
+      const ofRepo = await follows({
+        ...EVERYONE,
+        tool: { level: "project", name: TOOL.name },
+      });
+      await answered(ofRepo, CHANGED);
+      const ref = { ...SHOWN, level: "project", repoId: bed.repoId } as const;
+
+      await bed.automations.trustTool({
+        ...ref,
+        repoId: "0190a3c2-7b1e-7c00-8000-0000000000ff",
+        fingerprint: "v2",
+      });
+      expect((await shown(ofRepo)).reading?.stop).not.toBeNull();
+
       await expect(
-        bed.automations.trustTool({
-          level: "project",
-          repoId: bed.repoId,
-          name: TOOL.name,
-          fingerprint: "v2",
-        }),
-      ).resolves.toEqual({ outcome: "not-personal", tool: null });
-      expect(trusts).not.toHaveBeenCalled();
+        bed.automations.trustTool({ ...ref, fingerprint: "v2" }),
+      ).resolves.toMatchObject({ outcome: "trusted" });
+
+      expect(trusts).toHaveBeenLastCalledWith(ref, "v2");
+      expect((await shown(ofRepo)).reading?.stop).toBeNull();
+      expect((await shown(mine)).reading?.stop).toMatchObject({
+        reason: "tool-changed",
+      });
     });
 
     it("leaves a stop that trusting does not settle", async () => {

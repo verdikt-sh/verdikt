@@ -76,7 +76,13 @@ vi.mock("~/lib/host", async () => {
     tool: {
       get: () =>
         Promise.resolve(
-          toolDetail(toolSummary({ name: "tickets/ready", trust: "changed" })),
+          toolDetail(
+            toolSummary({
+              name: "tickets/ready",
+              level: "personal",
+              trust: "changed",
+            }),
+          ),
         ),
     },
   });

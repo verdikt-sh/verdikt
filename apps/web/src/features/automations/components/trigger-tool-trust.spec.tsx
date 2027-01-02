@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { toolDetail, toolSummary } from "~/__tests__/tools";
 import { TriggerToolTrust } from "~/features/automations/components/trigger-tool-trust";
+import type { TriggerToolRef } from "~/features/automations/lib/trigger-draft";
 
 const host = vi.hoisted(() => ({
   tool: vi.fn<
@@ -74,7 +75,7 @@ function read({
   );
 }
 
-function show() {
+function show(tool: TriggerToolRef = TOOL) {
   const said = { open: vi.fn(), trusted: vi.fn() };
   render(
     <QueryClientProvider
@@ -83,7 +84,7 @@ function show() {
       }
     >
       <TriggerToolTrust
-        tool={TOOL}
+        tool={tool}
         open
         onOpenChange={said.open}
         onTrusted={said.trusted}
@@ -197,6 +198,21 @@ describe("TriggerToolTrust", () => {
     expect(
       await screen.findByText("This tool is no longer there."),
     ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: /^Trust/u }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("never shows the user's own script for the one of a repository that is gone", async () => {
+    host.tool.mockResolvedValue(
+      read({ fingerprint: "one", line: "echo mine" }),
+    );
+    show({ ...TOOL, level: "project", repoId: "repo-1" });
+
+    expect(
+      await screen.findByText("This tool is no longer there."),
+    ).toBeVisible();
+    expect(screen.queryByText("echo mine")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /^Trust/u }),
     ).not.toBeInTheDocument();

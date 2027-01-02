@@ -345,7 +345,7 @@ describe("AutomationProblemService", () => {
       },
       {
         answer: { kind: "not-run", reason: "missing", failure: "x" },
-        says: "ready-tickets is no longer one of your tools that start automations. Put it back or choose another one.",
+        says: "ready-tickets is no longer a tool that starts automations. Put it back or choose another one.",
       },
       {
         answer: {

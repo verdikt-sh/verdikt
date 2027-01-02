@@ -32,6 +32,7 @@ import {
 } from "@repo/core/modules/tool/domain/tool/trigger-tool.catalog";
 import type { TriggerAnswer } from "@repo/core/modules/tool/domain/tool/trigger-tool.types";
 import {
+  type PlacedTool,
   ToolCatalogService,
   type ToolPlaceRef,
 } from "@repo/core/modules/tool/services/tool-catalog/tool-catalog.service";
@@ -48,7 +49,8 @@ import {
 } from "@repo/core/modules/tool/services/unattended-tool/unattended-tool.service";
 
 export interface TriggerToolRef {
-  level: Extract<ToolLevel, "personal">;
+  level: ToolLevel;
+  repoId: string | null;
   name: string;
 }
 
@@ -104,20 +106,37 @@ export class ToolTriggerService implements OnModuleDestroy {
   }
 
   public async all(): Promise<TriggerTool[]> {
-    const tools = await this.unattended.all("trigger");
-    return Promise.all(tools.map((tool) => this.shownOf(tool)));
+    const roots = await this.catalog.repoIdsByRoot();
+    const tools = await Promise.all(
+      [...roots.keys()].map(async (root) => {
+        const found = await this.unattended.all("trigger", root);
+        return Promise.all(
+          found.map((tool) =>
+            this.shownOf(tool, { root, repoId: roots.get(root) ?? null }),
+          ),
+        );
+      }),
+    );
+    return tools.flat();
   }
 
-  public async named({ name }: TriggerToolRef): Promise<TriggerTool | null> {
-    const tool = await this.unattended.named("trigger", name);
-    return tool === null ? null : this.shownOf(tool);
+  public async named(ref: TriggerToolRef): Promise<TriggerTool | null> {
+    const root = await this.rootOf(ref);
+    if (root === null) {
+      return null;
+    }
+    const tools = await this.unattended.all("trigger", root);
+    const tool = tools.find(({ name }) => name === ref.name);
+    return tool === undefined
+      ? null
+      : this.shownOf(tool, { root, repoId: this.placeOf(ref).repoId });
   }
 
-  public trustShown(
-    { name }: TriggerToolRef,
+  public async trustShown(
+    ref: TriggerToolRef,
     fingerprint: string,
   ): Promise<boolean> {
-    return this.unattended.trustShown(name, fingerprint);
+    return this.trust.approveShown(await this.placed(ref), fingerprint);
   }
 
   public async read(input: ReadTriggerInput): Promise<TriggerAnswer> {
@@ -146,27 +165,52 @@ export class ToolTriggerService implements OnModuleDestroy {
     }
   }
 
-  private async shownOf({
-    outputs,
-    ...tool
-  }: UnattendedTool): Promise<TriggerTool> {
+  private async shownOf(
+    { outputs, ...tool }: UnattendedTool,
+    { root, repoId }: { root: string; repoId: string | null },
+  ): Promise<TriggerTool> {
     const { secrets } = await this.secrets.lookupForTool({
       tool: tool.name,
-      repoRoot: null,
+      repoRoot: repoId === null ? null : root,
       names: tool.secrets,
     });
     return {
       ...tool,
       secrets,
-      level: "personal",
-      repoId: null,
+      level: this.catalog.levelOf(root),
+      repoId,
       fields: this.answers.fieldsOf(outputs),
       saysWhoActed: this.answers.saysWhoActed(outputs),
     };
   }
 
-  private placeOf({ name }: TriggerToolRef): ToolPlaceRef {
-    return { repoId: null, name, worktree: null };
+  private placeOf({ level, repoId, name }: TriggerToolRef): ToolPlaceRef {
+    return {
+      repoId: level === "personal" ? null : repoId,
+      name,
+      worktree: null,
+    };
+  }
+
+  private async rootOf({
+    level,
+    repoId,
+  }: TriggerToolRef): Promise<string | null> {
+    const roots = await this.catalog.repoIdsByRoot();
+    const [root = null] = [...roots].flatMap(([one, id]) =>
+      this.catalog.levelOf(one) === level &&
+      (level === "personal" || id === repoId)
+        ? [one]
+        : [],
+    );
+    return root;
+  }
+
+  private async placed(ref: TriggerToolRef): Promise<PlacedTool | null> {
+    const root = await this.rootOf(ref);
+    const placed =
+      root === null ? null : await this.catalog.toRun(this.placeOf(ref));
+    return placed?.root === root ? placed : null;
   }
 
   private async opened({
@@ -175,7 +219,7 @@ export class ToolTriggerService implements OnModuleDestroy {
     since,
   }: ReadTriggerInput): Promise<Opened> {
     const { name } = ref;
-    const placed = await this.catalog.toRun(this.placeOf(ref));
+    const placed = await this.placed(ref);
     if (placed === null) {
       return this.notRun("missing", `${name} does not exist.`);
     }

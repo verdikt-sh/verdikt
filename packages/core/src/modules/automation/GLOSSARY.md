@@ -19,7 +19,7 @@ The five-field cron expression that says when an automation is due, read in the 
 _Avoid_: recurrence, frequency, timetable
 
 **Trigger**:
-What starts an automation when something happens instead of at a scheduled time: a [Tool](../tool/GLOSSARY.md) Verdikt runs again and again, the values it is given, **Whose changes count**, and which field of a **Trigger event** fills which input or the launch text. A field is an output of the tool or the `id`, `title`, `at` or `by` of the event, and fills neither a secret nor a skill.
+What starts an automation when something happens instead of at a scheduled time: a personal [Tool](../tool/GLOSSARY.md) or one of the automation's repo, which Verdikt runs again and again, the values it is given, **Whose changes count**, and which field of a **Trigger event** fills which input or the launch text. A field is an output of the tool or the `id`, `title`, `at` or `by` of the event, and fills neither a secret nor a skill.
 _Avoid_: hook, watcher, listener
 
 **Trigger event**:

@@ -24,7 +24,6 @@ type TriggerToolTrustProps = {
 const REFUSALS = {
   changed: "TRIGGER.TRUST_CHANGED",
   missing: "TRIGGER.TOOL_GONE",
-  "not-personal": "TRIGGER.TRUST_NOT_PERSONAL",
 } as const satisfies Record<
   Exclude<ToolTrusted["outcome"], "trusted">,
   MessageCode

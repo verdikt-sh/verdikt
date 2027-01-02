@@ -255,7 +255,6 @@ export const automationErrorsSchema = z.strictObject({
   launchText: z.enum(["missing", "too-long"]).nullable(),
   inputs: z.array(automationInputFaultSchema),
   secrets: z.enum(["not-kept"]).nullable(),
-  tool: z.enum(["not-personal"]).nullable(),
   cron: scheduleProblemSchema.nullable(),
 });
 

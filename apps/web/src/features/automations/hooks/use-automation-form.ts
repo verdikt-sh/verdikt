@@ -283,6 +283,8 @@ export function useAutomationForm(
         };
   const trigger = useTriggerForm({
     flow,
+    repo,
+    repos,
     draft: draft.trigger,
     onChange: (changed) => {
       change({ trigger: changed });
@@ -292,9 +294,7 @@ export function useAutomationForm(
     problemsOf({
       ...filled,
       refused: errors,
-      trigger: isScheduled
-        ? NO_TRIGGER_PROBLEMS
-        : triggerProblemsOf(trigger, errors?.tool ?? null),
+      trigger: isScheduled ? NO_TRIGGER_PROBLEMS : triggerProblemsOf(trigger),
     });
 
   const filled = {

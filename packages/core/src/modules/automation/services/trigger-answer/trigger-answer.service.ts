@@ -12,7 +12,7 @@ import {
   TRIGGER_READING_REPOSITORY,
   type TriggerReadingRepositoryPort,
 } from "@repo/core/modules/automation/database/trigger-reading/trigger-reading.repository.port";
-import type { AutomationToolLevel } from "@repo/core/modules/automation/domain/automation/automation.types";
+import type { AutomationToolRef } from "@repo/core/modules/automation/domain/automation/automation.types";
 import { OccurrenceAggregate } from "@repo/core/modules/automation/domain/occurrence/occurrence.aggregate";
 import type { TriggerEventAggregate } from "@repo/core/modules/automation/domain/trigger-event/trigger-event.aggregate";
 import {
@@ -42,10 +42,7 @@ export interface AnswerBurstInput {
   start: BurstStart;
 }
 
-export interface TrustTriggerToolInput {
-  level: AutomationToolLevel;
-  repoId: string | null;
-  name: string;
+export interface TrustTriggerToolInput extends AutomationToolRef {
   fingerprint: string;
 }
 
@@ -90,20 +87,15 @@ export class TriggerAnswerService {
   }
 
   public async trustTool({
-    level,
-    name,
     fingerprint,
+    ...ref
   }: TrustTriggerToolInput): Promise<TrustTriggerToolResponseDto> {
-    if (level !== "personal") {
-      return { outcome: "not-personal", tool: null };
-    }
-    const ref = { level, name };
     if ((await this.tools.triggerTool(ref)) === null) {
       return { outcome: "missing", tool: null };
     }
     const isTrusted = await this.tools.trustTrigger(ref, fingerprint);
     if (isTrusted) {
-      await this.resumeStartedBy(name);
+      await this.resumeStartedBy(ref);
     }
     return {
       outcome: isTrusted ? "trusted" : "changed",
@@ -111,12 +103,17 @@ export class TriggerAnswerService {
     };
   }
 
-  private async resumeStartedBy(name: string): Promise<void> {
+  private async resumeStartedBy({
+    level,
+    repoId,
+    name,
+  }: AutomationToolRef): Promise<void> {
     const automations = await this.automations.findTriggered();
     const started = automations.filter(
-      ({ followedTrigger }) =>
-        followedTrigger?.tool.level === "personal" &&
-        followedTrigger.tool.name === name,
+      ({ triggerTool }) =>
+        triggerTool?.level === level &&
+        triggerTool.name === name &&
+        (level === "personal" || triggerTool.repoId === repoId),
     );
     await Promise.all(
       started.map(async ({ id }) => {

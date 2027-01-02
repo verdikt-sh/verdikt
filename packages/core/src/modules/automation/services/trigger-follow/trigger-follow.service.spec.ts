@@ -241,7 +241,7 @@ describe("TriggerFollowService", () => {
 
       expect(reads.mock.calls.map(([input]) => input)).toEqual([
         {
-          tool: { level: "personal", name: "ready-tickets" },
+          tool: { level: "personal", repoId: null, name: "ready-tickets" },
           values: { team: ["platform"] },
           since: new Date(START.getTime() - DAY),
         },
@@ -542,33 +542,18 @@ describe("TriggerFollowService", () => {
       expect(await statesOf()).toEqual({ meanwhile: "counted" });
     });
 
-    it("treats a tool of the project as a missing one", async () => {
+    it("reads a tool of the project in the repo of the automation", async () => {
       await bed.automations.recovered();
-      const { id } = await createAutomation(bed, { starts: MINE });
+      const { id } = await createAutomation(bed, {
+        starts: { ...MINE, tool: { level: "project", name: "shared" } },
+      });
       await lookedAt(id);
-      reads.mockClear();
-      const automation = await automations.getById(id);
-      if (automation === null) {
-        throw new Error("the automation is not there");
-      }
-      bed.clock.advance(1000);
-      automation.change(
-        {
-          name: automation.name,
-          flow: automation.flow,
-          repo: automation.repo,
-          launchText: null,
-          inputs: automation.inputs,
-          agent: null,
-          starts: { ...MINE, tool: { level: "project", name: "shared" } },
-        },
-        bed.clock.now(),
-      );
-      await automations.save(automation);
-      await bed.automations.lookNow(id);
 
-      expect(await readingOf(id)).toMatchObject({ stop: "tool-missing" });
-      expect(reads).not.toHaveBeenCalled();
+      expect(reads).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          tool: { level: "project", repoId: bed.repoId, name: "shared" },
+        }),
+      );
     });
 
     it("waits a minute after an error of its own, and looks again", async () => {

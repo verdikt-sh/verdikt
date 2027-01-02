@@ -1,8 +1,9 @@
-import type { AutomationErrors, TriggerTool } from "@repo/sdk";
+import type { TriggerTool } from "@repo/sdk";
 
 import {
   askedInputsOf,
   peopleOf,
+  type ToolElsewhere,
   type TriggerDraft,
   type TriggerToolRef,
 } from "~/features/automations/lib/trigger-draft";
@@ -20,6 +21,7 @@ type Chosen = {
   draft: Pick<TriggerDraft, "whose" | "people">;
   tools: readonly TriggerTool[] | null;
   ref: TriggerToolRef | null;
+  elsewhere: ToolElsewhere | null;
   tool: TriggerTool | null;
   values: FormValues;
 };
@@ -30,16 +32,16 @@ export const NO_TRIGGER_PROBLEMS: TriggerProblems = {
   people: null,
 };
 
-function toolProblemOf(
-  { tools, ref, tool }: Chosen,
-  refused: AutomationErrors["tool"],
-): string | null {
+function toolProblemOf({ tools, ref, elsewhere, tool }: Chosen): string | null {
   if (ref === null) {
     return messageOf("TRIGGER.TOOL_BLANK").text;
   }
   const named = { tool: ref.name };
-  if (refused === "not-personal") {
-    return messageOf("TRIGGER.TOOL_NOT_PERSONAL", named).text;
+  if (elsewhere !== null) {
+    const { owner, repo } = elsewhere;
+    return owner === null
+      ? messageOf("TRIGGER.TOOL_OF_ANOTHER_REPO", { ...named, repo }).text
+      : messageOf("TRIGGER.TOOL_ELSEWHERE", { ...named, owner, repo }).text;
   }
   if (tool === null) {
     return tools === null
@@ -63,14 +65,11 @@ function valueProblemsOf({ tool, values }: Chosen): FormValues {
       );
 }
 
-export function triggerProblemsOf(
-  chosen: Chosen,
-  refused: AutomationErrors["tool"],
-): TriggerProblems {
+export function triggerProblemsOf(chosen: Chosen): TriggerProblems {
   const { draft, tool } = chosen;
   const asksPeople = draft.whose === "chosen" && tool?.saysWhoActed !== false;
   return {
-    tool: toolProblemOf(chosen, refused),
+    tool: toolProblemOf(chosen),
     values: valueProblemsOf(chosen),
     people:
       asksPeople && peopleOf(draft.people).length === 0

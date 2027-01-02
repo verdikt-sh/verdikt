@@ -14,8 +14,8 @@ import {
   type RunnerInput,
   type RunnerPlace,
 } from "@repo/host/command/command-plan";
-import { mistyped } from "@repo/host/command/command-refusal";
-import { shellWord } from "@repo/host/command/command-text";
+import { CommandRefusal, mistyped } from "@repo/host/command/command-refusal";
+import { quoted, shellWord } from "@repo/host/command/command-text";
 import {
   inputChangesSaid,
   secretInputsOf,
@@ -23,7 +23,12 @@ import {
 import { FlowNames } from "@repo/host/command/flow-names";
 import { namedValues } from "@repo/host/command/named-values";
 import { RepoHere } from "@repo/host/command/repo-here";
-import type { AutomationDetail, Repo, UpdateAutomationInput } from "@repo/sdk";
+import type {
+  Automation,
+  AutomationDetail,
+  Repo,
+  UpdateAutomationInput,
+} from "@repo/sdk";
 
 type Options = RunnerInput<"automation change">["options"];
 
@@ -63,6 +68,22 @@ async function flowOf(
     flow: { level: flow.level, name: flow.name },
     repo: await new RepoHere(at).named(repoWord),
   };
+}
+
+function staysWithItsTool(
+  { name, repo, starts }: Automation,
+  next: Repo,
+): void {
+  const isSameRepo =
+    repo.id === null ? repo.name === next.name : repo.id === next.id;
+  if (isSameRepo || starts.kind !== "tool" || starts.tool.level !== "project") {
+    return;
+  }
+  throw new CommandRefusal({
+    code: "COMMAND.NOT_READY",
+    message: `${quoted(name)} is started by ${startText(starts)} ${quoted(repo.name)}, which cannot start it in ${quoted(next.name)}.`,
+    help: "Give it a schedule with --cron, or choose another tool in the app.",
+  });
 }
 
 function changed(
@@ -107,6 +128,10 @@ export class AutomationChangeRunner implements CommandRunner<"automation change"
     const detail = await new AutomationNames(at).detail(words.automation);
     const { automation } = detail;
     const { flow, repo } = await flowOf(at, { detail, options });
+    const keepsStart = options.cron === null;
+    if (keepsStart) {
+      staysWithItsTool(automation, repo);
+    }
     const isSameFlow =
       flow.level === automation.flow.level &&
       flow.name === automation.flow.name;
@@ -123,10 +148,9 @@ export class AutomationChangeRunner implements CommandRunner<"automation change"
     const input = {
       id: automation.id,
       name: options.name ?? automation.name,
-      starts:
-        options.cron === null
-          ? automation.starts
-          : { kind: "schedule" as const, cron: options.cron },
+      starts: keepsStart
+        ? automation.starts
+        : { kind: "schedule" as const, cron: options.cron },
       repoId: repo.id,
       flow,
       inputs,

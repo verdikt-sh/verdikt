@@ -2,6 +2,7 @@ import type {
   AutomationAgent,
   AutomationTrigger,
   PermissionMode,
+  Repo,
   ToolInput,
   ToolLevel,
   TriggerTool,
@@ -17,6 +18,8 @@ export type TriggerToolRef = {
   repoId: string | null;
   name: string;
 };
+
+export type ToolElsewhere = { owner: string | null; repo: string };
 
 export type Whose = AutomationTrigger["whose"]["kind"];
 
@@ -48,6 +51,24 @@ const LINE = /\r?\n/u;
 
 export function triggerToolKeyOf({ level, ...ref }: TriggerToolRef): string {
   return `${level}:${toolKeyOf(ref)}`;
+}
+
+export function canStartIn(
+  { level, repoId }: Pick<TriggerToolRef, "level" | "repoId">,
+  repo: Pick<Repo, "id"> | null,
+): boolean {
+  return level === "personal" || repo === null || repoId === repo.id;
+}
+
+export function elsewhereOf(
+  ref: TriggerToolRef | null,
+  { repo, repos }: { repo: Repo | null; repos: readonly Repo[] },
+): ToolElsewhere | null {
+  if (ref === null || repo === null || canStartIn(ref, repo)) {
+    return null;
+  }
+  const owner = repos.find(({ id }) => id === ref.repoId)?.name ?? null;
+  return { owner, repo: repo.name };
 }
 
 export function fillsKeyOf(tool: TriggerToolRef, flowId: string): string {
