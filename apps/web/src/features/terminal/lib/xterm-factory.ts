@@ -21,6 +21,7 @@ import {
 } from "~/features/terminal/lib/paste-safety";
 import { watchPixelRatio } from "~/features/terminal/lib/pixel-ratio";
 import { StableCellFit } from "~/features/terminal/lib/stable-cell-fit";
+import { watchUserInput } from "~/features/terminal/lib/user-input";
 import { keyHandler } from "~/features/terminal/lib/xterm-keys";
 import {
   attachLinks,
@@ -132,7 +133,6 @@ function guardOutput(
   copy: (text: string) => void;
 } {
   let pendingSnapshots = 0;
-  let pasting = false;
   let programsForgotten = 0;
   const container = term.element?.parentElement ?? undefined;
   const onPaste = (event: ClipboardEvent): void => {
@@ -149,12 +149,7 @@ function guardOutput(
       return;
     }
     const paste = (): void => {
-      pasting = true;
-      try {
-        term.paste(text);
-      } finally {
-        pasting = false;
-      }
+      term.paste(text);
     };
     if (safe) {
       paste();
@@ -173,11 +168,13 @@ function guardOutput(
     }
     return true;
   });
+  const userInput = watchUserInput(term);
   const typing = term.onData((data) => {
+    const fromUser = userInput.take();
     if (programsForgotten > 0 && FOCUS_REPORTS.has(data)) {
       return;
     }
-    if (pendingSnapshots === 0 || pasting) {
+    if (pendingSnapshots === 0 || fromUser) {
       callbacks.input(data);
     }
   });
@@ -210,6 +207,7 @@ function guardOutput(
       container?.removeEventListener("paste", onPaste, { capture: true });
       clipboard.dispose();
       typing.dispose();
+      userInput.dispose();
     },
   };
 }

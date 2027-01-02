@@ -7,6 +7,7 @@ import type {
   XtermCallbacks,
   XtermOptions,
 } from "~/features/terminal/lib/xterm-factory";
+import { takeXterm } from "~/features/terminal/lib/xterm-keep";
 import type * as TokenColour from "~/lib/token-colour";
 import type { Rgba } from "~/lib/token-colour";
 
@@ -787,6 +788,169 @@ it("forwards what the user types once a snapshot is parsed", async () => {
   xterm.term.input("x");
 
   expect(input).toHaveBeenCalledWith("x");
+});
+
+const QUERIES = [
+  ["the primary device attributes", "\u001B[c"],
+  ["the secondary device attributes", "\u001B[>c"],
+  ["the status", "\u001B[5n"],
+  ["the cursor position", "\u001B[6n"],
+  ["the cursor position, the DEC way", "\u001B[?6n"],
+  ["a mode", "\u001B[?2026$p"],
+  ["the foreground", "\u001B]10;?\u0007"],
+  ["the background", BACKGROUND_QUERY],
+  ["the cursor colour", "\u001B]12;?\u0007"],
+  ["a palette colour", "\u001B]4;1;?\u0007"],
+  ["the cursor style", "\u001BP$q q\u001B\\"],
+  ["the focus", "\u001B[?1004h"],
+] as const;
+
+function textareaOf({ term }: Opened): HTMLTextAreaElement {
+  if (term.textarea === undefined) throw new Error("no textarea");
+  return term.textarea;
+}
+
+function press(
+  xterm: Opened,
+  { type = "keydown", ...init }: { type?: string; [field: string]: unknown },
+): void {
+  textareaOf(xterm).dispatchEvent(
+    new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init }),
+  );
+}
+
+it.each(QUERIES)(
+  "answers a program that asks for %s, never the snapshot that holds the same query, whatever is typed meanwhile",
+  async (_name, query) => {
+    const input = vi.fn();
+    const xterm = openWith({ input });
+    await written(xterm, query);
+    expect(input).toHaveBeenCalledOnce();
+    input.mockClear();
+    await written(xterm, "\u001B[?1004l");
+
+    xterm.write(query);
+    xterm.writeSnapshot(`before${query}after`);
+    press(xterm, { key: "a", keyCode: 65 });
+    xterm.writeSnapshot(`${query}${query}`);
+    press(xterm, { key: "b", keyCode: 66 });
+    await written(xterm, "");
+
+    expect(input.mock.calls).toEqual([["a"], ["b"]]);
+  },
+);
+
+it("sends at once, in order, all that is typed or pasted while a snapshot waits to be parsed", async () => {
+  const input = vi.fn();
+  const xterm = openWith({ input });
+
+  xterm.writeSnapshot(`screen${DEVICE_ATTRIBUTES}`);
+  press(xterm, { key: "a", keyCode: 65 });
+  press(xterm, { key: "ArrowUp", keyCode: 38 });
+  pasteInto(xterm, "ls -la");
+  press(xterm, { key: "c", keyCode: 67, ctrlKey: true });
+  press(xterm, { key: "F3", keyCode: 114, shiftKey: true });
+  press(xterm, { key: "Enter", keyCode: 13 });
+
+  const typed = [
+    ["a"],
+    ["\u001B[A"],
+    ["ls -la"],
+    ["\u0003"],
+    ["\u001B[1;2R"],
+    ["\r"],
+  ];
+  expect(input.mock.calls).toEqual(typed);
+  await written(xterm, "");
+  expect(input.mock.calls).toEqual(typed);
+});
+
+it("sends what an input method composes, and the letter a dead key makes, while a snapshot waits to be parsed", async () => {
+  const input = vi.fn();
+  const xterm = openWith({ input });
+  const textarea = textareaOf(xterm);
+
+  textarea.dispatchEvent(new CompositionEvent("compositionstart"));
+  textarea.value = "日本";
+  textarea.dispatchEvent(new CompositionEvent("compositionend"));
+  xterm.writeSnapshot(`screen${DEVICE_ATTRIBUTES}`);
+  expect(input).not.toHaveBeenCalled();
+  await written(xterm, "");
+  expect(input.mock.calls).toEqual([["日本"]]);
+
+  await written(xterm, "");
+  xterm.writeSnapshot(`later${DEVICE_ATTRIBUTES}`);
+  press(xterm, { key: "Dead", keyCode: 219 });
+  press(xterm, { key: "ê", keyCode: 69 });
+  press(xterm, { type: "keypress", key: "ê", charCode: 234 });
+  await written(xterm, "");
+
+  expect(input.mock.calls).toEqual([["日本"], ["ê"]]);
+});
+
+it("sends the mouse reports of a program that asked for them while a snapshot waits to be parsed", async () => {
+  const input = vi.fn();
+  const xterm = openWith({ input });
+  const screen = xterm.term.element?.querySelector(".xterm-screen");
+  if (!(screen instanceof HTMLElement)) throw new Error("no screen");
+  Object.defineProperty(screen, "offsetHeight", {
+    value: xterm.term.rows * CELL_PX,
+  });
+  await written(xterm, "\u001B[?1000h\u001B[?1006h");
+
+  xterm.writeSnapshot(`screen${DEVICE_ATTRIBUTES}`);
+  terminals.wheelHandlers.at(-1)?.(
+    new WheelEvent("wheel", { deltaY: CELL_PX, cancelable: true }),
+  );
+  await written(xterm, "");
+
+  expect(input.mock.calls).toEqual([["\u001B[<65;1;1M"]]);
+});
+
+it("keeps what is typed while a snapshot waits to be parsed out of the terminal shown next", async () => {
+  const view = document.createElement("div");
+  document.body.append(view);
+  const take = (terminalId: string) => {
+    const input = vi.fn();
+    const held = takeXterm(
+      {
+        place: "task",
+        into: view,
+        terminalId,
+        callbacks: {
+          resize: async () => undefined,
+          onResizeResult: () => undefined,
+          input,
+          onLinkHover: () => undefined,
+          onPasteUnsafe: () => undefined,
+          pathLinks: () => null,
+        },
+      },
+      (element, relayed) => {
+        const xterm = createXterm(element, { ...relayed, platform: null });
+        opened.push(xterm);
+        return xterm;
+      },
+    );
+    return { ...held, input };
+  };
+  const first = take("first");
+  const term = terminals.created.at(-1);
+  if (term === undefined) throw new Error("no terminal");
+  const typeIn = (key: string) => {
+    press({ ...first.xterm, term }, { key, keyCode: 65 });
+  };
+
+  first.xterm.writeSnapshot(`screen${DEVICE_ATTRIBUTES}`);
+  typeIn("a");
+  first.leave();
+  typeIn("b");
+  const next = take("next");
+  typeIn("c");
+  await written(next.xterm, "");
+
+  expect(first.input.mock.calls).toEqual([["a"]]);
+  expect(next.input.mock.calls).toEqual([["c"]]);
 });
 
 it("sends no focus report the program before had asked for once another starts, and reports again, from where the focus is, to one that asks", async () => {
