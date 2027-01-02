@@ -211,6 +211,74 @@ describe("WorktreeService lanes, on this device's git and disk", () => {
     expect(await exists(`${taskPath}.lanes/0000000000f1/parts-api`)).toBe(true);
   });
 
+  it("has a lane ready only once it is filled, so one a stopped host left half filled goes at the next start", async () => {
+    const worktrees = bed.module.get(WorktreeService);
+    const step = { taskId: TASK, runId: RUN, seq: 2 };
+    const filling = Promise.withResolvers<string>();
+    const held = Promise.withResolvers<null>();
+    const adding = worktrees.addLanes([
+      {
+        ...lane(2, "parts-api"),
+        fill: async (place) => {
+          filling.resolve(place.path);
+          await held.promise;
+          return null;
+        },
+      },
+    ]);
+    const path = await filling.promise;
+    expect(await exists(path)).toBe(true);
+    await expect(worktrees.laneAt(step)).resolves.toBeNull();
+
+    await worktrees.onApplicationBootstrap();
+
+    expect(await exists(path)).toBe(false);
+    await expect(worktrees.lanesOfTask(TASK)).resolves.toEqual([]);
+    held.resolve(null);
+    await adding;
+  });
+
+  it("gives the reason a lane could not be filled, and removes it like any other", async () => {
+    const worktrees = bed.module.get(WorktreeService);
+
+    const [added] = await worktrees.addLanes([
+      {
+        ...lane(2, "parts-api"),
+        fill: () => Promise.resolve("No room left."),
+      },
+    ]);
+
+    expect(added?.failure).toBe("No room left.");
+    const step = { taskId: TASK, runId: RUN, seq: 2 };
+    await expect(worktrees.laneAt(step)).resolves.toBeNull();
+    await worktrees.removeLanesOfSteps({ ...step, seqs: [2] });
+    expect(await exists(added?.place.path ?? "")).toBe(false);
+    await expect(worktrees.lanesOfTask(TASK)).resolves.toEqual([]);
+  });
+
+  it("fails alone a lane whose filling throws, and makes it again on the next try", async () => {
+    const worktrees = bed.module.get(WorktreeService);
+    const step = { taskId: TASK, runId: RUN };
+    const broken = {
+      ...lane(2, "parts-api"),
+      fill: () => Promise.reject(new Error("the disk is gone")),
+    };
+
+    const added = await worktrees.addLanes([broken, lane(3, "parts-web")]);
+
+    expect(added.map(({ failure }) => failure)).toEqual([
+      "The files of the task could not be put in the lane worktree.",
+      null,
+    ]);
+    await expect(worktrees.laneAt({ ...step, seq: 2 })).resolves.toBeNull();
+    await expect(worktrees.laneAt({ ...step, seq: 3 })).resolves.not.toBeNull();
+
+    await worktrees.addLanes([lane(2, "parts-api")]);
+
+    await expect(worktrees.laneAt({ ...step, seq: 2 })).resolves.not.toBeNull();
+    await expect(worktrees.lanesOfTask(TASK)).resolves.toHaveLength(2);
+  });
+
   it("finds a lane by its step, and removes only the lanes of the steps it is given", async () => {
     const worktrees = bed.module.get(WorktreeService);
     await worktrees.addLanes([

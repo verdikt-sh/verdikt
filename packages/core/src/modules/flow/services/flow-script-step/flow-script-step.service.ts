@@ -347,7 +347,7 @@ export class FlowScriptStepService {
     });
   }
 
-  private async startFailed(
+  public async startFailed(
     run: FlowRunAggregate,
     failure: StepFailInput,
   ): Promise<boolean> {

@@ -28,7 +28,7 @@ import {
 import type {
   LaneOutcome,
   LanePlace,
-  LaneRequest,
+  LaneAddInput,
   LaneStep,
   LaneSteps,
   LanesCleared,
@@ -437,7 +437,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     });
   }
 
-  public addLanes(requests: readonly LaneRequest[]): Promise<LaneOutcome[]> {
+  public addLanes(requests: readonly LaneAddInput[]): Promise<LaneOutcome[]> {
     return this.lanes.add(requests);
   }
 

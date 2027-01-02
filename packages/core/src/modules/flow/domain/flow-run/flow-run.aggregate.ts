@@ -45,6 +45,8 @@ import type {
   VariantAnswerInput,
   VariantList,
   VariantRequest,
+  LanesToRemake,
+  LaneWithWorktree,
   ChooseVersionInput,
   LeaveLaneOutInput,
   WorkStartInput,
@@ -1007,6 +1009,60 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     }
     const current = this.currentStep();
     return current === null || this.isOver() ? [] : [current.seq];
+  }
+
+  public lanesToRemake(seqs: readonly number[]): LanesToRemake | null {
+    const play = this.ownPlay();
+    const variantStep = play === null ? null : this.variantStepAt(play.seq);
+    const placed = play === null ? null : this.placesAt(play);
+    const start = play?.startCommit ?? null;
+    if (
+      play === null ||
+      variantStep === null ||
+      placed?.kind !== "places" ||
+      start === null
+    ) {
+      return null;
+    }
+    const lanes = this.lanesOf(play).flatMap(({ seq, item, attempt }) => {
+      const index = item?.index ?? -1;
+      const place = placed.places[index] ?? null;
+      return place === null || !seqs.includes(seq)
+        ? []
+        : [{ seq, attempt, index, place }];
+    });
+    return {
+      runId: this.id,
+      taskId: this.taskId,
+      seq: play.seq,
+      variantStep,
+      start,
+      lanes,
+    };
+  }
+
+  public lanesAwaitWorktree(seqs: readonly number[], at: Date): void {
+    for (const lane of this.runningLanes()) {
+      if (seqs.includes(lane.seq)) {
+        lane.losesSession(at);
+      }
+    }
+  }
+
+  public lanesHaveWorktree(
+    lanes: readonly LaneWithWorktree[],
+    at: Date,
+  ): StepRunEntity[] {
+    return this.runningLanes().flatMap((lane) => {
+      const made = lanes.find(
+        ({ seq, attempt }) => seq === lane.seq && attempt === lane.attempt,
+      );
+      if (made === undefined) {
+        return [];
+      }
+      lane.resumes(made.sessionId, at);
+      return [lane];
+    });
   }
 
   public isLaneAt(seq: number): boolean {

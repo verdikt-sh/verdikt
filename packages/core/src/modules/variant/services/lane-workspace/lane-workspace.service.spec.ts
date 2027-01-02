@@ -675,4 +675,67 @@ describe("LaneWorkspaceService, on this device's git and disk", () => {
       .filter((line) => line.startsWith("worktree "));
     expect(listed).toEqual([`worktree ${root}`, `worktree ${taskPath}`]);
   });
+
+  async function laneRemade(commit: string | null) {
+    const flows = bed.module.get(FlowService);
+    const ready = vi.spyOn(flows, "variantsReady").mockResolvedValue(true);
+    const makes = vi.spyOn(flows, "makesLanesWith");
+    bed.module.get(LaneWorkspaceService).onModuleInit();
+    const make = makes.mock.calls[0]?.[0];
+    await writeFile(join(taskPath, "app.ts"), "uncommitted\n");
+    await writeFile(join(taskPath, "state.json"), "{}\n");
+    const props = {
+      runId: RUN_ID,
+      taskId: TASK_ID,
+      seq: 1,
+      variantStep: OWN,
+      places: [CAREFUL, TERSE],
+    };
+    bed.events.publish(new FlowVariantsStartingEvent(props));
+    await vi.waitFor(() => {
+      expect(ready).toHaveBeenCalledTimes(1);
+    });
+    const outcome = ready.mock.calls[0]?.[0].outcome;
+    const start = outcome?.kind === "lanes" ? outcome.commit : "";
+    const worktrees = bed.module.get(WorktreeService);
+    const [careful, terse] = await worktrees.lanesOfTask(TASK_ID);
+    await worktrees.removeLanes([careful?.laneId ?? ""]);
+    await writeFile(join(terse?.path ?? "", "app.ts"), "terse\n");
+    await writeFile(join(taskPath, "app.ts"), "edited since\n");
+    const failed = await make?.({
+      ...props,
+      start: commit ?? start,
+      lanes: [{ index: 0, place: CAREFUL }],
+    });
+    return { failed, careful: careful?.path ?? "", terse: terse?.path ?? "" };
+  }
+
+  it("makes the worktree of one lane again as its step started it, and leaves the other lane as it is", async () => {
+    const { failed, careful, terse } = await laneRemade(null);
+
+    expect(failed).toEqual([]);
+    expect(await readFile(join(careful, "app.ts"), "utf8")).toBe(
+      "uncommitted\n",
+    );
+    expect(await readFile(join(careful, "state.json"), "utf8")).toBe("{}\n");
+    expect(
+      await readFile(join(careful, ".verdikt/runs/.gitignore"), "utf8"),
+    ).toBe("*\n");
+    expect(await readFile(join(terse, "app.ts"), "utf8")).toBe("terse\n");
+  });
+
+  it("names the start commit when it is gone, and leaves nothing of the lane", async () => {
+    const gone = "0".repeat(39) + "1";
+
+    const { failed, careful, terse } = await laneRemade(gone);
+
+    expect(failed).toEqual([
+      { index: 0, reason: `Git could not add the lane worktree at ${gone}.` },
+    ]);
+    const worktrees = bed.module.get(WorktreeService);
+    expect(
+      (await worktrees.lanesOfTask(TASK_ID)).map(({ path }) => path),
+    ).toEqual([terse]);
+    expect(git(root, "worktree", "list")).not.toContain(careful);
+  });
 });
