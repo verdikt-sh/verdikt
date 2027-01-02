@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0346 — The server compresses only answers that hold no secret
+# 0350 — The server compresses only answers that hold no secret
 
 The server sent every answer plain. On a slow link, a first pull of the shared work takes several times longer than the same pages compressed, and the apps already installed accept gzip.
 
