@@ -349,8 +349,8 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
             askTerminalOf(sessionId);
             openSessionAgain(sessionId);
           }}
-          onSessionWake={({ sessionId }) => {
-            askWake(sessionId);
+          onSessionWake={({ sessionId }, at) => {
+            askWake(sessionId, at);
           }}
           onSessionOpen={(place) => {
             void navigate({

@@ -2,6 +2,7 @@ import { Command } from "@nestjs/cqrs";
 
 export interface StartSessionProps {
   sessionId: string;
+  kept: boolean;
 }
 
 export class StartSessionCommand extends Command<void> {

@@ -31,7 +31,7 @@ type TreeProps = {
   newSessionDisabledReason: string | null;
   onRename: (rename: SessionRename) => void;
   onSessionFocus: (sessionId: string) => boolean;
-  onSessionWake: (place: SessionPlace) => void;
+  onSessionWake: (place: SessionPlace, at: number) => void;
   onSessionOpen: (place: SessionPlace) => void;
   onSessionOpenAgain: (sessionId: string) => void;
   onVariantOpen: (place: SessionPlace) => void;
@@ -197,7 +197,7 @@ async function renderTree(
   const onOpen = vi.fn<(taskId: string) => void>();
   const onRename = vi.fn<(rename: SessionRename) => void>();
   const onSessionFocus = vi.fn<(sessionId: string) => boolean>(() => false);
-  const onSessionWake = vi.fn<(place: SessionPlace) => void>();
+  const onSessionWake = vi.fn<(place: SessionPlace, at: number) => void>();
   const onSessionOpen = vi.fn<(place: SessionPlace) => void>();
   const onSessionOpenAgain = vi.fn<(sessionId: string) => void>();
   const onVariantOpen = vi.fn<(place: SessionPlace) => void>();
@@ -1051,16 +1051,17 @@ it("opens again the session whose row is clicked or Entered, and not a task", as
 
 const PLACE = { taskId: FIRST, sessionId: SESSION };
 
-it("wakes the session whose row is clicked once, a moment after the click", async () => {
+it("wakes the session whose row is clicked once, a moment after the click, saying when it was clicked", async () => {
   const { onSessionWake } = await onSession();
   vi.useFakeTimers();
   try {
+    const clicked = Date.now();
     fireEvent.click(screen.getByRole("link", { name: "Plan" }), { detail: 1 });
     vi.advanceTimersByTime(299);
     expect(onSessionWake).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
 
-    expect(onSessionWake).toHaveBeenCalledExactlyOnceWith(PLACE);
+    expect(onSessionWake).toHaveBeenCalledExactlyOnceWith(PLACE, clicked);
   } finally {
     vi.useRealTimers();
   }
@@ -1092,6 +1093,22 @@ it("wakes nothing once an arrow moved the selection off the session that was cli
     vi.advanceTimersByTime(120);
     fireEvent.keyDown(tree, { key: "ArrowDown" });
     fireEvent.keyDown(tree, { key: "ArrowUp" });
+    vi.advanceTimersByTime(1000);
+
+    expect(onSessionWake).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("wakes nothing once a menu opens on the session that was clicked, so archiving it from the menu leaves no wake for an Undo", async () => {
+  const { onSessionWake } = await onSession();
+  vi.useFakeTimers();
+  try {
+    const link = screen.getByRole("link", { name: "Plan" });
+    fireEvent.click(link, { detail: 1 });
+    vi.advanceTimersByTime(120);
+    fireEvent.contextMenu(link, { clientX: 50, clientY: 108 });
     vi.advanceTimersByTime(1000);
 
     expect(onSessionWake).not.toHaveBeenCalled();

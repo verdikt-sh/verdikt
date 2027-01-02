@@ -24,10 +24,16 @@ import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
+import {
+  type Actor,
+  AT_THE_TERMINAL,
+  AT_THE_WINDOW,
+} from "@repo/host/command/actor";
 import { CommandQuestionFeed } from "@repo/host/command/command-question-feed";
 import { CommandWrites } from "@repo/host/command/command-writes";
 import { HostModule } from "@repo/host/host.module";
 import { hostRouter } from "@repo/host/rpc/host.router";
+import { toStartSessionCommand } from "@repo/host/rpc/mappers/session.mapper";
 import { HostRpcServer } from "@repo/host/rpc/rpc.server";
 import type { HostContract } from "@repo/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,6 +46,13 @@ const SILENT_KEYCHAIN = {
   encrypt: () => Promise.resolve(null),
   decrypt: () => Promise.resolve(null),
 };
+
+function keptFor(actor: Actor): boolean {
+  return toStartSessionCommand(
+    { sessionId: SESSION },
+    { ...actor, writesWith: null },
+  ).props.kept;
+}
 
 describe("the status of sessions over the host router", () => {
   let app: INestApplicationContext;
@@ -295,5 +308,13 @@ describe("the status of sessions over the host router", () => {
     await expect(
       client.session.lastScreen({ sessionId: OTHER_SESSION }),
     ).resolves.toBeNull();
+  });
+
+  it("ends with the window the start the page asks for, and keeps past it the one a command asks for", () => {
+    expect(keptFor(AT_THE_WINDOW)).toBe(false);
+    expect(keptFor(AT_THE_TERMINAL)).toBe(true);
+    expect(
+      keptFor({ kind: "step", runId: "0190a3c2", seq: 0, taskId: TASK }),
+    ).toBe(true);
   });
 });

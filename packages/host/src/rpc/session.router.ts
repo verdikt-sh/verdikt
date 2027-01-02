@@ -77,7 +77,9 @@ export const sessionRouter = {
   ),
   start: os.session.start.handler(async ({ context, input }) =>
     toSessionDone(
-      await context.commandBus.execute(toStartSessionCommand(input)),
+      await context.commandBus.execute(
+        toStartSessionCommand(input, context.actor),
+      ),
     ),
   ),
   startSettled: os.session.startSettled.handler(async ({ context, input }) =>

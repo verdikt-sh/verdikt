@@ -34,9 +34,31 @@ const MAX_OPEN_TERMINALS = 64;
 export class OpenTerminalsService {
   private readonly entries = new Map<string, TerminalEntry>();
   private readonly gone = new Set<string>();
+  private readonly whenPageGone: (() => void)[] = [];
+  private pageIsThere = true;
 
   public all(): TerminalEntry[] {
     return [...this.entries.values()];
+  }
+
+  public onPageGone(then: () => void): void {
+    this.whenPageGone.push(then);
+  }
+
+  public pageCame(): void {
+    this.pageIsThere = true;
+  }
+
+  public hasPage(): boolean {
+    return this.pageIsThere;
+  }
+
+  public leftByPage(): TerminalEntry[] {
+    this.pageIsThere = false;
+    for (const then of this.whenPageGone) {
+      then();
+    }
+    return this.all();
   }
 
   public get(terminalId: string): TerminalEntry | null {
@@ -77,6 +99,13 @@ export class OpenTerminalsService {
       ),
     );
     return false;
+  }
+
+  public keep(sessionId: string): void {
+    const running = this.running(sessionId);
+    if (running !== null) {
+      running.kept = true;
+    }
   }
 
   private async arrives(entry: TerminalEntry): Promise<boolean> {

@@ -1,6 +1,6 @@
 # Terminal
 
-A terminal is how the user reads and talks to a program Verdikt runs for them, such as `claude` or a login shell. `TerminalService` opens, attaches, resizes and closes terminals, and `TerminalAggregate` holds one. The `pty` module starts and stops the program behind it. A task's terminal opens where and with what the script module says, once the task's launch has passed and only while the task is on; the place is asked again once the terminal has started, and a terminal whose task turned off meanwhile is closed. A session's terminal opens with what the session module says to start, in the place of its task, and turns its session off when its program ends, after passing its PTY's last screen, as it did while it ran, for the session to keep (ADR-0113, ADR-0257). `StepTerminalService` starts the session of a flow step in a detached terminal, with no page, once the worktree of its task is ready and its launch has passed, and fails the step through `FlowService.stepFailed` when that session cannot start (ADR-0242). `SessionRestartService` starts a session again the same way when it changes agent account: turned off, its terminal closed, then on in a detached terminal, never one that plays a running flow step (ADR-0298). `DetachedStartService` starts in the same way the session a command starts or turns on, and `SessionTypingService` types in the terminal of a session for the commands that send a message, press keys or interrupt (ADR-0313). Closing a session's terminal gives its session no exit, so it never fails, unless the close found its program already ended.
+A terminal is how the user reads and talks to a program Verdikt runs for them, such as `claude` or a login shell. `TerminalService` opens, attaches, resizes and closes terminals, and `TerminalAggregate` holds one. The `pty` module starts and stops the program behind it. A task's terminal opens where and with what the script module says, once the task's launch has passed and only while the task is on; the place is asked again once the terminal has started, and a terminal whose task turned off meanwhile is closed. A session's terminal opens with what the session module says to start, in the place of its task, and turns its session off when its program ends, after passing its PTY's last screen, as it did while it ran, for the session to keep (ADR-0113, ADR-0257). `StepTerminalService` starts the session of a flow step in a detached terminal, with no page, once the worktree of its task is ready and its launch has passed, and fails the step through `FlowService.stepFailed` when that session cannot start (ADR-0242). `SessionRestartService` starts a session again the same way when it changes agent account: turned off, its terminal closed, then on in a detached terminal, never one that plays a running flow step (ADR-0298). `DetachedStartService` starts in the same way the session a command starts or turns on, and the one the page makes, so that its agent starts even when the user has left its page (ADR-0350), and `SessionTypingService` types in the terminal of a session for the commands that send a message, press keys or interrupt (ADR-0313). Closing a session's terminal gives its session no exit, so it never fails, unless the close found its program already ended.
 
 `TaskCommandService` names the **Foreground command** of each shell of a task, which the page tells before the files of the task change (ADR-0285).
 
@@ -43,7 +43,7 @@ The whole screen of a terminal, history and the mouse and cursor modes its progr
 _Avoid_: dump, screen dump, serialization
 
 **Detached terminal**:
-A terminal no page is attached to: its page went away without closing it, or the host started it, for a flow step, for a command or to restart a session on another account. Its program keeps running and the PTY process keeps its screen until a page attaches to it, takes it over, or its grace period ends (ADR-0013, ADR-0242, ADR-0298, ADR-0313).
+A terminal no page is attached to: its page went away without closing it, or the host started it, for a flow step, for a command, for a session the page made, or to restart a session on another account. Its program keeps running and the PTY process keeps its screen until a page attaches to it, takes it over, or its grace period ends (ADR-0013, ADR-0242, ADR-0298, ADR-0313, ADR-0350).
 _Avoid_: orphan terminal, disconnected terminal, dangling terminal
 
 **Attach**:
@@ -55,7 +55,7 @@ To give a page that opens a session the detached terminal its claude already run
 _Avoid_: adopt, claim, steal
 
 **Grace period**:
-How long a detached terminal waits for a page before its program is reaped. The terminal of a session that plays a flow step has none until that step ends (ADR-0242), and one a command started has none at all (ADR-0313).
+How long a detached terminal waits for a page before its program is reaped. The terminal of a session that plays a flow step has none until that step ends (ADR-0242), one a command started has none at all (ADR-0313), and one the host started for the page has none until a page took it over and went (ADR-0350).
 _Avoid_: linger time, keep-alive
 
 **Gone terminal**:

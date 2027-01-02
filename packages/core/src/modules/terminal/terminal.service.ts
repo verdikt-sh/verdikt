@@ -80,12 +80,7 @@ export class TerminalService {
 
   public async open(input: OpenTerminalProps): Promise<void> {
     const { terminalId } = input;
-    const port = this.offeredPorts.take(terminalId);
-    if (port === null) {
-      throw new ArgumentInvalidException(
-        "no port was offered for the terminal",
-      );
-    }
+    const port = this.offeredPorts.taken(terminalId);
     if (this.terminals.get(terminalId) !== null) {
       port.close();
       throw new ArgumentInvalidException("the terminal is already open");
@@ -185,7 +180,13 @@ export class TerminalService {
                 this.detach(entry);
               },
             })
-            .then((pty) => ({ pty, taskId })),
+            .then(async (pty) => {
+              if (port === null && entry.starting.signal.aborted) {
+                await this.ptys.stop(pty);
+                entry.starting.signal.throwIfAborted();
+              }
+              return { pty, taskId };
+            }),
       );
     } catch (error) {
       handed();
@@ -274,12 +275,7 @@ export class TerminalService {
   }
 
   public attach({ terminalId }: AttachTerminalProps): void {
-    const port = this.offeredPorts.take(terminalId);
-    if (port === null) {
-      throw new ArgumentInvalidException(
-        "no port was offered for the terminal",
-      );
-    }
+    const port = this.offeredPorts.taken(terminalId);
     let target: AttachableTerminal;
     try {
       target = this.terminals.attachable(terminalId);
@@ -332,13 +328,17 @@ export class TerminalService {
     }
   }
 
+  public pageCame(): void {
+    this.terminals.pageCame();
+  }
+
   public pageGone(): void {
     this.logger.info(
       "page gone, closing every terminal but those of running flow steps",
     );
     this.offeredPorts.closeAll();
     Promise.all(
-      this.terminals.all().map((entry) => this.pageLeft(entry)),
+      this.terminals.leftByPage().map((entry) => this.pageLeft(entry)),
     ).catch((error: unknown) => {
       this.logger.error("terminals could not all be closed", { err: error });
     });

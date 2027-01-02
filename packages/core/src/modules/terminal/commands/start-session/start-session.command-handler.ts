@@ -13,10 +13,10 @@ export class StartSessionCommandHandler implements ICommandHandler<StartSessionC
   ) {}
 
   public async execute({ props }: StartSessionCommand): Promise<void> {
-    const { sessionId } = props;
+    const { sessionId, kept } = props;
     const taskId = await this.sessions.taskToStart(sessionId);
     if (taskId !== null) {
-      this.starts.ask({ sessionId, taskId });
+      this.starts.ask({ sessionId, taskId, kept });
     }
   }
 }

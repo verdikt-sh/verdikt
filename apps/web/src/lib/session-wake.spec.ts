@@ -1,6 +1,12 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-import { askWake, keepWakeOf, onWakeAsked, takeWake } from "~/lib/session-wake";
+import {
+  askWake,
+  dropWake,
+  keepWakeOf,
+  onWakeAsked,
+  takeWake,
+} from "~/lib/session-wake";
 
 const SESSION = "0190a4c0-0000-7000-9000-000000000001";
 const OTHER = "0190a4c0-0000-7000-9000-000000000002";
@@ -73,4 +79,42 @@ it("tells who listens that a wake was asked, until they stop listening", () => {
   askWake(OTHER);
 
   expect(heard).toHaveBeenCalledTimes(1);
+});
+
+it("drops the wake asked for a session once it is turned off or archived", () => {
+  askWake(SESSION);
+
+  dropWake(SESSION);
+
+  expect(takeWake(SESSION)).toBe(false);
+});
+
+it("refuses a wake asked by a click made before the session was turned off, even when it arrives after", () => {
+  vi.useFakeTimers();
+  const clicked = Date.now();
+  vi.advanceTimersByTime(100);
+  dropWake(SESSION);
+  vi.advanceTimersByTime(200);
+
+  askWake(SESSION, clicked);
+
+  expect(takeWake(SESSION)).toBe(false);
+});
+
+it("still gives a wake asked after the session was turned off", () => {
+  vi.useFakeTimers();
+  dropWake(SESSION);
+  vi.advanceTimersByTime(1);
+
+  askWake(SESSION);
+
+  expect(takeWake(SESSION)).toBe(true);
+});
+
+it("keeps the wake asked for another session when one is turned off", () => {
+  askWake(OTHER);
+
+  dropWake(SESSION);
+
+  expect(takeWake(OTHER)).toBe(true);
 });

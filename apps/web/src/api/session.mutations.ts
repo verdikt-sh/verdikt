@@ -25,6 +25,8 @@ import {
   taskListQuery,
 } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
+import { startWithoutItsPage } from "~/lib/session-start";
+import { dropWake } from "~/lib/session-wake";
 import {
   creatingSession,
   everyTask,
@@ -137,6 +139,7 @@ export function useTurnSession() {
     ...write,
     mutationFn: async (turn: SessionTurn): Promise<null> => {
       if (turn.state === "off") {
+        dropWake(turn.sessionId);
         endWaking(turn.sessionId);
         await write.mutationFn(turn);
         return null;
@@ -182,7 +185,11 @@ export function useCreateSession() {
   const write = optimisticMutation(queryClient, {
     queryKey,
     mutationKey: orpc.session.create.mutationKey(),
-    call: (input: CreateSessionInput) => orpc.session.create.call(input),
+    call: async (input: CreateSessionInput) => {
+      const session = await orpc.session.create.call(input);
+      startWithoutItsPage(input.id);
+      return session;
+    },
     apply: created,
     revert: uncreated,
   });

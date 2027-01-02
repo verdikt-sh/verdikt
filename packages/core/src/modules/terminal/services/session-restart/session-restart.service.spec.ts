@@ -123,7 +123,7 @@ describe("SessionRestartService", () => {
   it("keeps a session a command started running with no page, once moved to its new account", async () => {
     await createTask("add a button");
     const starts = bed.module.get(DetachedStartService);
-    starts.ask({ sessionId: SESSION_ID, taskId: TASK_ID });
+    starts.ask({ sessionId: SESSION_ID, taskId: TASK_ID, kept: true });
     await expect(starts.settled(SESSION_ID)).resolves.toEqual({
       kind: "started",
     });

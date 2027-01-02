@@ -1,6 +1,10 @@
 import { setTimeout as pause } from "node:timers/promises";
 
-import { Injectable, type OnModuleDestroy } from "@nestjs/common";
+import {
+  Injectable,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from "@nestjs/common";
 import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -10,6 +14,7 @@ import {
   codeOf,
   LaunchWaitService,
 } from "@repo/core/modules/terminal/services/launch-wait/launch-wait.service";
+import { OpenTerminalsService } from "@repo/core/modules/terminal/services/open-terminals/open-terminals.service";
 import { TerminalService } from "@repo/core/modules/terminal/terminal.service";
 
 export type DetachedStartOutcome =
@@ -22,10 +27,12 @@ export type DetachedStartOutcome =
 export interface AskedStart {
   sessionId: string;
   taskId: string;
+  kept: boolean;
 }
 
 interface HeldStart {
   controller: AbortController;
+  kept: boolean;
   outcome: Promise<DetachedStartOutcome>;
 }
 
@@ -40,7 +47,7 @@ const OUTCOMES_KEPT = 256;
 const TASK_TURNS_ON = { looks: 20, everyMs: 100 };
 
 @Injectable()
-export class DetachedStartService implements OnModuleDestroy {
+export class DetachedStartService implements OnModuleInit, OnModuleDestroy {
   private readonly starts = new Map<string, HeldStart>();
   private readonly outcomes = new Map<string, DetachedStartOutcome>();
   private readonly logger: LoggerPort;
@@ -48,12 +55,19 @@ export class DetachedStartService implements OnModuleDestroy {
 
   public constructor(
     private readonly terminals: TerminalService,
+    private readonly open: OpenTerminalsService,
     private readonly sessions: SessionService,
     private readonly flows: FlowService,
     private readonly launches: LaunchWaitService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "terminal" });
+  }
+
+  public onModuleInit(): void {
+    this.open.onPageGone(() => {
+      this.pageGone();
+    });
   }
 
   public onModuleDestroy(): void {
@@ -63,19 +77,29 @@ export class DetachedStartService implements OnModuleDestroy {
     }
   }
 
-  public ask(asked: AskedStart): void {
+  public ask({ kept, ...asked }: AskedStart): void {
     const { sessionId } = asked;
-    if (this.leaving || this.starts.has(sessionId)) {
+    if (this.leaving || (!kept && !this.open.hasPage())) {
+      return;
+    }
+    const held = this.starts.get(sessionId) ?? null;
+    if (held !== null) {
+      if (kept) {
+        held.kept = true;
+        this.open.keep(sessionId);
+      }
       return;
     }
     this.outcomes.delete(sessionId);
     const controller = new AbortController();
     const outcome = this.started(asked, controller.signal).then((settled) => {
-      this.starts.delete(sessionId);
-      this.keep(sessionId, settled);
+      if (this.starts.get(sessionId)?.controller === controller) {
+        this.starts.delete(sessionId);
+        this.keep(sessionId, settled);
+      }
       return settled;
     });
-    this.starts.set(sessionId, { controller, outcome });
+    this.starts.set(sessionId, { controller, kept, outcome });
   }
 
   public settled(sessionId: string): Promise<DetachedStartOutcome | null> {
@@ -86,7 +110,7 @@ export class DetachedStartService implements OnModuleDestroy {
   }
 
   private async started(
-    { sessionId, taskId }: AskedStart,
+    { sessionId, taskId }: Omit<AskedStart, "kept">,
     signal: AbortSignal,
   ): Promise<DetachedStartOutcome> {
     let looks = 0;
@@ -106,6 +130,9 @@ export class DetachedStartService implements OnModuleDestroy {
           }
           await pause(TASK_TURNS_ON.everyMs, null, { signal });
           continue;
+        }
+        if (this.flows.isQuitting()) {
+          return { kind: "off" };
         }
         if (await this.opened(sessionId, signal)) {
           return { kind: "started" };
@@ -137,7 +164,7 @@ export class DetachedStartService implements OnModuleDestroy {
       await this.terminals.startUnwatched({
         sessionId,
         runId: null,
-        kept: true,
+        kept: this.starts.get(sessionId)?.kept ?? false,
         signal,
       });
       return true;
@@ -168,6 +195,15 @@ export class DetachedStartService implements OnModuleDestroy {
       err: error,
     });
     return { kind: "failed", code };
+  }
+
+  private pageGone(): void {
+    for (const [sessionId, { controller, kept }] of this.starts) {
+      if (!kept) {
+        this.starts.delete(sessionId);
+        controller.abort();
+      }
+    }
   }
 
   private keep(sessionId: string, outcome: DetachedStartOutcome): void {

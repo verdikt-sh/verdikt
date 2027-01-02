@@ -37,6 +37,7 @@ import type { Space } from "~/lib/in-space";
 import { withTaskLabels } from "~/lib/label-cache";
 import { taskLabelsQuery } from "~/lib/label-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
+import { startWithoutItsPage } from "~/lib/session-start";
 import {
   creatingTask,
   forgetScriptRuns,
@@ -79,7 +80,7 @@ export function useCreateTask() {
     ...optimisticMutation(queryClient, {
       queryKey,
       mutationKey: orpc.task.create.mutationKey(),
-      call: ({
+      call: async ({
         id,
         prompt,
         inputs,
@@ -92,8 +93,8 @@ export function useCreateTask() {
         orgId,
         session,
         labels,
-      }: NewTask) =>
-        orpc.task.create.call({
+      }: NewTask) => {
+        const created = await orpc.task.create.call({
           id,
           prompt,
           inputs,
@@ -106,7 +107,10 @@ export function useCreateTask() {
           orgId,
           session,
           labels,
-        }),
+        });
+        startWithoutItsPage(session.id);
+        return created;
+      },
       apply: (list: TaskList, task) => ({
         ...list,
         tasks: [creatingTask(task), ...list.tasks],
@@ -410,7 +414,8 @@ export function useAskNewFlow() {
   return useMutation({
     mutationKey: orpc.task.newFlow.mutationKey(),
     mutationFn: (input: NewFlowInput) => orpc.task.newFlow.call(input),
-    onSuccess: async () => {
+    onSuccess: async (_created, { session }) => {
+      startWithoutItsPage(session.id);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: taskListQuery().queryKey }),
         queryClient.invalidateQueries({ queryKey: orpc.flow.key() }),
@@ -424,7 +429,8 @@ export function useWriteTool() {
   return useMutation({
     mutationKey: orpc.task.writeTool.mutationKey(),
     mutationFn: (input: WriteToolInput) => orpc.task.writeTool.call(input),
-    onSuccess: async () => {
+    onSuccess: async (_created, { session }) => {
+      startWithoutItsPage(session.id);
       await queryClient.invalidateQueries({
         queryKey: taskListQuery().queryKey,
       });
@@ -437,7 +443,8 @@ export function useChangeFlow() {
   return useMutation({
     mutationKey: orpc.task.changeFlow.mutationKey(),
     mutationFn: (input: ChangeFlowInput) => orpc.task.changeFlow.call(input),
-    onSuccess: async () => {
+    onSuccess: async (_created, { session }) => {
+      startWithoutItsPage(session.id);
       void queryClient.invalidateQueries({ queryKey: orpc.flow.changes.key() });
       await queryClient.invalidateQueries({
         queryKey: taskListQuery().queryKey,

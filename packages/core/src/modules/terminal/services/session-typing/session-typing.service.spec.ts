@@ -47,7 +47,7 @@ describe("SessionTypingService", () => {
 
   async function start(): Promise<void> {
     await bed.commands.execute(
-      new StartSessionCommand({ sessionId: SESSION_ID }),
+      new StartSessionCommand({ sessionId: SESSION_ID, kept: true }),
     );
     await bed.queries.execute(
       new AwaitSessionStartQuery({ sessionId: SESSION_ID }),
