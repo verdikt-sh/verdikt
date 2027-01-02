@@ -32,11 +32,13 @@ export const SHOWN_AFTER = { attempts: 3, ms: MINUTE_MS };
 
 export const RESTED_AFTER_MS = { saved: 15 * SECOND_MS, checked: MINUTE_MS };
 
-export const SOCKET_RETRY_DELAYS_MS: readonly number[] = [2, 5, 15, 30, 60].map(
-  (seconds) => seconds * SECOND_MS,
-);
+export const SOCKET_RETRY_DELAYS_MS: readonly number[] = [
+  2, 5, 5, 5, 5, 10, 10, 10, 60,
+].map((seconds) => seconds * SECOND_MS);
 
 export const SOCKET_RETRY_LAST_MS = 2 * MINUTE_MS;
+
+export const SOCKET_HELD_MS = 2 * SECOND_MS;
 
 export const LIVE_UPDATES_OFF_AFTER = 3;
 

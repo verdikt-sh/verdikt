@@ -9,6 +9,7 @@ import { ServerService } from "@repo/core/modules/server/server.service";
 import {
   atLeast,
   LIVE_UPDATES_OFF_AFTER,
+  SOCKET_HELD_MS,
   SOCKET_RETRY_DELAYS_MS,
   SOCKET_RETRY_LAST_MS,
   spread,
@@ -25,6 +26,7 @@ interface Watched {
   ended: boolean;
   watch: PokeWatch | null;
   openedOn: number | null;
+  heardAt: number | null;
 }
 
 interface ChannelDeps {
@@ -80,7 +82,12 @@ class PokeChannel {
     if (this.current !== null) {
       return;
     }
-    const current: Watched = { ended: false, watch: null, openedOn: null };
+    const current: Watched = {
+      ended: false,
+      watch: null,
+      openedOn: null,
+      heardAt: null,
+    };
     this.current = current;
     this.unpulled = true;
     current.watch = this.deps.sync.watch({
@@ -97,6 +104,9 @@ class PokeChannel {
             return;
           }
           this.end(current);
+          if (this.untilHeld(current) === 0) {
+            this.stopRetrying();
+          }
           this.closed(why, retryAfterMs);
         },
       },
@@ -119,12 +129,19 @@ class PokeChannel {
     this.highest = Math.max(this.highest, seq);
     if (current.openedOn === null) {
       current.openedOn = seq;
+      current.heardAt = performance.now();
       return true;
     }
     if (seq > current.openedOn) {
       this.stopRetrying();
     }
     return false;
+  }
+
+  private untilHeld({ heardAt }: Watched): number | null {
+    return heardAt === null
+      ? null
+      : Math.max(0, heardAt + SOCKET_HELD_MS - performance.now());
   }
 
   private end(current: Watched): void {
@@ -149,12 +166,10 @@ class PokeChannel {
     this.deps.server.check(this.orgId).catch((error: unknown) => {
       this.deps.logger.warn("the server could not be checked", { err: error });
     });
-    const delay = SOCKET_RETRY_DELAYS_MS[retrying.attempts];
+    const delay =
+      SOCKET_RETRY_DELAYS_MS[retrying.attempts] ?? SOCKET_RETRY_LAST_MS;
     retrying.attempts += 1;
-    this.schedule(
-      retrying,
-      delay ?? spread(SOCKET_RETRY_LAST_MS, Math.random()),
-    );
+    this.schedule(retrying, spread(delay, Math.random()));
   }
 
   private schedule(retrying: Retrying, delay: number): void {
@@ -182,11 +197,14 @@ class PokeChannel {
     if (this.retrying !== retrying) {
       return;
     }
-    if (this.current !== null && this.current.openedOn !== null) {
+    const untilHeld = this.current && this.untilHeld(this.current);
+    if (untilHeld === null) {
+      this.attempt(retrying);
+    } else if (untilHeld === 0) {
       this.retrying = null;
-      return;
+    } else {
+      this.schedule(retrying, untilHeld);
     }
-    this.attempt(retrying);
   }
 
   private stopRetrying(): void {

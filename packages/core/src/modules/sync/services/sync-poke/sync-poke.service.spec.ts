@@ -11,6 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const MINUTE_MS = 60_000;
 
+const EVEN = 0.5;
+
 const ORG = "0193f5a0-7c1e-7a00-8000-000000000001";
 
 class ScriptedSockets {
@@ -47,6 +49,7 @@ describe("SyncPokeService", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(EVEN);
     sockets = new ScriptedSockets();
     checks = 0;
     wakes = 0;
@@ -217,9 +220,8 @@ describe("SyncPokeService", () => {
     expect(sockets.listeners).toHaveLength(2);
   });
   it.each(["lost", "unreachable"] as const)(
-    "checks the server after a socket closed as %s 2, 5, 15, 30 and 60 s apart, then every two minutes or so for as long as it is gone",
+    "checks the server often in the minute after a socket closed as %s, then every two minutes or so for as long as it is gone",
     (why) => {
-      vi.spyOn(Math, "random").mockReturnValue(0.5);
       open();
       sockets.last.closed(why, null);
       const counted = [checks];
@@ -228,9 +230,13 @@ describe("SyncPokeService", () => {
         1_999,
         1,
         5_000,
-        15_000,
-        30_000,
-        60_000,
+        5_000,
+        5_000,
+        5_000,
+        10_000,
+        10_000,
+        10_000,
+        MINUTE_MS,
         2 * MINUTE_MS,
         10 * MINUTE_MS,
         60 * MINUTE_MS,
@@ -239,9 +245,23 @@ describe("SyncPokeService", () => {
         counted.push(checks);
       }
 
-      expect(counted).toEqual([1, 1, 2, 3, 4, 5, 6, 7, 12, 42]);
+      expect(counted).toEqual([1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 46]);
     },
   );
+
+  it("spreads each check that follows the first by a fifth on each side, so a restarted server does not meet every device at once", () => {
+    vi.mocked(Math.random).mockReturnValueOnce(0).mockReturnValueOnce(1);
+    open();
+    sockets.last.closed("lost", null);
+    const counted = [checks];
+
+    for (const wait of [1_599, 1, 5_999, 1]) {
+      vi.advanceTimersByTime(wait);
+      counted.push(checks);
+    }
+
+    expect(counted).toEqual([1, 1, 2, 2, 3]);
+  });
 
   it("says it is reconnecting from a closure until a socket hears the server", () => {
     const seen = [pokes.reconnecting(ORG)];
@@ -371,6 +391,59 @@ describe("SyncPokeService", () => {
     vi.advanceTimersByTime(2_000);
 
     expect([afterFirst, checks]).toEqual([1, 3]);
+  });
+
+  it("starts a new series at each cut of a connection that worked in between, however far the one before had gone", () => {
+    open();
+    sockets.last.closed("lost", null);
+    vi.advanceTimersByTime(3 * MINUTE_MS);
+    const counted: number[] = [];
+
+    for (const held of [2_000, 30_000]) {
+      open();
+      sockets.last.poke(5);
+      vi.advanceTimersByTime(held);
+      const before = checks;
+      sockets.last.closed("lost", null);
+      counted.push(checks - before);
+      vi.advanceTimersByTime(2_000);
+      counted.push(checks - before);
+    }
+
+    expect(counted).toEqual([1, 2, 1, 2]);
+  });
+
+  it("keeps the pace of a long series when the server drops each socket before it held two seconds", () => {
+    open();
+    sockets.last.closed("lost", null);
+    vi.advanceTimersByTime(3 * MINUTE_MS);
+    const before = checks;
+
+    for (let dropped = 0; dropped < 10; dropped += 1) {
+      open();
+      sockets.last.poke(5);
+      vi.advanceTimersByTime(1_999);
+      sockets.last.closed("lost", null);
+    }
+
+    expect(checks - before).toBe(0);
+  });
+
+  it("does not end a series on a socket that is open when a check is due but is dropped before it held two seconds", () => {
+    open();
+    sockets.last.closed("lost", null);
+    const counted: number[] = [];
+
+    for (const wait of [1_000, 4_500, 4_500, 4_500]) {
+      vi.advanceTimersByTime(wait);
+      open();
+      sockets.last.poke(5);
+      vi.advanceTimersByTime(1_500);
+      sockets.last.closed("lost", null);
+      counted.push(checks);
+    }
+
+    expect(counted).toEqual([1, 2, 3, 4]);
   });
 
   it("starts a new series when a socket that heard a change closes as lost", () => {
