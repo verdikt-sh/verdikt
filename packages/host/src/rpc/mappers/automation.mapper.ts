@@ -172,7 +172,10 @@ export function toSkipOccurrenceCommand(
 export function toListArchivedAutomationsQuery(
   input: ArchivedAutomationsInput,
 ): ListArchivedAutomationsQuery {
-  return new ListArchivedAutomationsQuery({ search: input.search });
+  return new ListArchivedAutomationsQuery({
+    search: input.search,
+    orgId: input.orgId,
+  });
 }
 
 export function toListArchivedRunsQuery(
@@ -180,6 +183,7 @@ export function toListArchivedRunsQuery(
 ): ListArchivedRunsQuery {
   return new ListArchivedRunsQuery({
     automationId: input.automationId,
+    orgId: input.orgId,
     search: input.search,
     skip: input.skip,
     limit: input.limit,

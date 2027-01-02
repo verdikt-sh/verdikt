@@ -12,7 +12,9 @@ import {
 export class ListArchivedQueryHandler implements IQueryHandler<ListArchivedQuery> {
   public constructor(@Inject(TASK_LIST) private readonly tasks: TaskListPort) {}
 
-  public execute(_query: ListArchivedQuery): Promise<ListArchivedResponseDto> {
-    return this.tasks.archived();
+  public execute({
+    props,
+  }: ListArchivedQuery): Promise<ListArchivedResponseDto> {
+    return this.tasks.archived(props.orgId);
   }
 }

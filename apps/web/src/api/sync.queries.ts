@@ -18,7 +18,6 @@ import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
 import {
-  archivedQuery,
   invalidateServerState,
   serverQuery,
   syncStatusQuery,
@@ -109,7 +108,7 @@ async function readPulledAgain(queryClient: QueryClient): Promise<void> {
   await Promise.all(
     [
       taskListQuery().queryKey,
-      archivedQuery().queryKey,
+      orpc.task.archived.key(),
       orpc.comment.listThreads.key(),
       orpc.comment.countOpen.key(),
       orpc.comment.listUnread.key(),

@@ -33,7 +33,7 @@ export interface ArchivedRunSource {
 
 export interface TaskListPort {
   list(): Promise<ListTasksResponseDto>;
-  archived(): Promise<ListArchivedResponseDto>;
+  archived(orgId: string | null): Promise<ListArchivedResponseDto>;
   listRunsApartWith(source: ArchivedRunSource): void;
   move(move: TaskMove): Promise<void>;
   rename(rename: TaskRename): Promise<void>;

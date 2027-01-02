@@ -7,6 +7,7 @@ import type {
 } from "@repo/sdk/archive";
 import { useQuery } from "@tanstack/react-query";
 
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import {
   ARCHIVED_RUNS_PER_PAGE,
   archivedAutomationsQuery,
@@ -162,7 +163,11 @@ export function useArchivedAutomations(search: string): {
   automations: ArchivedAutomations | null;
   failed: boolean;
 } {
-  const query = useQuery(archivedAutomationsQuery(search));
+  const space = useShownSpace();
+  const query = useQuery({
+    ...archivedAutomationsQuery(space.current, search),
+    enabled: !space.isPending,
+  });
   return { automations: query.data ?? null, failed: query.isError };
 }
 
@@ -176,8 +181,10 @@ export function useArchivedRun({
   index: number;
 }): { run: ArchivedRun | null; failed: boolean } {
   const page = Math.floor(index / ARCHIVED_RUNS_PER_PAGE);
+  const space = useShownSpace();
   const { data, isError } = useQuery({
-    ...archivedRunsQuery({ automationId, search, page }),
+    ...archivedRunsQuery({ automationId, orgId: space.current, search, page }),
+    enabled: !space.isPending,
     select: ({ runs }) => runs[index % ARCHIVED_RUNS_PER_PAGE] ?? null,
   });
   return { run: data ?? null, failed: isError && data === undefined };

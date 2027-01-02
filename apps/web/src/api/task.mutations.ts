@@ -1,4 +1,5 @@
 import type {
+  ArchivedList,
   ArchiveTaskInput,
   LabelledTasks,
   MoveTaskToOrganisationInput,
@@ -27,7 +28,6 @@ import {
 import { invalidateArchived, takeOutArchivedRun } from "~/lib/archived-queries";
 import { orpc } from "~/lib/host";
 import {
-  archivedQuery,
   cancelRestoreReads,
   invalidatePresence,
   restoreRunQuery,
@@ -273,8 +273,10 @@ function restoreOptions(
       orpc.task.restore.call({ taskId }),
     onMutate: async ({ taskId }: RestoreTaskInput) => {
       await cancelRestoreReads(queryClient);
-      queryClient.setQueryData(archivedQuery().queryKey, (list) =>
-        list === undefined ? list : withoutArchivedTask(list, taskId),
+      queryClient.setQueriesData<ArchivedList>(
+        { queryKey: orpc.task.archived.key() },
+        (list) =>
+          list === undefined ? list : withoutArchivedTask(list, taskId),
       );
       await takeOutArchivedRun(queryClient, taskId);
     },

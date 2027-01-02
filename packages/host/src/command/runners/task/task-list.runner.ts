@@ -1,4 +1,4 @@
-import { putAway } from "@repo/host/command/archived-tasks";
+import { everyArchived, putAway } from "@repo/host/command/archived-tasks";
 import {
   type CommandOutput,
   type CommandPlan,
@@ -181,20 +181,24 @@ export class TaskListRunner implements CommandRunner<"task list"> {
   }
 
   private async archived(host: ReadingHost): Promise<CommandPlan> {
-    const [archived, here] = await Promise.all([
-      host.task.archived(),
+    const [archived, here, audiences] = await Promise.all([
+      everyArchived(host),
       host.archive.conversationsHere(),
+      audienceNames(host),
     ]);
     const readable = new Set([...here.sessions, ...here.conversationTasks]);
     const rows = [
       ...putAway(archived),
-      ...archived.sessions.map(({ id, title, repoName, archivedAt }) => ({
-        id,
-        title,
-        kind: "session",
-        place: repoName,
-        archivedAt,
-      })),
+      ...archived.sessions.map(
+        ({ id, orgId, title, repoName, archivedAt }) => ({
+          id,
+          orgId,
+          title,
+          kind: "session",
+          place: repoName,
+          archivedAt,
+        }),
+      ),
     ];
     const ids = rows.map(({ id }) => id);
     return show(
@@ -205,6 +209,16 @@ export class TaskListRunner implements CommandRunner<"task list"> {
           { head: "id", cell: ({ id }) => shortIdOf(id, ids) },
           { head: "kind", cell: ({ kind }) => kind },
           { head: "title", cell: ({ title }) => title },
+          ...(audiences.size === 0
+            ? []
+            : [
+                {
+                  head: "organization",
+                  cell: ({ orgId }: { orgId: string | null }) =>
+                    audienceIn(audiences, orgId),
+                  spare: true,
+                },
+              ]),
           { head: "in", cell: ({ place }) => place },
           { head: "archived", cell: ({ archivedAt }) => archivedAt },
           {

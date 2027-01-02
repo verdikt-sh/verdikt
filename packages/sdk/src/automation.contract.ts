@@ -285,6 +285,7 @@ export const flowAsksSchema = z.strictObject({
 });
 
 export const archivedAutomationsInputSchema = z.strictObject({
+  orgId: z.uuid().nullable(),
   search: z.string().max(200),
 });
 
@@ -306,6 +307,7 @@ export const archivedAutomationsSchema = z.strictObject({
 
 export const archivedRunsInputSchema = z.strictObject({
   automationId: z.uuid(),
+  orgId: z.uuid().nullable(),
   search: z.string().max(200),
   skip: z.number().int().min(0),
   limit: z.number().int().min(1).max(50),

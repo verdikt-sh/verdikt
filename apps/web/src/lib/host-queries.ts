@@ -20,6 +20,7 @@ import {
 } from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
+import type { Space } from "~/lib/in-space";
 import { loadQuery } from "~/lib/load-query";
 import { isMissing } from "~/lib/missing-worktree";
 import {
@@ -53,8 +54,9 @@ export function notificationPermissionQuery() {
   });
 }
 
-export function archivedQuery() {
+export function archivedQuery(orgId: Space) {
   return orpc.task.archived.queryOptions({
+    input: { orgId },
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
@@ -64,7 +66,7 @@ export async function cancelRestoreReads(
   queryClient: QueryClient,
 ): Promise<void> {
   await Promise.all([
-    queryClient.cancelQueries({ queryKey: archivedQuery().queryKey }),
+    queryClient.cancelQueries({ queryKey: orpc.task.archived.key() }),
     queryClient.cancelQueries({ queryKey: taskListQuery().queryKey }),
   ]);
 }

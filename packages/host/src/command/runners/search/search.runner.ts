@@ -1,3 +1,4 @@
+import { everyArchived } from "@repo/host/command/archived-tasks";
 import {
   type CommandPlan,
   type CommandRunner,
@@ -52,7 +53,7 @@ async function documentsOf(
 async function everything(host: ReadingHost): Promise<Findable[]> {
   const [live, archived, { repos }, { groups }, board] = await Promise.all([
     liveTasks(host),
-    host.task.archived(),
+    everyArchived(host),
     host.repo.list(),
     host.flow.groups(),
     host.team.board(),

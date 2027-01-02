@@ -276,6 +276,7 @@ it.each([
   { at: "/tasks/t1", from: null, to: "org-1", back: "/" },
   { at: "/board", from: "org-1", to: null, back: "/" },
   { at: "/board", from: "org-1", to: "org-2", back: "/" },
+  { at: "/archived", from: null, to: "org-1", back: "/" },
   { at: "/new-task?flow=none", from: null, to: "org-1" },
   { at: "/flows", from: "org-1", to: null },
 ])(

@@ -2,7 +2,7 @@ import { isAbsolute, normalize, relative } from "node:path";
 
 import { archivedDocuments } from "@repo/host/command/archived-reading";
 import { archivedRunTasks } from "@repo/host/command/archived-runs";
-import { putAway } from "@repo/host/command/archived-tasks";
+import { everyArchived, putAway } from "@repo/host/command/archived-tasks";
 import type {
   ObjectKind,
   ObjectNames,
@@ -175,7 +175,7 @@ export class HostObjectNames implements ObjectNames {
     if (found !== null) {
       return found;
     }
-    const archived = await this.host.task.archived();
+    const archived = await everyArchived(this.host);
     const away =
       objectNamedOrNull(word, { kind, list, objects: putAway(archived) }) ??
       objectNamedOrNull(word, {
@@ -218,7 +218,7 @@ export class HostObjectNames implements ObjectNames {
   private async sessionNamed(word: string): Promise<NamedObject> {
     const [live, archived] = await Promise.all([
       this.tasks(),
-      this.host.task.archived(),
+      everyArchived(this.host),
     ]);
     const among = {
       kind: "session",
@@ -387,7 +387,7 @@ export class HostObjectNames implements ObjectNames {
     among: { readonly kind: string; readonly list: string },
   ): Promise<void> {
     const [list, ofAutomations] = await Promise.all([
-      this.host.task.archived(),
+      everyArchived(this.host),
       archivedRunTasks(this.host),
     ]);
     const archived: NamedObject[] = [...putAway(list), ...ofAutomations];

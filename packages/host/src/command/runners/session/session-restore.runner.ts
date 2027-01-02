@@ -1,3 +1,4 @@
+import { everyArchived } from "@repo/host/command/archived-tasks";
 import {
   type CommandPlan,
   type CommandRunner,
@@ -12,7 +13,7 @@ export class SessionRestoreRunner implements CommandRunner<"session restore"> {
     words,
     at: { host },
   }: RunnerInput<"session restore">): Promise<CommandPlan> {
-    const { sessions } = await host.task.archived();
+    const { sessions } = await everyArchived(host);
     const { id, title, taskId } = objectNamed(words.session, {
       kind: "archived session",
       list: "verdikt task list --archived",

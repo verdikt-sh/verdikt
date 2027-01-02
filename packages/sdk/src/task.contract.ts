@@ -148,6 +148,10 @@ export const archivedListSchema = z.strictObject({
   sessions: z.array(archivedSessionSchema),
 });
 
+export const archivedListInputSchema = z.object({
+  orgId: z.uuid().nullable(),
+});
+
 export const moveTaskInputSchema = z.object({
   taskId: z.uuid(),
   beforeTaskId: z.uuid().nullable(),
@@ -369,7 +373,7 @@ export const retryWorktreeInputSchema = z.object({
 
 export const taskContract = {
   list: oc.output(taskListSchema),
-  archived: oc.output(archivedListSchema),
+  archived: oc.input(archivedListInputSchema).output(archivedListSchema),
   move: oc.input(moveTaskInputSchema).output(taskDoneSchema),
   create: oc.input(createTaskInputSchema).output(createdTaskSchema),
   changeFlow: oc
@@ -414,6 +418,7 @@ export type TaskList = z.infer<typeof taskListSchema>;
 export type ArchivedTask = z.infer<typeof archivedTaskSchema>;
 export type ArchivedSession = z.infer<typeof archivedSessionSchema>;
 export type ArchivedList = z.infer<typeof archivedListSchema>;
+export type ArchivedListInput = z.infer<typeof archivedListInputSchema>;
 export type WorktreeStatus = z.infer<typeof worktreeStatusSchema>;
 export type WorktreeFailure = z.infer<typeof worktreeFailureSchema>;
 export type Worktree = z.infer<typeof worktreeSchema>;

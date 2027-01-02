@@ -155,7 +155,7 @@ describe("WriteToolCommand", () => {
     await bed.module.get(TaskService).archive(TASK_ID, { documents: null });
 
     await expect(
-      bed.queries.execute(new ListArchivedQuery()),
+      bed.queries.execute(new ListArchivedQuery({ orgId: null })),
     ).resolves.toMatchObject({
       tasks: [],
       flowConversations: [],
