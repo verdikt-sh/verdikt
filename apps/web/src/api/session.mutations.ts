@@ -26,6 +26,7 @@ import {
 } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
 import { startWithoutItsPage } from "~/lib/session-start";
+import { dropWake } from "~/lib/session-wake";
 import {
   creatingSession,
   everyTask,
@@ -138,6 +139,7 @@ export function useTurnSession() {
     ...write,
     mutationFn: async (turn: SessionTurn): Promise<null> => {
       if (turn.state === "off") {
+        dropWake(turn.sessionId);
         endWaking(turn.sessionId);
         await write.mutationFn(turn);
         return null;

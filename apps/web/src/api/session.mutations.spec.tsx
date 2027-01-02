@@ -17,6 +17,7 @@ import {
 } from "~/hooks/use-session-waking";
 import { agentModelsQuery } from "~/lib/agent-queries";
 import { scriptRunQuery, taskListQuery } from "~/lib/host-queries";
+import { askWake, takeWake } from "~/lib/session-wake";
 
 const host = vi.hoisted(() => ({
   list: vi.fn<() => Promise<unknown>>(),
@@ -267,6 +268,30 @@ it("turns a session off in the list without touching its task", async () => {
     expect(shown()?.tasks[0]?.sessions[0]?.state).toBe("off");
   });
   expect(shown()?.tasks[0]?.state).toBe("on");
+});
+
+it("drops the wake a click asked for a session it turns off, so the agent stays off", async () => {
+  queryClient.setQueryData(
+    taskListQuery().queryKey,
+    list("on", [session(SESSION_ID, "on")]),
+  );
+  host.turn.mockReturnValue(new Promise(() => undefined));
+  const { result } = renderHook(() => useTurnSession(), { wrapper });
+  const clicked = Date.now() - 1;
+
+  act(() => {
+    result.current.mutate({
+      taskId: TASK_ID,
+      sessionId: SESSION_ID,
+      state: "off",
+    });
+  });
+  await vi.waitFor(() => {
+    expect(shown()?.tasks[0]?.sessions[0]?.state).toBe("off");
+  });
+  askWake(SESSION_ID, clicked);
+
+  expect(takeWake(SESSION_ID)).toBe(false);
 });
 
 it("puts back only its session and its task's state when the host refuses, and keeps what changed meanwhile", async () => {

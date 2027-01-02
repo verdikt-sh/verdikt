@@ -17,6 +17,7 @@ import {
   notifyFixedFailure,
 } from "~/lib/notify";
 import type { RowTarget } from "~/lib/row-actions";
+import { dropWake } from "~/lib/session-wake";
 import { firstInSidebar } from "~/lib/sidebar-sections";
 
 const TASK_MESSAGES = {
@@ -74,6 +75,7 @@ export function useArchive(): (target: RowTarget) => void {
     if (!begin(session.id)) {
       return;
     }
+    dropWake(session.id);
     if (shown().sessionId === session.id) {
       void navigate({
         to: "/tasks/$taskId",

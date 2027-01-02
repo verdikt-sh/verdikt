@@ -6,9 +6,21 @@ const listeners = new Set<() => void>();
 
 let asked: Asked | null = null;
 
-export function askWake(sessionId: string): void {
-  asked = { sessionId, at: Date.now() };
+let dropped: Asked | null = null;
+
+export function askWake(sessionId: string, at: number = Date.now()): void {
+  if (dropped?.sessionId === sessionId && at <= dropped.at) {
+    return;
+  }
+  asked = { sessionId, at };
   for (const listener of listeners) listener();
+}
+
+export function dropWake(sessionId: string): void {
+  dropped = { sessionId, at: Date.now() };
+  if (asked?.sessionId === sessionId) {
+    asked = null;
+  }
 }
 
 export function takeWake(sessionId: string): boolean {

@@ -54,7 +54,7 @@ type TaskTreeProps = {
   onMenu: (point: RowMenuPoint) => void;
   onMarkUnread: (key: string) => void;
   onSessionFocus: (sessionId: string) => boolean;
-  onSessionWake: (place: SessionPlace) => void;
+  onSessionWake: (place: SessionPlace, at: number) => void;
   onSessionOpen: (place: SessionPlace) => void;
   onSessionOpenAgain: (sessionId: string) => void;
   onVariantOpen: (place: SessionPlace) => void;
@@ -208,9 +208,10 @@ export function TaskTree({
     cancelWake();
     if (row.kind === "session" && event.detail < 2) {
       const place = placeOf(row);
+      const at = Date.now();
       const timer = setTimeout(() => {
         waking.current = null;
-        onSessionWake(place);
+        onSessionWake(place, at);
       }, WAKE_DELAY_MS);
       waking.current = { key: row.key, timer };
     }
@@ -233,6 +234,7 @@ export function TaskTree({
   const onContextMenu = (event: React.MouseEvent<HTMLDivElement>): void => {
     if (inField(event.target)) return;
     event.preventDefault();
+    cancelWake();
     const row = rowAt(event.target);
     if (row === null || !opensRowMenu(row)) return;
     onMenu({ key: row.key, x: event.clientX, y: event.clientY });
