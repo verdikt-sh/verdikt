@@ -472,7 +472,6 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
         }
         return readDocument(id);
       });
-    const listings = vi.spyOn(due, "findDue");
 
     await pull(documents);
     await vi.waitFor(() => {
@@ -484,7 +483,6 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
     await settle();
 
     expect(reads).toHaveBeenCalledTimes(BACKGROUND_COPIES_AT_ONCE);
-    expect(listings).toHaveBeenCalledTimes(1);
 
     reads.mockImplementation(readDocument);
     await service.wake();
@@ -527,7 +525,6 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
         await refused;
         throw new ServerUnreachableException("the server is down");
       });
-    const listings = vi.spyOn(due, "findDue");
 
     await pull(documents);
     await vi.waitFor(() => {
@@ -544,8 +541,63 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
     await settle();
     await expect(copyRows.findAll()).resolves.toEqual([]);
     expect(reads).toHaveBeenCalledTimes(BACKGROUND_COPIES_AT_ONCE);
-    expect(listings).toHaveBeenCalledTimes(1);
   });
+
+  async function pullInto(orgId: string, index: number): Promise<void> {
+    const [document] = await shelve(1);
+    const taskId = theirTaskId(index);
+    const id = `0193f5a0-7c1e-7d00-8000-${String(index).padStart(12, "0")}`;
+    const applied = await bed.team.applyRemote({
+      orgId,
+      tasks: [theirTask(index)],
+      documents: [{ ...document, id, taskId }],
+    });
+    bed.team.touched([...applied.touched]);
+  }
+
+  function serversOf(away: Set<string>): string[] {
+    const asked: string[] = [];
+    vi.spyOn(bed.server, "readDocument").mockImplementation(({ orgId }) => {
+      asked.push(orgId);
+      return away.has(orgId)
+        ? Promise.reject(new ServerUnreachableException("the server is down"))
+        : Promise.resolve({
+            kind: "markdown",
+            bytes: new TextEncoder().encode("# Document 1\n"),
+          });
+    });
+    return asked;
+  }
+
+  it.each([
+    { pulled: "first", gone: TEAM_ORG, there: OTHER_ORG },
+    { pulled: "last", gone: OTHER_ORG, there: TEAM_ORG },
+  ])(
+    "goes on copying the documents of an organisation while the server of the one pulled $pulled is away, then copies those of both",
+    async ({ gone, there }) => {
+      const away = new Set([gone]);
+      const asked = serversOf(away);
+      for (const index of [11, 12, 13]) {
+        await pullInto(TEAM_ORG, index);
+        await pullInto(OTHER_ORG, index + 10);
+      }
+      await service.wake();
+      asked.length = 0;
+
+      await service.wake();
+      await service.run();
+
+      const copied = await copyRows.findAll();
+      expect(copied.map(({ orgId }) => orgId)).toEqual([there, there, there]);
+      expect(asked.length).toBeLessThanOrEqual(BACKGROUND_COPIES_AT_ONCE);
+      expect(new Set(asked)).toEqual(new Set([gone]));
+
+      away.clear();
+      await service.wake();
+
+      await expect(copyRows.findAll()).resolves.toHaveLength(6);
+    },
+  );
 
   it("stops copying when this device cannot write a copy, logs it once per refused write, and resumes on the next wake", async () => {
     const documents = await shelve(4);

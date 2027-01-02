@@ -12,15 +12,14 @@ export class ServerMemberDocumentSourceService implements MemberDocumentSourcePo
 
   public async fetch(
     document: MemberDocumentFacts,
+    orgId: string | null,
   ): Promise<Uint8Array | null> {
-    try {
-      for (const { orgId } of await this.server.connections()) {
-        const read = await this.server.readDocument({ orgId, id: document.id });
-        if (read !== null) {
-          return read.bytes;
-        }
-      }
+    if (orgId === null) {
       return null;
+    }
+    try {
+      const read = await this.server.readDocument({ orgId, id: document.id });
+      return read?.bytes ?? null;
     } catch (error) {
       if (
         error instanceof ServerUnreachableException ||
