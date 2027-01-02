@@ -1,6 +1,7 @@
 import { setTimeout as pause } from "node:timers/promises";
 
 import { Injectable, type OnModuleDestroy } from "@nestjs/common";
+import { settledOrAborted } from "@repo/core/libs/async/settled-or-aborted";
 import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -10,6 +11,7 @@ import {
   codeOf,
   LaunchWaitService,
 } from "@repo/core/modules/terminal/services/launch-wait/launch-wait.service";
+import { OpenTerminalsService } from "@repo/core/modules/terminal/services/open-terminals/open-terminals.service";
 import { TerminalService } from "@repo/core/modules/terminal/terminal.service";
 
 export type DetachedStartOutcome =
@@ -48,6 +50,7 @@ export class DetachedStartService implements OnModuleDestroy {
 
   public constructor(
     private readonly terminals: TerminalService,
+    private readonly open: OpenTerminalsService,
     private readonly sessions: SessionService,
     private readonly flows: FlowService,
     private readonly launches: LaunchWaitService,
@@ -107,12 +110,29 @@ export class DetachedStartService implements OnModuleDestroy {
           await pause(TASK_TURNS_ON.everyMs, null, { signal });
           continue;
         }
+        await this.leavingProgramGone(sessionId, signal);
+        if (this.sessions.isQuitting()) {
+          return { kind: "off" };
+        }
         if (await this.opened(sessionId, signal)) {
           return { kind: "started" };
         }
       }
     } catch (error) {
       return this.refused(sessionId, { error, signal });
+    }
+  }
+
+  private async leavingProgramGone(
+    sessionId: string,
+    signal: AbortSignal,
+  ): Promise<void> {
+    while (!signal.aborted && this.sessions.isLeaving(sessionId)) {
+      const pty = this.open.running(sessionId)?.pty ?? null;
+      if (pty === null) {
+        return;
+      }
+      await settledOrAborted(pty.exited, signal);
     }
   }
 
