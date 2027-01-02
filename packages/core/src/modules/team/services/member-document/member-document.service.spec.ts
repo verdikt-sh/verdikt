@@ -4,6 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import type { DocumentContent } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import {
+  ServerSessionEndedException,
+  ServerTooOldException,
+  ServerUnreachableException,
+} from "@repo/core/modules/server/domain/server/server.exceptions";
 import {
   MEMBER_DOCUMENT_COPIES,
   type MemberDocumentCopiesPort,
@@ -13,6 +19,7 @@ import {
   MEMBER_DOCUMENT_COPY_REPOSITORY,
   type MemberDocumentCopyRepositoryPort,
 } from "@repo/core/modules/team/database/member-document-copy/member-document-copy.repository.port";
+import type { MemberDocumentFacts } from "@repo/core/modules/team/domain/board/board.types";
 import { MemberDocumentCopyAggregate } from "@repo/core/modules/team/domain/member-document-copy/member-document-copy.aggregate";
 import { GetBoardQuery } from "@repo/core/modules/team/queries/get-board/get-board.query";
 import { GetMemberTaskQuery } from "@repo/core/modules/team/queries/get-member-task/get-member-task.query";
@@ -662,6 +669,159 @@ describe("MemberDocumentService, on the disk of this device", () => {
       reading.read(theirTaskId(1), TASK_FOLDER_PLAN),
     ).resolves.toMatchObject({ content: PLAN });
     expect(reads).not.toHaveBeenCalled();
+  });
+});
+
+const OTHER_ORG = "0193f5a0-7c1e-7a00-8000-0000000000ff";
+
+const FACTS: MemberDocumentFacts = {
+  id: "0193f5a0-7c1e-7d00-8000-000000000001",
+  path: "plan.md",
+  kind: "markdown",
+  size: PLAN.length,
+  updatedAt: new Date(EDITED),
+  openComments: 0,
+  contentHash: hashOf(bytesOf(PLAN)),
+  title: null,
+  excerpt: null,
+};
+
+function given(): Promise<DocumentContent> {
+  return Promise.resolve({ kind: "markdown", bytes: bytesOf(PLAN) });
+}
+
+interface PulledPlan {
+  index?: number;
+  deletedAt?: string | null;
+}
+
+describe("MemberDocumentService, with the documents of two organisations", () => {
+  let directory: string;
+  let bed: TeamBed;
+  let asked: string[];
+  let answers: Map<string, () => Promise<DocumentContent | null>>;
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), "verdikt-member-document-"));
+    bed = await bootTeam({ directory });
+    holdBackgroundCopies(bed.module);
+    await connectTeam(bed);
+    asked = [];
+    answers = new Map([[OTHER_ORG, given]]);
+    const mine = await bed.server.connections();
+    vi.spyOn(bed.server, "connections").mockResolvedValue([
+      ...mine,
+      ...mine.map((connection) => ({ ...connection, orgId: OTHER_ORG })),
+    ]);
+    vi.spyOn(bed.server, "readDocument").mockImplementation(({ orgId }) => {
+      asked.push(orgId);
+      return answers.get(orgId)?.() ?? Promise.resolve(null);
+    });
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await bed.module.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  async function pullInto(
+    orgId: string,
+    { index = 1, deletedAt = null }: PulledPlan = {},
+  ): Promise<void> {
+    await bed.team.applyRemote({
+      orgId,
+      tasks: [theirTask(index, { deletedAt, updatedAt: deletedAt ?? EDITED })],
+      documents: [
+        theirDocument(index, {
+          taskId: theirTaskId(index),
+          contentHash: FACTS.contentHash,
+          size: FACTS.size,
+          deletedAt,
+        }),
+      ],
+    });
+  }
+
+  function obtain(change: Partial<MemberDocumentFacts> = {}): Promise<string> {
+    return bed.module
+      .get(MemberDocumentService)
+      .obtain({ ...FACTS, ...change })
+      .then((bytes) =>
+        bytes === null ? "nothing" : new TextDecoder().decode(bytes),
+      );
+  }
+
+  it.each([
+    ["is down", () => Promise.reject(new ServerUnreachableException("down"))],
+    ["never answers", () => new Promise<never>(() => undefined)],
+    [
+      "ended the session",
+      () => Promise.reject(new ServerSessionEndedException("signed out")),
+    ],
+    [
+      "asks for a newer app",
+      () => Promise.reject(new ServerTooOldException("too old")),
+    ],
+  ])(
+    "asks only the document's own organisation while the server of the other one %s",
+    async (_name, away) => {
+      answers.set(TEAM_ORG, away);
+      await pullInto(OTHER_ORG);
+
+      await expect(obtain()).resolves.toBe(PLAN);
+      expect(asked).toEqual([OTHER_ORG]);
+    },
+  );
+
+  it("refuses a document whose own server is away, without asking the other one", async () => {
+    answers.set(OTHER_ORG, () =>
+      Promise.reject(new ServerUnreachableException("down")),
+    );
+    answers.set(TEAM_ORG, given);
+    await pullInto(OTHER_ORG);
+
+    await expect(obtain()).rejects.toMatchObject({
+      code: "TEAM.DOCUMENT_UNAVAILABLE",
+    });
+    expect(asked).toEqual([OTHER_ORG]);
+  });
+
+  it("refuses a document whose organisation is no longer connected, without asking the other one", async () => {
+    vi.mocked(bed.server.readDocument).mockRestore();
+    await pullInto(OTHER_ORG);
+
+    await expect(obtain()).rejects.toMatchObject({
+      code: "TEAM.DOCUMENT_UNAVAILABLE",
+    });
+  });
+
+  it("does not let a read that hangs in one organisation hold the same content in the other", async () => {
+    answers.set(TEAM_ORG, () => new Promise<never>(() => undefined));
+    await pullInto(TEAM_ORG);
+    await pullInto(OTHER_ORG, { index: 2 });
+
+    void obtain();
+    await vi.waitFor(() => {
+      expect(asked).toEqual([TEAM_ORG]);
+    });
+
+    await expect(
+      obtain({ id: "0193f5a0-7c1e-7d00-8000-000000000002" }),
+    ).resolves.toBe(PLAN);
+    expect(asked).toEqual([TEAM_ORG, OTHER_ORG]);
+  });
+
+  it("asks the organisation a task moved to, and nobody once the task is gone", async () => {
+    await pullInto(TEAM_ORG);
+    await pullInto(TEAM_ORG, { deletedAt: EDITED_AGAIN });
+    await expect(obtain()).resolves.toBe("nothing");
+    expect(asked).toEqual([]);
+
+    await pullInto(OTHER_ORG);
+
+    await expect(obtain()).resolves.toBe(PLAN);
+    expect(asked).toEqual([OTHER_ORG]);
   });
 });
 

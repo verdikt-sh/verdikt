@@ -402,7 +402,7 @@ export class MemberDocumentService {
     document: MemberDocumentFacts,
     home: CopyHome | null,
   ): Promise<ObtainedBytes | null> {
-    const bytes = await this.fetched(document);
+    const bytes = await this.fetched(document, home?.place.orgId ?? null);
     if (bytes === null) {
       return null;
     }
@@ -462,23 +462,27 @@ export class MemberDocumentService {
     );
   }
 
-  private fetched(document: MemberDocumentFacts): Promise<Uint8Array | null> {
-    const hash = document.contentHash;
-    const running = this.#fetching.get(hash);
+  private fetched(
+    document: MemberDocumentFacts,
+    orgId: string | null,
+  ): Promise<Uint8Array | null> {
+    const key = `${orgId ?? ""}\u0000${document.contentHash}`;
+    const running = this.#fetching.get(key);
     if (running !== undefined) {
       return running;
     }
-    const fetching = this.fetchChecked(document).finally(() => {
-      this.#fetching.delete(hash);
+    const fetching = this.fetchChecked(document, orgId).finally(() => {
+      this.#fetching.delete(key);
     });
-    this.#fetching.set(hash, fetching);
+    this.#fetching.set(key, fetching);
     return fetching;
   }
 
   private async fetchChecked(
     document: MemberDocumentFacts,
+    orgId: string | null,
   ): Promise<Uint8Array | null> {
-    const fetched = await this.source.fetch(document);
+    const fetched = await this.source.fetch(document, orgId);
     if (fetched === null) {
       return null;
     }

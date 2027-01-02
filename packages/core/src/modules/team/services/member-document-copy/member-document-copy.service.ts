@@ -42,6 +42,7 @@ export class MemberDocumentCopyService {
   readonly #passes = new CoalescedRun(() => this.run());
   #swept = false;
   #downloadsHeld = false;
+  readonly #organisationsHeld = new Set<string>();
   private readonly logger: LoggerPort;
 
   public constructor(
@@ -67,6 +68,7 @@ export class MemberDocumentCopyService {
 
   public wake(): Promise<void> {
     this.#downloadsHeld = false;
+    this.#organisationsHeld.clear();
     return this.#passes.run();
   }
 
@@ -124,6 +126,10 @@ export class MemberDocumentCopyService {
       if (this.#downloadsHeld) {
         return;
       }
+      const { orgId } = next.value;
+      if (this.#organisationsHeld.has(orgId)) {
+        continue;
+      }
       try {
         if ((await this.documents.keep(next.value)) === "write-failed") {
           this.#downloadsHeld = true;
@@ -131,14 +137,14 @@ export class MemberDocumentCopyService {
         }
       } catch (error) {
         if (error instanceof MemberDocumentUnavailableException) {
-          if (!this.#downloadsHeld) {
+          if (!this.#organisationsHeld.has(orgId)) {
             this.logger.info(
               "the member document copies wait for the server to be back",
-              { err: error },
+              { err: error, orgId },
             );
           }
-          this.#downloadsHeld = true;
-          return;
+          this.#organisationsHeld.add(orgId);
+          continue;
         }
         this.logger.warn("a member document could not be copied", {
           err: error,
