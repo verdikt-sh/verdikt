@@ -44,6 +44,7 @@ const RESTORE_IS_NEWS_FOR_MS = 5 * 60_000;
 type Follow = {
   queryClient: QueryClient;
   see: See;
+  readMembersAgain: () => void;
   signal: AbortSignal;
 };
 
@@ -105,7 +106,36 @@ function watchLink(queryClient: QueryClient): SeeStatus {
   };
 }
 
-async function readPulledAgain(queryClient: QueryClient): Promise<void> {
+function membersRereader(
+  queryClient: QueryClient,
+  signal: AbortSignal,
+): () => void {
+  let reading = false;
+  let askedMeanwhile = false;
+  const read = async (): Promise<void> => {
+    reading = true;
+    do {
+      askedMeanwhile = false;
+      await queryClient.invalidateQueries({
+        queryKey: orpc.server.listMembers.key(),
+      });
+    } while (askedMeanwhile && !signal.aborted);
+    reading = false;
+  };
+  return () => {
+    if (reading) {
+      askedMeanwhile = true;
+      return;
+    }
+    void read();
+  };
+}
+
+async function readPulledAgain({
+  queryClient,
+  readMembersAgain,
+}: Pick<Follow, "queryClient" | "readMembersAgain">): Promise<void> {
+  readMembersAgain();
   await Promise.all(
     [
       taskListQuery().queryKey,
@@ -115,18 +145,22 @@ async function readPulledAgain(queryClient: QueryClient): Promise<void> {
       orpc.comment.listUnread.key(),
       orpc.comment.author.key(),
       orpc.server.get.key(),
-      orpc.server.listMembers.key(),
     ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
   );
 }
 
-async function follow({ queryClient, see, signal }: Follow): Promise<void> {
+async function follow({
+  queryClient,
+  see,
+  readMembersAgain,
+  signal,
+}: Follow): Promise<void> {
   const { queryKey } = syncStatusQuery();
   const shown = queryClient.getQueryData<SyncStatusSnapshot>(queryKey);
   let pulled = 0;
   if (shown !== undefined) {
     if (shown.pulled !== pulled) {
-      await readPulledAgain(queryClient);
+      await readPulledAgain({ queryClient, readMembersAgain });
       pulled = shown.pulled;
     }
     see(shown);
@@ -137,7 +171,7 @@ async function follow({ queryClient, see, signal }: Follow): Promise<void> {
   );
   for await (const change of changes) {
     if (change.pulled !== pulled) {
-      await readPulledAgain(queryClient);
+      await readPulledAgain({ queryClient, readMembersAgain });
     }
     queryClient.setQueryData(queryKey, change);
     pulled = change.pulled;
@@ -167,10 +201,12 @@ export function useSyncStatusFeed({
       seeLink(snapshot.status);
       seeRestore(snapshot);
     };
+    const readMembersAgain = membersRereader(queryClient, stop.signal);
     void followAgainOnce(queryClient, {
       name: "sync status",
       signal: stop.signal,
-      follow: (signal) => follow({ queryClient, see, signal }),
+      follow: (signal) =>
+        follow({ queryClient, see, readMembersAgain, signal }),
       rereads: syncStatusQuery().queryKey,
     });
     return () => {
