@@ -67,6 +67,7 @@ import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/
 import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepChangeDomainService } from "@repo/core/modules/flow/domain/services/step-change/step-change.domain-service";
+import { StepComparisonDomainService } from "@repo/core/modules/flow/domain/services/step-comparison/step-comparison.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
@@ -317,6 +318,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowRunKeyService,
     InputReachDomainService,
     RunAgainDomainService,
+    StepComparisonDomainService,
     FlowSuggestService,
     FlowFolderWatchService,
     FlowFolderReadService,

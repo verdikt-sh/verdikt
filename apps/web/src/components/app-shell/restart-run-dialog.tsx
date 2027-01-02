@@ -17,6 +17,7 @@ import {
 import { Field, FieldDescription, FieldLabel } from "~/components/ui/field";
 import { Textarea } from "~/components/ui/textarea";
 import { formatCount } from "~/lib/format";
+import { MODIFIED_AGAIN_LABEL } from "~/lib/run-again";
 import { restartOffered, restartPlan, stepName } from "~/lib/run-control";
 
 type RestartRunDialogProps = {
@@ -28,7 +29,7 @@ type RestartRunDialogProps = {
   onClose: () => void;
 };
 
-const FOOTNOTE = "Scripts run for real again.";
+const FOOTNOTE = `Scripts run for real again. Changes made since to the flow or its skills are not used: for those, pick “${MODIFIED_AGAIN_LABEL}” once the run is over.`;
 
 export function RestartRunDialog({
   taskId,

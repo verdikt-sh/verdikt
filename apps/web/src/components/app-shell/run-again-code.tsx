@@ -1,6 +1,7 @@
 import type { RunAgainCode } from "@repo/sdk";
 import type { ReactNode } from "react";
 
+import { messageOf } from "~/lib/messages";
 import { runNumberLabel } from "~/lib/run-again";
 
 type RunAgainCodeNoteProps = {
@@ -75,6 +76,7 @@ export function RunAgainCodeNote({
       {current === null ? null : <>The commits stay on {current}. </>}
       Verdikt itself keeps the files not committed, your own changes included.
       {children}
+      {start === "now" ? null : ` ${messageOf("RUN_CODE.IGNORED_STAY").text}`}
     </p>
   );
 }

@@ -378,6 +378,10 @@ _Avoid_: item config, per-item settings
 The name that sets a step apart from the other steps of its flow, written with `id:` or given from its skill or its script's file, and fixed in the flow snapshot.
 _Avoid_: step key, step name, step slug
 
+**Standing play**:
+A step run on the way that led a flow run to its current step. A play that a **Restart from a step** started, or a **Rerun the step** of a step whose variants all failed, goes on from what preceded the last play of that step, which it replaces with those after it; a loop replaces none (ADR-0346).
+_Avoid_: valid step, active step, current path
+
 **Round**:
 How many times the step of a step run was played before it within its flow run, 0 the first time; a loop plays a step again in a new round (ADR-0208).
 _Avoid_: iteration, retry

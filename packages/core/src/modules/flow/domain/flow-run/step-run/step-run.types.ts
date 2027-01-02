@@ -70,6 +70,7 @@ export interface StepRunProps {
   endedAt: Date | null;
   skippedAt: Date | null;
   skippedTo: string | null;
+  replaces: boolean | null;
   keptFrom: string | null;
   budgetReachedAt: Date | null;
   failure: string | null;
@@ -86,6 +87,12 @@ export interface StartStepRunInput {
   sessionId: string | null;
   args: string | null;
   at: Date;
+}
+
+export interface StartPlayInput extends StartStepRunInput {
+  items: readonly ItemValue[] | null;
+  suspended: boolean;
+  replaces: boolean;
 }
 
 export interface ItemRunInput {

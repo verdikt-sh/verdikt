@@ -349,6 +349,20 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(found?.isPaused()).toBe(true);
     });
 
+    it("keeps which step runs a restart started", async () => {
+      const saved = run(1);
+      saved.interrupt(LATER);
+      saved.restart({ index: 0, args: null, nextSessionId: null, at: LATER });
+      await runs.save(saved);
+
+      const found = await runs.getById(idOf(1));
+
+      expect(found?.steps.map((one) => one.played().replaces)).toEqual([
+        false,
+        true,
+      ]);
+    });
+
     it("refuses a copy of the run read before another one was saved, and keeps what that one wrote", async () => {
       await runs.save(run(1));
       const stale = await runs.getById(idOf(1));

@@ -55,6 +55,7 @@ const REASONS: Readonly<
   Record<RunAgainView["rows"][number]["reason"], string>
 > = {
   unchanged: "unchanged",
+  skipped: "it was skipped and stays so",
   changed: "it changed",
   input: "one of its inputs changed",
   new: "it is new",

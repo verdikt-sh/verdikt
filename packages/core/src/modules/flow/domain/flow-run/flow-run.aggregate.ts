@@ -192,6 +192,18 @@ function playOf({ seq, attempt }: StepRunEntity): string {
   return `${String(seq)}/${String(attempt)}`;
 }
 
+function keptRoundOf(
+  { stepId, seq, parentSeq }: StepRunEntity,
+  kept: readonly StepRunEntity[],
+): number {
+  return kept.filter(
+    (one) =>
+      one.parentSeq === null &&
+      one.stepId === stepId &&
+      one.seq < (parentSeq ?? seq),
+  ).length;
+}
+
 export class FlowRunAggregate extends Entity<FlowRunProps> {
   #pending = PendingEndsVO.none();
   #endedWell: ReadonlySet<string> = this.playsEndedWell();
@@ -238,7 +250,9 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
         source: input.source,
         snapshot: input.snapshot,
         status: "running",
-        steps: input.kept.map((step) => step.keptIn(input.id)),
+        steps: input.kept.map((step) =>
+          step.keptIn(input.id, keptRoundOf(step, input.kept)),
+        ),
         kept: input.keptResults,
         startedAt: input.at,
         endedAt: null,
@@ -2011,6 +2025,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       this.entersStep({
         index: this.path().placeOf(play.seq),
         sessionId: null,
+        replaces: true,
         at,
       });
       return this.currentPlay();
@@ -2359,6 +2374,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       index,
       sessionId: nextSessionId,
       args: skill ? args : null,
+      replaces: true,
       at,
     });
     if (gone.kind === "next" && workflowRun !== null) {

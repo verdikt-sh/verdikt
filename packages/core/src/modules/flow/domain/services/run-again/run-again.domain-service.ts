@@ -1,18 +1,20 @@
 import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
-import { RunPathVO } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
+import {
+  type PlayedStep,
+  RunPathVO,
+} from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type { KeptItem } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.types";
-import type {
-  FlowSnapshot,
-  ItemValue,
-  SnapshotSkillStep,
-  SnapshotStep,
+import {
+  END_TARGET,
+  type FlowSnapshot,
+  type ItemValue,
+  type SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { InputReachDomainService } from "@repo/core/modules/flow/domain/services/input-reach/input-reach.domain-service";
-import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import type {
   AbInput,
   AbPlan,
@@ -23,64 +25,25 @@ import type {
   ModifiedPlan,
   NextFlowInput,
 } from "@repo/core/modules/flow/domain/services/run-again/run-again.types";
-import { StepDefinitionVO } from "@repo/core/modules/flow/domain/step-definition/step-definition.vo";
-import type { SkillVersion } from "@repo/core/modules/skill/domain/skill/skill-version.types";
+import {
+  type FlowsCompared,
+  StepComparisonDomainService,
+} from "@repo/core/modules/flow/domain/services/step-comparison/step-comparison.domain-service";
 
-function digestOf(
-  versions: readonly SkillVersion[],
-  skill: string,
-): string | null {
-  return versions.find((version) => version.skill === skill)?.digest ?? null;
-}
+const KEPT_REASONS: ReadonlySet<AgainReason> = new Set([
+  "unchanged",
+  "skipped",
+]);
 
-interface VersionPair {
-  before: readonly SkillVersion[];
-  after: readonly SkillVersion[];
-}
-
-function sameSkill({ before, after }: VersionPair, skill: string): boolean {
-  const one = digestOf(before, skill);
-  const other = digestOf(after, skill);
-  return one === null || other === null || one === other;
-}
-
-interface Compared {
-  run: FlowRunAggregate;
-  next: FlowSnapshot;
+interface Compared extends FlowsCompared {
   reached: ReadonlySet<string>;
-}
-
-function serversOf(step: SnapshotStep): ReadonlySet<string> {
-  const steps = step.kind === "flow" ? step.flow.steps : [step];
-  return new Set(
-    steps.flatMap((one) =>
-      one.kind === "skill" ? one.mcp.map(({ name }) => name) : [],
-    ),
-  );
-}
-
-function sameCode(
-  { run, next }: Pick<Compared, "run" | "next">,
-  servers: ReadonlySet<string>,
-): boolean {
-  const after = next.launch?.serverCode ?? [];
-  return (run.snapshot.launch?.serverCode ?? [])
-    .filter(({ server }) => servers.has(server))
-    .every(({ server, path, fingerprint }) =>
-      after.every(
-        (code) =>
-          code.server !== server ||
-          code.path !== path ||
-          code.fingerprint === fingerprint,
-      ),
-    );
 }
 
 @Injectable()
 export class RunAgainDomainService {
   public constructor(
     private readonly references: FlowReferenceDomainService,
-    private readonly overrides: ItemOverrideDomainService,
+    private readonly comparison: StepComparisonDomainService,
     private readonly reach: InputReachDomainService,
   ) {}
 
@@ -108,9 +71,7 @@ export class RunAgainDomainService {
   private planned(compared: Compared): ModifiedPlan {
     const { run, next } = compared;
     const plays = this.playsOf(run);
-    let count = plays.findIndex(
-      (play) => this.reasonOf(compared, play) !== "unchanged",
-    );
+    let count = plays.findIndex((play) => !this.canKeep(compared, play));
     count = count === -1 ? plays.length : count;
     let start = this.startAfter(compared, count);
     let conversation: string | null = null;
@@ -123,11 +84,16 @@ export class RunAgainDomainService {
       conversation = plays[count]?.stepId ?? null;
       start = this.startAfter(compared, count);
     }
-    const kept = new Set(plays.slice(0, count).map(({ stepId }) => stepId));
+    const kept = new Map(
+      plays
+        .slice(0, count)
+        .map((play) => [play.stepId, this.reasonOf(compared, play)]),
+    );
     return {
       rows: next.steps.map((step): AgainRow => {
-        if (kept.has(step.id)) {
-          return { stepId: step.id, kept: true, reason: "unchanged" };
+        const reason = kept.get(step.id);
+        if (reason !== undefined) {
+          return { stepId: step.id, kept: true, reason };
         }
         return {
           stepId: step.id,
@@ -149,7 +115,8 @@ export class RunAgainDomainService {
       steps.some((before, index) => {
         const after = next.steps[index];
         return (
-          after === undefined || !this.isSame({ run, next }, { before, after })
+          after === undefined ||
+          !this.comparison.isSame({ run, next }, { before, after })
         );
       })
     );
@@ -269,7 +236,7 @@ export class RunAgainDomainService {
     return {
       snapshot: this.listedIn(next, { input: target.input, list }),
       start: {
-        kept: this.keptBefore(run, plays[count]?.seq ?? null),
+        kept: this.keptThrough(run, plays[count - 1]),
         index,
         keptResults:
           items.length === 0 ? null : { stepId: target.stepId, items },
@@ -283,7 +250,7 @@ export class RunAgainDomainService {
     const count = plays.findIndex(({ stepId }) => stepId === from);
     const changed = plays
       .slice(0, count)
-      .find((play) => this.reasonOf(compared, play) !== "unchanged");
+      .find((play) => !this.canKeep(compared, play));
     if (changed !== undefined) {
       return `${changed.stepId} changed since the earlier run`;
     }
@@ -332,7 +299,13 @@ export class RunAgainDomainService {
   }
 
   private playsOf(run: FlowRunAggregate): StepRunEntity[] {
-    return run.steps.filter(({ parentSeq }) => parentSeq === null);
+    const standing = new Set(
+      run
+        .path()
+        .standingPlays()
+        .map(({ seq }) => seq),
+    );
+    return run.steps.filter(({ seq }) => standing.has(seq));
   }
 
   private itemsOf(run: FlowRunAggregate, play: StepRunEntity): StepRunEntity[] {
@@ -351,11 +324,15 @@ export class RunAgainDomainService {
       after === undefined ||
       last === undefined ||
       reached.has(stepId) ||
-      !this.isSame({ run, next }, { before, after })
+      !this.comparison.isSame({ run, next }, { before, after })
     ) {
       return [];
     }
     return this.itemsOf(run, last).filter((item) => item.isIn("success"));
+  }
+
+  private canKeep(compared: Compared, play: StepRunEntity): boolean {
+    return KEPT_REASONS.has(this.reasonOf(compared, play));
   }
 
   private reasonOf(
@@ -368,77 +345,37 @@ export class RunAgainDomainService {
     if (
       before === undefined ||
       after === undefined ||
-      !this.isSame({ run, next }, { before, after })
+      !this.comparison.isSame({ run, next }, { before, after })
     ) {
       return "changed";
     }
     if (reached.has(play.stepId)) {
       return "input";
     }
-    return play.isIn("success") ? "unchanged" : "unfinished";
+    if (play.isIn("success")) {
+      return "unchanged";
+    }
+    return this.staysSkipped(next, play) ? "skipped" : "unfinished";
   }
 
-  private isSame(
-    { run, next }: Pick<Compared, "run" | "next">,
-    { before, after }: { before: SnapshotStep; after: SnapshotStep },
-  ): boolean {
-    if (
-      !new StepDefinitionVO({ step: before }).isSameAs(
-        new StepDefinitionVO({ step: after }),
-      ) ||
-      !sameCode({ run, next }, serversOf(before))
-    ) {
+  private staysSkipped(next: FlowSnapshot, play: StepRunEntity): boolean {
+    if (play.skippedAt === null || play.skippedTo === null) {
       return false;
     }
-    if (before.kind === "flow" && after.kind === "flow") {
-      const versions = {
-        before: before.flow.skillVersions,
-        after: after.flow.skillVersions,
-      };
-      return before.flow.steps.every(
-        (step) =>
-          step.kind !== "skill" ||
-          this.skillsOfAnyItem(step, versions).every((skill) =>
-            sameSkill(versions, skill),
-          ),
-      );
-    }
-    return (
-      before.kind !== "skill" ||
-      this.skillsPlayed(run, before).every((skill) =>
-        sameSkill(
-          { before: run.snapshot.skillVersions, after: next.skillVersions },
-          skill,
-        ),
-      )
+    return !next.steps.some(
+      (step) =>
+        step.id !== play.stepId &&
+        this.reach.stepsNamedBy(step).has(play.stepId),
     );
   }
 
-  private skillsPlayed(
-    run: FlowRunAggregate,
-    step: SnapshotSkillStep,
-  ): string[] {
-    const items = run.steps.filter(
-      ({ stepId, item }) => stepId === step.id && item !== null,
-    );
-    if (items.length === 0) {
-      return this.skillsOfAnyItem(step, {
-        before: run.snapshot.skillVersions,
-        after: [],
-      });
-    }
-    return items.map(
-      ({ item }) => this.overrides.applied(step, item?.value ?? null).skill,
-    );
-  }
-
-  private skillsOfAnyItem(
-    step: SnapshotSkillStep,
-    { before }: VersionPair,
-  ): string[] {
-    return step.foreach === null
-      ? [step.skill]
-      : before.map(({ skill }) => skill);
+  private pathIn(next: FlowSnapshot, played: readonly PlayedStep[]): RunPathVO {
+    return new RunPathVO({
+      steps: next.steps,
+      played,
+      runStatus: "running",
+      paused: false,
+    });
   }
 
   private rowReason(
@@ -449,7 +386,7 @@ export class RunAgainDomainService {
     if (before === undefined) {
       return "new";
     }
-    if (!this.isSame({ run, next }, { before, after: step })) {
+    if (!this.comparison.isSame({ run, next }, { before, after: step })) {
       return "changed";
     }
     if (reached.has(step.id)) {
@@ -459,32 +396,53 @@ export class RunAgainDomainService {
     return last === undefined || last.isIn("success") ? "after" : "unfinished";
   }
 
-  private keptBefore(
+  private keptThrough(
     run: FlowRunAggregate,
-    seq: number | null,
+    last: StepRunEntity | undefined,
   ): StepRunEntity[] {
-    return run.steps.filter((step) => seq === null || step.seq < seq);
+    if (last === undefined) {
+      return [];
+    }
+    const plays = new Set(
+      this.playsOf(run).flatMap(({ seq }) => (seq <= last.seq ? [seq] : [])),
+    );
+    return run.steps.filter(({ seq, parentSeq }) =>
+      plays.has(parentSeq ?? seq),
+    );
   }
 
   private startAfter(
     { run, next }: Compared,
     count: number,
   ): AgainStart | null {
-    const plays = this.playsOf(run);
-    const kept = this.keptBefore(run, plays[count]?.seq ?? null);
-    const last = plays[count - 1];
+    const last = this.playsOf(run)[count - 1];
+    const kept = this.keptThrough(run, last);
     if (last === undefined) {
       return { kept, index: 0, keptResults: null };
     }
-    const routed = new RunPathVO({
-      steps: next.steps,
-      played: kept.map((step) => step.played()),
-      runStatus: "running",
-      paused: false,
-    }).routeOf(last.seq, { status: "success" });
+    const played = kept.map((step) =>
+      step === last
+        ? { ...step.played(), skippedTo: this.skippedToIn(next, { run, last }) }
+        : step.played(),
+    );
+    const routed = this.pathIn(next, played).routeOf(last.seq, {
+      status: "success",
+    });
     return routed.kind === "step"
       ? { kept, index: routed.index, keptResults: null }
       : null;
+  }
+
+  private skippedToIn(
+    next: FlowSnapshot,
+    { run, last }: { run: FlowRunAggregate; last: StepRunEntity },
+  ): string | null {
+    const taken = run
+      .path()
+      .edgesOf(last.stepId)
+      .findIndex(({ to }) => (to ?? END_TARGET) === last.skippedTo);
+    const edge = this.pathIn(next, []).edgesOf(last.stepId)[taken];
+    return edge === undefined ? null : (edge.to ?? END_TARGET);
   }
 
   private goesOnFromBefore(snapshot: FlowSnapshot, index: number): boolean {

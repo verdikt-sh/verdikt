@@ -1,5 +1,6 @@
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
 import type { KeptResults } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
+import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type {
   RecordedAnswer,
   StepItem,
@@ -229,4 +230,11 @@ export function columnOf<T>({
       },
     );
   }
+}
+
+export function replacesColumnOf(
+  step: Pick<StepRunEntity, "played">,
+): number | null {
+  const { replaces } = step.played();
+  return replaces === null ? null : Number(replaces);
 }

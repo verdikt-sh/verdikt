@@ -60,6 +60,24 @@ export class InputReachDomainService {
     );
   }
 
+  public stepsNamedBy(step: SnapshotStep): ReadonlySet<string> {
+    const written = this.references
+      .referencesOf(writtenOf(step))
+      .flatMap(({ ref }) =>
+        ref?.kind === "output" || ref?.kind === "variant" ? [ref.step] : [],
+      );
+    const answer = step.route?.answer ?? null;
+    return new Set([
+      ...written,
+      ...(answer === null ? [] : [answer.step]),
+      ...(step.kind === "choose" ? [step.variants] : []),
+      ...(step.kind === "choose" && step.judge !== null
+        ? [step.judge.step]
+        : []),
+      ...(step.kind === "merge" ? [step.joins] : []),
+    ]);
+  }
+
   private reaches(
     step: SnapshotStep,
     { names, argument }: MovedInputs,

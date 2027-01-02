@@ -244,6 +244,7 @@ export interface StepStartInput {
   index: number;
   sessionId: string | null;
   args?: string | null;
+  replaces?: boolean;
   at: Date;
 }
 

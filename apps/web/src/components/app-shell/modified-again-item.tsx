@@ -4,7 +4,7 @@ import { useRunAgainView } from "~/api/flow.queries";
 import { ContextMenuItem } from "~/components/ui/context-menu";
 import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
 import { messageOf } from "~/lib/messages";
-import { modifiedRefusalOf } from "~/lib/run-again";
+import { MODIFIED_AGAIN_LABEL, modifiedRefusalOf } from "~/lib/run-again";
 
 const ITEMS = { dropdown: DropdownMenuItem, context: ContextMenuItem };
 
@@ -31,9 +31,7 @@ export function ModifiedAgainItem({
     <Item disabled={reason !== null} onSelect={onPick}>
       {icon}
       <span className="flex min-w-0 flex-col">
-        <span className="whitespace-nowrap">
-          Run again with the modified flow…
-        </span>
+        <span className="whitespace-nowrap">{MODIFIED_AGAIN_LABEL}</span>
         {reason === null ? null : (
           <span className="text-note-muted">{reason}</span>
         )}

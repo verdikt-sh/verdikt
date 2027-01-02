@@ -98,7 +98,7 @@ function show(): HTMLElement {
 it.each<{ code: Partial<RestartCode>; told: string }>([
   {
     code: {},
-    told: "The files go back to what they were after plan, still on demo/ship-run-2.What the run did so far is kept as it is now, your own changes included. Find it under Runs, on the task page.",
+    told: "The files go back to what they were after plan, still on demo/ship-run-2. Files git ignores stay as they are now.What the run did so far is kept as it is now, your own changes included. Find it under Runs, on the task page.",
   },
   {
     code: { created: true, branch: "demo/ship-run-2-restart-1", after: null },
@@ -106,7 +106,7 @@ it.each<{ code: Partial<RestartCode>; told: string }>([
   },
   {
     code: { isThere: false },
-    told: "after plan, on its own branch, demo/ship-run-2.The run in the worktree is kept as it is now",
+    told: "after plan, on its own branch, demo/ship-run-2. Files git ignores stay as they are now.The run in the worktree is kept as it is now",
   },
 ])("says which files come back, and where: $code", async ({ code, told }) => {
   host.restartCode.mockResolvedValue({ ...THERE, ...code });
@@ -149,6 +149,12 @@ it("says why the files cannot go back now, and restarts nothing", async () => {
 
   expect(await screen.findByText(blocked)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /^Restart/u })).toBeDisabled();
+});
+
+it("says a change made since to the flow is for Run again, not for a restart", () => {
+  expect(show()).toHaveTextContent(
+    "Changes made since to the flow or its skills are not used: for those, pick “Run again with the modified flow…” once the run is over.",
+  );
 });
 
 it("warns of each command that still runs in a terminal", async () => {

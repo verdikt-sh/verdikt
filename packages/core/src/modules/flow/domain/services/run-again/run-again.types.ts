@@ -7,6 +7,7 @@ import type {
 
 export type AgainReason =
   | "unchanged"
+  | "skipped"
   | "changed"
   | "input"
   | "new"

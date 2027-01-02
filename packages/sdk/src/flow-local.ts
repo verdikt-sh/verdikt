@@ -227,6 +227,7 @@ export const runAgainInputSchema = runAgainTargetSchema.extend({
 
 const againReasonSchema = z.enum([
   "unchanged",
+  "skipped",
   "changed",
   "input",
   "new",

@@ -325,10 +325,10 @@ export class FlowRunCodeService implements IEventHandler<FlowStepStartedEvent> {
     start: AgainStart,
   ): Promise<CodePoint | null> {
     const { taskId, key: runKey } = run;
-    const kept = new Set(start.kept.map(({ seq }) => seq));
+    const last = start.kept.at(-1)?.seq ?? -1;
     const play =
       run.steps.find(
-        ({ parentSeq, seq }) => parentSeq === null && !kept.has(seq),
+        ({ parentSeq, seq }) => parentSeq === null && seq > last,
       ) ?? null;
     if (play !== null) {
       return {

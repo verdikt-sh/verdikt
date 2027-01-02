@@ -27,6 +27,7 @@ export interface FlowRunStepTable {
   workflow_session_id: string | null;
   skipped_at: Date | null;
   skipped_to: string | null;
+  replaces: number | null;
 }
 
 export const FLOW_RUN_STEP_COLUMNS = {
@@ -54,4 +55,5 @@ export const FLOW_RUN_STEP_COLUMNS = {
   workflow_session_id: { kind: "text", nullable: true, optional: true },
   skipped_at: { kind: "timestamp", nullable: true, optional: true },
   skipped_to: { kind: "text", nullable: true, optional: true },
+  replaces: { kind: "number", nullable: true, optional: true },
 } as const satisfies TableColumns<FlowRunStepTable>;
