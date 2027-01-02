@@ -1,9 +1,13 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
   expandTree,
+  isSameProcess,
+  orphansIn,
   protectedProcesses,
   signalTargets,
   type ExpandedTree,
+  type ProcessIdentity,
+  type ProcessRow,
   type ProcessSignal,
   type ProcessTree,
 } from "@repo/core/libs/process/process-tree";
@@ -30,6 +34,11 @@ export interface ReapOptions {
   graceMs: number;
   killWaitMs: number;
   pollMs: number;
+}
+
+interface WaitOptions extends ReapOptions {
+  timeoutMs: number;
+  notAwaited?: readonly ProcessIdentity[];
 }
 
 @Injectable()
@@ -81,6 +90,7 @@ export class ProcessReaperService {
         beforeTerm = await this.waitUntilGone(first, {
           ...options,
           timeoutMs: options.hangupMs,
+          notAwaited: orphansIn(first),
         });
         current = beforeTerm.tree;
         if (beforeTerm.rows.length === 0) {
@@ -125,11 +135,13 @@ export class ProcessReaperService {
 
   private async waitUntilGone(
     signalled: ExpandedTree,
-    { timeoutMs, pollMs }: ReapOptions & { timeoutMs: number },
+    { timeoutMs, pollMs, notAwaited = [] }: WaitOptions,
   ): Promise<ExpandedTree> {
+    const isAwaited = (row: ProcessRow): boolean =>
+      !notAwaited.some((identity) => isSameProcess(row, identity));
     const deadline = performance.now() + timeoutMs;
     let expanded = await this.expand(signalled);
-    while (expanded.rows.length > 0 && performance.now() < deadline) {
+    while (expanded.rows.some(isAwaited) && performance.now() < deadline) {
       await new Promise((resolve) => {
         setTimeout(resolve, pollMs);
       });

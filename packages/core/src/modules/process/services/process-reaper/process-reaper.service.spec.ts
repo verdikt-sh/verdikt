@@ -1,4 +1,7 @@
-import type { ProcessTree } from "@repo/core/libs/process/process-tree";
+import type {
+  ProcessSignal,
+  ProcessTree,
+} from "@repo/core/libs/process/process-tree";
 import { FakeProcessAdapter } from "@repo/core/modules/process/adapters/process/fake-process.adapter";
 import { DEFAULT_PROCESS_TIMINGS } from "@repo/core/modules/process/services/process-launch/process-launch.config";
 import {
@@ -33,6 +36,26 @@ function signalsOf(port: FakeProcessAdapter): string[] {
 
 function reaperOf(port: FakeProcessAdapter): ProcessReaperService {
   return new ProcessReaperService(port, DEFAULT_PROCESS_TIMINGS);
+}
+
+function onSignal(
+  port: FakeProcessAdapter,
+  { sent: wanted, react }: { sent: ProcessSignal; react: () => void },
+): void {
+  const signal = port.signal.bind(port);
+  let isDone = false;
+  port.signal = (target, sent) => {
+    const outcome = signal(target, sent);
+    if (sent === wanted && !isDone) {
+      isDone = true;
+      react();
+    }
+    return outcome;
+  };
+}
+
+function signalsWith(port: FakeProcessAdapter, wanted: string): string[] {
+  return signalsOf(port).filter((sent) => sent.startsWith(wanted));
 }
 
 describe("ProcessReaperService", () => {
@@ -247,6 +270,161 @@ describe("ProcessReaperService", () => {
 
     expect(outcome).toBe("dead");
     expect(port.signals).toEqual([]);
+  });
+
+  describe("what the hang-up waits for", () => {
+    const ENDLESS: ReapOptions = { ...TIMES, hangupMs: 600_000 };
+    const LEFT = 7009;
+
+    function startedWithOrphan(): {
+      port: FakeProcessAdapter;
+      tree: ProcessTree;
+    } {
+      const { port, tree } = started();
+      const orphan = port.addRow({ pid: LEFT, ppid: 1, pgid: LEFT });
+      port.stubborn.add(LEFT);
+      const { pid, startedAtSeconds } = orphan;
+      return {
+        port,
+        tree: {
+          ...tree,
+          members: [...tree.members, { pid, startedAtSeconds }],
+        },
+      };
+    }
+
+    it("goes on to the polite stop once only orphans are left", async () => {
+      const { port, tree } = startedWithOrphan();
+
+      const { outcome } = await reaperOf(port).reap(tree, ENDLESS);
+
+      expect(outcome).toBe("killed");
+      expect(signalsOf(port)).toEqual([
+        "SIGHUP group 7000",
+        "SIGHUP group 7009",
+        "SIGTERM group 7009",
+        "SIGKILL group 7009",
+      ]);
+    });
+
+    it("gives an orphan its whole grace after the polite stop", async () => {
+      const { port, tree } = startedWithOrphan();
+      onSignal(port, {
+        sent: "SIGTERM",
+        react: () => {
+          setTimeout(() => {
+            port.remove(LEFT);
+          }, 10);
+        },
+      });
+
+      const { outcome } = await reaperOf(port).reap(tree, {
+        ...ENDLESS,
+        graceMs: 600_000,
+      });
+
+      expect(outcome).toBe("killed");
+      expect(signalsWith(port, "SIGKILL")).toEqual([]);
+    });
+
+    it.each([
+      { title: "a root slow to end", slow: 7000 },
+      {
+        title: "the agent a wrapper started, once the wrapper ended",
+        slow: 7001,
+      },
+    ])("waits for $title, beside an orphan", async ({ slow }) => {
+      const { port, tree } = startedWithOrphan();
+      port.stubborn.add(slow);
+      const sentBefore: string[][] = [];
+      onSignal(port, {
+        sent: "SIGHUP",
+        react: () => {
+          setTimeout(() => {
+            sentBefore.push(signalsWith(port, "SIGTERM"));
+            port.remove(slow);
+          }, 30);
+        },
+      });
+
+      await reaperOf(port).reap(tree, ENDLESS);
+
+      expect(sentBefore).toEqual([[]]);
+      expect(signalsWith(port, "SIGTERM")).toEqual(["SIGTERM group 7009"]);
+    });
+
+    it("waits for a child of the root in a group of its own", async () => {
+      const { port, tree } = startedWithOrphan();
+      port.remove(7001);
+      port.addRow({ pid: 7001, ppid: 7000, pgid: 7001 });
+      port.stubborn.add(7001);
+      const sentBefore: string[][] = [];
+      onSignal(port, {
+        sent: "SIGHUP",
+        react: () => {
+          setTimeout(() => {
+            sentBefore.push(signalsWith(port, "SIGTERM"));
+            port.remove(7001);
+          }, 30);
+        },
+      });
+
+      await reaperOf(port).reap(tree, ENDLESS);
+
+      expect(sentBefore).toEqual([[]]);
+    });
+
+    it("waits for what the agent starts to save its state as it is hung up", async () => {
+      const { port, tree } = startedWithOrphan();
+      const sentBefore: string[][] = [];
+      onSignal(port, {
+        sent: "SIGHUP",
+        react: () => {
+          port.addRow({ pid: 7002, ppid: 1, pgid: 7000 });
+          setTimeout(() => {
+            sentBefore.push(signalsWith(port, "SIGTERM"));
+            port.remove(7002);
+          }, 30);
+        },
+      });
+
+      await reaperOf(port).reap(tree, ENDLESS);
+
+      expect(sentBefore).toEqual([[]]);
+    });
+
+    it("waits the whole hang-up when the root ended before it, since an orphan may then be the agent", async () => {
+      const { port, tree } = startedWithOrphan();
+      port.remove(7000);
+      port.remove(7001);
+      const startedAt = performance.now();
+      const termedAfter: number[] = [];
+      onSignal(port, {
+        sent: "SIGTERM",
+        react: () => {
+          termedAfter.push(performance.now() - startedAt);
+        },
+      });
+
+      await reaperOf(port).reap(tree, HANGING_UP);
+
+      expect(termedAfter[0]).toBeGreaterThanOrEqual(HANGING_UP.hangupMs ?? 0);
+    });
+
+    it("never signals the process that took the pid of the root meanwhile", async () => {
+      const { port, tree } = startedWithOrphan();
+      onSignal(port, {
+        sent: "SIGHUP",
+        react: () => {
+          port.addRow({ pid: 7000, startedAtSeconds: port.now + 1 });
+        },
+      });
+
+      await reaperOf(port).reap(tree, ENDLESS);
+
+      expect(signalsWith(port, "SIGTERM")).toEqual(["SIGTERM group 7009"]);
+      expect(port.rows.map((row) => row.pid)).toEqual([4242, 7000]);
+    });
   });
 
   it("gives a reap the grace it is asked for, with the module's kill wait and poll", () => {
