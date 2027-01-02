@@ -296,6 +296,7 @@ export const GENERATED_LOG_MESSAGES: readonly string[] = [
   "terminals could not all be closed",
   "the account name could not be read",
   "the activity of a task could not be recorded",
+  "the activity of tasks could not be shown",
   "the activity of tasks stopped following sessions",
   "the agent accounts could not be shown",
   "the agent accounts could not be tidied up",

@@ -12,6 +12,7 @@ import type { TaskActivity } from "@repo/core/modules/task-activity/domain/task-
 import { TaskActivityOwnerService } from "@repo/core/modules/task-activity/services/task-activity-owner/task-activity-owner.service";
 import type { TaskActivityReadService } from "@repo/core/modules/task-activity/services/task-activity-read/task-activity-read.service";
 import {
+  ACTIVITY_SHOWN_MS,
   ACTIVITY_THROTTLE_MS,
   TaskActivityRecorderService,
 } from "@repo/core/modules/task-activity/services/task-activity-recorder/task-activity-recorder.service";
@@ -83,6 +84,7 @@ interface Recording {
   refuse: (taskId: string) => void;
   warned: () => unknown[];
   slowNextRead: (until: Promise<void>) => void;
+  failNextRead: () => void;
   deleteTask: () => void;
   failNextSummaries: () => void;
   changeSessionTwice: () => void;
@@ -96,6 +98,7 @@ function recording(followed: readonly string[] = []): Recording {
   let live = IDLE;
   let reads = 0;
   let slow: Promise<void> | null = null;
+  let readFails = false;
   let storeReads = 0;
   const readIds: string[][] = [];
   const refused = new Set<string>();
@@ -150,6 +153,10 @@ function recording(followed: readonly string[] = []): Recording {
       slow = null;
       if (until !== null) {
         await until;
+      }
+      if (readFails) {
+        readFails = false;
+        throw new Error("database is locked");
       }
       return new Map(taskIds.map((id) => [id, seen]));
     },
@@ -234,6 +241,9 @@ function recording(followed: readonly string[] = []): Recording {
     slowNextRead: (until) => {
       slow = until;
     },
+    failNextRead: () => {
+      readFails = true;
+    },
     failNextSummaries: () => {
       booting = false;
       summariesFail = true;
@@ -265,6 +275,17 @@ async function pass(ms: number): Promise<void> {
 
 describe("TaskActivityRecorderService", () => {
   let bed: Recording;
+
+  function announcements(): readonly (readonly string[])[] {
+    return bed.published.flatMap((event) =>
+      event instanceof TaskActivityChangedEvent ? [event.taskIds] : [],
+    );
+  }
+
+  function change(activity: TaskActivity, taskId = TASK_ID): void {
+    bed.show(activity);
+    bed.recorder.schedule(taskId);
+  }
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -416,6 +437,151 @@ describe("TaskActivityRecorderService", () => {
       new TaskActivityChangedEvent([TASK_ID]),
     );
     expect(bed.published).toHaveLength(3);
+  });
+
+  describe("when a task changes again within the three seconds", () => {
+    const WORKING = { ...IDLE, working: 1 };
+    const ASKING = { ...IDLE, needsInput: 1 };
+
+    beforeEach(async () => {
+      change(WORKING);
+      await pass(0);
+    });
+
+    it("announces the change at once, and keeps it after the pause only", async () => {
+      change(ASKING);
+      await pass(ACTIVITY_SHOWN_MS);
+
+      expect(announcements()).toEqual([[TASK_ID], [TASK_ID]]);
+      expect(bed.saves.map(({ shared }) => shared)).toEqual([WORKING]);
+
+      await pass(ACTIVITY_THROTTLE_MS);
+
+      expect(announcements()).toHaveLength(2);
+      expect(bed.saves.map(({ shared }) => shared)).toEqual([WORKING, ASKING]);
+    });
+
+    it("announces nothing when the task is back to what its card shows", async () => {
+      change(ASKING);
+      change(WORKING);
+      await pass(ACTIVITY_SHOWN_MS);
+      await pass(ACTIVITY_THROTTLE_MS);
+
+      expect(announcements()).toHaveLength(1);
+      expect(bed.saves).toHaveLength(1);
+    });
+
+    it("keeps one write per pause and a bounded number of reads through a burst of changes, and the last one wins", async () => {
+      const before = bed.reads();
+      for (let at = 0; at < ACTIVITY_THROTTLE_MS; at += 5) {
+        change({ ...IDLE, sessions: at });
+        await vi.advanceTimersByTimeAsync(5);
+        await eventLoopTurn();
+      }
+      change(ASKING);
+      await pass(ACTIVITY_SHOWN_MS);
+
+      expect(bed.reads() - before).toBeLessThanOrEqual(
+        ACTIVITY_THROTTLE_MS / ACTIVITY_SHOWN_MS + 2,
+      );
+      expect(bed.saves.length).toBeLessThanOrEqual(2);
+
+      await pass(ACTIVITY_THROTTLE_MS);
+
+      expect(bed.saves.at(-1)?.shared).toEqual(ASKING);
+      expect(bed.saves.length).toBeLessThanOrEqual(3);
+    });
+
+    it("reads the changes of many tasks together", async () => {
+      const other = "0190a3c2-7b1e-7c00-8000-000000000002";
+      change(WORKING, other);
+      await pass(0);
+      const before = bed.reads();
+
+      change(ASKING);
+      change(ASKING, other);
+      await pass(ACTIVITY_SHOWN_MS);
+
+      expect(bed.reads()).toBe(before + 1);
+      expect(announcements().at(-1)).toEqual([TASK_ID, other]);
+    });
+
+    it("announces a change that comes while the last one is read, after it", async () => {
+      const read = Promise.withResolvers<void>();
+      bed.slowNextRead(read.promise);
+      change(ASKING);
+      await pass(ACTIVITY_SHOWN_MS);
+      change(WORKING);
+      await pass(ACTIVITY_SHOWN_MS);
+
+      expect(announcements()).toHaveLength(1);
+
+      read.resolve();
+      await pass(0);
+
+      expect(announcements()).toHaveLength(3);
+    });
+
+    it("keeps the change after the pause when it could not be read to be shown", async () => {
+      bed.failNextRead();
+      change(ASKING);
+      await pass(ACTIVITY_SHOWN_MS);
+
+      expect(bed.warned()).toEqual([
+        ["the activity of tasks could not be shown", undefined],
+      ]);
+
+      await pass(ACTIVITY_THROTTLE_MS);
+
+      expect(announcements()).toHaveLength(2);
+      expect(bed.saves.at(-1)?.shared).toEqual(ASKING);
+    });
+
+    it("writes nothing but the removal of a task deleted meanwhile", async () => {
+      change(ASKING);
+      await pass(ACTIVITY_SHOWN_MS);
+      bed.deleteTask();
+      bed.recorder.schedule(TASK_ID);
+      await pass(ACTIVITY_THROTTLE_MS);
+
+      expect(bed.saves.map(({ deleted }) => deleted)).toEqual([false, true]);
+      expect(announcements()).toHaveLength(2);
+    });
+
+    it("keeps nothing under an organisation left meanwhile", async () => {
+      change(ASKING);
+      await pass(ACTIVITY_SHOWN_MS);
+
+      expect(announcements()).toHaveLength(2);
+
+      await bed.leave();
+      await pass(ACTIVITY_THROTTLE_MS);
+
+      expect(bed.saves.map(({ orgId }) => orgId)).toEqual([
+        ORG_ID,
+        PERSONAL_ID,
+      ]);
+      expect(bed.storedOrgIds()).toEqual([PERSONAL_ID]);
+    });
+
+    it("announces and writes nothing more once the host stops", async () => {
+      change(ASKING);
+      await bed.recorder.beforeApplicationShutdown();
+      await pass(ACTIVITY_THROTTLE_MS);
+
+      expect(announcements()).toHaveLength(1);
+      expect(bed.saves).toHaveLength(1);
+    });
+  });
+
+  it("announces a change that could not be saved", async () => {
+    bed.refuse(TASK_ID);
+    bed.recorder.schedule(TASK_ID);
+    await pass(0);
+    await pass(ACTIVITY_SHOWN_MS);
+
+    expect(bed.saves).toEqual([]);
+    expect(bed.published).toEqual([new TaskActivityChangedEvent([TASK_ID])]);
   });
 
   describe("when the host starts with many tasks", () => {
