@@ -10,6 +10,7 @@ import {
   READ_TIMEOUT_MS,
 } from "@repo/core/modules/git/adapters/git/git-executable.client";
 import {
+  startOfErrors,
   succeeded,
   text,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
@@ -238,15 +239,12 @@ export class CliGitAdapter implements GitPort {
   public async addWorktree(
     input: AddWorktreeInput,
   ): Promise<GitFailure | null> {
-    const { git, root } = input;
+    const { git, root: cwd } = input;
     const ran = await this.executable.launched(
       this.executable.user({
-        invocation: {
-          git,
-          args: addArgsOf(input),
-          cwd: root,
-        },
+        invocation: { git, args: addArgsOf(input), cwd },
         timeoutMs: ADD_TIMEOUT_MS,
+        defaults: await this.executable.checkoutDefaults({ git, cwd }),
       }),
     );
     if (ran === null) {
@@ -260,7 +258,7 @@ export class CliGitAdapter implements GitPort {
     } catch (error) {
       this.options.logger.warn("git worktree add failed, and why is unknown", {
         code: ran.exit.code,
-        stderr: text(ran.stderr),
+        stderr: startOfErrors(ran),
         err: error,
       });
       return "unknown";
