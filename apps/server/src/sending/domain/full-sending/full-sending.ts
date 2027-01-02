@@ -9,7 +9,6 @@ const SENT_INTO: Readonly<Record<StoredKindName, readonly SendKind[]>> = {
   frictions: ["frictions"],
   "skill-uses": ["usage"],
   load: ["load"],
-  "replaced-documents": [],
 };
 
 export function fullSending({ isEverything, kinds }: StorageFull): SendKind[] {

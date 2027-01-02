@@ -1,6 +1,6 @@
 # Server storage
 
-How much of each kind of data the organization's server keeps, what it is meant to keep of it, and the deletion of the rest (ADR-0194). The module knows no kind's tables: the module that owns a kind registers a `StoredKind` with `StorageService`, and the storage measures every kind at startup, then each hour, along with the **Fixed kinds**. `SetStoragePolicyCommand` sets a policy and publishes `StoragePolicyChangedEvent`; `StoragePruningService` then prunes the kind, and prunes every kind again each hour, calling the module that owns it, unless a **Deletion hold** is open. A change that may delete more is a **Pending change** first (ADR-0354). Each batch of a prune checks its `PruneGrant` again: the revisions of the policy and of the total limit it was asked under, and the hold. `StorageTotalService` holds the server to the **Total limit** after each measure, and deletes nothing when that could not bring it back under. `StorageChangedEvent` tells that a policy change or an hourly measure moved what the storage shows. `StorageAlertService` opens and closes the storage alerts after each measure and publishes `StorageAlertChangedEvent`; `GetStorageStatusQuery` tells every member whether one is open, and an owner or an admin which.
+How much of each kind of data the organization's server keeps, what it is meant to keep of it, and the deletion of the rest (ADR-0194). The module knows no kind's tables: the module that owns a kind registers a `StoredKind` with `StorageService`, and the storage measures every kind at startup, then each hour, along with the **Fixed kinds**. `SetStoragePolicyCommand` sets a policy and publishes `StoragePolicyChangedEvent`; `StoragePruningService` then prunes the kind, and prunes every kind again each hour, calling the module that owns it, unless a **Deletion hold** is open. Each hour it also has the modules erase their **Leftovers**. A change that may delete more is a **Pending change** first (ADR-0354). Each batch of a prune checks its `PruneGrant` again: the revisions of the policy and of the total limit it was asked under, and the hold. `StorageTotalService` holds the server to the **Total limit** after each measure, and deletes nothing when that could not bring it back under. `StorageChangedEvent` tells that a policy change or an hourly measure moved what the storage shows. `StorageAlertService` opens and closes the storage alerts after each measure and publishes `StorageAlertChangedEvent`; `GetStorageStatusQuery` tells every member whether one is open, and an owner or an admin which.
 
 ## Language
 
@@ -9,8 +9,12 @@ What the server always keeps, and only measures: the costs, tasks, automations a
 _Avoid_: system data, metadata, read-only kind
 
 **Stored kind**:
-One kind of data the organization's server keeps and can measure: the conversations, documents, comments, frictions, skill uses, load history or replaced documents. The module that owns the data measures it.
+One kind of data the organization's server keeps and can measure: the conversations, documents, comments, frictions, skill uses or load history. The module that owns the data measures it.
 _Avoid_: data type, category, table
+
+**Leftover**:
+A content nothing shown in the app names any more, such as a replaced document. Its module registers it with `StorageService.registerLeftovers`; no storage policy applies to it, it is not measured, and it is erased seven days after it was left.
+_Avoid_: orphan, garbage, old version
 
 **Storage policy**:
 What an organization wants done with one stored kind: whether to keep it, for how many days at most, for how many days after its task was archived, up to how many bytes, and whether to delete the oldest or to stop once full; its revision counts its changes. It is confirmed once a member set it in the app: the one the server seeds at its first start is not, and deletes nothing on its own.

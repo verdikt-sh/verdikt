@@ -210,14 +210,7 @@ async function documentStanding(
 ): Promise<Standing> {
   const row = await trx
     .selectFrom("document")
-    .select([
-      "content_hash",
-      "size",
-      "owner",
-      "task_id",
-      "deleted_at",
-      "pruned_through",
-    ])
+    .select(["content_hash", "size", "deleted_at", "pruned_through"])
     .where("id", "=", key.id)
     .forUpdate()
     .executeTakeFirst();
@@ -230,8 +223,6 @@ async function documentStanding(
         : {
             hash: row.content_hash,
             size: row.size,
-            owner: row.owner,
-            taskId: row.task_id,
             isLive: row.deleted_at === null,
           },
     staysDeleted:

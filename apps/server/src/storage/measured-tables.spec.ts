@@ -10,7 +10,6 @@ const MEASURED: Record<MeasuredKindName, readonly string[]> = {
   frictions: ["friction"],
   "skill-uses": ["skill_use", "flow_step_start"],
   load: ["member_load_hour"],
-  "replaced-documents": ["replaced_document"],
   costs: ["member_cost_slot", "member_cost_session", "member_cost_forgotten"],
   tasks: ["task", "task_activity", "member_task_label", "label_name"],
   automations: ["automation_copy"],
@@ -20,6 +19,7 @@ const MEASURED: Record<MeasuredKindName, readonly string[]> = {
 const NOT_CONTENT: Record<string, string> = {
   auth_verification: "short-lived codes of the sign-in library",
   load_sharing: "one row a member",
+  replaced_document: "one row a content, erased after seven days",
   send_report: "one row a kind of each signed-in device",
   send_rule: "one row a kind",
   server_setting: "one row a setting",

@@ -336,7 +336,6 @@ describe("the insights of the organisation", () => {
         { ...empty, kind: "frictions" },
         { ...empty, kind: "skill-uses" },
         { ...empty, kind: "load" },
-        { ...empty, kind: "replaced-documents", canStop: false },
       ],
       limit: {
         maxBytes: null,

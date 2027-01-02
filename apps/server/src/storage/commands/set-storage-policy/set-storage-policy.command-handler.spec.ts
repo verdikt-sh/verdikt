@@ -305,28 +305,26 @@ describe("SetStoragePolicyCommandHandler", () => {
     });
   });
 
-  it.each(["comments", "replaced-documents"] as const)(
-    "refuses that %s stop when they are full, changing nothing",
-    async (kind) => {
-      await expect(
-        set({
-          kind,
-          confirmed: true,
-          limits: {
-            keep: true,
-            maxAgeDays: null,
-            maxBytes: 10,
-            whenFull: "stop",
-          },
-        }),
-      ).rejects.toThrow(StorageStopRefusedException);
+  it("refuses that the comments stop when they are full, changing nothing", async () => {
+    const kind = "comments";
+    await expect(
+      set({
+        kind,
+        confirmed: true,
+        limits: {
+          keep: true,
+          maxAgeDays: null,
+          maxBytes: 10,
+          whenFull: "stop",
+        },
+      }),
+    ).rejects.toThrow(StorageStopRefusedException);
 
-      await expect(policies.find("org-1", kind)).resolves.toEqual(
-        firstPolicy(kind, 0),
-      );
-      expect(publish).not.toHaveBeenCalled();
-    },
-  );
+    await expect(policies.find("org-1", kind)).resolves.toEqual(
+      firstPolicy(kind, 0),
+    );
+    expect(publish).not.toHaveBeenCalled();
+  });
 
   it("no longer waits for a policy an older server changed in the meantime", async () => {
     await set({ confirmed: true });

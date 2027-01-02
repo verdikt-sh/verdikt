@@ -15,19 +15,17 @@ describe("roomToMake", () => {
     expect(roomToMake({ maxBytes: 100, total: 100, deletable })).toEqual([]);
   });
 
-  it("takes the replaced documents first, then the same share of each kind", () => {
+  it("takes the same share of each kind", () => {
     expect(
       roomToMake({
         maxBytes: 100,
-        total: 160,
+        total: 150,
         deletable: [
           { kind: "conversations", bytes: 90 },
           { kind: "documents", bytes: 10 },
-          { kind: "replaced-documents", bytes: 10 },
         ],
       }),
     ).toEqual([
-      { kind: "replaced-documents", bytes: 10 },
       { kind: "conversations", bytes: 45 },
       { kind: "documents", bytes: 5 },
     ]);

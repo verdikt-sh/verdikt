@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 
 import type {
   FixedKind,
+  Leftovers,
   StoredKind,
   StoredKindName,
 } from "~/storage/domain/stored-kind";
@@ -12,6 +13,8 @@ export class StoredKindsService {
 
   readonly #fixed: FixedKind[] = [];
 
+  readonly #leftovers: Leftovers[] = [];
+
   public register(kind: StoredKind): void {
     this.#kinds.push(kind);
   }
@@ -20,12 +23,20 @@ export class StoredKindsService {
     this.#fixed.push(kind);
   }
 
+  public registerLeftovers(leftovers: Leftovers): void {
+    this.#leftovers.push(leftovers);
+  }
+
   public all(): readonly StoredKind[] {
     return this.#kinds;
   }
 
   public fixed(): readonly FixedKind[] {
     return this.#fixed;
+  }
+
+  public leftovers(): readonly Leftovers[] {
+    return this.#leftovers;
   }
 
   public get(name: StoredKindName): StoredKind {

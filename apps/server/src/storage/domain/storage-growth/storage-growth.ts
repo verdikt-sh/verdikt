@@ -8,10 +8,7 @@ const DAY_MS = 86_400_000;
 
 export const DAYS_IN_A_MONTH = 30;
 
-const COUNTED_LATER: ReadonlySet<MeasuredKindName> = new Set([
-  ...FIXED_KINDS,
-  "replaced-documents",
-]);
+const COUNTED_LATER: ReadonlySet<MeasuredKindName> = new Set(FIXED_KINDS);
 
 export interface KindOnDay {
   day: string;

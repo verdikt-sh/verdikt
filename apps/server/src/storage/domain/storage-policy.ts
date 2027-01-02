@@ -135,13 +135,8 @@ export function pruneLimitsOf(
   };
 }
 
-const NEVER_STOP: ReadonlySet<StoredKindName> = new Set([
-  "comments",
-  "replaced-documents",
-]);
-
 export function canStop(kind: StoredKindName): boolean {
-  return !NEVER_STOP.has(kind);
+  return kind !== "comments";
 }
 
 export function isLower(next: number | null, current: number | null): boolean {

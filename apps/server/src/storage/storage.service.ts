@@ -31,6 +31,7 @@ import {
 } from "~/storage/domain/storage-policy";
 import type {
   FixedKind,
+  Leftovers,
   StoredKind,
   StoredKindName,
 } from "~/storage/domain/stored-kind";
@@ -100,6 +101,10 @@ export class StorageService {
 
   public registerFixed(kind: FixedKind): void {
     this.kinds.registerFixed(kind);
+  }
+
+  public registerLeftovers(leftovers: Leftovers): void {
+    this.kinds.registerLeftovers(leftovers);
   }
 
   public registerTasks(tasks: StoredTasks): void {

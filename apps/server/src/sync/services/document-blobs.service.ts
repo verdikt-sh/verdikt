@@ -2,13 +2,12 @@ import { Inject, Injectable } from "@nestjs/common";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { DocumentsService } from "~/documents/documents.service";
-import { LONGEST_PRUNE_MS } from "~/storage/storage.service";
+import { LONGEST_PRUNE_MS, type OnDeleted } from "~/storage/storage.service";
 import {
   REPLACED_DOCUMENT_REPOSITORY,
   type ReplacedDocumentRepositoryPort,
 } from "~/sync/database/replaced-document.repository.port";
 import {
-  type OrganizationDeletion,
   SYNC_PRUNE_REPOSITORY,
   type SyncPruneRepositoryPort,
 } from "~/sync/database/sync-prune.repository.port";
@@ -21,10 +20,7 @@ export class DocumentBlobsService {
     private readonly documents: DocumentsService,
     private readonly accounts: AccountsService,
     @Inject(REPLACED_DOCUMENT_REPOSITORY)
-    private readonly replaced: Pick<
-      ReplacedDocumentRepositoryPort,
-      "listLeaving" | "forget"
-    >,
+    private readonly replaced: ReplacedDocumentRepositoryPort,
   ) {}
 
   public async eraseUnused(hash: string): Promise<void> {
@@ -34,45 +30,25 @@ export class DocumentBlobsService {
     );
   }
 
-  public async pruneReplaced(prune: OrganizationDeletion): Promise<void> {
-    const { archivedBefore, grant } = prune.limits;
-    const signal = AbortSignal.timeout(LONGEST_PRUNE_MS);
-    if (archivedBefore !== null) {
-      await this.forgetLeaving(
-        {
-          ...prune,
-          limits: {
-            keep: true,
-            maxAgeDays: null,
-            maxBytes: null,
-            archivedBefore,
-            grant,
-          },
-        },
-        signal,
-      );
-    }
-    await this.forgetLeaving(
-      { ...prune, limits: { ...prune.limits, archivedBefore: null } },
-      signal,
-    );
-  }
-
-  private async forgetLeaving(
-    prune: OrganizationDeletion,
-    signal: AbortSignal,
+  public async eraseReplaced(
+    before: Date,
+    onDeleted: OnDeleted,
   ): Promise<void> {
-    for (const content of await this.replaced.listLeaving(prune)) {
+    const signal = AbortSignal.timeout(LONGEST_PRUNE_MS);
+    const organizationId = this.accounts.organizationId();
+    const replaced = await this.replaced.listReplaced({
+      organizationId,
+      before,
+    });
+    for (const content of replaced) {
       if (signal.aborted) {
         return;
       }
-      const forgotten = await this.replaced.forget({
-        content,
-        limits: prune.limits,
-        erase: () => this.documents.eraseBlob(content),
-      });
+      const forgotten = await this.replaced.forget(content, () =>
+        this.documents.eraseBlob(content),
+      );
       if (forgotten !== null) {
-        prune.onDeleted(forgotten);
+        onDeleted(forgotten);
       }
     }
   }

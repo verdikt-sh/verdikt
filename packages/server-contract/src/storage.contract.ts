@@ -93,7 +93,6 @@ export const storageLimitsSchema = z.object({
     "frictions",
     "skill-uses",
     "load",
-    "replaced-documents",
   ]),
   keep: z.boolean(),
   maxAgeDays: z.number().int().min(1).max(3650).nullable(),

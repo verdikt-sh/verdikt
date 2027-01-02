@@ -276,7 +276,7 @@ gcloud storage buckets update gs://<bucket> --versioning
 
 ### Documents
 
-The server keeps the content of the documents members share in its [blob store](#blob-store), and their list in the database. It also keeps the content a document had before it was changed or deleted, as **replaced documents**, until [a limit is set for them](#what-the-server-keeps).
+The server keeps the content of the documents members share in its [blob store](#blob-store), and their list in the database. The content a document had before it was changed or deleted stays there for 7 days more, then the server erases it. No app shows it, and the sizes the app shows leave it out: it is there so that a database restored from a backup of the last 7 days still finds its documents.
 
 ### Conversations
 
@@ -292,11 +292,11 @@ The server keeps a private copy of each member's automations, so that they come 
 
 ### What the server keeps
 
-An owner or an admin sets what the server keeps of the conversations, documents, comments, frictions, skill uses, load history and replaced documents, in the app, in **Settings** > **Server storage**, where every member reads them: whether to keep them, for how long, for how long after their task was archived, up to what size, and whether the server then deletes the oldest or stops there. They can also set one limit for the whole organization. The **Storage** tab of **Insights** shows how much the server holds. The server also measures the costs, tasks, automations and members, which it always keeps and which count in that limit. When what is always kept, with the kinds that stop, fills that limit alone, deleting the rest would not be enough: the server then deletes nothing, and the apps stop sending until the limit is raised or a policy changes.
+An owner or an admin sets what the server keeps of the conversations, documents, comments, frictions, skill uses and load history, in the app, in **Settings** > **Server storage**, where every member reads them: whether to keep them, for how long, for how long after their task was archived, up to what size, and whether the server then deletes the oldest or stops there. They can also set one limit for the whole organization. The **Storage** tab of **Insights** shows how much the server holds. The server also measures the costs, tasks, automations and members, which it always keeps and which count in that limit. When what is always kept, with the kinds that stop, fills that limit alone, deleting the rest would not be enough: the server then deletes nothing, and the apps stop sending until the limit is raised or a policy changes.
 
 A change that may delete more waits 7 days, during which an owner or an admin can undo it, whatever the version of the app that made it. A change that keeps more applies at once. What the server then deletes is gone for every member: only a backup brings it back. Space is not freed before those 7 days, so give a disk that is almost full more room, or [move the blobs](#move-the-blobs-to-another-blob-store).
 
-The comments and the replaced documents can only delete their oldest. Where another kind stops once full, the server deletes nothing for its size: it tells the apps, which hold what they would send until there is room. Under a limit for the whole organization, it does so from 95% of that limit, so that it does not take the room the other kinds were emptied to make. An app too old to know this goes on sending, and the server keeps it. The size is read once an hour, so a limit can be exceeded in between. The conversations can pass theirs by about 1% while the server removes the oldest.
+The comments can only delete their oldest. Where another kind stops once full, the server deletes nothing for its size: it tells the apps, which hold what they would send until there is room. Under a limit for the whole organization, it does so from 95% of that limit, so that it does not take the room the other kinds were emptied to make. An app too old to know this goes on sending, and the server keeps it. The size is read once an hour, so a limit can be exceeded in between. The conversations can pass theirs by about 1% while the server removes the oldest.
 
 At its first start, the server keeps everything without limit, except the conversations, which `VERDIKT_CONVERSATIONS_MAX_GB` limits (default `20`; `0` keeps none). Changing the variable later changes nothing. As long as nobody has set the limit in the app, the server deletes nothing at a start, even above it: it only makes room for what arrives.
 

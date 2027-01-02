@@ -16897,8 +16897,7 @@
                       "comments",
                       "frictions",
                       "skill-uses",
-                      "load",
-                      "replaced-documents"
+                      "load"
                     ],
                     "type": "string"
                   },
@@ -17248,8 +17247,7 @@
                       "comments",
                       "frictions",
                       "skill-uses",
-                      "load",
-                      "replaced-documents"
+                      "load"
                     ],
                     "type": "string"
                   },
@@ -17719,8 +17717,7 @@
                       "comments",
                       "frictions",
                       "skill-uses",
-                      "load",
-                      "replaced-documents"
+                      "load"
                     ],
                     "type": "string"
                   },

@@ -14,11 +14,6 @@ describe("fullSending", () => {
     expect(full("conversations")).toEqual(["conversations", "side"]);
   });
 
-  it("stops the documents for their own kind, not for their replaced content", () => {
-    expect(full("documents", "replaced-documents")).toEqual(["documents"]);
-    expect(full("replaced-documents")).toEqual([]);
-  });
-
   it("stops everything that is sent once deleting would not make room", () => {
     expect(fullSending({ isEverything: true, kinds: [] })).toEqual(SEND_KINDS);
   });

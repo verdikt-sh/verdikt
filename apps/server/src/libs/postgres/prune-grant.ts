@@ -2,6 +2,16 @@ import { sql, type Transaction } from "kysely";
 
 import type { PruneGrant } from "~/storage/domain/row-prune";
 
+export async function isDeletionHeld<Tables>(
+  trx: Transaction<Tables>,
+  organizationId: string,
+): Promise<boolean> {
+  const { rows } = await sql<{ held: boolean }>`
+    select coalesce(held_until > now(), false) as held from storage_hold
+    where org_id = ${organizationId} for share`.execute(trx);
+  return rows[0]?.held === true;
+}
+
 export async function isPruneGranted<Tables>(
   trx: Transaction<Tables>,
   grant: PruneGrant | null,
@@ -27,8 +37,5 @@ export async function isPruneGranted<Tables>(
       return false;
     }
   }
-  const { rows } = await sql<{ held: boolean }>`
-    select coalesce(held_until > now(), false) as held from storage_hold
-    where org_id = ${organizationId} for share`.execute(trx);
-  return rows[0]?.held !== true;
+  return !(await isDeletionHeld(trx, organizationId));
 }

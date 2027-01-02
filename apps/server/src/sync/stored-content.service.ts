@@ -4,10 +4,6 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { AccountsService } from "~/accounts/accounts.service";
 import { type PruneLimits, StorageService } from "~/storage/storage.service";
 import {
-  REPLACED_DOCUMENT_REPOSITORY,
-  type ReplacedDocumentRepositoryPort,
-} from "~/sync/database/replaced-document.repository.port";
-import {
   STORED_CONTENT_REPOSITORY,
   type StoredContentRepositoryPort,
 } from "~/sync/database/stored-content.repository.port";
@@ -29,8 +25,6 @@ export class StoredContentService implements OnModuleInit {
     private readonly accounts: AccountsService,
     private readonly clock: ClockService,
     private readonly storage: StorageService,
-    @Inject(REPLACED_DOCUMENT_REPOSITORY)
-    private readonly replaced: ReplacedDocumentRepositoryPort,
   ) {}
 
   public onModuleInit(): void {
@@ -57,13 +51,9 @@ export class StoredContentService implements OnModuleInit {
       prune: (limits, onDeleted) =>
         this.pruned.pruneComments({ ...this.pruneOf(limits), onDeleted }),
     });
-    this.storage.register({
-      name: "replaced-documents",
-      measure: () => this.replaced.stored(this.accounts.organizationId()),
-      shares: () => this.replaced.shares(this.accounts.organizationId()),
-      preview: (limits) => this.replaced.sizeOfLeaving(this.pruneOf(limits)),
-      prune: (limits, onDeleted) =>
-        this.blobs.pruneReplaced({ ...this.pruneOf(limits), onDeleted }),
+    this.storage.registerLeftovers({
+      name: "replaced documents",
+      erase: (before, onDeleted) => this.blobs.eraseReplaced(before, onDeleted),
     });
     this.storage.registerFixed({
       name: "tasks",

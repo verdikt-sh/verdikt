@@ -103,27 +103,16 @@ export function roomToMake({
   total,
   deletable,
 }: TotalToFree): KindRoom[] {
-  let over = maxBytes === null ? 0 : total - maxBytes;
+  const over = maxBytes === null ? 0 : total - maxBytes;
   if (over <= 0 || isDeletionInVain({ maxBytes, total, deletable })) {
     return [];
   }
-  const freed: KindRoom[] = [];
-  const replaced = deletable.filter(
-    ({ kind }) => kind === "replaced-documents",
-  );
-  for (const { kind, bytes } of replaced) {
-    const taken = Math.min(over, bytes);
-    over -= taken;
-    freed.push({ kind, bytes: taken });
-  }
-  const others = deletable.filter(({ kind }) => kind !== "replaced-documents");
-  const held = others.reduce((sum, { bytes }) => sum + bytes, 0);
+  const held = deletable.reduce((sum, { bytes }) => sum + bytes, 0);
   const share = held === 0 ? 0 : Math.min(1, over / held);
-  freed.push(
-    ...others.map(({ kind, bytes }) => ({
+  return deletable
+    .map(({ kind, bytes }) => ({
       kind,
       bytes: Math.min(bytes, Math.ceil(bytes * share)),
-    })),
-  );
-  return freed.filter(({ bytes }) => bytes > 0);
+    }))
+    .filter(({ bytes }) => bytes > 0);
 }
