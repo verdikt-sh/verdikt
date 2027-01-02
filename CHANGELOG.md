@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.10.0](https://github.com/verdikt-sh/verdikt/compare/v0.9.0...v0.10.0) (2027-01-02)
+
+
+### Features
+
+* **automations:** a tool starts an automation, one run for each thing it finds ([#739](https://github.com/verdikt-sh/verdikt/issues/739)) ([6fd0f2b](https://github.com/verdikt-sh/verdikt/commit/6fd0f2beffc01829c4480484e58d8b0fef9b29d6))
+* **automations:** let a tool of the repo start its automations ([#752](https://github.com/verdikt-sh/verdikt/issues/752)) ([dc2d7cf](https://github.com/verdikt-sh/verdikt/commit/dc2d7cfb609f4102eefe87bff7184a08cd440f91))
+* **flows:** a step of Codex or Grok plays in a session, like one of Claude ([#709](https://github.com/verdikt-sh/verdikt/issues/709)) ([9958203](https://github.com/verdikt-sh/verdikt/commit/9958203c2523dabdd073a05e8ce06721b7da35b2))
+* **keep-awake:** keep the computer awake while a task works ([#699](https://github.com/verdikt-sh/verdikt/issues/699)) ([ffe6943](https://github.com/verdikt-sh/verdikt/commit/ffe6943e1eca68f2cdbfdb749ddaa91beaa2ccf6))
+* **notifications:** send notifications to personal tools and answer from them ([#698](https://github.com/verdikt-sh/verdikt/issues/698)) ([c5ed1a8](https://github.com/verdikt-sh/verdikt/commit/c5ed1a8c4ce9f2a8157dd62bf302e599c5ff799b))
+
+
+### Bug Fixes
+
+* a task file never leaves its worktree, a link never leaves its token in the log ([#674](https://github.com/verdikt-sh/verdikt/issues/674)) ([5be0d93](https://github.com/verdikt-sh/verdikt/commit/5be0d93e51c29eac29fd10a8348edd6c6f235318))
+* **archive:** an archived task keeps the edits git was told not to look at ([#677](https://github.com/verdikt-sh/verdikt/issues/677)) ([4cbd625](https://github.com/verdikt-sh/verdikt/commit/4cbd625fe4660d688ca0c1e563e936e3927133b0))
+* **codex:** the verdikt command stays within reach when Codex narrows its shells ([#708](https://github.com/verdikt-sh/verdikt/issues/708)) ([bd053ef](https://github.com/verdikt-sh/verdikt/commit/bd053ef7a69a8df002d1719a07619b035f9ab420))
+* **command-menu:** a query typed as the menu opens again is no longer lost ([#693](https://github.com/verdikt-sh/verdikt/issues/693)) ([de227f7](https://github.com/verdikt-sh/verdikt/commit/de227f742ff4f938960c68735b4f7fb056472d40))
+* **deps:** override transitive minimatch 11 to 11.0.28 ([#729](https://github.com/verdikt-sh/verdikt/issues/729)) ([6bcdab8](https://github.com/verdikt-sh/verdikt/commit/6bcdab8de9e20366a6e71eac589f09d0d0536769))
+* **notifications:** say what to do when an agent is signed out or asks to trust a folder ([#730](https://github.com/verdikt-sh/verdikt/issues/730)) ([47719d3](https://github.com/verdikt-sh/verdikt/commit/47719d3b491957c2d05be41cfbd7060116786117))
+* **open-in:** a program or an installer of a worktree is never opened ([#692](https://github.com/verdikt-sh/verdikt/issues/692)) ([3980504](https://github.com/verdikt-sh/verdikt/commit/3980504614fc0a2899f5e97bf8b1f5b8dddc2460))
+* **pty:** a shell closes at once ([#690](https://github.com/verdikt-sh/verdikt/issues/690)) ([8944538](https://github.com/verdikt-sh/verdikt/commit/8944538b47ff5a953190c75a6c51c025276db5fa))
+* repair the unstable tests, and the bugs of the app behind them ([#736](https://github.com/verdikt-sh/verdikt/issues/736)) ([648bf45](https://github.com/verdikt-sh/verdikt/commit/648bf45a36e03c327f135fa3e3400bd4ef6caa2c))
+* **server:** slow uploads and very large pages no longer block the sync ([#685](https://github.com/verdikt-sh/verdikt/issues/685)) ([d3f51ce](https://github.com/verdikt-sh/verdikt/commit/d3f51ce98e592c0b4cdf93e3be115d28e46873ba))
+* **sync:** an automation edited while signed out is no longer overwritten ([#675](https://github.com/verdikt-sh/verdikt/issues/675)) ([d040982](https://github.com/verdikt-sh/verdikt/commit/d040982b9ecf254fac72dda5a188a8fffb7a5f4f))
+* **team:** a teammate's document is asked of its own organisation only ([#735](https://github.com/verdikt-sh/verdikt/issues/735)) ([4f05ddc](https://github.com/verdikt-sh/verdikt/commit/4f05ddc24542d7f6da0a6324a84d92bafa8571db))
+* **terminal:** a late resize no longer ends every terminal, and long pastes arrive ([#678](https://github.com/verdikt-sh/verdikt/issues/678)) ([bca51ab](https://github.com/verdikt-sh/verdikt/commit/bca51ab9d1da8a2809f04a519c12e25bd116e778))
+* **terminal:** keep what is typed in a terminal out of the next one ([#710](https://github.com/verdikt-sh/verdikt/issues/710)) ([047d218](https://github.com/verdikt-sh/verdikt/commit/047d218f048f027e3666c70e81d13db22be729c5))
+
+
+### Performance Improvements
+
+* **flow:** find the step of each uncounted session in one walk of the runs ([#712](https://github.com/verdikt-sh/verdikt/issues/712)) ([57e9b07](https://github.com/verdikt-sh/verdikt/commit/57e9b07a8e4f0d647dbdf8fe4e76f213d7829cad))
+* **flow:** read only the oldest run of each archived task to name its flow ([#713](https://github.com/verdikt-sh/verdikt/issues/713)) ([11837b9](https://github.com/verdikt-sh/verdikt/commit/11837b9435f1e1aa211eedc9353755f7f14cc5dd))
+* **git:** snapshots, variants and the Runs list start far fewer git processes ([#676](https://github.com/verdikt-sh/verdikt/issues/676)) ([43887c2](https://github.com/verdikt-sh/verdikt/commit/43887c286646cea26b9c1cada55190b461582692))
+* **host:** long histories no longer block the app ([#679](https://github.com/verdikt-sh/verdikt/issues/679)) ([da49ac3](https://github.com/verdikt-sh/verdikt/commit/da49ac3c0f2e4d704eaa503a2974b810b80e7fe2))
+* **server:** less work per request, and insights work for large organisations ([#684](https://github.com/verdikt-sh/verdikt/issues/684)) ([682eba1](https://github.com/verdikt-sh/verdikt/commit/682eba15bf61361b45614b4a5e94ea5d51d839fd))
+* **session:** copy a conversation without rereading every manifest ([#683](https://github.com/verdikt-sh/verdikt/issues/683)) ([ed6127f](https://github.com/verdikt-sh/verdikt/commit/ed6127fd56d2660dd4c7a8fe7b6cf41fb7b6b0eb))
+* **web:** a flow that moves no longer makes the page read everything many times ([#680](https://github.com/verdikt-sh/verdikt/issues/680)) ([cc28961](https://github.com/verdikt-sh/verdikt/commit/cc28961a9ee45d4ec75f11230fab8330fde21b22))
+* **web:** faster task switches, and long documents scroll at full rate ([#682](https://github.com/verdikt-sh/verdikt/issues/682)) ([f163997](https://github.com/verdikt-sh/verdikt/commit/f1639971306130787b95cfe8a1eb54a6a3f63072))
+* **web:** stop endless animations while the window is not focused ([#714](https://github.com/verdikt-sh/verdikt/issues/714)) ([02a292d](https://github.com/verdikt-sh/verdikt/commit/02a292d61d2ff650b30471230ffc3158cbeebbdc))
+
 ## [0.9.0](https://github.com/verdikt-sh/verdikt/compare/v0.8.0...v0.9.0) (2026-12-29)
 
 
