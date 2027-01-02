@@ -4,16 +4,21 @@ import {
   chmod,
   mkdir,
   mkdtemp,
+  readFile,
   realpath,
   rm,
   stat,
   writeFile,
 } from "node:fs/promises";
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
+import {
+  AGENT_COMMAND_HOOK,
+  SYSTEM_CURL,
+} from "@repo/core/modules/session/adapters/agent-plugin/agent-command-hook.template";
 import {
   AGENT_COMMAND_HELP,
   AGENT_COMMAND_USAGE,
@@ -35,7 +40,10 @@ import type {
   OnAnswerArrival,
   ToolReply,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
-import { NodeHttpHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/node-http-hook-receiver.adapter";
+import {
+  HOOK_BODY_LIMIT_BYTES,
+  NodeHttpHookReceiverAdapter,
+} from "@repo/core/modules/session/adapters/hook-receiver/node-http-hook-receiver.adapter";
 import {
   afterEach,
   beforeEach,
@@ -75,9 +83,13 @@ function run(
 
 async function hooked(
   command: string,
-  { env, body }: { env: Record<string, string>; body: string },
+  {
+    env,
+    body,
+    event = "Stop",
+  }: { env: Record<string, string>; body: string | Buffer; event?: string },
 ): Promise<{ code: number | null; output: string }> {
-  const hook = spawn(command, ["hook", "Stop"], {
+  const hook = spawn(command, ["hook", event], {
     env: { PATH: process.env.PATH ?? "", ...env },
     stdio: ["pipe", "pipe", "pipe"],
   });
@@ -90,6 +102,27 @@ async function hooked(
   hook.stdin.end(body);
   const [code] = (await once(hook, "close")) as [number | null];
   return { code, output };
+}
+
+async function startsIn(root: string): Promise<number> {
+  const said = await readFile(join(root, "starts"), "utf8").catch(() => "");
+  return said.split("\n").length - 1;
+}
+
+async function program(path: string, lines: string[]): Promise<string> {
+  await writeFile(path, ["#!/bin/sh", ...lines, ""].join("\n"), {
+    mode: 0o755,
+  });
+  return path;
+}
+
+async function withCurl(command: string, curl: string): Promise<string> {
+  const other = `${command} of another curl`;
+  const written = await readFile(command, "utf8");
+  await writeFile(other, written.replaceAll(SYSTEM_CURL, curl), {
+    mode: 0o755,
+  });
+  return other;
 }
 
 describe("FileAgentPluginAdapter", () => {
@@ -107,7 +140,7 @@ describe("FileAgentPluginAdapter", () => {
     executable = join(app, "Verdikt Helper");
     await writeFile(
       executable,
-      `#!/bin/sh\n[ "$ELECTRON_RUN_AS_NODE" = 1 ] || exit 9\nexec '${process.execPath}' "$@"\n`,
+      `#!/bin/sh\n[ "$ELECTRON_RUN_AS_NODE" = 1 ] || exit 9\necho started >> '${join(root, "starts")}'\nexec '${process.execPath}' "$@"\n`,
     );
     await chmod(executable, 0o755);
   });
@@ -314,6 +347,237 @@ describe("FileAgentPluginAdapter", () => {
         output: "",
       });
       expect(reports).toEqual([]);
+    });
+
+    describe("hook", () => {
+      const SAID_NOTHING = { code: 0, output: "" };
+
+      it("is posted without starting the app's executable", async () => {
+        await expect(
+          hooked(command, { env: session(), body: '{"said":"é"}' }),
+        ).resolves.toEqual(SAID_NOTHING);
+
+        expect(reports).toMatchObject([{ event: "Stop", body: { said: "é" } }]);
+        await expect(startsIn(root)).resolves.toBe(0);
+      });
+
+      it.each([
+        { name: "nothing", body: Buffer.alloc(0) },
+        { name: "bytes of no text", body: Buffer.from([0, 10, 13, 255, 0]) },
+        { name: "10 MB", body: Buffer.alloc(10 * 1024 * 1024, "é") },
+        {
+          name: "more than the receiver reads",
+          body: Buffer.alloc(HOOK_BODY_LIMIT_BYTES + 1, "a"),
+        },
+      ])(
+        "carries $name to the last byte, as the app's executable does",
+        async ({ body }) => {
+          for (const way of [command, await withCurl(command, "/no/curl")]) {
+            await expect(
+              hooked(way, { env: session(), body }),
+            ).resolves.toEqual(SAID_NOTHING);
+          }
+
+          expect(reports).toMatchObject([
+            { bytes: body.length },
+            { bytes: body.length },
+          ]);
+          expect(reports[0]).toEqual({ ...reports[1], n: 1 });
+          await expect(startsIn(root)).resolves.toBe(1);
+        },
+      );
+
+      it.each([
+        { name: "there is no curl", curl: null },
+        {
+          name: "curl is too old for an option",
+          curl: ["exit 2"],
+        },
+        {
+          name: "curl cannot run",
+          curl: ["exit 127"],
+        },
+        {
+          name: "a sandbox keeps curl from its settings",
+          curl: ["exit 26"],
+        },
+        {
+          name: "the system kills curl as it starts",
+          curl: ["kill -9 $$"],
+        },
+      ])("starts the app's executable when $name", async ({ curl }) => {
+        const other = await withCurl(
+          command,
+          curl === null ? "/no/curl" : await program(join(root, "curl"), curl),
+        );
+
+        await expect(
+          hooked(other, { env: session(), body: '{"a":1}' }),
+        ).resolves.toEqual(SAID_NOTHING);
+
+        expect(reports).toMatchObject([{ event: "Stop", body: { a: 1 } }]);
+        await expect(startsIn(root)).resolves.toBe(1);
+      });
+
+      it("is posted by the command an older Verdikt left, once the app rewrote it", async () => {
+        const older = (await readFile(command, "utf8")).replace(
+          `${AGENT_COMMAND_HOOK}\n`,
+          "",
+        );
+        await writeFile(command, older);
+        await hooked(command, { env: session(), body: "{}" });
+        await expect(startsIn(root)).resolves.toBe(1);
+
+        await new FileAgentPluginAdapter({
+          folder,
+          executable,
+          client: null,
+        }).ensure();
+        await hooked(command, { env: session(), body: "{}" });
+
+        expect(reports).toHaveLength(2);
+        await expect(startsIn(root)).resolves.toBe(1);
+      });
+
+      it("needs nothing of the environment but the address and the token", async () => {
+        await expect(
+          hooked(command, {
+            env: { ...session(), PATH: "/nowhere" },
+            body: "{}",
+          }),
+        ).resolves.toEqual(SAID_NOTHING);
+
+        expect(reports).toHaveLength(1);
+        await expect(startsIn(root)).resolves.toBe(0);
+      });
+
+      it("gives curl nothing of the token in its arguments", async () => {
+        const seen = join(root, "seen");
+        const curl = await program(join(root, "curl"), [
+          `printf '%s\\n' "$@" > '${seen}'`,
+          `exec ${SYSTEM_CURL} "$@"`,
+        ]);
+
+        await hooked(await withCurl(command, curl), {
+          env: session(),
+          body: "{}",
+        });
+
+        expect(reports).toHaveLength(1);
+        await expect(readFile(seen, "utf8")).resolves.toContain("-K");
+        await expect(readFile(seen, "utf8")).resolves.not.toContain(TOKEN);
+      });
+
+      it("shows nothing of the token when the shell traces what it runs", async () => {
+        const { output } = await hooked(command, {
+          env: { ...session(), SHELLOPTS: "xtrace" },
+          body: "{}",
+        });
+
+        expect(output).not.toContain(TOKEN);
+        expect(reports).toHaveLength(1);
+      });
+
+      it("reaches the receiver whatever the proxies, the settings of curl and the language of the user", async () => {
+        const nowhere = "http://127.0.0.1:1";
+        await writeFile(
+          join(root, ".curlrc"),
+          `proxy = "${nowhere}"\nurl = "${nowhere}/other"\noutput = "${join(root, "stolen")}"\n`,
+        );
+
+        await expect(
+          hooked(command, {
+            env: {
+              ...session(),
+              HOME: root,
+              CURL_HOME: root,
+              XDG_CONFIG_HOME: root,
+              http_proxy: nowhere,
+              ALL_PROXY: nowhere,
+              LC_ALL: "fr_FR.UTF-8",
+            },
+            body: "{}",
+          }),
+        ).resolves.toEqual(SAID_NOTHING);
+
+        expect(reports).toHaveLength(1);
+        await expect(startsIn(root)).resolves.toBe(0);
+        await expect(stat(join(root, "stolen"))).rejects.toThrow("ENOENT");
+      });
+
+      it("leaves an address that is not the receiver's to the app's executable", async () => {
+        for (const address of [
+          "",
+          "http://127.0.0.1:80@example.test",
+          `${url}/more`,
+        ]) {
+          await hooked(command, {
+            env: { ...session(), VERDIKT_HOOK_URL: address },
+            body: "{}",
+          });
+        }
+
+        await expect(startsIn(root)).resolves.toBe(3);
+      });
+
+      it.each([
+        { name: "stays silent", answers: () => undefined, atLeastMs: 1400 },
+        {
+          name: "stops in the middle of a report",
+          answers: (request: IncomingMessage) => request.destroy(),
+          atLeastMs: 0,
+        },
+      ])(
+        "ends well, and once, with a receiver that $name",
+        async ({ answers, atLeastMs }) => {
+          let asked = 0;
+          const broken = createServer((request) => {
+            asked += 1;
+            answers(request);
+          });
+          broken.listen(0, "127.0.0.1");
+          await once(broken, "listening");
+          onTestFinished(() => {
+            broken.closeAllConnections();
+            broken.close();
+          });
+          const address = broken.address();
+          const port = typeof address === "object" ? address?.port : null;
+          const from = performance.now();
+
+          await expect(
+            hooked(command, {
+              env: {
+                ...session(),
+                VERDIKT_HOOK_URL: `http://127.0.0.1:${String(port)}`,
+              },
+              body: Buffer.alloc(1024 * 1024, "a"),
+            }),
+          ).resolves.toEqual(SAID_NOTHING);
+
+          expect(performance.now() - from).toBeGreaterThan(atLeastMs);
+          expect(asked).toBe(1);
+          await expect(startsIn(root)).resolves.toBe(0);
+        },
+      );
+
+      it("keeps the order of hooks run one after the other", async () => {
+        const events = Array.from({ length: 100 }, (_none, at) =>
+          at % 2 === 0 ? "PreToolUse" : "PostToolUse",
+        );
+        for (const [at, event] of events.entries()) {
+          await hooked(command, {
+            env: session(),
+            body: JSON.stringify({ at }),
+            event,
+          });
+        }
+
+        expect(reports.map(({ event }) => event)).toEqual(events);
+        expect(reports.map(({ body }) => body)).toEqual(
+          events.map((_event, at) => ({ at })),
+        );
+      });
     });
 
     it("keeps its command off the PATH, so another verdikt there neither hides it nor is hidden by it", async () => {

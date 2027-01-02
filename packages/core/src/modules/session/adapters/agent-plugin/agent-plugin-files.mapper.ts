@@ -1,5 +1,6 @@
 import { join } from "node:path";
 
+import { AGENT_COMMAND_HOOK } from "@repo/core/modules/session/adapters/agent-plugin/agent-command-hook.template";
 import { AGENT_COMMAND_SCRIPT } from "@repo/core/modules/session/adapters/agent-plugin/agent-command-script.template";
 import {
   AGENT_COMMAND_PATH,
@@ -35,10 +36,10 @@ export class AgentPluginFilesMapper {
       },
       {
         path: AGENT_COMMAND_PATH,
-        content: this.commandOf(
-          executable,
-          join(folder, AGENT_COMMAND_SCRIPT_PATH),
-        ),
+        content: this.commandOf([
+          AGENT_COMMAND_HOOK,
+          this.runOf(executable, join(folder, AGENT_COMMAND_SCRIPT_PATH)),
+        ]),
         mode: 0o755,
       },
       ...(client === null
@@ -46,7 +47,7 @@ export class AgentPluginFilesMapper {
         : [
             {
               path: SESSION_COMMAND_PATH,
-              content: this.commandOf(executable, client),
+              content: this.commandOf([this.runOf(executable, client)]),
               mode: 0o755,
             },
           ]),
@@ -63,12 +64,12 @@ export class AgentPluginFilesMapper {
     ];
   }
 
-  private commandOf(executable: string, script: string): string {
-    return [
-      "#!/bin/sh",
-      `ELECTRON_RUN_AS_NODE=1 exec ${this.shellQuoted(executable)} ${this.shellQuoted(script)} "$@"`,
-      "",
-    ].join("\n");
+  private commandOf(run: readonly string[]): string {
+    return ["#!/bin/sh", ...run, ""].join("\n");
+  }
+
+  private runOf(executable: string, script: string): string {
+    return `ELECTRON_RUN_AS_NODE=1 exec ${this.shellQuoted(executable)} ${this.shellQuoted(script)} "$@"`;
   }
 
   private shellQuoted(value: string): string {

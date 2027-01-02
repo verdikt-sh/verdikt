@@ -1,3 +1,4 @@
+import { AGENT_COMMAND_HOOK } from "@repo/core/modules/session/adapters/agent-plugin/agent-command-hook.template";
 import { AgentPluginFilesMapper } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin-files.mapper";
 import {
   AGENT_COMMAND_PATH,
@@ -58,10 +59,11 @@ describe("AgentPluginFilesMapper", () => {
     });
   });
 
-  it("runs the script of the plugin folder with the app's executable, each path quoted for the shell", () => {
+  it("tries the light path of a hook, then runs the script of the plugin folder with the app's executable, each path quoted for the shell", () => {
     expect(files[1]?.content).toBe(
       [
         "#!/bin/sh",
+        AGENT_COMMAND_HOOK,
         `ELECTRON_RUN_AS_NODE=1 exec '/Applications/Verdikt'\\''s.app/verdikt' '/data/agent plugin/lib/verdikt.cjs' "$@"`,
         "",
       ].join("\n"),
