@@ -432,8 +432,14 @@ export const SCREENS: readonly Reach[] = [
   {
     area: "loading and motion",
     paths: [],
-    words: ["loading-indicator", "loaded-code", "when-idle"],
-    specs: ["loading-indicator", "web:reduced-motion", "web:shell"],
+    words: ["loading-indicator", "loaded-code", "when-idle", "window-focus"],
+    specs: [
+      "loading-indicator",
+      "session-status",
+      "web:reduced-motion",
+      "web:shell",
+      "web:window-focus",
+    ],
   },
   {
     area: "tooltips",

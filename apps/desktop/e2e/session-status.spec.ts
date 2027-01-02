@@ -59,6 +59,20 @@ async function startWorking(page: Page): Promise<void> {
   );
 }
 
+async function glyphAnimations(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      document
+        .getAnimations()
+        .filter(
+          ({ effect }) =>
+            effect instanceof KeyframeEffect &&
+            effect.target !== null &&
+            effect.target.closest(".glyph-wave") !== null,
+        ).length,
+  );
+}
+
 async function askPermission(page: Page): Promise<void> {
   await typeHook(page, "PreToolUse", { ...BASH, tool_use_id: "tool-1" });
   await typeHook(page, "PermissionRequest", BASH);
@@ -100,6 +114,30 @@ test("a prompt shows Working on the session's row and in the header, and does no
     await expect(headerGlyph(page)).toHaveAccessibleName("Working");
     await expect(taskNeedsYou(page, TITLE)).toHaveCount(0);
     await expect(taskRow(page, TITLE)).not.toHaveAttribute("data-needs-you");
+  });
+});
+
+test("Working stands still while the window is not focused, for a reply that starts there too, and moves again on focus", async () => {
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await startSession(app, page);
+    await startWorking(page);
+    await expect.poll(() => glyphAnimations(page)).toBeGreaterThan(0);
+
+    await leaveTheApp(page);
+    await expect.poll(() => glyphAnimations(page)).toBe(0);
+    await expect(headerGlyph(page)).toHaveAccessibleName("Working");
+    await expect(headerGlyph(page)).toBeVisible();
+
+    await typeHook(page, "Stop");
+    await expect(glyphOf(sessionRow(page, TITLE))).toHaveAccessibleName(
+      "Unread",
+    );
+    await startWorking(page);
+    expect(await glyphAnimations(page)).toBe(0);
+
+    await comeBackToTheApp(page);
+    await expect.poll(() => glyphAnimations(page)).toBeGreaterThan(0);
   });
 });
 
