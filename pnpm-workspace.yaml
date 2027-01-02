@@ -34,7 +34,7 @@ overrides:
   # GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c: archiver-utils (via
   # testcontainers) pins glob 10 and only calls glob.sync(), which glob 14
   # keeps.
-  archiver-utils>glob: ^14.0.6
+  archiver-utils>glob: ^15.0.0
   # GHSA-rfgr-cjwv-66j6: ReDoS when parsing ranges. tiny-async-pool pins 5,
   # @babel/core and @electron/get 3 pin 6, electron-builder pulls older 7.
   semver@>=5.0.0 <5.7.3: ^5.7.3
