@@ -2,7 +2,7 @@
 status: proposed
 ---
 
-# 0346 — The host's own reads do not wait for the login shell
+# 0350 — The host's own reads do not wait for the login shell
 
 This narrows one decision of [ADR-0008](0008-agents-get-the-login-shells-whole-environment-from-a-background-read.md), that `ProcessService` waits for the login shell before every process it starts; the rest of it stands, "Nothing is written to disk" included. On each launch, a repo's flows, branches and skills on New task stayed empty for as long as the user's login shell took to start, 4 s with a 4 s shell and 30 s with one that hangs, though git was there and ready.
 

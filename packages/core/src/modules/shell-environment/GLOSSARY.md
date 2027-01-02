@@ -2,7 +2,7 @@
 
 Capability: gives the environment of the user's login shell.
 
-`ShellEnvironmentService` reads it once in the background when the host starts, and the `process` module builds every agent's environment on top of it (ADR-0008). `ShellEnvironmentService.locate`, which `missing` uses, looks a command up in that `PATH`, and looks again once the first read ends if it found nothing while that read was under way. `ShellEnvironmentService.earlyEnvironment` serves the few reads that do not wait for it (ADR-0346).
+`ShellEnvironmentService` reads it once in the background when the host starts, and the `process` module builds every agent's environment on top of it (ADR-0008). `ShellEnvironmentService.locate`, which `missing` uses, looks a command up in that `PATH`, and looks again once the first read ends if it found nothing while that read was under way. `ShellEnvironmentService.earlyEnvironment` serves the few reads that do not wait for it (ADR-0350).
 
 ## Language
 
