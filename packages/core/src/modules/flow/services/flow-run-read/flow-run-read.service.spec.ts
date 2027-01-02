@@ -206,6 +206,55 @@ describe("FlowRunReadService", () => {
       });
     });
 
+    it("takes the run with the last id among those started at the same time, readable ones only", async () => {
+      const [same = "", broken = ""] = TASKS;
+      const snapshot = "{not json";
+      await haveRuns([
+        { id: 1, flow: "one", taskId: same, at: EARLY },
+        { id: 2, flow: "two", taskId: same, at: EARLY },
+        { id: 3, flow: "three", taskId: broken, at: EARLY },
+        { id: 4, flow: "four", taskId: broken, at: EARLY },
+        { id: 5, flow: "five", taskId: broken, at: EARLY, snapshot },
+        { id: 6, flow: "six", taskId: broken, at: LATE },
+      ]);
+
+      const names = await reads.flowNamesOf([same, broken]);
+
+      expect(Object.fromEntries(names)).toEqual({
+        [same]: "two",
+        [broken]: "four",
+      });
+    });
+
+    it("leaves out a run whose step cannot be read, however many there are", async () => {
+      const [broken = "", lost = ""] = TASKS;
+      await haveRuns([
+        { id: 1, flow: "first", taskId: broken, at: EARLY },
+        { id: 2, flow: "second", taskId: broken, at: EARLY },
+        { id: 3, flow: "third", taskId: broken, at: LATE },
+        { id: 4, flow: "alone", taskId: lost, at: EARLY },
+      ]);
+      await bed.module
+        .get<symbol, FlowDb>(FLOW_DB)
+        .insertInto("flow_run_step")
+        .values(
+          [1, 2, 4].map((id) => ({
+            run_id: idOf(1000 + id),
+            seq: 0,
+            step_id: "check",
+            round: 1,
+            status: "success" as const,
+            started_at: EARLY,
+            output_json: "{not json",
+          })),
+        )
+        .execute();
+
+      const names = await reads.flowNamesOf([broken, lost]);
+
+      expect(Object.fromEntries(names)).toEqual({ [broken]: "third" });
+    });
+
     it("lets the host answer other calls while it reads them", async () => {
       await haveRuns(
         TASKS.map((taskId, id) => ({ id, flow: "ship", taskId, at: EARLY })),
