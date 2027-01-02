@@ -9,6 +9,7 @@ export interface FlowRunRepositoryPort extends RepositoryPort<FlowRunAggregate> 
   bySessionIds(sessionIds: readonly string[]): Promise<FlowRunAggregate[]>;
   unfinished(): Promise<FlowRunAggregate[]>;
   ofTasks(taskIds: readonly string[]): Promise<FlowRunAggregate[]>;
+  oldestOf(taskIds: readonly string[]): Promise<FlowRunAggregate[]>;
   latestOf(ref: FlowRef): Promise<FlowRunAggregate | null>;
   childrenOf(runIds: readonly string[]): Promise<FlowRunAggregate[]>;
   recordedAfter(page: {

@@ -120,12 +120,10 @@ export class FlowRunReadService {
       if (start > 0) {
         await eventLoopTurn();
       }
-      const runs = await this.runs.ofTasks(
+      const oldest = await this.runs.oldestOf(
         taskIds.slice(start, start + TASKS_AT_ONCE),
       );
-      for (const { taskId, ref } of runs.toSorted(
-        (a, b) => b.startedAt.getTime() - a.startedAt.getTime(),
-      )) {
+      for (const { taskId, ref } of oldest) {
         names.set(taskId, ref.name);
       }
     }

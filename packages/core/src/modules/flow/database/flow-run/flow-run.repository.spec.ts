@@ -34,7 +34,9 @@ import {
   InMemorySecretStoreAdapter,
   SECRET_STORE_PORT,
 } from "@repo/core/test-utils/fake-adapters";
+import { queriesOn } from "@repo/core/test-utils/query-count";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
+import { CompiledQuery } from "kysely";
 import {
   afterEach,
   beforeEach,
@@ -42,6 +44,7 @@ import {
   expect,
   it,
   onTestFinished,
+  vi,
 } from "vitest";
 
 @Module({
@@ -274,6 +277,36 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           steps: [{ seq: 0, sessionId: idOf(104), earlier: [] }],
         },
       ]);
+    });
+
+    it("reads whole only the oldest run of each task, sub-flow runs left out", async () => {
+      await runs.save([run(2), run(3, { at: LATER }), run(4, { at: LATER })]);
+      await runs.save(
+        run(1, { at: new Date(0), parent: { runId: idOf(2), seq: 0 } }),
+      );
+      const readWhole = vi.spyOn(FlowSecretService.prototype, "runInputsOf");
+      onTestFinished(() => readWhole.mockRestore());
+
+      const oldest = await runs.oldestOf(["task-1", "no-such-task"]);
+
+      expect(oldest.map(({ id }) => id)).toEqual([idOf(2)]);
+      expect(readWhole.mock.calls).toEqual([[idOf(2)]]);
+      await expect(runs.oldestOf([])).resolves.toEqual([]);
+    });
+
+    it("looks for the oldest runs by the index on their task, not through every root run by the one on the parent", async () => {
+      await runs.save(run(1));
+      const tasks = Array.from({ length: 50 }, (_, index) => `task-${index}`);
+
+      const [search = ""] = await queriesOn("flow_run", () =>
+        runs.oldestOf(tasks),
+      );
+      const plan = CompiledQuery.raw(`explain query plan ${search}`, tasks);
+
+      const { rows } = await db.executeQuery<{ detail: string }>(plan);
+      expect(rows[0]?.detail).toContain(
+        "USING INDEX flow_run_task_key_unique (task_id=?)",
+      );
     });
 
     it("finds the runs of many sessions, by an earlier attempt too, however long the list is", async () => {

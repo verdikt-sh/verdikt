@@ -22,8 +22,10 @@ import {
   type StoredFlowRun,
 } from "@repo/core/modules/flow/mappers/flow-run.mapper";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { sql } from "kysely";
 
 const LATEST_SCAN = 5;
+const IS_ROOT_WITHOUT_PARENT_INDEX = sql<boolean>`+parent_run_id is null`;
 
 @Injectable()
 export class FlowRunRepository implements FlowRunRepositoryPort {
@@ -78,6 +80,39 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
     return this.withSteps(runs);
   }
 
+  public async oldestOf(
+    taskIds: readonly string[],
+  ): Promise<FlowRunAggregate[]> {
+    if (taskIds.length === 0) {
+      return [];
+    }
+    const rows = await this.db
+      .selectFrom("flow_run")
+      .select(["id", "task_id"])
+      .where("task_id", "in", taskIds)
+      .where(IS_ROOT_WITHOUT_PARENT_INDEX)
+      .orderBy("started_at")
+      .orderBy("id", "desc")
+      .execute();
+    const roots = Map.groupBy(rows, (row) => row.task_id);
+    const oldest = await this.withIds(
+      [...roots.values()].flatMap(([first]) => first?.id ?? []),
+    );
+    for (const { taskId } of oldest) {
+      roots.delete(taskId);
+    }
+    const later = await this.withIds(
+      [...roots.values()].flatMap(([, ...rest]) => rest.map(({ id }) => id)),
+    );
+    const laterById = new Map(later.map((run) => [run.id, run]));
+    return [
+      ...oldest,
+      ...[...roots.values()].flatMap((runs) =>
+        runs.flatMap(({ id }) => laterById.get(id) ?? []).slice(0, 1),
+      ),
+    ];
+  }
+
   public async latestOf(ref: FlowRef): Promise<FlowRunAggregate | null> {
     const runs = await this.db
       .selectFrom("flow_run")
@@ -128,6 +163,18 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
   ): Promise<FlowRunAggregate[]> {
     return readList(sessionIds, async (asked) =>
       this.withSteps(await this.playedIn(asked)),
+    );
+  }
+
+  private withIds(ids: readonly string[]): Promise<FlowRunAggregate[]> {
+    return readList(ids, async (asked) =>
+      this.withSteps(
+        await this.db
+          .selectFrom("flow_run")
+          .selectAll()
+          .where("id", "in", asked)
+          .execute(),
+      ),
     );
   }
 
