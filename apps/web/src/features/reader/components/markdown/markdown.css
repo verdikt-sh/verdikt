@@ -479,6 +479,14 @@
   background: var(--code);
 }
 
+[data-diff] [data-slice] {
+  display: block;
+}
+
+[data-diff] [data-slice]:not([data-near]) [data-line]::before {
+  position: static;
+}
+
 [data-diff] [data-line="added"] {
   background: var(--diff-added-line);
 }

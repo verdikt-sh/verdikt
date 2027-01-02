@@ -13,6 +13,7 @@ import {
   sizeWindowKeepingDeviceScale,
 } from "./comments-screen.js";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
+import { sendKeys, shortcut } from "./key-events.js";
 import { withApp } from "./launch-app.js";
 import { fakeClaude } from "./new-task-screen.js";
 import {
@@ -27,6 +28,7 @@ import {
   selectPassage,
   tab,
   taskDocumentRow,
+  taskPanel,
   textEnd,
   writeTaskDocument,
 } from "./reader-screen.js";
@@ -148,6 +150,49 @@ function measureFieldMirror(composer: Locator): Promise<FieldMirror> {
       drift: styled.length === count ? drift : Number.POSITIVE_INFINITY,
     };
   });
+}
+
+const LONG_CHANGE = `# Change
+
+## \`src/steps.ts\`
+
+Every step.
+
+\`\`\`diff
+${Array.from({ length: 1500 }, (_, index) => ` const step${index} = ${index};${index === 2 ? " wide".repeat(80) : ""}`).join("\n")}
+\`\`\`
+`;
+
+function unpinnedInView(shown: Locator): Promise<(string | null)[]> {
+  return shown.evaluate((element) => {
+    const view = element.getBoundingClientRect();
+    return [...element.querySelectorAll("[data-diff] [data-line]")]
+      .filter((line) => {
+        const { top, bottom } = line.getBoundingClientRect();
+        return bottom > view.top && top < view.bottom;
+      })
+      .filter(
+        (line) => getComputedStyle(line, "::before").position !== "sticky",
+      )
+      .map((line) => line.textContent);
+  });
+}
+
+function foundLine(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const [found] = CSS.highlights.get("reader-find-current") ?? [];
+    const line = found?.startContainer.parentElement?.closest("[data-line]");
+    return line?.textContent ?? null;
+  });
+}
+
+function pinnedNumbers(diff: Locator): Promise<number> {
+  return diff.evaluate(
+    (element) =>
+      [...element.querySelectorAll("[data-line]")].filter(
+        (line) => getComputedStyle(line, "::before").position === "sticky",
+      ).length,
+  );
 }
 
 test.afterEach(() => {
@@ -868,6 +913,58 @@ test("the open card under a block is at most 448 px wide", async () => {
       await expect(first).toHaveAttribute("aria-current", "true");
       const box = await first.boundingBox();
       expect(box?.width).toBeLessThanOrEqual(INLINE_WIDTH);
+    },
+    { env: fakeClaude() },
+  );
+});
+
+test("the line numbers of a long diff stay put when it scrolls sideways, wherever the reader is, and few of them are pinned at once", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await page.setViewportSize(WINDOW);
+      const { taskFolder } = await createTask(app, page, "Review the change");
+      writeTaskDocument(taskFolder, "change.md", LONG_CHANGE);
+      const shown = await openDocument(page, "change.md");
+      const diff = shown.locator("[data-diff]");
+      await expect(diff).toBeVisible();
+      await diff.evaluate((element) => {
+        element.scrollLeft = 200;
+      });
+
+      for (const place of [0, 0.5, 1, 0]) {
+        await shown.evaluate((element, at) => {
+          element.scrollTop = element.scrollHeight * at;
+        }, place);
+        await expect.poll(() => unpinnedInView(shown)).toEqual([]);
+      }
+      expect(await pinnedNumbers(diff)).toBeLessThan(600);
+
+      await diff.evaluate((element) => {
+        element.scrollLeft = 0;
+      });
+      await selectPassage(page, {
+        scope: diff,
+        from: "step3 ",
+        to: "step5",
+      });
+      expect(await selectedText(page)).toBe(
+        "step3 = 3;\nconst step4 = 4;\nconst step5",
+      );
+
+      await diff.evaluate((element) => {
+        element.scrollLeft = 200;
+      });
+      const find = taskPanel(page).getByRole("search");
+      await expect(async () => {
+        await sendKeys(app, shortcut("find"));
+        await expect(find.getByRole("textbox")).toBeFocused({ timeout: 1000 });
+      }).toPass();
+      await find.getByRole("textbox").fill("= 1499;");
+      await expect(find).toContainText("1 of 1");
+      await expect.poll(() => foundLine(page)).toBe(" const step1499 = 1499;");
+      await expect.poll(() => unpinnedInView(shown)).toEqual([]);
     },
     { env: fakeClaude() },
   );

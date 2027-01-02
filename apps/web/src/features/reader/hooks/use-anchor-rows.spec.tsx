@@ -89,7 +89,7 @@ function Rows({
           <ul>
             <li>
               First item
-              <div data-comment-host="" data-find-skip="">
+              <div data-testid="host" data-comment-host="" data-find-skip="">
                 <p>Reply text</p>
               </div>
             </li>
@@ -211,4 +211,53 @@ it("paints the draft as active and keeps it out of the clicks", () => {
   expect(rangesOf("reader-comment")).toEqual([]);
   fireEvent.click(screen.getByTestId("list"));
   expect(onSelect).not.toHaveBeenCalled();
+});
+
+function settled(): Promise<void> {
+  return act(async () => {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+}
+
+it("does not read the document again while its open thread changes", async () => {
+  render(<Rows mounted onSelect={() => undefined} />);
+  const query = vi.spyOn(screen.getByTestId("list"), "querySelectorAll");
+
+  textOf("Reply text").data = "Reply texts";
+  screen.getByTestId("host").append(document.createElement("textarea"));
+  await settled();
+
+  expect(query).not.toHaveBeenCalled();
+  expect(rangesOf("reader-comment")).toEqual(["limit"]);
+});
+
+it("paints again when a passage is redrawn in the same frame as its open thread", async () => {
+  render(<Rows mounted onSelect={() => undefined} />);
+
+  textOf("Reply text").data = "Reply texts";
+  const quote = document.createElement("span");
+  quote.textContent = "limit";
+  screen.getByText("We limit tokens").replaceChildren("We ", quote, " tokens");
+  await settled();
+
+  expect(rangesOf("reader-comment")).toEqual(["limit"]);
+  const highlight: unknown = CSS.highlights.get("reader-comment");
+  if (!(highlight instanceof FakeHighlight)) throw new Error("no highlight");
+  expect(highlight.ranges[0]?.startContainer.isConnected).toBe(true);
+});
+
+it("paints again when a thread opens and when it closes", async () => {
+  render(<Rows mounted onSelect={() => undefined} />);
+  const query = vi.spyOn(screen.getByTestId("list"), "querySelectorAll");
+  const host = screen.getByTestId("host");
+  const item = screen.getByText("First item");
+
+  host.remove();
+  await settled();
+  expect(query).toHaveBeenCalledTimes(1);
+
+  item.append(host);
+  await settled();
+  expect(query).toHaveBeenCalledTimes(2);
 });

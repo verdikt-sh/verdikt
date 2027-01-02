@@ -1,9 +1,11 @@
 import type { DiffLine } from "@repo/passage/diff-lines";
 import { ArrowUpRight, FileCode } from "lucide-react";
+import { useRef } from "react";
 
 import { Button } from "~/components/ui/button";
 import { SafeHtml } from "~/features/reader/components/markdown/safe-html";
 import { TokenLine } from "~/features/reader/components/token-line";
+import { useNearSlices } from "~/features/reader/hooks/use-near-slices";
 import { useTokens } from "~/features/reader/hooks/use-tokens";
 import type {
   ColouringInput,
@@ -34,6 +36,10 @@ type SideTokens = Record<DiffSide, Uint32Array | null>;
 
 const MIN_DIGITS = 2;
 
+const SLICE_LINES = 100;
+
+const SLICED_ABOVE = 400;
+
 function digitsOf(lines: readonly DiffLine[]): number {
   const widest = Math.max(
     0,
@@ -58,34 +64,45 @@ function DiffBody({
   tokens: SideTokens;
 }) {
   const digits = digitsOf(lines);
+  const slices =
+    lines.length > SLICED_ABOVE ? Math.ceil(lines.length / SLICE_LINES) : 0;
+  const diff = useRef<HTMLPreElement>(null);
+  useNearSlices(diff, slices);
+  const drawn = lines.map((line, index) => {
+    const end = index < lines.length - 1 ? "\n" : "";
+    const row = rows[index] ?? null;
+    return (
+      <span
+        key={index}
+        data-line={line.kind}
+        data-gutter={gutterOf(line, digits)}
+      >
+        {line.kind === "hunk" ? null : (
+          <span data-mark="">{line.text.slice(0, 1)}</span>
+        )}
+        {row === null ? (
+          line.text
+        ) : (
+          <TokenLine
+            text={line.text.slice(1)}
+            tokens={tokens[row.side]}
+            line={row.line}
+          />
+        )}
+        {end}
+      </span>
+    );
+  });
   return (
-    <pre data-diff="">
+    <pre ref={diff} data-diff="">
       <code>
-        {lines.map((line, index) => {
-          const end = index < lines.length - 1 ? "\n" : "";
-          const row = rows[index] ?? null;
-          return (
-            <span
-              key={index}
-              data-line={line.kind}
-              data-gutter={gutterOf(line, digits)}
-            >
-              {line.kind === "hunk" ? null : (
-                <span data-mark="">{line.text.slice(0, 1)}</span>
-              )}
-              {row === null ? (
-                line.text
-              ) : (
-                <TokenLine
-                  text={line.text.slice(1)}
-                  tokens={tokens[row.side]}
-                  line={row.line}
-                />
-              )}
-              {end}
-            </span>
-          );
-        })}
+        {slices === 0
+          ? drawn
+          : Array.from({ length: slices }, (_, slice) => (
+              <span key={slice} data-slice="">
+                {drawn.slice(slice * SLICE_LINES, (slice + 1) * SLICE_LINES)}
+              </span>
+            ))}
       </code>
     </pre>
   );
