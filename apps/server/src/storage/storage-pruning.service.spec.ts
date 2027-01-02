@@ -9,6 +9,7 @@ import type {
   StoragePolicy,
 } from "~/storage/domain/storage-policy";
 import type {
+  Leftovers,
   StoredKind,
   StoredKindName,
   StoredSize,
@@ -86,14 +87,19 @@ function pruningOf(
   {
     find,
     isHeld = () => false,
+    leftovers = [],
   }: {
     find: (kind: StoredKindName) => StoragePolicy | null;
     isHeld?: () => boolean;
+    leftovers?: Leftovers[];
   },
 ) {
   const registry = new StoredKindsService();
   for (const kind of kinds) {
     registry.register(kind);
+  }
+  for (const left of leftovers) {
+    registry.registerLeftovers(left);
   }
   const info = vi.fn();
   const warn = vi.fn();
@@ -359,6 +365,49 @@ describe("StoragePruningService", () => {
       revision: 2,
       size: { bytes: 40, count: 4 },
     });
+  });
+
+  it("erases each hour what has been left for seven days, but during a hold", async () => {
+    const erase = vi.fn<Leftovers["erase"]>((_before, onDeleted) => {
+      onDeleted({ bytes: 40, count: 4 });
+      return Promise.resolve();
+    });
+    let isHeld = true;
+    const { pruning, info } = pruningOf([], {
+      find: () => null,
+      isHeld: () => isHeld,
+      leftovers: [{ name: "replaced documents", erase }],
+    });
+
+    await pruning.pruneAll();
+    expect(erase).not.toHaveBeenCalled();
+
+    isHeld = false;
+    await pruning.pruneAll();
+    expect(erase).toHaveBeenCalledExactlyOnceWith(
+      new Date("2026-12-03T10:00:00.000Z"),
+      expect.any(Function),
+    );
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      "leftovers of the storage were erased",
+      { leftovers: "replaced documents", rows: 4, bytes: 40 },
+    );
+  });
+
+  it("goes on with the other leftovers when some cannot be erased", async () => {
+    const erase = vi.fn<Leftovers["erase"]>(() => Promise.resolve());
+    const { pruning, warn } = pruningOf([], {
+      find: () => null,
+      leftovers: [
+        { name: "broken", erase: () => Promise.reject(new Error("no store")) },
+        { name: "replaced documents", erase },
+      ],
+    });
+
+    await pruning.pruneAll();
+
+    expect(warn).toHaveBeenCalledOnce();
+    expect(erase).toHaveBeenCalledOnce();
   });
 
   it("warns of a kind no module stores", async () => {

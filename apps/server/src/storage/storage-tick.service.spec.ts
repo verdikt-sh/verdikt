@@ -129,7 +129,6 @@ describe("StorageTickService", () => {
       { ...unlimited, kind: "frictions" },
       { ...unlimited, kind: "skill-uses" },
       { ...unlimited, kind: "load" },
-      { ...unlimited, kind: "replaced-documents" },
     ]);
   });
 

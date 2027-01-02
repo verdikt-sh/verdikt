@@ -11,8 +11,6 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addColumn("org_id", "text", (column) => column.notNull())
     .addColumn("content_hash", "text", (column) => column.notNull())
     .addColumn("size", "integer", (column) => column.notNull())
-    .addColumn("owner", "text", (column) => column.notNull())
-    .addColumn("task_id", "text", (column) => column.notNull())
     .addColumn("replaced_at", "timestamptz", (column) => column.notNull())
     .addPrimaryKeyConstraint("replaced_document_pkey", [
       "org_id",
@@ -21,9 +19,9 @@ export async function up(db: Kysely<any>): Promise<void> {
     .execute();
   await sql`
     insert into replaced_document
-      (org_id, content_hash, size, owner, task_id, replaced_at)
+      (org_id, content_hash, size, replaced_at)
     select distinct on (org_id, content_hash)
-      org_id, content_hash, size, owner, task_id, deleted_at
+      org_id, content_hash, size, deleted_at
     from document
     where deleted_at is not null
       and pruned_through is null

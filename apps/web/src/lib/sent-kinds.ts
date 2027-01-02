@@ -43,9 +43,9 @@ export const SENT_KINDS: readonly SentKind[] = [
   },
   {
     kind: "side",
-    name: "The rest of a conversation",
+    name: "Subagents and large results",
     detail:
-      "Subagents, large results and Grok's session. Needed to continue it from the server. Can hold code.",
+      "Needed to continue a conversation from the server. Includes Grok's session. Can hold code.",
   },
   {
     kind: "usage",

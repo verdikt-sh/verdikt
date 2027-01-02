@@ -39,7 +39,7 @@ it("lists everything that is sent by the usual rules when none are known", () =>
     Documents: "Always",
     Costs: "Always",
     Conversations: "Always",
-    "The rest of a conversation": "Your choice, off",
+    "Subagents and large results": "Your choice, off",
     "Skill and flow uses": "Always",
     Frictions: "Always",
     "Load of the computer": "Your choice, off",
@@ -92,7 +92,7 @@ it("sends the rest of a conversation only with the conversation", () => {
         { kind: "side", sends: true },
       ]),
     }),
-  ).toMatchObject({ "The rest of a conversation": "Your choice, off" });
+  ).toMatchObject({ "Subagents and large results": "Your choice, off" });
 });
 
 it("leaves out what the server never copies", () => {

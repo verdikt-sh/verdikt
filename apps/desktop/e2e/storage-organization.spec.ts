@@ -188,7 +188,7 @@ test("what the organization requires or does not accept is locked, and the rest 
   await launch(run, async (app) => {
     const page = await connectedApp(app, "light");
     await openStorage(page, "Northwind");
-    await expect(sentLine(page, "The rest of a conversation")).toContainText(
+    await expect(sentLine(page, "Subagents and large results")).toContainText(
       "Required by Northwind",
     );
     await expect(sentLine(page, "Costs")).toContainText(

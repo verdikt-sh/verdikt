@@ -21,7 +21,6 @@ it("offers an age, or a time once the task is archived", () => {
   expect(
     labelsOf(
       ageChoices({
-        kind: "conversations",
         knowsArchive: true,
         current: FOREVER,
       }),
@@ -41,22 +40,8 @@ it("offers an age, or a time once the task is archived", () => {
 
 it("offers ages alone on a server that does not know the archive", () => {
   expect(
-    labelsOf(
-      ageChoices({ kind: "documents", knowsArchive: false, current: FOREVER }),
-    ),
+    labelsOf(ageChoices({ knowsArchive: false, current: FOREVER })),
   ).toEqual([[null, ["Forever", "30 days", "90 days", "1 year"]]]);
-});
-
-it("keeps replaced documents for less, whatever the archive", () => {
-  expect(
-    labelsOf(
-      ageChoices({
-        kind: "replaced-documents",
-        knowsArchive: true,
-        current: FOREVER,
-      }),
-    ),
-  ).toEqual([[null, ["Forever", "30 days", "90 days"]]]);
 });
 
 it("keeps offering a rule that is not among the usual ones", () => {
@@ -64,9 +49,8 @@ it("keeps offering a rule that is not among the usual ones", () => {
 
   expect(ageLabel(current)).toBe("45 days, or 1 day after archive");
   expect(
-    ageChoices({ kind: "load", knowsArchive: true, current }).find(
-      ({ id }) => id === "45/1",
-    )?.value,
+    ageChoices({ knowsArchive: true, current }).find(({ id }) => id === "45/1")
+      ?.value,
   ).toEqual(current);
   expect(labelsOf(sizeChoices(50_000_000_000, "kind"))).toEqual([
     [null, ["No limit", "10 GB", "20 GB", "40 GB", "50 GB", "80 GB"]],

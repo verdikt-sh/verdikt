@@ -148,7 +148,6 @@ describe("GetStorageQueryHandler", () => {
         { ...UNSET, kind: "frictions" },
         { ...UNSET, kind: "skill-uses" },
         { ...UNSET, kind: "load" },
-        { ...UNSET, kind: "replaced-documents", canStop: false },
       ],
       fixedKinds: [
         { kind: "costs", bytes: 0, count: 0 },
@@ -200,7 +199,6 @@ describe("GetStorageQueryHandler", () => {
       kinds: [
         { kind: "conversations", bytes: 5_000_000_000, count: 2 },
         { kind: "documents", bytes: 20 },
-        { bytes: 0 },
         { bytes: 0 },
         { bytes: 0 },
         { bytes: 0 },

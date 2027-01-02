@@ -91,6 +91,7 @@ beforeAll(async () => {
     registerFixed: (kind: FixedKind) => {
       fixed.set(kind.name, kind);
     },
+    registerLeftovers: () => undefined,
     registerTasks: (registered: StoredTasks) => {
       tasks = registered;
     },
@@ -127,7 +128,6 @@ beforeAll(async () => {
       accounts,
       clock,
       storage,
-      replaced,
     ),
     new StoredFrictionsService(
       new FrictionRepository(db),
@@ -150,7 +150,6 @@ beforeAll(async () => {
 afterEach(async () => {
   await db.deleteFrom("conversation_copy").execute();
   await db.deleteFrom("document").execute();
-  await db.deleteFrom("replaced_document").execute();
   await db.deleteFrom("comment").execute();
   await db.deleteFrom("comment_thread").execute();
   await db.deleteFrom("friction").execute();
@@ -276,20 +275,6 @@ async function addDocument(document: {
       path: randomUUIDv7(),
       content_hash: document.hash,
       size: document.size,
-    })
-    .execute();
-}
-
-async function addReplaced(orgId: string, at: Date): Promise<void> {
-  await db
-    .insertInto("replaced_document")
-    .values({
-      org_id: orgId,
-      content_hash: randomUUIDv7(),
-      size: 700,
-      owner: "member-alex",
-      task_id: "task-1",
-      replaced_at: at,
     })
     .execute();
 }
@@ -559,7 +544,6 @@ const ADD_AGED: Record<
   frictions: (orgId, at) => addFriction(orgId, { at }),
   "skill-uses": addUse,
   load: (orgId, at) => (orgId === OURS ? addLoadHour(at) : Promise.resolve()),
-  "replaced-documents": addReplaced,
 };
 
 describe("a stored kind that can be pruned", () => {
@@ -679,7 +663,6 @@ describe("a stored kind that can be pruned", () => {
     "frictions",
     "skill-uses",
     "load",
-    "replaced-documents",
   ] as const)(
     "counts what an archived task leaves out of the size of the rest: %s",
     async (name) => {

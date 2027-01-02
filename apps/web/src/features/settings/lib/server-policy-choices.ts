@@ -15,7 +15,6 @@ export type ServerPolicyChoice<Value> = {
 };
 
 type AgeOffer = {
-  kind: string;
   knowsArchive: boolean;
   current: ServerPolicyAge;
 };
@@ -27,8 +26,6 @@ const GIGABYTE = 1_000_000_000;
 const YEAR = 365;
 
 const AGES = [30, 90, YEAR];
-
-const REPLACED_AGES = [30, 90];
 
 const KIND_SIZES = [10, 20, 40, 80];
 
@@ -70,21 +67,18 @@ function ageChoice(age: ServerPolicyAge): ServerPolicyChoice<ServerPolicyAge> {
 }
 
 export function ageChoices({
-  kind,
   knowsArchive,
   current,
 }: AgeOffer): ServerPolicyChoice<ServerPolicyAge>[] {
-  const isReplaced = kind === "replaced-documents";
-  const plain = [null, ...(isReplaced ? REPLACED_AGES : AGES)].map((days) =>
+  const plain = [null, ...AGES].map((days) =>
     ageChoice({ maxAgeDays: days, afterArchiveDays: null }),
   );
-  const archived =
-    isReplaced || !knowsArchive
-      ? []
-      : AGES.map((days) => ({
-          ...ageChoice({ maxAgeDays: null, afterArchiveDays: days }),
-          heading: "Once the task is archived",
-        }));
+  const archived = !knowsArchive
+    ? []
+    : AGES.map((days) => ({
+        ...ageChoice({ maxAgeDays: null, afterArchiveDays: days }),
+        heading: "Once the task is archived",
+      }));
   const isListed = [...plain, ...archived].some(
     ({ id }) => id === ageId(current),
   );

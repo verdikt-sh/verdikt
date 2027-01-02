@@ -9,8 +9,6 @@ import type { SyncTransaction } from "~/sync/database/sync.tables";
 export interface DocumentBefore {
   hash: string;
   size: number;
-  owner: string;
-  taskId: string;
   isLive: boolean;
 }
 
@@ -63,8 +61,6 @@ export async function recordReplaced(
   }
   const replaced = {
     size: givenUp.size,
-    owner: givenUp.owner,
-    task_id: givenUp.taskId,
     replaced_at: at,
   };
   await trx

@@ -19,7 +19,6 @@ describe("needsStoragePolicies", () => {
   it.each([
     { afterArchiveDays: 7 },
     { whenFull: "stop" },
-    { kind: "replaced-documents" },
   ] satisfies Partial<StoragePolicyLimits>[])(
     "needs a server that offers the storage policies for %o",
     (changed) => {

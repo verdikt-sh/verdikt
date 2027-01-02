@@ -8,7 +8,6 @@ export type FixedKind = { kind: string; name: string; kept: string };
 const PRUNABLE: readonly PrunableKind[] = [
   "conversations",
   "documents",
-  "replaced-documents",
   "load",
   "comments",
   "skill-uses",

@@ -70,8 +70,7 @@ export type PrunableKind =
   | "comments"
   | "frictions"
   | "skill-uses"
-  | "load"
-  | "replaced-documents";
+  | "load";
 
 export interface StoragePolicyLimits extends StoragePolicyRules {
   kind: PrunableKind;

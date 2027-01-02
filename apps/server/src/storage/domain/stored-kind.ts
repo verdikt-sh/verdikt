@@ -7,8 +7,9 @@ export const STORED_KINDS = [
   "frictions",
   "skill-uses",
   "load",
-  "replaced-documents",
 ] as const;
+
+export const LEFTOVERS_ERASED = "leftovers of the storage were erased";
 
 export const STORAGE_PRUNED = "the storage of a kind was pruned";
 
@@ -51,6 +52,11 @@ export interface StoredShare extends StoredSize {
 export interface FixedKind {
   name: FixedKindName;
   measure(): Promise<StoredSize>;
+}
+
+export interface Leftovers {
+  name: string;
+  erase(before: Date, onDeleted: OnDeleted): Promise<void>;
 }
 
 export interface StoredKind {

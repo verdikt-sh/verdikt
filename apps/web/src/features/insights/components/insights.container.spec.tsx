@@ -1456,7 +1456,7 @@ it("says who sends what, the reader first, and the rule of each kind", async () 
       ["Documents", "Sends", "Sends", "Required"],
       ["Costs", "Sends", "Not known", "Member decides"],
       ["Conversations", "Sends", "Sends", "Member decides"],
-      ["The rest of a conversation", "Sends", "Sends", "Member decides"],
+      ["Subagents and large results", "Sends", "Sends", "Member decides"],
       ["Skill and flow uses", "Sends", "Sends", "Member decides"],
       ["Frictions", "Sends", "Sends", "Member decides"],
       ["Load of the computer", "Sends", "Does not send", "Member decides"],

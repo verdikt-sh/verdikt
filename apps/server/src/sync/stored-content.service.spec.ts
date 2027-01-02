@@ -37,7 +37,7 @@ import { DocumentsService } from "~/documents/documents.service";
 import { blobKeyOf } from "~/documents/domain/document/blob-key";
 import { SYNC_CHANNEL } from "~/libs/postgres/sync-sequence";
 import type { PruneLimits } from "~/storage/domain/row-prune";
-import type { StoredKind } from "~/storage/domain/stored-kind";
+import type { Leftovers, StoredKind } from "~/storage/domain/stored-kind";
 import type { StorageService } from "~/storage/storage.service";
 import { PushMutationsCommand } from "~/sync/commands/push-mutations/push-mutations.command";
 import { PushMutationsCommandHandler } from "~/sync/commands/push-mutations/push-mutations.command-handler";
@@ -87,6 +87,7 @@ let blobs: InMemoryBlobStoreAdapter;
 let sync: SyncRepositoryPort;
 let blobsService: DocumentBlobsService;
 let kinds: Map<string, StoredKind>;
+let leftovers: Leftovers;
 
 const accounts = { organizationId: () => OURS } as AccountsService;
 
@@ -130,6 +131,9 @@ beforeEach(async () => {
       kinds.set(kind.name, kind);
     },
     registerFixed: () => undefined,
+    registerLeftovers: (registered: Leftovers) => {
+      leftovers = registered;
+    },
     registerTasks: () => undefined,
   } as unknown as StorageService;
   new StoredContentService(
@@ -139,7 +143,6 @@ beforeEach(async () => {
     accounts,
     new ClockService(new FakeClockAdapter(NOW)),
     storage,
-    replaced,
   ).onModuleInit();
   await db
     .insertInto("task")
@@ -163,7 +166,7 @@ afterAll(async () => {
 });
 
 async function prune(
-  kind: "documents" | "comments" | "replaced-documents",
+  kind: "documents" | "comments",
   limits: PruneLimits,
 ): Promise<void> {
   await kinds.get(kind)?.prune(limits, () => undefined);
@@ -470,8 +473,24 @@ describe("the content of a deleted document", () => {
   });
 });
 
-function measured() {
-  return kinds.get("replaced-documents")?.measure();
+const JUST_AFTER = new Date(NOW.getTime() + 1);
+
+async function eraseBefore(before: Date) {
+  const erased = { bytes: 0, count: 0 };
+  await leftovers.erase(before, ({ bytes, count }) => {
+    erased.bytes += bytes;
+    erased.count += count;
+  });
+  return erased;
+}
+
+async function replacedHashes(): Promise<string[]> {
+  const rows = await db
+    .selectFrom("replaced_document")
+    .select("content_hash")
+    .orderBy("content_hash")
+    .execute();
+  return rows.map((row) => row.content_hash);
 }
 
 async function savedContent(hash: string, id: string): Promise<void> {
@@ -482,21 +501,19 @@ async function savedContent(hash: string, id: string): Promise<void> {
 }
 
 describe("the content a document no longer has", () => {
-  const LIMITED: PruneLimits = { ...NOTHING, keep: true };
-
-  it("is kept and measured until its own policy deletes it", async () => {
+  it("is kept until it is old enough, whatever the policy of the documents", async () => {
     const id = randomUUIDv7();
     await savedContent(hashOf("1"), id);
     await savedContent(hashOf("2"), id);
     await savedContent(hashOf("3"), id);
 
-    await expect(measured()).resolves.toEqual({ bytes: 128, count: 2 });
+    await expect(replacedHashes()).resolves.toEqual([hashOf("1"), hashOf("2")]);
     await prune("documents", NINETY_DAYS);
     await expect(held(hashOf("1"))).resolves.toBe(true);
 
-    await prune("replaced-documents", NOTHING);
+    await eraseBefore(JUST_AFTER);
 
-    await expect(measured()).resolves.toEqual({ bytes: 0, count: 0 });
+    await expect(replacedHashes()).resolves.toEqual([]);
     await expect(held(hashOf("1"))).resolves.toBe(false);
     await expect(held(hashOf("2"))).resolves.toBe(false);
     await expect(held(hashOf("3"))).resolves.toBe(true);
@@ -508,8 +525,8 @@ describe("the content a document no longer has", () => {
     await savedContent(hashOf("2"), id);
     await savedContent(hashOf("1"), id);
 
-    await expect(measured()).resolves.toEqual({ bytes: 64, count: 1 });
-    await prune("replaced-documents", NOTHING);
+    await expect(replacedHashes()).resolves.toEqual([hashOf("2")]);
+    await eraseBefore(JUST_AFTER);
 
     await expect(held(hashOf("1"))).resolves.toBe(true);
     await expect(held(hashOf("2"))).resolves.toBe(false);
@@ -521,12 +538,12 @@ describe("the content a document no longer has", () => {
     await savedContent(hashOf("1"), second);
     await savedContent(hashOf("2"), first);
 
-    await expect(measured()).resolves.toEqual({ bytes: 0, count: 0 });
-    await prune("replaced-documents", NOTHING);
+    await expect(replacedHashes()).resolves.toEqual([]);
+    await eraseBefore(JUST_AFTER);
     await expect(held(hashOf("1"))).resolves.toBe(true);
 
     await savedContent(hashOf("3"), second);
-    await expect(measured()).resolves.toEqual({ bytes: 64, count: 1 });
+    await expect(replacedHashes()).resolves.toEqual([hashOf("1")]);
   });
 
   it("goes with the last document that had it when the documents are pruned", async () => {
@@ -539,7 +556,7 @@ describe("the content a document no longer has", () => {
 
     await prune("documents", NOTHING);
 
-    await expect(measured()).resolves.toEqual({ bytes: 0, count: 0 });
+    await expect(replacedHashes()).resolves.toEqual([]);
     await expect(held(hashOf("1"))).resolves.toBe(false);
   });
 
@@ -548,8 +565,6 @@ describe("the content a document no longer has", () => {
     const record = {
       org_id: OURS,
       size: 64,
-      owner: ALEX,
-      task_id: TASK,
       replaced_at: OLD,
     };
     await db
@@ -591,7 +606,7 @@ describe("the content a document no longer has", () => {
       { status: "applied" },
       { status: "applied" },
     ]);
-    await expect(measured()).resolves.toEqual({ bytes: 64, count: 1 });
+    await expect(replacedHashes()).resolves.toEqual([hashOf("1")]);
   });
 
   it("lets two documents swap their contents at once", async () => {
@@ -609,7 +624,7 @@ describe("the content a document no longer has", () => {
       ).resolves.toMatchObject([{ status: "applied" }, { status: "applied" }]);
     }
 
-    await expect(measured()).resolves.toEqual({ bytes: 0, count: 0 });
+    await expect(replacedHashes()).resolves.toEqual([]);
   });
 
   it("is what a deleted document leaves", async () => {
@@ -620,40 +635,53 @@ describe("the content a document no longer has", () => {
       apply(documentDeletion(hashOf("1"), id)),
     ).resolves.toMatchObject({ status: "applied" });
 
-    await expect(measured()).resolves.toEqual({ bytes: 64, count: 1 });
+    await expect(replacedHashes()).resolves.toEqual([hashOf("1")]);
   });
 
-  it("leaves the oldest first, past its age and past its size", async () => {
+  it("goes once old enough, and not during a hold", async () => {
     for (const [letter, replacedAt] of [
       ["1", OLD],
       ["2", RECENT],
       ["3", NOW],
     ] as const) {
+      await blobs.put({
+        key: blobKeyOf(OURS, hashOf(letter)),
+        bytes: Buffer.from("x"),
+      });
       await db
         .insertInto("replaced_document")
         .values({
           org_id: OURS,
           content_hash: hashOf(letter),
           size: 10,
-          owner: ALEX,
-          task_id: TASK,
           replaced_at: replacedAt,
         })
         .execute();
     }
+    await sql`insert into storage_hold (org_id, mark, held_until)
+      values (${OURS}, 1, now() + interval '1 day')`.execute(db);
 
-    await prune("replaced-documents", { ...LIMITED, maxAgeDays: 90 });
-    await expect(measured()).resolves.toEqual({ bytes: 20, count: 2 });
+    await expect(eraseBefore(NOW)).resolves.toEqual({ bytes: 0, count: 0 });
+    await expect(held(hashOf("1"))).resolves.toBe(true);
 
-    await prune("replaced-documents", { ...LIMITED, maxBytes: 15 });
-    await expect(measured()).resolves.toEqual({ bytes: 10, count: 1 });
+    await sql`truncate storage_hold`.execute(db);
+    await expect(eraseBefore(NOW)).resolves.toEqual({ bytes: 20, count: 2 });
+    await expect(replacedHashes()).resolves.toEqual([hashOf("3")]);
+    await expect(held(hashOf("1"))).resolves.toBe(false);
+    await expect(held(hashOf("3"))).resolves.toBe(true);
+  });
 
-    await db
-      .updateTable("task")
-      .set({ archived_at: OLD, archive_seen_at: OLD })
-      .execute();
-    await prune("replaced-documents", { ...LIMITED, archivedBefore: RECENT });
-    await expect(measured()).resolves.toEqual({ bytes: 0, count: 0 });
+  it("is erased at the next hour when the store failed", async () => {
+    const id = randomUUIDv7();
+    await savedContent(hashOf("1"), id);
+    await savedContent(hashOf("2"), id);
+    vi.spyOn(blobs, "delete").mockRejectedValueOnce(new Error("no store"));
+
+    await expect(eraseBefore(JUST_AFTER)).rejects.toThrow("no store");
+    await expect(replacedHashes()).resolves.toEqual([hashOf("1")]);
+    await eraseBefore(JUST_AFTER);
+
+    await expect(held(hashOf("1"))).resolves.toBe(false);
   });
 });
 

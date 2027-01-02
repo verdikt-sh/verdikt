@@ -725,7 +725,7 @@ it("lists what the rules of the organization send, before joining it", async () 
     "Tasks, comments and labelsThe shared board is made of them. Their activity goes too, and a private copy of your automations.Always",
     "DocumentsEvery member can read them.Your choice, on",
     "ConversationsOnly their author can read them.Always",
-    expect.stringMatching(/^The rest of a conversation.*Your choice, off$/u),
+    expect.stringMatching(/^Subagents and large results.*Your choice, off$/u),
     expect.stringMatching(/^Skill and flow uses.*Always$/u),
     expect.stringMatching(/^Frictions.*Always$/u),
     expect.stringMatching(/^Load of the computer.*Your choice, off$/u),

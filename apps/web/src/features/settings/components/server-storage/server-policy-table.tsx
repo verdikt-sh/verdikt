@@ -70,7 +70,6 @@ type ServerPolicyRowProps = Shown & { row: ServerPolicyRow };
 
 type RuleCellsProps = Omit<Shown, "showsSizes" | "changes"> & {
   name: string;
-  kind: string;
   rules: InsightsPolicyRules;
   canStop: boolean;
   onEdit: ((edit: ServerPolicyEdit, opener: HTMLElement | null) => void) | null;
@@ -167,7 +166,6 @@ function PrunableRow({
       {rules.keep ? (
         <RuleCells
           name={name}
-          kind={row.kind}
           rules={rules}
           canStop={row.canStop}
           knowsNewRules={knowsNewRules}
@@ -236,7 +234,6 @@ function KeepControl({
 
 function RuleCells({
   name,
-  kind,
   rules,
   canStop,
   knowsNewRules,
@@ -257,7 +254,6 @@ function RuleCells({
             className="min-w-46"
             value={ageId(rules)}
             options={ageChoices({
-              kind,
               knowsArchive: knowsNewRules,
               current: rules,
             })}
@@ -325,7 +321,9 @@ function PendingDeletion({
   return (
     <div className="mt-1 flex items-center gap-1.5">
       <span className="text-item-detail text-warning">
-        {bytes === 0 ? `Changes on ${day}` : `Deletes ${what} on ${day}`}
+        {bytes === 0
+          ? `New rule starts on ${day}`
+          : `Deletes ${what} on ${day}`}
       </span>
       {onUndo !== null && (
         <Button

@@ -25,7 +25,6 @@ const KIND_NAMES: Record<z.infer<typeof insightsPrunableKindSchema>, string> = {
   frictions: "Frictions",
   "skill-uses": "Skill and flow uses",
   load: "Load history",
-  "replaced-documents": "Deleted and replaced documents",
 };
 
 const NAMES = new Map(Object.entries(KIND_NAMES));

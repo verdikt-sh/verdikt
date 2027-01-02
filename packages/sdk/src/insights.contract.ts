@@ -271,7 +271,6 @@ export const insightsPrunableKindSchema = z.enum([
   "frictions",
   "skill-uses",
   "load",
-  "replaced-documents",
 ]);
 
 export const insightsStorageLimitsInputSchema = z.strictObject({

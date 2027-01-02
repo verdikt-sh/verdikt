@@ -165,7 +165,7 @@ function kindOf(
     percent: null,
     runningOut: false,
     heldBytes: 0,
-    canStop: kind !== "replaced-documents",
+    canStop: kind !== "comments",
     pending: null,
     policy: { ...RULES, revision: 1 },
     ...over,
@@ -187,7 +187,7 @@ function storageWith(
         bytes: 14.2 * GB,
         ...conversations,
       }),
-      kindOf("replaced-documents"),
+      kindOf("comments"),
       kindOf("documents"),
     ],
     fixedKinds: [{ kind: "costs", bytes: 35_000_000, count: 1 }],
@@ -318,7 +318,7 @@ it("shows what members send, each with its rule, and never requires the load", a
     await screen.findByRole("radiogroup", { name: "Documents" }),
   ).toBeInTheDocument();
   expect(rule("Documents", "Required")).toBeChecked();
-  expect(rule("The rest of a conversation", "Member decides")).toBeChecked();
+  expect(rule("Subagents and large results", "Member decides")).toBeChecked();
   const load = screen.getByRole("radiogroup", { name: "Load of the computer" });
   expect(
     within(load)
@@ -336,10 +336,10 @@ it("shows what members send, each with its rule, and never requires the load", a
 it("asks before it requires a kind, then requires it on the revision it read", async () => {
   open();
   await screen.findByRole("radiogroup", { name: "Documents" });
-  await userEvent.click(rule("The rest of a conversation", "Required"));
+  await userEvent.click(rule("Subagents and large results", "Required"));
 
   const dialog = await screen.findByRole("dialog", {
-    name: "Require the rest of a conversation?",
+    name: "Require subagents and large results?",
   });
   expect(dialog).toHaveTextContent(
     "Every member's app starts sending it now, without a choice. What members already have is sent too.",
@@ -359,7 +359,7 @@ it("asks before it requires a kind, then requires it on the revision it read", a
   });
   await waitFor(() => {
     expect(host.notify).toHaveBeenCalledWith("SERVER_STORAGE.NOW_REQUIRED", {
-      name: "The rest of a conversation",
+      name: "Subagents and large results",
     });
   });
 });
@@ -406,7 +406,7 @@ it("says that no conversation is sent to a server that keeps none", async () => 
     screen.queryByRole("radiogroup", { name: "Conversations" }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("radiogroup", { name: "The rest of a conversation" }),
+    screen.queryByRole("radiogroup", { name: "Subagents and large results" }),
   ).not.toBeInTheDocument();
 });
 
@@ -432,11 +432,11 @@ it.each([
 it("requires nothing when the admin cancels", async () => {
   open();
   await screen.findByRole("radiogroup", { name: "Documents" });
-  await userEvent.click(rule("The rest of a conversation", "Required"));
+  await userEvent.click(rule("Subagents and large results", "Required"));
 
   await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
 
-  expect(rule("The rest of a conversation", "Member decides")).toBeChecked();
+  expect(rule("Subagents and large results", "Member decides")).toBeChecked();
   expect(host.setSendRule).not.toHaveBeenCalled();
 });
 
@@ -563,8 +563,8 @@ it("lists what the server keeps of each kind, and what it always keeps", async (
       "14.2 GB71%",
     ],
     ["Documents", "", "Forever", "No limit", "–", "2 MB"],
-    ["Deleted and replaced documents", "", "Forever", "No limit", "–", "2 MB"],
     ["Load history", "", "Forever", "No limit", "–", "2 MB"],
+    ["Comments", "", "Forever", "No limit", "–", "2 MB"],
     ["Costs", "Always, for the reports", "35 MB"],
     [
       "Tasks, labels and activity",
@@ -599,7 +599,7 @@ it("offers what to do when full once all kinds share a limit", async () => {
   await choose("Documents: when full Delete the oldest", "Stop receiving");
   expect(
     screen.queryByRole("combobox", {
-      name: "Deleted and replaced documents: when full Delete the oldest",
+      name: "Comments: when full Delete the oldest",
     }),
   ).not.toBeInTheDocument();
 

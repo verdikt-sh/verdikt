@@ -9,11 +9,13 @@ import {
 } from "~/storage/database/storage-policy.repository.port";
 import type { PruneLimits } from "~/storage/domain/row-prune";
 import {
+  DELETION_DELAY_MS,
   KEEP_ALL,
   limitsInForce,
   pruneLimitsOf,
 } from "~/storage/domain/storage-policy";
 import {
+  LEFTOVERS_ERASED,
   STORAGE_PRUNED,
   type StoredKindName,
 } from "~/storage/domain/stored-kind";
@@ -51,6 +53,7 @@ export class StoragePruningService {
     for (const { name } of this.kinds.all()) {
       hasChanged = (await this.prune(name)) || hasChanged;
     }
+    await this.eraseLeftovers();
     return hasChanged;
   }
 
@@ -128,6 +131,34 @@ export class StoragePruningService {
             err: error,
           });
         }
+      }
+    }
+  }
+
+  private async eraseLeftovers(): Promise<void> {
+    const before = new Date(this.clock.now().getTime() - DELETION_DELAY_MS);
+    for (const leftovers of this.kinds.leftovers()) {
+      let rows = 0;
+      let bytes = 0;
+      try {
+        if (!(await this.hold.isHeld())) {
+          await leftovers.erase(before, (deleted) => {
+            rows += deleted.count;
+            bytes += deleted.bytes;
+          });
+        }
+      } catch (error) {
+        this.logger.warn("the leftovers could not be erased", {
+          leftovers: leftovers.name,
+          err: error,
+        });
+      }
+      if (rows > 0) {
+        this.logger.info(LEFTOVERS_ERASED, {
+          leftovers: leftovers.name,
+          rows,
+          bytes,
+        });
       }
     }
   }
