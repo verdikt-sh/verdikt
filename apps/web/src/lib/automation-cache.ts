@@ -44,13 +44,18 @@ export function creationOf(
 
 export function withCreated(
   { automations }: AutomationList,
-  { id, repoName, input: { name, flow, repoId, cron } }: AutomationCreation,
+  {
+    id,
+    repoName,
+    input: { orgId, name, flow, repoId, cron },
+  }: AutomationCreation,
 ): AutomationList {
   return {
     automations: [
       ...automations,
       {
         id,
+        orgId,
         name,
         flow: { id: null, ...flow },
         repo: { id: repoId, name: repoName, remote: null },

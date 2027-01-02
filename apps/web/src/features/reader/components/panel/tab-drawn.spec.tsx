@@ -159,7 +159,7 @@ function memberTab(path: string, kind: DocumentKind) {
     ],
     next: 0,
   };
-  client.setQueryData(memberTaskQuery(TASK_ID).queryKey, view);
+  client.setQueryData(memberTaskQuery(TASK_ID, null).queryKey, view);
   return tabOf(client, {
     path,
     source: { kind: "member", owner: { name: "Grace Hopper" } },

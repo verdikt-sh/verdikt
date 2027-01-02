@@ -30,7 +30,9 @@ import {
 } from "~/components/app-shell/header-slot";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { StepWorkContainer } from "~/features/task-work/step-work.container";
-import { taskListQuery } from "~/lib/host-queries";
+import { serverQuery, taskListQuery } from "~/lib/host-queries";
+
+const PERSONAL_ONLY = { connections: [], shown: null };
 
 const host = vi.hoisted(() => ({
   runStep: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -52,6 +54,9 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   const client = {
+    server: {
+      get: () => Promise.resolve({ connections: [], shown: null }),
+    },
     task: { restoreRun: (input: unknown) => host.restoreRun(input) },
     flow: {
       runStep: (input: unknown) => host.runStep(input),
@@ -296,6 +301,7 @@ function openStep(list: TaskList, at: number | string = 1) {
     defaultOptions: { queries: { retry: false } },
   });
   queryClient.setQueryData(taskListQuery().queryKey, list);
+  queryClient.setQueryData(serverQuery().queryKey, PERSONAL_ONLY);
   const rootRoute = createRootRoute({
     component: () => (
       <TooltipProvider>

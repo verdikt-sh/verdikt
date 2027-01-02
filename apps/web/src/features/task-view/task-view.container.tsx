@@ -15,6 +15,7 @@ import { useWorktreePresence } from "~/api/worktree-presence.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { LeftConflictBanner } from "~/components/app-shell/left-conflict-banner";
 import { NotSentMark } from "~/components/app-shell/not-sent-mark";
+import { TaskInSpace } from "~/components/app-shell/other-space-page";
 import { Page } from "~/components/app-shell/page";
 import { PutBackBanner } from "~/components/app-shell/put-back-banner";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
@@ -84,6 +85,18 @@ type WorktreeStateProps = {
 };
 
 export function TaskViewContainer({ question }: { question: React.ReactNode }) {
+  const taskId = useParams({
+    from: "/_app/tasks/$taskId/",
+    select: (params) => params.taskId,
+  });
+  return (
+    <TaskInSpace taskId={taskId}>
+      <TaskView question={question} />
+    </TaskInSpace>
+  );
+}
+
+function TaskView({ question }: { question: React.ReactNode }) {
   const taskId = useParams({
     from: "/_app/tasks/$taskId/",
     select: (params) => params.taskId,

@@ -8,6 +8,7 @@ import { DocumentSavedEvent } from "@repo/core/modules/shareable-document/domain
 import { GetBoardQuery } from "@repo/core/modules/team/queries/get-board/get-board.query";
 import type { GetBoardResponseDto } from "@repo/core/modules/team/queries/get-board/get-board.response.dto";
 import { GetMemberTaskQuery } from "@repo/core/modules/team/queries/get-member-task/get-member-task.query";
+import type { BoardSpace } from "@repo/core/modules/team/services/board/board.service";
 import type { BoardChangeView as BoardChange } from "@repo/core/modules/team/team.service";
 import { writeCommentThread } from "@repo/core/test-utils/comment-testing";
 import { documentTaskId } from "@repo/core/test-utils/document-testing";
@@ -71,11 +72,11 @@ describe("StoredBoardService, through TeamService", () => {
     return bed.queries.execute(new GetBoardQuery());
   }
 
-  function read(after: number): Reader {
+  function read(after: number, space: BoardSpace = "shown"): Reader {
     const controller = new AbortController();
     readers.push(controller);
     const stream = bed.team.watchBoard(
-      { after },
+      { after, space },
       { signal: controller.signal },
     );
     let pending: Promise<IteratorResult<BoardChange>> | null = null;
@@ -114,6 +115,24 @@ describe("StoredBoardService, through TeamService", () => {
 
     expect(solo).toEqual({ members: [], cards: [], next: solo.next });
     await expect(reader.quiet()).resolves.toBe(true);
+  });
+
+  it("hands the board of the space it is asked for, not of the one the app shows yet", async () => {
+    await connected();
+    await pull([theirTask(1)]);
+
+    const personal = await read(0, { orgId: null }).next();
+    const team = await read(0, { orgId: CONNECTED_ORGANISATION_ID }).next();
+
+    expect(personal).toEqual({
+      members: [],
+      cards: [],
+      removed: [],
+      next: expect.any(Number),
+    });
+    expect(team.cards).toEqual([
+      expect.objectContaining({ taskId: theirTaskId(1) }),
+    ]);
   });
 
   it("sends a change to one card as a delta of that card alone", async () => {
@@ -273,7 +292,7 @@ describe("StoredBoardService, through TeamService", () => {
     await pull([theirTask(1, { owner: NEWCOMER })]);
     const hidden = await board();
     const hiddenTask = await bed.queries.execute(
-      new GetMemberTaskQuery({ taskId: theirTaskId(1) }),
+      new GetMemberTaskQuery({ taskId: theirTaskId(1), space: "shown" }),
     );
     await bed.script([
       ...scriptedMember(TEAM_ME, "Alex"),
@@ -300,7 +319,9 @@ describe("StoredBoardService, through TeamService", () => {
       expect.objectContaining({ taskId: theirTaskId(1), memberId: NEWCOMER }),
     ]);
     await expect(
-      bed.queries.execute(new GetMemberTaskQuery({ taskId: theirTaskId(1) })),
+      bed.queries.execute(
+        new GetMemberTaskQuery({ taskId: theirTaskId(1), space: "shown" }),
+      ),
     ).resolves.toMatchObject({ member: { id: NEWCOMER, name: "Ada" } });
   });
 
@@ -310,7 +331,7 @@ describe("StoredBoardService, through TeamService", () => {
     const controller = new AbortController();
     readers.push(controller);
     const stream = bed.team.watchTask(
-      { taskId: theirTaskId(1), after: 0 },
+      { taskId: theirTaskId(1), after: 0, space: "shown" },
       { signal: controller.signal },
     );
     await stream.next();

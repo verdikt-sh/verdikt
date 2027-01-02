@@ -1,11 +1,13 @@
 import type { MemberTaskView } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { CONNECTED_TO_NORTHWIND, NORTHWIND_ID } from "~/__tests__/server-state";
 import { useMemberTask } from "~/api/member-task.queries";
 import { useMemberDocumentPath } from "~/api/team.queries";
+import { serverQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
   status: { current: "connected" },
@@ -23,6 +25,7 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    server: { get: () => new Promise(() => undefined) },
     team: {
       task: (input: unknown) => host.task(input),
       documentPath: (input: unknown) => host.documentPath(input),
@@ -85,6 +88,7 @@ beforeEach(() => {
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  queryClient.setQueryData(serverQuery().queryKey, CONNECTED_TO_NORTHWIND);
   host.status.current = "connected";
   host.task.mockReset();
   host.watchTask.mockReset();
@@ -106,11 +110,39 @@ it("reads the task, then writes each view the host pushes into it", async () => 
   await vi.waitFor(() => {
     expect(result.current.data?.task.title).toBe("SSO for the console");
   });
-  expect(host.task).toHaveBeenCalledWith({ taskId: TASK_ID });
+  expect(host.task).toHaveBeenCalledWith({
+    taskId: TASK_ID,
+    space: { orgId: NORTHWIND_ID },
+  });
   expect(host.watchTask.mock.calls[0]?.[0]).toEqual({
     taskId: TASK_ID,
     after: 0,
+    space: { orgId: NORTHWIND_ID },
   });
+});
+
+it("keeps the task each organisation read apart, so another one never shows it", async () => {
+  host.task.mockResolvedValueOnce(view("SSO", 1));
+  host.task.mockReturnValue(new Promise(() => undefined));
+
+  const { result } = renderHook(
+    () => useMemberTask(TASK_ID, { follow: false }),
+    { wrapper },
+  );
+  await vi.waitFor(() => {
+    expect(result.current.data?.task.title).toBe("SSO");
+  });
+  act(() => {
+    queryClient.setQueryData(serverQuery().queryKey, {
+      connections: [],
+      shown: null,
+    });
+  });
+
+  await vi.waitFor(() => {
+    expect(result.current.data).toBeUndefined();
+  });
+  expect(host.task).toHaveBeenCalledTimes(2);
 });
 
 it("writes a task gone from the mirror as null", async () => {

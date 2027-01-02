@@ -338,7 +338,7 @@ async function read(
 ): Promise<{ sent: Sent; finished: boolean }> {
   const left = new AbortController();
   const stream = service.watch(
-    { after: reader.cursor },
+    { after: reader.cursor, space: "shown" },
     { signal: left.signal },
   );
   const started = reader.cursor;

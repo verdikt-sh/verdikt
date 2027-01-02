@@ -12,14 +12,18 @@ import {
 } from "@tanstack/react-query";
 import { useEffect } from "react";
 
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
 import { memberTaskQuery } from "~/lib/host-queries";
+import type { Space } from "~/lib/in-space";
 
 export type MemberTask = NonNullable<MemberTaskView>;
 
-type Follow = { queryClient: QueryClient; taskId: string; signal: AbortSignal };
+type Followed = { taskId: string; space: Space };
+
+type Follow = Followed & { queryClient: QueryClient; signal: AbortSignal };
 
 type Stream = { readers: number; stop: AbortController };
 
@@ -44,10 +48,15 @@ function rereadMissingDocumentPaths(
   }
 }
 
-async function follow({ queryClient, taskId, signal }: Follow): Promise<void> {
-  const { queryKey } = memberTaskQuery(taskId);
+async function follow({
+  queryClient,
+  taskId,
+  space,
+  signal,
+}: Follow): Promise<void> {
+  const { queryKey } = memberTaskQuery(taskId, space);
   const views = await orpc.team.watchTask.call(
-    { taskId, after: 0 },
+    { taskId, after: 0, space: { orgId: space } },
     { signal },
   );
   for await (const view of views) {
@@ -56,19 +65,23 @@ async function follow({ queryClient, taskId, signal }: Follow): Promise<void> {
   }
 }
 
-function readStream(queryClient: QueryClient, taskId: string): () => void {
+function readStream(
+  queryClient: QueryClient,
+  { taskId, space }: Followed,
+): () => void {
   const byTask = streams.get(queryClient) ?? new Map<string, Stream>();
   streams.set(queryClient, byTask);
-  let stream = byTask.get(taskId);
+  const key = `${space ?? "personal"}/${taskId}`;
+  let stream = byTask.get(key);
   if (stream === undefined) {
     const stop = new AbortController();
     stream = { readers: 0, stop };
-    byTask.set(taskId, stream);
+    byTask.set(key, stream);
     void followAgainOnce(queryClient, {
       name: "task of a member",
       signal: stop.signal,
-      follow: (signal) => follow({ queryClient, taskId, signal }),
-      rereads: memberTaskQuery(taskId).queryKey,
+      follow: (signal) => follow({ queryClient, taskId, space, signal }),
+      rereads: memberTaskQuery(taskId, space).queryKey,
     });
   }
   const read = stream;
@@ -77,7 +90,7 @@ function readStream(queryClient: QueryClient, taskId: string): () => void {
     read.readers -= 1;
     if (read.readers === 0) {
       read.stop.abort();
-      byTask.delete(taskId);
+      byTask.delete(key);
     }
   };
 }
@@ -88,14 +101,15 @@ export function useMemberTask(
 ) {
   const queryClient = useQueryClient();
   const connection = useHostConnectionStatus();
-  const query = useQuery(memberTaskQuery(taskId));
+  const space = useShownSpace().current;
+  const query = useQuery(memberTaskQuery(taskId, space));
   const following = wanted && connection === "connected";
   useEffect(() => {
     if (!following) {
       return;
     }
-    return readStream(queryClient, taskId);
-  }, [following, taskId, queryClient]);
+    return readStream(queryClient, { taskId, space });
+  }, [following, taskId, space, queryClient]);
   return query;
 }
 
@@ -103,8 +117,9 @@ export function useMemberDocumentKind(
   taskId: string | null,
   path: string,
 ): DocumentKind | null {
+  const space = useShownSpace().current;
   const { data } = useQuery<MemberTaskView, Error, DocumentKind | null>({
-    ...(taskId === null ? NO_MEMBER_TASK : memberTaskQuery(taskId)),
+    ...(taskId === null ? NO_MEMBER_TASK : memberTaskQuery(taskId, space)),
     select: (view) =>
       view?.documents.find((document) => document.path === path)?.kind ?? null,
   });

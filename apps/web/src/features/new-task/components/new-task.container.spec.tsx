@@ -856,7 +856,7 @@ it("gives the prompt back when the screen is left while the host is asked again 
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   await vi.waitFor(() => {
-    expect(localStorage.getItem("verdikt:new-task-draft")).toBe(
+    expect(localStorage.getItem("verdikt:new-task-draft:personal")).toBe(
       "/checked the logout",
     );
   });
@@ -1013,7 +1013,7 @@ it("gives the prompt back when the screen is left while a server signs in", asyn
   });
 
   leave();
-  expect(localStorage.getItem("verdikt:new-task-draft")).toBe(
+  expect(localStorage.getItem("verdikt:new-task-draft:personal")).toBe(
     "/checked the logout",
   );
   await act(async () => {
@@ -1358,7 +1358,9 @@ it("takes the task out of the list, says why, comes back to New task and gives t
   expect(await screen.findByRole("textbox", { name: "Prompt" })).toHaveValue(
     "Fix the login",
   );
-  expect(localStorage.getItem("verdikt:new-task-draft")).toBe("Fix the login");
+  expect(localStorage.getItem("verdikt:new-task-draft:personal")).toBe(
+    "Fix the login",
+  );
 });
 
 it("says the repositories are loading, without offering a repo yet", async () => {
@@ -1607,16 +1609,20 @@ it("keeps the draft as it is typed, and empties it with the launch", async () =>
   const { prompt } = await openNewTask();
 
   fireEvent.change(prompt, { target: { value: "Fix the" } });
-  expect(localStorage.getItem("verdikt:new-task-draft")).toBe("Fix the");
+  expect(localStorage.getItem("verdikt:new-task-draft:personal")).toBe(
+    "Fix the",
+  );
   fireEvent.change(prompt, { target: { value: "Fix the login" } });
-  expect(localStorage.getItem("verdikt:new-task-draft")).toBe("Fix the login");
+  expect(localStorage.getItem("verdikt:new-task-draft:personal")).toBe(
+    "Fix the login",
+  );
 
   pressConfirm();
 
   await vi.waitFor(() => {
     expect(host.create).toHaveBeenCalledOnce();
   });
-  expect(localStorage.getItem("verdikt:new-task-draft")).toBeNull();
+  expect(localStorage.getItem("verdikt:new-task-draft:personal")).toBeNull();
 });
 
 it("comes back with the draft it left", async () => {
@@ -1841,7 +1847,7 @@ it("keeps the path of a dropped file in the draft", async () => {
   dropFiles(prompt, { "dropped.md": "/Users/me/dropped.md" });
 
   expect(prompt).toHaveValue("Read /Users/me/dropped.md ");
-  expect(localStorage.getItem("verdikt:new-task-draft")).toBe(
+  expect(localStorage.getItem("verdikt:new-task-draft:personal")).toBe(
     "Read /Users/me/dropped.md ",
   );
 });

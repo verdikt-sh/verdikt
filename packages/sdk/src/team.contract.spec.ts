@@ -12,6 +12,7 @@ import {
   memberTaskViewSchema,
   pickUpInputSchema,
   readMemberDocumentInputSchema,
+  watchBoardInputSchema,
 } from "./team.contract.js";
 
 const CARD = {
@@ -64,6 +65,22 @@ describe("teamContract", () => {
       "pickUp",
       "putDown",
     ]);
+  });
+
+  it("follows the board of the space it names, Personal included, or of the shown one when it names none", () => {
+    expect(watchBoardInputSchema.parse({ after: 0 })).toEqual({
+      after: 0,
+      space: "shown",
+    });
+    expect(
+      watchBoardInputSchema.parse({ after: 0, space: { orgId: null } }),
+    ).toEqual({ after: 0, space: { orgId: null } });
+    expect(
+      watchBoardInputSchema.safeParse({
+        after: 0,
+        space: { orgId: "Northwind" },
+      }).success,
+    ).toBe(false);
   });
 
   it("reads a document of a member's task by its task and its path, never by an empty or overlong path", () => {

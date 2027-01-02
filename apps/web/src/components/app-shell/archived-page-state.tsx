@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { useArchivedTask } from "~/api/archive.queries";
 import type { ArchivedItem } from "~/components/app-shell/archived-header";
-import { NotFound } from "~/components/app-shell/not-found";
+import { OtherSpacePage } from "~/components/app-shell/other-space-page";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { Button } from "~/components/ui/button";
 import { Stage } from "~/components/ui/stage";
@@ -77,5 +77,9 @@ export function WithArchivedTask({
       restored ?? <Navigate to="/tasks/$taskId" params={{ taskId }} replace />
     );
   }
-  return read.data.orgId === space.current ? children(read.data) : <NotFound />;
+  return read.data.orgId === space.current ? (
+    children(read.data)
+  ) : (
+    <OtherSpacePage what="archived task" space={read.data.orgId} />
+  );
 }

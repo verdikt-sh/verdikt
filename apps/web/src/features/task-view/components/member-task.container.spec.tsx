@@ -34,20 +34,31 @@ type Incompatibility = {
   neededVersion: string;
 };
 
+const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
+
 const host = vi.hoisted(() => ({
   mode: "organisation" as "organisation" | "solo",
   incompatibility: null as Incompatibility | null,
+  shown: null as string | null,
   foundAgent: { installation: { path: "/usr/local/bin/claude" } } as unknown,
-  task: vi.fn<(input: { taskId: string }) => Promise<unknown>>(),
+  task: vi.fn<
+    (input: {
+      taskId: string;
+      space: { orgId: string | null };
+    }) => Promise<unknown>
+  >(),
   tasks: [] as unknown[],
   labels: vi.fn<() => Promise<unknown>>(),
-  watchTask:
-    vi.fn<
-      (
-        input: { taskId: string; after: number },
-        options: { signal?: AbortSignal },
-      ) => Promise<AsyncIterable<unknown>>
-    >(),
+  watchTask: vi.fn<
+    (
+      input: {
+        taskId: string;
+        after: number;
+        space: { orgId: string | null };
+      },
+      options: { signal?: AbortSignal },
+    ) => Promise<AsyncIterable<unknown>>
+  >(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -72,6 +83,7 @@ vi.mock("~/lib/host", async () => {
                   organisation: { name: "Northwind" },
                   incompatibility: host.incompatibility,
                 },
+            host.mode === "solo" ? null : host.shown,
           ),
         ),
     },
@@ -94,10 +106,15 @@ vi.mock("~/lib/host", async () => {
     team: {
       pickUp: () => new Promise(() => undefined),
 
-      task: (input: { taskId: string }) => host.task(input),
+      task: (input: { taskId: string; space: { orgId: string | null } }) =>
+        host.task(input),
       documentPath: () => Promise.resolve({ path: null }),
       watchTask: (
-        input: { taskId: string; after: number },
+        input: {
+          taskId: string;
+          after: number;
+          space: { orgId: string | null };
+        },
         options: { signal?: AbortSignal },
       ) => host.watchTask(input, options),
     },
@@ -240,6 +257,7 @@ function header(): HTMLElement {
 beforeEach(() => {
   host.mode = "organisation";
   host.incompatibility = null;
+  host.shown = NORTHWIND;
   host.foundAgent = { installation: { path: "/usr/local/bin/claude" } };
   host.task.mockReset();
   host.tasks = [];
@@ -512,6 +530,11 @@ it("follows the task, and shows a newer view the host pushes", async () => {
   expect(host.watchTask.mock.calls[0]?.[0]).toEqual({
     taskId: TASK_ID,
     after: 0,
+    space: { orgId: NORTHWIND },
+  });
+  expect(host.task).toHaveBeenCalledWith({
+    taskId: TASK_ID,
+    space: { orgId: NORTHWIND },
   });
 });
 
@@ -536,6 +559,23 @@ it("renders not found for a task that is not a member's", async () => {
   openTask();
 
   expect(await screen.findByText("Page not found")).toBeInTheDocument();
+});
+
+it("says which organization holds a member's task when Personal is shown, and follows nothing", async () => {
+  host.shown = null;
+  host.task.mockImplementation(({ space: { orgId } }) =>
+    Promise.resolve(orgId === NORTHWIND ? VIEW : null),
+  );
+  openTask();
+
+  expect(
+    await screen.findByText("This task is in Northwind"),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Switch to Northwind" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("SSO for the console")).not.toBeInTheDocument();
+  expect(host.watchTask).not.toHaveBeenCalled();
 });
 
 it("renders not found in solo, and follows nothing", async () => {

@@ -407,7 +407,7 @@ describe("SyncPullService, run by the sync engine", () => {
     const stream = bed.module
       .get(TeamService)
       .watchTask(
-        { taskId: THEIR_TASK, after: 0 },
+        { taskId: THEIR_TASK, after: 0, space: "shown" },
         { signal: controller.signal },
       );
     await stream.next();

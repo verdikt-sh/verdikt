@@ -223,7 +223,7 @@ function task(worktree: Task["worktree"], overrides: Partial<Task> = {}): Task {
   return {
     id: TASK_ID,
     title: "Fix the login",
-    orgId: null,
+    orgId: NORTHWIND_ID,
     pinned: false,
     pickedUp: null,
     sessions: [],
@@ -727,6 +727,22 @@ it("shows the page is not found for a task it does not know", async () => {
   );
 
   expect(await screen.findByText("Page not found")).toBeInTheDocument();
+});
+
+it("shows a task of another space as being there, and opens it once the user switches to that space", async () => {
+  openView({
+    tasks: [task(READY, { orgId: null })],
+    flowConversations: [],
+    toolConversations: [],
+  });
+
+  expect(
+    await screen.findByText("This task is in Personal"),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("main", { name: "Task" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Switch to Personal" }));
+
+  expect(await titleHeading()).toHaveTextContent("Fix the login");
 });
 
 it("opens a task that was archived where it is now", async () => {
@@ -1439,7 +1455,10 @@ it("lists the documents and comments of the member's task on a picked up task, a
   expect(
     within(main).getByRole("img", { name: "6 open comments" }),
   ).toBeInTheDocument();
-  expect(host.memberTask).toHaveBeenCalledWith({ taskId: TASK_ID });
+  expect(host.memberTask).toHaveBeenCalledWith({
+    taskId: TASK_ID,
+    space: { orgId: NORTHWIND_ID },
+  });
   expect(host.documents).not.toHaveBeenCalled();
   expect(host.countOpen).not.toHaveBeenCalled();
   expect(

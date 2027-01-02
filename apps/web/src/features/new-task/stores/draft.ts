@@ -1,42 +1,51 @@
 import { create } from "zustand";
 
 import { readDraft, writeDraft } from "~/features/new-task/lib/draft-storage";
+import type { Space } from "~/lib/in-space";
 
 type DraftActions = {
-  change: (text: string) => void;
-  clear: () => void;
-  restore: (text: string) => void;
+  change: (space: Space, text: string) => void;
+  clear: (space: Space) => void;
+  restore: (space: Space, text: string) => void;
 };
 
 type DraftState = {
-  text: string;
+  texts: Readonly<Record<string, string>>;
   actions: DraftActions;
 };
 
 const useDraftStore = create<DraftState>()((set, get) => {
-  const keep = (text: string): void => {
-    set({ text });
-    writeDraft(text);
+  const keep = (space: Space, text: string): void => {
+    set(({ texts }) => ({ texts: { ...texts, [keyOf(space)]: text } }));
+    writeDraft(space, text);
   };
 
   return {
-    text: readDraft(),
+    texts: {},
     actions: {
       change: keep,
-      clear: () => {
-        keep("");
+      clear: (space) => {
+        keep(space, "");
       },
-      restore: (text) => {
-        if (get().text === "") {
-          keep(text);
+      restore: (space, text) => {
+        if (textOf(get(), space) === "") {
+          keep(space, text);
         }
       },
     },
   };
 });
 
-export function useDraft(): string {
-  return useDraftStore((state) => state.text);
+function keyOf(space: Space): string {
+  return space ?? "";
+}
+
+function textOf(state: DraftState, space: Space): string {
+  return state.texts[keyOf(space)] ?? readDraft(space);
+}
+
+export function useDraft(space: Space): string {
+  return useDraftStore((state) => textOf(state, space));
 }
 
 export function useDraftActions(): DraftActions {

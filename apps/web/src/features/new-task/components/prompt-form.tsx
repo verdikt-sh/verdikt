@@ -32,6 +32,7 @@ import { branchGoneOf } from "~/features/new-task/lib/start-branch-problem";
 import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
 import { useConfirm } from "~/hooks/use-confirm";
 import { useConnectRepo } from "~/hooks/use-connect-repo";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useNewTaskLabels } from "~/hooks/use-new-task-labels";
 import { pathOfFile } from "~/lib/dropped-file";
 import { MESSAGES } from "~/lib/messages";
@@ -56,8 +57,12 @@ export function PromptForm({
   starting,
   onLaunch,
 }: PromptFormProps) {
-  const prompt = useDraft();
+  const space = useShownSpace().current;
+  const prompt = useDraft(space);
   const draft = useDraftActions();
+  const changePrompt = (text: string): void => {
+    draft.change(space, text);
+  };
   const labels = useNewTaskLabels(NO_FLOW);
   const field = useRef<HTMLTextAreaElement>(null);
   const errorId = useId();
@@ -72,7 +77,7 @@ export function PromptForm({
       needs: "sessions",
       flowStart: flowStartOf(prompt, flows),
     }),
-    { repoId: repo?.id ?? null, start, prompt, onPrompt: draft.change },
+    { repoId: repo?.id ?? null, start, prompt, onPrompt: changePrompt },
   );
   const agentsNamed = useAgentsNamed();
   const { choice, problem } = chosen;
@@ -169,7 +174,7 @@ export function PromptForm({
               aria-invalid={missing || undefined}
               aria-describedby={missing ? errorId : undefined}
               value={prompt}
-              onChange={draft.change}
+              onChange={changePrompt}
               skills={skills.skills}
               flows={flows.flows}
               calling={calling}
@@ -231,7 +236,7 @@ export function PromptForm({
             start={startBranch}
             onCheckout={onCheckout}
             empty={prompt.trim() === ""}
-            onWrite={draft.change}
+            onWrite={changePrompt}
             field={field}
           />
         </div>

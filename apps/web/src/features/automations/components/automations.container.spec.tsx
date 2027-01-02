@@ -1001,6 +1001,32 @@ it("says an automation that was deleted is no longer here", async () => {
   ).toBeVisible();
 });
 
+it("shows an automation of another space as being there, on its page and its form", async () => {
+  host.server.mockResolvedValue({ connections: [NORTHWIND], shown: null });
+  host.list.mockResolvedValue({ automations: [] });
+  host.get.mockResolvedValue({ automation: detailOf({ orgId: ORG }) });
+  const { go } = openAt(`/automations/${ID}`);
+
+  expect(
+    await screen.findByText("This automation is in Northwind"),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("heading", { name: "Client report" }),
+  ).not.toBeInTheDocument();
+
+  await go(`/automations/${ID}/edit`);
+
+  expect(
+    await screen.findByText("This automation is in Northwind"),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Switch to Northwind" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("textbox", { name: "Name" }),
+  ).not.toBeInTheDocument();
+});
+
 it("lists on the page of a flow the automations that run it", async () => {
   host.list.mockResolvedValue({
     automations: [
@@ -1272,6 +1298,7 @@ it("cuts a long text on the line under the name", async () => {
 });
 
 const ELSEWHERE: Partial<Automation> = {
+  orgId: ORG,
   runsHere: false,
   enabled: false,
   nextRunAt: null,
@@ -1459,6 +1486,8 @@ it("says on its open page that another computer took the automation over", async
     archivedTaskIds: string[];
   }>();
   host.changes.mockReturnValueOnce(told.promise);
+  host.server.mockResolvedValue({ connections: [NORTHWIND], shown: ORG });
+  shown({ orgId: ORG });
   openAt(`/automations/${ID}`);
   expect(
     await screen.findByRole("switch", { name: "Client report" }),

@@ -147,6 +147,7 @@ describe("the automation routes", () => {
     const { automation: read } = await client.automation.get({ id });
     expect(read).toMatchObject({
       automation: {
+        orgId: null,
         flow: { id: `project:${ROOT}:report` },
         enabled: true,
         runsHere: true,

@@ -114,6 +114,7 @@ export const occurrenceDetailSchema = z.strictObject({
 
 export const automationSchema = z.strictObject({
   id: z.uuid(),
+  orgId: z.uuid().nullable(),
   name: z.string(),
   flow: z.strictObject({
     id: z.string().nullable(),

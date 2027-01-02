@@ -34,6 +34,7 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () =>
   (await import("~/__tests__/fake-host")).fakeHost({
     task: { list: host.list },
+    server: { get: () => Promise.resolve({ connections: [], shown: null }) },
     team: { task: host.memberTask, pickUpRepo: host.pickUpRepo },
   }),
 );

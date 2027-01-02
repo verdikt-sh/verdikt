@@ -48,7 +48,9 @@ export function rightPanelMode(screen: {
   tabs: number;
   list: boolean;
   script?: boolean;
+  elsewhere?: boolean;
 }): RightPanelMode {
+  if (screen.elsewhere === true) return "none";
   if (screen.script === true) return "script";
   if (screen.tabs > 0 && screen.taskId !== null) return "reading";
   return screen.list ? "list" : "none";

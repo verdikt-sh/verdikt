@@ -37,9 +37,12 @@ import { endWaking } from "~/hooks/use-session-waking";
 import {
   invalidatePresence,
   scriptRunQuery,
+  serverQuery,
   taskListQuery,
 } from "~/lib/host-queries";
 import { askWake, takeWake } from "~/lib/session-wake";
+
+const PERSONAL_ONLY = { connections: [], shown: null };
 
 const host = vi.hoisted(() => ({
   list: vi.fn<() => Promise<unknown>>(),
@@ -64,6 +67,9 @@ vi.mock("~/lib/notify", async () => {
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   const client = {
+    server: {
+      get: () => Promise.resolve({ connections: [], shown: null }),
+    },
     task: {
       list: () => host.list(),
       create: () => host.list(),
@@ -280,6 +286,7 @@ function openSessionRoute(list: TaskList | null, sessionId = SESSION_ID) {
   });
   if (list !== null) {
     queryClient.setQueryData(taskListQuery().queryKey, list);
+    queryClient.setQueryData(serverQuery().queryKey, PERSONAL_ONLY);
   }
   const rootRoute = createRootRoute({
     component: () => (

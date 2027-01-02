@@ -21,7 +21,9 @@ import { AGENTS } from "~/__tests__/agents";
 import { HeaderSlotProvider } from "~/components/app-shell/header-slot";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { TaskWorkContainer } from "~/features/task-work/task-work.container";
-import { taskListQuery } from "~/lib/host-queries";
+import { serverQuery, taskListQuery } from "~/lib/host-queries";
+
+const PERSONAL_ONLY = { connections: [], shown: null };
 
 type TaskInput = { taskId: string };
 type WorktreeInput = { taskId: string; branch: string };
@@ -41,6 +43,9 @@ vi.mock("~/lib/notify", () => ({
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    server: {
+      get: () => Promise.resolve({ connections: [], shown: null }),
+    },
     team: { pickUp: () => new Promise(() => undefined) },
     task: {
       list: () => new Promise(() => undefined),
@@ -175,6 +180,7 @@ function openWork(list: TaskList) {
     defaultOptions: { queries: { retry: false } },
   });
   queryClient.setQueryData(taskListQuery().queryKey, list);
+  queryClient.setQueryData(serverQuery().queryKey, PERSONAL_ONLY);
   const rootRoute = createRootRoute({
     component: () => (
       <TooltipProvider>

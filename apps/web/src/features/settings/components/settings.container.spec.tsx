@@ -296,6 +296,20 @@ it.each([
   },
 );
 
+it("never keeps a screen of one space as the screen of the space shown after it", async () => {
+  const app = openAt("/tasks/t1");
+  await screen.findByText("The app");
+
+  app.show({ ...SOLO, shown: "org-1" });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  await app.openSettings();
+
+  expect(screen.getByRole("link", { name: "Back to app" })).toHaveAttribute(
+    "href",
+    "/",
+  );
+});
+
 it.each([
   { shown: null, connections: [], label: "Connect…" },
   { shown: null, connections: [NORTHWIND], label: "Organizations" },

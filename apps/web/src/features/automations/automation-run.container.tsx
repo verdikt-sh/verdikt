@@ -9,6 +9,7 @@ import { CalendarClock, Clock, FolderGit2 } from "lucide-react";
 import { useAutomation, useAutomationRun } from "~/api/automation.queries";
 import { useTaskList, useTaskListRereadWhile } from "~/api/task.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
+import { useOtherSpacePage } from "~/components/app-shell/other-space-page";
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { AutomationsBreadcrumb } from "~/components/automations-breadcrumb";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -117,6 +118,10 @@ function RunPage({ found, run }: { found: OccurrenceDetail; run: Run }) {
   const at = new Date(run.namedAt);
   const taskId = useTaskOf(run);
   const destination = runDestination(run);
+  const otherSpace = useOtherSpacePage("automation", detail?.automation);
+  if (otherSpace !== null) {
+    return otherSpace;
+  }
   if (
     destination !== null &&
     (taskId !== null || run.task?.place === "archived")

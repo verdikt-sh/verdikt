@@ -8,6 +8,7 @@ import { useRunAutomation } from "~/api/automation.mutations";
 import { useAutomation, useAutomations } from "~/api/automation.queries";
 import { useFlow } from "~/api/flow.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
+import { useOtherSpacePage } from "~/components/app-shell/other-space-page";
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { AutomationsBreadcrumb } from "~/components/automations-breadcrumb";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -227,6 +228,7 @@ export function AutomationHistoryContainer() {
     select: (params) => params.automationId,
   });
   const { detail, loading, failed, reread } = useShownAutomation(automationId);
+  const otherSpace = useOtherSpacePage("automation", detail?.automation);
   const navigate = useNavigate();
   useClose(() => {
     void navigate({ to: "/automations" });
@@ -240,7 +242,7 @@ export function AutomationHistoryContainer() {
         <AutomationsBreadcrumb here={detail?.automation.name ?? ""} />
       </HeaderPortal>
       {detail !== null ? (
-        <History key={automationId} detail={detail} />
+        (otherSpace ?? <History key={automationId} detail={detail} />)
       ) : loading ? (
         <LoadingIndicator />
       ) : failed ? (

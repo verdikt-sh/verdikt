@@ -13,6 +13,7 @@ export interface AutomationFlowResponseDto {
 
 export interface AutomationResponseDto {
   id: string;
+  orgId: string | null;
   name: string;
   flow: AutomationFlowResponseDto;
   repo: AutomationRepo;

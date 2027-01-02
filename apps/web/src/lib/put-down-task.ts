@@ -4,6 +4,7 @@ import { redirect } from "@tanstack/react-router";
 
 import { orpc } from "~/lib/host";
 import {
+  loadShownSpace,
   memberTaskQuery,
   pickUpRepoQuery,
   taskListQuery,
@@ -93,7 +94,7 @@ async function listedOf(
   }
   const memberTask = await loadQuery(
     queryClient,
-    memberTaskQuery(taskId),
+    memberTaskQuery(taskId, await loadShownSpace(queryClient)),
   ).catch(() => null);
   return memberTask === null
     ? { kind: "unknown" }

@@ -67,6 +67,7 @@ vi.mock("~/lib/host", async () => {
       disconnect: (input: unknown) => host.disconnect(input),
     },
     task: { list: () => Promise.resolve([]) },
+    team: {},
   };
   return {
     hostPlatform: "darwin",

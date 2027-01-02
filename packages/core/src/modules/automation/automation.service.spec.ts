@@ -171,6 +171,16 @@ describe("AutomationService", () => {
       expect(await bed.automations.list("another-org")).toEqual([]);
     });
 
+    it("names the space of an automation it reads, as its list does", async () => {
+      const { id, orgId } = await createAutomation(bed);
+
+      expect(orgId).toBeNull();
+      expect(await bed.automations.get(id)).toMatchObject({ orgId: null });
+      expect(await bed.automations.list(null)).toMatchObject([
+        { id, orgId: null },
+      ]);
+    });
+
     it("says what is wrong with each field, and writes nothing", async () => {
       const { automation, errors } = await bed.automations.create({
         orgId: null,
