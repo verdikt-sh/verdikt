@@ -22,15 +22,17 @@ export class StoredFrictionsService implements OnModuleInit {
     this.storage.register({
       name: "frictions",
       measure: () => this.frictions.stored(this.accounts.organizationId()),
+      shares: () => this.frictions.shares(this.accounts.organizationId()),
       preview: (limits) =>
         this.frictions.leaving(this.accounts.organizationId(), {
           limits,
           now: this.clock.now(),
         }),
-      prune: (limits) =>
+      prune: (limits, onDeleted) =>
         this.frictions.deleteLeaving(this.accounts.organizationId(), {
           limits,
           now: this.clock.now(),
+          onDeleted,
         }),
     });
   }

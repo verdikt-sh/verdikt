@@ -196,10 +196,10 @@ describe("a server moved from a computer to Google Cloud", () => {
     delete process.env.VERDIKT_GCS_BUCKET;
   });
 
-  it("copies the document and the conversation chunk to the bucket", () => {
+  it("copies the document, the conversation chunk and the restore mark to the bucket", () => {
     expect(copied).toEqual({
       code: 0,
-      out: "2 blobs: 2 copied, 0 skipped, 0 failed.\n",
+      out: "3 blobs: 3 copied, 0 skipped, 0 failed.\n",
       err: "",
     });
   });

@@ -29,6 +29,10 @@ export const SERVER_ERROR_CODES = {
   CONVERSATIONS_CHUNK_GONE: "CONVERSATIONS.CHUNK_GONE",
   STORAGE_CONFIRMATION_NEEDED: "STORAGE.CONFIRMATION_NEEDED",
   STORAGE_POLICY_CHANGED: "STORAGE.POLICY_CHANGED",
+  STORAGE_STOP_REFUSED: "STORAGE.STOP_REFUSED",
+  STORAGE_NOTHING_PENDING: "STORAGE.NOTHING_PENDING",
+  SENDING_RULE_CHANGED: "SENDING.RULE_CHANGED",
+  SENDING_RULE_REFUSED: "SENDING.RULE_REFUSED",
   SKILL_USES_PERSONAL: "SKILL_USES.PERSONAL",
   SERVER_UPDATE_NOT_OFFERED: "SERVER_UPDATE.NOT_OFFERED",
   SERVER_UPDATE_VERSION_REFUSED: "SERVER_UPDATE.VERSION_REFUSED",
@@ -182,7 +186,8 @@ export const conversationChunkErrors = {
   },
   [SERVER_ERROR_CODES.CONVERSATIONS_STORE_FULL]: {
     status: 507,
-    message: "The server keeps no more conversations: its disk is full.",
+    message:
+      "The server has no room for more conversations now. Try again later.",
   },
 } as const;
 
@@ -219,6 +224,35 @@ export const storagePolicyErrors = {
   [SERVER_ERROR_CODES.STORAGE_POLICY_CHANGED]: {
     status: 409,
     message: "This policy changed since it was read: read it again.",
+  },
+  [SERVER_ERROR_CODES.STORAGE_STOP_REFUSED]: {
+    status: 400,
+    message: "This kind only deletes its oldest once it is full.",
+  },
+} as const;
+
+export const storageUndoErrors = {
+  [SERVER_ERROR_CODES.STORAGE_NOTHING_PENDING]: {
+    status: 409,
+    message: "No deletion is waiting for this kind: nothing to undo.",
+  },
+  [SERVER_ERROR_CODES.STORAGE_POLICY_CHANGED]:
+    storagePolicyErrors[SERVER_ERROR_CODES.STORAGE_POLICY_CHANGED],
+} as const;
+
+export const storageLimitErrors = {
+  [SERVER_ERROR_CODES.STORAGE_POLICY_CHANGED]:
+    storagePolicyErrors[SERVER_ERROR_CODES.STORAGE_POLICY_CHANGED],
+} as const;
+
+export const sendingErrors = {
+  [SERVER_ERROR_CODES.SENDING_RULE_CHANGED]: {
+    status: 409,
+    message: "The rules changed since they were read: read them again.",
+  },
+  [SERVER_ERROR_CODES.SENDING_RULE_REFUSED]: {
+    status: 400,
+    message: "The load of a computer is never required.",
   },
 } as const;
 

@@ -60,6 +60,7 @@ beforeEach(() => {
     } as unknown as DatabaseService,
     new ClockService({
       now: () => new Date(),
+      elapsed: () => 0,
       timeZone: () => "UTC",
       timer: () => ({ cancel: () => undefined }),
     }),

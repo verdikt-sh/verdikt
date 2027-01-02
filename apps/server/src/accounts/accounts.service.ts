@@ -10,6 +10,7 @@ import {
   type Admission,
   type Newcomer,
   type AccountRepositoryPort,
+  type AccountRowsSize,
   type AppVersionCount,
 } from "~/accounts/database/account.repository.port";
 import {
@@ -38,7 +39,7 @@ import { type IssuedLink, LinkUrl } from "~/accounts/link-url";
 import { MembersService } from "~/accounts/members.service";
 import { AuthService } from "~/auth/auth.service";
 
-export type { AppVersionCount };
+export type { AccountRowsSize, AppVersionCount };
 
 export interface InspectedLink {
   kind: LinkKind;
@@ -255,6 +256,10 @@ export class AccountsService {
 
   public directory(): Promise<MemberEntity[]> {
     return this.members.directory();
+  }
+
+  public stored(): Promise<AccountRowsSize> {
+    return this.accounts.stored();
   }
 
   public async signedInDevices(deviceIds: string[]): Promise<Set<string>> {

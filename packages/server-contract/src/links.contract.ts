@@ -4,6 +4,7 @@ import { serverProcedure } from "./access.js";
 import { memberNameSchema, memberSchema } from "./account.contract.js";
 import { SERVER_ERROR_CODES, linkErrors, memberErrors } from "./errors.js";
 import { memberIdSchema, memberTargetErrors } from "./members.contract.js";
+import { sendRuleRowSchema } from "./sending.contract.js";
 import { APP_VERSION_MAX_LENGTH, DEVICE_NAME_MAX_LENGTH } from "./sign-in.js";
 
 export const LINK_KINDS = ["invite", "reset", "first-admin"] as const;
@@ -29,6 +30,7 @@ export const inspectedLinkSchema = z.object({
   server: z.object({ url: z.string() }),
   invitedBy: z.string().nullable(),
   email: z.string().nullable(),
+  sendRules: z.array(sendRuleRowSchema).optional(),
 });
 
 export const acceptedLinkSchema = z.object({

@@ -5,11 +5,16 @@ import { accessMiddleware, signedInMiddleware } from "~/rpc/access.middleware";
 import { exceptionMiddleware } from "~/rpc/exception.middleware";
 import {
   toAppendConversationChunkCommand,
+  toAppendSideFileChunkCommand,
   toChunkContent,
   toChunkStored,
   toConversationCopies,
+  toConversationSideFiles,
+  toCopiesMoved,
   toDeleteConversationCopiesCommand,
   toListOwnConversationCopiesQuery,
+  toListOwnSideFilesQuery,
+  toMarkConversationCopiesMovedCommand,
   toReadOwnConversationChunkQuery,
 } from "~/rpc/mappers/conversations.mapper";
 import type { ServerContext } from "~/rpc/server.context";
@@ -29,6 +34,24 @@ export const conversationsRouter = {
         ),
       ),
     ),
+  appendSideChunk: os.appendSideChunk
+    .use(signedInMiddleware)
+    .handler(async ({ context, input }) =>
+      toChunkStored(
+        await context.commandBus.execute(
+          await toAppendSideFileChunkCommand(input, context.viewer),
+        ),
+      ),
+    ),
+  listSideFiles: os.listSideFiles
+    .use(signedInMiddleware)
+    .handler(async ({ context, input }) =>
+      toConversationSideFiles(
+        await context.queryBus.execute(
+          toListOwnSideFilesQuery(input, context.viewer),
+        ),
+      ),
+    ),
   deleteCopies: os.deleteCopies
     .use(signedInMiddleware)
     .handler(async ({ context, input }) => {
@@ -37,6 +60,15 @@ export const conversationsRouter = {
       );
       return {};
     }),
+  markMoved: os.markMoved
+    .use(signedInMiddleware)
+    .handler(async ({ context, input }) =>
+      toCopiesMoved(
+        await context.commandBus.execute(
+          toMarkConversationCopiesMovedCommand(input, context.viewer),
+        ),
+      ),
+    ),
   listCopies: os.listCopies
     .use(signedInMiddleware)
     .handler(async ({ context, input }) =>

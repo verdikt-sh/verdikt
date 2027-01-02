@@ -219,6 +219,19 @@ describe("the synced tables of the two migration lists", () => {
     ]);
   });
 
+  it("give the tasks alone an archive_seen_at, on Postgres alone", async () => {
+    const tables = await migrated({
+      dialect: postgres(),
+      migrations: postgresMigrations,
+      read: describePostgres,
+    });
+
+    const holders = Object.keys(SYNCED_COLUMNS).filter((table) =>
+      tables.get(table)?.has("archive_seen_at"),
+    );
+    expect(holders).toEqual(["task"]);
+  });
+
   it("accept a column only the server has, typed as the server reads it", async () => {
     await expect(
       compare({

@@ -16,6 +16,7 @@ import {
   serverClient,
   useServerEnvironment,
 } from "./server-under-test";
+import { type ApplyWaiting, waitingPoliciesOf } from "./storage-fixtures";
 import {
   SyncFixtures,
   automationSave,
@@ -118,6 +119,7 @@ describe("a pushed mutation, written once and numbered", () => {
   let ownerId: string;
   let owner: ServerClient;
   let alex: Joined;
+  let applyWaiting: ApplyWaiting;
   let organizationId: string;
 
   beforeAll(async () => {
@@ -130,6 +132,7 @@ describe("a pushed mutation, written once and numbered", () => {
     sync = new SyncFixtures(fixtures, container.getConnectionUri());
     ({ sessionToken: ownerToken, memberId: ownerId } =
       await fixtures.signUpOwner(serverClient(baseUrl)));
+    applyWaiting = await waitingPoliciesOf(started.app, fixtures);
     owner = serverClient(baseUrl, ownerToken);
     alex = await join({ baseUrl, owner, email: "alex.martin@example.com" });
     const account = await owner.account.me();
@@ -161,6 +164,7 @@ describe("a pushed mutation, written once and numbered", () => {
 
   async function emptied(kind: "documents" | "comments"): Promise<void> {
     await setKeep(owner, { kind, keep: false });
+    await applyWaiting();
     await vi.waitFor(async () => {
       const { kinds } = await owner.storage.read({ period: "30d" });
       expect(kinds.find((stored) => stored.kind === kind)?.policy.keep).toBe(

@@ -36,19 +36,22 @@ import { DocumentSettingsRepository } from "~/documents/database/document-settin
 import { DocumentsService } from "~/documents/documents.service";
 import { FrictionRepository } from "~/frictions/database/friction.repository";
 import { StoredFrictionsService } from "~/frictions/stored-frictions.service";
-import { deleteLeavingRows } from "~/libs/postgres/leaving-rows";
+import { deleteLeavingRows } from "~/libs/postgres/leaving-rows.repository";
 import { MemberLoadHourRepository } from "~/load/database/member-load-hour.repository";
 import { StoredLoadService } from "~/load/stored-load.service";
 import { SkillUseFiguresRepository } from "~/skill-uses/database/skill-use-figures.repository";
 import { StoredSkillUsesService } from "~/skill-uses/stored-skill-uses.service";
-import type { StorageLimits } from "~/storage/domain/storage-policy";
+import type { PruneLimits } from "~/storage/domain/row-prune";
 import {
+  type FixedKind,
   type StoredKind,
   type StoredKindName,
   STORED_KINDS,
   type StoredSize,
 } from "~/storage/domain/stored-kind";
+import type { StoredTasks } from "~/storage/domain/stored-task";
 import type { StorageService } from "~/storage/storage.service";
+import { ReplacedDocumentRepository } from "~/sync/database/replaced-document.repository";
 import { StoredContentRepository } from "~/sync/database/stored-content.repository";
 import { SyncPruneRepository } from "~/sync/database/sync-prune.repository";
 import { DocumentBlobsService } from "~/sync/services/document-blobs.service";
@@ -64,6 +67,8 @@ type Database = PostgresDatabase & SyncSeqTables;
 let container: StartedPostgreSqlContainer;
 let db: Kysely<Database>;
 let kinds: Map<StoredKindName, StoredKind>;
+const fixed = new Map<string, FixedKind>();
+let tasks: StoredTasks;
 let blobs: InMemoryBlobStoreAdapter;
 
 beforeAll(async () => {
@@ -83,11 +88,18 @@ beforeAll(async () => {
     register: (kind: StoredKind) => {
       kinds.set(kind.name, kind);
     },
+    registerFixed: (kind: FixedKind) => {
+      fixed.set(kind.name, kind);
+    },
+    registerTasks: (registered: StoredTasks) => {
+      tasks = registered;
+    },
   } as unknown as StorageService;
   blobs = new InMemoryBlobStoreAdapter();
   const clock = new ClockService(new FakeClockAdapter(NOW));
   const accounts = { organizationId: () => OURS } as AccountsService;
   const pruned = new SyncPruneRepository(db);
+  const replaced = new ReplacedDocumentRepository(db);
   for (const owner of [
     new StoredConversationsService(
       new ConversationCopyRepository(db),
@@ -110,10 +122,12 @@ beforeAll(async () => {
           new DocumentSettingsRepository(db),
         ),
         accounts,
+        replaced,
       ),
       accounts,
       clock,
       storage,
+      replaced,
     ),
     new StoredFrictionsService(
       new FrictionRepository(db),
@@ -136,12 +150,16 @@ beforeAll(async () => {
 afterEach(async () => {
   await db.deleteFrom("conversation_copy").execute();
   await db.deleteFrom("document").execute();
+  await db.deleteFrom("replaced_document").execute();
   await db.deleteFrom("comment").execute();
   await db.deleteFrom("comment_thread").execute();
   await db.deleteFrom("friction").execute();
   await db.deleteFrom("skill_use").execute();
   await db.deleteFrom("flow_step_start").execute();
   await db.deleteFrom("member_load_hour").execute();
+  await db.deleteFrom("task").where("id", "=", "task-2").execute();
+  await db.updateTable("task").set({ archived_at: null }).execute();
+  await sql`truncate storage_policy, storage_limit, storage_hold`.execute(db);
 });
 
 afterAll(async () => {
@@ -169,12 +187,12 @@ function synced(
   } as const;
 }
 
-async function addTask(): Promise<void> {
+async function addTask(id = "task-1"): Promise<void> {
   await db
     .insertInto("task")
     .values({
       ...synced(OURS),
-      id: "task-1",
+      id,
       title: "Fix the cart",
       repo_name: "shop",
       repo_remote: null,
@@ -184,6 +202,44 @@ async function addTask(): Promise<void> {
       archived_documents: null,
     })
     .execute();
+}
+
+async function archive(taskId: "task-1" | "task-2"): Promise<void> {
+  if (taskId === "task-2") {
+    await addTask(taskId);
+  }
+  await db
+    .updateTable("task")
+    .set({ archived_at: daysAgo(3), archive_seen_at: daysAgo(3) })
+    .where("id", "=", taskId)
+    .execute();
+}
+
+async function pruneAfter(
+  set: PruneLimits,
+  meanwhile: () => Promise<unknown>,
+): Promise<void> {
+  const listing = new ConversationPruningRepository(db);
+  const once = vi
+    .spyOn(ConversationPruningRepository.prototype, "listLeaving")
+    .mockImplementationOnce(async (prune) => {
+      const leaving = await listing.listLeaving(prune);
+      await meanwhile();
+      return leaving;
+    });
+  await prunable("conversations").prune(set);
+  once.mockRestore();
+}
+
+async function untilOneWaits(): Promise<void> {
+  await vi.waitFor(async () => {
+    const { rows } = await sql`
+      select 1 from pg_stat_activity
+      where datname = current_database() and wait_event_type = 'Lock'`.execute(
+      db,
+    );
+    expect(rows).not.toEqual([]);
+  });
 }
 
 async function addConversation(orgId: string): Promise<void> {
@@ -220,6 +276,20 @@ async function addDocument(document: {
       path: randomUUIDv7(),
       content_hash: document.hash,
       size: document.size,
+    })
+    .execute();
+}
+
+async function addReplaced(orgId: string, at: Date): Promise<void> {
+  await db
+    .insertInto("replaced_document")
+    .values({
+      org_id: orgId,
+      content_hash: randomUUIDv7(),
+      size: 700,
+      owner: "member-alex",
+      task_id: "task-1",
+      replaced_at: at,
     })
     .execute();
 }
@@ -363,12 +433,14 @@ interface CopyInput {
   orgId?: string;
   updatedAt?: Date;
   sizes: readonly number[];
+  sideOf?: string;
 }
 
 async function addCopy({
   orgId = OURS,
   updatedAt = NOW,
   sizes,
+  sideOf,
 }: CopyInput): Promise<string> {
   const id = randomUUIDv7();
   await db
@@ -385,6 +457,13 @@ async function addCopy({
       stored_bytes: sizes.reduce((total, size) => total + size, 0),
       created_at: updatedAt,
       updated_at: updatedAt,
+      ...(sideOf === undefined
+        ? {}
+        : {
+            side_of: sideOf,
+            side_path: `subagents/${id}`,
+            whole_hash: "a".repeat(64),
+          }),
     })
     .execute();
   for (const [seq, size] of sizes.entries()) {
@@ -432,16 +511,38 @@ function daysAgo(days: number): Date {
   return new Date(NOW.getTime() - days * 86_400_000);
 }
 
-function limits(overrides: Partial<StorageLimits> = {}): StorageLimits {
-  return { keep: true, maxAgeDays: null, maxBytes: null, ...overrides };
+function limits(overrides: Partial<PruneLimits> = {}): PruneLimits {
+  return {
+    keep: true,
+    maxAgeDays: null,
+    maxBytes: null,
+    archivedBefore: null,
+    grant: null,
+    ...overrides,
+  };
 }
 
-function prunable(name: StoredKindName): StoredKind {
+let deleted: StoredSize;
+
+function prunable(
+  name: StoredKindName,
+): Omit<StoredKind, "prune"> & { prune(limits: PruneLimits): Promise<void> } {
   const kind = kinds.get(name);
   if (kind === undefined) {
     throw new Error(`no module stores ${name}`);
   }
-  return kind;
+  return {
+    ...kind,
+    prune: (set) => {
+      deleted = { bytes: 0, count: 0 };
+      return kind.prune(set, ({ bytes, count }) => {
+        deleted = {
+          bytes: deleted.bytes + bytes,
+          count: deleted.count + count,
+        };
+      });
+    },
+  };
 }
 
 const ADD_AGED: Record<
@@ -458,6 +559,7 @@ const ADD_AGED: Record<
   frictions: (orgId, at) => addFriction(orgId, { at }),
   "skill-uses": addUse,
   load: (orgId, at) => (orgId === OURS ? addLoadHour(at) : Promise.resolve()),
+  "replaced-documents": addReplaced,
 };
 
 describe("a stored kind that can be pruned", () => {
@@ -468,14 +570,45 @@ describe("a stored kind that can be pruned", () => {
   it.each(
     STORED_KINDS.flatMap((name) =>
       [
-        { rule: "nothing", set: limits(), leaving: 0 },
-        { rule: "an age", set: limits({ maxAgeDays: 30 }), leaving: 2 },
-        { rule: "Keep off", set: limits({ keep: false }), leaving: 4 },
+        { rule: "nothing", set: limits(), archived: null, leaving: 0 },
+        {
+          rule: "an age",
+          set: limits({ maxAgeDays: 30 }),
+          archived: null,
+          leaving: 2,
+        },
+        {
+          rule: "Keep off",
+          set: limits({ keep: false }),
+          archived: null,
+          leaving: 4,
+        },
+        {
+          rule: "an archived task",
+          set: limits({ archivedBefore: daysAgo(1) }),
+          archived: "task-1" as const,
+          leaving: 4,
+        },
+        {
+          rule: "a task archived too recently",
+          set: limits({ archivedBefore: daysAgo(4) }),
+          archived: "task-1" as const,
+          leaving: 0,
+        },
+        {
+          rule: "another archived task",
+          set: limits({ archivedBefore: daysAgo(1) }),
+          archived: "task-2" as const,
+          leaving: 0,
+        },
       ].map((policy) => ({ name, ...policy })),
     ),
   )(
     "loses exactly what its preview announces: $name under $rule",
-    async ({ name, set, leaving }) => {
+    async ({ name, set, archived, leaving }) => {
+      if (archived !== null) {
+        await archive(archived);
+      }
       for (const days of [0, 29, 31, 90]) {
         await ADD_AGED[name](OURS, daysAgo(days));
         await ADD_AGED[name](OTHERS, daysAgo(days));
@@ -488,7 +621,9 @@ describe("a stored kind that can be pruned", () => {
       const after = await measure(name);
       expect(preview.count).toBe(leaving);
       expect((before?.bytes ?? 0) - (after?.bytes ?? 0)).toBe(preview.bytes);
-      await expect(prunable(name).preview(set)).resolves.toEqual({
+      expect(deleted.bytes).toBe(preview.bytes);
+      expect(deleted.count > 0).toBe(preview.count > 0);
+      await expect(prunable(name).preview(set)).resolves.toMatchObject({
         bytes: 0,
         count: 0,
       });
@@ -537,6 +672,137 @@ describe("a stored kind that can be pruned", () => {
       count: 0,
     });
   });
+
+  it.each([
+    "documents",
+    "comments",
+    "frictions",
+    "skill-uses",
+    "load",
+    "replaced-documents",
+  ] as const)(
+    "counts what an archived task leaves out of the size of the rest: %s",
+    async (name) => {
+      await ADD_AGED[name](OURS, daysAgo(1));
+      const one = await measure(name);
+
+      const archivedBefore = daysAgo(1);
+      await archive("task-2");
+      await expect(
+        prunable(name).preview(
+          limits({ maxBytes: one?.bytes ?? 0, archivedBefore }),
+        ),
+      ).resolves.toEqual({ bytes: 0, count: 0 });
+      await archive("task-1");
+      await expect(
+        prunable(name).preview(
+          limits({ maxBytes: 10 * (one?.bytes ?? 0), archivedBefore }),
+        ),
+      ).resolves.toEqual(one);
+    },
+  );
+
+  it("says how much of the conversations it deletes exists nowhere else", async () => {
+    const moved = await addCopy({ updatedAt: daysAgo(90), sizes: [100, 100] });
+    await addCopy({ updatedAt: daysAgo(90), sizes: [50] });
+    await addCopy({ sizes: [400] });
+    await db
+      .updateTable("conversation_copy")
+      .set({ moved_at: NOW })
+      .where("id", "=", moved)
+      .execute();
+
+    await expect(
+      prunable("conversations").preview(limits({ maxAgeDays: 30 })),
+    ).resolves.toEqual({ bytes: 250, count: 2, heldBytes: 200 });
+  });
+
+  it("keeps the recent conversations of open tasks when an archived one leaves", async () => {
+    await archive("task-2");
+    const archived = await addCopy({ sizes: [100, 100] });
+    await db
+      .updateTable("conversation_copy")
+      .set({ task_id: "task-2" })
+      .where("id", "=", archived)
+      .execute();
+    const open = await addCopy({ updatedAt: daysAgo(2), sizes: [100, 100] });
+    const set = limits({ maxBytes: 200, archivedBefore: daysAgo(1) });
+
+    await expect(prunable("conversations").preview(set)).resolves.toMatchObject(
+      {
+        bytes: 200,
+        count: 1,
+      },
+    );
+    await prunable("conversations").prune(set);
+
+    await expect(copyOf(open)).resolves.toMatchObject({ pruned_chunks: 0 });
+    await expect(copyOf(archived)).resolves.toMatchObject({ stored_bytes: 0 });
+  });
+
+  it.each(STORED_KINDS)(
+    "keeps what a task holds when it is unarchived during the prune: %s",
+    async (name) => {
+      await ADD_AGED[name](OURS, daysAgo(2));
+      await archive("task-1");
+      const before = await measure(name);
+      const found = Promise.withResolvers<void>();
+      const read = Promise.withResolvers<void>();
+      const unarchived = db.transaction().execute(async (trx) => {
+        await trx.updateTable("task").set({ archived_at: null }).execute();
+        found.resolve();
+        await read.promise;
+      });
+      await found.promise;
+
+      const pruned = prunable(name).prune(
+        limits({ archivedBefore: daysAgo(1) }),
+      );
+      await untilOneWaits();
+      read.resolve();
+      await Promise.all([unarchived, pruned]);
+
+      await expect(measure(name)).resolves.toEqual(before);
+    },
+  );
+
+  it.each(STORED_KINDS)(
+    "deletes only under the rules it was asked with: %s",
+    async (name) => {
+      await ADD_AGED[name](OURS, daysAgo(2));
+      await archive("task-1");
+      const before = await measure(name);
+      await sql`insert into storage_policy
+        (org_id, kind, keep, revision, updated_at)
+        values (${OURS}, ${name}, true, 2, ${NOW})`.execute(db);
+      await sql`insert into storage_limit (org_id, revision, updated_at, updated_by)
+        values (${OURS}, 5, ${NOW}, 'member-alex')`.execute(db);
+      const grant = {
+        organizationId: OURS,
+        kind: name,
+        policyRevision: 2,
+        limitRevision: 5,
+      };
+      const leaves = limits({ maxAgeDays: 1, archivedBefore: daysAgo(1) });
+
+      await prunable(name).prune({
+        ...leaves,
+        grant: { ...grant, policyRevision: 1 },
+      });
+      await prunable(name).prune({
+        ...leaves,
+        grant: { ...grant, limitRevision: 4 },
+      });
+      await sql`insert into storage_hold (org_id, mark, held_until)
+        values (${OURS}, 1, now() + interval '1 day')`.execute(db);
+      await prunable(name).prune({ ...leaves, grant });
+      await expect(measure(name)).resolves.toEqual(before);
+
+      await sql`update storage_hold set held_until = null`.execute(db);
+      await prunable(name).prune({ ...leaves, grant });
+      await expect(measure(name)).resolves.toMatchObject({ bytes: 0 });
+    },
+  );
 
   it("keeps another organisation's rows", async () => {
     await addFriction(OTHERS);
@@ -687,6 +953,7 @@ describe("a stored kind that can be pruned", () => {
         rows: { table: "friction", date: "reported_at", organizationId: OURS },
         limits: limits({ maxAgeDays: 30 }),
         now: NOW,
+        onDeleted: () => undefined,
       });
     } finally {
       await logged.destroy();
@@ -708,10 +975,12 @@ describe("a stored kind that can be pruned", () => {
     });
     const set = limits({ maxBytes: 350 });
 
-    await expect(prunable("conversations").preview(set)).resolves.toEqual({
-      bytes: 200,
-      count: 1,
-    });
+    await expect(prunable("conversations").preview(set)).resolves.toMatchObject(
+      {
+        bytes: 200,
+        count: 1,
+      },
+    );
     await prunable("conversations").prune(set);
 
     await expect(copyOf(oldest)).resolves.toEqual({
@@ -730,6 +999,43 @@ describe("a stored kind that can be pruned", () => {
     );
   });
 
+  it("dates the files beside a conversation by the conversation, and counts them in its size", async () => {
+    const live = await addCopy({ sizes: [100] });
+    const beside = await addCopy({
+      sizes: [40],
+      sideOf: live,
+      updatedAt: daysAgo(90),
+    });
+    const old = await addCopy({ sizes: [100], updatedAt: daysAgo(60) });
+    await addCopy({ sizes: [40], sideOf: old });
+    const set = limits({ maxAgeDays: 30 });
+
+    await expect(measure("conversations")).resolves.toEqual({
+      bytes: 280,
+      count: 2,
+      heldBytes: 0,
+    });
+    await expect(prunable("conversations").preview(set)).resolves.toEqual({
+      bytes: 140,
+      count: 1,
+      heldBytes: 0,
+    });
+    await prunable("conversations").prune(set);
+    expect(await copyOf(live)).toMatchObject({ stored_bytes: 100 });
+    expect(await copyOf(beside)).toMatchObject({ stored_bytes: 40 });
+    expect(await copyOf(old)).toMatchObject({ stored_bytes: 0 });
+  });
+
+  it("removes the files beside a conversation before the conversation itself", async () => {
+    const main = await addCopy({ sizes: [100] });
+    const beside = await addCopy({ sizes: [100], sideOf: main });
+
+    await prunable("conversations").prune(limits({ maxBytes: 150 }));
+
+    expect(await copyOf(main)).toMatchObject({ stored_bytes: 100 });
+    expect(await copyOf(beside)).toMatchObject({ stored_bytes: 0 });
+  });
+
   it("empties whole conversations before it trims the next one", async () => {
     const copies = [];
     for (const days of [3, 2, 1]) {
@@ -739,10 +1045,12 @@ describe("a stored kind that can be pruned", () => {
     }
     const set = limits({ maxBytes: 300 });
 
-    await expect(prunable("conversations").preview(set)).resolves.toEqual({
-      bytes: 300,
-      count: 2,
-    });
+    await expect(prunable("conversations").preview(set)).resolves.toMatchObject(
+      {
+        bytes: 300,
+        count: 2,
+      },
+    );
     await prunable("conversations").prune(set);
 
     const pruned = await Promise.all(copies.map(copyOf));
@@ -753,9 +1061,30 @@ describe("a stored kind that can be pruned", () => {
     ]);
   });
 
+  it("asks nothing more of the blob store once the folder of an emptied conversation is erased", async () => {
+    const erasing = vi.spyOn(blobs, "deletePrefix");
+    await addCopy({ sizes: [100] });
+    await addCopy({ sizes: [100] });
+    erasing.mockRejectedValueOnce(new Error("the bucket stopped answering"));
+
+    await expect(
+      prunable("conversations").prune(limits({ keep: false })),
+    ).rejects.toThrow("could not be erased");
+    expect(erasing).toHaveBeenCalledTimes(2);
+    await prunable("conversations").prune(limits({ keep: false }));
+    expect(erasing).toHaveBeenCalledTimes(3);
+    await prunable("conversations").prune(limits({ keep: false }));
+    expect(erasing).toHaveBeenCalledTimes(3);
+    erasing.mockRestore();
+  });
+
   it("erases at its next pass the folder a stop left behind", async () => {
     const copy = await addCopy({ sizes: [100] });
     await prunable("conversations").prune(limits({ keep: false }));
+    await db
+      .updateTable("conversation_copy")
+      .set({ erased_at: null })
+      .execute();
     await blobs.put({
       key: blobOf(copy, { seq: 0 }),
       bytes: new Uint8Array(100),
@@ -767,11 +1096,15 @@ describe("a stored kind that can be pruned", () => {
   });
 
   it("leaves the folder of a conversation that received a chunk since it was emptied", async () => {
-    const copies = [
-      await addCopy({ sizes: [100] }),
-      await addCopy({ sizes: [100] }),
-    ];
+    const copies: string[] = [];
+    for (let copy = 0; copy < 6; copy += 1) {
+      copies.push(await addCopy({ sizes: [100] }));
+    }
     await prunable("conversations").prune(limits({ keep: false }));
+    await db
+      .updateTable("conversation_copy")
+      .set({ erased_at: null })
+      .execute();
     for (const copy of copies) {
       await blobs.put({
         key: blobOf(copy, { seq: 0 }),
@@ -782,14 +1115,15 @@ describe("a stored kind that can be pruned", () => {
     const kept: string[] = [];
     const erasing = vi
       .spyOn(blobs, "deletePrefix")
-      .mockImplementation(async (prefix) => {
-        const other = copies.filter((copy) => !prefix.includes(copy));
-        kept.push(...other.map((copy) => blobOf(copy, { seq: 0 })));
-        await db
-          .updateTable("conversation_copy")
-          .set({ stored_bytes: 100 })
-          .where("id", "in", other)
-          .execute();
+      .mockImplementationOnce(async (prefix) => {
+        const { rows } = await sql<{ id: string }>`
+          update conversation_copy set stored_bytes = 100
+          where id = (
+            select id from conversation_copy where erased_at is null
+            limit 1 for update skip locked
+          )
+          returning id`.execute(db);
+        kept.push(...rows.map(({ id }) => blobOf(id, { seq: 0 })));
         await erase(prefix);
       });
 
@@ -800,17 +1134,81 @@ describe("a stored kind that can be pruned", () => {
     expect(blobs.keys()).toEqual(kept);
   });
 
+  it("prunes conversations to a limit no integer can hold", async () => {
+    const oldest = await addCopy({
+      updatedAt: daysAgo(2),
+      sizes: [2_000_000_000],
+    });
+    const newer = await addCopy({ sizes: [2_000_000_000] });
+    const newest = await addCopy({ sizes: [2_000_000_000] });
+
+    await prunable("conversations").prune(limits({ maxBytes: 4_000_000_000 }));
+
+    await expect(copyOf(oldest)).resolves.toMatchObject({ stored_bytes: 0 });
+    for (const kept of [newer, newest]) {
+      await expect(copyOf(kept)).resolves.toMatchObject({
+        stored_bytes: 2_000_000_000,
+      });
+    }
+  });
+
+  describe("when it chose what leaves before it deletes it", () => {
+    it("keeps a conversation that received a chunk meanwhile", async () => {
+      const copy = await addCopy({ updatedAt: daysAgo(9), sizes: [100] });
+      const other = await addCopy({ updatedAt: daysAgo(9), sizes: [100] });
+
+      await pruneAfter(limits({ maxAgeDays: 3 }), () =>
+        db
+          .updateTable("conversation_copy")
+          .set({ updated_at: NOW })
+          .where("id", "=", copy)
+          .execute(),
+      );
+
+      await expect(copyOf(copy)).resolves.toMatchObject({ stored_bytes: 100 });
+      await expect(copyOf(other)).resolves.toMatchObject({ stored_bytes: 0 });
+    });
+
+    it("deletes nothing for a size the conversations are back under", async () => {
+      const oldest = await addCopy({ updatedAt: daysAgo(2), sizes: [100] });
+      const newer = await addCopy({ sizes: [100] });
+
+      await pruneAfter(limits({ maxBytes: 100 }), () =>
+        db.deleteFrom("conversation_copy").where("id", "=", newer).execute(),
+      );
+
+      await expect(copyOf(oldest)).resolves.toMatchObject({
+        stored_bytes: 100,
+      });
+    });
+
+    it("keeps what a task taken out of the archive meanwhile holds", async () => {
+      const copy = await addCopy({ sizes: [100] });
+      await archive("task-1");
+      const inForce = limits({ archivedBefore: daysAgo(1) });
+
+      await pruneAfter(inForce, () =>
+        db.updateTable("task").set({ archived_at: null }).execute(),
+      );
+
+      await expect(copyOf(copy)).resolves.toMatchObject({ stored_bytes: 100 });
+      await archive("task-1");
+      await prunable("conversations").prune(inForce);
+      await expect(copyOf(copy)).resolves.toMatchObject({ stored_bytes: 0 });
+    });
+  });
+
   it("goes on after a stop in the middle, from what is left", async () => {
     const copy = await addCopy({ updatedAt: daysAgo(2), sizes: [100] });
     await addCopy({ sizes: [100] });
     const failing = vi
-      .spyOn(blobs, "delete")
+      .spyOn(blobs, "deletePrefix")
       .mockRejectedValueOnce(new Error("the server stops"));
 
     await expect(
       prunable("conversations").prune(limits({ keep: false })),
-    ).rejects.toThrow("the server stops");
-    expect(blobs.keys()).toHaveLength(2);
+    ).rejects.toThrow("could not be erased");
+    expect(blobs.keys()).toHaveLength(1);
     await prunable("conversations").prune(limits({ keep: false }));
     failing.mockRestore();
 
@@ -827,7 +1225,11 @@ describe("the stored kinds", () => {
   it.each(STORED_KINDS)(
     "measure nothing when there are no %s",
     async (name) => {
-      await expect(measure(name)).resolves.toEqual({ bytes: 0, count: 0 });
+      await expect(measure(name)).resolves.toEqual({
+        bytes: 0,
+        count: 0,
+        ...(name === "conversations" ? { heldBytes: 0 } : {}),
+      });
     },
   );
 
@@ -839,7 +1241,48 @@ describe("the stored kinds", () => {
     await expect(measure("conversations")).resolves.toEqual({
       bytes: 2_000,
       count: 2,
+      heldBytes: 0,
     });
+  });
+
+  it.each(STORED_KINDS)(
+    "share out all they measure between members and tasks: %s",
+    async (name) => {
+      await ADD_AGED[name](OURS, NOW);
+      await ADD_AGED[name](OURS, NOW);
+      await ADD_AGED[name](OTHERS, NOW);
+
+      const measured = await measure(name);
+
+      await expect(prunable(name).shares()).resolves.toEqual([
+        {
+          memberId: "member-alex",
+          taskId: "task-1",
+          bytes: measured?.bytes,
+          count: measured?.count,
+        },
+      ]);
+    },
+  );
+
+  it("measure what no policy deletes, without reading its rows", async () => {
+    expect([...fixed.keys()].toSorted()).toEqual(["automations", "tasks"]);
+
+    await expect(fixed.get("tasks")?.measure()).resolves.toMatchObject({
+      bytes: expect.any(Number),
+      count: 1,
+    });
+    await expect(fixed.get("automations")?.measure()).resolves.toMatchObject({
+      count: 0,
+    });
+  });
+
+  it("know which tasks are archived, and of which repository", async () => {
+    await archive("task-1");
+
+    await expect(tasks.find(["task-1", "gone"])).resolves.toEqual([
+      { id: "task-1", repoName: "shop", archivedAt: daysAgo(3) },
+    ]);
   });
 
   it("measure a content several live documents share once", async () => {

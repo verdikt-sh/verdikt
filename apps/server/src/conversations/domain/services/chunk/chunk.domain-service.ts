@@ -6,9 +6,21 @@ import { Injectable } from "@nestjs/common";
 import {
   CONVERSATION_CHUNK_LARGEST_BYTES,
   CONVERSATION_COPY_LARGEST_BYTES,
+  CONVERSATION_SIDE_FILES_LARGEST_BYTES,
+  CONVERSATION_SIDE_FILES_MAX,
 } from "@repo/server-contract/conversations.contract";
 
 const unzip = promisify(gunzip);
+
+export interface SideOf {
+  copyId: string;
+  path: string;
+}
+
+export interface OtherSideFiles {
+  files: number;
+  rawBytes: number;
+}
 
 interface CopyNames {
   organizationId: string;
@@ -16,6 +28,7 @@ interface CopyNames {
   taskId: string;
   sessionId: string;
   conversationId: string;
+  side: SideOf | null;
 }
 
 export interface CopyHead extends CopyNames {
@@ -101,6 +114,16 @@ export class ChunkDomainService {
     return this.fits(head.rawBytes, claim) ? "append" : "too-large";
   }
 
+  public hasRoomFor(
+    { files, rawBytes }: OtherSideFiles,
+    fileBytes: number,
+  ): boolean {
+    return (
+      files < CONVERSATION_SIDE_FILES_MAX &&
+      rawBytes + fileBytes <= CONVERSATION_SIDE_FILES_LARGEST_BYTES
+    );
+  }
+
   private isTooLarge(error: unknown): boolean {
     return (
       error instanceof RangeError &&
@@ -115,7 +138,9 @@ export class ChunkDomainService {
       head.owner === claim.owner &&
       head.taskId === claim.taskId &&
       head.sessionId === claim.sessionId &&
-      head.conversationId === claim.conversationId
+      head.conversationId === claim.conversationId &&
+      head.side?.copyId === claim.side?.copyId &&
+      head.side?.path === claim.side?.path
     );
   }
 

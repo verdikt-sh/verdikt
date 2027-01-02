@@ -44,6 +44,9 @@ const PLAN = "# The plan\n\nShip the login fix, then the docs.\n";
 
 const CHUNK = new TextEncoder().encode('{"type":"user"}\n');
 
+const isSharedByMembers = (key: string): boolean =>
+  !key.startsWith("restore-marks/");
+
 describe("a built server that keeps its blobs in an S3-compatible bucket", () => {
   let container: StartedPostgreSqlContainer;
   let s3: LocalS3;
@@ -143,7 +146,7 @@ describe("a built server that keeps its blobs in an S3-compatible bucket", () =>
     expect(pushed.results.map(({ code }) => code)).toEqual([null, null]);
     const read = await alex.client.documents.read({ id });
     expect(await read.body.text()).toBe(PLAN);
-    const keys = await s3.objectsOf(BUCKET);
+    const keys = (await s3.objectsOf(BUCKET)).filter(isSharedByMembers);
     expect(keys).toHaveLength(2);
     expect(keys).toEqual(
       expect.arrayContaining([
@@ -165,7 +168,7 @@ describe("a built server that keeps its blobs in an S3-compatible bucket", () =>
 
     expect(toDisk).toEqual({ code: 0, stdout: counts, stderr: "" });
     expect(toBucket).toEqual({ code: 0, stdout: counts, stderr: "" });
-    expect(keys).toHaveLength(2);
+    expect(keys.filter(isSharedByMembers)).toHaveLength(2);
     expect(await s3.objectsOf("moved-blobs")).toEqual(keys);
     for (const key of keys) {
       const bytes = Buffer.from(await s3.read(BUCKET, key));

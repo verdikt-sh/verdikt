@@ -7,14 +7,23 @@ import {
   type ConversationCopies,
   type ConversationCopiesDeletion,
   type ConversationCopiesInput,
+  type ConversationCopiesMoved,
+  type ConversationCopiesMovedInput,
+  type ConversationSideChunkInput,
+  type ConversationSideFiles,
+  type ConversationSideFilesInput,
 } from "@repo/server-contract/conversations.contract";
 
 import type { Viewer } from "~/access/viewer";
 import { AppendConversationChunkCommand } from "~/conversations/commands/append-conversation-chunk/append-conversation-chunk.command";
 import type { AppendConversationChunkResponseDto } from "~/conversations/commands/append-conversation-chunk/append-conversation-chunk.response.dto";
 import { DeleteConversationCopiesCommand } from "~/conversations/commands/delete-conversation-copies/delete-conversation-copies.command";
+import { MarkConversationCopiesMovedCommand } from "~/conversations/commands/mark-conversation-copies-moved/mark-conversation-copies-moved.command";
+import type { MarkConversationCopiesMovedResponseDto } from "~/conversations/commands/mark-conversation-copies-moved/mark-conversation-copies-moved.response.dto";
 import { ListOwnConversationCopiesQuery } from "~/conversations/queries/list-own-conversation-copies/list-own-conversation-copies.query";
 import type { ListOwnConversationCopiesResponseDto } from "~/conversations/queries/list-own-conversation-copies/list-own-conversation-copies.response.dto";
+import { ListOwnSideFilesQuery } from "~/conversations/queries/list-own-side-files/list-own-side-files.query";
+import type { ListOwnSideFilesResponseDto } from "~/conversations/queries/list-own-side-files/list-own-side-files.response.dto";
 import { ReadOwnConversationChunkQuery } from "~/conversations/queries/read-own-conversation-chunk/read-own-conversation-chunk.query";
 import type { ReadOwnConversationChunkResponseDto } from "~/conversations/queries/read-own-conversation-chunk/read-own-conversation-chunk.response.dto";
 
@@ -25,14 +34,60 @@ export async function toAppendConversationChunkCommand(
   return new AppendConversationChunkCommand({
     memberId: viewer.memberId,
     copyId: input.query.copy,
-    conversationId: input.query.conversation,
-    sessionId: input.query.session,
-    taskId: input.query.task,
+    of: {
+      conversationId: input.query.conversation,
+      sessionId: input.query.session,
+      taskId: input.query.task,
+    },
     seq: input.query.seq,
     start: input.query.start,
     hash: input.query.hash,
     gzipped: new Uint8Array(await input.body.arrayBuffer()),
   });
+}
+
+export async function toAppendSideFileChunkCommand(
+  { query, body }: ConversationSideChunkInput,
+  viewer: Viewer,
+): Promise<AppendConversationChunkCommand> {
+  return new AppendConversationChunkCommand({
+    memberId: viewer.memberId,
+    copyId: query.file,
+    of: {
+      sideOf: query.copy,
+      path: query.path,
+      wholeHash: query.whole ?? null,
+    },
+    seq: query.seq,
+    start: query.start,
+    hash: query.hash,
+    gzipped: new Uint8Array(await body.arrayBuffer()),
+  });
+}
+
+export function toListOwnSideFilesQuery(
+  input: ConversationSideFilesInput,
+  viewer: Viewer,
+): ListOwnSideFilesQuery {
+  return new ListOwnSideFilesQuery({
+    memberId: viewer.memberId,
+    copyId: input.copy,
+    cursor: input.cursor ?? null,
+    limit: input.limit,
+  });
+}
+
+export function toConversationSideFiles(
+  listed: ListOwnSideFilesResponseDto,
+): ConversationSideFiles {
+  return {
+    files: listed.files.map(({ rawBytes, isComplete, ...file }) => ({
+      ...file,
+      bytes: rawBytes,
+      complete: isComplete,
+    })),
+    nextCursor: listed.nextCursor,
+  };
 }
 
 export function toChunkStored(
@@ -49,6 +104,23 @@ export function toDeleteConversationCopiesCommand(
     memberId: viewer.memberId,
     taskId: input.taskId,
   });
+}
+
+export function toMarkConversationCopiesMovedCommand(
+  input: ConversationCopiesMovedInput,
+  viewer: Viewer,
+): MarkConversationCopiesMovedCommand {
+  return new MarkConversationCopiesMovedCommand({
+    memberId: viewer.memberId,
+    copyIds: input.copyIds,
+    isMoved: input.isMoved,
+  });
+}
+
+export function toCopiesMoved(
+  marked: MarkConversationCopiesMovedResponseDto,
+): ConversationCopiesMoved {
+  return { copyIds: marked.copyIds };
 }
 
 export function toListOwnConversationCopiesQuery(

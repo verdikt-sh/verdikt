@@ -17,6 +17,10 @@ import type {
   StorageSnapshotRepositoryPort,
 } from "~/storage/database/storage-snapshot.repository.port";
 import { StorageAlertChangedEvent } from "~/storage/domain/storage-alert/storage-alert-changed.event";
+import {
+  NO_STORAGE_LIMIT,
+  type StorageLimit,
+} from "~/storage/domain/storage-limit/storage-limit";
 import type { StoragePolicy } from "~/storage/domain/storage-policy";
 import type { StoredKindName } from "~/storage/domain/stored-kind";
 
@@ -60,6 +64,7 @@ let asked: SnapshotsSince[];
 let published: unknown[];
 let store: InMemoryBlobStoreAdapter;
 let watchesDisk: boolean;
+let limit: StorageLimit;
 
 function policyOf(
   kind: StoredKindName,
@@ -72,6 +77,9 @@ function policyOf(
     maxBytes: 100,
     revision: 1,
     confirmed: true,
+    afterArchiveDays: null,
+    whenFull: "delete",
+    pending: null,
     ...changes,
   };
 }
@@ -91,6 +99,7 @@ function serviceOf(): StorageAlertService {
     { organizationId: () => ORGANIZATION } as AccountsService,
     new ClockService({
       now: () => NOW,
+      elapsed: () => 0,
       timeZone: () => "UTC",
       timer: () => ({ cancel: () => undefined }),
     }),
@@ -101,11 +110,12 @@ function serviceOf(): StorageAlertService {
     } as unknown as EventBus,
     { getDiskAlert: () => watchesDisk } as unknown as CoreConfigService,
     new BlobStoreService(store),
+    { find: () => Promise.resolve(limit) },
   );
 }
 
 function measuredAt(bytes: number, day = "2026-12-30"): void {
-  snapshots.push({ day, kind: "documents", bytes, count: 1 });
+  snapshots.push({ day, kind: "documents", bytes, count: 1, heldBytes: null });
 }
 
 beforeEach(() => {
@@ -116,6 +126,7 @@ beforeEach(() => {
   published = [];
   store = new InMemoryBlobStoreAdapter();
   watchesDisk = true;
+  limit = NO_STORAGE_LIMIT;
 });
 
 describe("StorageAlertService.measured", () => {
@@ -129,9 +140,34 @@ describe("StorageAlertService.measured", () => {
     measuredAt(30, "2026-12-30");
 
     await expect(serviceOf().measured()).resolves.toEqual([
-      { subject: "documents", bytes: 30, limit: 100, perMonth: 300 },
-      { subject: "comments", bytes: 0, limit: null, perMonth: null },
-      { subject: "load", bytes: 0, limit: null, perMonth: null },
+      {
+        subject: "documents",
+        bytes: 30,
+        limit: 100,
+        perMonth: 300,
+        whenFull: "delete",
+      },
+      {
+        subject: "comments",
+        bytes: 0,
+        limit: null,
+        perMonth: null,
+        whenFull: "delete",
+      },
+      {
+        subject: "load",
+        bytes: 0,
+        limit: null,
+        perMonth: null,
+        whenFull: "delete",
+      },
+      {
+        subject: "total",
+        bytes: 30,
+        limit: null,
+        perMonth: 300,
+        whenFull: "delete",
+      },
     ]);
     expect(asked).toEqual([
       { organizationId: ORGANIZATION, day: "2026-12-01" },
@@ -141,10 +177,22 @@ describe("StorageAlertService.measured", () => {
   it("measures the disk by what it has left, and its growth by every kind together", async () => {
     store.limitTo({ total: 1000, free: 400 });
     snapshots = [
-      { day: "2026-12-28", kind: "documents", bytes: 10, count: 1 },
-      { day: "2026-12-28", kind: "load", bytes: 10, count: 1 },
-      { day: "2026-12-30", kind: "documents", bytes: 20, count: 1 },
-      { day: "2026-12-30", kind: "load", bytes: 20, count: 1 },
+      {
+        day: "2026-12-28",
+        kind: "documents",
+        bytes: 10,
+        count: 1,
+        heldBytes: null,
+      },
+      { day: "2026-12-28", kind: "load", bytes: 10, count: 1, heldBytes: null },
+      {
+        day: "2026-12-30",
+        kind: "documents",
+        bytes: 20,
+        count: 1,
+        heldBytes: null,
+      },
+      { day: "2026-12-30", kind: "load", bytes: 20, count: 1, heldBytes: null },
     ];
 
     const measured = await serviceOf().measured();
@@ -154,6 +202,7 @@ describe("StorageAlertService.measured", () => {
       bytes: 600,
       limit: 1000,
       perMonth: 300,
+      whenFull: "stop",
     });
   });
 
@@ -163,7 +212,74 @@ describe("StorageAlertService.measured", () => {
 
     const measured = await serviceOf().measured();
 
-    expect(measured.map(({ subject }) => subject)).toEqual(["documents"]);
+    expect(measured.map(({ subject }) => subject)).toEqual([
+      "documents",
+      "total",
+    ]);
+  });
+
+  it("measures a kind and the organization by the limits someone asked, even while they wait", async () => {
+    const effectiveAt = new Date("2027-01-05T10:00:00.000Z");
+    const pending = { effectiveAt, bytes: 10, count: 1 };
+    policies = [
+      policyOf("documents", {
+        pending: {
+          ...pending,
+          limits: {
+            keep: true,
+            maxAgeDays: null,
+            afterArchiveDays: null,
+            maxBytes: 40,
+            whenFull: "delete",
+          },
+        },
+      }),
+    ];
+    limit = {
+      maxBytes: null,
+      revision: 1,
+      pending: { maxBytes: 60, effectiveAt },
+    };
+
+    await expect(serviceOf().measured()).resolves.toMatchObject([
+      { subject: "documents", limit: 40 },
+      { subject: "total", limit: 60 },
+    ]);
+  });
+});
+
+describe("StorageAlertService", () => {
+  it("says of each kind what happens past its limit, and of the organization whether deleting makes room", async () => {
+    policies = [
+      policyOf("documents", { whenFull: "stop" }),
+      policyOf("comments"),
+    ];
+    limit = { maxBytes: 20, revision: 1, pending: null };
+    measuredAt(19);
+    await expect(serviceOf().measured()).resolves.toMatchObject([
+      { subject: "documents", whenFull: "stop" },
+      { subject: "comments", whenFull: "delete" },
+      { subject: "total", whenFull: "delete" },
+    ]);
+
+    measuredAt(20);
+    const measured = await serviceOf().measured();
+    expect(measured.at(-1)).toMatchObject({
+      subject: "total",
+      whenFull: "stop",
+    });
+  });
+
+  it("tells that an open alert says something else of the same share", async () => {
+    const service = serviceOf();
+    measuredAt(85);
+    await service.refresh();
+    published = [];
+
+    policies = [policyOf("documents", { whenFull: "stop" })];
+    await service.refresh();
+
+    expect(published).toEqual([CHANGED]);
   });
 });
 

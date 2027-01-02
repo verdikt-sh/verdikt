@@ -2,6 +2,7 @@ import { implement, type Router } from "@orpc/server";
 import type { ServerApiPort } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   keyOf,
+  notCalled,
   refusedOr,
   type StubContext,
   valueOf,
@@ -38,6 +39,9 @@ export function conversationsRouterOf(
       );
       return { stored: true };
     }),
+    appendSideChunk: os.appendSideChunk.handler(notCalled),
+    listSideFiles: os.listSideFiles.handler(notCalled),
+    markMoved: os.markMoved.handler(notCalled),
     deleteCopies: os.deleteCopies.handler(async ({ context, input }) => {
       valueOf(
         await api.conversationUploads.deleteCopies(

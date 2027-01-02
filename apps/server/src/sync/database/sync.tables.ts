@@ -9,7 +9,7 @@ export const SYNC_DB = Symbol("SYNC_DB");
 
 export type SyncTables = SyncSeqTables &
   SyncJournalTables &
-  Pick<ServerTables, "member_task_label" | "label_name">;
+  Pick<ServerTables, "member_task_label" | "label_name" | "replaced_document">;
 
 export type SyncDb = Kysely<SyncTables>;
 

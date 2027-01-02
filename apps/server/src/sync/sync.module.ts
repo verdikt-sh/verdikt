@@ -13,6 +13,8 @@ import {
 } from "~/sync/adapters/change-feed/change-feed.port";
 import { PostgresChangeFeedAdapter } from "~/sync/adapters/change-feed/postgres-change-feed.adapter";
 import { PushMutationsCommandHandler } from "~/sync/commands/push-mutations/push-mutations.command-handler";
+import { ReplacedDocumentRepository } from "~/sync/database/replaced-document.repository";
+import { REPLACED_DOCUMENT_REPOSITORY } from "~/sync/database/replaced-document.repository.port";
 import { SharedContentRepository } from "~/sync/database/shared-content.repository";
 import { SHARED_CONTENT_REPOSITORY } from "~/sync/database/shared-content.repository.port";
 import { StoredContentRepository } from "~/sync/database/stored-content.repository";
@@ -43,6 +45,10 @@ import { SyncService } from "~/sync/sync.service";
     { provide: SHARED_CONTENT_REPOSITORY, useClass: SharedContentRepository },
     { provide: STORED_CONTENT_REPOSITORY, useClass: StoredContentRepository },
     { provide: SYNC_PRUNE_REPOSITORY, useClass: SyncPruneRepository },
+    {
+      provide: REPLACED_DOCUMENT_REPOSITORY,
+      useClass: ReplacedDocumentRepository,
+    },
     DocumentBlobsService,
     StoredContentService,
     PushMutationsCommandHandler,

@@ -62,6 +62,7 @@ const taskRow = {
   state: "archived",
   pinned: true,
   archived_at: new Date(DELETED_AT),
+  archive_seen_at: null,
   archived_documents: 2,
 };
 
@@ -170,6 +171,7 @@ describe("a synced row, from the pushed arguments to the pulled change", () => {
       table: "task",
       ...taskRow,
       sync_seq: undefined,
+      archive_seen_at: undefined,
     });
     expect(rows.toChange({ table: "task", row: taskRow, labels: [] })).toEqual({
       seq: 7,

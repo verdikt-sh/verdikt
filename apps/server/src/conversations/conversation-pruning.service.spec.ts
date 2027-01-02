@@ -1,5 +1,5 @@
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { AccountsService } from "~/accounts/accounts.service";
 import { InMemoryBlobStoreAdapter } from "~/blob-store/adapters/blob-store/in-memory-blob-store.adapter";
@@ -7,11 +7,14 @@ import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { ConversationPruningService } from "~/conversations/conversation-pruning.service";
 import type {
   ConversationPrune,
-  CopyTrim,
+  CopiesTrim,
+  FolderErasure,
+  LeavingCopy,
+  TrimmedCopy,
   ConversationPruningRepositoryPort,
 } from "~/conversations/database/conversation-pruning.repository.port";
 import type { TrimmedChunk } from "~/conversations/domain/conversation-copy/trimmed-chunk";
-import type { StorageLimits, StoragePolicy } from "~/storage/storage.service";
+import type { PruneLimits } from "~/storage/storage.service";
 
 const ORGANIZATION = "org-1";
 
@@ -27,11 +30,11 @@ interface KeptCopy {
 class FakeCopies {
   public readonly prunes: ConversationPrune[] = [];
 
-  public readonly trims: string[] = [];
+  public readonly trims: string[][] = [];
 
   public readonly refilled = new Set<string>();
 
-  public readonly trimmedElsewhere = new Set<string>();
+  public readonly inUse = new Set<string>();
 
   public constructor(private readonly oldestFirst: KeptCopy[]) {}
 
@@ -41,31 +44,47 @@ class FakeCopies {
     );
   }
 
-  public listOldest(prune: ConversationPrune): Promise<string[]> {
+  public listLeaving(prune: ConversationPrune): Promise<LeavingCopy[]> {
     this.prunes.push(prune);
-    const ids = this.oldestFirst
-      .filter(({ chunks }) => chunks.length > 0)
-      .map(({ id }) => id);
-    return Promise.resolve([
-      ...ids.filter((id) => id !== prune.newestCopyId),
-      ...ids.filter((id) => id === prune.newestCopyId),
-    ]);
+    const leaving: LeavingCopy[] = [];
+    let excess = this.excess(prune.limits);
+    for (const { id: copyId, chunks } of this.oldestFirst) {
+      if (excess > 0 && chunks.length > 0) {
+        leaving.push({
+          copyId,
+          dated: "",
+          newerBytes: String(excess),
+          throughSeq: null,
+        });
+        excess -= chunks.length * CHUNK_BYTES;
+      }
+    }
+    return Promise.resolve(leaving);
   }
 
   public findLeaving(prune: ConversationPrune) {
     this.prunes.push(prune);
     const excess = this.excess(prune.limits);
-    return Promise.resolve({ bytes: excess, count: excess > 0 ? 1 : 0 });
+    return Promise.resolve({
+      bytes: excess,
+      count: excess > 0 ? 1 : 0,
+      heldBytes: 0,
+    });
   }
 
-  public trim({ copyId, prune, budget }: CopyTrim): Promise<TrimmedChunk[]> {
-    this.trims.push(copyId);
-    const copy = this.trimmedElsewhere.has(copyId)
-      ? undefined
-      : this.oldestFirst.find(({ id }) => id === copyId);
-    const needed = Math.min(this.excess(prune.limits), budget ?? Infinity);
+  public trim({ copies, prune, budget }: CopiesTrim): Promise<TrimmedCopy[]> {
+    this.trims.push(copies.map(({ copyId }) => copyId));
+    let needed = Math.min(this.excess(prune.limits), budget ?? Infinity);
     return Promise.resolve(
-      copy?.chunks.splice(0, Math.ceil(needed / CHUNK_BYTES)) ?? [],
+      copies.flatMap(({ copyId }) => {
+        const copy = this.oldestFirst.find(({ id }) => id === copyId);
+        if (copy === undefined || this.inUse.has(copyId) || needed <= 0) {
+          return [];
+        }
+        const chunks = copy.chunks.splice(0, Math.ceil(needed / CHUNK_BYTES));
+        needed -= chunks.length * CHUNK_BYTES;
+        return [{ copyId, chunks, isEmptied: copy.chunks.length === 0 }];
+      }),
     );
   }
 
@@ -77,17 +96,23 @@ class FakeCopies {
     );
   }
 
+  public askDeletionOfUnfinished(): Promise<void> {
+    return Promise.resolve();
+  }
+
   public listBeingDeleted(): Promise<string[]> {
     return Promise.resolve([]);
   }
 
-  public async whileEmpty(
-    copyId: string,
-    work: () => Promise<void>,
-  ): Promise<void> {
-    if (!this.refilled.has(copyId)) {
-      await work();
+  public async eraseEmptied({
+    copyId,
+    erase,
+  }: FolderErasure): Promise<boolean> {
+    if (this.refilled.has(copyId)) {
+      return false;
     }
+    await erase();
+    return true;
   }
 
   public left(): Record<string, number[]> {
@@ -105,7 +130,7 @@ class FakeCopies {
     );
   }
 
-  private excess({ keep, maxBytes }: StorageLimits): number {
+  private excess({ keep, maxBytes }: PruneLimits): number {
     if (!keep) {
       return this.bytes();
     }
@@ -116,29 +141,17 @@ class FakeCopies {
 class RefusingDeleteStore extends InMemoryBlobStoreAdapter {
   public refusals = 1;
 
-  public override delete(key: string): Promise<void> {
+  public override deletePrefix(prefix: string): Promise<void> {
     if (this.refusals > 0) {
       this.refusals -= 1;
       return Promise.reject(new Error("the disk is gone"));
     }
-    return super.delete(key);
+    return super.deletePrefix(prefix);
   }
 }
 
 function keyOf(copyId: string, seq: number): string {
   return `conversations/${ORGANIZATION}/${copyId}/${String(seq)}_hash${String(seq)}`;
-}
-
-function policyOf(changes: Partial<StoragePolicy>): StoragePolicy {
-  return {
-    kind: "conversations",
-    keep: true,
-    maxAgeDays: null,
-    maxBytes: null,
-    revision: 1,
-    confirmed: true,
-    ...changes,
-  };
 }
 
 let store: InMemoryBlobStoreAdapter;
@@ -168,6 +181,7 @@ async function pruningOf(
     { organizationId: () => ORGANIZATION } as AccountsService,
     new ClockService({
       now: () => NOW,
+      elapsed: () => 0,
       timeZone: () => "UTC",
       timer: () => ({ cancel: () => undefined }),
     }),
@@ -182,7 +196,13 @@ function blobsOf(left: Record<string, number[]>): string[] {
 }
 
 describe("ConversationPruningService.prune", () => {
-  const limits = { keep: true, maxAgeDays: null, maxBytes: 30 };
+  const limits: PruneLimits = {
+    keep: true,
+    maxAgeDays: null,
+    maxBytes: 30,
+    archivedBefore: null,
+    grant: null,
+  };
 
   it("previews with the query that prunes, for the organization, as of now", async () => {
     const { copies, pruning } = await pruningOf({ old: 4 });
@@ -190,6 +210,7 @@ describe("ConversationPruningService.prune", () => {
     await expect(pruning.preview(limits)).resolves.toEqual({
       bytes: 10,
       count: 1,
+      heldBytes: 0,
     });
     await pruning.prune(limits);
 
@@ -214,29 +235,58 @@ describe("ConversationPruningService.prune", () => {
     expect(store.keys()).toEqual(blobsOf(copies.left()));
   });
 
-  it("stops looking at copies once nothing more has to leave", async () => {
+  it("looks at no copy when nothing has to leave", async () => {
     const { copies, pruning } = await pruningOf({ old: 1, mid: 1, late: 1 });
 
     await pruning.prune(limits);
 
-    expect(copies.trims).toEqual(["old"]);
+    expect(copies.trims).toEqual([]);
     expect(copies.left()).toEqual({ old: [0], mid: [0], late: [0] });
   });
 
-  it("goes on to the next copy when one had nothing left to remove while others still have", async () => {
-    const { copies, pruning } = await pruningOf({ old: 1, mid: 2, late: 2 });
-    copies.trimmedElsewhere.add("old");
+  it("chooses once what leaves, then trims it a hundred copies at a time", async () => {
+    const { copies, pruning } = await pruningOf(
+      Object.fromEntries(
+        Array.from({ length: 250 }, (_, copy) => [`copy-${String(copy)}`, 1]),
+      ),
+    );
+
+    await pruning.prune({ ...limits, keep: false });
+
+    expect(copies.prunes).toHaveLength(1);
+    expect(copies.trims.map((ids) => ids.length)).toEqual([100, 100, 50]);
+    expect(store.keys()).toEqual([]);
+  });
+
+  it("stops after ten minutes, and goes on at the next prune", async () => {
+    const { copies, pruning } = await pruningOf({ old: 3, late: 3 });
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValueOnce(AbortSignal.abort());
+
+    await pruning.prune(limits);
+    expect(timeout).toHaveBeenCalledWith(600_000);
+    expect(copies.left()).toEqual({ old: [0, 1, 2], late: [0, 1, 2] });
+    timeout.mockRestore();
+
+    await pruning.prune(limits);
+    expect(copies.left()).toEqual({ old: [], late: [0, 1, 2] });
+  });
+
+  it("leaves a copy in use to the next prune, and takes no other in its place", async () => {
+    const { copies, pruning } = await pruningOf({ old: 1, mid: 3, late: 2 });
+    copies.inUse.add("old");
 
     await pruning.prune(limits);
 
-    expect(copies.trims).toEqual(["old", "mid", "late"]);
+    expect(copies.trims).toEqual([["old", "mid"]]);
     expect(copies.left()).toEqual({ old: [0], mid: [], late: [0, 1] });
   });
 
   it("removes every copy of a kind that is not kept", async () => {
     const { copies, pruning } = await pruningOf({ old: 2, late: 2 });
 
-    await pruning.prune({ keep: false, maxAgeDays: null, maxBytes: null });
+    await pruning.prune({ ...limits, keep: false, maxBytes: null });
 
     expect(copies.left()).toEqual({ old: [], late: [] });
     expect(store.keys()).toEqual([]);
@@ -247,13 +297,26 @@ describe("ConversationPruningService.prune", () => {
       { old: 3, late: 3 },
       new RefusingDeleteStore(),
     );
-    await expect(pruning.prune(limits)).rejects.toThrow("the disk is gone");
+    await expect(pruning.prune(limits)).rejects.toThrow("could not be erased");
     expect(copies.left()).toEqual({ old: [], late: [0, 1, 2] });
     expect(store.keys()).toHaveLength(6);
 
     await pruning.prune(limits);
 
     expect(store.keys()).toEqual(blobsOf(copies.left()));
+  });
+
+  it("erases the chunks it trimmed when the copy it emptied took a new one meanwhile", async () => {
+    const { copies, pruning } = await pruningOf({ old: 2, late: 3 });
+    const arrived = keyOf("old", 7);
+    await store.put({ key: arrived, bytes: new Uint8Array() });
+    copies.refilled.add("old");
+
+    await pruning.prune(limits);
+
+    expect(store.keys().toSorted()).toEqual(
+      [arrived, ...blobsOf(copies.left())].toSorted(),
+    );
   });
 
   it("keeps the blobs of an emptied copy that takes a chunk again meanwhile", async () => {
@@ -271,87 +334,61 @@ describe("ConversationPruningService.prune", () => {
   });
 });
 
-describe("ConversationPruningService.makeRoom", () => {
-  let arrived: { copyId: string; storedSize: number };
+describe("ConversationPruningService.freeRoom", () => {
+  const room = {
+    downTo: 20,
+    newestCopyId: "receiving",
+    budget: null,
+    grant: null,
+    signal: null,
+  };
 
-  beforeEach(() => {
-    arrived = { copyId: "receiving", storedSize: CHUNK_BYTES };
-  });
-
-  it.each([
-    ["there is no limit", null],
-    ["the conversations reach the limit without passing it", 40],
-  ])("removes nothing when %s", async (_name, maxBytes) => {
-    const { copies, pruning } = await pruningOf({ receiving: 2, other: 2 });
-
-    await pruning.makeRoom({ ...arrived, policy: policyOf({ maxBytes }) });
-
-    expect(copies.trims).toEqual([]);
-    expect(store.keys()).toHaveLength(4);
-  });
-
-  it("goes back under a confirmed limit, whatever arrived, and takes the copy being received last", async () => {
+  it("goes down to the size asked, by size alone, the copy being received last", async () => {
     const { copies, pruning } = await pruningOf({
-      receiving: 3,
       other: 2,
       late: 1,
+      receiving: 3,
     });
 
-    await pruning.makeRoom({ ...arrived, policy: policyOf({ maxBytes: 20 }) });
+    await expect(pruning.freeRoom(room)).resolves.toEqual({
+      bytes: 40,
+      count: 3,
+      failures: [],
+    });
 
-    expect(copies.left()).toEqual({ receiving: [1, 2], other: [], late: [] });
-    expect(copies.trims).toEqual(["other", "late", "receiving"]);
+    expect(copies.left()).toEqual({ other: [], late: [], receiving: [1, 2] });
     expect(store.keys()).toEqual(blobsOf(copies.left()));
-    expect(copies.prunes[0]).toEqual({
-      organizationId: ORGANIZATION,
-      limits: { keep: true, maxAgeDays: null, maxBytes: 20 },
-      now: NOW,
-      newestCopyId: "receiving",
-    });
+    expect(copies.prunes).toEqual([
+      {
+        organizationId: ORGANIZATION,
+        limits: {
+          keep: true,
+          maxAgeDays: null,
+          maxBytes: 20,
+          archivedBefore: null,
+          grant: null,
+        },
+        now: NOW,
+        newestCopyId: "receiving",
+      },
+    ]);
   });
 
-  it("stops at the copy that brings it back under the limit", async () => {
-    const { copies, pruning } = await pruningOf({
-      old: 2,
-      other: 2,
-      receiving: 1,
-    });
-
-    await pruning.makeRoom({ ...arrived, policy: policyOf({ maxBytes: 30 }) });
-
-    expect(copies.trims).toEqual(["old"]);
-  });
-
-  it("removes, under a limit nobody confirmed, only as much as what arrived, over several copies if it must", async () => {
+  it("removes no more than its budget, over several copies if it must", async () => {
     const { copies, pruning } = await pruningOf({
       old: 1,
       mid: 3,
       receiving: 3,
     });
 
-    await pruning.makeRoom({
-      copyId: "receiving",
-      storedSize: 2 * CHUNK_BYTES,
-      policy: policyOf({ maxBytes: 10, confirmed: false }),
-    });
+    await expect(
+      pruning.freeRoom({ ...room, downTo: 10, budget: 2 * CHUNK_BYTES }),
+    ).resolves.toEqual({ bytes: 20, count: 2, failures: [] });
 
     expect(copies.left()).toEqual({
       old: [],
       mid: [1, 2],
       receiving: [0, 1, 2],
     });
-    expect(copies.trims).toEqual(["old", "mid"]);
-  });
-
-  it("deletes nothing for an age nobody confirmed", async () => {
-    const { copies, pruning } = await pruningOf({ old: 2, receiving: 2 });
-
-    await pruning.makeRoom({
-      ...arrived,
-      policy: policyOf({ maxAgeDays: 1, maxBytes: 30, confirmed: false }),
-    });
-
-    expect(copies.prunes[0]?.limits.maxAgeDays).toBeNull();
-    expect(copies.left()).toEqual({ old: [1], receiving: [0, 1] });
   });
 });

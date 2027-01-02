@@ -13,6 +13,10 @@ export class ClockService {
     return this.clock.now();
   }
 
+  public elapsed(): number {
+    return this.clock.elapsed();
+  }
+
   public timeZone(): string {
     return this.clock.timeZone();
   }

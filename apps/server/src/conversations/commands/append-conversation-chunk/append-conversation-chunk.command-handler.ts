@@ -6,16 +6,21 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { AccountsService } from "~/accounts/accounts.service";
 import type { BlobInput } from "~/blob-store/adapters/blob-store/blob-store.port";
 import { BlobStoreService } from "~/blob-store/blob-store.service";
-import { AppendConversationChunkCommand } from "~/conversations/commands/append-conversation-chunk/append-conversation-chunk.command";
+import {
+  AppendConversationChunkCommand,
+  type AppendConversationChunkProps,
+} from "~/conversations/commands/append-conversation-chunk/append-conversation-chunk.command";
 import type { AppendConversationChunkResponseDto } from "~/conversations/commands/append-conversation-chunk/append-conversation-chunk.response.dto";
+import { ConversationPruningService } from "~/conversations/conversation-pruning.service";
 import {
   type ArrivedChunk,
-  ConversationPruningService,
-} from "~/conversations/conversation-pruning.service";
+  ConversationRoomService,
+} from "~/conversations/conversation-room.service";
 import {
   CONVERSATION_COPY_REPOSITORY,
   type LockedCopy,
   type NewChunk,
+  type NewCopy,
   type ConversationCopyRepositoryPort,
   type VersionedHead,
 } from "~/conversations/database/conversation-copy.repository.port";
@@ -69,10 +74,9 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
     @Inject(StorageService)
     private readonly storage: Pick<StorageService, "policyOf">,
     @Inject(ConversationPruningService)
-    private readonly pruning: Pick<
-      ConversationPruningService,
-      "makeRoom" | "deleteCopy"
-    >,
+    private readonly pruning: Pick<ConversationPruningService, "deleteCopy">,
+    @Inject(ConversationRoomService)
+    private readonly room: Pick<ConversationRoomService, "makeRoom" | "takes">,
     @Inject(LoggingService)
     private readonly logger: Pick<LoggingService, "warn">,
   ) {}
@@ -88,19 +92,22 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
       throw new ConversationHashMismatchException();
     }
     const chunk: NewChunk = {
-      organizationId: this.accounts.organizationId(),
-      owner: props.memberId,
-      taskId: props.taskId,
-      sessionId: props.sessionId,
-      conversationId: props.conversationId,
+      ...(await this.namesOf(props)),
       seq: props.seq,
       start: props.start,
       rawSize: read.rawSize,
       storedSize: props.gzipped.length,
       hash: props.hash,
-      at: this.clock.now(),
     };
     const policy = await this.storage.policyOf("conversations");
+    const arrived: ArrivedChunk = {
+      copyId: chunk.side?.copyId ?? props.copyId,
+      storedSize: chunk.storedSize,
+      policy,
+    };
+    if (policy.keep && !(await this.room.takes(arrived))) {
+      throw new ConversationStoreFullException();
+    }
     const arriving: ArrivingChunk = {
       copyId: props.copyId,
       chunk,
@@ -118,13 +125,54 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
       ? await this.store(arriving)
       : await this.skip(arriving);
     if (isStored) {
-      await this.makeRoom({
-        copyId: props.copyId,
-        storedSize: chunk.storedSize,
-        policy,
-      });
+      await this.room.makeRoom(arrived);
     }
+    await this.seal(props, chunk);
     return { stored: true };
+  }
+
+  private async namesOf({
+    memberId,
+    of,
+  }: AppendConversationChunkProps): Promise<NewCopy> {
+    const organizationId = this.accounts.organizationId();
+    const at = this.clock.now();
+    if (!("sideOf" in of)) {
+      return { ...of, organizationId, owner: memberId, side: null, at };
+    }
+    const { sideOf: copyId, path } = of;
+    const names = await this.copies.namesOfMain({
+      organizationId,
+      owner: memberId,
+      copyId,
+    });
+    if (names === null) {
+      throw new ConversationConflictException();
+    }
+    const side = { copyId, path };
+    return { ...names, organizationId, owner: memberId, side, at };
+  }
+
+  private async seal(
+    { copyId: fileId, of }: AppendConversationChunkProps,
+    { side, seq, at }: NewChunk,
+  ): Promise<void> {
+    if (side === null || !("sideOf" in of) || of.wholeHash === null) {
+      return;
+    }
+    const replaced = await this.copies.sealSideFile({
+      fileId,
+      side,
+      chunks: seq + 1,
+      hash: of.wholeHash,
+      at,
+    });
+    if (replaced === null) {
+      throw new ConversationConflictException();
+    }
+    for (const copyId of replaced) {
+      await this.eraseGone(copyId);
+    }
   }
 
   private skip({ copyId, chunk }: ArrivingChunk): Promise<boolean> {
@@ -138,9 +186,14 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
 
   private async store(arriving: ArrivingChunk): Promise<boolean> {
     const { copyId, chunk } = arriving;
-    const admitted = await this.copies.withCopy(copyId, (copy) =>
-      this.admit(copy, chunk),
-    );
+    const admitted = await this.copies.withCopy(copyId, async (copy) => {
+      const head = await this.admit(copy, chunk);
+      if (head === "already" || !head.isFolderErased) {
+        return head;
+      }
+      await copy.renewVersion();
+      return this.admit(copy, chunk);
+    });
     if (admitted === "already") {
       return false;
     }
@@ -239,13 +292,27 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
     }
   }
 
-  private async makeRoom(arrived: ArrivedChunk): Promise<void> {
-    try {
-      await this.pruning.makeRoom(arrived);
-    } catch (error) {
-      this.logger.warn("the oldest conversations could not be pruned", {
-        err: error,
-      });
+  private async requireRoomBeside(
+    copy: LockedCopy,
+    { side, start, rawSize }: NewChunk,
+  ): Promise<void> {
+    if (
+      side !== null &&
+      !this.chunks.hasRoomFor(await copy.otherSideFiles(side), start + rawSize)
+    ) {
+      throw new ConversationTooLargeException();
+    }
+  }
+
+  private async requireMain(
+    copy: LockedCopy,
+    { side }: NewChunk,
+  ): Promise<void> {
+    if (
+      side !== null &&
+      (!(await copy.isMainHeld(side.copyId)) || (await copy.wasReplaced(side)))
+    ) {
+      throw new ConversationConflictException();
     }
   }
 
@@ -268,8 +335,10 @@ export class AppendConversationChunkCommandHandler implements ICommandHandler<Ap
     if (verdict === "already") {
       return verdict;
     }
+    await this.requireRoomBeside(copy, chunk);
     if (head === null) {
       await copy.open(chunk);
+      await this.requireMain(copy, chunk);
       return this.admit(copy, chunk);
     }
     return head;

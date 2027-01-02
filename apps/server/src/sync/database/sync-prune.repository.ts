@@ -1,12 +1,20 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { type RawBuilder, sql } from "kysely";
+import { type RawBuilder, sql, type SqlBool } from "kysely";
 
-import { leaving } from "~/libs/postgres/leaving-rows";
+import { lockTasks, ofArchivedTask } from "~/libs/postgres/archived-tasks";
+import { leaving } from "~/libs/postgres/leaving-rows.repository";
+import { isPruneGranted } from "~/libs/postgres/prune-grant";
 import { notifyReached, takeSequence } from "~/libs/postgres/sync-sequence";
 import { textArray } from "~/libs/postgres/text-array";
 import type { StoredSize } from "~/storage/storage.service";
-import { lockContentToErase } from "~/sync/database/content-lock.repository";
+import {
+  isContentNamed,
+  isNamedByLiveDocument,
+  isNamedByReplacedDocument,
+  lockContentToErase,
+} from "~/sync/database/content-lock.repository";
 import type {
+  OrganizationDeletion,
   OrganizationPrune,
   StoredContent,
   SyncPruneRepositoryPort,
@@ -47,6 +55,8 @@ interface SizeRow {
   count: string | null;
 }
 
+const NOTHING_PRUNED: StoredSize = { bytes: 0, count: 0 };
+
 const DOCUMENTS_PER_BATCH = 500;
 const THREADS_PER_BATCH = 100;
 
@@ -56,34 +66,48 @@ const EMPTIED: Record<PrunedTable, RawBuilder<unknown>> = {
   comment: sql`, body = '', written_with = null`,
 };
 
+const LEAVING_COLUMNS = {
+  date: sql`dated`,
+  newerBytes: sql`newer_bytes`,
+  archived: sql<SqlBool>`archived`,
+};
+
 function leavingDocuments(prune: OrganizationPrune): Rows {
   const live = sql`org_id = ${prune.organizationId} and deleted_at is null`;
+  const archived = ofArchivedTask(sql`task_id`, prune.limits.archivedBefore);
   return sql`
     select id, dated from (
-      select document.id, document.updated_at as dated, newer_bytes
-      from document join (
+      select document.id, document.updated_at as dated, newer_bytes,
+        ${archived} as archived
+      from document left join (
         select content_hash, sum(size) over (
           order by newest desc, content_hash desc rows unbounded preceding
         ) as newer_bytes
         from (
           select content_hash, max(updated_at) as newest, max(size) as size
-          from document where ${live} group by content_hash
+          from document where ${live} and not ${archived}
+          group by content_hash
         ) contents
       ) ranked on ranked.content_hash = document.content_hash
       where ${live}
     ) sized
-    where ${leaving({ ...prune, date: sql`dated`, newerBytes: sql`newer_bytes` })}`;
+    where ${leaving({ ...prune, ...LEAVING_COLUMNS })}`;
 }
 
 function leavingThreads(prune: OrganizationPrune): Rows {
   return sql`
     select id, dated, bytes, comments from (
-      select id, dated, bytes, comments, sum(bytes) over (
-        order by dated desc, id desc rows unbounded preceding
-      ) as newer_bytes
+      select id, dated, bytes, comments, archived,
+        sum(bytes) filter (where not archived) over (
+          order by dated desc, id desc rows unbounded preceding
+        ) as newer_bytes
       from (
         select
           comment_thread.id,
+          ${ofArchivedTask(
+            sql`comment_thread.task_id`,
+            prune.limits.archivedBefore,
+          )} as archived,
           coalesce(held.last_at, comment_thread.created_at) as dated,
           coalesce(held.bytes, 0) + case
             when comment_thread.deleted_at is null
@@ -102,8 +126,13 @@ function leavingThreads(prune: OrganizationPrune): Rows {
           and (comment_thread.deleted_at is null or held.comments > 0)
       ) threads
     ) sized
-    where ${leaving({ ...prune, date: sql`dated`, newerBytes: sql`newer_bytes` })}`;
+    where ${leaving({ ...prune, ...LEAVING_COLUMNS })}`;
 }
+
+const OF_ROW = {
+  organizationId: sql.ref("document.org_id"),
+  hash: sql.ref("document.content_hash"),
+};
 
 @Injectable()
 export class SyncPruneRepository implements SyncPruneRepositoryPort {
@@ -128,25 +157,33 @@ export class SyncPruneRepository implements SyncPruneRepositoryPort {
       from (${leavingThreads(prune)}) leaving`);
   }
 
-  public async pruneDocuments(prune: OrganizationPrune): Promise<void> {
-    let pruned = DOCUMENTS_PER_BATCH;
-    while (pruned > 0) {
+  public async pruneDocuments(prune: OrganizationDeletion): Promise<void> {
+    let pruned: StoredSize | null = null;
+    while (pruned === null || pruned.count > 0) {
       pruned = await this.db.transaction().execute(async (trx) => {
+        if (!(await isPruneGranted(trx, prune.limits.grant))) {
+          return NOTHING_PRUNED;
+        }
         const documents = await this.lockLeaving(trx, {
           table: "document",
           from: leavingDocuments(prune),
           limit: DOCUMENTS_PER_BATCH,
         });
         const batch = { prune, documents, comments: [], threads: [] };
-        return this.bury(trx, batch);
+        const count = await this.bury(trx, batch);
+        return { count, bytes: await this.freedBy(trx, documents) };
       });
+      prune.onDeleted(pruned);
     }
   }
 
-  public async pruneComments(prune: OrganizationPrune): Promise<void> {
-    let pruned = THREADS_PER_BATCH;
-    while (pruned > 0) {
+  public async pruneComments(prune: OrganizationDeletion): Promise<void> {
+    let pruned: StoredSize | null = null;
+    while (pruned === null || pruned.count > 0) {
       pruned = await this.db.transaction().execute(async (trx) => {
+        if (!(await isPruneGranted(trx, prune.limits.grant))) {
+          return NOTHING_PRUNED;
+        }
         const leavingIds = await this.lockLeaving(trx, {
           table: "comment_thread",
           from: leavingThreads(prune),
@@ -167,8 +204,11 @@ export class SyncPruneRepository implements SyncPruneRepositoryPort {
               and pruned_through is null
             order by id for update`,
         );
-        return this.bury(trx, { prune, documents: [], comments, threads });
+        const bytes = await this.bytesOf(trx, { comments, threads });
+        const batch = { prune, documents: [], comments, threads };
+        return { count: await this.bury(trx, batch), bytes };
       });
+      prune.onDeleted(pruned);
     }
   }
 
@@ -179,18 +219,8 @@ export class SyncPruneRepository implements SyncPruneRepositoryPort {
       .distinct()
       .where("org_id", "=", organizationId)
       .where("pruned_through", "is not", null)
-      .where((eb) =>
-        eb.not(
-          eb.exists(
-            eb
-              .selectFrom("document as live")
-              .select("live.id")
-              .whereRef("live.org_id", "=", "document.org_id")
-              .whereRef("live.content_hash", "=", "document.content_hash")
-              .where("live.deleted_at", "is", null),
-          ),
-        ),
-      )
+      .where(sql<boolean>`not ${isNamedByLiveDocument(OF_ROW)}`)
+      .where(sql<boolean>`not ${isNamedByReplacedDocument(OF_ROW)}`)
       .execute();
     return rows.map((row) => row.content_hash);
   }
@@ -201,15 +231,16 @@ export class SyncPruneRepository implements SyncPruneRepositoryPort {
   ): Promise<void> {
     return this.db.transaction().execute(async (trx) => {
       await lockContentToErase(trx, content);
-      const live = await trx
-        .selectFrom("document")
-        .select("id")
-        .where("org_id", "=", content.organizationId)
-        .where("content_hash", "=", content.hash)
-        .where("deleted_at", "is", null)
-        .limit(1)
-        .executeTakeFirst();
-      if (live === undefined) {
+      const named = {
+        organizationId: sql`${content.organizationId}`,
+        hash: sql`${content.hash}`,
+      };
+      const isNamed = await isContentNamed(
+        trx,
+        sql<boolean>`(${isNamedByLiveDocument(named)}
+          or ${isNamedByReplacedDocument(named)})`,
+      );
+      if (!isNamed) {
         await erase();
       }
     });
@@ -220,6 +251,35 @@ export class SyncPruneRepository implements SyncPruneRepositoryPort {
     return { bytes: Number(rows[0]?.bytes), count: Number(rows[0]?.count) };
   }
 
+  private async freedBy(
+    trx: SyncTransaction,
+    documents: readonly string[],
+  ): Promise<number> {
+    const { rows } = await sql<{ bytes: string | null }>`
+      select sum(size) as bytes from (
+        select max(size) as size from document
+        where id = any(${textArray(documents)})
+          and not ${isNamedByLiveDocument(OF_ROW)}
+        group by content_hash
+      ) freed`.execute(trx);
+    return Number(rows[0]?.bytes);
+  }
+
+  private async bytesOf(
+    trx: SyncTransaction,
+    { comments, threads }: Omit<Batch, "prune" | "documents">,
+  ): Promise<number> {
+    const { rows } = await sql<{ bytes: string | null }>`
+      select sum(bytes) as bytes from (
+        select pg_column_size(comment.*) as bytes from comment
+        where id = any(${textArray(comments)}) and deleted_at is null
+        union all
+        select pg_column_size(comment_thread.*) from comment_thread
+        where id = any(${textArray(threads)}) and deleted_at is null
+      ) buried`.execute(trx);
+    return Number(rows[0]?.bytes);
+  }
+
   private async lockLeaving(
     trx: SyncTransaction,
     { table, from, limit }: Pick,
@@ -227,6 +287,11 @@ export class SyncPruneRepository implements SyncPruneRepositoryPort {
     const picked = await this.idsOf(
       trx,
       sql`select id from (${from}) leaving order by dated, id limit ${limit}`,
+    );
+    await lockTasks(
+      trx,
+      sql`select task_id from ${sql.table(table)}
+        where id = any(${textArray(picked)})`,
     );
     await this.idsOf(
       trx,

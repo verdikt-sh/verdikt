@@ -7,6 +7,8 @@ import type {
   SharedCostSlot,
 } from "@repo/server-contract/costs.contract";
 
+import type { StoredSize } from "~/storage/storage.service";
+
 export const COST_REPOSITORY = Symbol("COST_REPOSITORY");
 
 interface MemberCosts {
@@ -33,6 +35,7 @@ export interface CostWindow {
 }
 
 export interface CostRepositoryPort {
+  stored(): Promise<StoredSize>;
   keep(costs: CostsToKeep): Promise<CostsAppended>;
   forget(costs: CostsToForget): Promise<CostsForgotten>;
   after(window: CostWindow): Promise<PulledCosts>;

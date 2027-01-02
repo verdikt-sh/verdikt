@@ -22,15 +22,17 @@ export class StoredSkillUsesService implements OnModuleInit {
     this.storage.register({
       name: "skill-uses",
       measure: () => this.figures.stored(this.accounts.organizationId()),
+      shares: () => this.figures.shares(this.accounts.organizationId()),
       preview: (limits) =>
         this.figures.leaving(this.accounts.organizationId(), {
           limits,
           now: this.clock.now(),
         }),
-      prune: (limits) =>
+      prune: (limits, onDeleted) =>
         this.figures.deleteLeaving(this.accounts.organizationId(), {
           limits,
           now: this.clock.now(),
+          onDeleted,
         }),
     });
   }

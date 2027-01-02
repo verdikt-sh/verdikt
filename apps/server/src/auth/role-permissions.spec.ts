@@ -20,11 +20,17 @@ const FOR_THE_OWNER_AND_ADMINS = [
   "members.list",
   "members.remove",
   "members.resetPassword",
+  "sending.coverage",
+  "sending.setRule",
   "serverUpdate.read",
   "serverUpdate.start",
+  "storage.breakdown",
+  "storage.previewLimit",
   "storage.previewPolicy",
   "storage.read",
+  "storage.setLimit",
   "storage.setPolicy",
+  "storage.undoPolicy",
 ];
 
 function proceduresOf(

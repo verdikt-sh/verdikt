@@ -36,11 +36,12 @@ import { DocumentSettingsRepository } from "~/documents/database/document-settin
 import { DocumentsService } from "~/documents/documents.service";
 import { blobKeyOf } from "~/documents/domain/document/blob-key";
 import { SYNC_CHANNEL } from "~/libs/postgres/sync-sequence";
-import type { StorageLimits } from "~/storage/domain/storage-policy";
+import type { PruneLimits } from "~/storage/domain/row-prune";
 import type { StoredKind } from "~/storage/domain/stored-kind";
 import type { StorageService } from "~/storage/storage.service";
 import { PushMutationsCommand } from "~/sync/commands/push-mutations/push-mutations.command";
 import { PushMutationsCommandHandler } from "~/sync/commands/push-mutations/push-mutations.command-handler";
+import { ReplacedDocumentRepository } from "~/sync/database/replaced-document.repository";
 import { StoredContentRepository } from "~/sync/database/stored-content.repository";
 import { SyncPruneRepository } from "~/sync/database/sync-prune.repository";
 import { SyncRepository } from "~/sync/database/sync.repository";
@@ -65,15 +66,19 @@ const OTHERS = "org-2";
 const ALEX = "member-alex";
 const TASK = "0198f3a0-0000-7000-8000-000000000001";
 
-const NINETY_DAYS: StorageLimits = {
+const NINETY_DAYS: PruneLimits = {
   keep: true,
   maxAgeDays: 90,
   maxBytes: null,
+  archivedBefore: null,
+  grant: null,
 };
-const NOTHING: StorageLimits = {
+const NOTHING: PruneLimits = {
   keep: false,
   maxAgeDays: null,
   maxBytes: null,
+  archivedBefore: null,
+  grant: null,
 };
 
 let container: StartedPostgreSqlContainer;
@@ -104,11 +109,12 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await sql`truncate document, comment, comment_thread, task, task_activity, automation_copy, member_task_label, sync_counter,
+  await sql`truncate replaced_document, document, comment, comment_thread, task, task_activity, automation_copy, member_task_label, sync_counter,
     sync_client, sync_refused_mutation`.execute(db);
   blobs = new InMemoryBlobStoreAdapter();
   sync = new SyncRepository(db);
   const pruned = new SyncPruneRepository(db);
+  const replaced = new ReplacedDocumentRepository(db);
   blobsService = new DocumentBlobsService(
     pruned,
     new DocumentsService(
@@ -116,12 +122,15 @@ beforeEach(async () => {
       new DocumentSettingsRepository(db),
     ),
     accounts,
+    replaced,
   );
   kinds = new Map();
   const storage = {
     register: (kind: StoredKind) => {
       kinds.set(kind.name, kind);
     },
+    registerFixed: () => undefined,
+    registerTasks: () => undefined,
   } as unknown as StorageService;
   new StoredContentService(
     new StoredContentRepository(db),
@@ -130,6 +139,7 @@ beforeEach(async () => {
     accounts,
     new ClockService(new FakeClockAdapter(NOW)),
     storage,
+    replaced,
   ).onModuleInit();
   await db
     .insertInto("task")
@@ -153,10 +163,10 @@ afterAll(async () => {
 });
 
 async function prune(
-  kind: "documents" | "comments",
-  limits: StorageLimits,
+  kind: "documents" | "comments" | "replaced-documents",
+  limits: PruneLimits,
 ): Promise<void> {
-  await kinds.get(kind)?.prune(limits);
+  await kinds.get(kind)?.prune(limits, () => undefined);
 }
 
 function synced({
@@ -278,12 +288,30 @@ function documentSave(hash: string, id: string = randomUUIDv7()): Mutation {
   });
 }
 
+function documentDeletion(hash: string, id: string): Mutation {
+  return read(SYNC_MUTATION_NAMES.DOCUMENT_SAVE, {
+    id,
+    taskId: TASK,
+    path: "docs/plan.md",
+    contentHash: hash,
+    size: 64,
+    deletedAt: NOW.toISOString(),
+  });
+}
+
 function apply(mutation: Mutation, hasBlob = held): Promise<Applied> {
+  return applyAt(NOW, { mutation, hasBlob });
+}
+
+function applyAt(
+  at: Date,
+  { mutation, hasBlob = held }: { mutation: Mutation; hasBlob?: typeof held },
+): Promise<Applied> {
   return sync.apply({
     memberId: ALEX,
     clientId: randomUUIDv7(),
     mutationId: 1,
-    at: NOW,
+    at,
     organizationId: OURS,
     mutation,
     keep: true,
@@ -439,6 +467,277 @@ describe("the content of a deleted document", () => {
     await expect(held(hash)).resolves.toBe(true);
     await prune("documents", NINETY_DAYS);
     await expect(held(hash)).resolves.toBe(false);
+  });
+});
+
+function measured() {
+  return kinds.get("replaced-documents")?.measure();
+}
+
+async function savedContent(hash: string, id: string): Promise<void> {
+  await blobs.put({ key: blobKeyOf(OURS, hash), bytes: Buffer.from("x") });
+  await expect(apply(documentSave(hash, id))).resolves.toMatchObject({
+    status: "applied",
+  });
+}
+
+describe("the content a document no longer has", () => {
+  const LIMITED: PruneLimits = { ...NOTHING, keep: true };
+
+  it("is kept and measured until its own policy deletes it", async () => {
+    const id = randomUUIDv7();
+    await savedContent(hashOf("1"), id);
+    await savedContent(hashOf("2"), id);
+    await savedContent(hashOf("3"), id);
+
+    await expect(measured()).resolves.toEqual({ bytes: 128, count: 2 });
+    await prune("documents", NINETY_DAYS);
+    await expect(held(hashOf("1"))).resolves.toBe(true);
+
+    await prune("replaced-documents", NOTHING);
+
+    await expect(measured()).resolves.toEqual({ bytes: 0, count: 0 });
+    await expect(held(hashOf("1"))).resolves.toBe(false);
+    await expect(held(hashOf("2"))).resolves.toBe(false);
+    await expect(held(hashOf("3"))).resolves.toBe(true);
+  });
+
+  it("is no longer replaced once a document has it again", async () => {
+    const id = randomUUIDv7();
+    await savedContent(hashOf("1"), id);
+    await savedContent(hashOf("2"), id);
+    await savedContent(hashOf("1"), id);
+
+    await expect(measured()).resolves.toEqual({ bytes: 64, count: 1 });
+    await prune("replaced-documents", NOTHING);
+
+    await expect(held(hashOf("1"))).resolves.toBe(true);
+    await expect(held(hashOf("2"))).resolves.toBe(false);
+  });
+
+  it("stays while another live document names it, and counts once none does", async () => {
+    const [first, second] = [randomUUIDv7(), randomUUIDv7()];
+    await savedContent(hashOf("1"), first);
+    await savedContent(hashOf("1"), second);
+    await savedContent(hashOf("2"), first);
+
+    await expect(measured()).resolves.toEqual({ bytes: 0, count: 0 });
+    await prune("replaced-documents", NOTHING);
+    await expect(held(hashOf("1"))).resolves.toBe(true);
+
+    await savedContent(hashOf("3"), second);
+    await expect(measured()).resolves.toEqual({ bytes: 64, count: 1 });
+  });
+
+  it("goes with the last document that had it when the documents are pruned", async () => {
+    const [first, second] = [randomUUIDv7(), randomUUIDv7()];
+    await savedContent(hashOf("1"), first);
+    await savedContent(hashOf("1"), second);
+    await expect(
+      apply(documentDeletion(hashOf("1"), first)),
+    ).resolves.toMatchObject({ status: "applied" });
+
+    await prune("documents", NOTHING);
+
+    await expect(measured()).resolves.toEqual({ bytes: 0, count: 0 });
+    await expect(held(hashOf("1"))).resolves.toBe(false);
+  });
+
+  it("forgets what an earlier version recorded while a live document had it", async () => {
+    await savedContent(hashOf("1"), randomUUIDv7());
+    const record = {
+      org_id: OURS,
+      size: 64,
+      owner: ALEX,
+      task_id: TASK,
+      replaced_at: OLD,
+    };
+    await db
+      .insertInto("replaced_document")
+      .values([
+        { ...record, content_hash: hashOf("1") },
+        { ...record, content_hash: hashOf("2") },
+      ])
+      .execute();
+
+    await postgresMigrations["0044-forget-live-replaced-documents"]?.up(db);
+
+    await expect(
+      db.selectFrom("replaced_document").select("content_hash").execute(),
+    ).resolves.toEqual([{ content_hash: hashOf("2") }]);
+  });
+
+  it("counts once when its last two documents give it up at once", async () => {
+    const [first, second] = [randomUUIDv7(), randomUUIDv7()];
+    await savedContent(hashOf("1"), first);
+    await savedContent(hashOf("1"), second);
+    for (const letter of ["2", "3"]) {
+      await blobs.put({
+        key: blobKeyOf(OURS, hashOf(letter)),
+        bytes: Buffer.from("x"),
+      });
+    }
+    const writing = gate();
+    const saving = apply(documentSave(hashOf("2"), first), async (asked) => {
+      await writing.pass();
+      return held(asked);
+    });
+    await writing.reached;
+    const other = apply(documentSave(hashOf("3"), second));
+    await waitForLock();
+    writing.open();
+
+    await expect(Promise.all([saving, other])).resolves.toMatchObject([
+      { status: "applied" },
+      { status: "applied" },
+    ]);
+    await expect(measured()).resolves.toEqual({ bytes: 64, count: 1 });
+  });
+
+  it("lets two documents swap their contents at once", async () => {
+    const [first, second] = [randomUUIDv7(), randomUUIDv7()];
+    let [mine, theirs] = [hashOf("1"), hashOf("2")];
+    await savedContent(mine, first);
+    await savedContent(theirs, second);
+    for (let round = 0; round < 20; round += 1) {
+      [mine, theirs] = [theirs, mine];
+      await expect(
+        Promise.all([
+          apply(documentSave(mine, first)),
+          apply(documentSave(theirs, second)),
+        ]),
+      ).resolves.toMatchObject([{ status: "applied" }, { status: "applied" }]);
+    }
+
+    await expect(measured()).resolves.toEqual({ bytes: 0, count: 0 });
+  });
+
+  it("is what a deleted document leaves", async () => {
+    const id = randomUUIDv7();
+    await savedContent(hashOf("1"), id);
+
+    await expect(
+      apply(documentDeletion(hashOf("1"), id)),
+    ).resolves.toMatchObject({ status: "applied" });
+
+    await expect(measured()).resolves.toEqual({ bytes: 64, count: 1 });
+  });
+
+  it("leaves the oldest first, past its age and past its size", async () => {
+    for (const [letter, replacedAt] of [
+      ["1", OLD],
+      ["2", RECENT],
+      ["3", NOW],
+    ] as const) {
+      await db
+        .insertInto("replaced_document")
+        .values({
+          org_id: OURS,
+          content_hash: hashOf(letter),
+          size: 10,
+          owner: ALEX,
+          task_id: TASK,
+          replaced_at: replacedAt,
+        })
+        .execute();
+    }
+
+    await prune("replaced-documents", { ...LIMITED, maxAgeDays: 90 });
+    await expect(measured()).resolves.toEqual({ bytes: 20, count: 2 });
+
+    await prune("replaced-documents", { ...LIMITED, maxBytes: 15 });
+    await expect(measured()).resolves.toEqual({ bytes: 10, count: 1 });
+
+    await db
+      .updateTable("task")
+      .set({ archived_at: OLD, archive_seen_at: OLD })
+      .execute();
+    await prune("replaced-documents", { ...LIMITED, archivedBefore: RECENT });
+    await expect(measured()).resolves.toEqual({ bytes: 0, count: 0 });
+  });
+});
+
+function taskSave(archivedAt: Date | null): Mutation {
+  return read(SYNC_MUTATION_NAMES.TASK_SAVE, {
+    id: TASK,
+    title: "Fix the cart",
+    repoName: "shop",
+    branch: null,
+    position: 1,
+    state: archivedAt === null ? "on" : "archived",
+    pinned: false,
+    archivedAt: archivedAt?.toISOString() ?? null,
+    archivedDocuments: null,
+  });
+}
+
+async function leaves(archivedBefore: Date): Promise<boolean> {
+  const announced = await kinds
+    .get("documents")
+    ?.preview({ ...NOTHING, keep: true, archivedBefore });
+  return announced?.count === 1;
+}
+
+describe("what a task held once it is archived", () => {
+  const WRONG_CLOCK = new Date("2001-01-01T00:00:00.000Z");
+  const DAY_MS = 86_400_000;
+  const LATER = new Date(NOW.getTime() + 40 * DAY_MS);
+
+  it("counts its days from the day the server saw the archive, whatever the clock of the device", async () => {
+    await addDocument();
+    await expect(apply(taskSave(WRONG_CLOCK))).resolves.toMatchObject({
+      status: "applied",
+    });
+
+    await expect(leaves(NOW)).resolves.toBe(false);
+    await prune("documents", { ...NOTHING, keep: true, archivedBefore: NOW });
+    await expect(living("document")).resolves.toHaveLength(1);
+    await expect(leaves(new Date(NOW.getTime() + 1))).resolves.toBe(true);
+  });
+
+  it("counts them from the date of the device when it is the later one", async () => {
+    await addDocument();
+    await apply(taskSave(new Date(NOW.getTime() + 10 * DAY_MS)));
+
+    await expect(leaves(new Date(NOW.getTime() + DAY_MS))).resolves.toBe(false);
+  });
+
+  it("goes on counting when the task is saved again, and starts again with a new archive", async () => {
+    await addDocument();
+    await apply(taskSave(WRONG_CLOCK));
+    await applyAt(LATER, { mutation: taskSave(WRONG_CLOCK) });
+    await expect(leaves(LATER)).resolves.toBe(true);
+
+    await applyAt(LATER, { mutation: taskSave(null) });
+    await expect(leaves(LATER)).resolves.toBe(false);
+    await applyAt(LATER, { mutation: taskSave(WRONG_CLOCK) });
+    await expect(leaves(LATER)).resolves.toBe(false);
+  });
+
+  it("counts them from the update of the server for a task archived before", async () => {
+    await addDocument();
+    await db.updateTable("task").set({ archived_at: WRONG_CLOCK }).execute();
+    const { rows } = await sql<{ at: Date }>`select now() as at`.execute(db);
+    const updatedFrom = rows[0]?.at ?? new Date();
+    await db.schema.alterTable("task").dropColumn("archive_seen_at").execute();
+
+    await postgresMigrations["0045-add-task-archive-seen"]?.up(db);
+
+    await apply(taskSave(WRONG_CLOCK));
+    await expect(leaves(updatedFrom)).resolves.toBe(false);
+    await expect(leaves(new Date(Date.now() + DAY_MS))).resolves.toBe(true);
+  });
+
+  it("deletes nothing of a task whose archive was not seen, until it is", async () => {
+    await addDocument();
+    await db
+      .updateTable("task")
+      .set({ archived_at: WRONG_CLOCK, archive_seen_at: null })
+      .execute();
+    await expect(leaves(LATER)).resolves.toBe(false);
+
+    await apply(taskSave(WRONG_CLOCK));
+    await expect(leaves(LATER)).resolves.toBe(true);
   });
 });
 

@@ -31,6 +31,10 @@ function blobsOf({ unused, held }: { unused: string[]; held: string[] }) {
       },
     } as unknown as DocumentsService,
     { organizationId: () => "org-1" } as AccountsService,
+    {
+      listLeaving: () => Promise.resolve([]),
+      forget: () => Promise.resolve(null),
+    },
   );
   return { service, store, looked };
 }

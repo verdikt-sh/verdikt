@@ -2,12 +2,22 @@ import { Command } from "@nestjs/cqrs";
 
 import type { AppendConversationChunkResponseDto } from "~/conversations/commands/append-conversation-chunk/append-conversation-chunk.response.dto";
 
-export interface AppendConversationChunkProps {
-  memberId: string;
-  copyId: string;
+interface ConversationNames {
   conversationId: string;
   sessionId: string;
   taskId: string;
+}
+
+interface SideFileChunk {
+  sideOf: string;
+  path: string;
+  wholeHash: string | null;
+}
+
+export interface AppendConversationChunkProps {
+  memberId: string;
+  copyId: string;
+  of: ConversationNames | SideFileChunk;
   seq: number;
   start: number;
   hash: string;

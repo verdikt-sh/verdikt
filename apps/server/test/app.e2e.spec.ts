@@ -96,6 +96,9 @@ describe("server", () => {
         "costs",
         "insights-mine",
         "server-update",
+        "send-rules",
+        "storage-policies",
+        "conversation-side-files",
         "conversations",
       ],
     });
@@ -186,6 +189,9 @@ describe("server", () => {
           "costs",
           "insights-mine",
           "server-update",
+          "send-rules",
+          "storage-policies",
+          "conversation-side-files",
           "conversations",
         ],
       });

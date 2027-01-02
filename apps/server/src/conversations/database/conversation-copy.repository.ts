@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { sql } from "kysely";
 
 import type {
+  CopiesToMark,
   NewChunk,
   NewCopy,
   ConversationFilters,
@@ -9,6 +10,11 @@ import type {
   OwnCopiesPage,
   OwnCopy,
   OwnChunk,
+  OwnMainCopy,
+  OwnSideFile,
+  OwnSideFilesPage,
+  MainCopyNames,
+  SealedSideFile,
   LockedCopy,
   VersionedHead,
   ConversationCopyRepositoryPort,
@@ -18,9 +24,17 @@ import {
   type ConversationsDb,
   type ConversationsTransaction,
 } from "~/conversations/database/conversations.tables";
+import {
+  replacedIdsOf,
+  sealSideFile,
+} from "~/conversations/database/side-file-seal.repository";
 import { lockCopiesToOpen } from "~/conversations/database/task-copies-lock.repository";
-import type { HeldChunk } from "~/conversations/domain/services/chunk/chunk.domain-service";
-import type { StoredSize } from "~/storage/storage.service";
+import type {
+  HeldChunk,
+  OtherSideFiles,
+  SideOf,
+} from "~/conversations/domain/services/chunk/chunk.domain-service";
+import type { MeasuredSize, StoredShare } from "~/storage/storage.service";
 
 function toHead(row: {
   org_id: string;
@@ -32,10 +46,14 @@ function toHead(row: {
   pruned_chunks: number;
   raw_bytes: number;
   deletion_asked_at: Date | null;
+  side_of: string | null;
+  side_path: string | null;
+  erased_at: Date | null;
   version: string;
 }): VersionedHead {
   return {
     version: row.version,
+    isFolderErased: row.erased_at !== null,
     organizationId: row.org_id,
     owner: row.owner,
     taskId: row.task_id,
@@ -45,6 +63,10 @@ function toHead(row: {
     prunedChunks: row.pruned_chunks,
     rawBytes: row.raw_bytes,
     isBeingDeleted: row.deletion_asked_at !== null,
+    side:
+      row.side_of === null || row.side_path === null
+        ? null
+        : { copyId: row.side_of, path: row.side_path },
   };
 }
 
@@ -67,6 +89,9 @@ class TransactionCopy implements LockedCopy {
         "pruned_chunks",
         "raw_bytes",
         "deletion_asked_at",
+        "side_of",
+        "side_path",
+        "erased_at",
         sql<string>`xmin::text`.as("version"),
       ])
       .where("id", "=", this.copyId)
@@ -101,6 +126,8 @@ class TransactionCopy implements LockedCopy {
         stored_bytes: 0,
         created_at: copy.at,
         updated_at: copy.at,
+        side_of: copy.side?.copyId ?? null,
+        side_path: copy.side?.path ?? null,
       })
       .onConflict((conflict) => conflict.column("id").doNothing())
       .returning("id")
@@ -127,6 +154,7 @@ class TransactionCopy implements LockedCopy {
         chunks: eb("chunks", "+", 1),
         raw_bytes: eb("raw_bytes", "+", chunk.rawSize),
         stored_bytes: eb("stored_bytes", "+", chunk.storedSize),
+        erased_at: null,
         updated_at: chunk.at,
       }))
       .where("id", "=", this.copyId)
@@ -149,7 +177,7 @@ class TransactionCopy implements LockedCopy {
   public async renewVersion(): Promise<void> {
     await this.trx
       .updateTable("conversation_copy")
-      .set((eb) => ({ stored_bytes: eb.ref("stored_bytes") }))
+      .set({ erased_at: null })
       .where("id", "=", this.copyId)
       .execute();
   }
@@ -160,6 +188,50 @@ class TransactionCopy implements LockedCopy {
       .set({ deletion_asked_at: at })
       .where("id", "=", this.copyId)
       .execute();
+  }
+
+  public async isMainHeld(mainId: string): Promise<boolean> {
+    const main = await this.trx
+      .selectFrom("conversation_copy")
+      .select("id")
+      .where("id", "=", mainId)
+      .where("deletion_asked_at", "is", null)
+      .executeTakeFirst();
+    return main !== undefined;
+  }
+
+  public async wasReplaced({ copyId, path }: SideOf): Promise<boolean> {
+    const newer = await this.trx
+      .selectFrom("conversation_copy")
+      .select("replaced_ids_json")
+      .where("side_of", "=", copyId)
+      .where("side_path", "=", path)
+      .where("deletion_asked_at", "is", null)
+      .where("replaced_ids_json", "is not", null)
+      .execute();
+    return newer.some(({ replaced_ids_json }) =>
+      replacedIdsOf(replaced_ids_json).includes(this.copyId),
+    );
+  }
+
+  public async otherSideFiles({
+    copyId,
+    path,
+  }: SideOf): Promise<OtherSideFiles> {
+    const { files, bytes } = await this.trx
+      .selectFrom("conversation_copy")
+      .select((eb) => [
+        eb.fn.countAll<string>().as("files"),
+        eb.fn.sum<string | null>("raw_bytes").as("bytes"),
+      ])
+      .where("side_of", "=", copyId)
+      .where("id", "!=", this.copyId)
+      .where((eb) =>
+        eb.or([eb("side_path", "!=", path), eb("whole_hash", "is", null)]),
+      )
+      .where("deletion_asked_at", "is", null)
+      .executeTakeFirstOrThrow();
+    return { files: Number(files), rawBytes: Number(bytes) };
   }
 }
 
@@ -199,6 +271,7 @@ export class ConversationCopyRepository implements ConversationCopyRepositoryPor
       .where("org_id", "=", organizationId)
       .where("owner", "=", owner)
       .where("session_id", "in", sessionIds)
+      .where("side_of", "is", null)
       .where("deletion_asked_at", "is", null)
       .where("chunks", ">", 0)
       .$if(before !== null, (query) => query.where("id", "<", before))
@@ -213,6 +286,69 @@ export class ConversationCopyRepository implements ConversationCopyRepositoryPor
       rawBytes: row.raw_bytes,
       isComplete: row.pruned_chunks === 0,
       updatedAt: row.updated_at,
+    }));
+  }
+
+  public async namesOfMain({
+    organizationId,
+    owner,
+    copyId,
+  }: OwnMainCopy): Promise<MainCopyNames | null> {
+    const row = await this.db
+      .selectFrom("conversation_copy")
+      .select(["task_id", "session_id", "conversation_id"])
+      .where("id", "=", copyId)
+      .where("org_id", "=", organizationId)
+      .where("owner", "=", owner)
+      .where("side_of", "is", null)
+      .where("deletion_asked_at", "is", null)
+      .executeTakeFirst();
+    return row === undefined
+      ? null
+      : {
+          taskId: row.task_id,
+          sessionId: row.session_id,
+          conversationId: row.conversation_id,
+        };
+  }
+
+  public sealSideFile(sealed: SealedSideFile): Promise<string[] | null> {
+    return this.db.transaction().execute((trx) => sealSideFile(trx, sealed));
+  }
+
+  public async listOwnSideFiles({
+    organizationId,
+    owner,
+    copyId,
+    before,
+    limit,
+  }: OwnSideFilesPage): Promise<OwnSideFile[]> {
+    const rows = await this.db
+      .selectFrom("conversation_copy")
+      .select([
+        "id",
+        "side_path",
+        "chunks",
+        "pruned_chunks",
+        "raw_bytes",
+        "whole_hash",
+      ])
+      .where("side_of", "=", copyId)
+      .where("org_id", "=", organizationId)
+      .where("owner", "=", owner)
+      .where("whole_hash", "is not", null)
+      .where("deletion_asked_at", "is", null)
+      .$if(before !== null, (query) => query.where("id", "<", before))
+      .orderBy("id", "desc")
+      .limit(limit)
+      .execute();
+    return rows.map((row) => ({
+      id: row.id,
+      path: row.side_path ?? "",
+      chunks: row.chunks,
+      rawBytes: row.raw_bytes,
+      hash: row.whole_hash ?? "",
+      isComplete: row.pruned_chunks === 0,
     }));
   }
 
@@ -268,16 +404,75 @@ export class ConversationCopyRepository implements ConversationCopyRepositoryPor
     }));
   }
 
-  public async stored(organizationId: string): Promise<StoredSize> {
-    const { bytes, count } = await this.db
+  public async stored(organizationId: string): Promise<MeasuredSize> {
+    const { bytes, count, held } = await this.db
+      .selectFrom("conversation_copy as copy")
+      .leftJoin("conversation_copy as main", "main.id", "copy.side_of")
+      .select((eb) => [
+        eb.fn.sum<string | null>("copy.stored_bytes").as("bytes"),
+        eb.fn
+          .countAll<string>()
+          .filterWhere("copy.side_of", "is", null)
+          .as("count"),
+        eb.fn
+          .sum<string | null>("copy.stored_bytes")
+          .filterWhere(
+            eb.fn.coalesce("main.moved_at", "copy.moved_at"),
+            "is not",
+            null,
+          )
+          .as("held"),
+      ])
+      .where("copy.org_id", "=", organizationId)
+      .where("copy.chunks", ">", 0)
+      .executeTakeFirstOrThrow();
+    return {
+      bytes: Number(bytes),
+      count: Number(count),
+      heldBytes: Number(held),
+    };
+  }
+
+  public async shares(organizationId: string): Promise<StoredShare[]> {
+    const rows = await this.db
       .selectFrom("conversation_copy")
       .select((eb) => [
-        eb.fn.sum<string | null>("stored_bytes").as("bytes"),
-        eb.fn.countAll<string>().as("count"),
+        "owner",
+        "task_id",
+        eb.fn.sum<string>("stored_bytes").as("bytes"),
+        eb.fn.countAll<string>().filterWhere("side_of", "is", null).as("count"),
       ])
       .where("org_id", "=", organizationId)
       .where("chunks", ">", 0)
-      .executeTakeFirstOrThrow();
-    return { bytes: Number(bytes), count: Number(count) };
+      .groupBy(["owner", "task_id"])
+      .execute();
+    return rows.map((row) => ({
+      memberId: row.owner,
+      taskId: row.task_id,
+      bytes: Number(row.bytes),
+      count: Number(row.count),
+    }));
+  }
+
+  public async markMoved({
+    organizationId,
+    owner,
+    copyIds,
+    movedAt,
+  }: CopiesToMark): Promise<string[]> {
+    if (copyIds.length === 0) {
+      return [];
+    }
+    const rows = await this.db
+      .updateTable("conversation_copy")
+      .set({ moved_at: movedAt })
+      .where("id", "in", copyIds)
+      .where("org_id", "=", organizationId)
+      .where("owner", "=", owner)
+      .where("side_of", "is", null)
+      .where("deletion_asked_at", "is", null)
+      .returning("id")
+      .execute();
+    return rows.map(({ id }) => id);
   }
 }

@@ -6,6 +6,7 @@ export interface ClockTimer {
 
 export interface ClockPort {
   now(): Date;
+  elapsed(): number;
   timeZone(): string;
   timer(at: Date, fire: () => void): ClockTimer;
 }

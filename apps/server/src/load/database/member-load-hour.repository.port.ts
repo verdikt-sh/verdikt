@@ -1,7 +1,12 @@
 import type { loadMachineSchema } from "@repo/server-contract/load.contract";
 import { z } from "zod";
 
-import type { RowPrune, StoredSize } from "~/storage/storage.service";
+import type {
+  RowDeletion,
+  RowPrune,
+  StoredShare,
+  StoredSize,
+} from "~/storage/storage.service";
 
 export const MEMBER_LOAD_HOUR_REPOSITORY = Symbol(
   "MEMBER_LOAD_HOUR_REPOSITORY",
@@ -35,6 +40,7 @@ export interface MemberLoadHour {
 export interface MemberLoadHourRepositoryPort {
   insertMany(hours: readonly MemberLoadHour[]): Promise<number>;
   stored(): Promise<StoredSize>;
+  shares(): Promise<StoredShare[]>;
   leaving(prune: RowPrune): Promise<StoredSize>;
-  deleteLeaving(prune: RowPrune): Promise<void>;
+  deleteLeaving(prune: RowDeletion): Promise<void>;
 }

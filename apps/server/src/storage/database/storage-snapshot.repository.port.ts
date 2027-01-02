@@ -1,4 +1,7 @@
-import type { StoredKindName, StoredSize } from "~/storage/domain/stored-kind";
+import type {
+  MeasuredKindName,
+  StoredSize,
+} from "~/storage/domain/stored-kind";
 
 export const STORAGE_SNAPSHOT_REPOSITORY = Symbol(
   "STORAGE_SNAPSHOT_REPOSITORY",
@@ -6,7 +9,8 @@ export const STORAGE_SNAPSHOT_REPOSITORY = Symbol(
 
 export interface StorageSnapshot extends StoredSize {
   day: string;
-  kind: StoredKindName;
+  kind: MeasuredKindName;
+  heldBytes: number | null;
 }
 
 export interface TakenSnapshot extends StorageSnapshot {

@@ -50,6 +50,7 @@ function membersOf(
     accounts as unknown as AccountRepositoryPort,
     new ClockService({
       now: () => NOW,
+      elapsed: () => 0,
       timeZone: () => "UTC",
       timer: () => ({ cancel: () => undefined }),
     }),

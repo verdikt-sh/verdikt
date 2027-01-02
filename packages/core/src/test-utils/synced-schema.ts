@@ -57,6 +57,7 @@ const SERVER_ONLY_COLUMNS: Readonly<
 > = {
   sync_seq: { type: "bigint", nullable: false },
   pruned_through: { type: "timestamp with time zone", nullable: true },
+  archive_seen_at: { type: "timestamp with time zone", nullable: true },
 };
 
 const BOOKKEEPING_TABLE = /^kysely_/;

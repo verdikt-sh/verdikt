@@ -67,6 +67,26 @@ describe("DiskBlobStoreAdapter", () => {
     }
   });
 
+  it("lists and reads whole blobs only, while others are written and deleted", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "verdikt-blob-store-"));
+    directories.push(directory);
+    const store = new DiskBlobStoreAdapter({ root: join(directory, "blobs") });
+    await store.put({ key: "marks/first", bytes: new Uint8Array(1) });
+
+    for (let round = 0; round < 100; round += 1) {
+      const key = `marks/${round}`;
+      const writing = store
+        .put({ key, bytes: new Uint8Array(1) })
+        .then(() => store.delete(key));
+      for await (const listed of store.list()) {
+        expect(["marks/first", key]).toContain(listed);
+        await expect(store.has(listed)).resolves.toBeTypeOf("boolean");
+        expect((await store.get(listed))?.length ?? 1).toBe(1);
+      }
+      await writing;
+    }
+  });
+
   it("refuses to list a folder that does not exist, rather than list nothing", async () => {
     const directory = await mkdtemp(join(tmpdir(), "verdikt-blob-store-"));
     directories.push(directory);

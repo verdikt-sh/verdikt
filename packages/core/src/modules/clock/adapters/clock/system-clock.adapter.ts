@@ -13,6 +13,10 @@ export class SystemClockAdapter implements ClockPort {
     return new Date();
   }
 
+  public elapsed(): number {
+    return performance.now();
+  }
+
   public timeZone(): string {
     const at = performance.now();
     if (this.#zone === null || at - this.#zone.readAt > TIME_ZONE_FRESH_MS) {

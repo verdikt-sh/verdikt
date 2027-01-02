@@ -47,6 +47,7 @@ import {
   toRemoveMemberCommand,
   toResetPasswordCommand,
 } from "~/rpc/mappers/members.mapper";
+import { toGetSendRulesQuery } from "~/rpc/mappers/sending.mapper";
 import {
   toPullChangesQuery,
   toPulled,
@@ -54,6 +55,7 @@ import {
   toPushed,
 } from "~/rpc/mappers/sync.mapper";
 import { rateLimitMiddleware } from "~/rpc/rate-limit.middleware";
+import { sendingRouter } from "~/rpc/sending.router";
 import { serverUpdateRouter } from "~/rpc/server-update.router";
 import type { ServerContext } from "~/rpc/server.context";
 import { skillUsesRouter } from "~/rpc/skill-uses.router";
@@ -119,6 +121,7 @@ export const serverRouter = os.router({
       .handler(async ({ context, input }) =>
         toInspectedLink(
           await context.queryBus.execute(toInspectLinkQuery(input)),
+          await context.queryBus.execute(toGetSendRulesQuery()),
         ),
       ),
     accept: os.links.accept
@@ -203,5 +206,6 @@ export const serverRouter = os.router({
   costs: costsRouter,
   insights: insightsRouter,
   storage: storageRouter,
+  sending: sendingRouter,
   serverUpdate: serverUpdateRouter,
 });

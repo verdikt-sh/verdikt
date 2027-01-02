@@ -37,6 +37,15 @@ import * as createSyncEpoch from "@repo/db/postgres/migrations/0035-create-sync-
 import * as addFrictionAgent from "@repo/db/postgres/migrations/0036-add-friction-agent";
 import * as addAutomationCopyAgent from "@repo/db/postgres/migrations/0037-add-automation-copy-agent";
 import * as indexDocumentContentHash from "@repo/db/postgres/migrations/0038-index-document-content-hash";
+import * as createSending from "@repo/db/postgres/migrations/0039-create-sending";
+import * as createReplacedDocument from "@repo/db/postgres/migrations/0040-create-replaced-document";
+import * as addStoragePolicyPending from "@repo/db/postgres/migrations/0041-add-storage-policy-pending";
+import * as addConversationCopyMoved from "@repo/db/postgres/migrations/0042-add-conversation-copy-moved";
+import * as addConversationSideFiles from "@repo/db/postgres/migrations/0043-add-conversation-side-files";
+import * as forgetLiveReplacedDocuments from "@repo/db/postgres/migrations/0044-forget-live-replaced-documents";
+import * as addTaskArchiveSeen from "@repo/db/postgres/migrations/0045-add-task-archive-seen";
+import * as addSideFileReplaced from "@repo/db/postgres/migrations/0046-add-side-file-replaced";
+import * as addConversationCopyErased from "@repo/db/postgres/migrations/0047-add-conversation-copy-erased";
 
 export const postgresMigrations: Migrations = {
   "0001-create-auth-tables": createAuthTables,
@@ -77,4 +86,13 @@ export const postgresMigrations: Migrations = {
   "0036-add-friction-agent": addFrictionAgent,
   "0037-add-automation-copy-agent": addAutomationCopyAgent,
   "0038-index-document-content-hash": indexDocumentContentHash,
+  "0039-create-sending": createSending,
+  "0040-create-replaced-document": createReplacedDocument,
+  "0041-add-storage-policy-pending": addStoragePolicyPending,
+  "0042-add-conversation-copy-moved": addConversationCopyMoved,
+  "0043-add-conversation-side-files": addConversationSideFiles,
+  "0044-forget-live-replaced-documents": forgetLiveReplacedDocuments,
+  "0045-add-task-archive-seen": addTaskArchiveSeen,
+  "0046-add-side-file-replaced": addSideFileReplaced,
+  "0047-add-conversation-copy-erased": addConversationCopyErased,
 };

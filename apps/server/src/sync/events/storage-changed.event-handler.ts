@@ -3,6 +3,7 @@ import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
+import { SendRulesChangedEvent } from "~/sending/domain/send-rules-changed.event";
 import { StorageAlertChangedEvent } from "~/storage/domain/storage-alert/storage-alert-changed.event";
 import { StorageChangedEvent } from "~/storage/domain/storage-changed.event";
 import {
@@ -10,9 +11,16 @@ import {
   type SyncRepositoryPort,
 } from "~/sync/database/sync.repository.port";
 
-type StorageChange = StorageAlertChangedEvent | StorageChangedEvent;
+type StorageChange =
+  | StorageAlertChangedEvent
+  | StorageChangedEvent
+  | SendRulesChangedEvent;
 
-@EventsHandler(StorageAlertChangedEvent, StorageChangedEvent)
+@EventsHandler(
+  StorageAlertChangedEvent,
+  StorageChangedEvent,
+  SendRulesChangedEvent,
+)
 @Injectable()
 export class StorageChangedEventHandler implements IEventHandler<StorageChange> {
   private readonly logger: LoggerPort;

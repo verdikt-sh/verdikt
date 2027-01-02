@@ -56,8 +56,14 @@ describe("movedAlerts", () => {
     subject: "conversations",
     limit: 100,
     perMonth: null,
+    whenFull: "delete",
   } as const;
-  const disk = { subject: "disk", limit: 100, perMonth: null } as const;
+  const disk = {
+    subject: "disk",
+    limit: 100,
+    perMonth: null,
+    whenFull: "stop",
+  } as const;
 
   it("opens the subjects that reach 80% and closes those back under it", () => {
     expect(

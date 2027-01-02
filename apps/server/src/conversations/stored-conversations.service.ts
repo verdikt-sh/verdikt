@@ -21,8 +21,9 @@ export class StoredConversationsService implements OnModuleInit {
   public onModuleInit(): void {
     this.storage.register({
       name: "conversations",
+      shares: () => this.copies.shares(this.accounts.organizationId()),
       preview: (limits) => this.pruning.preview(limits),
-      prune: (limits) => this.pruning.prune(limits),
+      prune: (limits, onDeleted) => this.pruning.prune(limits, onDeleted),
       measure: () => this.copies.stored(this.accounts.organizationId()),
     });
   }

@@ -113,6 +113,7 @@ function push(...mutations: readonly Pushed[]) {
     { organizationId: () => "org-1" } as AccountsService,
     new ClockService({
       now: () => NOW,
+      elapsed: () => 0,
       timeZone: () => "UTC",
       timer: () => ({ cancel: () => undefined }),
     }),

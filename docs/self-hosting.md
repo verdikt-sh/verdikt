@@ -265,6 +265,7 @@ You have nothing else to do. Each app that had seen more than the restored serve
 - **What a member has to move back by hand**: the work of a member who disconnected from the organization, even if they connected again since. Disconnect moves their tasks to Personal, and nothing in Personal is ever sent by itself. The app does not say so: ask that member to move their tasks to the organization again.
 - **What stays lost**: members invited, roles and settings changed since the backup, conversations that had ended, frictions, skill uses and load history sent since the backup, a colleague's thread reopened since the backup, and work no device of its author holds any more.
 - **Who signs in again**: a member who signed in since the backup. A member who joined since then needs a new invitation, and removes the organization from their device first.
+- **What the server deletes meanwhile**: nothing, for 7 days. The restored database may hold an older setting than the one an admin chose since, so the server waits before it applies any, and the **Storage** tab says until when: check [what the server keeps](#what-the-server-keeps) there. A server whose database and blob store were both restored learns of it from the first app that reaches it, so open one soon.
 - **Which versions**: an older app never sends its work again by itself, so ask members to update it. An older server is noticed by a recent app in most cases, not all.
 
 On Google Cloud, keep [soft delete](https://docs.cloud.google.com/storage/docs/soft-delete) on as well: by default Google keeps a deleted object for 7 days, and up to 90. It brings back an object deleted by mistake, and does not replace the copy. [Object versioning](https://docs.cloud.google.com/storage/docs/object-versioning) does the same job without an end date, and grows until a lifecycle rule deletes the old versions:
@@ -275,13 +276,13 @@ gcloud storage buckets update gs://<bucket> --versioning
 
 ### Documents
 
-The server keeps the content of the documents members share in its [blob store](#blob-store), and their list in the database.
+The server keeps the content of the documents members share in its [blob store](#blob-store), and their list in the database. It also keeps the content a document had before it was changed or deleted, as **replaced documents**, until [a limit is set for them](#what-the-server-keeps).
 
 ### Conversations
 
 The server keeps a copy of each member's conversations with their agents, under `conversations/` in its [blob store](#blob-store). A member can read back their own from the app, and nobody else can, an owner or an admin included; but they are stored as gzip files anyone with the volume or the bucket can open, and a conversation holds what the agent read and ran, secrets included. Protect and back up the blob store with the database.
 
-Each conversation is kept as numbered chunks of at most 1 MiB, one gzip file per chunk, under `conversations/<organization>/<copy>/`: put end to end, the chunks of a copy give the conversation file back. Once a conversation is larger than 256 MiB, nothing more of it is sent: the server keeps only the chunks sent before it grew past that size. Once the limit of the conversations is reached, the server removes the oldest chunks, files included, to make room for the new ones; it refuses a chunk only when its disk is full.
+Each conversation is kept as numbered chunks of at most 1 MiB, one gzip file per chunk, under `conversations/<organization>/<copy>/`: put end to end, the chunks of a copy give the conversation file back. Once a conversation is larger than 256 MiB, nothing more of it is sent: the server keeps only the chunks sent before it grew past that size. Once the limit of the conversations is reached, the server removes the oldest chunks, files included, down to 1% below the limit, to make room for the new ones, unless the organization chose to stop there; it refuses a chunk only when its disk is full, or while chunks arrive faster than it can remove the oldest, and the app sends it again later.
 
 A member can have the server delete its copies of their own conversations of one task, chunks, files and rows, through `POST /api/v1/conversations/delete`; no version of the app asks for it yet. The deletion does not reach your backups: they hold those conversations until they expire, and restoring one brings them back. Nor does it reach what a bucket keeps of deleted objects, with soft delete or object versioning on: set how long it does so accordingly.
 
@@ -291,11 +292,23 @@ The server keeps a private copy of each member's automations, so that they come 
 
 ### What the server keeps
 
-An owner or an admin sets what the server keeps of the conversations, documents, comments, frictions, skill uses and load history, in the app, on the **Storage** tab of **Insights**: whether to keep them, for how long, and up to what size. The app shows how much a change deletes and asks before it applies it. What the server deletes is gone for every member: only a backup brings it back.
+An owner or an admin sets what the server keeps of the conversations, documents, comments, frictions, skill uses, load history and replaced documents, in the app, in **Settings** > **Server storage**, where every member reads them: whether to keep them, for how long, for how long after their task was archived, up to what size, and whether the server then deletes the oldest or stops there. They can also set one limit for the whole organization. The **Storage** tab of **Insights** shows how much the server holds. The server also measures the costs, tasks, automations and members, which it always keeps and which count in that limit. When what is always kept, with the kinds that stop, fills that limit alone, deleting the rest would not be enough: the server then deletes nothing, and the apps stop sending until the limit is raised or a policy changes.
+
+A change that may delete more waits 7 days, during which an owner or an admin can undo it, whatever the version of the app that made it. A change that keeps more applies at once. What the server then deletes is gone for every member: only a backup brings it back. Space is not freed before those 7 days, so give a disk that is almost full more room, or [move the blobs](#move-the-blobs-to-another-blob-store).
+
+The comments and the replaced documents can only delete their oldest. Where another kind stops once full, the server deletes nothing for its size: it tells the apps, which hold what they would send until there is room. Under a limit for the whole organization, it does so from 95% of that limit, so that it does not take the room the other kinds were emptied to make. An app too old to know this goes on sending, and the server keeps it. The size is read once an hour, so a limit can be exceeded in between. The conversations can pass theirs by about 1% while the server removes the oldest.
 
 At its first start, the server keeps everything without limit, except the conversations, which `VERDIKT_CONVERSATIONS_MAX_GB` limits (default `20`; `0` keeps none). Changing the variable later changes nothing. As long as nobody has set the limit in the app, the server deletes nothing at a start, even above it: it only makes room for what arrives.
 
-Once a kind of data reaches 80% of its limit, or the disk of the server 80% of its size, the app tells every owner and admin once, and shows every member that the organization is running out of storage until it goes back below.
+A server that is updated deletes nothing more than before, until someone changes a setting. It writes a few bytes under `restore-marks/` in its blob store, at each start and each day, to notice that its database was restored: leave them there.
+
+Once a kind of data reaches 80% of its limit, the organization 80% of its own, or the disk of the server 80% of its size, the app tells every owner and admin once, and shows every member that the organization is running out of storage until it goes back below.
+
+### What the members send
+
+An owner or an admin decides, for each kind of data the apps send, whether it is required, left to each member, or never sent. A server nobody configured receives everything but the load of the members' computers. That one stays the choice of its member: an organization can forbid it, not require it.
+
+The apps apply the rules, and the server refuses nothing because of them: an app too old to know them goes on as before. The apps also tell the server what they send, so an owner or an admin can see which members do not send a kind, and for which it is not known, as with an older app.
 
 ### Frictions
 
