@@ -116,7 +116,7 @@ export class FlowStepHandoverService {
       return false;
     }
     await this.runs.save(run);
-    this.notice.changed(sessionId);
+    this.notice.changed(run, sessionId);
     this.notice.variantRequested(run);
     return true;
   }
@@ -194,7 +194,7 @@ export class FlowStepHandoverService {
     if (run.isOver()) {
       this.notice.runChanged(run);
     } else {
-      this.notice.changed(sessionId);
+      this.notice.changed(run, sessionId);
       this.notice.variantRequested(run);
     }
   }

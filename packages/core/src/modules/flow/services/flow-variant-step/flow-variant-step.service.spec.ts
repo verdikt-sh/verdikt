@@ -8,10 +8,12 @@ import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-
 import { LANE_GONE } from "@repo/core/modules/flow/domain/flow/lane-failure.catalog";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
+import type { TaskRunView } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+import { runsRereadAsTold } from "@repo/core/test-utils/flow-run-reread";
 import {
   bootFlows,
   createFlowTask,
@@ -421,6 +423,14 @@ const IN_APP = {
   script: null,
 };
 
+function rowAt(run: TaskRunView | undefined, seq: number) {
+  return run?.steps.find((step) => step.seq === seq);
+}
+
+function keptAmong(run: TaskRunView | undefined) {
+  return rowAt(run, 2)?.variants?.map(({ label, kept }) => ({ label, kept }));
+}
+
 describe("FlowVariantStepService, the conversations of the variants once one is kept", () => {
   let bed: FlowBed;
   let flows: FlowService;
@@ -533,6 +543,34 @@ describe("FlowVariantStepService, the conversations of the variants once one is 
     );
   }
 
+  async function nestedPlayed(
+    onPlaying: (seq: number) => Promise<void> = () => Promise.resolve(),
+  ): Promise<string[]> {
+    const { id: runId } = await storedRun();
+    const ids: string[] = [];
+    for (const seq of [2, 3]) {
+      const sessionId = await vi.waitUntil(async () => {
+        const children = await repository().childrenOf([runId]);
+        const id = children
+          .find((child) => child.parent()?.seq === seq)
+          ?.stepAt(0)?.sessionId;
+        return id !== undefined &&
+          id !== null &&
+          (await sessions.titleOf(id)) !== null
+          ? id
+          : null;
+      });
+      ids.push(sessionId);
+      await onPlaying(seq);
+      await flows.replyEnded({
+        sessionId,
+        lastAssistantMessage: "Done.\n\n<verdikt-step-done/>",
+        stepIndex: 0,
+      });
+    }
+    return ids;
+  }
+
   it("turns off those of the variants set aside when a person chooses, and leaves the kept one as it is", async () => {
     const ids = await played("/asked");
     await asked(5);
@@ -620,27 +658,7 @@ describe("FlowVariantStepService, the conversations of the variants once one is 
 
   it("turns off those of the sub-flow of a variant set aside", async () => {
     await launched("/nested");
-    const { id: runId } = await storedRun();
-    const ids: string[] = [];
-    for (const count of [1, 2]) {
-      const sessionId = await vi.waitUntil(async () => {
-        const children = await repository().childrenOf([runId]);
-        const id = children
-          .find((child) => child.parent()?.seq === count + 1)
-          ?.stepAt(0)?.sessionId;
-        return id !== undefined &&
-          id !== null &&
-          (await sessions.titleOf(id)) !== null
-          ? id
-          : null;
-      });
-      ids.push(sessionId);
-      await flows.replyEnded({
-        sessionId,
-        lastAssistantMessage: "Done.\n\n<verdikt-step-done/>",
-        stepIndex: 0,
-      });
-    }
+    const ids = await nestedPlayed();
     await asked(4);
     await everyOneOn(ids);
 
@@ -649,5 +667,90 @@ describe("FlowVariantStepService, the conversations of the variants once one is 
     await vi.waitFor(async () => {
       expect(await onAmong(ids)).toEqual([ids[1]]);
     });
+  });
+
+  async function judgedFor(choice: string): Promise<void> {
+    const { runId, seq } = await vi.waitUntil(() => judged[0]);
+    await flows.scriptStepEnded({
+      runId,
+      seq,
+      status: "success",
+      outputs: { choice },
+    });
+  }
+
+  it.each([
+    { flow: "asked", choose: () => chosen(5, "terse") },
+    { flow: "judged", choose: () => judgedFor("terse") },
+  ])(
+    "tells a window that rereads only the task a change names of each variant of /$flow, then of the one kept and those set aside",
+    async ({ flow, choose }) => {
+      await launched(`/${flow}`);
+      const shown = await runsRereadAsTold(bed, [TASK_ID]);
+      for (const seq of [2, 3, 4]) {
+        const sessionId = await sessionAt(seq);
+        await shown.settlesOn(([run]) => {
+          expect(rowAt(run, seq)).toMatchObject({
+            status: "running",
+            target: { kind: "session", sessionId },
+          });
+        });
+        await flows.next({ sessionId, fromStep: seq });
+      }
+      await shown.settlesOn(([run]) => {
+        expect(run?.currentSeq).toBe(5);
+      });
+
+      await choose();
+
+      await shown.settlesOn(([run]) => {
+        expect(run?.status).toBe("success");
+        expect(keptAmong(run)).toEqual([
+          { label: "careful", kept: "not-kept" },
+          { label: "terse", kept: "kept" },
+          { label: "bold", kept: "not-kept" },
+        ]);
+      });
+      await shown.stop();
+    },
+  );
+
+  it("tells it when the kept variant could not be applied", async () => {
+    await played("/asked");
+    await asked(5);
+    const shown = await runsRereadAsTold(bed, [TASK_ID]);
+    vi.spyOn(bed.git, "mergeTrees").mockResolvedValue({ kind: "failed" });
+
+    await chosen(5, "terse");
+
+    await shown.settlesOn(([run]) => {
+      expect(run?.status).toBe("waiting");
+      expect(run?.steps.map(({ keepFailure }) => keepFailure)).toContainEqual(
+        expect.any(String),
+      );
+    });
+    await shown.stop();
+  });
+
+  it("tells it of the sub-flow a variant plays, up to the one kept", async () => {
+    await launched("/nested");
+    const shown = await runsRereadAsTold(bed, [TASK_ID]);
+    await nestedPlayed(async (seq) => {
+      await shown.settlesOn(([run]) => {
+        expect(rowAt(run, seq)?.sub).toMatchObject({ status: "running" });
+      });
+    });
+    await asked(4);
+
+    await chosen(4, "terse");
+
+    await shown.settlesOn(([run]) => {
+      expect(run?.status).toBe("success");
+      expect(keptAmong(run)).toEqual([
+        { label: "careful", kept: "not-kept" },
+        { label: "terse", kept: "kept" },
+      ]);
+    });
+    await shown.stop();
   });
 });

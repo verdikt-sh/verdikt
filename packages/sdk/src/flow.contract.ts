@@ -251,6 +251,7 @@ export const flowRunStepReadSchema = z
 
 export const flowRunChangeSchema = z.strictObject({
   sessionId: z.string().nullable(),
+  taskId: z.string().nullable(),
 });
 
 export const flowFileExtensionSchema = z.enum([".yaml", ".yml"]);

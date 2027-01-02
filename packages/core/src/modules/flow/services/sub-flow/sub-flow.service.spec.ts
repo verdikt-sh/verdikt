@@ -38,6 +38,7 @@ import { FlowStepOutputService } from "@repo/core/modules/flow/services/flow-ste
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
+import { runsRereadAsTold } from "@repo/core/test-utils/flow-run-reread";
 import {
   bootFlows,
   createFlowTask,
@@ -1230,6 +1231,70 @@ steps:
       .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
       .getById(parentId);
     expect(run?.stepAt(1)?.failure).toContain("version");
+  });
+
+  it("tells a window that rereads only the task a change names of each move of a sub-flow and of its parent", async () => {
+    const parentId = await launched();
+    const shown = await runsRereadAsTold(bed, [TASK_ID]);
+    const childId = await onChild(parentId);
+    await shown.settlesOn(([run]) => {
+      expect(run?.steps[1]).toMatchObject({
+        status: "running",
+        sub: { status: "running" },
+      });
+    });
+
+    await flows.scriptStepEnded({
+      runId: childId,
+      seq: 0,
+      status: "failed",
+      outputs: {},
+    });
+    await shown.settlesOn(([run]) => {
+      expect(run?.steps[1]?.sub).toMatchObject({ status: "waiting" });
+    });
+
+    await flows.rerunStep({ runId: childId, seq: 0 });
+    await scriptStarted("scripts/tag.sh", 2);
+    await shown.settlesOn(([run]) => {
+      expect(run?.steps[1]?.sub).toMatchObject({ status: "running" });
+    });
+
+    await flows.scriptStepEnded({
+      runId: childId,
+      seq: 0,
+      status: "success",
+      outputs: { tag: "v2-tagged" },
+    });
+    await scriptStarted("scripts/check.sh", 2);
+    await shown.settlesOn(([run]) => {
+      expect(run?.steps.map(({ status }) => status)).toEqual([
+        "success",
+        "success",
+        "running",
+      ]);
+      expect(run?.steps[1]?.sub).toMatchObject({ status: "success" });
+    });
+
+    await bed.module.get(FlowRunControlService).stop(parentId);
+    await shown.settlesOn(([run]) => {
+      expect(run?.status).toBe("canceled");
+    });
+    await shown.stop();
+  });
+
+  it("tells it that a stopped sub-flow stopped its parent", async () => {
+    const parentId = await launched();
+    const shown = await runsRereadAsTold(bed, [TASK_ID]);
+    const childId = await onChild(parentId);
+
+    await bed.module.get(FlowRunControlService).stop(childId);
+
+    await shown.settlesOn(([run]) => {
+      expect(run).toMatchObject({ runId: parentId, status: "canceled" });
+      expect(run?.steps[1]?.sub).toMatchObject({ status: "canceled" });
+    });
+    await shown.stop();
   });
 
   async function compared(): Promise<string> {

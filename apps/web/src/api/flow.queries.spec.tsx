@@ -11,7 +11,11 @@ import type {
   WorkflowPhase,
   WorkflowPhases,
 } from "@repo/sdk";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -53,7 +57,11 @@ const host = vi.hoisted(() => ({
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail>>(),
   deletion: vi.fn<(input: { id: string }) => Promise<FlowDeletionRead>>(),
   watchRuns:
-    vi.fn<() => Promise<AsyncGenerator<{ sessionId: string | null }>>>(),
+    vi.fn<
+      () => Promise<
+        AsyncGenerator<{ sessionId: string | null; taskId: string | null }>
+      >
+    >(),
   findLaunchScript: vi.fn<() => Promise<{ found: boolean }>>(),
   watchCatalog: vi.fn<() => Promise<AsyncGenerator<Record<string, never>>>>(),
   run: vi.fn<(input: { sessionId: string }) => Promise<FlowRun | null>>(),
@@ -260,7 +268,7 @@ it("reads again the run a session shows and the script of a step when another ru
   const over = Promise.withResolvers<void>();
   host.watchRuns.mockResolvedValue(
     (async function* parentMoved() {
-      yield { sessionId: null };
+      yield { sessionId: null, taskId: null };
       await over.promise;
     })(),
   );
@@ -285,7 +293,7 @@ const SESSIONS = Array.from({ length: 30 }, (_, at) => `session-${at}`);
 
 async function* toldOf(over: Promise<void>, ...sessionIds: string[]) {
   for (const sessionId of sessionIds) {
-    yield await Promise.resolve({ sessionId });
+    yield await Promise.resolve({ sessionId, taskId: null });
   }
   await over;
 }
@@ -345,7 +353,7 @@ describe("useFlowRunFeed", () => {
       (async function* moving() {
         for (const move of moves) {
           await move.promise;
-          yield { sessionId: SESSION_ID };
+          yield { sessionId: SESSION_ID, taskId: null };
         }
         await new Promise(() => undefined);
       })(),
@@ -401,6 +409,122 @@ describe("useFlowRunFeed", () => {
       expect(host.watchRuns).toHaveBeenCalledTimes(2);
     });
     expect(host.taskList).toHaveBeenCalledTimes(2);
+    unmount();
+  });
+});
+
+describe("useFlowRunFeed with the runs of the listed tasks", () => {
+  const LISTED = ["a", "b", "c"];
+
+  function followListed(queryClient: QueryClient) {
+    return renderHook(
+      () => {
+        useFlowRunFeed();
+        return useListedTaskRuns(LISTED);
+      },
+      { wrapper: wrapperOf(queryClient) },
+    );
+  }
+
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    host.taskList.mockResolvedValue(EMPTY_LIST);
+    host.taskRuns.mockReset();
+    host.taskRuns.mockImplementation(({ taskIds }) =>
+      Promise.resolve({ runs: taskIds.map(runOfTask) }),
+    );
+    host.watchRuns.mockReset();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("reads the runs of the tasks that moved alone", async () => {
+    const moved = Promise.withResolvers<void>();
+    host.watchRuns.mockResolvedValue(
+      (async function* moving() {
+        await moved.promise;
+        yield { sessionId: null, taskId: "a" };
+        yield { sessionId: "of-c", taskId: "c" };
+        await new Promise(() => undefined);
+      })(),
+    );
+    const { result, unmount } = followListed(newClient());
+    await waitFor(() => {
+      expect(result.current).toHaveLength(3);
+    });
+
+    moved.resolve();
+
+    await waitFor(() => {
+      const named = host.taskRuns.mock.calls.flatMap(
+        ([input]) => input.taskIds,
+      );
+      expect(named).toEqual([...LISTED, "a", "c"]);
+    });
+    unmount();
+  });
+
+  it("shows a change nobody told of when the window comes back after a minute", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    host.watchRuns.mockResolvedValue(toldOf(new Promise(() => undefined)));
+    const { result, unmount } = followListed(newClient());
+    await waitFor(() => {
+      expect(result.current).toHaveLength(3);
+      expect(host.watchRuns).toHaveBeenCalled();
+    });
+    host.taskRuns.mockImplementation(({ taskIds }) =>
+      Promise.resolve({
+        runs: taskIds.map((id) => ({ ...runOfTask(id), stepIndex: 1 })),
+      }),
+    );
+    vi.advanceTimersByTime(60_000);
+
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+
+    await waitFor(() => {
+      expect(result.current.map(({ stepIndex }) => stepIndex)).toEqual([
+        1, 1, 1,
+      ]);
+    });
+    unmount();
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+  });
+
+  it("reads the runs of every task when the stream breaks while a run moves", async () => {
+    const breaks = Promise.withResolvers<void>();
+    host.watchRuns.mockResolvedValueOnce(
+      (async function* breaking() {
+        await breaks.promise;
+        yield { sessionId: null, taskId: "a" };
+        throw new Error("the stream broke");
+      })(),
+    );
+    host.watchRuns.mockResolvedValue(toldOf(new Promise(() => undefined)));
+    const { result, unmount } = followListed(newClient());
+    await waitFor(() => {
+      expect(result.current).toHaveLength(3);
+    });
+    host.taskRuns.mockClear();
+    host.taskRuns.mockImplementation(({ taskIds }) =>
+      Promise.resolve({
+        runs: taskIds.map((id) => ({ ...runOfTask(id), stepIndex: 1 })),
+      }),
+    );
+
+    breaks.resolve();
+
+    await waitFor(() => {
+      expect(host.taskRuns).toHaveBeenCalledWith({ taskIds: LISTED });
+      expect(result.current.map(({ stepIndex }) => stepIndex)).toEqual([
+        1, 1, 1,
+      ]);
+    });
     unmount();
   });
 });

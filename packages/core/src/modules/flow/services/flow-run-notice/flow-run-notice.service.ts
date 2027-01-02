@@ -38,6 +38,7 @@ const MINUTE_MS = 60_000;
 
 export interface FlowRunChange {
   sessionId: string | null;
+  taskId: string;
 }
 
 export interface WatchRunsOptions {
@@ -59,7 +60,7 @@ export class FlowRunNoticeService {
   private changes = 0;
   private readonly latest = new Map<
     string,
-    { sessionId: string | null; change: number }
+    { told: FlowRunChange; change: number }
   >();
   private wake = Promise.withResolvers<void>();
   private readonly requested = new Map<string, string>();
@@ -74,9 +75,9 @@ export class FlowRunNoticeService {
     return this.wake.promise;
   }
 
-  public changed(sessionId: string): void {
+  public changed(run: FlowRunAggregate, sessionId: string): void {
     this.events.publish(new FlowRunChangedEvent(sessionId));
-    this.noted(sessionId, sessionId);
+    this.noted(run, sessionId);
   }
 
   public runChanged(run: FlowRunAggregate): void {
@@ -103,10 +104,10 @@ export class FlowRunNoticeService {
   public viewChanged(run: FlowRunAggregate): void {
     const sessionIds = run.runs().sessionIds();
     for (const sessionId of sessionIds) {
-      this.noted(sessionId, sessionId);
+      this.noted(run, sessionId);
     }
     if (sessionIds.length === 0) {
-      this.noted(run.id, null);
+      this.noted(run, null);
     }
   }
 
@@ -338,11 +339,9 @@ export class FlowRunNoticeService {
       const woken = this.wake.promise;
       const fresh = [...this.latest.values()]
         .filter(({ change }) => change > shown)
-        .map(({ sessionId }) => sessionId);
+        .map(({ told }) => told);
       shown = this.changes;
-      for (const sessionId of fresh) {
-        yield { sessionId };
-      }
+      yield* fresh;
       await Promise.race([woken, left]);
     }
   }
@@ -358,10 +357,10 @@ export class FlowRunNoticeService {
     }
     const sessionIds = run.runs().sessionIds();
     for (const sessionId of sessionIds) {
-      this.changed(sessionId);
+      this.changed(run, sessionId);
     }
     if (sessionIds.length === 0) {
-      this.noted(run.id, null);
+      this.noted(run, null);
     }
     this.variantRequested(run);
   }
@@ -476,9 +475,12 @@ export class FlowRunNoticeService {
         };
   }
 
-  private noted(key: string, sessionId: string | null): void {
+  private noted(run: FlowRunAggregate, sessionId: string | null): void {
     this.changes += 1;
-    this.latest.set(key, { sessionId, change: this.changes });
+    this.latest.set(sessionId ?? run.id, {
+      told: { sessionId, taskId: run.taskId },
+      change: this.changes,
+    });
     const woken = this.wake;
     this.wake = Promise.withResolvers<void>();
     woken.resolve();

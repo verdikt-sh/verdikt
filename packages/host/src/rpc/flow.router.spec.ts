@@ -218,7 +218,7 @@ describe("the flow routes", () => {
 
     await expect(changes.next()).resolves.toEqual({
       done: false,
-      value: { sessionId: SESSION },
+      value: { sessionId: SESSION, taskId: TASK },
     });
     await expect(client.flow.run({ sessionId: SESSION })).resolves.toEqual({
       runId: expect.any(String),
@@ -287,11 +287,11 @@ describe("the flow routes", () => {
     const nextId = ended.next?.kind === "session" ? ended.next.sessionId : "";
     await expect(changes.next()).resolves.toEqual({
       done: false,
-      value: { sessionId: SESSION },
+      value: { sessionId: SESSION, taskId: TASK },
     });
     await expect(changes.next()).resolves.toEqual({
       done: false,
-      value: { sessionId: nextId },
+      value: { sessionId: nextId, taskId: TASK },
     });
     await expect(client.flow.run({ sessionId: nextId })).resolves.toEqual(
       expect.objectContaining({
