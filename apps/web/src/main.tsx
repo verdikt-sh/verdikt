@@ -16,6 +16,7 @@ import { trackAction, trackScreen } from "~/lib/activity";
 import { hostAvailable, onHostReconnect } from "~/lib/host";
 import { followChosenThemes } from "~/lib/page-theme";
 import { retryUnlessExceptionCode } from "~/lib/retry";
+import { stopMotionWhileUnfocused } from "~/lib/window-focus";
 import { routeTree } from "~/routeTree.gen";
 
 const queryClient = new QueryClient({
@@ -35,6 +36,7 @@ const queryClient = new QueryClient({
 });
 
 followChosenThemes(queryClient);
+stopMotionWhileUnfocused();
 
 const router = createRouter({
   routeTree,

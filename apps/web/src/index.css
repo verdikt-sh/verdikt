@@ -416,6 +416,26 @@
   inherits: false;
 }
 
+@theme {
+  --animate-glyph-wave: glyph-wave 1.4s ease-in-out infinite;
+}
+
+:root[data-window-unfocused]
+  :is(
+    .animate-pulse,
+    .animate-spin,
+    .glyph-wave,
+    .motion-reduce\:animate-pulse\!
+  ) {
+  --animate-glyph-wave: none;
+  --animate-pulse: none;
+  --animate-spin: none;
+}
+
+:root[data-window-unfocused] :is(.edge-animation-fast, .edge-animation-slow) {
+  animation: none !important;
+}
+
 @keyframes glyph-wave {
   0%,
   60%,
@@ -431,7 +451,7 @@
 
 @utility glyph-wave {
   & > span {
-    animation: glyph-wave 1.4s ease-in-out infinite;
+    animation: var(--animate-glyph-wave);
   }
   & > span:nth-child(2) {
     animation-delay: 0.16s;

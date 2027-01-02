@@ -134,3 +134,46 @@ it.each([
     );
   },
 );
+
+const css = Object.values(sheets).join("\n").replace(COMMENT, "");
+const [, stoppedClasses = "", stoppedTokens = ""] =
+  /:root\[data-window-unfocused\]\s*:is\(([^{}]*)\)\s*\{([^{}]*--animate[^{}]*)\}/u.exec(
+    css,
+  ) ?? [];
+
+it("every endless animation is a token that an unfocused window turns off", () => {
+  const endless = css.match(/[^;{}]*\binfinite\b[^;{}]*/gu) ?? [];
+  const tokens = endless.map(
+    (declaration) => /^\s*(--animate-[\w-]+):/u.exec(declaration)?.[1],
+  );
+
+  expect(tokens).toContain("--animate-glyph-wave");
+  for (const token of [...tokens, "--animate-spin", "--animate-pulse"]) {
+    expect(stoppedTokens).toContain(`${String(token)}: none;`);
+  }
+});
+
+it("an unfocused window stops every endless animation a component asks for", () => {
+  const stopped = stoppedClasses
+    .replaceAll("\\", "")
+    .split(",")
+    .map((selector) => selector.trim().slice(1));
+  const sources = globSync("**/*.{ts,tsx}", { cwd: SOURCES })
+    .filter((path) => !path.includes(".spec."))
+    .map((path) => readFileSync(join(SOURCES, path), "utf8"));
+  const endless = new Set(
+    sources.flatMap(
+      (source) =>
+        source.match(
+          /(?<![\w-])(?:[\w-]+:)*(?:glyph-wave|animate-(?:spin|pulse|ping|bounce))(?![\w-])!?/gu,
+        ) ?? [],
+    ),
+  );
+
+  expect([...endless].toSorted()).toEqual(stopped.toSorted());
+  expect(
+    sources.filter((source) =>
+      /\binfinite\b|\biterations:|\banimate-\[/u.test(source),
+    ),
+  ).toEqual([]);
+});
