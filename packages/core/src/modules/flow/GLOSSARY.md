@@ -379,7 +379,7 @@ The name that sets a step apart from the other steps of its flow, written with `
 _Avoid_: step key, step name, step slug
 
 **Standing play**:
-A step run on the way that led a flow run to its current step. A play that a **Restart from a step** started, or a **Rerun the step** of a step whose variants all failed, goes on from what preceded the last play of that step, which it replaces with those after it; a loop replaces none (ADR-0346).
+A step run on the way that led a flow run to its current step. A play that a **Restart from a step** started, or a **Rerun the step** of a step whose variants all failed, goes on from what preceded the last play of that step, which it replaces with those after it; a loop replaces none (ADR-0350).
 _Avoid_: valid step, active step, current path
 
 **Round**:

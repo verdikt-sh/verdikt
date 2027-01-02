@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0346 — A run again reads only the steps that still stand in the earlier run
+# 0350 — A run again reads only the steps that still stand in the earlier run
 
 A run again keeps the leading steps that succeeded in the earlier run ([ADR-0223](0223-a-run-again-is-a-new-flow-run-whose-kept-steps-are-copied-from-the-earlier-run.md)). It read every step run the earlier run ever recorded, and a restart leaves the ones it replaces there, as old rounds. So a question answered by mistake, whose next step was stopped before the question was asked and answered again, left a canceled step that the run again took for the first unfinished one: it played from there, with the mistaken answer, though the run had succeeded after it. This changes, in ADR-0223, "A kept step is a copy of the earlier step run, in the new run", for which steps are kept and what is copied; the rest stands.
 
