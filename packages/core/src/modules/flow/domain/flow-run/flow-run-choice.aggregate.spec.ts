@@ -82,6 +82,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
     brought: [],
     skillVersions: [],
     toolTrust: null,
+    outside: null,
   };
   const run = FlowRunAggregate.start({
     id: "run-1",

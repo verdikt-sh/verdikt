@@ -35,11 +35,11 @@ export const SCREENS: readonly Reach[] = [
   {
     area: "automations",
     paths: [
-      ...core("automation"),
+      ...core("automation", "network"),
       ...feature("automations"),
       "apps/web/src/routes/_app/automations/",
     ],
-    words: ["automation", "automations", "occurrence", "schedule"],
+    words: ["automation", "automations", "occurrence", "schedule", "trigger"],
     specs: ["automation*", "open-archived"],
   },
   {

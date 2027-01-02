@@ -33,6 +33,10 @@ export function toolQuery(
   });
 }
 
+export function triggerToolsQuery() {
+  return orpc.tool.triggers.queryOptions({ staleTime: 0 });
+}
+
 export function toolGuideQuery() {
   return orpc.tool.guide.queryOptions({ staleTime: Infinity });
 }

@@ -1,5 +1,10 @@
 import type { ShownScript } from "@repo/core/modules/automation/automation.service";
+import {
+  AUTOMATION_DB,
+  type AutomationDb,
+} from "@repo/core/modules/automation/database/automation.tables";
 import type { AutomationDetailResponseDto } from "@repo/core/modules/automation/queries/get-automation/get-automation.response.dto";
+import { AutomationRecheckService } from "@repo/core/modules/automation/services/automation-recheck/automation-recheck.service";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import type {
   ShownFlowTrust,
@@ -13,6 +18,7 @@ import {
   endFetch,
   REPORT,
   runAutomation,
+  TOOL_START,
   runOnceLaunched,
   trustScripts,
 } from "@repo/core/test-utils/automation-testing";
@@ -29,7 +35,7 @@ const DIGEST_FORM = {
   flow: { level: "project", name: "digest" },
   inputs: {},
   agent: null,
-  cron: "0 8 * * *",
+  starts: { kind: "schedule", cron: "0 8 * * *" },
 } as const;
 const REPORT_WITH_A_TOOL = `
 inputs:
@@ -108,6 +114,15 @@ describe("AutomationService", () => {
     return id;
   }
 
+  function stored(id: string) {
+    return bed.module
+      .get<symbol, AutomationDb>(AUTOMATION_DB)
+      .selectFrom("automation")
+      .select(["cron", "trigger"])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+  }
+
   function renamed(id: string) {
     return bed.automations.update({
       id,
@@ -117,7 +132,7 @@ describe("AutomationService", () => {
       launchText: null,
       inputs: { client: "acme" },
       agent: null,
-      cron: "0 8 * * *",
+      starts: { kind: "schedule", cron: "0 8 * * *" },
     });
   }
 
@@ -160,7 +175,7 @@ describe("AutomationService", () => {
         launchText: null,
         inputs: { client: "acme" },
         agent: null,
-        cron: "0 8 * * *",
+        starts: { kind: "schedule", cron: "0 8 * * *" },
         enabled: true,
         pause: null,
         lastRun: null,
@@ -169,6 +184,120 @@ describe("AutomationService", () => {
       expect(created.nextRunAt).toBeInstanceOf(Date);
       expect(await bed.automations.list(null)).toHaveLength(1);
       expect(await bed.automations.list("another-org")).toEqual([]);
+    });
+
+    it("keeps the tool that starts one, asks for no input an event fills, and has no next run", async () => {
+      const created = await createAutomation(bed, {
+        inputs: {},
+        starts: TOOL_START,
+      });
+
+      expect(await bed.automations.get(created.id)).toMatchObject({
+        starts: TOOL_START,
+        enabled: true,
+        pause: null,
+        nextRunAt: null,
+      });
+      expect(await stored(created.id)).toMatchObject({ cron: "0 0 30 2 *" });
+    });
+
+    it("is started by a personal tool alone, for now", async () => {
+      await expect(
+        bed.automations.create({
+          ...DIGEST_FORM,
+          flow: { level: "project", name: "report" },
+          inputs: { client: "acme" },
+          orgId: null,
+          repoId: bed.repoId,
+          launchText: null,
+          starts: {
+            ...TOOL_START,
+            tool: { level: "project", name: "ready-tickets" },
+          },
+        }),
+      ).resolves.toMatchObject({
+        automation: null,
+        errors: { tool: "not-personal", flow: null, inputs: [] },
+      });
+    });
+
+    it("writes a schedule as it always did, and drops the tool once a schedule takes its place", async () => {
+      const { id } = await createAutomation(bed, { starts: TOOL_START });
+
+      const { automation } = await renamed(id);
+
+      expect(automation?.nextRunAt).toBeInstanceOf(Date);
+      expect(await stored(id)).toMatchObject({
+        cron: "0 8 * * *",
+        trigger: null,
+      });
+    });
+
+    it("lets an event fill no secret, no skill, and nothing the flow does not ask", async () => {
+      bed.putFlow(
+        "report",
+        `inputs:
+  token: { type: text, secret: true, label: Token }
+  which: { type: skill }
+  note: { type: text }
+steps:
+  - id: review
+    ask: Send the report?
+`,
+      );
+      const { automation, errors } = await bed.automations.create({
+        ...DIGEST_FORM,
+        flow: { level: "project", name: "report" },
+        orgId: null,
+        repoId: bed.repoId,
+        launchText: null,
+        starts: {
+          ...TOOL_START,
+          fills: {
+            inputs: {
+              token: "title",
+              which: "title",
+              note: "title",
+              gone: "title",
+            },
+            launchText: null,
+          },
+        },
+      });
+
+      expect(automation).toBeNull();
+      expect(errors?.inputs).toEqual([
+        { name: "token", label: "Token", kind: "not-for-events" },
+        { name: "which", label: null, kind: "not-for-events" },
+        { name: "gone", label: null, kind: "unknown" },
+      ]);
+    });
+
+    it("stays unpaused once checked again while an event fills what is missing, and is paused for any other input", async () => {
+      const { id } = await createAutomation(bed, {
+        inputs: {},
+        starts: TOOL_START,
+      });
+      const rechecks = bed.module.get(AutomationRecheckService);
+
+      await rechecks.recheckOne(id);
+      expect(await bed.automations.get(id)).toMatchObject({ pause: null });
+
+      bed.putFlow(
+        "report",
+        REPORT.replace(
+          "  token:",
+          "  week: { type: text, required: true }\n  token:",
+        ),
+      );
+      await rechecks.recheckOne(id);
+      expect(await bed.automations.get(id)).toMatchObject({
+        pause: { reason: "input-missing", inputs: [{ name: "week" }] },
+      });
+
+      bed.putFlow("report", REPORT);
+      await rechecks.recheckOne(id);
+      expect(await bed.automations.get(id)).toMatchObject({ pause: null });
     });
 
     it("says what is wrong with each field, and writes nothing", async () => {
@@ -180,7 +309,7 @@ describe("AutomationService", () => {
         launchText: null,
         inputs: { extra: "1" },
         agent: null,
-        cron: "0 0 30 2 *",
+        starts: { kind: "schedule", cron: "0 0 30 2 *" },
       });
 
       expect(automation).toBeNull();
@@ -195,6 +324,7 @@ describe("AutomationService", () => {
         ],
         launchText: null,
         secrets: null,
+        tool: null,
         cron: { reason: "never", part: null, value: "0 0 30 2 *" },
       });
       expect(await bed.automations.list(null)).toEqual([]);
@@ -212,7 +342,7 @@ describe("AutomationService", () => {
             launchText: null,
             inputs: {},
             agent: null,
-            cron: "0 8 * * *",
+            starts: { kind: "schedule", cron: "0 8 * * *" },
           })
         ).errors;
 
@@ -250,12 +380,12 @@ describe("AutomationService", () => {
           launchText: null,
           inputs,
           agent: null,
-          cron: "0 8 * * 1",
+          starts: { kind: "schedule", cron: "0 8 * * 1" },
         });
 
       expect((await change({ client: "globex" })).automation).toMatchObject({
         name: "Weekly",
-        cron: "0 8 * * 1",
+        starts: { kind: "schedule", cron: "0 8 * * 1" },
         inputs: { client: "globex" },
         secretInputs: [{ name: "token", kept: true }],
       });
@@ -600,7 +730,7 @@ describe("AutomationService", () => {
         launchText: null,
         inputs: { client: "acme", week: "51" },
         agent: null,
-        cron: "0 8 * * *",
+        starts: { kind: "schedule", cron: "0 8 * * *" },
       });
       expect(automation).toMatchObject({ pause: null });
     });
@@ -642,6 +772,26 @@ describe("AutomationService", () => {
         { folder: "digest", text: "---\nname: digest\n---\nSum it up." },
       ]);
       bed.putFlow("digest", DIGEST);
+    });
+
+    it("asks for the launch text of a flow unless an event fills it", async () => {
+      const fills = { inputs: {}, launchText: "title" };
+      const digest = { ...DIGEST_FORM, orgId: null, repoId: bed.repoId };
+
+      await expect(
+        bed.automations.create({
+          ...digest,
+          launchText: null,
+          starts: { ...TOOL_START, fills: { ...fills, launchText: null } },
+        }),
+      ).resolves.toMatchObject({ errors: { launchText: "missing" } });
+      await expect(
+        bed.automations.create({
+          ...digest,
+          launchText: null,
+          starts: { ...TOOL_START, fills },
+        }),
+      ).resolves.toMatchObject({ errors: null });
     });
 
     it("is kept, tidied, and given to the flow after its name", async () => {

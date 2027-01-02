@@ -13,9 +13,24 @@ import { useFlow, useFlowGroups } from "~/api/flow.queries";
 import { useBranches, useRepos } from "~/api/repo.queries";
 import { type OfferedSkills, useSkills } from "~/api/skill.queries";
 import {
+  type TriggerForm,
+  triggerOf,
+  useTriggerForm,
+} from "~/features/automations/hooks/use-trigger-form";
+import {
+  type EventFills,
+  isFilled,
+} from "~/features/automations/lib/event-fills";
+import {
+  type FilledByEvent,
   type FormProblems,
   problemsOf,
 } from "~/features/automations/lib/form-problems";
+import { cappedAgentOf } from "~/features/automations/lib/trigger-draft";
+import {
+  NO_TRIGGER_PROBLEMS,
+  triggerProblemsOf,
+} from "~/features/automations/lib/trigger-problems";
 import {
   type AutomationDraft,
   LAUNCH_TEXT,
@@ -27,6 +42,7 @@ import {
   useCalledSkills,
   useSkillSignOf,
 } from "~/hooks/use-called-skills";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { playedAgents, promptAgentOf } from "~/lib/agents";
 import { capitalized } from "~/lib/capitalized";
 import { repoOfFlow } from "~/lib/chosen-repo";
@@ -71,12 +87,15 @@ export type AutomationForm = {
   skills: OfferedSkills;
   called: CalledSkills;
   preview: SchedulePreview | null;
+  trigger: TriggerForm | null;
   asksAt: number | null;
+  inOrganisation: boolean;
   problems: FormProblems;
   ownProblems: FormProblems;
   refused: AutomationErrors | null;
   change: (changed: Partial<AutomationDraft>) => void;
   changeValue: (input: string, value: string) => void;
+  leaveEmpty: (input: string) => void;
 };
 
 const NO_GROUPS: readonly FlowGroup[] = [];
@@ -84,6 +103,8 @@ const NO_GROUPS: readonly FlowGroup[] = [];
 const NO_REPOS: readonly Repo[] = [];
 
 const NO_VALUES: FormValues = {};
+
+const NO_FILLS: EventFills = {};
 
 const NO_SECRETS: SecretsOfForm = { kept: [], lost: [] };
 
@@ -210,6 +231,10 @@ function useFormSkills(
   };
 }
 
+function eventOf({ ref, fields, fills }: TriggerForm): FilledByEvent | null {
+  return ref === null ? null : { tool: ref.name, fields, fills };
+}
+
 export function useAutomationForm(
   form: string,
   {
@@ -234,8 +259,10 @@ export function useAutomationForm(
     read,
   });
   const values = valuesOf(flow, { draft, read });
-  const preview = useSchedulePreview(draft.cron);
+  const isScheduled = draft.startsBy === "schedule";
+  const preview = useSchedulePreview(isScheduled ? draft.cron : null);
   const asksAt = useAsksAt(flow, repo);
+  const inOrganisation = useShownSpace().current !== null;
   const secrets = secretsOf({ flow, repo, start, edited });
   const name = draft.name ?? nameOfFlow(flow);
 
@@ -244,6 +271,31 @@ export function useAutomationForm(
     const typed = agent ? { values: valuesFor(agent.id) } : {};
     keep(form, { draft: { ...draft, ...typed, ...changed }, errors: null });
   };
+  const valuesWith = (
+    input: string,
+    value: string,
+  ): AutomationDraft["values"] =>
+    flow === null
+      ? draft.values
+      : {
+          ...draft.values,
+          [flow.id]: { ...draft.values[flow.id], [input]: value },
+        };
+  const trigger = useTriggerForm({
+    flow,
+    draft: draft.trigger,
+    onChange: (changed) => {
+      change({ trigger: changed });
+    },
+  });
+  const problemsWith = (errors: AutomationErrors | null): FormProblems =>
+    problemsOf({
+      ...filled,
+      refused: errors,
+      trigger: isScheduled
+        ? NO_TRIGGER_PROBLEMS
+        : triggerProblemsOf(trigger, errors?.tool ?? null),
+    });
 
   const filled = {
     name,
@@ -251,6 +303,7 @@ export function useAutomationForm(
     flow,
     repo,
     missing: edited !== null && draft.flowId === start.flowId,
+    event: isScheduled ? null : eventOf(trigger),
     inputs: { values, skills, ...secrets },
   };
 
@@ -269,36 +322,59 @@ export function useAutomationForm(
     keptSecrets: secrets.kept,
     skills,
     called,
-    preview,
+    preview: isScheduled ? preview : null,
+    trigger: isScheduled ? null : trigger,
     asksAt,
-    problems: problemsOf({ ...filled, refused }),
-    ownProblems: problemsOf({ ...filled, refused: null }),
+    inOrganisation,
+    problems: problemsWith(refused),
+    ownProblems: problemsWith(null),
     refused,
     change,
     changeValue: (input, value) => {
-      if (flow !== null) {
-        change({
-          values: {
-            ...draft.values,
-            [flow.id]: { ...draft.values[flow.id], [input]: value },
-          },
-        });
-      }
+      change({ values: valuesWith(input, value) });
+    },
+    leaveEmpty: (input) => {
+      change({
+        values: valuesWith(input, ""),
+        trigger: trigger.filledBy(input, null),
+      });
     },
   };
 }
 
-export function fieldsOf({ flow, repo, name, values, draft }: AutomationForm) {
-  return flow === null || repo === null
-    ? null
-    : {
-        name: name.trim(),
-        flow: { level: flow.level, name: flow.name },
-        repoId: repo.id,
-        launchText:
-          flow.launchAsk === "text" ? (values[LAUNCH_TEXT] ?? "").trim() : null,
-        inputs: filledOf(flow.inputs, values),
-        ...(draft.agent === null ? {} : { agent: draft.agent }),
-        cron: draft.cron.trim(),
-      };
+function agentOf({
+  draft,
+  trigger,
+}: Pick<AutomationForm, "draft" | "trigger">): AutomationDraft["agent"] {
+  return trigger === null
+    ? draft.agent
+    : cappedAgentOf(draft.agent, trigger.draft);
+}
+
+export function fieldsOf(form: AutomationForm) {
+  const { flow, repo, name, values, draft, trigger } = form;
+  const starts =
+    trigger === null
+      ? { kind: "schedule" as const, cron: draft.cron.trim() }
+      : triggerOf(trigger);
+  if (flow === null || repo === null || starts === null) {
+    return null;
+  }
+  const fills = trigger?.fills ?? NO_FILLS;
+  const agent = agentOf(form);
+  return {
+    name: name.trim(),
+    flow: { level: flow.level, name: flow.name },
+    repoId: repo.id,
+    launchText:
+      flow.launchAsk === "text" && !isFilled(fills, LAUNCH_TEXT)
+        ? (values[LAUNCH_TEXT] ?? "").trim()
+        : null,
+    inputs: filledOf(
+      flow.inputs.filter((input) => !isFilled(fills, input.name)),
+      values,
+    ),
+    ...(agent === null ? {} : { agent }),
+    starts,
+  };
 }

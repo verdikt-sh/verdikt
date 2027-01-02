@@ -17,6 +17,7 @@ const COUNTED_AT_MOST = 1000;
 const SCRIPT = { one: "script", other: "scripts" };
 
 const MARKS = {
+  queued: "passed",
   starting: "working",
   working: "working",
   held: "asks",
@@ -30,6 +31,7 @@ const MARKS = {
 } as const satisfies Record<Occurrence["status"], OccurrenceMark>;
 
 const LAST_RUN_WORDS = {
+  queued: "queued",
   starting: "starting",
   working: "working",
   waiting: "waits for you",
@@ -57,6 +59,7 @@ const SKIPPED = {
   "by-you": "RUN.SKIPPED_BY_YOU",
   replaced: "RUN.SKIPPED_REPLACED",
   paused: "RUN.SKIPPED_PAUSED",
+  unfit: "RUN.SKIPPED_UNFIT",
 } as const satisfies Record<
   NonNullable<Occurrence["skipReason"]>,
   AutomationCode
@@ -186,6 +189,8 @@ export function occurrenceMark({
 
 export function occurrenceText(occurrence: Occurrence): string {
   switch (occurrence.status) {
+    case "queued":
+      return textOf("RUN.QUEUED");
     case "starting":
       return textOf("RUN.STARTING");
     case "working":

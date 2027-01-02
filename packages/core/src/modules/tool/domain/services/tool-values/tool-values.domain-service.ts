@@ -57,6 +57,8 @@ const MISMATCHES: Readonly<Record<ToolValueMismatch, string>> = {
   "not-a-number": "not a number",
   "out-of-range": "outside its min and max",
 };
+const NOBODY_TO_ASK =
+  "A tool that says `trigger: true` runs with nobody to ask: remove `confirm:`.";
 const NOT_YAML = "The header is not valid YAML";
 
 function isFields(value: unknown): value is Fields {
@@ -91,6 +93,15 @@ export class ToolValuesDomainService {
     }
     const reading: Reading = { yaml, problems: [] };
     const written = isFields(yaml.value) ? yaml.value : {};
+    const trigger = this.switched(reading, {
+      key: "trigger",
+      value: written.trigger ?? false,
+    });
+    const confirm =
+      "confirm" in written ? this.confirm(reading, written.confirm) : "none";
+    if (trigger && confirm !== "none") {
+      this.fail(reading, { path: ["confirm"], reason: NOBODY_TO_ASK });
+    }
     return {
       values: {
         inputs: "inputs" in written ? this.inputs(reading, written.inputs) : [],
@@ -98,15 +109,16 @@ export class ToolValuesDomainService {
           "outputs" in written ? this.outputs(reading, written.outputs) : [],
         secrets:
           "secrets" in written ? this.secrets(reading, written.secrets) : [],
-        confirm:
-          "confirm" in written
-            ? this.confirm(reading, written.confirm)
-            : "none",
+        confirm,
         timeoutMs:
           "timeout" in written
             ? this.timeoutMs(reading, written.timeout)
             : DEFAULT_TOOL_TIMEOUT_MS,
-        notifier: this.notifier(reading, written.notifier ?? false),
+        notifier: this.switched(reading, {
+          key: "notifier",
+          value: written.notifier ?? false,
+        }),
+        trigger,
       },
       problems: reading.problems,
     };
@@ -121,6 +133,7 @@ export class ToolValuesDomainService {
         confirm: "always",
         timeoutMs: DEFAULT_TOOL_TIMEOUT_MS,
         notifier: false,
+        trigger: false,
       },
       problems: [problem],
     };
@@ -146,13 +159,16 @@ export class ToolValuesDomainService {
     return "always";
   }
 
-  private notifier(reading: Reading, value: unknown): boolean {
+  private switched(
+    reading: Reading,
+    { key, value }: { key: "notifier" | "trigger"; value: unknown },
+  ): boolean {
     if (typeof value === "boolean") {
       return value;
     }
     this.fail(reading, {
-      path: ["notifier"],
-      reason: "`notifier:` is true or false.",
+      path: [key],
+      reason: `\`${key}:\` is true or false.`,
     });
     return false;
   }

@@ -161,6 +161,7 @@ describe("restoring a session over the host router", () => {
       tasks: [],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   });
 

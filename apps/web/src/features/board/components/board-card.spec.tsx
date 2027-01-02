@@ -98,6 +98,7 @@ async function renderCard({
     tasks: [myTask(taskId)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([

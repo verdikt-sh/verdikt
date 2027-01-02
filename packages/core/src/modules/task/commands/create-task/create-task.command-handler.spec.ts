@@ -588,6 +588,7 @@ describe("CreateTaskCommandHandler", () => {
       tasks: [],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   });
 
@@ -614,6 +615,7 @@ describe("CreateTaskCommandHandler", () => {
       tasks: [],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   });
 

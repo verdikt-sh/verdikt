@@ -161,6 +161,7 @@ const snapshotLaunchSchema = z.object({
     )
     .default([]),
   permissionMode: z.enum(SESSION_PERMISSION_MODES),
+  permissionCap: z.enum(SESSION_PERMISSION_MODES).nullable().default(null),
   fastMode: z.boolean(),
 });
 

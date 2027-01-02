@@ -48,6 +48,11 @@ export const agentChoiceSchema = z.strictObject({
   fastMode: z.boolean(),
 });
 
+export const automationAgentSchema = agentChoiceSchema.extend({
+  id: agentIdSchema,
+  effort: effortSchema,
+});
+
 export const agentChoicesSchema = z.record(agentIdSchema, agentChoiceSchema);
 
 export const reportWriterSchema = z.enum(["agent", "as-is"]);

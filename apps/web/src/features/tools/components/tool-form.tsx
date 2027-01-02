@@ -4,26 +4,23 @@ import { type ReactNode, useId, useRef, useState } from "react";
 
 import { ErrorLine } from "~/components/error-line";
 import { ShortcutHint } from "~/components/shortcut-hint";
+import { ArgumentsField, ToolField } from "~/components/tool-fields/tool-field";
 import { Button } from "~/components/ui/button";
 import { UploadingSpinner } from "~/components/uploading-spinner";
-import {
-  ArgumentsField,
-  ToolField,
-} from "~/features/tools/components/tool-field";
 import { ToolSecretField } from "~/features/tools/components/tool-secret-field";
 import type { ToolRun } from "~/features/tools/hooks/use-tool-run";
 import { secretPlaceOf } from "~/features/tools/lib/tool-text";
-import {
-  ARGUMENTS,
-  type ToolValues,
-  valueOf,
-  valueProblem,
-} from "~/features/tools/lib/tool-values";
 import { useConfirm } from "~/hooks/use-confirm";
 import { useSecretEntry } from "~/hooks/use-secret-entry";
 import { MESSAGES } from "~/lib/messages";
 import { THIS_DEVICE } from "~/lib/secret-place";
 import type { ListedTool } from "~/lib/tool-ref";
+import {
+  ARGUMENTS,
+  type ToolValues,
+  valueOf,
+  valueProblem,
+} from "~/lib/tool-values";
 
 type ToolFormProps = {
   listed: ListedTool;

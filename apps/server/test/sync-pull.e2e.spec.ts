@@ -447,6 +447,7 @@ describe("the changes an app pulls after a number", () => {
         table: "automation_copy",
         row: {
           ...pulledRow(automationSave(mine), ownerId),
+          trigger: null,
           visibility: "private",
         },
       },
@@ -457,6 +458,7 @@ describe("the changes an app pulls after a number", () => {
         table: "automation_copy",
         row: {
           ...pulledRow(automationSave(theirs), alex.memberId),
+          trigger: null,
           visibility: "private",
         },
       },

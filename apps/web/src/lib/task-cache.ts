@@ -62,6 +62,7 @@ export function withEveryTask(
     tasks: mapped(list.tasks, change),
     flowConversations: withTheirTask(list.flowConversations, change),
     toolConversations: withTheirTask(list.toolConversations, change),
+    automationRuns: list.automationRuns,
   });
 }
 
@@ -189,6 +190,7 @@ export function withoutTask(list: TaskList, taskId: string): TaskList {
     toolConversations: list.toolConversations.filter(
       ({ task }) => task.id !== taskId,
     ),
+    automationRuns: list.automationRuns,
   };
 }
 
@@ -267,6 +269,7 @@ export function withTaskBack(
       before: before.toolConversations,
       idOf: ({ task }) => task.id,
     }),
+    automationRuns: list.automationRuns,
   });
 }
 

@@ -127,6 +127,7 @@ describe("FlowRunReadService", () => {
       brought: [],
       skillVersions: [],
       toolTrust: null,
+      outside: null,
     });
 
     async function haveRuns(
@@ -300,6 +301,7 @@ describe("FlowRunReadService", () => {
         { skill: "build", level: "personal", digest: "b1" },
       ],
       toolTrust: null,
+      outside: null,
     });
 
     interface StepRow {

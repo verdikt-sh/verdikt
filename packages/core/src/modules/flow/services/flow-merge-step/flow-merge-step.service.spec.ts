@@ -1,14 +1,13 @@
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
-import type {
-  SnapshotScriptStep,
-  SnapshotStep,
-} from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { SnapshotScriptStep } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
   type MergeReport,
   RESOLVE_EFFORT,
   RESOLVE_MODEL,
   type ResolvePolicy,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import { PromptDataDomainService } from "@repo/core/modules/flow/domain/services/prompt-data/prompt-data.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { FlowMergeStepService } from "@repo/core/modules/flow/services/flow-merge-step/flow-merge-step.service";
 import { describe, expect, it } from "vitest";
@@ -38,7 +37,7 @@ function script(id: string): SnapshotScriptStep {
   };
 }
 
-const PARTS: SnapshotStep = {
+const PARTS: SnapshotScriptStep = {
   ...script("parts"),
   foreach: "api\ndocs",
   variantStep: { keep: "artifacts", state: [], budget: null, workspace: "own" },
@@ -62,6 +61,18 @@ const CONFLICT: MergeReport = {
 };
 
 function mergingWith(resolve: ResolvePolicy, report: MergeReport) {
+  return mergingOn({ resolve, report, events: null });
+}
+
+function mergingOn({
+  resolve,
+  report,
+  events,
+}: {
+  resolve: ResolvePolicy;
+  report: MergeReport;
+  events: string | null;
+}) {
   const run = FlowRunAggregate.start({
     id: "run-1",
     taskId: "task-1",
@@ -75,9 +86,14 @@ function mergingWith(resolve: ResolvePolicy, report: MergeReport) {
       argument: "",
       argumentSecret: false,
       labels: [],
-      inputs: [],
+      inputs:
+        events === null
+          ? []
+          : [{ name: "events", value: events, type: "list", secret: false }],
+      outside:
+        events === null ? null : { inputs: ["events"], launchText: false },
       steps: [
-        PARTS,
+        events === null ? PARTS : { ...PARTS, foreach: "${{ inputs.events }}" },
         {
           kind: "merge",
           id: "merge",
@@ -124,7 +140,11 @@ function mergingWith(resolve: ResolvePolicy, report: MergeReport) {
 }
 
 describe("FlowMergeStepService", () => {
-  const service = new FlowMergeStepService(new StepAgentDomainService());
+  const service = new FlowMergeStepService(
+    new StepAgentDomainService(),
+    new FlowReferenceDomainService(),
+    new PromptDataDomainService(new FlowReferenceDomainService()),
+  );
 
   it("starts the resolve agent in a new session, with the model and effort resolve: falls back to", () => {
     const run = mergingWith(
@@ -151,6 +171,27 @@ describe("FlowMergeStepService", () => {
     expect(start?.prompt).toContain("- docs/api.md\n- README.md");
     expect(start?.prompt).toContain("2 conflicts");
     expect(start?.instruction).toContain("<verdikt-step-done/>");
+  });
+
+  it("names a lane whose item came from outside in a data block, never in what it asks", () => {
+    const run = mergingOn({
+      resolve: {
+        agent: null,
+        model: RESOLVE_MODEL,
+        effort: RESOLVE_EFFORT,
+        always: false,
+      },
+      report: CONFLICT,
+      events: "api\ndocs",
+    });
+
+    const start = service.startOf(run, 4);
+
+    const [asked, data] = start?.prompt.split("<output") ?? [];
+    expect(start?.title).toBe("Resolve the conflicts of docs");
+    expect(asked).toContain('the lane "[lane]" conflicts');
+    expect(asked).not.toContain('"docs"');
+    expect(data).toBe(' step="parts" key="lane">\ndocs\n</output>');
   });
 
   it("starts the agent with the model and effort the step's resolve: names", () => {

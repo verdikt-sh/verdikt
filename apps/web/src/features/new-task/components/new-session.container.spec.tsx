@@ -323,6 +323,7 @@ async function openNewSession({
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   queryClient.setQueryData<RepoList>(repoListQuery().queryKey, {
     repos: [PLATFORM, WIDGET],
@@ -839,6 +840,7 @@ it("says the task is not found when it is not in the list", async () => {
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const router = routerAt(() => <Outlet />, TASK_ID);
   render(

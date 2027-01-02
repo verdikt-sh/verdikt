@@ -58,6 +58,7 @@ const BEFORE: TaskList = {
   tasks: [task("t1"), task("t2"), task("t3")],
   flowConversations: [],
   toolConversations: [],
+  automationRuns: [],
 };
 
 it("takes an archived task out of the list, and leaves the list alone for an unknown one", () => {
@@ -70,6 +71,7 @@ it("puts a refused archive's task back where it was, keeping what changed since"
     tasks: [task("t0"), task("t1"), task("t3")],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   };
 
   expect(idsOf(withTaskBack(since, { taskId: "t2", before: BEFORE }))).toEqual([
@@ -106,6 +108,7 @@ const WITH_SESSIONS: TaskList = {
   ],
   flowConversations: [],
   toolConversations: [],
+  automationRuns: [],
 };
 
 it("takes an archived session out of its task, and keeps the task and its other sessions", () => {
@@ -134,6 +137,7 @@ it("puts a refused archive's session back where it was, keeping what changed sin
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   };
 
   expect(
@@ -172,6 +176,7 @@ it("puts a restored session back under its task, newest id first, and leaves the
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   };
   const restored = { ...session("s2"), state: "off" as const };
 

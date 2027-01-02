@@ -6,7 +6,6 @@ import {
   flowStepOf,
   folderOf,
   ownNameOf,
-  rangeText,
 } from "~/features/tools/lib/tool-text";
 
 function input(name: string, more: Partial<ToolInput> = {}): ToolInput {
@@ -63,11 +62,4 @@ it("writes the step of a flow that runs a tool, with a value for each input it n
   expect(flowStepOf({ name: "videos/fetch", inputs: [] })).toBe(
     "- tool: videos/fetch\n",
   );
-});
-
-it("says the limits of a number, whichever are there", () => {
-  expect(rangeText({ min: 1, max: 100 })).toBe("From 1 to 100");
-  expect(rangeText({ min: 0, max: null })).toBe("At least 0");
-  expect(rangeText({ min: null, max: 9 })).toBe("At most 9");
-  expect(rangeText({ min: null, max: null })).toBeNull();
 });

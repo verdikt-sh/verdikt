@@ -31,6 +31,7 @@ describe("ListTasksQueryHandler", () => {
         tasks: [],
         flowConversations: [],
         toolConversations: [],
+        automationRuns: [],
       });
     });
 

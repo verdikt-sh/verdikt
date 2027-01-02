@@ -62,6 +62,7 @@ async function renderOnceIdle(): Promise<void> {
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   render(
     <QueryClientProvider client={queryClient}>

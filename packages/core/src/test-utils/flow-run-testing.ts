@@ -9,6 +9,7 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 
@@ -36,6 +37,16 @@ export async function storedRunOf(
     throw new Error("the run is not stored");
   }
   return run;
+}
+
+export async function firstPromptOf(
+  app: INestApplicationContext,
+  runId: string,
+): Promise<string> {
+  const { snapshot } = await storedRunOf(app, runId);
+  return app
+    .get(FlowExpansionDomainService, { strict: false })
+    .firstStart(snapshot).prompt;
 }
 
 export async function seedNextRun(

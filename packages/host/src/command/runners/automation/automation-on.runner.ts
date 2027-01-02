@@ -1,5 +1,6 @@
 import { AutomationLaunch } from "@repo/host/command/automation-launch";
 import { AutomationNames } from "@repo/host/command/automation-names";
+import { printedDetail } from "@repo/host/command/automation-saved";
 import { momentText, pauseText } from "@repo/host/command/automation-text";
 import {
   type CommandPlan,
@@ -47,13 +48,14 @@ export class AutomationOnRunner implements CommandRunner<"automation on"> {
         const [turned] = answers.flatMap((answer) =>
           isAnswerOf("automation.turn", answer) ? [answer.output] : [],
         );
-        const now = turned?.automation?.automation ?? null;
-        if (now === null) {
+        const on = turned?.automation ?? null;
+        if (on === null) {
           return Promise.resolve(null);
         }
+        const now = on.automation;
         const pause = pauseText(now);
         return Promise.resolve({
-          data: turned,
+          data: { automation: printedDetail(on) },
           text: [
             `Turned on ${quoted(name)} (${shortIdOf(id)}).`,
             ...(pause === null ? [] : [`It is paused: ${pause}`]),

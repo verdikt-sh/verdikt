@@ -37,5 +37,6 @@ export function taskListOf(
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   };
 }

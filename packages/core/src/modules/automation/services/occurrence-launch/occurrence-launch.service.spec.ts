@@ -250,7 +250,7 @@ describe("OccurrenceLaunchService", () => {
         launchText: null,
         inputs: { client: "acme" },
         agent: null,
-        cron: "0 8 * * *",
+        starts: { kind: "schedule", cron: "0 8 * * *" },
       });
       expect(automation).toMatchObject({ name: "Weekly report", agent: CODEX });
     });
@@ -439,7 +439,7 @@ describe("OccurrenceLaunchService", () => {
       launchText: null,
       inputs: { client: "contoso" },
       agent: null,
-      cron: "0 8 * * *",
+      starts: { kind: "schedule", cron: "0 8 * * *" },
     });
     release.resolve(undefined);
     await runOnceLaunched(bed, run?.id ?? "");

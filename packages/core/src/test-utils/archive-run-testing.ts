@@ -132,6 +132,13 @@ export async function locateConversation(
   );
 }
 
+export async function archiveTask(
+  { commands }: Pick<TaskCreationBed, "commands">,
+  taskId: string,
+): Promise<void> {
+  await commands.execute(new ArchiveTaskCommand({ taskId }));
+}
+
 export function bootFlowArchives(): Promise<FlowBed> {
   return bootFlows({ imports: [CoreScriptModule, ...ARCHIVE_IMPORTS] });
 }

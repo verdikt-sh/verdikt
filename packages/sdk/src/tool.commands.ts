@@ -27,6 +27,11 @@ export const toolCommands = {
     effect: "read",
     example: "verdikt tool show videos/resize",
   },
+  triggers: {
+    none: "window",
+    because:
+      "Fills the list an automation picks its tool from; `tool list` names the tools and `tool show` prints one",
+  },
   uses: { partOf: "tool show", effect: "read" },
   files: {
     none: "window",

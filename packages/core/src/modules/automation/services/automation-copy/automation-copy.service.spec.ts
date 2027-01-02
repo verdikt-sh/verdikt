@@ -18,11 +18,15 @@ import {
   createAutomation,
   REPORT,
   runAutomation,
+  TOOL_START,
   trustScripts,
 } from "@repo/core/test-utils/automation-testing";
 import { disconnectBedRepo } from "@repo/core/test-utils/flow-testing";
 import { seeServerFeatures } from "@repo/core/test-utils/server-testing";
-import { AUTOMATIONS_FEATURE } from "@repo/server-contract/protocol";
+import {
+  AUTOMATION_TRIGGERS_FEATURE,
+  AUTOMATIONS_FEATURE,
+} from "@repo/server-contract/protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const MEMBER = {
@@ -33,6 +37,8 @@ const AUTOMATION_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 const WEBSITE = "/code/website";
 const REMOTE = "github.com/acme/website";
 const SECRET = "s3cret-value";
+const NEW_SERVER = [AUTOMATIONS_FEATURE, AUTOMATION_TRIGGERS_FEATURE];
+const NEVER_DUE = "0 0 30 2 *";
 
 function at(text: string): Date {
   return new Date(text);
@@ -94,7 +100,7 @@ describe("AutomationCopyService", () => {
       OCCURRENCE_REPOSITORY,
     );
     outbox = bed.module.get(AutomationOutboxService);
-    offers([AUTOMATIONS_FEATURE]);
+    offers(NEW_SERVER);
     await bed.module.get(PreferenceService).attachOrganisation(MEMBER);
     await outbox.open(MEMBER.orgId);
   });
@@ -162,6 +168,20 @@ describe("AutomationCopyService", () => {
     return bed.automations.receive({ orgId: MEMBER.orgId, rows: [changed] });
   }
 
+  async function followSchedule(id: string): Promise<void> {
+    const { errors } = await bed.automations.update({
+      id,
+      name: "Client report",
+      flow: { level: "project", name: "report" },
+      repoId: bed.repoId,
+      launchText: null,
+      inputs: { client: "acme" },
+      agent: null,
+      starts: { kind: "schedule", cron: "0 9 * * *" },
+    });
+    expect(errors).toBeNull();
+  }
+
   async function stateOf(id: string): Promise<unknown> {
     return (await occurrences.findAll())
       .filter(({ automationId }) => automationId === id)
@@ -191,6 +211,7 @@ describe("AutomationCopyService", () => {
         secretInputs: ["token"],
         agent: null,
         cron: "0 8 * * *",
+        trigger: null,
         enabled: true,
         deviceId,
         takeOvers: 0,
@@ -226,6 +247,94 @@ describe("AutomationCopyService", () => {
       offers([AUTOMATIONS_FEATURE]);
       await expect(outbox.waiting(MEMBER)).resolves.toBe(1);
       await expect(sent()).resolves.toMatchObject([{ id }]);
+    });
+
+    it("sends what starts one when a tool does, and nothing this device reads or notes about it", async () => {
+      const { id } = await createAutomation(bed, {
+        orgId: MEMBER.orgId,
+        starts: TOOL_START,
+      });
+
+      await expect(sent()).resolves.toMatchObject([
+        { id, cron: NEVER_DUE, trigger: TOOL_START },
+      ]);
+      await followSchedule(id);
+      await expect(sent()).resolves.toMatchObject([
+        { id, cron: "0 9 * * *", trigger: null },
+      ]);
+    });
+
+    it("holds one a tool starts while the server keeps no trigger, says nothing waits, and sends it once the server is updated", async () => {
+      offers([AUTOMATIONS_FEATURE]);
+      const { id } = await createAutomation(bed, {
+        orgId: MEMBER.orgId,
+        starts: TOOL_START,
+      });
+      const scheduled = await createAutomation(bed, { orgId: MEMBER.orgId });
+
+      await expect(outbox.waiting(MEMBER)).resolves.toBe(1);
+      await expect(sent()).resolves.toMatchObject([{ id: scheduled.id }]);
+      await expect(outbox.waiting(MEMBER)).resolves.toBe(0);
+      await expect(automations.isWaiting(id)).resolves.toBe(true);
+
+      offers(NEW_SERVER);
+      await expect(outbox.waiting(MEMBER)).resolves.toBe(1);
+      await expect(sent()).resolves.toMatchObject([
+        { id, trigger: TOOL_START },
+      ]);
+    });
+
+    it("sends one held for its trigger as soon as it follows a schedule, whatever the server", async () => {
+      offers([AUTOMATIONS_FEATURE]);
+      const { id } = await createAutomation(bed, {
+        orgId: MEMBER.orgId,
+        starts: TOOL_START,
+      });
+      await followSchedule(id);
+
+      await expect(sent()).resolves.toMatchObject([
+        { id, cron: "0 9 * * *", trigger: null },
+      ]);
+    });
+
+    it("queues one a tool starts again for a server that went back in time, even to a release that keeps no trigger", async () => {
+      const { id } = await createAutomation(bed, {
+        orgId: MEMBER.orgId,
+        starts: TOOL_START,
+      });
+      await sent();
+
+      offers([AUTOMATIONS_FEATURE]);
+      const again = await outbox.uploadPage({
+        ...MEMBER,
+        since: new Date(0),
+        again: true,
+        after: null,
+        limit: 10,
+      });
+      await outbox.requeue(
+        MEMBER,
+        again.map((args) => args.id),
+      );
+      await expect(sent()).resolves.toEqual([]);
+
+      offers(NEW_SERVER);
+      await expect(sent()).resolves.toMatchObject([
+        { id, trigger: TOOL_START },
+      ]);
+    });
+
+    it("sends the removal of one a tool started to a server that keeps no trigger, since none is left to lose", async () => {
+      offers([AUTOMATIONS_FEATURE]);
+      const { id } = await createAutomation(bed, {
+        orgId: MEMBER.orgId,
+        starts: TOOL_START,
+      });
+      await bed.automations.remove(id);
+
+      await expect(sent()).resolves.toMatchObject([
+        { id, deletedAt: expect.any(String) },
+      ]);
     });
 
     it("queues what is written once the session ended, for a server that was too old too", async () => {
@@ -415,7 +524,7 @@ describe("AutomationCopyService", () => {
         launchText: null,
         inputs: { client: "acme" },
         agent: null,
-        cron: "0 8 * * 1",
+        starts: { kind: "schedule", cron: "0 8 * * 1" },
       });
 
       expect(errors).toBeNull();
@@ -557,9 +666,9 @@ describe("AutomationCopyService", () => {
 
       const automation = await automations.getById(AUTOMATION_ID);
       if (automation === null) throw new Error("the automation is not here");
-      const { name, flow, repo, inputs, agent, cron } = automation;
+      const { name, flow, repo, inputs, agent, starts } = automation;
       automation.change(
-        { name, flow, repo, inputs, agent, cron, launchText: "this week" },
+        { name, flow, repo, inputs, agent, starts, launchText: "this week" },
         bed.clock.now(),
       );
       await automations.save(automation);
@@ -640,6 +749,67 @@ describe("AutomationCopyService", () => {
       await expect(sent()).resolves.toMatchObject([{ enabled: false }]);
     });
 
+    it("keeps the tool that starts it when a server that keeps no trigger names none, and follows the schedule of one that says there is none", async () => {
+      const { id } = await createAutomation(bed, {
+        orgId: MEMBER.orgId,
+        starts: TOOL_START,
+      });
+      const [args] = await sent();
+      const older = {
+        ...args,
+        owner: MEMBER.owner,
+        cron: "0 9 * * *",
+        trigger: undefined,
+      };
+
+      await receiveRow({ ...older, name: "Renamed elsewhere" });
+      expect(await found(id)).toMatchObject({
+        name: "Renamed elsewhere",
+        starts: TOOL_START,
+      });
+
+      await receiveRow({ ...older, trigger: null });
+      expect(await found(id)).toMatchObject({
+        starts: { kind: "schedule", cron: "0 9 * * *" },
+        nextRunAt: at("2027-01-04T09:00Z"),
+      });
+      await expect(sent()).resolves.toEqual([]);
+    });
+
+    it("is started by the tool it was given elsewhere, whatever its cron says", async () => {
+      const mine = await myRow();
+
+      await receiveRow({ ...mine, trigger: TOOL_START });
+
+      expect(await found(String(mine.id))).toMatchObject({
+        starts: TOOL_START,
+        nextRunAt: null,
+      });
+    });
+
+    it("keeps the tool it was just given while that waits, whatever the server says", async () => {
+      const mine = await myRow();
+      const id = String(mine.id);
+      offers([AUTOMATIONS_FEATURE]);
+      await bed.automations.update({
+        id,
+        name: "Client report",
+        flow: { level: "project", name: "report" },
+        repoId: bed.repoId,
+        launchText: null,
+        inputs: { client: "acme" },
+        agent: null,
+        starts: TOOL_START,
+      });
+
+      await receiveRow({ ...mine, name: "Renamed elsewhere" });
+
+      expect(await found(id)).toMatchObject({
+        name: "Client report",
+        starts: TOOL_START,
+      });
+    });
+
     it("tells nothing when the server gives back what it was sent", async () => {
       const mine = await myRow();
       const saved = vi.spyOn(automations, "saveReceived");
@@ -662,6 +832,101 @@ describe("AutomationCopyService", () => {
       await receiveRow({ ...mine, name: "Kept" });
       expect(await found(id)).toMatchObject({ name: "Kept", runsHere: true });
     });
+  });
+
+  describe("one started by what only a later app knows", () => {
+    const LATER_KIND = { kind: "webhook", path: "/ready" };
+
+    it.each([
+      ["a kind it does not know", LATER_KIND],
+      ["a tool with a rule it does not know", { ...TOOL_START, only: "bugs" }],
+      ["a tool it cannot read", { kind: "tool", tool: "ready-tickets" }],
+    ])(
+      "comes here with the others and starts nothing, for %s",
+      async (_case, trigger) => {
+        await bed.automations.recovered();
+        const mine = await myRow();
+        const id = String(mine.id);
+
+        await bed.automations.receive({
+          orgId: MEMBER.orgId,
+          rows: [{ ...mine, trigger }, row()],
+        });
+        bed.clock.set(at("2027-01-05T12:00Z"));
+        await bed.module.get(ScheduleFollowService).look();
+
+        expect(await bed.automations.list(MEMBER.orgId)).toHaveLength(2);
+        expect(await found(id)).toMatchObject({
+          starts: { kind: "schedule", cron: NEVER_DUE },
+          nextRunAt: null,
+        });
+        await expect(stateOf(id)).resolves.toEqual([]);
+      },
+    );
+
+    it("is taken over without saying a word of what starts it, so that the server keeps it", async () => {
+      await addWebsite();
+      await receive({ cron: NEVER_DUE, trigger: LATER_KIND });
+
+      await bed.automations.turn({ id: AUTOMATION_ID, enabled: true });
+
+      const [args] = await sent();
+      expect(args).toMatchObject({ id: AUTOMATION_ID, takeOvers: 1 });
+      expect(args).not.toHaveProperty("trigger");
+    });
+
+    it("is started by its tool once this app knows it and reads the row again, from then on", async () => {
+      const mine = await myRow();
+      const id = String(mine.id);
+      await receiveRow({ ...mine, cron: NEVER_DUE, trigger: undefined });
+      expect((await found(id)).starts).toEqual({
+        kind: "schedule",
+        cron: NEVER_DUE,
+      });
+
+      bed.clock.set(at("2027-01-06T06:00Z"));
+      await receiveRow({ ...mine, cron: NEVER_DUE, trigger: TOOL_START });
+
+      expect(await found(id)).toMatchObject({ starts: TOOL_START });
+      expect((await automations.getById(id))?.checkedUntil).toEqual(
+        at("2027-01-06T06:00Z"),
+      );
+    });
+
+    it("loses it only to the schedule the user gives it here", async () => {
+      await addWebsite();
+      await receive({ cron: NEVER_DUE, trigger: LATER_KIND });
+
+      await followSchedule(AUTOMATION_ID);
+
+      await expect(sent()).resolves.toMatchObject([
+        { id: AUTOMATION_ID, cron: "0 9 * * *", trigger: null },
+      ]);
+    });
+  });
+
+  it("brings what starts an automation another installation runs, and says who runs it once taken over", async () => {
+    await addWebsite();
+    await receive({
+      cron: NEVER_DUE,
+      trigger: TOOL_START,
+      secretInputs: [],
+      takeOvers: 3,
+    });
+    expect(await found()).toMatchObject({
+      starts: TOOL_START,
+      runsHere: false,
+      enabled: false,
+    });
+
+    await bed.automations.turn({ id: AUTOMATION_ID, enabled: true });
+
+    const { owner: deviceId } = await bed.module
+      .get(PreferenceService)
+      .localIdentity(bed.clock.now());
+    await expect(sent()).resolves.toMatchObject([
+      { trigger: TOOL_START, enabled: true, deviceId, takeOvers: 4 },
+    ]);
   });
 
   it("skips a row it cannot read and one removed before it ever came here, and takes the others", async () => {

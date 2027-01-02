@@ -1,7 +1,10 @@
 import { AutomationNames } from "@repo/host/command/automation-names";
+import { printedAutomation } from "@repo/host/command/automation-saved";
 import {
-  momentText,
+  nextText,
   occurrenceText,
+  queuedText,
+  startText,
   stateText,
 } from "@repo/host/command/automation-text";
 import type {
@@ -19,7 +22,7 @@ async function listed(at: RunnerPlace): Promise<CommandOutput> {
   const automations = await new AutomationNames(at).every();
   const ids = automations.map(({ id }) => id);
   return {
-    data: { automations },
+    data: { automations: automations.map(printedAutomation) },
     text: table(automations, {
       none: "No automation yet. Add one: verdikt automation create <name> <flow> <cron>",
       columns: [
@@ -27,12 +30,9 @@ async function listed(at: RunnerPlace): Promise<CommandOutput> {
         { head: "name", cell: ({ name }) => name },
         { head: "state", cell: stateText },
         { head: "flow", cell: ({ flow }) => flow.name },
-        { head: "cron", cell: ({ cron }) => cron, whole: true },
-        {
-          head: "next",
-          cell: ({ nextRunAt }) =>
-            nextRunAt === null ? null : momentText(nextRunAt),
-        },
+        { head: "cron", cell: ({ starts }) => startText(starts), whole: true },
+        { head: "next", cell: nextText },
+        { head: "queued", cell: ({ reading }) => queuedText(reading) },
         {
           head: "last run",
           cell: ({ lastRun }) =>

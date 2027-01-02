@@ -1,4 +1,4 @@
-import type { AutomationAgent } from "@repo/sdk";
+import type { AutomationAgent, PermissionMode } from "@repo/sdk";
 import { keptChoiceOf, type StartPreferences } from "@repo/sdk/start-choice";
 
 import {
@@ -18,7 +18,8 @@ export type AutomationAgentChoice = {
 
 type Kept = {
   agent: AutomationAgent | null;
-  onChange: (agent: AutomationAgent) => void;
+  cap: PermissionMode | null;
+  onChange: (agent: AutomationAgent, cap?: PermissionMode) => void;
 };
 
 function agentWith(
@@ -30,6 +31,7 @@ function agentWith(
 
 export function useAutomationAgent({
   agent: kept,
+  cap,
   onChange,
 }: Kept): AutomationAgentChoice | null {
   const lookups = useAgentLookups();
@@ -45,7 +47,7 @@ export function useAutomationAgent({
     )
     .map(({ agent }) => agent);
   const offersAnother = found.some((agent) => agent.id !== id);
-  if (kept === null && !offersAnother) {
+  if (kept === null && !offersAnother && cap === null) {
     return null;
   }
   const preferred = (agent: ChoosingAgent): StartPreferences | null =>
@@ -66,7 +68,10 @@ export function useAutomationAgent({
       agent: known?.agent ?? null,
       offered: offersAnother ? found : [],
       fixed: false,
-      kept: choice,
+      kept:
+        choice === null || cap === null
+          ? choice
+          : { ...choice, permissionMode: cap },
       effort: null,
       preferences,
       models,
@@ -77,8 +82,12 @@ export function useAutomationAgent({
           onChange(agentWith(picked, start));
         }
       },
-      change: ({ name, value }) => {
-        keep({ [name]: value });
+      change: (changed) => {
+        if (changed.name !== "permissionMode" || cap === null) {
+          keep({ [changed.name]: changed.value });
+        } else if (choice !== null) {
+          onChange(agentWith(id, choice), changed.value);
+        }
       },
       chooseEffort: (effort) => {
         keep({ effort });

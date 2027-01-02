@@ -120,6 +120,7 @@ function run(
       brought: [],
       skillVersions: [],
       toolTrust: null,
+      outside: null,
     },
     at,
   });
@@ -154,6 +155,7 @@ function secretRun(index: number): FlowRunAggregate {
       brought: [],
       skillVersions: [],
       toolTrust: null,
+      outside: null,
     },
     at: AT,
   });
@@ -444,6 +446,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           brought: [],
           skillVersions: [],
           toolTrust: null,
+          outside: null,
         },
         at: AT,
       });
@@ -509,6 +512,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           brought: [],
           skillVersions: [],
           toolTrust: null,
+          outside: null,
         },
         at: AT,
       });

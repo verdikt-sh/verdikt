@@ -203,6 +203,7 @@ async function renderHome() {
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   queryClient.setQueryData(openInQuery().queryKey, {
     items: [],

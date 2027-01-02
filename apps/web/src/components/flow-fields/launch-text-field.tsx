@@ -27,6 +27,7 @@ export function LaunchTextField({
   value,
   error,
   called,
+  inRow = false,
   onChange,
 }: {
   steps: FlowDetail["steps"];
@@ -34,11 +35,12 @@ export function LaunchTextField({
   value: string;
   error: string | undefined;
   called: CalledSkills;
+  inRow?: boolean;
   onChange: (value: string) => void;
 }) {
   return (
     <Field data-invalid={error !== undefined || undefined}>
-      <FieldLabel htmlFor={id}>
+      <FieldLabel htmlFor={id} className={inRow ? "sr-only" : undefined}>
         {LAUNCH_TEXT_LABEL}
         <span aria-hidden="true" className="text-destructive">
           *

@@ -399,7 +399,7 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
         ? this.results.read({
             printed,
             declared:
-              live.call.caller.kind === "notification"
+              live.call.caller.kind === "notification" || tool.header.trigger
                 ? []
                 : tool.header.outputs,
             mask: (text) => this.secrets.maskText(text),

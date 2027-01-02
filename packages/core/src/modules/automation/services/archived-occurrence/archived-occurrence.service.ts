@@ -59,7 +59,7 @@ export class ArchivedOccurrenceService
           "automation_occurrence.automation_id",
         )
         .select("automation_occurrence.task_id")
-        .where("automation_occurrence.state", "=", "started")
+        .where("automation_occurrence.state", "in", ["starting", "started"])
         .where("automation_occurrence.task_id", "in", ids)
         .execute(),
     );
@@ -145,7 +145,7 @@ export class ArchivedOccurrenceService
         query.where("automation_id", "=", automationId ?? ""),
       )
       .orderBy("named_at", "desc")
-      .orderBy("id")
+      .orderBy("id", "desc")
       .execute();
     return rows.map((row) => ({
       id: row.id,

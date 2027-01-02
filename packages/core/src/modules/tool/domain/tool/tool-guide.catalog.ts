@@ -3,6 +3,11 @@ import {
   TASK_VARIABLE,
 } from "@repo/core/modules/tool/domain/services/tool-task-environment/tool-task-environment.domain-service";
 import { TOOL_COMMAND } from "@repo/core/modules/tool/domain/services/tool-telling/tool-telling.domain-service";
+import {
+  KEY_REFUSED_CODE,
+  SERVICE_DOWN_CODES,
+  SINCE_VARIABLE,
+} from "@repo/core/modules/tool/domain/tool/trigger-tool.catalog";
 
 export const TOOL_GUIDE = `A tool is one script in .verdikt/tools/<folder>/. Its path is its name.
 
@@ -34,5 +39,25 @@ When it receives the notifications of Verdikt
   print { "choice": "..." } as it was offered, or { "reply": "..." }.
   A choice may come with a reply: it is the note of the answer.
   Verdikt stops it when the answer comes from elsewhere.
+
+When what it finds starts an automation
+  Put it in ~/.verdikt/tools and say trigger: true, without confirm:.
+  Verdikt runs it again and again, 60 seconds at most, with nobody to ask.
+  Look for what changed since ${SINCE_VARIABLE}, an ISO time, and only read:
+  Verdikt remembers what it saw. When it is not set, look at the last day.
+  Print { "me": "...", "events": [...] }, 1 MiB at most, [] when there is none.
+  me                         the id of the account the key belongs to
+  An event holds:
+  id                         names the change, not the thing it happened to
+  title                      one line that says it
+  at                         when, as an ISO time with its zone
+  by                         who did it, { "id": "...", "name": "..." }
+  id and title are required. An id is stable: the same change has the same
+  one at each run, and the next change of the same thing has another. One that
+  moves starts the same work twice.
+  Name by under outputs:, and each other field an event holds.
+  A value of an input is no secret: it is kept as it is typed, on the server of
+  the organisation too. Ask for a key under secrets:.
+  Exit with ${String(KEY_REFUSED_CODE)} when the key is refused, ${SERVICE_DOWN_CODES.join(" or ")} when the service is down.
 
 Then run ${TOOL_COMMAND} check <tool> until it passes.`;

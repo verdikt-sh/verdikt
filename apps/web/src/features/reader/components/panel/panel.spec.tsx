@@ -229,6 +229,7 @@ function openPanel(query = "", task: Task = TASK) {
     tasks: [task],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   queryClient.setQueryDefaults(["document"], { staleTime: Infinity });
   const rootRoute = createRootRoute({

@@ -1,18 +1,28 @@
 import { Injectable } from "@nestjs/common";
-import type { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
+import {
+  type AutomationAggregate,
+  fillsOf,
+} from "@repo/core/modules/automation/domain/automation/automation.aggregate";
 import type {
   AutomationAgent,
-  AutomationFlow,
   AutomationFlowLevel,
-  AutomationInputFault,
   AutomationPause,
-  PauseReason,
 } from "@repo/core/modules/automation/domain/automation/automation.types";
 import {
   type HoldReason,
   NOTHING_HELD,
   type OccurrenceHold,
 } from "@repo/core/modules/automation/domain/occurrence/occurrence.types";
+import { EventFillDomainService } from "@repo/core/modules/automation/domain/services/event-fill/event-fill.domain-service";
+import type { TriggerEventAggregate } from "@repo/core/modules/automation/domain/trigger-event/trigger-event.aggregate";
+import {
+  type AutomationFit,
+  AutomationFitService,
+  type Paused,
+  pausedFor,
+  UNFIT,
+  type Unfit,
+} from "@repo/core/modules/automation/services/automation-fit/automation-fit.service";
 import {
   FlowSecretService,
   type KeptInputs,
@@ -25,7 +35,6 @@ import {
 import {
   type ExpandInput,
   FlowService,
-  type NamedFlow,
   type StartCheck,
   type StartFlowTrust,
   type StartQuestion,
@@ -46,13 +55,14 @@ export interface AutomationLaunch {
   nowSecret: readonly string[];
 }
 
-interface Paused {
-  kind: "paused";
-  pause: AutomationPause;
+export interface CheckedStart {
+  repo: RepoView | null;
+  event: TriggerEventAggregate | null;
 }
 
 export type AutomationCheck =
   | Paused
+  | Unfit
   | {
       kind: "held";
       hold: OccurrenceHold;
@@ -63,49 +73,21 @@ export type AutomationCheck =
     }
   | { kind: "ready"; launch: AutomationLaunch };
 
-type Look =
-  | Paused
-  | { kind: "unreadable"; secrets: readonly string[] }
-  | {
-      kind: "fine";
-      prompt: string;
-      inputs: Record<string, string> | null;
-      nowSecret: string[];
-    };
-
 interface Followed {
   repo: RepoView;
   agent: AutomationAgent | null;
 }
 
-interface LookInput {
-  flow: NamedFlow;
-  kept: KeptInputs;
-  inputs: Record<string, string>;
+interface CheckedAutomation {
+  automation: AutomationAggregate;
+  event: TriggerEventAggregate | null;
 }
 
 const NO_SECRET: KeptInputs = { state: "kept", values: {} };
 
-function pausedFor(
-  reason: PauseReason,
-  details: Partial<Omit<AutomationPause, "reason">> = {},
-): Paused {
-  return {
-    kind: "paused",
-    pause: { reason, inputs: [], problem: null, ...details },
-  };
-}
-
 function scriptsIn(metadata: Record<string, unknown> | null): string {
   const scripts = metadata?.scripts;
   return Array.isArray(scripts) ? scripts.join(", ") : "";
-}
-
-export function launchPromptOf(
-  { name }: Pick<AutomationFlow, "name">,
-  text: string | null,
-): string {
-  return text === null ? `/${name}` : `/${name} ${text}`;
 }
 
 @Injectable()
@@ -115,6 +97,8 @@ export class AutomationCheckService {
     private readonly flowSecrets: FlowSecretService,
     private readonly repos: RepoService,
     private readonly tasks: TaskService,
+    private readonly fills: EventFillDomainService,
+    private readonly fits: AutomationFitService,
   ) {}
 
   public async repoOf(id: string | null): Promise<RepoView | null> {
@@ -125,35 +109,47 @@ export class AutomationCheckService {
 
   public async of(
     automation: AutomationAggregate,
-    repo: RepoView | null,
+    { repo, event }: CheckedStart,
   ): Promise<AutomationCheck> {
     if (repo === null) {
       return pausedFor("repo-missing");
     }
-    const [look = pausedFor("flow-missing")] = await this.looksAt(repo, [
-      automation,
+    const [fit = pausedFor("flow-missing")] = await this.fitsOf(repo, [
+      { automation, event },
     ]);
-    return this.follow(look, { repo, agent: automation.agent });
+    return this.follow(fit, { repo, agent: automation.agent });
+  }
+
+  public async needsEvent(automation: AutomationAggregate): Promise<boolean> {
+    if (automation.starts.kind !== "tool") {
+      return false;
+    }
+    const repo = await this.repoOf(automation.repo.id);
+    if (repo === null) {
+      return false;
+    }
+    const [fit] = await this.fitsOf(repo, [{ automation, event: null }]);
+    return fit?.kind === "unfit";
   }
 
   public async pausesOf(
     repo: RepoView | null,
-    automations: readonly AutomationAggregate[],
+    checked: readonly CheckedAutomation[],
   ): Promise<(AutomationPause | null)[]> {
     if (repo === null) {
-      return automations.map(() => pausedFor("repo-missing").pause);
+      return checked.map(() => pausedFor("repo-missing").pause);
     }
-    const looks = await this.looksAt(repo, automations);
+    const fits = await this.fitsOf(repo, checked);
     return Promise.all(
-      automations.map(async (automation, index) => {
-        const look = looks[index] ?? pausedFor("flow-missing");
-        if (look.kind === "paused") {
-          return look.pause;
+      checked.map(async ({ automation }, index) => {
+        const fit = fits[index] ?? pausedFor("flow-missing");
+        if (fit.kind === "paused") {
+          return fit.pause;
         }
-        if (look.kind === "unreadable" || automation.pause === null) {
+        if (fit.kind === "unreadable" || automation.pause === null) {
           return automation.pause;
         }
-        const check = await this.follow(look, {
+        const check = await this.follow(fit, {
           repo,
           agent: automation.agent,
         });
@@ -179,16 +175,16 @@ export class AutomationCheckService {
   }
 
   private async follow(
-    look: Look,
+    fit: AutomationFit,
     { repo, agent }: Followed,
   ): Promise<AutomationCheck> {
-    if (look.kind === "paused") {
-      return look;
+    if (fit.kind === "paused" || fit.kind === "unfit") {
+      return fit;
     }
-    if (look.kind === "unreadable") {
+    if (fit.kind === "unreadable") {
       return {
         kind: "held",
-        hold: { ...NOTHING_HELD, reason: "secret", secrets: look.secrets },
+        hold: { ...NOTHING_HELD, reason: "secret", secrets: fit.secrets },
         questions: [],
         tools: [],
         flowTrusts: [],
@@ -199,37 +195,45 @@ export class AutomationCheckService {
     const { model, effort, permissionMode, fastMode } = choice;
     const ask: LaunchAsk = {
       repoId: repo.id,
-      prompt: look.prompt,
+      prompt: fit.prompt,
       choices: { model, effort, permissionMode, fastMode },
       stepsAgent: agent?.id ?? null,
-      inputs: look.inputs,
+      inputs: fit.inputs,
       from: "base",
       startRef: repo.startRef,
       taskId: null,
+      outside: fit.outside,
+      permissionCap:
+        fit.outside === null ? null : (agent?.permissionMode ?? "ask"),
     };
     const prepared = await this.prepared(ask);
     return "kind" in prepared
       ? prepared
-      : this.judged(prepared, { ask, choice, nowSecret: look.nowSecret });
+      : this.judged(prepared, { ask, choice, nowSecret: fit.nowSecret });
   }
 
-  private async looksAt(
+  private async fitsOf(
     repo: RepoView,
-    automations: readonly AutomationAggregate[],
-  ): Promise<Look[]> {
+    checked: readonly CheckedAutomation[],
+  ): Promise<AutomationFit[]> {
     const asked = await Promise.all(
-      automations.map(async ({ id, flow, inputs }) => {
+      checked.map(async ({ automation, event }) => {
+        const { id, flow, inputs, starts } = automation;
+        const filled =
+          event === null ? null : this.fills.filled(fillsOf(starts), event);
         const kept =
           inputs.secrets.length === 0
             ? NO_SECRET
             : await this.flowSecrets.keptInputs(id);
         return {
           kept,
+          filled,
           level: flow.level,
           name: flow.name,
           inputs: {
             ...inputs.values,
             ...(kept.state === "kept" ? kept.values : {}),
+            ...filled?.inputs,
           },
         };
       }),
@@ -238,61 +242,14 @@ export class AutomationCheckService {
       { repoId: repo.id, startRef: repo.startRef },
       asked,
     );
-    return automations.map((automation, index) =>
-      this.lookOf(automation, {
+    return checked.map(({ automation }, index) =>
+      this.fits.of(automation, {
         flow: named[index] ?? { kind: "missing" },
         kept: asked[index]?.kept ?? NO_SECRET,
         inputs: asked[index]?.inputs ?? {},
+        filled: asked[index]?.filled ?? null,
       }),
     );
-  }
-
-  private lookOf(
-    {
-      flow: named,
-      launchText,
-      inputs: { values, secrets },
-    }: AutomationAggregate,
-    { flow, kept, inputs }: LookInput,
-  ): Look {
-    if (flow.kind === "missing") {
-      return pausedFor("flow-missing");
-    }
-    if (flow.kind === "broken") {
-      return pausedFor("flow-broken", { problem: flow.problem });
-    }
-    if (flow.onCheckout) {
-      return pausedFor("flow-on-checkout");
-    }
-    const unread = kept.state === "unreadable";
-    const lost = flow.inputs
-      .filter(({ name }) => secrets.includes(name) && !(name in inputs))
-      .map(({ name, label }): AutomationInputFault => ({
-        name,
-        label,
-        kind: "missing",
-      }));
-    const others = flow.faults.filter(
-      ({ name }) => !lost.some((fault) => fault.name === name),
-    );
-    const faults = unread ? others : [...lost, ...others];
-    if (faults.length > 0) {
-      return pausedFor("input-missing", { inputs: faults });
-    }
-    const takesText = flow.launchAsk === "text";
-    if (takesText && launchText === null) {
-      return pausedFor("launch-text-missing");
-    }
-    return unread
-      ? { kind: "unreadable", secrets }
-      : {
-          kind: "fine",
-          prompt: launchPromptOf(named, takesText ? launchText : null),
-          inputs: takesText ? null : inputs,
-          nowSecret: flow.inputs
-            .filter(({ name, secret }) => secret && name in values)
-            .map(({ name }) => name),
-        };
   }
 
   private async prepared(ask: LaunchAsk): Promise<StartCheck | Paused> {
@@ -319,6 +276,7 @@ export class AutomationCheckService {
   private judged(
     {
       refused,
+      refusedOutside,
       questions,
       missing,
       missingAgents,
@@ -329,6 +287,9 @@ export class AutomationCheckService {
     }: StartCheck,
     launch: AutomationLaunch,
   ): AutomationCheck {
+    if (refused !== null && refusedOutside) {
+      return UNFIT;
+    }
     if (refused !== null) {
       return pausedFor("flow-broken", { problem: refused });
     }

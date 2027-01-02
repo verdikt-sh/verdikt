@@ -24,9 +24,25 @@ import {
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
-import { AUTOMATIONS_FEATURE } from "@repo/server-contract/protocol";
+import {
+  AUTOMATION_TRIGGERS_FEATURE,
+  AUTOMATIONS_FEATURE,
+} from "@repo/server-contract/protocol";
+import type { ExpressionBuilder, Kysely } from "kysely";
 
 const COPIED_FIELDS = COPIED_KEYS.map((key) => `automation.${key}` as const);
+
+type AutomationTables =
+  AutomationDb extends Kysely<infer Tables> ? Tables : never;
+
+function losesNoTrigger(
+  where: ExpressionBuilder<AutomationTables, "automation">,
+) {
+  return where.or([
+    where("automation.trigger", "is", null),
+    where("automation.deleted_at", "is not", null),
+  ]);
+}
 
 @Injectable()
 export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
@@ -54,10 +70,14 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
 
   public async waiting(writer: SyncWriter): Promise<number> {
     const { orgId } = writer;
-    if (!this.isTaken(orgId) && this.server.releaseOf(orgId) !== null) {
+    const isKnown = this.server.releaseOf(orgId) !== null;
+    if (isKnown && !this.isTaken(orgId)) {
       return 0;
     }
     const row = await this.entriesOf(writer)
+      .$if(isKnown && !this.keepsTriggers(orgId), (query) =>
+        query.where(losesNoTrigger),
+      )
       .select((eb) => eb.fn.countAll<number | string>().as("waiting"))
       .executeTakeFirstOrThrow();
     return Number(row.waiting);
@@ -107,6 +127,9 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
     }
     const rows = await this.entriesOf(writer)
       .select([...COPIED_FIELDS, "automation_outbox.revision"])
+      .$if(!this.keepsTriggers(writer.orgId), (query) =>
+        query.where(losesNoTrigger),
+      )
       .$if(ids !== undefined, (query) =>
         query.where("automation.id", "in", ids ?? []),
       )
@@ -185,6 +208,10 @@ export class AutomationOutboxService implements SyncOutbox<AutomationSaveArgs> {
 
   private isTaken(orgId: string): boolean {
     return this.server.offers(orgId, AUTOMATIONS_FEATURE);
+  }
+
+  private keepsTriggers(orgId: string): boolean {
+    return this.server.offers(orgId, AUTOMATION_TRIGGERS_FEATURE);
   }
 
   private async deviceId(): Promise<string> {

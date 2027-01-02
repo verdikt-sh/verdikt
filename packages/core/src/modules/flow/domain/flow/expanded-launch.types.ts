@@ -12,4 +12,5 @@ export type ExpandedLaunch = Omit<
   | "unread"
   | "tools"
   | "trusts"
+  | "refusedOutside"
 >;

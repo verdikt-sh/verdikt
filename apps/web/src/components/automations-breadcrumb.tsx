@@ -64,7 +64,9 @@ export function AutomationsBreadcrumb({
       ) : (
         <AutomationCrumbs automation={automation} />
       )}
-      <span className="truncate text-item-title max-md:sr-only">{here}</span>
+      <span title={here} className="truncate text-item-title max-md:sr-only">
+        {here}
+      </span>
     </nav>
   );
 }

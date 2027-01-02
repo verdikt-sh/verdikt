@@ -59,6 +59,7 @@ function renderBanner(orgId: string | null, name: string) {
     tasks: [task],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   render(
     <QueryClientProvider client={client}>

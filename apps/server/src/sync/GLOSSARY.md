@@ -5,7 +5,7 @@ A `task.label` changes the **Labels** of a task key by key, from its owner or a 
 `StoredContentService` registers the documents and the comments with the server storage, and prunes them by writing **Tombstones** that reach every device as changes; a write on a pruned row is accepted and stays a tombstone, and only a new content brings a document back (ADR-0194). `DocumentBlobsService` then erases each content no live document has.
 `DirectoryChangedEventHandler` moves the **Directory number** and pokes the organisation when a member renames themself (ADR-0134), and `StorageChangedEventHandler` the **Storage number** when a **Storage alert** of the server storage opens, closes or fills further, when the deletion that follows a change of policy ends, and when an hourly measure finds that a size changed.
 
-An automation is private to the member who wrote it: a pull gives its row to that member alone, never to an admin, and an `automation.save` on another member's is refused (ADR-0293).
+An automation is private to the member who wrote it: a pull gives its row to that member alone, never to an admin, and an `automation.save` on another member's is refused (ADR-0293). A save that names no trigger keeps the one the row has, and a `null` one removes it (ADR-0346).
 
 `SyncEpochService` opens an **Epoch** at each start, right after the migrations and before a push can be accepted, and tells a pull that says which **Epoch** its app saw whether this server continues it: it does when it knows that **Epoch** and the next one started at the number the app saw or later (ADR-0324).
 

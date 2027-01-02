@@ -8,6 +8,10 @@ import type {
   AutomationOwner,
   AutomationPause,
   AutomationRepo,
+  AutomationStart,
+  EventFills,
+  ReadingChange,
+  ToolStart,
 } from "@repo/core/modules/automation/domain/automation/automation.types";
 
 interface AutomationProps extends AutomationDraft, AutomationOwner {
@@ -31,10 +35,12 @@ export interface ReceivedInput {
   at: Date;
 }
 
-type Shared = Omit<
+interface Shared extends Omit<
   AutomationCopy,
-  "id" | "orgId" | "owner" | "createdAt" | "updatedAt"
->;
+  "id" | "orgId" | "owner" | "starts" | "createdAt" | "updatedAt"
+> {
+  starts: AutomationStart;
+}
 
 function agentShared(agent: AutomationAgent | null): unknown {
   return agent === null
@@ -48,6 +54,62 @@ function agentShared(agent: AutomationAgent | null): unknown {
       ];
 }
 
+const NO_FILLS: EventFills = { inputs: {}, launchText: null };
+
+export function fillsOf(starts: AutomationStart): EventFills {
+  return starts.kind === "schedule" ? NO_FILLS : starts.fills;
+}
+
+function sortedEntries(
+  values: Readonly<Record<string, string>>,
+): [string, string][] {
+  return Object.entries(values).toSorted(([one], [other]) =>
+    one < other ? -1 : 1,
+  );
+}
+
+function startShared(starts: AutomationStart): unknown {
+  if (starts.kind === "schedule") {
+    return [starts.kind, starts.cron];
+  }
+  const { kind, tool, values, whose, fills, everyMinutes } = starts;
+  return [
+    kind,
+    [tool.level, tool.name],
+    sortedEntries(values),
+    [whose.kind, whose.kind === "chosen" ? whose.people : []],
+    [sortedEntries(fills.inputs), fills.launchText],
+    everyMinutes,
+  ];
+}
+
+function startAfter(
+  copied: AutomationCopy["starts"],
+  kept: AutomationStart | null,
+): AutomationStart {
+  if (copied.kind !== "cron-alone") {
+    return copied;
+  }
+  return kept === null || kept.kind === "schedule"
+    ? { kind: "schedule", cron: copied.cron }
+    : kept;
+}
+
+function isSameStart(one: AutomationStart, other: AutomationStart): boolean {
+  return (
+    JSON.stringify(startShared(one)) === JSON.stringify(startShared(other))
+  );
+}
+
+function readsAlike(one: ToolStart, other: ToolStart): boolean {
+  return (
+    one.tool.level === other.tool.level &&
+    one.tool.name === other.tool.name &&
+    JSON.stringify(sortedEntries(one.values)) ===
+      JSON.stringify(sortedEntries(other.values))
+  );
+}
+
 function sharedOf(automation: Shared): string {
   const { flow, repo, inputs } = automation;
   return JSON.stringify({
@@ -57,7 +119,7 @@ function sharedOf(automation: Shared): string {
     launchText: automation.launchText,
     inputs: [Object.entries(inputs.values), inputs.secrets],
     agent: agentShared(automation.agent),
-    cron: automation.cron,
+    starts: startShared(automation.starts),
     enabled: automation.enabled,
     deviceId: automation.deviceId,
     takeOvers: automation.takeOvers,
@@ -74,12 +136,18 @@ export function isSameRepo(
     : one.remote === other.remote;
 }
 
+function tidiedStart(starts: AutomationStart): AutomationStart {
+  return starts.kind === "schedule"
+    ? { ...starts, cron: starts.cron.trim().split(/\s+/u).join(" ") }
+    : starts;
+}
+
 function tidied(draft: AutomationDraft): AutomationDraft {
   return {
     ...draft,
     name: draft.name.trim(),
     launchText: draft.launchText?.trim() ?? null,
-    cron: draft.cron.trim().split(/\s+/u).join(" "),
+    starts: tidiedStart(draft.starts),
   };
 }
 
@@ -116,6 +184,7 @@ export class AutomationAggregate extends Entity<AutomationProps> {
       id,
       props: {
         ...copy,
+        starts: startAfter(copy.starts, null),
         repo: { ...repo, id: repoId },
         checkedUntil: at,
         pause: null,
@@ -157,8 +226,23 @@ export class AutomationAggregate extends Entity<AutomationProps> {
     return this.props.agent;
   }
 
-  public get cron(): string {
-    return this.props.cron;
+  public get starts(): AutomationStart {
+    return this.props.starts;
+  }
+
+  public get cron(): string | null {
+    const { starts } = this.props;
+    return starts.kind === "schedule" ? starts.cron : null;
+  }
+
+  public get followedTrigger(): ToolStart | null {
+    const { starts, enabled } = this.props;
+    return starts.kind === "tool" &&
+      enabled &&
+      this.runsHere &&
+      !this.isDeleted()
+      ? starts
+      : null;
   }
 
   public get enabled(): boolean {
@@ -193,14 +277,35 @@ export class AutomationAggregate extends Entity<AutomationProps> {
     return this.props.deletedAt !== null;
   }
 
+  public readingAfter(before: AutomationAggregate | null): ReadingChange {
+    const read = before?.followedTrigger ?? null;
+    const reads = this.followedTrigger;
+    if (reads === null) {
+      return read === null ? "goes-on" : "ends";
+    }
+    return read !== null && readsAlike(read, reads)
+      ? "goes-on"
+      : "starts-again";
+  }
+
+  public forgetsEventsOf(before: AutomationAggregate | null): boolean {
+    const known = before?.starts ?? null;
+    const { starts } = this.props;
+    return (
+      known?.kind === "tool" &&
+      (starts.kind !== "tool" || !readsAlike(known, starts))
+    );
+  }
+
   public isAsRead(read: AutomationAggregate): boolean {
     return this.updatedAt.getTime() === read.updatedAt.getTime();
   }
 
   public change(draft: AutomationDraft, at: Date): void {
-    const { name, flow, repo, launchText, inputs, agent, cron } = tidied(draft);
-    if (cron !== this.props.cron || this.props.pause !== null) {
-      this.props.cron = cron;
+    const { name, flow, repo, launchText, inputs, agent, starts } =
+      tidied(draft);
+    if (!isSameStart(starts, this.props.starts) || this.props.pause !== null) {
+      this.props.starts = starts;
       this.props.checkedUntil = at;
     }
     this.props.name = name;
@@ -257,7 +362,11 @@ export class AutomationAggregate extends Entity<AutomationProps> {
   public isSameAs(copy: AutomationCopy): boolean {
     return (
       sharedOf(this.props) ===
-      sharedOf({ ...copy, agent: this.agentAfter(copy) })
+      sharedOf({
+        ...copy,
+        agent: this.agentAfter(copy),
+        starts: startAfter(copy.starts, this.props.starts),
+      })
     );
   }
 
@@ -281,19 +390,20 @@ export class AutomationAggregate extends Entity<AutomationProps> {
   ): boolean {
     const ranHere = this.runsHere;
     const wasOn = ranHere && this.props.enabled;
-    const { cron } = this.props;
+    const before = this.props.starts;
+    const starts = startAfter(copy.starts, before);
     this.props.name = copy.name;
     this.props.flow = copy.flow;
     this.props.repo = { ...copy.repo, id: repoId };
     this.props.launchText = copy.launchText;
     this.props.inputs = copy.inputs;
     this.props.agent = this.agentAfter(copy);
-    this.props.cron = copy.cron;
+    this.props.starts = starts;
     this.props.enabled = copy.enabled;
     this.props.deviceId = copy.deviceId;
     this.props.takeOvers = copy.takeOvers;
     this.props.deletedAt = copy.deletedAt;
-    if (!wasOn || cron !== copy.cron) {
+    if (!wasOn || !isSameStart(before, starts)) {
       this.props.checkedUntil = at;
     }
     if (!this.runsHere) {

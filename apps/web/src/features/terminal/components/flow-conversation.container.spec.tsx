@@ -52,6 +52,7 @@ function listWith(session: Partial<Session>): TaskList {
   return {
     tasks: [],
     toolConversations: [],
+    automationRuns: [],
     flowConversations: [
       {
         task: {

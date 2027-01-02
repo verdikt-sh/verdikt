@@ -598,6 +598,34 @@ describe("FlowSecretService", () => {
       });
     });
 
+    it("writes the secrets once however often a tool that runs every minute gets one", async () => {
+      const store = new InMemorySecretStoreAdapter();
+      const secrets = await boot({ store });
+      await secrets.set({
+        name: "SLACK_BOT_TOKEN",
+        value: TOKEN,
+        flows: null,
+        tools: [],
+      });
+      const write = vi.spyOn(store, "write");
+
+      for (let run = 0; run < 5; run += 1) {
+        await secrets.environmentForTool(asked("SLACK_BOT_TOKEN"));
+      }
+      await secrets.set({
+        name: "OTHER_TOKEN",
+        value: "written-after-the-uses",
+        flows: null,
+        tools: [],
+      });
+
+      expect(write).toHaveBeenCalledTimes(2);
+      const { secrets: kept } = await secrets.overview();
+      expect(
+        kept.find(({ name }) => name === "SLACK_BOT_TOKEN")?.usedAt,
+      ).toEqual(module.get(ClockService).now());
+    });
+
     it("hides a secret limited to flows from a tool it does not name", async () => {
       const secrets = await boot();
       await secrets.set({

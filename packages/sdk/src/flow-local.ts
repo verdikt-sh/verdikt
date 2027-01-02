@@ -8,7 +8,7 @@ import {
   permissionModeSchema,
 } from "./preference.contract.js";
 import { startRefSchema } from "./repo.contract.js";
-import { scriptDiffSchema } from "./script.contract.js";
+import { outputTypeSchema, scriptDiffSchema } from "./script.contract.js";
 import { PROMPT_MAX_LENGTH } from "./task-title.js";
 
 export const inputTypeSchema = z.enum([
@@ -134,6 +134,40 @@ export const createFlowFileInputSchema = z.object({
 });
 
 export const toolNameSchema = z.string().min(1).max(1024);
+
+export const toolLevelSchema = z.enum(["project", "personal"]);
+
+export const toolLanguageSchema = z.enum(["py", "ts", "sh", "js", "rb"]);
+
+export const toolInputTypeSchema = z.enum([
+  "text",
+  "number",
+  "choice",
+  "file",
+  "switch",
+]);
+
+export const toolConfirmSchema = z.enum(["none", "once", "always"]);
+
+export const toolTrustSchema = z.enum(["trusted", "new", "changed"]);
+
+export const toolInputSchema = z.strictObject({
+  name: z.string(),
+  type: toolInputTypeSchema,
+  required: z.boolean(),
+  default: z.string().nullable(),
+  options: z.array(z.string()),
+  min: z.number().nullable(),
+  max: z.number().nullable(),
+  many: z.boolean(),
+  description: z.string().nullable(),
+});
+
+export const toolOutputSchema = z.strictObject({
+  name: z.string(),
+  type: outputTypeSchema,
+  required: z.boolean(),
+});
 
 export const withoutToolsSchema = z.array(toolNameSchema).default([]);
 
@@ -370,3 +404,10 @@ export const flowTrustedSchema = z.strictObject({
 
 export type FlowTrusted = z.infer<typeof flowTrustedSchema>;
 export type InputType = z.infer<typeof inputTypeSchema>;
+export type ToolLevel = z.infer<typeof toolLevelSchema>;
+export type ToolLanguage = z.infer<typeof toolLanguageSchema>;
+export type ToolInputType = z.infer<typeof toolInputTypeSchema>;
+export type ToolConfirm = z.infer<typeof toolConfirmSchema>;
+export type ToolTrust = z.infer<typeof toolTrustSchema>;
+export type ToolInput = z.infer<typeof toolInputSchema>;
+export type ToolOutput = z.infer<typeof toolOutputSchema>;

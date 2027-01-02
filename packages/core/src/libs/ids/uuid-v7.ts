@@ -26,3 +26,7 @@ export function uuidV7(at: Date): string {
   }
   return groups.join("-");
 }
+
+export function uuidsV7InOrder(count: number, at: Date): string[] {
+  return Array.from({ length: count }, () => uuidV7(at)).toSorted();
+}

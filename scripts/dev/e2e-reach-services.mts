@@ -280,6 +280,7 @@ export const SERVICES: readonly Reach[] = [
     paths: [
       ...core("tool"),
       ...feature("tools"),
+      "apps/web/src/components/tool-fields/",
       "apps/web/src/routes/_app/flows/tools/",
       "apps/web/src/routes/_app/archived/tool-conversations/",
     ],

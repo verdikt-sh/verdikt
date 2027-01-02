@@ -389,6 +389,7 @@ describe("the skills a flow run freezes", () => {
       brought: [],
       skillVersions: [],
       toolTrust: null,
+      outside: null,
     });
 
     async function haveRuns(

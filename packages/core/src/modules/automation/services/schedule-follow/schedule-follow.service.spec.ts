@@ -18,6 +18,7 @@ import {
   bootAutomations,
   createAutomation,
   REPORT,
+  TOOL_START,
   trustScripts,
 } from "@repo/core/test-utils/automation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -197,8 +198,13 @@ describe("ScheduleFollowService", () => {
     });
 
     it("keeps the runs of one automation in order when another is slow", async () => {
-      await createAutomation(bed, { name: "Slow", cron: "1 6 * * *" });
-      const { id } = await createAutomation(bed, { cron: EVERY_MINUTE });
+      await createAutomation(bed, {
+        name: "Slow",
+        starts: { kind: "schedule", cron: "1 6 * * *" },
+      });
+      const { id } = await createAutomation(bed, {
+        starts: { kind: "schedule", cron: EVERY_MINUTE },
+      });
       await bed.automations.recovered();
       const release = Promise.withResolvers<undefined>();
       const fresh = vi
@@ -220,6 +226,20 @@ describe("ScheduleFollowService", () => {
         { scheduledFor: at("2027-01-04T06:01Z"), state: "started" },
         { scheduledFor: at("2027-01-04T06:02Z"), state: "skipped" },
       ]);
+    });
+
+    it("starts nothing for one a tool starts, and still follows the others", async () => {
+      const { id } = await createAutomation(bed, { starts: TOOL_START });
+      const scheduled = await createAutomation(bed);
+      await bed.automations.recovered();
+
+      await sleeps(2 * HOUR);
+
+      const runs = await launched(1);
+      expect(runs.map(({ automationId }) => automationId)).toContain(
+        scheduled.id,
+      );
+      expect(runs.map(({ automationId }) => automationId)).not.toContain(id);
     });
 
     it("follows the schedules even when the runs left starting cannot be read", async () => {
@@ -340,7 +360,9 @@ describe("ScheduleFollowService", () => {
     });
 
     it("keeps one row for a night of every minute, and stops counting at a thousand", async () => {
-      await createAutomation(bed, { cron: EVERY_MINUTE });
+      await createAutomation(bed, {
+        starts: { kind: "schedule", cron: EVERY_MINUTE },
+      });
       await bed.automations.recovered();
 
       await sleeps(2 * DAY);
@@ -356,7 +378,9 @@ describe("ScheduleFollowService", () => {
     });
 
     it("skips a run while the one before it works", async () => {
-      await createAutomation(bed, { cron: EVERY_MINUTE });
+      await createAutomation(bed, {
+        starts: { kind: "schedule", cron: EVERY_MINUTE },
+      });
       await bed.automations.recovered();
       await sleeps(MINUTE);
       await launched(1);
@@ -451,7 +475,9 @@ describe("ScheduleFollowService", () => {
     });
 
     it("follows the others when one automation fails", async () => {
-      await createAutomation(bed, { cron: "0 7 * * *" });
+      await createAutomation(bed, {
+        starts: { kind: "schedule", cron: "0 7 * * *" },
+      });
       const { id } = await createAutomation(bed);
       await bed.automations.recovered();
       const schedule = bed.module.get(ScheduleService);
@@ -494,7 +520,9 @@ describe("ScheduleFollowService", () => {
     });
 
     it("counts only the hours after the last one it told", async () => {
-      await createAutomation(bed, { cron: "0 * * * *" });
+      await createAutomation(bed, {
+        starts: { kind: "schedule", cron: "0 * * * *" },
+      });
       await bed.automations.recovered();
       await sleeps(3 * HOUR);
       await launched(2);
@@ -536,7 +564,9 @@ describe("ScheduleFollowService", () => {
 
   describe("the time zone of the computer", () => {
     it("follows a new one, tells the page, and catches up no hour of the day before it", async () => {
-      const { id } = await createAutomation(bed, { cron: "0 5 * * *" });
+      const { id } = await createAutomation(bed, {
+        starts: { kind: "schedule", cron: "0 5 * * *" },
+      });
       await bed.automations.recovered();
       await passes(6 * HOUR);
       const changes = bed.automations.watch({});
@@ -567,7 +597,9 @@ describe("ScheduleFollowService", () => {
     ])("runs once an hour that $hour", async ({ from, due }) => {
       bed.clock.moveTo("Europe/Paris");
       bed.clock.set(at(from));
-      await createAutomation(bed, { cron: "30 2 * * *" });
+      await createAutomation(bed, {
+        starts: { kind: "schedule", cron: "30 2 * * *" },
+      });
       await bed.automations.recovered();
 
       await passes(DAY);
@@ -653,7 +685,7 @@ describe("ScheduleFollowService", () => {
         launchText: null,
         inputs: { client: "acme" },
         agent: null,
-        cron: "0 12 * * *",
+        starts: { kind: "schedule", cron: "0 12 * * *" },
       });
       const due = vi.spyOn(
         bed.module.get(ScheduleDueService),

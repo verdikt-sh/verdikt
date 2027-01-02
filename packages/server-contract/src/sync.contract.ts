@@ -152,6 +152,10 @@ export const SYNC_LAUNCH_TEXT_MAX = 100_000;
 
 export const SYNC_AUTOMATION_INPUT_MAX = 100_000;
 
+export const SYNC_TRIGGER_KIND_MAX = 32;
+
+export const SYNC_TRIGGER_MAX = 100_000;
+
 const automationInputNameSchema = z.string().min(1).max(SYNC_NAME_MAX);
 
 const automationAgentSchema = z.object({
@@ -160,6 +164,10 @@ const automationAgentSchema = z.object({
   effort: z.string().min(1).max(SYNC_AGENT_MAX),
   permissionMode: z.string().min(1).max(SYNC_AGENT_MAX),
   fastMode: z.boolean(),
+});
+
+const automationTriggerSchema = z.looseObject({
+  kind: z.string().min(1).max(SYNC_TRIGGER_KIND_MAX),
 });
 
 export const automationSaveArgsSchema = z.object({
@@ -177,6 +185,7 @@ export const automationSaveArgsSchema = z.object({
   secretInputs: z.array(automationInputNameSchema),
   agent: automationAgentSchema.nullable().optional(),
   cron: z.string().min(1).max(SYNC_NAME_MAX),
+  trigger: automationTriggerSchema.nullable().optional(),
   enabled: z.boolean(),
   deviceId: z.string().min(1).max(SYNC_NAME_MAX),
   takeOvers: z.number().int().min(0).max(SYNC_TAKE_OVERS_MAX),

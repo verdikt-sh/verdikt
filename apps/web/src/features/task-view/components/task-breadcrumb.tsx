@@ -1,4 +1,3 @@
-import { automationStampOf } from "@repo/sdk/automation-title";
 import { FolderGit2 } from "lucide-react";
 
 import { AutomationsBreadcrumb } from "~/components/automations-breadcrumb";
@@ -17,10 +16,7 @@ export function TaskBreadcrumb({
 }: TaskBreadcrumbProps) {
   if (startedBy !== null) {
     return (
-      <AutomationsBreadcrumb
-        automation={startedBy}
-        here={automationStampOf(new Date(startedBy.namedAt))}
-      />
+      <AutomationsBreadcrumb automation={startedBy} here={startedBy.run} />
     );
   }
   return (

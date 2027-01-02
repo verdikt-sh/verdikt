@@ -89,6 +89,7 @@ function noteOf(
       brought: [],
       skillVersions: [],
       toolTrust: null,
+      outside: null,
       ...flow,
     },
   });

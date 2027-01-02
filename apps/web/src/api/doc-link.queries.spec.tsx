@@ -124,6 +124,7 @@ beforeEach(() => {
     tasks: [{ id: MINE, title: "Fix the login" }],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   host.checkPaths.mockImplementation(() =>
     Promise.resolve({ paths: [{ path: PLAN, kind: "markdown" }] }),
@@ -199,6 +200,7 @@ it("finds a task of mine the cached task list does not hold yet", async () => {
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   await expect(

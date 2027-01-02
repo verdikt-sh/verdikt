@@ -1,9 +1,15 @@
 import { AutomationNames } from "@repo/host/command/automation-names";
+import { printedDetail } from "@repo/host/command/automation-saved";
 import {
+  failureText,
   momentText,
+  nextText,
   occurrenceText,
   pauseText,
+  queuedText,
+  startText,
   stateText,
+  stopText,
 } from "@repo/host/command/automation-text";
 import type {
   CommandOutput,
@@ -36,22 +42,31 @@ function nextOf({ automation }: AutomationDetail): string[] {
 
 function shown(detail: AutomationDetail): string {
   const { automation, launchText, inputs, secretInputs, agent } = detail;
-  const { id, name, flow, repo, cron, nextRunAt, lastRun, missingSecrets } =
+  const { id, name, flow, repo, starts, reading, lastRun, missingSecrets } =
     automation;
-  const pause = pauseText(automation);
+  const lookedAt = reading?.lookedAt ?? null;
+  const said = [
+    ["needs", pauseText(automation)],
+    ["stopped", stopText(automation)],
+    ["failing", failureText(automation)],
+    ["last look", lookedAt === null ? null : momentText(lookedAt)],
+    ["queued", queuedText(reading)],
+  ] as const;
   return [
     details([
       ["automation", shortIdOf(id)],
       ["name", name],
       ["state", stateText(automation)],
-      ...(pause === null ? [] : [["needs", pause] as const]),
+      ...said.filter(([, text]) => text !== null),
       ["flow", flow.name],
       ["repo", repo.name],
-      ["cron", cron],
+      starts.kind === "schedule"
+        ? ["cron", starts.cron]
+        : ["starts on", startText(starts)],
       ...(agent === null
         ? []
         : [["agent", `${agent.id}, ${agent.model}, ${agent.effort}`] as const]),
-      ["next", nextRunAt === null ? null : momentText(nextRunAt)],
+      ["next", nextText(automation)],
       [
         "last run",
         lastRun === null
@@ -86,7 +101,7 @@ function shown(detail: AutomationDetail): string {
 
 async function read(at: RunnerPlace, word: string): Promise<CommandOutput> {
   const detail = await new AutomationNames(at).detail(word);
-  return { data: detail, text: shown(detail) };
+  return { data: printedDetail(detail), text: shown(detail) };
 }
 
 export class AutomationShowRunner implements CommandRunner<"automation show"> {

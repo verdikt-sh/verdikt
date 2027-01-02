@@ -127,6 +127,7 @@ async function mount() {
     tasks: [TASK],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   };
   queryClient.setQueryData(taskListQuery().queryKey, list);
   const router = createRouter({

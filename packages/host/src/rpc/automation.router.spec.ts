@@ -25,6 +25,10 @@ import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { fakeFlowDiskOf } from "@repo/core/test-utils/flow-testing";
 import { fakeSkillDiskOf } from "@repo/core/test-utils/skill-testing";
 import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
+import {
+  fakeToolDiskOf,
+  PERSONAL_TOOLS,
+} from "@repo/core/test-utils/tool-testing";
 import { CommandQuestionFeed } from "@repo/host/command/command-question-feed";
 import { CommandWrites } from "@repo/host/command/command-writes";
 import { HostModule } from "@repo/host/host.module";
@@ -117,7 +121,7 @@ describe("the automation routes", () => {
     repoId,
     launchText: null,
     inputs,
-    cron: "0 8 * * *",
+    starts: { kind: "schedule" as const, cron: "0 8 * * *" },
   });
 
   async function created(): Promise<string> {
@@ -133,7 +137,7 @@ describe("the automation routes", () => {
   it("creates an automation without giving its secret answer back, and answers with the error of each field", async () => {
     const refused = await client.automation.create({
       ...form({}),
-      cron: "@daily",
+      starts: { kind: "schedule", cron: "@daily" },
     });
     expect(refused).toMatchObject({
       automation: null,
@@ -234,7 +238,126 @@ describe("the automation routes", () => {
       await client.automation.runsOfTasks({
         taskIds: [started?.task?.id ?? ""],
       }),
-    ).toMatchObject({ runs: [{ automationId: id, automationRemoved: false }] });
+    ).toMatchObject({
+      runs: [{ automationId: id, automationRemoved: false, eventTitle: null }],
+    });
+    expect(await client.task.list()).toMatchObject({
+      tasks: [{ id: started?.task?.id }],
+      automationRuns: [started?.task?.id],
+    });
+  });
+
+  it("refuses an event for a secret, and a run without the event the flow needs", async () => {
+    const starts = {
+      kind: "tool" as const,
+      tool: { level: "personal" as const, name: "ready-tickets" },
+      values: {},
+      whose: { kind: "everyone" as const },
+      everyMinutes: 1,
+    };
+    const filledBy = (inputs: Record<string, string>) => ({
+      ...form({}),
+      starts: { ...starts, fills: { inputs, launchText: null } },
+    });
+    expect(
+      await client.automation.create(
+        filledBy({ client: "title", token: "title" }),
+      ),
+    ).toMatchObject({
+      automation: null,
+      errors: { inputs: [{ name: "token", kind: "not-for-events" }] },
+    });
+
+    const { automation } = await client.automation.create(
+      filledBy({ client: "title" }),
+    );
+    expect(automation?.needsEvent).toBe(true);
+    await expect(
+      client.automation.runNow({ id: automation?.automation.id ?? "" }),
+    ).rejects.toMatchObject({ code: "AUTOMATION.NEEDS_EVENT" });
+  });
+
+  it("offers a tool that starts automations, says that nobody trusted it, and trusts only what was shown", async () => {
+    fakeToolDiskOf(app).put(
+      `${PERSONAL_TOOLS}/ready-tickets.py`,
+      "# Finds the tickets.\n# trigger: true\n# secrets: [TICKET_KEY]\n# outputs: [by, url]\n",
+    );
+    const { tools } = await client.tool.triggers();
+    expect(tools).toMatchObject([
+      {
+        level: "personal",
+        repoId: null,
+        name: "ready-tickets",
+        description: "Finds the tickets.",
+        fields: [{ name: "url" }],
+        saysWhoActed: true,
+        secrets: [{ name: "TICKET_KEY", found: "missing", ready: false }],
+        trust: "new",
+        problem: null,
+      },
+    ]);
+    await app.get(AutomationService).recovered();
+    const { automation } = await client.automation.create({
+      ...form({ client: "acme" }),
+      starts: {
+        kind: "tool",
+        tool: { level: "personal", name: "ready-tickets" },
+        values: {},
+        whose: { kind: "everyone" },
+        fills: { inputs: {}, launchText: null },
+        everyMinutes: 1,
+      },
+    });
+    const id = automation?.automation.id ?? "";
+    const { automation: looked } = await client.automation.look({ id });
+    expect(looked).toMatchObject({
+      automation: {
+        reading: {
+          stop: { reason: "tool-untrusted" },
+          failure: null,
+          nextLookAt: null,
+          queued: 0,
+          asked: 0,
+        },
+      },
+      askedEvents: [],
+    });
+    expect(
+      await client.automation.answerBurst({
+        id,
+        burstAt: new Date().toISOString(),
+        start: { kind: "all" },
+      }),
+    ).toMatchObject({ outcome: "gone", queued: 0 });
+
+    const ref = {
+      level: "personal",
+      repoId: null,
+      name: "ready-tickets",
+    } as const;
+    expect(
+      await client.automation.trustTool({ ...ref, fingerprint: "another" }),
+    ).toMatchObject({ outcome: "changed", tool: { trust: "new" } });
+    expect(
+      await client.automation.trustTool({
+        level: "project",
+        repoId,
+        name: ref.name,
+        fingerprint: tools[0]?.fingerprint ?? "",
+      }),
+    ).toEqual({ outcome: "not-personal", tool: null });
+    expect(
+      await client.automation.trustTool({
+        ...ref,
+        fingerprint: tools[0]?.fingerprint ?? "",
+      }),
+    ).toMatchObject({ outcome: "trusted", tool: { trust: "trusted" } });
+    await vi.waitFor(async () => {
+      const { automation: now } = await client.automation.get({ id });
+      expect(now?.automation.reading?.stop?.reason).toBe("secret-missing");
+    });
+    const { automation: resumed } = await client.automation.resume({ id });
+    expect(resumed?.automation.reading).not.toBeNull();
   });
 
   it("skips a held run, turns the automation off, and removes it", async () => {

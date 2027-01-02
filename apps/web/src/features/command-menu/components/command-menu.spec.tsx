@@ -277,6 +277,7 @@ async function mountMenu({
       tasks,
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   }
   queryClient.setQueryData(openInQuery().queryKey, OPEN_IN);
@@ -762,6 +763,7 @@ it("reads the task list once when the cache is empty, and searches it", async ()
     tasks: TASKS,
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const { field } = await renderMenu({ tasks: null });
 

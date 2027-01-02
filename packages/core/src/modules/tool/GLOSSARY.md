@@ -29,7 +29,7 @@ _Avoid_: module, include, shared file
 ### What a tool says of itself
 
 **Tool header**:
-The first comment of a tool, whose first sentence describes it and whose YAML lines name its inputs, its outputs, its secrets, its confirm, its timeout and whether it receives notifications.
+The first comment of a tool, whose first sentence describes it and whose YAML lines name its inputs, its outputs, its secrets, its confirm, its timeout, whether it receives notifications and whether it is a **Trigger tool**.
 _Avoid_: front matter, manifest, metadata
 
 **Tool input**:
@@ -48,6 +48,10 @@ _Avoid_: paid, approval, permission
 A tool as a flow may run it, read at a commit or in the checkout, with the fingerprint of its **Approval text**, which changes with its script and its helpers.
 _Avoid_: available tool, resolved tool, tool version
 
+**Trigger tool**:
+A tool Verdikt runs with nobody to ask, to find what an automation may start on. It asks for no **Confirm**, and Verdikt's own runs of it are no **Tool calls**: none is kept nor shown.
+_Avoid_: watcher, poller, sensor
+
 **Tool problem**:
 Why a tool cannot run as it is written: two files of one name, a folder named like a page of Verdikt, or a line of its header Verdikt cannot read. A header with a problem counts as one that asks each time.
 _Avoid_: error, warning, invalid tool
@@ -61,6 +65,16 @@ _Avoid_: tool session, tool chat, edit session
 **Tool guide**:
 The text that says how a tool is written, and when to use the **Tool command** for it: the agent is told it in each **Tool conversation**, and the user reads it on New tool.
 _Avoid_: documentation, instructions, template
+
+### Finding events
+
+**Found event**:
+One change a **Trigger tool** found, known by an id that names the change and not the thing it happened to, with a title and, when the tool says so, its time, who acted and the fields its header names. The same change has the same id at each run.
+_Avoid_: item, notification, occurrence
+
+**Trigger answer**:
+What one run of a **Trigger tool** by Verdikt came to: its **Found events** with the account its key belongs to, or why there are none. It tells apart a key that was refused, a service that is down, an answer Verdikt cannot read, a run Verdikt cut short as it closed, and a tool that did not run because it is missing, changed, not trusted or lacks a secret.
+_Avoid_: tool result, poll result, response
 
 ### Trust
 

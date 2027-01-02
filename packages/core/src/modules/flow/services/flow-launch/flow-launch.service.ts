@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
+import type { FlowSnapshotLaunch } from "@repo/core/modules/flow/domain/flow/flow-snapshot-launch.types";
 import {
   FlowNeedsOwnTaskException,
   FlowNotFoundException,
@@ -33,6 +34,10 @@ import { LaunchScriptService } from "@repo/core/modules/flow/services/launch-scr
 import { LaunchToolsService } from "@repo/core/modules/flow/services/launch-tools/launch-tools.service";
 import type { LaunchableFlows } from "@repo/core/modules/flow/services/launchable-flows/launchable-flows.service";
 import { SubFlowFreezeService } from "@repo/core/modules/flow/services/sub-flow-freeze/sub-flow-freeze.service";
+import {
+  type SessionPermissionMode,
+  SessionService,
+} from "@repo/core/modules/session/session.service";
 import type { Label } from "@repo/sdk/label";
 
 type ChosenInput = Pick<
@@ -78,6 +83,7 @@ export class FlowLaunchService {
     private readonly providers: AgentProviderService,
     private readonly launchAgents: LaunchAgentDomainService,
     private readonly subFlows: SubFlowDomainService,
+    private readonly sessions: SessionService,
   ) {}
 
   public readTaskLabelsWith(read: TaskLabelsReader): void {
@@ -146,6 +152,7 @@ export class FlowLaunchService {
       flows: [played.flow],
       filled: inputs,
       skills: origin.skills.filter((skill) => !skills.unread.has(skill)),
+      outside: input.outside,
       ...steps,
     });
     if (launch === null) {
@@ -179,8 +186,12 @@ export class FlowLaunchService {
       taskId,
     });
     const started = this.flowLabels.started(launch.flow);
+    const permissions = this.within(input, launch.permissionMode);
+    const flowRefusal =
+      this.agentRefusalOf(agent, { flow, listed }) ?? launch.refused;
     return {
       ...launch,
+      permissionMode: permissions.permissionMode,
       labels: labels(started.labels),
       otherLabels: others,
       flow: {
@@ -194,13 +205,13 @@ export class FlowLaunchService {
                 ...launch.flow.launch,
                 agent: agent.agent,
                 serverCode: servers.code,
+                ...permissions,
               },
       },
-      refused:
-        this.agentRefusalOf(agent, { flow, listed }) ??
-        launch.refused ??
-        started.refused ??
-        skills.refusal,
+      refused: flowRefusal ?? started.refused ?? skills.refusal,
+      refusedOutside:
+        flowRefusal === null &&
+        this.isFromOutside(launch.flow, started.refusedInput),
       skills: skills.frozen,
       source:
         keepsTaskChange &&
@@ -215,6 +226,23 @@ export class FlowLaunchService {
       tools: used.tools,
       trusts,
     };
+  }
+
+  private isFromOutside(
+    { outside }: Pick<FlowLaunch["flow"], "outside">,
+    input: string | null,
+  ): boolean {
+    return input !== null && outside?.inputs.includes(input) === true;
+  }
+
+  private within(
+    { permissionCap = null }: Pick<ExpandInput, "permissionCap">,
+    wished: SessionPermissionMode,
+  ): Pick<FlowSnapshotLaunch, "permissionMode" | "permissionCap"> {
+    const isPast =
+      permissionCap !== null &&
+      this.sessions.modes().isWider(wished, permissionCap);
+    return { permissionMode: isPast ? permissionCap : wished, permissionCap };
   }
 
   private async launchAgentOf({

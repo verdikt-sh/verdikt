@@ -216,6 +216,7 @@ beforeEach(() => {
     tasks: [task("on", "on")],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 });
 
@@ -330,6 +331,7 @@ it("puts a picked-up task down on the host and takes it out of the list", async 
     tasks: [picked],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   let ran: Run = { kind: "refused" };

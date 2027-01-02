@@ -223,10 +223,9 @@ export class FlowScriptStepService {
   public refusalAt(run: FlowRunAggregate, seq: number): string | null {
     const step = run.path().snapshotStep(seq);
     return step?.kind === "skill"
-      ? this.overrides.problemOf({
+      ? this.overrides.problemIn(run.snapshot, {
           item: run.stepAt(seq)?.item?.value ?? null,
           step,
-          skills: run.snapshot.skills,
         })
       : null;
   }

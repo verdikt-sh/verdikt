@@ -127,6 +127,7 @@ it("reads the tasks once, and sets no timer while no worktree is being made", as
     tasks: [task("a", READY), task("b", FAILED)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const { result } = renderHook(() => useTaskList(), { wrapper });
 
@@ -144,13 +145,20 @@ it("reads the tasks again every second while a worktree a reload left behind is 
       tasks: [task("a", CREATING)],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     },
     {
       tasks: [task("a", CREATING)],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     },
-    { tasks: [task("a", READY)], flowConversations: [], toolConversations: [] },
+    {
+      tasks: [task("a", READY)],
+      flowConversations: [],
+      toolConversations: [],
+      automationRuns: [],
+    },
   ];
   host.list.mockImplementation(() =>
     Promise.resolve(
@@ -158,6 +166,7 @@ it("reads the tasks again every second while a worktree a reload left behind is 
         tasks: [task("a", READY)],
         flowConversations: [],
         toolConversations: [],
+        automationRuns: [],
       },
     ),
   );
@@ -183,6 +192,7 @@ it("shows the worktree of a task that is ready while another still waits for its
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   host.create
     .mockReturnValueOnce(new Promise(() => undefined))
@@ -228,6 +238,7 @@ it("does not read the tasks again while the page itself is creating one", async 
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   host.create.mockReturnValue(new Promise(() => undefined));
   const { result } = renderHook(
@@ -239,6 +250,7 @@ it("does not read the tasks again while the page itself is creating one", async 
       tasks: [],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   });
 
@@ -262,6 +274,7 @@ it("reads the tasks again every second while asked to, and stops once no longer 
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -285,6 +298,7 @@ it("reads the tasks again every second while asked to, and stops once no longer 
       tasks: [],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   });
   expect(host.list).toHaveBeenCalledOnce();
@@ -306,6 +320,7 @@ it("lets a screen that opens read the tasks already read, without asking the hos
     tasks: [task("a", READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -334,6 +349,7 @@ it("still reads the tasks again when they are marked out of date", async () => {
     tasks: [task("a", READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -358,6 +374,7 @@ it("reads the tasks on the way into the app only while they are not read yet or 
     tasks: [task("a", READY)],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },

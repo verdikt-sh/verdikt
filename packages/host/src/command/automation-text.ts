@@ -3,9 +3,13 @@ import type {
   Automation,
   AutomationErrors,
   AutomationPause,
+  AutomationStart,
   Occurrence,
   OccurrenceHold,
   ScheduleProblem,
+  TriggerFailure,
+  TriggerReading,
+  TriggerStop,
 } from "@repo/sdk";
 import { AUTOMATION_NAME_LENGTH } from "@repo/sdk/automation-title";
 import { PROMPT_MAX_LENGTH } from "@repo/sdk/task-title";
@@ -26,6 +30,7 @@ const SKIPPED: Readonly<Record<NonNullable<Occurrence["skipReason"]>, string>> =
     "by-you": "skipped by you",
     replaced: "skipped: a newer run took its place",
     paused: "skipped: the automation was paused",
+    unfit: "skipped: what the tool found does not fit the flow",
   };
 
 const RANGES: Readonly<
@@ -91,6 +96,7 @@ function failedText({ failedStep }: Occurrence): string {
 const BECAME: Readonly<
   Record<Occurrence["status"], (run: Occurrence) => string>
 > = {
+  queued: () => "queued, it waits its turn",
   starting: () => "starting",
   working: (run) => `working${atStep(run)}`,
   interrupted: (run) => `interrupted${atStep(run)}`,
@@ -165,6 +171,80 @@ export function pauseText(automation: Automation): string | null {
   return enabled && pause !== null ? pauseSaid(pause, automation) : null;
 }
 
+interface StopSaid {
+  readonly tool: string;
+  readonly word: string;
+  readonly problem: string | null;
+  readonly asked: number;
+}
+
+const STOPPED: Readonly<
+  Record<TriggerStop["reason"], (said: StopSaid) => string>
+> = {
+  "key-refused": ({ tool, word }) =>
+    `the key of the tool ${tool} was refused. Change it: verdikt secret set <name>, then: verdikt automation resume ${word}`,
+  "tool-missing": ({ tool, word }) =>
+    `the tool ${tool} is no longer one of your tools that start automations. Put it back, then: verdikt automation resume ${word}`,
+  "tool-changed": ({ tool, word }) =>
+    `the tool ${tool} changed since you trusted it: verdikt automation approve ${word}`,
+  "tool-untrusted": ({ tool, word }) =>
+    `nobody trusted the tool ${tool} yet: verdikt automation approve ${word}`,
+  "secret-missing": ({ tool, word, problem }) =>
+    `${problem ?? `the tool ${tool} lacks a secret.`} Set it: verdikt secret set <name>, then: verdikt automation resume ${word}`,
+  burst: ({ tool, word, asked }) =>
+    `the tool ${tool} found ${String(asked)} new events at once and none was started. Start them or not: verdikt automation resume ${word} --start all, or --start none`,
+  "too-many-runs": ({ word }) =>
+    `it started 20 runs in one hour, so the next ones wait. Go on: verdikt automation resume ${word}`,
+};
+
+const FAILED: Readonly<
+  Record<TriggerFailure["reason"], (tool: string) => string>
+> = {
+  offline: () => "this device has no network",
+  down: (tool) => `the tool ${tool} gets no answer from its service`,
+  broken: (tool) => `the tool ${tool} does not work`,
+};
+
+function toolOf({ starts }: Automation): string | null {
+  return starts.kind === "tool" ? quoted(starts.tool.name) : null;
+}
+
+export function stopText(automation: Automation): string | null {
+  const { name, reading } = automation;
+  const stop = reading?.stop ?? null;
+  const tool = toolOf(automation);
+  return stop === null || tool === null
+    ? null
+    : STOPPED[stop.reason]({
+        tool,
+        word: shellWord(name),
+        problem: stop.problem,
+        asked: reading?.asked ?? 0,
+      });
+}
+
+export function failureText(automation: Automation): string | null {
+  const failure = automation.reading?.failure ?? null;
+  const tool = toolOf(automation);
+  return failure === null || tool === null
+    ? null
+    : `since ${momentText(failure.since)}, ${FAILED[failure.reason](tool)}${failure.problem === null ? "" : `: ${failure.problem}`}`;
+}
+
+export function nextText({ nextRunAt, reading }: Automation): string | null {
+  const lookAt = reading?.nextLookAt ?? null;
+  return nextRunAt !== null
+    ? momentText(nextRunAt)
+    : lookAt === null
+      ? null
+      : `look ${momentText(lookAt)}`;
+}
+
+export function queuedText(reading: TriggerReading | null): string | null {
+  const queued = reading?.queued ?? 0;
+  return queued === 0 ? null : String(queued);
+}
+
 export function stateText(automation: Automation): string {
   if (!automation.runsHere) {
     return "runs on another computer";
@@ -172,7 +252,16 @@ export function stateText(automation: Automation): string {
   if (!automation.enabled) {
     return "off";
   }
-  return pauseText(automation) === null ? "on" : "paused";
+  if (pauseText(automation) !== null) {
+    return "paused";
+  }
+  return stopText(automation) === null ? "on" : "stopped";
+}
+
+export function startText(starts: AutomationStart): string {
+  return starts.kind === "schedule"
+    ? starts.cron
+    : `the tool ${starts.tool.name}`;
 }
 
 function fieldText({ part, value }: Cron): string {
@@ -206,6 +295,7 @@ export function errorTexts(
     launchText,
     inputs,
     secrets,
+    tool,
     cron,
   }: AutomationErrors,
   token: string,
@@ -220,6 +310,8 @@ export function errorTexts(
     invalid: (input: string) =>
       `The flow ${token} does not take this value of "${input}".`,
     unknown: (input: string) => `The flow ${token} has no input "${input}".`,
+    "not-for-events": (input: string) =>
+      `An event cannot fill "${input}": it is a secret or a skill.`,
   };
   return [
     ...(name === null
@@ -244,6 +336,9 @@ export function errorTexts(
       : [
           "The keychain did not keep the secret inputs. Unlock it, then try again.",
         ]),
+    ...(tool === null
+      ? []
+      : ["Only a personal tool can start an automation for now."]),
     ...(cron === null ? [] : [scheduleProblemText(cron)]),
   ];
 }

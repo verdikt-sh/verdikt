@@ -12,8 +12,15 @@ import {
   OCCURRENCE_REPOSITORY,
   type OccurrenceRepositoryPort,
 } from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
+import { TriggerEventRepository } from "@repo/core/modules/automation/database/trigger-event/trigger-event.repository";
+import {
+  TRIGGER_EVENT_REPOSITORY,
+  type TriggerEventRepositoryPort,
+} from "@repo/core/modules/automation/database/trigger-event/trigger-event.repository.port";
 import { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
 import { OccurrenceAggregate } from "@repo/core/modules/automation/domain/occurrence/occurrence.aggregate";
+import { NOTHING_HELD } from "@repo/core/modules/automation/domain/occurrence/occurrence.types";
+import { TriggerEventAggregate } from "@repo/core/modules/automation/domain/trigger-event/trigger-event.aggregate";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import {
@@ -29,6 +36,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
     CoreDatabaseModule.provideTables(AUTOMATION_DB),
     { provide: AUTOMATION_REPOSITORY, useClass: AutomationRepository },
     { provide: OCCURRENCE_REPOSITORY, useClass: OccurrenceRepository },
+    { provide: TRIGGER_EVENT_REPOSITORY, useClass: TriggerEventRepository },
   ],
 })
 class AutomationFixtureModule {}
@@ -65,12 +73,23 @@ function occurrenceOf(
   });
 }
 
+function endedAs(
+  occurrence: OccurrenceAggregate,
+  result: "success" | "failed",
+): OccurrenceAggregate {
+  const at = occurrence.namedAt;
+  occurrence.started(at);
+  occurrence.settled({ result, endedAt: at, failedStep: null }, at);
+  return occurrence;
+}
+
 describe.runIf(testDatabaseKind() === "sqlite")(
   "OccurrenceRepository, on SQLite only: the automation tables exist in the host's database alone",
   () => {
     let module: TestingModule;
     let occurrences: OccurrenceRepositoryPort;
     let automations: AutomationRepositoryPort;
+    let events: TriggerEventRepositoryPort;
 
     beforeEach(async () => {
       const database = await startDatabaseUnderTest("sqlite");
@@ -84,6 +103,9 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       );
       automations = module.get<symbol, AutomationRepositoryPort>(
         AUTOMATION_REPOSITORY,
+      );
+      events = module.get<symbol, TriggerEventRepositoryPort>(
+        TRIGGER_EVENT_REPOSITORY,
       );
     });
 
@@ -131,7 +153,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           launchText: null,
           agent: null,
           inputs: { values: {}, secrets: [] },
-          cron: "0 8 * * *",
+          starts: { kind: "schedule", cron: "0 8 * * *" },
         },
         at: AT,
       });
@@ -171,7 +193,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           launchText: null,
           agent: null,
           inputs: { values: {}, secrets: [] },
-          cron: "0 8 * * *",
+          starts: { kind: "schedule", cron: "0 8 * * *" },
         },
         at: AT,
       });
@@ -223,7 +245,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(await occurrences.findUnsettled()).toEqual([]);
     });
 
-    it("pages from the newest, by id for runs of the same time, without a gap or a repeat", async () => {
+    it("pages from the newest, the last written first for runs of the same time, without a gap or a repeat", async () => {
       const later = new Date(AT.getTime() + 60_000);
       await occurrences.save([
         occurrenceOf(1),
@@ -244,7 +266,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       });
 
       expect([...first, ...second].map(({ id }) => id)).toEqual(
-        [4, 1, 2, 3].map(idOf),
+        [4, 3, 2, 1].map(idOf),
       );
     });
 
@@ -260,7 +282,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
             launchText: null,
             agent: null,
             inputs: { values: {}, secrets: [] },
-            cron: "0 8 * * *",
+            starts: { kind: "schedule", cron: "0 8 * * *" },
           },
           at: AT,
         });
@@ -279,6 +301,152 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       ]);
       expect(await automations.findAll()).toEqual([kept]);
       expect(await automations.getById(removed.id)).toEqual(removed);
+    });
+
+    describe("the runs an event starts", () => {
+      const TICKETS = { id: idOf(901), name: "Fix tickets" };
+
+      function runOf(
+        index: number,
+        given: { namedAt?: Date; onEvent?: boolean } = {},
+      ): OccurrenceAggregate {
+        const { namedAt = AT, onEvent = true } = given;
+        return onEvent
+          ? OccurrenceAggregate.queue({
+              id: idOf(index),
+              taskId: idOf(100 + index),
+              automation: TICKETS,
+              eventId: idOf(200 + index),
+              at: namedAt,
+            })
+          : occurrenceOf(index, { automation: TICKETS, namedAt });
+      }
+
+      beforeEach(async () => {
+        await automations.save(
+          AutomationAggregate.create({
+            id: TICKETS.id,
+            owner: { orgId: idOf(800), owner: "me" },
+            draft: {
+              name: TICKETS.name,
+              flow: { level: "project", name: "fix" },
+              repo: { id: null, name: "platform", remote: null },
+              launchText: null,
+              agent: null,
+              inputs: { values: {}, secrets: [] },
+              starts: { kind: "schedule", cron: "0 8 * * *" },
+            },
+            at: AT,
+          }),
+        );
+      });
+
+      const later = new Date(AT.getTime() + 60_000);
+
+      it("are no last run while they are queued", async () => {
+        const ran = endedAs(runOf(1), "failed");
+        await occurrences.save([ran, runOf(2, { namedAt: later })]);
+
+        const last = await occurrences.findLastOfEach();
+        expect(last.map(({ id }) => id)).toEqual([ran.id]);
+        await expect(
+          occurrences.findPage(TICKETS.id, { after: null, limit: 10 }),
+        ).resolves.toEqual([ran]);
+      });
+
+      it("are never archived as an older failed run, and archive none", async () => {
+        const failed = endedAs(runOf(1), "failed");
+        const failedByHand = endedAs(runOf(2, { onEvent: false }), "failed");
+        const done = endedAs(runOf(3, { namedAt: later }), "success");
+        await occurrences.save([
+          failed,
+          failedByHand,
+          done,
+          runOf(4, { namedAt: later }),
+        ]);
+
+        const finished = await occurrences.findToArchive();
+        expect(finished.map(({ id }) => id)).toEqual([done.id]);
+      });
+
+      async function happened(index: number, at: Date): Promise<void> {
+        await events.save(
+          TriggerEventAggregate.find({
+            id: idOf(200 + index),
+            automationId: TICKETS.id,
+            key: `ticket-${String(index)}`,
+            title: `Ticket ${String(index)}`,
+            at,
+            by: null,
+            fields: {},
+            state: "counted",
+            foundAt: later,
+          }),
+        );
+      }
+
+      it("wait in the order their events happened, then in the order they were found", async () => {
+        await happened(1, later);
+        await happened(2, AT);
+        await happened(3, AT);
+        await occurrences.save([
+          runOf(3),
+          runOf(2),
+          runOf(1),
+          runOf(4, { onEvent: false }),
+        ]);
+
+        const order: string[] = [];
+        for (
+          let next = await occurrences.findNextQueued(TICKETS.id);
+          next !== null;
+          next = await occurrences.findNextQueued(TICKETS.id)
+        ) {
+          order.push(next.id);
+          expect(next.takesTurn(later)).toBe(true);
+          await occurrences.save(next);
+        }
+
+        expect(order).toEqual([idOf(2), idOf(3), idOf(1)]);
+        expect(await occurrences.findNextQueued(REPORT.id)).toBeNull();
+      });
+
+      it("give the next event of each automation in one read", async () => {
+        await happened(1, later);
+        await happened(2, AT);
+        await happened(3, AT);
+        await occurrences.save([runOf(1), runOf(2), runOf(3)]);
+
+        const next = await events.findNextQueuedOf([TICKETS.id, REPORT.id]);
+        expect(next.map(({ key }) => key)).toEqual(["ticket-2"]);
+      });
+
+      it("are open while they start, are held or did not end", async () => {
+        const [starting, started, done, held] = [
+          runOf(1),
+          runOf(2),
+          endedAs(runOf(3), "success"),
+          runOf(4, { onEvent: false }),
+        ];
+        starting.takesTurn(later);
+        started.started(later);
+        held.held({ ...NOTHING_HELD, reason: "error" }, later);
+        await occurrences.save([
+          starting,
+          started,
+          done,
+          held,
+          runOf(5),
+          occurrenceOf(6),
+        ]);
+
+        const open = await occurrences.findOpenOf(TICKETS.id);
+        expect(open.map(({ id }) => id).toSorted()).toEqual([
+          idOf(1),
+          idOf(2),
+          idOf(4),
+        ]);
+      });
     });
   },
 );

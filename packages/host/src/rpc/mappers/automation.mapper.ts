@@ -1,4 +1,5 @@
 import type { SchedulePreview as SchedulePreviewDto } from "@repo/core/modules/automation/automation.service";
+import type { AnswerBurstResponseDto } from "@repo/core/modules/automation/commands/answer-burst/answer-burst.response.dto";
 import { ApproveOccurrenceCommand } from "@repo/core/modules/automation/commands/approve-occurrence/approve-occurrence.command";
 import { CreateAutomationCommand } from "@repo/core/modules/automation/commands/create-automation/create-automation.command";
 import type { SavedAutomationResponseDto } from "@repo/core/modules/automation/commands/create-automation/create-automation.response.dto";
@@ -32,6 +33,10 @@ import {
   toStartQuestion,
   toStartTool,
 } from "@repo/host/rpc/mappers/start-check.mapper";
+import {
+  toTriggerEvent,
+  toTriggerReading,
+} from "@repo/host/rpc/mappers/trigger-reading.mapper";
 import type {
   ApproveOccurrenceInput,
   ArchivedAutomations,
@@ -45,6 +50,8 @@ import type {
   AutomationListInput,
   AutomationRemoved,
   AutomationSaved,
+  AutomationTrigger,
+  BurstAnswered,
   CreateAutomationInput,
   FlowAsks,
   FlowAsksInput,
@@ -86,7 +93,7 @@ export function toCreateAutomationCommand(
     launchText: input.launchText,
     agent: input.agent ?? null,
     inputs: input.inputs,
-    cron: input.cron,
+    starts: input.starts,
   });
 }
 
@@ -101,7 +108,7 @@ export function toUpdateAutomationCommand(
     launchText: input.launchText,
     agent: input.agent ?? null,
     inputs: input.inputs,
-    cron: input.cron,
+    starts: input.starts,
   });
 }
 
@@ -212,6 +219,7 @@ export function toOccurrence(run: OccurrenceResponseDto): Occurrence {
     automationId: run.automationId,
     automationName: run.automationName,
     trigger: run.trigger,
+    event: run.event === null ? null : toTriggerEvent(run.event),
     scheduledFor: run.scheduledFor?.toISOString() ?? null,
     namedAt: run.namedAt.toISOString(),
     status: run.status,
@@ -307,6 +315,27 @@ export function toArchivedRunPage(
   };
 }
 
+type StartDto = AutomationResponseDto["starts"];
+
+type ToolStartDto = Extract<StartDto, { kind: "tool" }>;
+
+function toToolStart(starts: ToolStartDto): AutomationTrigger {
+  return {
+    kind: starts.kind,
+    tool: { level: starts.tool.level, name: starts.tool.name },
+    values: { ...starts.values },
+    whose:
+      starts.whose.kind === "chosen"
+        ? { kind: starts.whose.kind, people: [...starts.whose.people] }
+        : { kind: starts.whose.kind },
+    fills: {
+      inputs: { ...starts.fills.inputs },
+      launchText: starts.fills.launchText,
+    },
+    everyMinutes: starts.everyMinutes,
+  };
+}
+
 export function toAutomation(automation: AutomationResponseDto): Automation {
   return {
     id: automation.id,
@@ -321,7 +350,10 @@ export function toAutomation(automation: AutomationResponseDto): Automation {
       name: automation.repo.name,
       remote: automation.repo.remote,
     },
-    cron: automation.cron,
+    starts:
+      automation.starts.kind === "schedule"
+        ? { kind: automation.starts.kind, cron: automation.starts.cron }
+        : toToolStart(automation.starts),
     enabled: automation.enabled,
     pause:
       automation.pause === null
@@ -339,6 +371,8 @@ export function toAutomation(automation: AutomationResponseDto): Automation {
     runsHere: automation.runsHere,
     repoMissing: automation.repoMissing,
     missingSecrets: [...automation.missingSecrets],
+    reading:
+      automation.reading === null ? null : toTriggerReading(automation.reading),
     lastRun:
       automation.lastRun === null ? null : toOccurrence(automation.lastRun),
     runs: automation.runs.map(toOccurrence),
@@ -363,6 +397,9 @@ export function toAutomationDetail(
       name,
       kept,
     })),
+    needsEvent: detail.needsEvent,
+    askedEvents: detail.askedEvents.map(toTriggerEvent),
+    queued: detail.queued.map(toOccurrence),
   };
 }
 
@@ -370,6 +407,15 @@ export function toFoundAutomation(
   detail: AutomationDetailResponseDto | null,
 ): FoundAutomation {
   return { automation: detail === null ? null : toAutomationDetail(detail) };
+}
+
+export function toBurstAnswered(answer: AnswerBurstResponseDto): BurstAnswered {
+  return {
+    outcome: answer.outcome,
+    queued: answer.queued,
+    automation:
+      answer.automation === null ? null : toAutomationDetail(answer.automation),
+  };
 }
 
 export function toAutomationSaved(
@@ -393,6 +439,7 @@ export function toAutomationSaved(
               kind,
             })),
             secrets: saved.errors.secrets,
+            tool: saved.errors.tool,
             cron:
               saved.errors.cron === null
                 ? null
@@ -412,6 +459,7 @@ export function toRunsOfTasks(runs: RunOfTaskResponseDto[]): RunsOfTasks {
       occurrenceId: run.occurrenceId,
       automationId: run.automationId,
       automationName: run.automationName,
+      eventTitle: run.eventTitle,
       namedAt: run.namedAt.toISOString(),
       automationRemoved: run.automationRemoved,
     })),
@@ -437,3 +485,11 @@ export function toSchedulePreview(
 export function toFlowAsks(step: number | null): FlowAsks {
   return { step };
 }
+
+export {
+  toAnswerBurstCommand,
+  toLookAtTriggerCommand,
+  toResumeTriggerCommand,
+  toTriggerToolTrusted,
+  toTrustTriggerToolCommand,
+} from "@repo/host/rpc/mappers/trigger-reading.mapper";

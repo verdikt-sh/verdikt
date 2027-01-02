@@ -9,6 +9,7 @@ import type {
   FinishedOccurrencesInput,
   OccurrencePageInput,
   OccurrenceRepositoryPort,
+  QueuedOccurrencesInput,
   ScheduledRangeInput,
 } from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
 import { OccurrenceAggregate } from "@repo/core/modules/automation/domain/occurrence/occurrence.aggregate";
@@ -109,6 +110,56 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
     return rows.map((row) => this.#mapper.toDomain(row));
   }
 
+  public async findOpenOf(
+    automationId: string,
+  ): Promise<OccurrenceAggregate[]> {
+    const rows = await this.db
+      .selectFrom("automation_occurrence")
+      .selectAll()
+      .where("automation_id", "=", automationId)
+      .where("result", "is", null)
+      .where("state", "in", ["starting", "held", "started"])
+      .execute();
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
+  public async findNextQueued(
+    automationId: string,
+  ): Promise<OccurrenceAggregate | null> {
+    const [next = null] = await this.findQueuedOf(automationId, { limit: 1 });
+    return next;
+  }
+
+  public async findQueuedOf(
+    automationId: string,
+    { limit }: QueuedOccurrencesInput,
+  ): Promise<OccurrenceAggregate[]> {
+    const rows = await this.db
+      .selectFrom("automation_occurrence")
+      .leftJoin(
+        "trigger_event",
+        "trigger_event.id",
+        "automation_occurrence.event_id",
+      )
+      .selectAll("automation_occurrence")
+      .where("automation_occurrence.automation_id", "=", automationId)
+      .where("automation_occurrence.state", "=", "queued")
+      .orderBy("trigger_event.at")
+      .orderBy("automation_occurrence.id")
+      .limit(limit)
+      .execute();
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
+  public async findQueued(): Promise<OccurrenceAggregate[]> {
+    const rows = await this.db
+      .selectFrom("automation_occurrence")
+      .selectAll()
+      .where("state", "=", "queued")
+      .execute();
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
   public async findLastScheduled(
     automationId: string,
     { after, until }: ScheduledRangeInput,
@@ -143,7 +194,7 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
         ]),
       )
       .orderBy("named_at", "desc")
-      .orderBy("id")
+      .orderBy("id", "desc")
       .limit(1)
       .executeTakeFirst();
     return row === undefined ? null : this.#mapper.toDomain(row);
@@ -158,8 +209,9 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
             .selectFrom("automation_occurrence as later")
             .select("later.id")
             .whereRef("later.automation_id", "=", "automation.id")
+            .where("later.state", "!=", "queued")
             .orderBy("later.named_at", "desc")
-            .orderBy("later.id")
+            .orderBy("later.id", "desc")
             .limit(1),
         ),
       )
@@ -225,6 +277,7 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
       .selectFrom("automation_occurrence")
       .selectAll()
       .where("automation_id", "=", automationId)
+      .where("state", "!=", "queued")
       .$if(after !== null, (query) =>
         query.where((where) =>
           after === null
@@ -233,13 +286,13 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
                 where("named_at", "<=", after.namedAt),
                 where.or([
                   where("named_at", "<", after.namedAt),
-                  where("id", ">", after.id),
+                  where("id", "<", after.id),
                 ]),
               ]),
         ),
       )
       .orderBy("named_at", "desc")
-      .orderBy("id")
+      .orderBy("id", "desc")
       .limit(limit)
       .execute();
     return rows.map((row) => this.#mapper.toDomain(row));
@@ -309,6 +362,7 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
           where("automation_occurrence.result", "=", "success"),
           where.and([
             where("automation_occurrence.result", "=", "failed"),
+            where("automation_occurrence.trigger", "!=", "event"),
             where.exists(
               where
                 .selectFrom("automation_occurrence as later")
@@ -319,6 +373,7 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
                   "automation_occurrence.automation_id",
                 )
                 .where("later.result", "=", "success")
+                .where("later.trigger", "!=", "event")
                 .whereRef(
                   "later.named_at",
                   ">",

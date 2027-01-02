@@ -77,9 +77,11 @@ export class StoredTaskListService implements TaskListPort {
       tasks,
       pickedUp.filter((task) => !task.isPutDown()),
     );
+    const runs = await this.#runsApart?.runsAmong(tasks.map(({ id }) => id));
     return {
       tasks: responses.filter(({ id }) => !conversations.taskIds.has(id)),
       ...this.conversationList.listed(conversations, responses),
+      automationRuns: [...(runs ?? [])],
     };
   }
 

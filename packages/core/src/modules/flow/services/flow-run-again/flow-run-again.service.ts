@@ -186,21 +186,21 @@ export class FlowRunAgainService {
       );
     }
     const argument = (goal ?? run.snapshot.argument).trim();
-    const { inputs, launch } = run.snapshot;
+    const { inputs, launch, outside } = run.snapshot;
+    const isFilled = argument === "" && inputs.length > 0;
     return {
       repoId: place.repoId,
       prompt: `/${run.ref.name} ${argument}`.trim(),
       choices: this.choicesOf(run),
       stepsAgent: this.agents.agentOf(launch?.agent ?? null),
-      inputs:
-        argument === "" && inputs.length > 0
-          ? Object.fromEntries(
-              inputs.map((input) => [
-                input.name,
-                givenAgain(input, run.snapshot),
-              ]),
-            )
-          : null,
+      inputs: isFilled
+        ? Object.fromEntries(
+            inputs.map((input) => [
+              input.name,
+              givenAgain(input, run.snapshot),
+            ]),
+          )
+        : null,
       from:
         from === "worktree" ? { kind: "worktree", launched: run.source } : from,
       startRef: null,
@@ -208,6 +208,9 @@ export class FlowRunAgainService {
       ranWith: Object.fromEntries(
         inputs.map(({ name, value }) => [name, value]),
       ),
+      outside:
+        outside === null || isFilled ? outside : { ...outside, inputs: [] },
+      permissionCap: launch?.permissionCap ?? null,
     };
   }
 

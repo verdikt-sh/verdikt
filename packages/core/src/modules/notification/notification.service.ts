@@ -14,6 +14,7 @@ import type { SentNotificationResponseDto } from "@repo/core/modules/notificatio
 import {
   type AutomationMissed,
   type AutomationProblem,
+  type AutomationTriggerProblem,
   AutomationNotificationService,
 } from "@repo/core/modules/notification/services/automation-notification/automation-notification.service";
 import {
@@ -57,6 +58,16 @@ export class NotificationService {
 
   public tellAutomationProblem(problem: AutomationProblem): Promise<void> {
     return this.automations.tell(problem);
+  }
+
+  public tellAutomationTrigger(
+    problem: AutomationTriggerProblem,
+  ): Promise<void> {
+    return this.automations.tellTrigger(problem);
+  }
+
+  public automationTriggerSettled(automationId: string): Promise<void> {
+    return this.automations.triggerSettled(automationId);
   }
 
   public tellAutomationMissed(missed: AutomationMissed): Promise<void> {

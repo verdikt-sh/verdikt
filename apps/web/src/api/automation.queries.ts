@@ -38,6 +38,17 @@ type RunOfTask = RunsOfTasks["runs"][number];
 
 const NO_RUNS: readonly Occurrence[] = [];
 
+const LOOKS_REREAD_MS = 60_000;
+
+function looksByItself(detail: AutomationDetail | null | undefined): boolean {
+  const automation = detail?.automation;
+  return (
+    automation?.enabled === true &&
+    automation.runsHere &&
+    automation.reading?.stop === null
+  );
+}
+
 export function useAutomations(orgId: string | null): {
   automations: readonly Automation[] | null;
   failed: boolean;
@@ -53,13 +64,23 @@ export function useAutomations(orgId: string | null): {
   };
 }
 
-export function useAutomation(id: string): {
+export function useAutomation(
+  id: string,
+  { followsLooks = false }: { followsLooks?: boolean } = {},
+): {
   detail: AutomationDetail | null;
   loading: boolean;
   failed: boolean;
   reread: () => void;
 } {
-  const query = useQuery(automationQuery(id));
+  const query = useQuery({
+    ...automationQuery(id),
+    refetchInterval: ({ state }) =>
+      followsLooks && looksByItself(state.data?.automation)
+        ? LOOKS_REREAD_MS
+        : false,
+    refetchIntervalInBackground: false,
+  });
   return {
     detail: query.data?.automation ?? null,
     loading: query.isPending,
@@ -125,7 +146,9 @@ export function useRunsOfTasks(
   return data ?? new Map(isError ? taskIds.map((id) => [id, null]) : []);
 }
 
-export function useSchedulePreview(cron: string): SchedulePreview | null {
+export function useSchedulePreview(
+  cron: string | null,
+): SchedulePreview | null {
   return useQuery(schedulePreviewQuery(cron)).data ?? null;
 }
 

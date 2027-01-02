@@ -14,6 +14,10 @@ export interface AutomationProblemText {
   sound: boolean;
 }
 
+export type AutomationTriggerText = Omit<AutomationProblemText, "target"> & {
+  automationId: string;
+};
+
 export interface AutomationMissedText {
   automationId: string;
   automation: string;
@@ -28,6 +32,20 @@ export class AutomationProblemTextDomainService {
     return target.kind === "automation"
       ? `automation:${target.automationId}`
       : `held-run:${target.automationId}`;
+  }
+
+  public triggerIdOf(automationId: string): string {
+    return `automation-trigger:${automationId}`;
+  }
+
+  public trigger({
+    automationId,
+    ...text
+  }: AutomationTriggerText): Notification {
+    return {
+      ...this.told({ ...text, target: { kind: "automation", automationId } }),
+      id: this.triggerIdOf(automationId),
+    };
   }
 
   public missed({

@@ -130,6 +130,7 @@ async function openSession(
     tasks: [{ ...TASK, sessions: [{ ...SESSION, ...session }] }],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   queryClient.setQueryData(serverQuery().queryKey, CONNECTED_TO_NORTHWIND);
   const say = (shown: AgentAccountOverview): void => {

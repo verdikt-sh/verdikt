@@ -63,6 +63,7 @@ type FlowInputRowProps = {
   flowLevel: FlowSummary["level"];
   kept?: boolean;
   onEdited?: (() => void) | undefined;
+  inRow?: boolean;
   note: ReactNode;
 };
 
@@ -291,7 +292,9 @@ function Control(props: ControlProps) {
       <Textarea
         {...shared}
         text="body"
-        className="min-h-32 resize-y"
+        className={
+          props.inRow === true ? "min-h-8 resize-y" : "min-h-32 resize-y"
+        }
         autoComplete="off"
         onKeyDown={submitOnEnter}
         onChange={(event) => {
@@ -303,7 +306,7 @@ function Control(props: ControlProps) {
   return <LineControl {...props} shared={shared} />;
 }
 
-function NeedMark({ input }: { input: FlowInput }) {
+export function NeedMark({ input }: { input: FlowInput }) {
   switch (inputNeedOf(input).kind) {
     case "required":
       return (
@@ -330,7 +333,7 @@ export function FlowInputRow({
 }: FlowInputRowProps) {
   const own = useId();
   const id = given ?? own;
-  const { input } = props;
+  const { input, inRow = false } = props;
   if (controlOf(input) === "variants") {
     return (
       <Field data-invalid={error !== undefined || undefined}>
@@ -346,6 +349,7 @@ export function FlowInputRow({
     );
   }
   const label = labelOf(input);
+  const labelClass = inRow ? "sr-only" : undefined;
   const described = [
     input.description === null ? null : `${id}-about`,
     error === undefined ? null : `${id}-error`,
@@ -368,17 +372,20 @@ export function FlowInputRow({
   if (controlOf(input) === "switch") {
     return (
       <Field orientation="horizontal">
+        {inRow && control}
         <FieldContent>
-          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          <FieldLabel htmlFor={id} className={labelClass}>
+            {label}
+          </FieldLabel>
           {about}
         </FieldContent>
-        {control}
+        {!inRow && control}
       </Field>
     );
   }
   return (
     <Field data-invalid={error !== undefined || undefined}>
-      <FieldLabel htmlFor={id}>
+      <FieldLabel htmlFor={id} className={labelClass}>
         {label}
         <NeedMark input={input} />
       </FieldLabel>

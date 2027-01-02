@@ -202,6 +202,7 @@ describe("FlowStartCheckService, through FlowService", () => {
       await expect(prepared(prompt)).resolves.toEqual({
         flow: null,
         refused: null,
+        refusedOutside: false,
         missing: [],
         missingAgents: [],
         questions: [],
@@ -235,6 +236,7 @@ describe("FlowStartCheckService, through FlowService", () => {
     await expect(prepared("/checked add a button")).resolves.toEqual({
       flow: "checked",
       refused: null,
+      refusedOutside: false,
       missing: [],
       missingAgents: [],
       questions: [
@@ -392,6 +394,7 @@ steps:
     await expect(prepared("/mine")).resolves.toEqual({
       flow: "mine",
       refused: null,
+      refusedOutside: false,
       missing: [],
       missingAgents: [],
       questions: [],
@@ -445,6 +448,7 @@ steps:
     await expect(prepared("/checked")).resolves.toEqual({
       flow: "checked",
       refused: null,
+      refusedOutside: false,
       missing: [],
       missingAgents: [],
       questions: [],
@@ -595,6 +599,7 @@ steps:
     await expect(prepared("/asking")).resolves.toEqual({
       flow: "asking",
       refused: "/asking needs its issue: type it after /asking.",
+      refusedOutside: false,
       missing: [],
       missingAgents: [],
       questions: [],

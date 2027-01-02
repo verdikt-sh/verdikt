@@ -43,7 +43,7 @@ const LARGE_TEXT_BYTES: Record<SyncedTableName, RawBuilder<number>> = {
   comment: sql`octet_length(body)`,
   document: SMALL,
   task_activity: SMALL,
-  automation_copy: sql`octet_length(inputs) + octet_length(coalesce(launch_text, ''))`,
+  automation_copy: sql`octet_length(inputs) + octet_length(coalesce(launch_text, '')) + octet_length(coalesce(trigger, ''))`,
   label_name: SMALL,
 };
 

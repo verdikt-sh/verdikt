@@ -131,6 +131,7 @@ describe("LaunchScriptService, through FlowService", () => {
       flow: null,
       permissionMode: null,
       refused: null,
+      refusedOutside: false,
       missing: [],
       missingAgents: [],
       questions: [launchQuestion()],

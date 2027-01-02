@@ -4,6 +4,8 @@ import type {
   AutomationList,
   OccurrenceDetail,
   OccurrenceInput,
+  TriggerTools,
+  TrustToolInput,
 } from "@repo/sdk";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -11,6 +13,7 @@ import { useShownSpace } from "~/hooks/use-current-organisation";
 import {
   type AutomationCreation,
   AutomationRefusedError,
+  rereadAutomation,
   rereadRuns,
   withCreated,
   withRunStatus,
@@ -27,6 +30,7 @@ import {
 } from "~/lib/automation-queries";
 import { orpc } from "~/lib/host";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
+import { toolQuery, triggerToolsQuery } from "~/lib/tool-queries";
 
 export function useCreateAutomation() {
   const queryClient = useQueryClient();
@@ -72,6 +76,7 @@ export function useUpdateAutomation() {
         { queryKey: orpc.automation.list.key() },
         (list) => (list === undefined ? list : withSaved(list, saved)),
       );
+      void rereadAutomation(queryClient, saved.id);
     },
   });
 }
@@ -146,4 +151,36 @@ export function useSkipRun(id: string) {
       revert: (_run, { before }) => before,
     }),
   );
+}
+
+export function useTrustTriggerTool() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.automation.trustTool.mutationKey(),
+    mutationFn: (input: TrustToolInput) =>
+      orpc.automation.trustTool.call(input),
+    onSuccess: async ({ tool }, { repoId, name }) => {
+      if (tool !== null) {
+        queryClient.setQueryData<TriggerTools>(
+          triggerToolsQuery().queryKey,
+          (known) =>
+            known === undefined
+              ? known
+              : {
+                  tools: known.tools.map((one) =>
+                    one.level === tool.level &&
+                    one.repoId === tool.repoId &&
+                    one.name === tool.name
+                      ? tool
+                      : one,
+                  ),
+                },
+        );
+      }
+      void queryClient.invalidateQueries({ queryKey: orpc.tool.groups.key() });
+      await queryClient.invalidateQueries({
+        queryKey: toolQuery({ repoId, name }).queryKey,
+      });
+    },
+  });
 }

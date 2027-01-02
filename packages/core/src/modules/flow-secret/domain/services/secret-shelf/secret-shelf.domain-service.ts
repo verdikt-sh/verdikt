@@ -24,6 +24,13 @@ export type ShelfChange =
 
 export type SecretAccess = "kept" | "limited" | "not-kept";
 
+const TOLD_EVERY_MS = 60 * 60_000;
+
+function isWorthTelling(usedAt: Date | null, at: Date): boolean {
+  const since = usedAt === null ? null : at.getTime() - usedAt.getTime();
+  return since === null || since < 0 || since >= TOLD_EVERY_MS;
+}
+
 function retiring(retired: readonly string[], value: string): string[] {
   const kept = retired.filter((old) => old !== value);
   return [value, ...kept].slice(0, MAX_RETIRED_VALUES);
@@ -81,15 +88,19 @@ export class SecretShelfDomainService {
 
   public used(
     shelf: SecretShelf,
-    use: { names: readonly string[]; at: Date },
-  ): SecretShelf {
-    const { names, at } = use;
-    return {
-      ...shelf,
-      secrets: shelf.secrets.map((secret) =>
-        names.includes(secret.name) ? { ...secret, usedAt: at } : secret,
-      ),
-    };
+    { names, at }: { names: readonly string[]; at: Date },
+  ): SecretShelf | null {
+    const told = shelf.secrets.filter(
+      ({ name, usedAt }) => names.includes(name) && isWorthTelling(usedAt, at),
+    );
+    return told.length === 0
+      ? null
+      : {
+          ...shelf,
+          secrets: shelf.secrets.map((secret) =>
+            told.includes(secret) ? { ...secret, usedAt: at } : secret,
+          ),
+        };
   }
 
   public accessOf(

@@ -1,6 +1,6 @@
-import type { Automation, AutomationPause } from "@repo/sdk";
+import type { Automation, AutomationPause, TriggerStop } from "@repo/sdk";
 
-import { formatNames } from "~/lib/format";
+import { formatCount, formatNames } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
 import { occurrenceMark } from "~/lib/occurrence-words";
 import { THIS_DEVICE } from "~/lib/secret-place";
@@ -10,6 +10,16 @@ export type PauseWords = { text: string; action: string };
 type PausedAutomation = Pick<Automation, "flow" | "repo" | "enabled"> & {
   pause: AutomationPause;
 };
+
+const STOPPED = {
+  "key-refused": "STOPPED.KEY_REFUSED",
+  "secret-missing": "STOPPED.SECRET_MISSING",
+  "tool-missing": "STOPPED.TOOL_MISSING",
+  "tool-changed": "STOPPED.TOOL_CHANGED",
+  "tool-untrusted": "STOPPED.TOOL_UNTRUSTED",
+  burst: "STOPPED.BURST",
+  "too-many-runs": "STOPPED.TOO_MANY_RUNS",
+} as const satisfies Record<TriggerStop["reason"], string>;
 
 const NO_SECRETS: readonly string[] = [];
 
@@ -103,6 +113,30 @@ export function shownPauseOf({
   return enabled ? pause : null;
 }
 
+export function stopOf({
+  enabled,
+  repoMissing,
+  reading,
+}: Pick<
+  Automation,
+  "enabled" | "repoMissing" | "reading"
+>): TriggerStop | null {
+  return enabled && !repoMissing ? (reading?.stop ?? null) : null;
+}
+
+export function stopWords(
+  automation: Pick<Automation, "enabled" | "repoMissing" | "reading">,
+): string | null {
+  const stop = stopOf(automation);
+  if (stop === null) {
+    return null;
+  }
+  const count = formatCount(automation.reading?.asked ?? 0);
+  return messageOf("MARK.STOPPED", {
+    reason: messageOf(STOPPED[stop.reason], { count }).text,
+  }).text;
+}
+
 export function secretsToType({
   enabled,
   repoMissing,
@@ -127,10 +161,14 @@ export function needOf(automation: Automation): string | null {
 }
 
 export function needsUser(
-  automation: Pick<Automation, "enabled" | "pause" | "repoMissing" | "runs">,
+  automation: Pick<
+    Automation,
+    "enabled" | "pause" | "repoMissing" | "reading" | "runs"
+  >,
 ): boolean {
   return (
     (automation.enabled && shownPauseOf(automation) !== null) ||
+    stopOf(automation) !== null ||
     automation.runs.some((run) => {
       const mark = occurrenceMark(run);
       return mark === "asks" || mark === "failed";

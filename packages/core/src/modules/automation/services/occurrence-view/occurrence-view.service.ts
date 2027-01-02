@@ -1,6 +1,12 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
+import {
+  TRIGGER_EVENT_REPOSITORY,
+  type TriggerEventRepositoryPort,
+} from "@repo/core/modules/automation/database/trigger-event/trigger-event.repository.port";
 import type { OccurrenceAggregate } from "@repo/core/modules/automation/domain/occurrence/occurrence.aggregate";
 import type { FailedStep } from "@repo/core/modules/automation/domain/occurrence/occurrence.types";
+import type { TriggerEventAggregate } from "@repo/core/modules/automation/domain/trigger-event/trigger-event.aggregate";
+import { toTriggerEventResponse } from "@repo/core/modules/automation/mappers/trigger-event.mapper";
 import type {
   OccurrenceResponseDto,
   OccurrenceStatus,
@@ -35,6 +41,12 @@ interface RunFacts {
   worktree: WorktreeView | null;
 }
 
+interface OccurrenceFacts {
+  state: RunState | null;
+  question: string | null;
+  event: TriggerEventAggregate | null;
+}
+
 const RESULT_STATUS = {
   success: "done",
   failed: "failed",
@@ -48,6 +60,8 @@ function isOver({ status }: RunState): boolean {
 @Injectable()
 export class OccurrenceViewService {
   public constructor(
+    @Inject(TRIGGER_EVENT_REPOSITORY)
+    private readonly events: TriggerEventRepositoryPort,
     private readonly tasks: TaskService,
     private readonly activities: TaskActivityService,
     private readonly worktrees: WorktreeService,
@@ -82,7 +96,10 @@ export class OccurrenceViewService {
   public async of(
     occurrences: readonly OccurrenceAggregate[],
   ): Promise<OccurrenceResponseDto[]> {
-    const states = await this.statesOf(occurrences);
+    const [states, events] = await Promise.all([
+      this.statesOf(occurrences),
+      this.eventsOf(occurrences),
+    ]);
     const waiting = occurrences.filter(
       ({ id }) => states.get(id)?.status === "waiting",
     );
@@ -94,13 +111,23 @@ export class OccurrenceViewService {
       this.viewOf(occurrence, {
         state: states.get(occurrence.id) ?? null,
         question: questions.get(occurrence.taskId) ?? null,
+        event: events.get(occurrence.eventId ?? "") ?? null,
       }),
     );
   }
 
+  private async eventsOf(
+    occurrences: readonly OccurrenceAggregate[],
+  ): Promise<Map<string, TriggerEventAggregate>> {
+    const found = await this.events.findOf(
+      occurrences.flatMap(({ eventId }) => eventId ?? []),
+    );
+    return new Map(found.map((event) => [event.id, event]));
+  }
+
   private viewOf(
     occurrence: OccurrenceAggregate,
-    { state, question }: { state: RunState | null; question: string | null },
+    { state, question, event }: OccurrenceFacts,
   ): OccurrenceResponseDto {
     const place = state?.task ?? null;
     return {
@@ -108,6 +135,7 @@ export class OccurrenceViewService {
       automationId: occurrence.automationId,
       automationName: occurrence.automationName,
       trigger: occurrence.trigger,
+      event: event === null ? null : toTriggerEventResponse(event),
       scheduledFor: occurrence.scheduledFor,
       namedAt: occurrence.namedAt,
       status: this.statusOf(occurrence, state),

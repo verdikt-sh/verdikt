@@ -115,10 +115,11 @@ export class ScheduleFollowService implements OnModuleDestroy {
           if (start !== null) {
             starts.push(start);
           }
-          const [then = next] = this.schedule.next(automation.cron, {
-            after: at,
-            count: 1,
-          });
+          const { cron } = automation;
+          const [then = next] =
+            cron === null
+              ? []
+              : this.schedule.next(cron, { after: at, count: 1 });
           next = then < next ? then : next;
         } catch (error) {
           this.notFollowed(automation, error);

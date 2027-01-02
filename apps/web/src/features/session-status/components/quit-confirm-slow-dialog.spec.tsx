@@ -13,7 +13,12 @@ let queries: typeof HostQueries;
 const host = vi.hoisted(() => ({
   answers: [] as QuitAnswer[],
   requests: new Set<(subject: QuitSubject) => void>(),
-  list: { tasks: [], flowConversations: [], toolConversations: [] } as TaskList,
+  list: {
+    tasks: [],
+    flowConversations: [],
+    toolConversations: [],
+    automationRuns: [],
+  } as TaskList,
 }));
 
 const DIALOG = "~/features/session-status/components/quit-confirm-dialog";
@@ -124,7 +129,12 @@ beforeEach(async () => {
   queries = await import("~/lib/host-queries");
   host.answers.length = 0;
   host.requests.clear();
-  host.list = { tasks: [], flowConversations: [], toolConversations: [] };
+  host.list = {
+    tasks: [],
+    flowConversations: [],
+    toolConversations: [],
+    automationRuns: [],
+  };
 });
 
 it("says it is asking only once the dialog is shown", async () => {
@@ -134,6 +144,7 @@ it("says it is asking only once the dialog is shown", async () => {
     tasks: [task(1, [session(1, "working")])],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   requestQuit();
@@ -151,6 +162,7 @@ it("never says it is asking when the dialog does not arrive, so the app quits on
     tasks: [task(1, [session(1, "working")])],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   requestQuit();

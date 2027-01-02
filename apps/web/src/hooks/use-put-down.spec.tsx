@@ -106,6 +106,7 @@ beforeEach(() => {
     tasks: [MY_TASK, PICKED_TASK],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 });
 

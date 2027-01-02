@@ -4,18 +4,15 @@ import type {
   OccurrenceHold,
   OccurrenceMissed,
   OccurrenceTrigger,
+  RunStatus,
   SkipReason,
 } from "@repo/core/modules/automation/domain/occurrence/occurrence.types";
+import type { TriggerEventActor } from "@repo/core/modules/automation/domain/trigger-event/trigger-event.types";
 
-export type RunStatusView =
-  | "working"
-  | "waiting"
-  | "interrupted"
-  | "done"
-  | "failed"
-  | "canceled";
+export type RunStatusView = RunStatus;
 
 export type OccurrenceStatus =
+  | "queued"
   | "starting"
   | "held"
   | "missed"
@@ -27,11 +24,19 @@ export interface OccurrenceTask {
   place: "live" | "archived";
 }
 
+export interface TriggerEventResponseDto {
+  id: string;
+  title: string;
+  by: TriggerEventActor | null;
+  at: Date;
+}
+
 export interface OccurrenceResponseDto {
   id: string;
   automationId: string;
   automationName: string;
   trigger: OccurrenceTrigger;
+  event: TriggerEventResponseDto | null;
   scheduledFor: Date | null;
   namedAt: Date;
   status: OccurrenceStatus;

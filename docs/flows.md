@@ -966,7 +966,7 @@ It reads the question on stdin, as JSON:
 
 ## Run a flow on a schedule: Automations
 
-An **automation** starts a flow by itself, with inputs you give once. Create one from the **Automations** page: pick the flow and its repository, fill the inputs or the launch text it takes, then say when it runs, from a list or as a five-field cron expression such as `0 8 * * 1-5`.
+An **automation** starts a flow by itself, with inputs you give once. Create one from the **Automations** page: pick the flow and its repository, fill the inputs or the launch text it takes, then say what starts it: a schedule, from a list or as a five-field cron expression such as `0 8 * * 1-5`, or a tool of yours whose header says `trigger: true`.
 
 - Verdikt must be open for a schedule to start anything. After a sleep, or a time when the app was closed, it starts the latest run it missed, once, and the history says how many others it missed.
 - The hours are those of the time zone your computer is in.
@@ -974,8 +974,16 @@ An **automation** starts a flow by itself, with inputs you give once. Create one
 - **Runs with**, shown when this computer has several agents, picks the agent, the model, the effort and the permission mode of the steps that name no `agent:`, and of a `merge:` step that names none. Until you pick one, these steps run with the default agent. A `model:` those steps give is kept when it is one of the agent picked, or else gives way to the model picked here. A step the agent cannot play pauses the automation; an agent this computer lacks holds the run, which names it, and no other agent starts in its place.
 - When a script of the flow changed since you approved it, the run is held until you read the script and approve it.
 - When the previous run is still working, the new one is skipped. A run that waits for you does not hold back the next one.
-- **Run now** starts it at any time, even turned off.
+- **Run now** starts it at any time, even turned off. An automation a tool starts has no **Run now** when its flow needs something an event brings.
+- **From a tool** asks for what the tool looks for, whose changes count and how often it looks. You read its script and trust it before the automation is saved, and again each time the script changes. What you type for the tool is no place for a key: it goes to your organization's server as typed. An input of the flow whose name is that of a field of the event is filled with it, and the title fills the launch text or else the first text input. You can choose another field, or a value that stays the same.
+- When a tool starts it, each new event it finds starts one run, the oldest first and one at a time. An event waits while a run works or is held. A run that waits for your answer lets the next one start. Some events start nothing by themselves:
+  - Those the first look finds are only noted. There is a first look when you create the automation, turn it on, or change its tool or what you typed for it.
+  - Those more than 24 hours old.
+  - More than 20 found at once: Verdikt starts none and asks you which ones to start.
+  - Past the 20 newest, when the computer slept or Verdikt was closed: those 20 start without asking, the others never do.
+  - After 20 runs in an hour, Verdikt stops looking until you resume the automation, and the events already found wait.
+- **What an event says comes from outside: anyone who can write to that service writes it.** An agent gets it apart, as data to read, and the flow never has wider permissions than the ones chosen in the automation, or asks first when none was. A `run:` or a `tool:` step gets the same text raw. Its script must quote it, as in `"$TITLE"`, and never pass it to `eval` or `sh -c`. An event can fill neither a secret input nor one of `type: skill`.
 
-Each run is a task, named after the automation and the time it started. The page of the automation keeps the history of all of them.
+Each run is a task, named after the automation and the time it started, or after its event. In an organization, its members see that name as they see the name of any task, so they read the title of the event. The page of the automation keeps the history of all of them.
 
 In an organization, its server keeps a private copy of your automations, without the values of their secret inputs. On another computer they come back turned off: turning one on there moves it to that computer, and the former one stops running it once it connects.

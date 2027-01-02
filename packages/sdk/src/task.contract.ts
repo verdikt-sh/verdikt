@@ -101,6 +101,7 @@ export const taskListSchema = z.strictObject({
   tasks: z.array(taskSchema),
   flowConversations: z.array(flowConversationSchema),
   toolConversations: z.array(toolConversationSchema),
+  automationRuns: z.array(z.uuid()),
 });
 
 export const archivedTaskSchema = z.strictObject({

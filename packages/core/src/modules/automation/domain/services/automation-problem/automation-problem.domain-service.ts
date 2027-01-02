@@ -6,6 +6,20 @@ import type {
   OccurrenceHold,
   OccurrenceMissed,
 } from "@repo/core/modules/automation/domain/occurrence/occurrence.types";
+import type { TriggerStop } from "@repo/core/modules/automation/domain/trigger-reading/trigger-reading.types";
+
+export interface StoppedTrigger {
+  stop: TriggerStop;
+  tool: string;
+  secrets: readonly string[];
+  problem: string | null;
+  asked: number;
+}
+
+const SETTLED_BY_A_NEW_TRY: ReadonlySet<TriggerStop> = new Set([
+  "burst",
+  "too-many-runs",
+]);
 
 const NAMES = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -79,6 +93,57 @@ export class AutomationProblemDomainService {
       "flow-on-checkout": `${token} now runs on your checkout. Choose another flow.`,
     } as const satisfies Record<AutomationPause["reason"], string>;
     return { happens: "Paused", body: bodies[pause.reason] };
+  }
+
+  public isNewStop(stop: TriggerStop, tried: TriggerStop | null): boolean {
+    return stop !== tried || SETTLED_BY_A_NEW_TRY.has(stop);
+  }
+
+  public stopWords({
+    stop,
+    tool,
+    secrets,
+    problem,
+    asked,
+  }: StoppedTrigger): ProblemWords {
+    const words = {
+      "key-refused": {
+        happens: "Key refused",
+        body: `${secrets.length === 1 ? `${secrets.join("")} was refused.` : `The key of ${tool} was refused.`} Change it, then resume the automation.`,
+      },
+      "tool-missing": {
+        happens: "Tool missing",
+        body: `${tool} is no longer one of your tools that start automations. Put it back or choose another one.`,
+      },
+      "tool-changed": {
+        happens: "Needs your approval",
+        body: `${tool} changed since you trusted it. Read the change and trust it to go on.`,
+      },
+      "tool-untrusted": {
+        happens: "Needs your approval",
+        body: `${tool} is not trusted yet. Read it and trust it to start.`,
+      },
+      "secret-missing": {
+        happens: "Secret missing",
+        body: `${problem ?? `${tool} lacks a secret.`} Once it is set, resume the automation.`,
+      },
+      burst: {
+        happens: "Needs your choice",
+        body: `${tool} found ${String(asked)} new events at once, and none was started. Choose which ones to start.`,
+      },
+      "too-many-runs": {
+        happens: "Too many runs",
+        body: "It started 20 runs in one hour, so the next ones wait. Check that they do not start each other, then resume the automation.",
+      },
+    } as const satisfies Record<TriggerStop, ProblemWords>;
+    return words[stop];
+  }
+
+  public brokenWords(tool: string, problem: string | null): ProblemWords {
+    return {
+      happens: "Tool not working",
+      body: `${tool} has failed for an hour, so nothing starts. Fix it: ${asSentence(problem ?? "its answer cannot be read")}`,
+    };
   }
 
   public missedWords(

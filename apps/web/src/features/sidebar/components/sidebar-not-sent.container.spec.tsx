@@ -70,6 +70,7 @@ function renderSidebar(
     })),
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   queryClient.setQueryData(syncStatusQuery().queryKey, {
     orgId: shown,

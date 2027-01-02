@@ -16,14 +16,19 @@ import {
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
-import { automation, occurrence } from "~/__tests__/automations";
+import {
+  automation,
+  occurrence,
+  triggeredAutomation,
+  triggerEvent,
+} from "~/__tests__/automations";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 
 const REPORT = "00000000-0000-4000-8000-000000000001";
 const RUN_TASK = "0190a4c0-0000-7000-8000-000000000001";
 const PLAIN_TASK = "0190a4c0-0000-7000-8000-000000000002";
 const HELD = "00000000-0000-4000-8000-0000000000a2";
-const RUN_TITLE = "Client report · 2026-12-25 08h00m";
+const RUN_TITLE = "The export of a large report fails";
 
 const host = vi.hoisted(() => ({
   tasks: vi.fn<
@@ -31,6 +36,7 @@ const host = vi.hoisted(() => ({
       tasks: Task[];
       flowConversations: [];
       toolConversations: [];
+      automationRuns: string[];
     }>
   >(),
   automations: vi.fn<() => Promise<{ automations: Automation[] }>>(),
@@ -92,6 +98,7 @@ beforeEach(() => {
     tasks: TASKS,
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [RUN_TASK],
   });
   host.automations.mockReset();
   host.automations.mockResolvedValue({
@@ -171,6 +178,41 @@ it("nests a run under its automation, by its date, and leaves the other tasks wh
   ]);
 });
 
+it("names a run by its event, in full on hover", async () => {
+  host.automations.mockResolvedValue({
+    automations: [
+      triggeredAutomation(
+        {},
+        { runs: [ran({ trigger: "event", event: triggerEvent() })] },
+      ),
+    ],
+  });
+  await renderSidebar();
+
+  const run = await screen.findByRole("treeitem", {
+    name: "Refund sent twice on retry, Done",
+  });
+  expect(within(run).getByRole("link")).toHaveAttribute(
+    "title",
+    "Refund sent twice on retry",
+  );
+});
+
+it("says why a trigger stopped", async () => {
+  host.automations.mockResolvedValue({
+    automations: [
+      triggeredAutomation({
+        stop: { reason: "key-refused", since: ran().namedAt, problem: null },
+      }),
+    ],
+  });
+  await renderSidebar();
+
+  expect(
+    await screen.findByRole("img", { name: "Stopped: key refused" }),
+  ).toBeInTheDocument();
+});
+
 it("never shows a run under Tasks before the automations are known", async () => {
   const list = Promise.withResolvers<{ automations: Automation[] }>();
   host.automations.mockReturnValue(list.promise);
@@ -194,6 +236,7 @@ it("puts the run of a removed automation back under Tasks", async () => {
         occurrenceId: HELD,
         automationId: REPORT,
         automationName: "Client report",
+        eventTitle: null,
         namedAt: ran().namedAt,
         automationRemoved: true,
       },
@@ -280,6 +323,7 @@ it("selects the automation, and not Archived, for an archived run opened from it
         occurrenceId: HELD,
         automationId: REPORT,
         automationName: "Client report",
+        eventTitle: null,
         namedAt: ran().namedAt,
         automationRemoved: false,
       },
@@ -352,6 +396,7 @@ it("keeps a session that waits in sight when its run is folded away", async () =
     tasks: [{ ...task(RUN_TASK, RUN_TITLE), sessions: [waiting] }],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   await renderSidebar();
 

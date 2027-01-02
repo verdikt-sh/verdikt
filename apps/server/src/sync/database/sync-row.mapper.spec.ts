@@ -355,6 +355,7 @@ describe("a synced row, from the pushed arguments to the pulled change", () => {
         permissionMode: "ask",
         fastMode: false,
       },
+      trigger: { kind: "tool", tool: { level: "personal", name: "ready" } },
       deviceId: "device-1",
       takeOvers: 2,
     };
@@ -375,6 +376,7 @@ describe("a synced row, from the pushed arguments to the pulled change", () => {
       }),
       agent: JSON.stringify({ v: 1, value: args.agent }),
       cron: args.cron,
+      trigger: JSON.stringify({ v: 1, value: args.trigger }),
       enabled: true,
       device_id: args.deviceId,
       take_overs: 2,
@@ -390,6 +392,18 @@ describe("a synced row, from the pushed arguments to the pulled change", () => {
       table: "automation_copy",
       row: { ...args, visibility: "private", owner: OWNER },
     });
+
+    expect(
+      rows.toChange({
+        table: "automation_copy",
+        row: { ...row, trigger: null },
+      }).row,
+    ).toHaveProperty("trigger", null);
+    expect(
+      written("automation.save", { ...args, trigger: null }),
+    ).toHaveProperty("trigger", null);
+    const { trigger: _trigger, ...older } = args;
+    expect(written("automation.save", older)).not.toHaveProperty("trigger");
   });
 
   it("writes no remote for a task an older app saves without one", () => {

@@ -4,48 +4,16 @@ import { z } from "zod";
 import {
   flowOpenedSchema,
   newToolNameSchema,
+  toolConfirmSchema,
+  toolInputSchema,
+  toolLanguageSchema,
+  toolLevelSchema,
   toolNameSchema,
+  toolOutputSchema,
+  toolTrustSchema,
 } from "./flow-local.js";
 import { secretSetSchema, startSecretSchema } from "./flow-secret.contract";
-import {
-  outputTypeSchema,
-  scriptDiffSchema,
-  scriptLogLineSchema,
-} from "./script.contract.js";
-
-export const toolLevelSchema = z.enum(["project", "personal"]);
-
-export const toolLanguageSchema = z.enum(["py", "ts", "sh", "js", "rb"]);
-
-export const toolInputTypeSchema = z.enum([
-  "text",
-  "number",
-  "choice",
-  "file",
-  "switch",
-]);
-
-export const toolConfirmSchema = z.enum(["none", "once", "always"]);
-
-export const toolTrustSchema = z.enum(["trusted", "new", "changed"]);
-
-export const toolInputSchema = z.strictObject({
-  name: z.string(),
-  type: toolInputTypeSchema,
-  required: z.boolean(),
-  default: z.string().nullable(),
-  options: z.array(z.string()),
-  min: z.number().nullable(),
-  max: z.number().nullable(),
-  many: z.boolean(),
-  description: z.string().nullable(),
-});
-
-export const toolOutputSchema = z.strictObject({
-  name: z.string(),
-  type: outputTypeSchema,
-  required: z.boolean(),
-});
+import { scriptDiffSchema, scriptLogLineSchema } from "./script.contract.js";
 
 export const toolProblemSchema = z.strictObject({
   reason: z.string(),
@@ -84,6 +52,24 @@ export const toolGroupSchema = z.strictObject({
 export const toolGroupsSchema = z.strictObject({
   groups: z.array(toolGroupSchema),
   personal: z.array(toolSummarySchema),
+});
+
+export const triggerToolSchema = z.strictObject({
+  level: toolLevelSchema,
+  repoId: z.uuid().nullable(),
+  name: z.string(),
+  description: z.string().nullable(),
+  inputs: z.array(toolInputSchema),
+  fields: z.array(toolOutputSchema),
+  saysWhoActed: z.boolean(),
+  secrets: z.array(startSecretSchema),
+  trust: toolTrustSchema,
+  fingerprint: z.string(),
+  problem: z.string().nullable(),
+});
+
+export const triggerToolsSchema = z.strictObject({
+  tools: z.array(triggerToolSchema),
 });
 
 export const toolCatalogChangeSchema = z.strictObject({});
@@ -406,10 +392,23 @@ export const createToolFileInputSchema = z.object({
 
 export const toolGuideSchema = z.strictObject({ text: z.string() });
 
+export const trustToolInputSchema = z.strictObject({
+  level: toolLevelSchema,
+  repoId: z.uuid().nullable(),
+  name: toolNameSchema,
+  fingerprint: z.string().min(1),
+});
+
+export const toolTrustedSchema = z.strictObject({
+  outcome: z.enum(["trusted", "changed", "missing", "not-personal"]),
+  tool: triggerToolSchema.nullable(),
+});
+
 export const toolContract = {
   groups: oc.output(toolGroupsSchema),
   watchCatalog: oc.output(eventIterator(toolCatalogChangeSchema)),
   get: oc.input(readToolInputSchema).output(toolDetailReadSchema),
+  triggers: oc.output(triggerToolsSchema),
   uses: oc.output(toolUsesSchema),
   files: oc.input(listToolFilesInputSchema).output(toolFilesSchema),
   guide: oc.output(toolGuideSchema),
@@ -434,17 +433,12 @@ export const toolContract = {
     .output(toolQuestionAnsweredSchema),
 };
 
-export type ToolLevel = z.infer<typeof toolLevelSchema>;
-export type ToolLanguage = z.infer<typeof toolLanguageSchema>;
-export type ToolInputType = z.infer<typeof toolInputTypeSchema>;
-export type ToolConfirm = z.infer<typeof toolConfirmSchema>;
-export type ToolTrust = z.infer<typeof toolTrustSchema>;
-export type ToolInput = z.infer<typeof toolInputSchema>;
-export type ToolOutput = z.infer<typeof toolOutputSchema>;
 export type ToolProblem = z.infer<typeof toolProblemSchema>;
 export type ToolSummary = z.infer<typeof toolSummarySchema>;
 export type ToolGroup = z.infer<typeof toolGroupSchema>;
 export type ToolGroups = z.infer<typeof toolGroupsSchema>;
+export type TriggerTool = z.infer<typeof triggerToolSchema>;
+export type TriggerTools = z.infer<typeof triggerToolsSchema>;
 export type ToolCatalogChange = z.infer<typeof toolCatalogChangeSchema>;
 export type GetToolInput = z.infer<typeof readToolInputSchema>;
 export type ToolDiff = z.infer<typeof toolDiffSchema>;
@@ -493,3 +487,5 @@ export type AnswerToolQuestionInput = z.infer<
   typeof answerToolQuestionInputSchema
 >;
 export type ToolQuestionAnswered = z.infer<typeof toolQuestionAnsweredSchema>;
+export type TrustToolInput = z.infer<typeof trustToolInputSchema>;
+export type ToolTrusted = z.infer<typeof toolTrustedSchema>;

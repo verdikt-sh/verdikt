@@ -1,7 +1,7 @@
 import type { Automation, Task } from "@repo/sdk";
-import { readsAsAutomationRun } from "@repo/sdk/automation-title";
 
 import { useRunsOfTasks } from "~/api/automation.queries";
+import { useTaskList } from "~/api/task.queries";
 import { runTaskIdsOf } from "~/lib/automation-runs";
 import { sidebarSectionOf } from "~/lib/sidebar-sections";
 
@@ -23,9 +23,9 @@ export function useTaskPlaces(
   const runs = new Set(
     runTaskIdsOf(automations ?? []).filter((id) => loose.has(id)),
   );
+  const ran = new Set(useTaskList().data?.automationRuns);
   const alike = tasks.filter(
-    ({ id, title }) =>
-      loose.has(id) && !runs.has(id) && readsAsAutomationRun(title),
+    ({ id }) => loose.has(id) && !runs.has(id) && ran.has(id),
   );
   const listed = new Set(automations?.map(({ id }) => id));
   const answers = useRunsOfTasks(

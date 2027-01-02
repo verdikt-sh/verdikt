@@ -715,21 +715,23 @@ verdikt cost show --task 7f3a
 
 ## `automation`
 
-| Command                                  | What it does                                                        | Effect              | Undo                             |
-| ---------------------------------------- | ------------------------------------------------------------------- | ------------------- | -------------------------------- |
-| `automation list`                        | List your automations, their next run and what the last one did     | Reads               |                                  |
-| `automation show <automation>`           | Show an automation, what it is given and what keeps it from running | Reads               |                                  |
-| `automation create <name> <flow> <cron>` | Have this device start a flow on a schedule                         | Acts, may ask first | `automation delete <automation>` |
-| `automation change <automation>`         | Change the name, the flow, the inputs or the schedule               | Acts, may ask first |                                  |
-| `automation on <automation>`             | Turn an automation on: this device starts it on its schedule        | Acts, may ask first | `automation off <automation>`    |
-| `automation off <automation>`            | Turn an automation off: its schedule starts nothing                 | Acts                | `automation on <automation>`     |
-| `automation delete <automation>`         | Delete an automation, the tasks it started stay                     | Asks first          |                                  |
-| `automation run <automation>`            | Start an automation now, out of its schedule                        | Acts, may ask first |                                  |
-| `automation runs <automation>`           | List the runs of an automation and what became of each              | Reads               |                                  |
-| `automation approve <automation>`        | Trust the scripts that hold a run of an automation, and start it    | Asks first          |                                  |
-| `automation skip <automation>`           | Set aside the run of an automation that waits to start              | Acts                |                                  |
-| `automation preview <cron>`              | Say when a schedule would run next                                  | Reads               |                                  |
-| `automation archived [automation]`       | List the archived runs of your automations, or of one               | Reads               |                                  |
+| Command                                  | What it does                                                                   | Effect              | Undo                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------ | ------------------- | -------------------------------- |
+| `automation list`                        | List your automations, their next run and what the last one did                | Reads               |                                  |
+| `automation show <automation>`           | Show an automation, what it is given and what keeps it from running            | Reads               |                                  |
+| `automation create <name> <flow> <cron>` | Have this device start a flow on a schedule                                    | Acts, may ask first | `automation delete <automation>` |
+| `automation change <automation>`         | Change the name, the flow, the inputs or the schedule                          | Acts, may ask first |                                  |
+| `automation on <automation>`             | Turn an automation on: this device starts it on its schedule                   | Acts, may ask first | `automation off <automation>`    |
+| `automation off <automation>`            | Turn an automation off: its schedule starts nothing                            | Acts                | `automation on <automation>`     |
+| `automation delete <automation>`         | Delete an automation, the tasks it started stay                                | Asks first          |                                  |
+| `automation run <automation>`            | Start an automation now, out of its schedule                                   | Acts, may ask first |                                  |
+| `automation runs <automation>`           | List the runs of an automation and what became of each                         | Reads               |                                  |
+| `automation approve <automation>`        | Trust what keeps an automation waiting: the scripts of a held run, or its tool | Asks first          |                                  |
+| `automation skip <automation>`           | Set aside the run of an automation that waits to start                         | Acts                |                                  |
+| `automation look <automation>`           | Look now for what starts an automation, instead of at its next look            | Acts, may ask first |                                  |
+| `automation resume <automation>`         | Go on with an automation that stopped looking or starting runs                 | Acts, may ask first |                                  |
+| `automation preview <cron>`              | Say when a schedule would run next                                             | Reads               |                                  |
+| `automation archived [automation]`       | List the archived runs of your automations, or of one                          | Reads               |                                  |
 
 Options:
 
@@ -755,6 +757,8 @@ Options:
   - `--wait`: Wait for the end, up to --timeout <90s, 30m>
 - `verdikt automation runs <automation>`
   - `--all`: Every run, not only the last 50
+- `verdikt automation resume <automation>`
+  - `--start <which>`: After too many events at once: start all of them, or none
 - `verdikt automation archived [automation]`
   - `--search <words>`: Only the runs that hold these words
 
@@ -772,6 +776,9 @@ verdikt automation run 'Client report' --wait
 verdikt automation runs 'Client report'
 verdikt automation approve 'Client report'
 verdikt automation skip 'Client report'
+verdikt automation look 'Fix tickets'
+verdikt automation resume 'Fix tickets'
+verdikt automation resume 'Fix tickets' --start none
 verdikt automation preview '0 8 * * 1-5'
 verdikt automation archived 'Client report'
 ```
@@ -1411,6 +1418,7 @@ verdikt completion fish > ~/.config/fish/completions/verdikt.fish
 | `notification.sent`               | Fills the page of the tool; `tool calls` lists the calls of a tool                                              |
 | `taskPanel.list`                  | Says which tabs the panel of a task has open on this window                                                     |
 | `taskPanel.keep`                  | Remembers the tabs and the scroll of the panel of a task                                                        |
+| `tool.triggers`                   | Fills the list an automation picks its tool from; `tool list` names the tools and `tool show` prints one        |
 | `tool.files`                      | Fills the list a file input is picked from; a shell completes the path itself                                   |
 | `tool.watchCalls`                 | Only tells the window to read its list again; `tool wait` follows a call                                        |
 | `tool.watchTaskCalls`             | Only tells the window to read its list again; `tool wait` follows a call                                        |

@@ -109,6 +109,7 @@ describe("MoveTaskCommandHandler", () => {
         tasks,
         flowConversations: [],
         toolConversations: [],
+        automationRuns: [],
       });
     });
 

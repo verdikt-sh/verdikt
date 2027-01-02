@@ -10,6 +10,7 @@ import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/f
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import { PromptDataDomainService } from "@repo/core/modules/flow/domain/services/prompt-data/prompt-data.domain-service";
 import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
@@ -230,6 +231,7 @@ describe("FlowRunMapper", () => {
           new FlowReferenceDomainService(),
           new FrozenStepDomainService(),
         ),
+        new PromptDataDomainService(new FlowReferenceDomainService()),
       ).promptOf(run.snapshot, {
         variants: {},
         index: 1,
@@ -268,6 +270,7 @@ describe("FlowRunMapper", () => {
       skills: null,
       brought: [],
       skillVersions: [],
+      outside: null,
       toolTrust: null,
       steps: [
         { ...BUILD, id: "implement", args: "scope $ARGUMENTS" },
@@ -325,6 +328,36 @@ describe("FlowRunMapper", () => {
       mapper.toDomain(storedWith(mapper.toPersistence(run).run.flow_snapshot))
         .snapshot.labels,
     ).toEqual(labels);
+  });
+
+  it("keeps what came from outside and the permission cap through a save and a read", () => {
+    const outside = { inputs: ["title"], launchText: true };
+    const launch = {
+      agent: null,
+      model: "opus",
+      effort: "high",
+      serverCode: [],
+      permissionMode: "ask",
+      permissionCap: "ask",
+      fastMode: false,
+    };
+    const run = mapper.toDomain(
+      storedWith(
+        SAVED.replace(
+          '"toolTrust":null',
+          `"toolTrust":null,"outside":${JSON.stringify(outside)}`,
+        ).replace(
+          /"launch":(?:null|\{[^}]*\})/u,
+          () => `"launch":${JSON.stringify(launch)}`,
+        ),
+      ),
+    );
+
+    const { snapshot } = mapper.toDomain(
+      storedWith(mapper.toPersistence(run).run.flow_snapshot),
+    );
+    expect(snapshot).toMatchObject({ outside, launch });
+    expect(mapper.toDomain(storedWith(SAVED)).snapshot.outside).toBeNull();
   });
 
   it("reads a skill step saved before tools: as one that names none", () => {
@@ -731,11 +764,13 @@ describe("FlowRunMapper", () => {
           model: null,
           effort: null,
           serverCode: [],
+          permissionCap: null,
         },
         skills: null,
         brought: [],
         skillVersions: [],
         toolTrust: null,
+        outside: null,
       },
       at: AT,
     });

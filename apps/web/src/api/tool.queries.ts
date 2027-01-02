@@ -3,6 +3,7 @@ import type {
   ToolCall,
   ToolDetail,
   ToolGroups,
+  TriggerTool,
 } from "@repo/sdk";
 import {
   type QueryClient,
@@ -29,6 +30,7 @@ import {
   toolGroupsQuery,
   toolGuideQuery,
   toolQuery,
+  triggerToolsQuery,
 } from "~/lib/tool-queries";
 import { type ListedTool, toolKeyOf, type ToolRef } from "~/lib/tool-ref";
 
@@ -76,6 +78,41 @@ export function useToolDetail(
   );
 }
 
+export function useToolToTrust({ repoId, name }: ToolRef): {
+  tool: ToolDetail | null;
+  loading: boolean;
+  failed: boolean;
+  reread: () => void;
+} {
+  const query = useQuery({
+    ...toolQuery({ repoId, name }),
+    staleTime: 0,
+  });
+  return {
+    tool: query.data ?? null,
+    loading: query.isPending,
+    failed: query.isError && query.data === undefined,
+    reread: () => {
+      void query.refetch();
+    },
+  };
+}
+
+export function useTriggerTools(): {
+  tools: readonly TriggerTool[] | null;
+  failed: boolean;
+  reread: () => void;
+} {
+  const query = useQuery(triggerToolsQuery());
+  return {
+    tools: query.data?.tools ?? null,
+    failed: query.isError && query.data === undefined,
+    reread: () => {
+      void query.refetch();
+    },
+  };
+}
+
 async function followCatalog(
   queryClient: QueryClient,
   signal: AbortSignal,
@@ -88,6 +125,7 @@ async function followCatalog(
     }
     void rereadEvenIfPreloading(queryClient, orpc.tool.groups.key());
     void rereadEvenIfPreloading(queryClient, orpc.tool.get.key());
+    void rereadEvenIfPreloading(queryClient, orpc.tool.triggers.key());
     rereadNotificationPlaces(queryClient);
   }
 }

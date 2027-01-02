@@ -14,6 +14,7 @@ import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/f
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import { PromptDataDomainService } from "@repo/core/modules/flow/domain/services/prompt-data/prompt-data.domain-service";
 import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
@@ -159,6 +160,7 @@ const expansion = new FlowExpansionDomainService(
     new FlowReferenceDomainService(),
     new FrozenStepDomainService(),
   ),
+  new PromptDataDomainService(new FlowReferenceDomainService()),
 );
 
 function variantStepOf(definition: FlowDefinition) {
@@ -221,6 +223,7 @@ function promptOf(args: string | null, argument: string): string {
     brought: [],
     skillVersions: [],
     toolTrust: null,
+    outside: null,
   }).prompt;
 }
 
@@ -869,6 +872,7 @@ describe("FlowExpansionDomainService", () => {
           brought: [],
           skillVersions: [],
           toolTrust: null,
+          outside: null,
         },
         {
           variants: {},
@@ -1087,6 +1091,7 @@ describe("FlowExpansionDomainService", () => {
         skills: ["implement"],
         brought: [],
         skillVersions: [],
+        outside: null,
         toolTrust: null,
         argument: "add a button\nto the toolbar",
         argumentSecret: false,
@@ -1133,6 +1138,7 @@ describe("FlowExpansionDomainService", () => {
         ],
         launch: {
           agent: null,
+          permissionCap: null,
           permissionMode: "accept-edits",
           fastMode: true,
           model: "sonnet",
@@ -1231,6 +1237,7 @@ describe("FlowExpansionDomainService", () => {
         brought: [],
         skillVersions: [],
         toolTrust: null,
+        outside: null,
       }),
     ).toEqual({
       seq: 0,
@@ -1295,6 +1302,7 @@ describe("FlowExpansionDomainService", () => {
       brought: [],
       skillVersions: [],
       toolTrust: null,
+      outside: null,
     });
 
     expect(start.instruction).toBe(
@@ -1572,6 +1580,7 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
         secrets: [],
       },
     ],
+    outside: null,
   };
   const OUTPUTS = {
     impl: { outputs: { pr_url: "https://x.test/7" } },
@@ -1800,6 +1809,7 @@ describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
         secrets: [],
       },
     ],
+    outside: null,
   };
 
   it("masks an output of a flow: step that a step of its sub-flow declares secret", () => {
@@ -1855,6 +1865,7 @@ describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
           route: null,
         },
       ],
+      outside: null,
     };
     const at = {
       index: 0,

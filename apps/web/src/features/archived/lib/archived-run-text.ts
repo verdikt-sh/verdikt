@@ -22,6 +22,7 @@ export function archivedRunText({
           });
     case "canceled":
       return messageText("RUN.CANCELED");
+    case "queued":
     case "starting":
     case "held":
     case "missed":

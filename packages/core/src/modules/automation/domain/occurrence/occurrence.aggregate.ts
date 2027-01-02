@@ -1,4 +1,5 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
+import { uuidsV7InOrder, uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import {
   type FailedStep,
   type LateReason,
@@ -17,6 +18,7 @@ interface OccurrenceProps {
   automationId: string;
   automationName: string;
   trigger: OccurrenceTrigger;
+  eventId: string | null;
   scheduledFor: Date | null;
   namedAt: Date;
   state: OccurrenceState;
@@ -54,6 +56,14 @@ export interface MissedOccurrenceInput {
   at: Date;
 }
 
+export interface QueueOccurrenceInput {
+  id: string;
+  taskId: string;
+  automation: { id: string; name: string };
+  eventId: string;
+  at: Date;
+}
+
 export class OccurrenceAggregate extends Entity<OccurrenceProps> {
   public static reserve({
     id,
@@ -71,6 +81,7 @@ export class OccurrenceAggregate extends Entity<OccurrenceProps> {
         automationId: automation.id,
         automationName: automation.name,
         trigger,
+        eventId: null,
         scheduledFor,
         namedAt,
         state: "starting",
@@ -107,6 +118,40 @@ export class OccurrenceAggregate extends Entity<OccurrenceProps> {
     return occurrence;
   }
 
+  public static queue({
+    eventId,
+    at,
+    ...input
+  }: QueueOccurrenceInput): OccurrenceAggregate {
+    const occurrence = OccurrenceAggregate.reserve({
+      ...input,
+      trigger: "event",
+      scheduledFor: null,
+      lateReason: null,
+      namedAt: at,
+      at,
+    });
+    occurrence.props.state = "queued";
+    occurrence.props.eventId = eventId;
+    return occurrence;
+  }
+
+  public static queueAll(
+    events: readonly { id: string }[],
+    { automation, at }: Pick<QueueOccurrenceInput, "automation" | "at">,
+  ): OccurrenceAggregate[] {
+    const ids = uuidsV7InOrder(events.length, at);
+    return events.map(({ id: eventId }, index) =>
+      OccurrenceAggregate.queue({
+        id: ids[index] ?? uuidV7(at),
+        taskId: uuidV7(at),
+        automation,
+        eventId,
+        at,
+      }),
+    );
+  }
+
   public get automationId(): string {
     return this.props.automationId;
   }
@@ -117,6 +162,10 @@ export class OccurrenceAggregate extends Entity<OccurrenceProps> {
 
   public get trigger(): OccurrenceTrigger {
     return this.props.trigger;
+  }
+
+  public get eventId(): string | null {
+    return this.props.eventId;
   }
 
   public get scheduledFor(): Date | null {
@@ -179,6 +228,25 @@ export class OccurrenceAggregate extends Entity<OccurrenceProps> {
     return this.props.archivedAt;
   }
 
+  public takesTurn(at: Date): boolean {
+    if (this.props.state !== "queued") {
+      return false;
+    }
+    this.props.state = "starting";
+    this.touch(at);
+    return true;
+  }
+
+  public waitsAgain(at: Date): boolean {
+    if (this.props.state !== "starting" || this.props.eventId === null) {
+      return false;
+    }
+    this.props.state = "queued";
+    this.props.approved = false;
+    this.touch(at);
+    return true;
+  }
+
   public started(at: Date): void {
     this.props.state = "started";
     this.props.reason = null;
@@ -213,7 +281,7 @@ export class OccurrenceAggregate extends Entity<OccurrenceProps> {
   }
 
   public setAside(at: Date): boolean {
-    if (this.props.state !== "held") {
+    if (this.props.state !== "held" && this.props.state !== "queued") {
       return false;
     }
     this.skipped("by-you", at);

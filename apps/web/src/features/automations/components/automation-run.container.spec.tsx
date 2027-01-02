@@ -15,7 +15,7 @@ import {
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { automation, occurrence } from "~/__tests__/automations";
+import { automation, occurrence, triggerEvent } from "~/__tests__/automations";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { flowTrust, startTool } from "~/__tests__/tools";
 import {
@@ -61,6 +61,9 @@ vi.mock("~/lib/host", async () => {
             agent: null,
             inputs: {},
             secretInputs: [{ name: "token", kept: true }],
+            needsEvent: false,
+            askedEvents: [],
+            queued: [],
           },
         }),
       occurrence: () => host.occurrence(),
@@ -399,4 +402,20 @@ it("leads from a run a newer one replaced to the one that waits now", async () =
   await vi.waitFor(() => {
     expect(pathname()).toBe(`${HISTORY}/runs/${newer}`);
   });
+});
+
+it("is titled by the event that started it, and by its date without one", async () => {
+  host.occurrence.mockResolvedValue({
+    ...scripts(QUESTION),
+    occurrence: { ...RUN, trigger: "event", event: triggerEvent() },
+  });
+  openRun();
+
+  expect(
+    await screen.findByRole("heading", { name: "Refund sent twice on retry" }),
+  ).toBeVisible();
+  expect(screen.getByRole("navigation")).toHaveTextContent(
+    "Refund sent twice on retry",
+  );
+  expect(screen.queryByText(/2026-12-25/u)).not.toBeInTheDocument();
 });

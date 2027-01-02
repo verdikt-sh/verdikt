@@ -35,6 +35,43 @@ export interface AutomationAgent {
   fastMode: boolean;
 }
 
+export type AutomationToolLevel = "project" | "personal";
+
+export interface ScheduleStart {
+  kind: "schedule";
+  cron: string;
+}
+
+export type WhoseChanges =
+  | { kind: "mine" }
+  | { kind: "chosen"; people: readonly string[] }
+  | { kind: "everyone" };
+
+export interface EventFills {
+  inputs: Readonly<Record<string, string>>;
+  launchText: string | null;
+}
+
+export interface ToolStart {
+  kind: "tool";
+  tool: { level: AutomationToolLevel; name: string };
+  values: Readonly<Record<string, string>>;
+  whose: WhoseChanges;
+  fills: EventFills;
+  everyMinutes: number;
+}
+
+export type AutomationTrigger = ToolStart;
+
+export type ReadingChange = "goes-on" | "starts-again" | "ends";
+
+export type AutomationStart = ScheduleStart | AutomationTrigger;
+
+export interface CronAlone {
+  kind: "cron-alone";
+  cron: string;
+}
+
 export interface AutomationCopy extends AutomationOwner {
   id: string;
   name: string;
@@ -43,7 +80,7 @@ export interface AutomationCopy extends AutomationOwner {
   launchText: string | null;
   inputs: AutomationInputs;
   agent: AutomationAgent | null;
-  cron: string;
+  starts: AutomationStart | CronAlone;
   enabled: boolean;
   deviceId: string | null;
   takeOvers: number;
@@ -65,7 +102,12 @@ export type PauseReason = (typeof PAUSE_REASONS)[number];
 
 export const FLOW_FAULTS = ["missing", "broken", "on-checkout"] as const;
 
-export const INPUT_FAULT_KINDS = ["missing", "invalid", "unknown"] as const;
+export const INPUT_FAULT_KINDS = [
+  "missing",
+  "invalid",
+  "unknown",
+  "not-for-events",
+] as const;
 
 export interface AutomationInputFault {
   name: string;
@@ -86,7 +128,7 @@ export interface AutomationDraft {
   launchText: string | null;
   inputs: AutomationInputs;
   agent: AutomationAgent | null;
-  cron: string;
+  starts: AutomationStart;
 }
 
 export interface AutomationErrors {
@@ -97,5 +139,6 @@ export interface AutomationErrors {
   launchText: "missing" | "too-long" | null;
   inputs: AutomationInputFault[];
   secrets: "not-kept" | null;
+  tool: "not-personal" | null;
   cron: ScheduleProblem | null;
 }

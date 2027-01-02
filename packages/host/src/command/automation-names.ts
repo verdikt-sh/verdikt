@@ -7,6 +7,11 @@ import type { Automation, AutomationDetail, Occurrence } from "@repo/sdk";
 export const AUTOMATIONS = "verdikt automation list";
 export const RUNS_A_PAGE = 50;
 
+export interface WaitingRun {
+  readonly automation: Automation;
+  readonly occurrence: Occurrence;
+}
+
 export class AutomationNames {
   public constructor(private readonly at: Pick<RunnerPlace, "host">) {}
 
@@ -39,20 +44,40 @@ export class AutomationNames {
     return automation;
   }
 
-  public async held(word: string): Promise<{
-    automation: Automation;
-    occurrence: Occurrence;
-  }> {
+  public async held(word: string): Promise<WaitingRun> {
     const automation = await this.find(word);
+    return this.waitingOr(automation, await this.heldOf(automation));
+  }
+
+  public async waiting(word: string): Promise<WaitingRun> {
+    const automation = await this.find(word);
+    return this.waitingOr(
+      automation,
+      (await this.heldOf(automation)) ?? (await this.nextQueuedOf(automation)),
+    );
+  }
+
+  private async heldOf({ id, runs }: Automation): Promise<Occurrence | null> {
     const { occurrences } = await this.at.host.automation.occurrences({
-      automationId: automation.id,
+      automationId: id,
       after: null,
       limit: RUNS_A_PAGE,
     });
-    const occurrence = [...automation.runs, ...occurrences].find(
-      ({ status }) => status === "held",
+    return (
+      [...runs, ...occurrences].find(({ status }) => status === "held") ?? null
     );
-    if (occurrence === undefined) {
+  }
+
+  private async nextQueuedOf({ id }: Automation): Promise<Occurrence | null> {
+    const { automation } = await this.at.host.automation.get({ id });
+    return automation?.queued[0] ?? null;
+  }
+
+  private waitingOr(
+    automation: Automation,
+    occurrence: Occurrence | null,
+  ): WaitingRun {
+    if (occurrence === null) {
       throw new CommandRefusal({
         code: "COMMAND.NO_HELD_RUN",
         message: `No run of ${quoted(automation.name)} waits to start.`,

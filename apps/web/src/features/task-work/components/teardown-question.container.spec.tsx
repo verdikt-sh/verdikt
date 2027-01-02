@@ -142,6 +142,7 @@ it("asks nothing and reads nothing for a task that is on", async () => {
     tasks: [task("on")],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   expect(await screen.findByText("The task view")).toBeInTheDocument();
@@ -155,6 +156,7 @@ it("asks to trust the teardown of a task that is off, and trusts the bytes shown
     tasks: [task("off")],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   fireEvent.click(
@@ -185,6 +187,7 @@ it("declines the teardown of a task that is off, and closes the question", async
     tasks: [task("off")],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   fireEvent.click(await screen.findByRole("button", { name: "Don't run" }));
@@ -209,6 +212,7 @@ it.each([/Trust and run/u, "Don't run"])(
       tasks: [task("off")],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
 
     fireEvent.click(await screen.findByRole("button", { name }));
@@ -225,6 +229,7 @@ it("asks nothing when teardown has nothing to ask", async () => {
     tasks: [task("off")],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   await vi.waitFor(() => {

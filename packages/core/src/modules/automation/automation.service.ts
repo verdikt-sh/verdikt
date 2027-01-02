@@ -1,8 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { leftOf } from "@repo/core/libs/async/versioned-stream";
 import type { SyncOutbox } from "@repo/core/libs/sync/sync-outbox";
+import type { AnswerBurstResponseDto } from "@repo/core/modules/automation/commands/answer-burst/answer-burst.response.dto";
 import type { SavedAutomationResponseDto } from "@repo/core/modules/automation/commands/create-automation/create-automation.response.dto";
 import type { RemovedAutomationResponseDto } from "@repo/core/modules/automation/commands/remove-automation/remove-automation.response.dto";
+import type { TrustTriggerToolResponseDto } from "@repo/core/modules/automation/commands/trust-trigger-tool/trust-trigger-tool.response.dto";
 import {
   OCCURRENCE_REPOSITORY,
   type OccurrencePlace,
@@ -45,16 +47,25 @@ import {
   OccurrenceArchiveService,
   type UnattendedArchiver,
 } from "@repo/core/modules/automation/services/occurrence-archive/occurrence-archive.service";
-import { OccurrenceCountService } from "@repo/core/modules/automation/services/occurrence-count/occurrence-count.service";
 import {
-  OccurrenceLaunchService,
+  OccurrenceCheckService,
   type ShownScript,
-} from "@repo/core/modules/automation/services/occurrence-launch/occurrence-launch.service";
+} from "@repo/core/modules/automation/services/occurrence-check/occurrence-check.service";
+import { OccurrenceCountService } from "@repo/core/modules/automation/services/occurrence-count/occurrence-count.service";
+import { OccurrenceLaunchService } from "@repo/core/modules/automation/services/occurrence-launch/occurrence-launch.service";
 import { OccurrenceResultService } from "@repo/core/modules/automation/services/occurrence-result/occurrence-result.service";
 import { OccurrenceViewService } from "@repo/core/modules/automation/services/occurrence-view/occurrence-view.service";
 import { ScheduleFollowService } from "@repo/core/modules/automation/services/schedule-follow/schedule-follow.service";
 import { ScheduleService } from "@repo/core/modules/automation/services/schedule/schedule.service";
 import { ShownTaskService } from "@repo/core/modules/automation/services/shown-task/shown-task.service";
+import {
+  type AnswerBurstInput,
+  type BurstStart,
+  TriggerAnswerService,
+  type TrustTriggerToolInput,
+} from "@repo/core/modules/automation/services/trigger-answer/trigger-answer.service";
+import { TriggerFollowService } from "@repo/core/modules/automation/services/trigger-follow/trigger-follow.service";
+import { TriggerQueueService } from "@repo/core/modules/automation/services/trigger-queue/trigger-queue.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type {
   ShownFlowTrust,
@@ -62,11 +73,15 @@ import type {
 } from "@repo/core/modules/flow/flow.service";
 
 export { AutomationSavedEvent } from "@repo/core/modules/automation/domain/automation/automation-saved.event";
+export { isSettledByTrust } from "@repo/core/modules/automation/domain/trigger-reading/trigger-reading.types";
 
 export type {
+  AnswerBurstInput,
   AutomationChange,
+  BurstStart,
   CreateAutomationInput,
   ShownScript,
+  TrustTriggerToolInput,
   UnattendedArchiver,
   UpdateAutomationInput,
   WatchAutomationsOptions,
@@ -127,11 +142,15 @@ export class AutomationService {
     private readonly occurrenceViews: OccurrenceViewService,
     private readonly counts: OccurrenceCountService,
     private readonly launches: OccurrenceLaunchService,
+    private readonly startChecks: OccurrenceCheckService,
     private readonly results: OccurrenceResultService,
     private readonly archives: OccurrenceArchiveService,
     private readonly shown: ShownTaskService,
     private readonly schedule: ScheduleService,
     private readonly follow: ScheduleFollowService,
+    private readonly triggers: TriggerFollowService,
+    private readonly answers: TriggerAnswerService,
+    private readonly queue: TriggerQueueService,
     private readonly outbox: AutomationOutboxService,
     private readonly copies: AutomationCopyService,
     private readonly clock: ClockService,
@@ -153,7 +172,11 @@ export class AutomationService {
       const launched = Promise.all(
         left.map((occurrence) => this.launches.launch(occurrence)),
       );
-      await this.follow.start();
+      await Promise.all([
+        this.follow.start(),
+        this.triggers.start(),
+        this.queue.start(),
+      ]);
       await launched;
     }
   }
@@ -176,8 +199,8 @@ export class AutomationService {
     }
   }
 
-  public woke(): Promise<void> {
-    return this.follow.woke();
+  public async woke(): Promise<void> {
+    await Promise.all([this.follow.woke(), this.triggers.woke()]);
   }
 
   public watch(
@@ -193,6 +216,7 @@ export class AutomationService {
   public async receive(received: ReceivedAutomations): Promise<void> {
     await this.copies.receive(received);
     void this.follow.look();
+    void this.triggers.follow();
   }
 
   public async leaveOrganisation(
@@ -201,6 +225,7 @@ export class AutomationService {
   ): Promise<void> {
     await this.copies.leaveOrganisation(orgId, personal);
     void this.follow.look();
+    void this.triggers.follow();
   }
 
   public list(orgId: string | null): Promise<AutomationResponseDto[]> {
@@ -216,6 +241,7 @@ export class AutomationService {
   ): Promise<SavedAutomationResponseDto> {
     const saved = await this.changes.create(input);
     void this.follow.look();
+    void this.triggers.follow();
     return this.savedView(saved);
   }
 
@@ -224,6 +250,7 @@ export class AutomationService {
   ): Promise<SavedAutomationResponseDto> {
     const saved = await this.changes.update(input);
     void this.follow.look();
+    void this.triggers.lookNow(input.id);
     return this.savedView(saved);
   }
 
@@ -233,7 +260,38 @@ export class AutomationService {
   }: TurnAutomationInput): Promise<AutomationDetailResponseDto | null> {
     await this.changes.turn(id, enabled);
     void this.follow.look();
+    void this.triggers.follow();
     return this.views.get(id);
+  }
+
+  public async lookNow(
+    id: string,
+  ): Promise<AutomationDetailResponseDto | null> {
+    await this.turns.live(id);
+    await this.triggers.lookNow(id);
+    return this.views.get(id);
+  }
+
+  public async resume(id: string): Promise<AutomationDetailResponseDto | null> {
+    await this.answers.resume(id);
+    return this.views.get(id);
+  }
+
+  public async answerBurst(
+    input: AnswerBurstInput,
+  ): Promise<AnswerBurstResponseDto> {
+    const queued = await this.answers.answerBurst(input);
+    return {
+      outcome: queued === null ? "gone" : "answered",
+      queued: queued ?? 0,
+      automation: await this.views.get(input.id),
+    };
+  }
+
+  public trustTool(
+    input: TrustTriggerToolInput,
+  ): Promise<TrustTriggerToolResponseDto> {
+    return this.answers.trustTool(input);
   }
 
   public async remove(id: string): Promise<RemovedAutomationResponseDto> {
@@ -271,7 +329,7 @@ export class AutomationService {
   }: ListOccurrencesInput): Promise<OccurrencePageResponseDto> {
     const [found, total] = await Promise.all([
       this.occurrences.findPage(automationId, { after, limit: limit + 1 }),
-      this.counts.of(automationId),
+      this.counts.listedOf(automationId),
     ]);
     const page = found.slice(0, limit);
     const last = page.at(-1) ?? null;
@@ -290,10 +348,10 @@ export class AutomationService {
   ): Promise<OccurrenceDetailResponseDto | null> {
     const occurrence = await this.occurrences.getById(id);
     const view = await this.viewOf(occurrence);
-    if (view === null) {
+    if (occurrence === null || view === null) {
       return null;
     }
-    return { ...view, ...(await this.questionsOf(view)) };
+    return { ...view, ...(await this.questionsOf(occurrence)) };
   }
 
   public runsOfTasks(
@@ -320,17 +378,15 @@ export class AutomationService {
     return this.checks.asksAt(input);
   }
 
-  private async questionsOf({
-    status,
-    automationId,
-  }: OccurrenceResponseDto): Promise<AskedByRun> {
-    if (status !== "held") {
+  private async questionsOf(
+    occurrence: OccurrenceAggregate,
+  ): Promise<AskedByRun> {
+    if (occurrence.state !== "held") {
       return NOTHING_ASKED;
     }
-    const automation = await this.turns.live(automationId);
-    const check = await this.checks.of(
-      automation,
-      await this.checks.repoOf(automation.repo.id),
+    const check = await this.startChecks.of(
+      occurrence,
+      await this.turns.live(occurrence.automationId),
     );
     return check.kind === "held"
       ? {

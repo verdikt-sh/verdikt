@@ -4,7 +4,11 @@ import {
   type AutomationRepositoryPort,
 } from "@repo/core/modules/automation/database/automation/automation.repository.port";
 import { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
-import type { AutomationDraft } from "@repo/core/modules/automation/domain/automation/automation.types";
+import type {
+  AutomationDraft,
+  AutomationStart,
+} from "@repo/core/modules/automation/domain/automation/automation.types";
+import { TOOL_START } from "@repo/core/test-utils/automation-testing";
 import {
   type DocumentBed,
   documentTaskId,
@@ -23,7 +27,7 @@ const DRAFT: AutomationDraft = {
   launchText: null,
   agent: null,
   inputs: { values: { client: "acme" }, secrets: ["token"] },
-  cron: "0 8 * * *",
+  starts: { kind: "schedule", cron: "0 8 * * *" },
 };
 
 function automationsOf({
@@ -70,6 +74,26 @@ export async function nameOfSyncedAutomation(
     documentTaskId(context.index),
   );
   return automation?.name ?? null;
+}
+
+export async function startOfSyncedAutomation(
+  context: Pick<AutomationWrite, "bed" | "index">,
+): Promise<AutomationStart | null> {
+  const automation = await automationsOf(context).getById(
+    documentTaskId(context.index),
+  );
+  return automation?.starts ?? null;
+}
+
+export function giveSyncedAutomationATool(
+  context: AutomationWrite,
+): Promise<void> {
+  return changeSyncedAutomation(context, (automation) => {
+    automation.change(
+      { ...DRAFT, name: automation.name, starts: TOOL_START },
+      context.bed.clock.now(),
+    );
+  });
 }
 
 export function renameSyncedAutomation(

@@ -86,7 +86,12 @@ const BESIDE = `${EDIT}?conversation=${TALK.task.id}`;
 const ASK = "What should change in clients/add?";
 
 function listOf(...toolConversations: ToolConversation[]): TaskList {
-  return { tasks: [], flowConversations: [], toolConversations };
+  return {
+    tasks: [],
+    automationRuns: [],
+    flowConversations: [],
+    toolConversations,
+  };
 }
 
 beforeEach(() => {

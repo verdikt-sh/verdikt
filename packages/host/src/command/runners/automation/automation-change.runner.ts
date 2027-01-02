@@ -1,6 +1,11 @@
 import { AutomationLaunch } from "@repo/host/command/automation-launch";
 import { AutomationNames } from "@repo/host/command/automation-names";
-import { savedOr, savedText } from "@repo/host/command/automation-saved";
+import {
+  printedDetail,
+  savedOr,
+  savedText,
+} from "@repo/host/command/automation-saved";
+import { startText } from "@repo/host/command/automation-text";
 import {
   type CommandPlan,
   type CommandRunner,
@@ -77,7 +82,10 @@ function changesSaid(
     ...changed("Name", { from: automation.name, to: wanted.name }),
     ...changed("Flow", { from: automation.flow.name, to: wanted.flow.name }),
     ...changed("Repo", { from: automation.repo.name, to: repoName }),
-    ...changed("Schedule", { from: automation.cron, to: wanted.cron }),
+    ...changed("Schedule", {
+      from: startText(automation.starts),
+      to: startText(wanted.starts),
+    }),
     ...changed("Text", { from: launchText, to: wanted.launchText }),
   ].join("\n");
 }
@@ -115,7 +123,10 @@ export class AutomationChangeRunner implements CommandRunner<"automation change"
     const input = {
       id: automation.id,
       name: options.name ?? automation.name,
-      cron: options.cron ?? automation.cron,
+      starts:
+        options.cron === null
+          ? automation.starts
+          : { kind: "schedule" as const, cron: options.cron },
       repoId: repo.id,
       flow,
       inputs,
@@ -148,7 +159,7 @@ export class AutomationChangeRunner implements CommandRunner<"automation change"
         }
         const saves = savedOr(saved, { flowName: flow.name, help: HELP });
         return {
-          data: saves,
+          data: printedDetail(saves),
           text: await savedText(at, { saved: saves, done: "Changed" }),
         };
       },

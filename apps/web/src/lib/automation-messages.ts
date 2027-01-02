@@ -40,6 +40,8 @@ export type AutomationCode =
   | "RUN.SKIPPED_STILL_WORKING"
   | "RUN.SKIPPED_REPLACED"
   | "RUN.SKIPPED_PAUSED"
+  | "RUN.SKIPPED_UNFIT"
+  | "RUN.QUEUED"
   | "MARK.PAUSED"
   | "MARK.PAUSED_ONE"
   | "MARK.ASKS"
@@ -86,6 +88,7 @@ export type AutomationCode =
   | "AUTOMATION.CRON_UNKNOWN"
   | "AUTOMATION.CRON_NEVER"
   | "AUTOMATION.INPUT_REFUSED"
+  | "AUTOMATION.INPUT_NOT_FOR_EVENTS"
   | "AUTOMATION.NAME_BLANK"
   | "AUTOMATION.NAME_TOO_LONG"
   | "AUTOMATION.FLOW_BLANK"
@@ -110,6 +113,7 @@ export type AutomationCode =
   | "AUTOMATION.NOT_RUN";
 
 export const AUTOMATION_MESSAGES = {
+  "RUN.QUEUED": { text: "Queued" },
   "RUN.STARTING": { text: "Starting" },
   "RUN.WORKING": { text: "Working" },
   "RUN.WORKING_AT": { text: "Working, step {step} of {steps}" },
@@ -157,6 +161,9 @@ export const AUTOMATION_MESSAGES = {
   },
   "RUN.SKIPPED_REPLACED": { text: "Skipped: a newer run took its place" },
   "RUN.SKIPPED_PAUSED": { text: "Skipped: this automation was paused" },
+  "RUN.SKIPPED_UNFIT": {
+    text: "Skipped: what the tool found does not fit the flow. Check what fills its inputs.",
+  },
   "MARK.PAUSED": { text: "Paused: {need}" },
   "MARK.PAUSED_ONE": { text: "An automation is paused" },
   "MARK.ASKS": { text: "A run waits for you" },
@@ -309,6 +316,9 @@ export const AUTOMATION_MESSAGES = {
   },
   "AUTOMATION.CRON_NEVER": { text: "This schedule never runs." },
   "AUTOMATION.INPUT_REFUSED": { text: "{flow} does not take this value." },
+  "AUTOMATION.INPUT_NOT_FOR_EVENTS": {
+    text: "An event cannot fill {input}: it is a secret or a skill.",
+  },
   "AUTOMATION.NAME_BLANK": { text: "Give this automation a name." },
   "AUTOMATION.NAME_TOO_LONG": { text: "{limit} characters at most." },
   "AUTOMATION.FLOW_BLANK": { text: "Choose the flow to run." },

@@ -55,6 +55,7 @@ export function offeredTool(
         confirm: "none",
         timeoutMs: DEFAULT_TOOL_TIMEOUT_MS,
         notifier: false,
+        trigger: false,
         problem: null,
       },
       problem: null,

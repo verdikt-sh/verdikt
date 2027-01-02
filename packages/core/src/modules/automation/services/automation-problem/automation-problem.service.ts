@@ -3,11 +3,20 @@ import {
   OCCURRENCE_REPOSITORY,
   type OccurrenceRepositoryPort,
 } from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
+import {
+  TRIGGER_READING_REPOSITORY,
+  type TriggerReadingRepositoryPort,
+} from "@repo/core/modules/automation/database/trigger-reading/trigger-reading.repository.port";
 import type { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
 import type { AutomationPause } from "@repo/core/modules/automation/domain/automation/automation.types";
 import type { OccurrenceAggregate } from "@repo/core/modules/automation/domain/occurrence/occurrence.aggregate";
 import type { OccurrenceHold } from "@repo/core/modules/automation/domain/occurrence/occurrence.types";
-import { AutomationProblemDomainService } from "@repo/core/modules/automation/domain/services/automation-problem/automation-problem.domain-service";
+import {
+  AutomationProblemDomainService,
+  type StoppedTrigger,
+} from "@repo/core/modules/automation/domain/services/automation-problem/automation-problem.domain-service";
+import type { TriggerReadingAggregate } from "@repo/core/modules/automation/domain/trigger-reading/trigger-reading.aggregate";
+import type { TriggerStop } from "@repo/core/modules/automation/domain/trigger-reading/trigger-reading.types";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -16,23 +25,36 @@ import {
   type EndedRun,
   type QuietTaskSource,
 } from "@repo/core/modules/notification/notification.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 
 export interface OccurrencesChanged {
   occurrences: readonly OccurrenceAggregate[];
   heldBefore: ReadonlyMap<string, OccurrenceHold | null>;
 }
 
+export type TriggerStopped = Pick<StoppedTrigger, "stop" | "problem" | "asked">;
+
+export interface TriggerLooked {
+  reading: TriggerReadingAggregate;
+  toldBefore: Date | null;
+  asked: number;
+}
+
 @Injectable()
 export class AutomationProblemService implements OnModuleInit, QuietTaskSource {
   readonly #tried = new Map<string, OccurrenceHold>();
+  readonly #resumed = new Map<string, TriggerStop>();
   private readonly logger: LoggerPort;
 
   public constructor(
     @Inject(OCCURRENCE_REPOSITORY)
     private readonly occurrences: OccurrenceRepositoryPort,
+    @Inject(TRIGGER_READING_REPOSITORY)
+    private readonly readings: TriggerReadingRepositoryPort,
     private readonly problems: AutomationProblemDomainService,
     private readonly notifications: NotificationService,
     private readonly flows: FlowService,
+    private readonly tools: ToolService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "automation" });
@@ -59,8 +81,12 @@ export class AutomationProblemService implements OnModuleInit, QuietTaskSource {
       const { id, pause } = automation;
       const target = { kind: "automation", automationId: id } as const;
       if (automation.isDeleted()) {
+        this.#resumed.delete(id);
         await this.notifications.automationRemoved(id);
         return;
+      }
+      if (!(await this.hasTriggerProblem(automation))) {
+        await this.notifications.automationTriggerSettled(id);
       }
       if (pause === null || !automation.enabled) {
         await this.notifications.automationProblemSettled(target);
@@ -75,6 +101,64 @@ export class AutomationProblemService implements OnModuleInit, QuietTaskSource {
         });
       }
     });
+  }
+
+  public async triggerLooked(
+    automation: AutomationAggregate,
+    { reading, toldBefore, asked }: TriggerLooked,
+  ): Promise<void> {
+    const { stop, failure, problem, toldAt } = reading;
+    if (stop !== null) {
+      await this.triggerStopped(automation, { stop, problem, asked });
+      return;
+    }
+    if (failure === null) {
+      this.#resumed.delete(automation.id);
+    }
+    const tool = this.toolOf(automation);
+    if (tool === null || toldAt?.getTime() === toldBefore?.getTime()) {
+      return;
+    }
+    await this.logged(() =>
+      toldAt === null
+        ? this.notifications.automationTriggerSettled(automation.id)
+        : this.notifications.tellAutomationTrigger({
+            automationId: automation.id,
+            automation: automation.name,
+            ...this.problems.brokenWords(tool, problem),
+          }),
+    );
+  }
+
+  public async triggerStopped(
+    automation: AutomationAggregate,
+    { stop, problem, asked }: TriggerStopped,
+  ): Promise<void> {
+    await this.logged(async () => {
+      const { id, name } = automation;
+      const resumed = this.#resumed.get(id) ?? null;
+      this.#resumed.delete(id);
+      const tool = this.toolOf(automation);
+      if (tool === null || !this.problems.isNewStop(stop, resumed)) {
+        return;
+      }
+      const secrets =
+        stop === "key-refused"
+          ? ((
+              await this.tools.triggerTool({ level: "personal", name: tool })
+            )?.secrets.map(({ name: secret }) => secret) ?? [])
+          : [];
+      await this.notifications.tellAutomationTrigger({
+        automationId: id,
+        automation: name,
+        ...this.problems.stopWords({ stop, tool, secrets, problem, asked }),
+      });
+    });
+  }
+
+  public async triggerResumed(id: string, stop: TriggerStop): Promise<void> {
+    this.#resumed.set(id, stop);
+    await this.logged(() => this.notifications.automationTriggerSettled(id));
   }
 
   public async occurrencesMissed(
@@ -116,6 +200,22 @@ export class AutomationProblemService implements OnModuleInit, QuietTaskSource {
         await this.notifications.automationProblemSettled(this.targetOf(left));
       }
     });
+  }
+
+  private async hasTriggerProblem(
+    automation: AutomationAggregate,
+  ): Promise<boolean> {
+    if (automation.followedTrigger === null) {
+      return false;
+    }
+    const reading = await this.readings.getById(automation.id);
+    return (
+      reading !== null && (reading.stop !== null || reading.toldAt !== null)
+    );
+  }
+
+  private toolOf({ starts }: AutomationAggregate): string | null {
+    return starts.kind === "tool" ? starts.tool.name : null;
   }
 
   private rememberTried({ occurrences, heldBefore }: OccurrencesChanged): void {

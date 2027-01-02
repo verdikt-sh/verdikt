@@ -1,8 +1,4 @@
 import type { AutomationDetail, OccurrenceDetail } from "@repo/sdk";
-import {
-  automationRunTitle,
-  automationStampOf,
-} from "@repo/sdk/automation-title";
 import { Link, Navigate, useNavigate, useParams } from "@tanstack/react-router";
 import { CalendarClock, Clock, FolderGit2 } from "lucide-react";
 
@@ -20,6 +16,7 @@ import { runDestination } from "~/features/automations/lib/run-destination";
 import { useClose } from "~/hooks/use-close";
 import { flowTokenOf } from "~/lib/automation-state";
 import { MESSAGES } from "~/lib/messages";
+import { occurrenceStamp, occurrenceTitle } from "~/lib/occurrence-title";
 import { occurrenceMark, occurrenceText } from "~/lib/occurrence-words";
 
 type Run = NonNullable<OccurrenceDetail["occurrence"]>;
@@ -114,7 +111,6 @@ function takenOver(run: Run, detail: AutomationDetail | null): string | null {
 
 function RunPage({ found, run }: { found: OccurrenceDetail; run: Run }) {
   const { detail, loading } = useAutomation(run.automationId);
-  const at = new Date(run.namedAt);
   const taskId = useTaskOf(run);
   const destination = runDestination(run);
   if (
@@ -138,15 +134,12 @@ function RunPage({ found, run }: { found: OccurrenceDetail; run: Run }) {
       <HeaderPortal slot="title">
         <AutomationsBreadcrumb
           automation={{ id: run.automationId, name: run.automationName }}
-          here={automationStampOf(at)}
+          here={occurrenceStamp(run)}
         />
       </HeaderPortal>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <Page width="wide">
-          <PageHeader
-            scale="view"
-            title={automationRunTitle(run.automationName, at)}
-          />
+          <PageHeader scale="view" title={occurrenceTitle(run)} />
           <RunAbout run={run} repo={detail?.automation.repo.name ?? null} />
           {loading && run.hold?.reason === "secret" ? (
             <LoadingIndicator />

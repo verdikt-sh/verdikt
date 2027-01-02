@@ -42,6 +42,15 @@ export interface ItemCheck {
   skills: readonly string[] | null;
 }
 
+const OVERRIDES = [
+  "agent",
+  "skill",
+  "model",
+  "effort",
+  "args",
+  "budget",
+] as const satisfies readonly (keyof ItemOverride)[];
+
 @Injectable()
 export class ItemOverrideDomainService {
   public constructor(
@@ -117,6 +126,21 @@ export class ItemOverrideDomainService {
       effort: override.effort ?? step.effort,
       args: override.args ?? step.args,
     };
+  }
+
+  public problemIn(
+    { skills, outside }: Pick<FlowSnapshot, "skills" | "outside">,
+    { item, step }: { item: ItemValue | null; step: SnapshotSkillStep },
+  ): string | null {
+    const set =
+      item === null || typeof item === "string"
+        ? null
+        : (OVERRIDES.find((key) => key in item) ?? null);
+    return item !== null &&
+      set !== null &&
+      this.references.readsOutside(step.foreach ?? "", outside)
+      ? `The item ${this.references.labelOf(item)} came from outside and sets ${set}, which only the flow may set.`
+      : this.problemOf({ item, step, skills });
   }
 
   public problemOf({ item, step, skills }: ItemCheck): string | null {

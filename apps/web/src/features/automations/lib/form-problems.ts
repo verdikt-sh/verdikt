@@ -1,6 +1,11 @@
 import type { AutomationErrors, FlowEntry, Repo } from "@repo/sdk";
 
 import type { OfferedSkills } from "~/api/skill.queries";
+import {
+  type EventField,
+  type EventFills,
+  isFilled,
+} from "~/features/automations/lib/event-fills";
 import { flowFaultOf } from "~/features/automations/lib/flow-fault";
 import {
   flowErrorOf,
@@ -11,6 +16,7 @@ import {
   repoErrorOf,
   secretsErrorOf,
 } from "~/features/automations/lib/form-errors";
+import type { TriggerProblems } from "~/features/automations/lib/trigger-problems";
 import { LAUNCH_TEXT } from "~/features/automations/stores/automation-drafts";
 import { type FormValues, refusedOf, unmetOf } from "~/lib/flow-form";
 import { launchTextErrorOf } from "~/lib/launch-ask";
@@ -24,6 +30,13 @@ export type FormProblems = {
   repo: string | null;
   inputs: FormValues;
   secrets: string | null;
+  trigger: TriggerProblems;
+};
+
+export type FilledByEvent = {
+  tool: string;
+  fields: readonly EventField[] | null;
+  fills: EventFills;
 };
 
 type Filled = {
@@ -33,6 +46,8 @@ type Filled = {
   repo: Repo | null;
   refused: AutomationErrors | null;
   missing: boolean;
+  event: FilledByEvent | null;
+  trigger: TriggerProblems;
   inputs: {
     values: FormValues;
     skills: OfferedSkills;
@@ -49,10 +64,13 @@ const NOT_REFUSED: AutomationErrors = {
   launchText: null,
   inputs: [],
   secrets: null,
+  tool: null,
   cron: null,
 };
 
 const NO_PROBLEMS: FormValues = {};
+
+const NO_FILLS: EventFills = {};
 
 function flowProblemOf(
   { flow, token, missing }: Filled,
@@ -75,12 +93,34 @@ function flowProblemOf(
 
 function launchTextProblemOf(
   { launchAsk, token }: FlowEntry,
-  { values, refused }: { values: FormValues; refused: AutomationErrors },
+  {
+    values,
+    refused,
+    fills,
+  }: { values: FormValues; refused: AutomationErrors; fills: EventFills },
 ): string | null {
-  return launchAsk === "text"
-    ? (launchTextErrorOf(token, values[LAUNCH_TEXT] ?? "") ??
-        refusedTextOf(refused, token))
-    : null;
+  if (launchAsk !== "text") {
+    return null;
+  }
+  const own = isFilled(fills, LAUNCH_TEXT)
+    ? null
+    : launchTextErrorOf(token, values[LAUNCH_TEXT] ?? "");
+  return own ?? refusedTextOf(refused, token);
+}
+
+function goneFieldsOf(event: FilledByEvent | null): FormValues {
+  const fields = event?.fields ?? null;
+  if (event === null || fields === null) {
+    return NO_PROBLEMS;
+  }
+  const { tool, fills } = event;
+  return Object.fromEntries(
+    Object.entries(fills).flatMap(([input, field]) =>
+      field === null || fields.some(({ name }) => name === field)
+        ? []
+        : [[input, messageOf("TRIGGER.FIELD_GONE", { tool, field }).text]],
+    ),
+  );
 }
 
 function lostSecretsOf(
@@ -103,7 +143,7 @@ function lostSecretsOf(
 }
 
 function inputProblemsOf(
-  { flow, inputs: { values, skills, kept, lost } }: Filled,
+  { flow, event, inputs: { values, skills, kept, lost } }: Filled,
   refused: AutomationErrors,
 ): FormValues {
   if (flow === null) {
@@ -114,15 +154,19 @@ function inputProblemsOf(
     ...refusedOf(flow.inputs, values),
     ...goneSkillsOf(flow.inputs, { values, skills }),
   };
-  const text = launchTextProblemOf(flow, { values, refused });
+  const fills = event?.fills ?? NO_FILLS;
+  const text = launchTextProblemOf(flow, { values, refused, fills });
   const own = Object.entries(problems).filter(
-    ([name]) => !kept.includes(name) || (values[name] ?? "").trim() !== "",
+    ([name]) =>
+      !isFilled(fills, name) &&
+      (!kept.includes(name) || (values[name] ?? "").trim() !== ""),
   );
   return {
     ...Object.fromEntries(own),
     ...lostSecretsOf(flow, { values, lost }),
     ...inputErrorsOf(refused, flow),
     ...(text === null ? {} : { [LAUNCH_TEXT]: text }),
+    ...goneFieldsOf(event),
   };
 }
 
@@ -139,5 +183,6 @@ export function problemsOf(filled: Filled): FormProblems {
         : null),
     inputs: inputProblemsOf(filled, refused),
     secrets: secretsErrorOf(refused),
+    trigger: filled.trigger,
   };
 }

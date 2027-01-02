@@ -975,6 +975,43 @@ describe("a pushed mutation, written once and numbered", () => {
     });
   });
 
+  it("keeps the trigger of an automation an older app saves without one, and removes it for an app that says so", async () => {
+    const id = randomUUIDv7();
+    const trigger = {
+      kind: "tool",
+      tool: { level: "personal", name: "ready-tickets" },
+      values: { team: "platform" },
+    };
+    const saved = async (
+      overrides: Record<string, unknown>,
+    ): Promise<unknown> => {
+      await owner.sync.push({
+        clientId: randomUUIDv7(),
+        mutations: numbered([automationSave(id, overrides)]),
+      });
+      return (await owner.sync.pull({ after: 0 })).changes.find(
+        ({ row }) => row.id === id,
+      )?.row;
+    };
+
+    expect(await saved({})).toMatchObject({ trigger: null });
+    expect(await saved({ cron: "0 0 30 2 *", trigger })).toMatchObject({
+      trigger,
+    });
+    expect(await saved({ name: "Renamed", cron: "0 9 * * *" })).toMatchObject({
+      name: "Renamed",
+      cron: "0 9 * * *",
+      trigger,
+    });
+    expect(
+      await saved({ deletedAt: "2026-11-21T10:00:00.000Z" }),
+    ).toMatchObject({ deletedAt: "2026-11-21T10:00:00.000Z", trigger });
+    expect(await saved({ trigger: null })).toMatchObject({
+      deletedAt: null,
+      trigger: null,
+    });
+  });
+
   it.each([
     { declared: true, body: "says its length" },
     { declared: false, body: "comes in chunks" },

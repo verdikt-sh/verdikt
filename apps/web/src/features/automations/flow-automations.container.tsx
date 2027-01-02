@@ -10,25 +10,27 @@ import { buttonVariants } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { NotLoaded } from "~/features/automations/components/not-loaded";
 import { flowFaultOf } from "~/features/automations/lib/flow-fault";
+import { troubleOf } from "~/features/automations/lib/trigger-words";
 import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useNow } from "~/hooks/use-now";
 import { isSaved } from "~/lib/automation-cache";
-import { needOf } from "~/lib/automation-state";
+import { shownPauseOf } from "~/lib/automation-state";
 import { cn } from "~/lib/cn";
 import { lastRunText, occurrenceMark } from "~/lib/occurrence-words";
-import { scheduleWords } from "~/lib/schedule";
+import { startWords } from "~/lib/schedule";
 
 const NONE: readonly Automation[] = [];
 
 function State({ automation }: { automation: Automation }) {
   const now = useNow();
   const { enabled, lastRun } = automation;
-  const need = needOf(automation);
+  const need = troubleOf(automation);
+  const paused = enabled && shownPauseOf(automation) !== null;
   if (need !== null) {
     return (
       <span className="flex size-3.5" title={need}>
         <TriangleAlert aria-hidden="true" className="size-3.5 text-warning" />
-        <span className="sr-only">{enabled ? `Paused: ${need}` : need}</span>
+        <span className="sr-only">{paused ? `Paused: ${need}` : need}</span>
       </span>
     );
   }
@@ -47,8 +49,8 @@ function AutomationLine({ automation }: { automation: Automation }) {
   const content = (
     <>
       <span className="min-w-0 flex-1 truncate">{automation.name}</span>
-      <span className="shrink-0 text-note-muted">
-        {scheduleWords(automation.cron)}
+      <span className="max-w-1/2 shrink-0 truncate text-note-muted">
+        {startWords(automation.starts)}
       </span>
       <span className="flex min-w-3.5 shrink-0 justify-end">
         <State automation={automation} />
@@ -94,7 +96,7 @@ export function FlowAutomationsContainer() {
   return (
     <PageSection
       title="Automations"
-      description="Run it on a schedule"
+      description="Run it on a schedule, or each time a tool finds something"
       action={
         schedulable && (
           <Link

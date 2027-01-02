@@ -12,6 +12,7 @@ import {
   type OccurrenceRepositoryPort,
 } from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
 import type { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
+import { AutomationNeedsEventException } from "@repo/core/modules/automation/domain/automation/automation.exceptions";
 import type { AutomationPause } from "@repo/core/modules/automation/domain/automation/automation.types";
 import { OccurrenceAggregate } from "@repo/core/modules/automation/domain/occurrence/occurrence.aggregate";
 import {
@@ -26,35 +27,22 @@ import {
 } from "@repo/core/modules/automation/services/automation-check/automation-check.service";
 import { AutomationNoticeService } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
 import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
+import {
+  OccurrenceCheckService,
+  type ShownToApprove,
+} from "@repo/core/modules/automation/services/occurrence-check/occurrence-check.service";
 import { OccurrenceResultService } from "@repo/core/modules/automation/services/occurrence-result/occurrence-result.service";
-import { OccurrenceViewService } from "@repo/core/modules/automation/services/occurrence-view/occurrence-view.service";
+import { RunPlaceService } from "@repo/core/modules/automation/services/run-place/run-place.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
-import {
-  FlowService,
-  type ShownFlowTrust,
-  type ShownTool,
-} from "@repo/core/modules/flow/flow.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
-import { automationRunTitle } from "@repo/sdk/automation-title";
 
 const PROBLEM_LENGTH = 500;
-
-export interface ShownScript {
-  root: string;
-  script: string;
-  fingerprint: string;
-}
-
-export interface ShownToApprove {
-  scripts: readonly ShownScript[];
-  tools: readonly ShownTool[];
-  flowTrusts: readonly ShownFlowTrust[];
-}
 
 interface StartInput {
   automation: AutomationAggregate;
@@ -73,7 +61,8 @@ export class OccurrenceLaunchService {
     private readonly occurrences: OccurrenceRepositoryPort,
     private readonly turns: AutomationTurnService,
     private readonly checks: AutomationCheckService,
-    private readonly views: OccurrenceViewService,
+    private readonly startChecks: OccurrenceCheckService,
+    private readonly places: RunPlaceService,
     private readonly results: OccurrenceResultService,
     private readonly notice: AutomationNoticeService,
     private readonly repos: RepoService,
@@ -89,6 +78,12 @@ export class OccurrenceLaunchService {
 
   public async runNow(automationId: string): Promise<OccurrenceAggregate> {
     const automation = await this.turns.live(automationId);
+    if (await this.checks.needsEvent(automation)) {
+      throw new AutomationNeedsEventException(
+        "This automation takes something its flow needs from an event, so it cannot run without one.",
+        { metadata: { id: automationId } },
+      );
+    }
     const at = this.clock.now();
     const occurrence = OccurrenceAggregate.reserve({
       id: uuidV7(at),
@@ -157,7 +152,7 @@ export class OccurrenceLaunchService {
       shown.scripts.length + shown.tools.length + shown.flowTrusts.length >
       0
     ) {
-      await this.trust(automation, shown);
+      await this.startChecks.trust(held, { automation, shown });
     }
     const occurrence = await this.turns.changeOccurrence(held, (now) =>
       now.approve(this.clock.now()),
@@ -169,48 +164,12 @@ export class OccurrenceLaunchService {
   }
 
   public async skip(id: string): Promise<OccurrenceAggregate | null> {
-    const held = await this.occurrences.getById(id);
-    return held === null
+    const waiting = await this.occurrences.getById(id);
+    return waiting === null
       ? null
-      : this.turns.changeOccurrence(held, (now) =>
+      : this.turns.changeOccurrence(waiting, (now) =>
           now.setAside(this.clock.now()),
         );
-  }
-
-  private async trust(
-    automation: AutomationAggregate,
-    shown: ShownToApprove,
-  ): Promise<void> {
-    const check = await this.checks.of(
-      automation,
-      await this.checks.repoOf(automation.repo.id),
-    );
-    if (check.kind !== "held" || check.ask === null) {
-      return;
-    }
-    const questions = check.questions.filter((question) =>
-      shown.scripts.some(
-        ({ root, script, fingerprint }) =>
-          root === question.root &&
-          script === question.script &&
-          fingerprint === question.fingerprint,
-      ),
-    );
-    const tools = check.tools.filter((tool) =>
-      shown.tools.some(
-        ({ name, fingerprint }) =>
-          name === tool.name && fingerprint === tool.fingerprint,
-      ),
-    );
-    const flowTrusts = check.flowTrusts.filter((trust) =>
-      shown.flowTrusts.some(
-        ({ flow, fingerprint }) =>
-          flow === trust.flow && fingerprint === trust.fingerprint,
-      ),
-    );
-    if (questions.length + tools.length + flowTrusts.length > 0) {
-      await this.flows.trust({ ...check.ask, questions, tools, flowTrusts });
-    }
   }
 
   private async launched(occurrence: OccurrenceAggregate): Promise<void> {
@@ -219,12 +178,12 @@ export class OccurrenceLaunchService {
       return;
     }
     const automation = await this.present(occurrence.automationId);
-    if (automation === null || this.isLeftElsewhere(occurrence, automation)) {
+    if (automation === null || this.isLeft(occurrence, automation)) {
       await this.skipped(occurrence, "by-you");
       return;
     }
-    if (!occurrence.isApproved && (await this.stillWorks(occurrence))) {
-      await this.skipped(occurrence, "still-working");
+    if (!occurrence.isApproved && (await this.mustWait(occurrence))) {
+      await this.notNow(occurrence, "still-working");
       return;
     }
     const repo = await this.checks.repoOf(automation.repo.id);
@@ -235,17 +194,21 @@ export class OccurrenceLaunchService {
       await this.launched(occurrence);
       return;
     }
-    const check = await this.checks.of(automation, repo);
+    const check = await this.startChecks.of(occurrence, automation);
     if (await this.changedSince(automation)) {
       await this.launched(occurrence);
       return;
     }
     if (check.kind === "paused") {
       await this.pausedAs(automation, check.pause);
-      await this.skipped(occurrence, "paused");
+      await this.notNow(occurrence, "paused");
       return;
     }
     await this.pausedAs(automation, null);
+    if (check.kind === "unfit") {
+      await this.skipped(occurrence, "unfit");
+      return;
+    }
     if (check.kind === "held") {
       await this.held(occurrence, check.hold);
       return;
@@ -288,10 +251,9 @@ export class OccurrenceLaunchService {
         },
       },
       {
-        title: automationRunTitle(
-          occurrence.automationName,
-          occurrence.namedAt,
-        ),
+        title: await this.startChecks.titleOf(occurrence),
+        outside: ask.outside ?? null,
+        permissionCap: ask.permissionCap ?? null,
       },
     );
     await this.started(occurrence);
@@ -352,11 +314,30 @@ export class OccurrenceLaunchService {
     return automation === null || automation.isDeleted() ? null : automation;
   }
 
-  private isLeftElsewhere(
-    { trigger }: OccurrenceAggregate,
-    { runsHere }: AutomationAggregate,
+  private isLeft(
+    { trigger, isApproved }: OccurrenceAggregate,
+    { runsHere, followedTrigger }: AutomationAggregate,
   ): boolean {
-    return !runsHere && trigger !== "manual";
+    switch (trigger) {
+      case "manual":
+        return false;
+      case "event":
+        return !runsHere || (!isApproved && followedTrigger === null);
+      case "schedule":
+      case "catch-up":
+      default:
+        return !runsHere;
+    }
+  }
+
+  private mustWait({
+    id,
+    automationId,
+    eventId,
+  }: OccurrenceAggregate): Promise<boolean> {
+    return eventId === null
+      ? this.places.stillWorks(automationId)
+      : this.places.isTaken(automationId, { except: id });
   }
 
   private async changedSince(read: AutomationAggregate): Promise<boolean> {
@@ -367,14 +348,6 @@ export class OccurrenceLaunchService {
     taskId,
   }: Pick<OccurrenceAggregate, "taskId">): Promise<boolean> {
     return (await this.tasks.ownerOf(taskId)) !== null;
-  }
-
-  private async stillWorks({
-    automationId,
-  }: OccurrenceAggregate): Promise<boolean> {
-    const unsettled = await this.occurrences.findUnsettledOf(automationId);
-    const states = await this.views.statesOf(unsettled);
-    return [...states.values()].some(({ status }) => status === "working");
   }
 
   private async pausedAs(
@@ -407,9 +380,13 @@ export class OccurrenceLaunchService {
       now.reservedAgain(occurrence.taskId);
       now.held(hold, at);
       const automation = await this.present(now.automationId);
-      if (automation === null || this.isLeftElsewhere(now, automation)) {
+      if (automation === null || this.isLeft(now, automation)) {
         now.setAside(at);
-      } else if (others.some((other) => other.isNewerThan(now))) {
+      } else if (
+        others.some(
+          (other) => this.areRivals(other, now) && other.isNewerThan(now),
+        )
+      ) {
         now.skipped("replaced", at);
       } else {
         this.replace(others, { by: now, at });
@@ -423,10 +400,35 @@ export class OccurrenceLaunchService {
     { by, at }: { by: OccurrenceAggregate; at: Date },
   ): void {
     for (const other of others) {
-      if (!other.isNewerThan(by)) {
+      if (this.areRivals(other, by) && !other.isNewerThan(by)) {
         other.skipped("replaced", at);
       }
     }
+  }
+
+  private areRivals(
+    one: OccurrenceAggregate,
+    other: OccurrenceAggregate,
+  ): boolean {
+    return one.eventId === null && other.eventId === null;
+  }
+
+  private async notNow(
+    occurrence: OccurrenceAggregate,
+    reason: SkipReason,
+  ): Promise<void> {
+    await this.turns.changeOccurrence(occurrence, async (now) => {
+      const at = this.clock.now();
+      const automation = await this.present(now.automationId);
+      if (now.eventId === null) {
+        now.skipped(reason, at);
+      } else if ((automation?.followedTrigger ?? null) === null) {
+        now.skipped("by-you", at);
+      } else {
+        now.waitsAgain(at);
+      }
+      return true;
+    });
   }
 
   private async skipped(

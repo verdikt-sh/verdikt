@@ -6,11 +6,12 @@ import {
   type ToolCallRules,
   type ToolGateVerdict,
   type ToolQuestion,
+  type ToolTriggerCaller,
 } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 import type { ToolConfirm } from "@repo/core/modules/tool/domain/tool/tool.types";
 
 export interface ToolGateState {
-  caller: ToolCaller;
+  caller: ToolCaller | ToolTriggerCaller;
   rules: ToolCallRules;
   fingerprint: string;
   confirm: ToolConfirm;

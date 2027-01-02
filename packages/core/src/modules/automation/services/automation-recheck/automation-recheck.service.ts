@@ -4,7 +4,12 @@ import {
   AUTOMATION_REPOSITORY,
   type AutomationRepositoryPort,
 } from "@repo/core/modules/automation/database/automation/automation.repository.port";
+import {
+  TRIGGER_EVENT_REPOSITORY,
+  type TriggerEventRepositoryPort,
+} from "@repo/core/modules/automation/database/trigger-event/trigger-event.repository.port";
 import type { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
+import type { TriggerEventAggregate } from "@repo/core/modules/automation/domain/trigger-event/trigger-event.aggregate";
 import { AutomationCheckService } from "@repo/core/modules/automation/services/automation-check/automation-check.service";
 import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
@@ -35,6 +40,8 @@ export class AutomationRecheckService implements IEventHandler<RepoEvent> {
   public constructor(
     @Inject(AUTOMATION_REPOSITORY)
     private readonly automations: AutomationRepositoryPort,
+    @Inject(TRIGGER_EVENT_REPOSITORY)
+    private readonly events: TriggerEventRepositoryPort,
     private readonly checks: AutomationCheckService,
     private readonly turns: AutomationTurnService,
     private readonly repos: RepoService,
@@ -97,9 +104,13 @@ export class AutomationRecheckService implements IEventHandler<RepoEvent> {
     if (first === undefined) {
       return;
     }
+    const events = await this.nextEventsOf(automations);
     const pauses = await this.checks.pausesOf(
       await this.checks.repoOf(first.repo.id),
-      automations,
+      automations.map((automation) => ({
+        automation,
+        event: events.get(automation.id) ?? null,
+      })),
     );
     for (const [index, checked] of automations.entries()) {
       await this.logged(async () => {
@@ -110,6 +121,20 @@ export class AutomationRecheckService implements IEventHandler<RepoEvent> {
         );
       });
     }
+  }
+
+  private async nextEventsOf(
+    automations: readonly AutomationAggregate[],
+  ): Promise<Map<string, TriggerEventAggregate>> {
+    const found = await this.events.findNextQueuedOf(
+      automations
+        .filter(
+          ({ pause, followedTrigger }) =>
+            pause !== null && followedTrigger !== null,
+        )
+        .map(({ id }) => id),
+    );
+    return new Map(found.map((event) => [event.automationId, event]));
   }
 
   private async logged(work: () => Promise<void>): Promise<void> {

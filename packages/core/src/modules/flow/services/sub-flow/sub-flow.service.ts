@@ -291,6 +291,11 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
       });
       return { kind: "refused", reason: binding.reason };
     }
+    const outside = this.inputs.outsideIn(step.flow.inputs, {
+      argument: argument.given,
+      filled: null,
+      outside: this.subFlows.outsideArgument(step, run.snapshot),
+    });
     return {
       kind: "ready",
       snapshot: {
@@ -305,6 +310,7 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
         brought: [],
         skillVersions: step.flow.skillVersions,
         toolTrust: step.flow.toolTrust,
+        outside,
       },
     };
   }

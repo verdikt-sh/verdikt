@@ -3,10 +3,13 @@ import {
   AutomationService,
   type CreateAutomationInput,
 } from "@repo/core/modules/automation/automation.service";
+import type { ToolStart } from "@repo/core/modules/automation/domain/automation/automation.types";
 import type { AutomationDetailResponseDto } from "@repo/core/modules/automation/queries/get-automation/get-automation.response.dto";
 import type { OccurrenceResponseDto } from "@repo/core/modules/automation/queries/list-occurrences/list-occurrences.response.dto";
 import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import type { FakeNetworkAdapter } from "@repo/core/modules/network/adapters/network/fake-network.adapter";
+import { NETWORK_PORT } from "@repo/core/modules/network/adapters/network/network.port";
 import type { FakeNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/fake-notifier.adapter";
 import { NOTIFIER_PORT } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
 import { CoreScriptModule } from "@repo/core/modules/script/script.module";
@@ -31,12 +34,22 @@ steps:
     ask: Send the report?
 `;
 
+export const TOOL_START: ToolStart = {
+  kind: "tool",
+  tool: { level: "personal", name: "ready-tickets" },
+  values: { team: "platform" },
+  whose: { kind: "chosen", people: ["u1", "u2"] },
+  fills: { inputs: { client: "customer" }, launchText: null },
+  everyMinutes: 1,
+};
+
 const FETCH = "#!/bin/sh\necho fetch\n";
 
 export interface AutomationBed extends FlowBed {
   automations: AutomationService;
   flows: FlowService;
   notifier: FakeNotifierAdapter;
+  network: FakeNetworkAdapter;
   putFlow: (name: string, text: string) => void;
   putScript: (text: string) => void;
 }
@@ -77,6 +90,9 @@ export async function bootAutomations(
     automations: bed.module.get(AutomationService),
     flows: bed.module.get(FlowService),
     notifier: bed.module.get<symbol, FakeNotifierAdapter>(NOTIFIER_PORT),
+    network: bed.module.get<symbol, FakeNetworkAdapter>(NETWORK_PORT, {
+      strict: false,
+    }),
     putFlow,
     putScript,
   };
@@ -94,7 +110,7 @@ export async function createAutomation(
     launchText: null,
     inputs: { client: "acme" },
     agent: null,
-    cron: "0 8 * * *",
+    starts: { kind: "schedule", cron: "0 8 * * *" },
     ...input,
   });
   if (automation === null) {

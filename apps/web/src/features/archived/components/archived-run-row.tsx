@@ -1,7 +1,3 @@
-import {
-  automationRunTitle,
-  automationStampOf,
-} from "@repo/sdk/automation-title";
 import { Link } from "@tanstack/react-router";
 
 import { useArchivedRun } from "~/api/archive.queries";
@@ -18,6 +14,7 @@ import { useNow } from "~/hooks/use-now";
 import { formatAge } from "~/lib/age";
 import { archivedTaskLink } from "~/lib/archived-link";
 import { MESSAGES } from "~/lib/messages";
+import { occurrenceStamp, occurrenceTitle } from "~/lib/occurrence-title";
 
 type RunRow = Extract<ArchivedRow, { kind: "run" }>;
 
@@ -50,6 +47,7 @@ export function ArchivedRunRow({
   }
   const { namedAt, status } = run.occurrence;
   const at = new Date(namedAt);
+  const name = occurrenceStamp(run.occurrence);
   const text = archivedRunText(run);
   return (
     <div role="listitem" className="@container h-full">
@@ -58,7 +56,9 @@ export function ArchivedRunRow({
           {...archivedTaskLink(task.id)}
           className="flex min-w-0 items-center gap-1 pl-2 @sm:pl-11 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
         >
-          <span className="truncate tabular-nums">{automationStampOf(at)}</span>
+          <span title={name} className="truncate tabular-nums">
+            {name}
+          </span>
           {status === "failed" && (
             <span className="@2xl:hidden">
               <OccurrenceMark mark="failed" label={text} />
@@ -80,7 +80,10 @@ export function ArchivedRunRow({
             onRestore={() => {
               restore.onRestoreRun({
                 id: task.id,
-                title: automationRunTitle(automation.name, at),
+                title: occurrenceTitle({
+                  ...run.occurrence,
+                  automationName: automation.name,
+                }),
               });
             }}
           />

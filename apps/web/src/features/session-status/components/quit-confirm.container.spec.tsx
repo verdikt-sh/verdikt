@@ -20,7 +20,12 @@ import { taskListQuery } from "~/lib/host-queries";
 const host = vi.hoisted(() => ({
   answers: [] as QuitAnswer[],
   requests: new Set<(subject: QuitSubject) => void>(),
-  list: { tasks: [], flowConversations: [], toolConversations: [] } as TaskList,
+  list: {
+    tasks: [],
+    flowConversations: [],
+    toolConversations: [],
+    automationRuns: [],
+  } as TaskList,
 }));
 
 vi.mock("zustand", () => import("~/__tests__/resettable-stores"));
@@ -114,7 +119,12 @@ beforeEach(() => {
   resetStores();
   host.answers.length = 0;
   host.requests.clear();
-  host.list = { tasks: [], flowConversations: [], toolConversations: [] };
+  host.list = {
+    tasks: [],
+    flowConversations: [],
+    toolConversations: [],
+    automationRuns: [],
+  };
 });
 
 it("answers quit at once when no session is working, and shows nothing", () => {
@@ -122,6 +132,7 @@ it("answers quit at once when no session is working, and shows nothing", () => {
     tasks: [task(1, [session(1, "idle"), session(2, "needs-input")])],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   requestQuit();
@@ -135,6 +146,7 @@ it("asks when only a script runs, and names it with its task", async () => {
     tasks: [task(1, [session(1, "idle")])],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const actions = renderHook(() => useLiveScriptActions()).result.current;
   act(() => {
@@ -168,6 +180,7 @@ it("asks about the sessions working by their live status, not the listed one, ma
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const actions = renderHook(() => useSessionStatusActions()).result.current;
   act(() => {
@@ -208,6 +221,7 @@ it("reads the titles from the task list while it asks", async () => {
     tasks: [task(1, [session(1, "working")])],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   requestQuit();
   await screen.findByRole("dialog");
@@ -217,6 +231,7 @@ it("reads the titles from the task list while it asks", async () => {
     tasks: [task(1, [renamed])],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   };
   act(() => {
     queryClient.setQueryData(taskListQuery().queryKey, host.list);
@@ -232,6 +247,7 @@ it("answers keep when the user keeps working, and closes the dialog", async () =
     tasks: [task(1, [session(1, "working")])],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   requestQuit();
   await screen.findByRole("dialog");
@@ -247,6 +263,7 @@ it("answers quit on ⌘↵", async () => {
     tasks: [task(1, [session(1, "working")])],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   requestQuit();
   await screen.findByRole("dialog");
@@ -261,6 +278,7 @@ it("asks about the window when it is the window that closes, and lets it close o
     tasks: [task(1, [session(1, "working")])],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   requestQuit("window");
@@ -281,6 +299,7 @@ it("lets the window close at once when no session is working", () => {
     tasks: [task(1, [session(1, "idle")])],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   requestQuit("window");
@@ -294,6 +313,7 @@ it("asks about the app when it quits while the window question is shown", async 
     tasks: [task(1, [session(1, "working")])],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   requestQuit("window");
   await screen.findByRole("dialog", { name: "Close the window" });
@@ -315,6 +335,7 @@ it("gives the keyboard back to what had it once the user keeps working", async (
     tasks: [task(1, [session(1, "working")])],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   requestQuit("window");
   await screen.findByRole("dialog");
@@ -335,6 +356,7 @@ it("stops listening once it leaves the page", () => {
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
 
   view.unmount();
@@ -347,6 +369,7 @@ it("asks when a session that tells no status may be working", async () => {
     tasks: [task(1, [session(1, "idle"), session(2, "idle")])],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   const { apply } = renderHook(() => useSessionStatusActions()).result.current;
   act(() => {

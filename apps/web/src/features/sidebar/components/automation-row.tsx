@@ -3,11 +3,11 @@ import { CalendarClock, ChevronRight } from "lucide-react";
 
 import {
   AutomationMark,
-  PausedMark,
+  WarningMark,
 } from "~/features/sidebar/components/automation-mark";
 import { WaitingMarks } from "~/features/sidebar/components/waiting-marks";
 import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
-import { pauseNeed } from "~/lib/automation-state";
+import { pauseNeed, stopWords } from "~/lib/automation-state";
 import { messageOf } from "~/lib/messages";
 
 type AutomationRowProps = {
@@ -15,8 +15,13 @@ type AutomationRowProps = {
   selected: boolean;
 };
 
-function pausedName({ automation, pause }: AutomationRowProps["row"]): string {
-  if (pause === null) return messageOf("MARK.PAUSED_ONE").text;
+function warningOf({
+  automation,
+  pause,
+}: AutomationRowProps["row"]): string | null {
+  if (pause === null) {
+    return stopWords(automation);
+  }
   const need = pauseNeed({ ...automation, pause });
   return messageOf("MARK.PAUSED", {
     need: `${need.charAt(0).toLowerCase()}${need.slice(1)}`,
@@ -25,6 +30,7 @@ function pausedName({ automation, pause }: AutomationRowProps["row"]): string {
 
 export function AutomationRow({ row, selected }: AutomationRowProps) {
   const { automation } = row;
+  const warning = warningOf(row);
   return (
     <div
       id={`row-${row.key}`}
@@ -70,7 +76,7 @@ export function AutomationRow({ row, selected }: AutomationRowProps) {
       )}{" "}
       {row.waits !== null && <WaitingMarks waits={row.waits} />}{" "}
       {row.mark !== null && <AutomationMark mark={row.mark} />}{" "}
-      {row.pause !== null && <PausedMark name={pausedName(row)} />}
+      {warning !== null && <WarningMark name={warning} />}
     </div>
   );
 }

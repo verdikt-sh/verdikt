@@ -1,3 +1,5 @@
+import type { AutomationStart } from "@repo/sdk";
+
 export const REPEATS = [
   "hour",
   "day",
@@ -25,6 +27,8 @@ export const DEFAULT_CRON = "0 8 * * 1-5";
 export const DEFAULT_AT = "08:00";
 
 const EVERY_HOUR = "0 * * * *";
+
+const UNKNOWN_START = "0 0 30 2 *";
 
 const DAILY = /^(\d{1,2}) (\d{1,2}) (\*|1) \* (\*|1-5|[0-7])$/u;
 
@@ -139,4 +143,17 @@ export function scheduleWords(cron: string): string {
   return timed === null || days === null
     ? tidy(cron)
     : `${days} at ${timed.at}`;
+}
+
+export function isUnknownStart(starts: AutomationStart): boolean {
+  return starts.kind === "schedule" && tidy(starts.cron) === UNKNOWN_START;
+}
+
+export function startWords(starts: AutomationStart): string {
+  if (isUnknownStart(starts)) {
+    return "Needs a newer Verdikt";
+  }
+  return starts.kind === "schedule"
+    ? scheduleWords(starts.cron)
+    : starts.tool.name;
 }

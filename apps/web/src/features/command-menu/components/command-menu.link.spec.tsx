@@ -147,6 +147,7 @@ beforeEach(() => {
     tasks: [TASK],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   host.checkPaths.mockResolvedValue({
     paths: [{ path: "plan.md", kind: "markdown" }],
@@ -195,6 +196,7 @@ async function renderMenu(server: unknown) {
     tasks: [TASK],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   queryClient.setQueryData(serverQuery().queryKey, server as never);
   queryClient.setQueryData(

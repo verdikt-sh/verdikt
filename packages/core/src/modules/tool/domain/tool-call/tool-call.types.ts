@@ -48,7 +48,13 @@ export type ToolCaller =
   | ToolNotificationCaller
   | ToolAsker;
 
-export function isToolAsker(caller: ToolCaller): caller is ToolAsker {
+export interface ToolTriggerCaller {
+  kind: "trigger";
+}
+
+export function isToolAsker(
+  caller: ToolCaller | ToolTriggerCaller,
+): caller is ToolAsker {
   return caller.kind === "agent" || caller.kind === "flow";
 }
 

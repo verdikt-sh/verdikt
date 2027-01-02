@@ -130,6 +130,7 @@ function taskList(sessions: readonly string[]): TaskList {
     ],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   } as unknown as TaskList;
 }
 
@@ -546,6 +547,7 @@ it("closes a comment's banner when its task is archived or deleted", async () =>
       tasks: [],
       flowConversations: [],
       toolConversations: [],
+      automationRuns: [],
     });
   });
 
@@ -641,6 +643,7 @@ it("opens a session in the space of its task", async () => {
     tasks: list.tasks.map((task) => ({ ...task, orgId: NORTHWIND })),
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   arrive(notification({ title: "Reply" }));
 
@@ -769,6 +772,7 @@ function listWithConversation(): TaskList {
   return {
     tasks: [],
     toolConversations: [],
+    automationRuns: [],
     flowConversations: list.tasks.map((task) => ({
       task,
       sessionId: SESSION,
@@ -821,6 +825,7 @@ it("opens the page of a tool conversation from its banner, and stays silent ther
   act(() => {
     queryClient.setQueryData(taskListQuery().queryKey, {
       tasks: [],
+      automationRuns: [],
       flowConversations: [],
       toolConversations: [toolConversation({ task, sessionId: SESSION })],
     });

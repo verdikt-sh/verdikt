@@ -16,5 +16,6 @@ export interface FlowSnapshotLaunch {
   effort: SessionEffort | null;
   serverCode: ServerCode[];
   permissionMode: SessionPermissionMode;
+  permissionCap: SessionPermissionMode | null;
   fastMode: boolean;
 }

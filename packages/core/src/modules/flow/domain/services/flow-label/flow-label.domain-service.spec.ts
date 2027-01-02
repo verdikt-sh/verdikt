@@ -91,6 +91,7 @@ describe("FlowLabelDomainService", () => {
         { key: "project", value: "reports" },
       ],
       refused: null,
+      refusedInput: null,
     });
   });
 });

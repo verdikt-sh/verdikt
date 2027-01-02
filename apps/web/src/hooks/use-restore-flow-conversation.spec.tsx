@@ -77,6 +77,7 @@ beforeEach(() => {
     tasks: [],
     flowConversations: [],
     toolConversations: [],
+    automationRuns: [],
   });
   host.restore.mockResolvedValue(RESTORED);
 });

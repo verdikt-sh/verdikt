@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   cronOf,
+  isUnknownStart,
   pickOf,
   type Repeat,
   scheduleWords,
+  startWords,
   takesTime,
 } from "~/lib/schedule";
 
@@ -68,8 +70,38 @@ describe("the words of a schedule", () => {
     expect(scheduleWords("0 6 * * 7")).toBe("Sundays at 06:00");
   });
 
+  it("names the tool that starts an automation in place of a schedule", () => {
+    expect(startWords({ kind: "schedule", cron: "0 6 * * 5" })).toBe(
+      "Fridays at 06:00",
+    );
+    expect(
+      startWords({
+        kind: "tool",
+        tool: { level: "personal", name: "ready-tickets" },
+        values: {},
+        whose: { kind: "mine" },
+        fills: { inputs: {}, launchText: null },
+        everyMinutes: 1,
+      }),
+    ).toBe("ready-tickets");
+  });
+
   it("shows any other cron as it is written", () => {
     expect(scheduleWords("*/5  8-18 * * 1-5")).toBe("*/5 8-18 * * 1-5");
     expect(scheduleWords("0 8 1 * 1")).toBe("0 8 1 * 1");
+  });
+});
+
+describe("what a later version of Verdikt wrote", () => {
+  it("asks for a newer Verdikt rather than showing a date that never comes", () => {
+    const starts = { kind: "schedule", cron: "0 0 30 2 *" } as const;
+    expect(isUnknownStart(starts)).toBe(true);
+    expect(startWords(starts)).toBe("Needs a newer Verdikt");
+  });
+
+  it("does not mistake a schedule for it", () => {
+    expect(isUnknownStart({ kind: "schedule", cron: "0 0 28 2 *" })).toBe(
+      false,
+    );
   });
 });

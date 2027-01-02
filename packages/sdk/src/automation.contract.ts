@@ -6,15 +6,17 @@ import {
   shownFlowTrustsSchema,
   startFlowTrustSchema,
   startQuestionSchema,
+  toolLevelSchema,
+  toolNameSchema,
 } from "./flow-local.js";
-import {
-  agentIdSchema,
-  effortSchema,
-  modelSchema,
-  permissionModeSchema,
-} from "./preference.contract.js";
+import { automationAgentSchema } from "./preference.contract.js";
 import { PROMPT_MAX_LENGTH } from "./task-title.js";
-import { shownToolSchema, startToolSchema } from "./tool.contract.js";
+import {
+  shownToolSchema,
+  startToolSchema,
+  toolTrustedSchema,
+  trustToolInputSchema,
+} from "./tool.contract.js";
 
 export const schedulePartSchema = z.enum([
   "minute",
@@ -33,7 +35,7 @@ export const scheduleProblemSchema = z.strictObject({
 export const automationInputFaultSchema = z.strictObject({
   name: z.string(),
   label: z.string().nullable(),
-  kind: z.enum(["missing", "invalid", "unknown"]),
+  kind: z.enum(["missing", "invalid", "unknown", "not-for-events"]),
 });
 
 export const automationPauseSchema = z.strictObject({
@@ -64,6 +66,7 @@ export const occurrenceHoldSchema = z.strictObject({
 });
 
 export const occurrenceStatusSchema = z.enum([
+  "queued",
   "starting",
   "held",
   "missed",
@@ -76,16 +79,53 @@ export const occurrenceStatusSchema = z.enum([
   "canceled",
 ]);
 
+export const triggerEventSchema = z.strictObject({
+  id: z.uuid(),
+  title: z.string(),
+  by: z
+    .strictObject({ id: z.string(), name: z.string().nullable() })
+    .nullable(),
+  at: z.string(),
+});
+
+export const triggerFailureSchema = z.strictObject({
+  reason: z.enum(["offline", "down", "broken"]),
+  since: z.string(),
+  problem: z.string().nullable(),
+});
+
+export const triggerStopSchema = triggerFailureSchema.extend({
+  reason: z.enum([
+    "key-refused",
+    "tool-missing",
+    "tool-changed",
+    "tool-untrusted",
+    "secret-missing",
+    "burst",
+    "too-many-runs",
+  ]),
+});
+
+export const triggerReadingSchema = z.strictObject({
+  lookedAt: z.string().nullable(),
+  nextLookAt: z.string().nullable(),
+  failure: triggerFailureSchema.nullable(),
+  stop: triggerStopSchema.nullable(),
+  queued: z.number().int(),
+  asked: z.number().int(),
+});
+
 export const occurrenceSchema = z.strictObject({
   id: z.uuid(),
   automationId: z.uuid(),
   automationName: z.string(),
-  trigger: z.enum(["schedule", "catch-up", "manual"]),
+  trigger: z.enum(["schedule", "catch-up", "manual", "event"]),
+  event: triggerEventSchema.nullable(),
   scheduledFor: z.string().nullable(),
   namedAt: z.string(),
   status: occurrenceStatusSchema,
   skipReason: z
-    .enum(["still-working", "by-you", "replaced", "paused"])
+    .enum(["still-working", "by-you", "replaced", "paused", "unfit"])
     .nullable(),
   lateReason: z.enum(["asleep", "closed"]).nullable(),
   missed: z
@@ -112,6 +152,32 @@ export const occurrenceDetailSchema = z.strictObject({
   flowTrusts: z.array(startFlowTrustSchema),
 });
 
+export const automationTriggerSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("tool"),
+    tool: z.strictObject({ level: toolLevelSchema, name: toolNameSchema }),
+    values: z.record(z.string(), z.string().max(100_000)),
+    whose: z.discriminatedUnion("kind", [
+      z.strictObject({ kind: z.literal("mine") }),
+      z.strictObject({
+        kind: z.literal("chosen"),
+        people: z.array(z.string().min(1)),
+      }),
+      z.strictObject({ kind: z.literal("everyone") }),
+    ]),
+    fills: z.strictObject({
+      inputs: z.record(z.string(), z.string().min(1)),
+      launchText: z.string().min(1).nullable(),
+    }),
+    everyMinutes: z.number().int().min(1).max(60),
+  }),
+]);
+
+export const automationStartSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("schedule"), cron: z.string().max(200) }),
+  automationTriggerSchema,
+]);
+
 export const automationSchema = z.strictObject({
   id: z.uuid(),
   name: z.string(),
@@ -125,23 +191,16 @@ export const automationSchema = z.strictObject({
     name: z.string(),
     remote: z.string().nullable(),
   }),
-  cron: z.string(),
+  starts: automationStartSchema,
   enabled: z.boolean(),
   pause: automationPauseSchema.nullable(),
   nextRunAt: z.string().nullable(),
   runsHere: z.boolean(),
   repoMissing: z.boolean(),
   missingSecrets: z.array(z.string()),
+  reading: triggerReadingSchema.nullable(),
   lastRun: occurrenceSchema.nullable(),
   runs: z.array(occurrenceSchema),
-});
-
-export const automationAgentSchema = z.strictObject({
-  id: agentIdSchema,
-  model: modelSchema,
-  effort: effortSchema,
-  permissionMode: permissionModeSchema,
-  fastMode: z.boolean(),
 });
 
 export const automationDetailSchema = z.strictObject({
@@ -152,6 +211,9 @@ export const automationDetailSchema = z.strictObject({
     z.strictObject({ name: z.string(), kept: z.boolean() }),
   ),
   agent: automationAgentSchema.nullable(),
+  needsEvent: z.boolean(),
+  askedEvents: z.array(triggerEventSchema),
+  queued: z.array(occurrenceSchema).max(100),
 });
 
 export const automationListInputSchema = z.strictObject({
@@ -174,7 +236,7 @@ export const automationFieldsSchema = z.strictObject({
   launchText: z.string().max(PROMPT_MAX_LENGTH).nullable(),
   inputs: z.record(z.string(), z.string().max(100_000)),
   agent: automationAgentSchema.optional(),
-  cron: z.string().max(200),
+  starts: automationStartSchema,
 });
 
 export const createAutomationInputSchema = automationFieldsSchema.extend({
@@ -193,6 +255,7 @@ export const automationErrorsSchema = z.strictObject({
   launchText: z.enum(["missing", "too-long"]).nullable(),
   inputs: z.array(automationInputFaultSchema),
   secrets: z.enum(["not-kept"]).nullable(),
+  tool: z.enum(["not-personal"]).nullable(),
   cron: scheduleProblemSchema.nullable(),
 });
 
@@ -212,6 +275,22 @@ export const foundOccurrenceSchema = z.strictObject({
 export const turnAutomationInputSchema = z.strictObject({
   id: z.uuid(),
   enabled: z.boolean(),
+});
+
+export const answerBurstInputSchema = automationInputSchema.extend({
+  burstAt: z.iso.datetime(),
+  start: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.enum(["all", "none"]) }),
+    z.strictObject({
+      kind: z.literal("chosen"),
+      eventIds: z.array(z.uuid()).min(1).max(100),
+    }),
+  ]),
+});
+
+export const burstAnsweredSchema = foundAutomationSchema.extend({
+  outcome: z.enum(["answered", "gone"]),
+  queued: z.number().int(),
 });
 
 export const automationRemovedSchema = z.strictObject({ id: z.uuid() });
@@ -259,6 +338,7 @@ export const runsOfTasksSchema = z.strictObject({
       occurrenceId: z.uuid(),
       automationId: z.uuid(),
       automationName: z.string(),
+      eventTitle: z.string().nullable(),
       namedAt: z.string(),
       automationRemoved: z.boolean(),
     }),
@@ -341,6 +421,10 @@ export const automationContract = {
   occurrence: oc.input(occurrenceInputSchema).output(occurrenceDetailSchema),
   approve: oc.input(approveOccurrenceInputSchema).output(foundOccurrenceSchema),
   skip: oc.input(occurrenceInputSchema).output(foundOccurrenceSchema),
+  look: oc.input(automationInputSchema).output(foundAutomationSchema),
+  resume: oc.input(automationInputSchema).output(foundAutomationSchema),
+  answerBurst: oc.input(answerBurstInputSchema).output(burstAnsweredSchema),
+  trustTool: oc.input(trustToolInputSchema).output(toolTrustedSchema),
   runsOfTasks: oc.input(runsOfTasksInputSchema).output(runsOfTasksSchema),
   preview: oc.input(previewScheduleInputSchema).output(schedulePreviewSchema),
   flowAsks: oc.input(flowAsksInputSchema).output(flowAsksSchema),
@@ -359,6 +443,12 @@ export type AutomationPause = z.infer<typeof automationPauseSchema>;
 export type OccurrenceHold = z.infer<typeof occurrenceHoldSchema>;
 export type Occurrence = z.infer<typeof occurrenceSchema>;
 export type OccurrenceDetail = z.infer<typeof occurrenceDetailSchema>;
+export type TriggerEvent = z.infer<typeof triggerEventSchema>;
+export type TriggerFailure = z.infer<typeof triggerFailureSchema>;
+export type TriggerStop = z.infer<typeof triggerStopSchema>;
+export type TriggerReading = z.infer<typeof triggerReadingSchema>;
+export type AutomationTrigger = z.infer<typeof automationTriggerSchema>;
+export type AutomationStart = z.infer<typeof automationStartSchema>;
 export type Automation = z.infer<typeof automationSchema>;
 export type AutomationAgent = z.infer<typeof automationAgentSchema>;
 
@@ -380,6 +470,8 @@ export type OccurrenceInput = z.infer<typeof occurrenceInputSchema>;
 export type ApproveOccurrenceInput = z.infer<
   typeof approveOccurrenceInputSchema
 >;
+export type AnswerBurstInput = z.infer<typeof answerBurstInputSchema>;
+export type BurstAnswered = z.infer<typeof burstAnsweredSchema>;
 export type RunsOfTasksInput = z.infer<typeof runsOfTasksInputSchema>;
 export type RunsOfTasks = z.infer<typeof runsOfTasksSchema>;
 export type PreviewScheduleInput = z.infer<typeof previewScheduleInputSchema>;

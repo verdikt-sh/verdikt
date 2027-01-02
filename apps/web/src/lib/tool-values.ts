@@ -103,6 +103,17 @@ export function valueProblem(
   );
 }
 
+export function rangeText({
+  min,
+  max,
+}: Pick<ToolInput, "min" | "max">): string | null {
+  if (min !== null && max !== null) {
+    return `From ${String(min)} to ${String(max)}`;
+  }
+  if (min !== null) return `At least ${String(min)}`;
+  return max === null ? null : `At most ${String(max)}`;
+}
+
 export function givenText({ values, arguments: rest }: ToolGiven): string {
   return [...Object.values(values).flat(), ...rest].join(", ");
 }
