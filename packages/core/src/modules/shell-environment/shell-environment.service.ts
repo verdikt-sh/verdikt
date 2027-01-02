@@ -8,6 +8,7 @@ import {
 import {
   knownPaths,
   mergePaths,
+  movesConfig,
   withoutAgentSession,
 } from "@repo/core/libs/process/shell-environment";
 import type { HostPlatform } from "@repo/core/modules/config/config.config";
@@ -67,6 +68,9 @@ export class ShellEnvironmentService implements OnApplicationBootstrap {
   private stopped = false;
   private reading: Promise<void> | null = null;
   private readonly abort = new AbortController();
+  private readEarly = false;
+  private outdated = false;
+  private readonly outdatedListeners: (() => void)[] = [];
 
   public constructor(
     @Inject(SHELL_ENVIRONMENT_PORT)
@@ -88,6 +92,22 @@ export class ShellEnvironmentService implements OnApplicationBootstrap {
     this.begin();
     if (this.snapshot === null) {
       await this.reading;
+    }
+  }
+
+  public earlyEnvironment(): Record<string, string> | null {
+    this.begin();
+    if (this.snapshot !== null || this.reading === null || this.stopped) {
+      return null;
+    }
+    this.readEarly = true;
+    return this.agentEnvironment({});
+  }
+
+  public onEarlyReadsOutdated(listener: () => void): void {
+    this.outdatedListeners.push(listener);
+    if (this.outdated) {
+      listener();
     }
   }
 
@@ -198,6 +218,21 @@ export class ShellEnvironmentService implements OnApplicationBootstrap {
     void this.read();
   }
 
+  private tellIfOutdated(shell: Record<string, string>): void {
+    const { launchEnv, home } = this.port.context();
+    if (
+      this.outdated ||
+      !this.readEarly ||
+      !movesConfig(launchEnv, { shell, home })
+    ) {
+      return;
+    }
+    this.outdated = true;
+    for (const listener of this.outdatedListeners) {
+      listener();
+    }
+  }
+
   private read(): Promise<void> {
     this.reading ??= this.runAttempts().finally(() => {
       this.reading = null;
@@ -221,6 +256,7 @@ export class ShellEnvironmentService implements OnApplicationBootstrap {
           mode,
           variables: Object.keys(result.env).length,
         });
+        this.tellIfOutdated(result.env);
         return;
       }
       const { reason, detail, stderr } = result;

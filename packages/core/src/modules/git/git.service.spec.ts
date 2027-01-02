@@ -13,17 +13,25 @@ import type { ShellEnvironmentService } from "@repo/core/modules/shell-environme
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const APPLE_SHIM = "/usr/bin/git";
+const FAKE_VERSION = "git version 2.50.0";
 const ROOT = "/fake/repo";
 
 function shellWith(path: string): ShellEnvironmentService {
   const shell: Pick<
     ShellEnvironmentService,
-    "whenUsable" | "agentEnvironment"
+    "whenUsable" | "earlyEnvironment" | "agentEnvironment"
   > = {
     whenUsable: () => Promise.resolve(),
+    earlyEnvironment: () => null,
     agentEnvironment: (extra) => ({ PATH: path, ...extra }),
   };
   return shell as ShellEnvironmentService;
+}
+
+async function isPending(work: Promise<unknown>): Promise<boolean> {
+  const pending = Symbol("pending");
+  const later = new Promise((resolve) => setImmediate(() => resolve(pending)));
+  return (await Promise.race([work, later])) === pending;
 }
 
 describe("GitService", () => {
@@ -244,4 +252,153 @@ describe("GitService", () => {
       await expect(service.branches(ROOT)).resolves.toEqual(["main"]);
     },
   );
+
+  function readingShell(early: string) {
+    const answered = Promise.withResolvers<void>();
+    let read = false;
+    const shell: Pick<
+      ShellEnvironmentService,
+      "whenUsable" | "earlyEnvironment" | "agentEnvironment"
+    > = {
+      whenUsable: () => answered.promise,
+      earlyEnvironment: () => (read ? null : { PATH: early }),
+      agentEnvironment: (extra) => ({ PATH: "/fake/bin", ...extra }),
+    };
+    const service = new GitService(
+      port,
+      shell as ShellEnvironmentService,
+      new FakeGitSwitchAdapter(port),
+      new FakeGitHistoryAdapter(),
+    );
+    return {
+      service,
+      answer: () => {
+        read = true;
+        answered.resolve();
+      },
+    };
+  }
+
+  describe("while the login shell is still read", () => {
+    const OLD_GIT = "/old/bin/git";
+
+    it("reads a repo's refs and files with the git of the early environment, even once a command waits", async () => {
+      const { service, answer } = readingShell("/fake/bin");
+      const command = service.worktrees(ROOT);
+      const reads = [
+        service.head(ROOT),
+        service.userName(ROOT, { early: true }),
+        service.currentBranch(ROOT),
+        service.baseRef(ROOT),
+        service.refAt(ROOT, "refs/heads/main"),
+        service.branchRefs(ROOT),
+        service.mergeBase({ root: ROOT, from: "a", to: "b" }),
+        service.remoteRefsFolder(ROOT),
+        service.treeFile({
+          root: ROOT,
+          commit: "HEAD",
+          path: "a",
+          maxBytes: 1,
+        }),
+        service.treeFiles({
+          root: ROOT,
+          commit: "HEAD",
+          folder: "a",
+          keep: () => true,
+          maxBytes: 1,
+        }),
+      ];
+
+      await Promise.allSettled(reads);
+
+      await expect(isPending(command)).resolves.toBe(true);
+      answer();
+      await command;
+    });
+
+    it.each([
+      {
+        what: "a fetch",
+        call: (git: GitService) => git.fetch(ROOT, "origin"),
+      },
+      {
+        what: "the user's name",
+        call: (git: GitService) => git.userName(ROOT),
+      },
+      {
+        what: "the changes a removal would lose",
+        call: (git: GitService) => git.uncommitted({ worktree: ROOT }),
+      },
+      {
+        what: "the worktrees",
+        call: (git: GitService) => git.worktrees(ROOT),
+      },
+      {
+        what: "a commit's hash",
+        call: (git: GitService) =>
+          git.commitOf({ root: ROOT, revision: "HEAD" }),
+      },
+      {
+        what: "a repository to add",
+        call: (git: GitService) => git.findRepository(ROOT),
+      },
+    ])("keeps $what waiting", async ({ call }) => {
+      const { service, answer } = readingShell("/fake/bin");
+      await service.head(ROOT);
+
+      const waiting = call(service);
+
+      await expect(isPending(waiting)).resolves.toBe(true);
+      answer();
+      await Promise.allSettled([waiting]);
+    });
+
+    it.each([
+      { why: "none is found early", early: "/gone/bin", printed: FAKE_VERSION },
+      {
+        why: "the early one is too old",
+        early: "/old/bin",
+        printed: "git version 2.1",
+      },
+      { why: "the early one does not run", early: "/old/bin", printed: null },
+    ])("waits for the shell's git when $why", async ({ early, printed }) => {
+      port.executables.set(OLD_GIT, printed);
+      const heads = vi.spyOn(port, "head");
+      const { service, answer } = readingShell(early);
+
+      const head = service.head(ROOT);
+
+      await expect(isPending(head)).resolves.toBe(true);
+      answer();
+      await head;
+      expect(heads.mock.calls.map(([{ git }]) => git)).toEqual([FAKE_GIT]);
+    });
+
+    it("waits when the early git is Apple's shim without the developer tools", async () => {
+      port.executables.set(APPLE_SHIM, FAKE_VERSION);
+      port.developerTools = false;
+      const { service, answer } = readingShell("/usr/bin");
+
+      const head = service.head(ROOT);
+
+      await expect(isPending(head)).resolves.toBe(true);
+      answer();
+      await expect(head).resolves.toEqual(expect.any(String));
+    });
+
+    it("leaves the early git for the shell's as soon as it answers", async () => {
+      port.executables.set(OLD_GIT, FAKE_VERSION);
+      const heads = vi.spyOn(port, "head");
+      const { service, answer } = readingShell("/old/bin");
+
+      await service.head(ROOT);
+      answer();
+      await service.head(ROOT);
+
+      expect(heads.mock.calls.map(([{ git }]) => git)).toEqual([
+        OLD_GIT,
+        FAKE_GIT,
+      ]);
+    });
+  });
 });

@@ -1,6 +1,8 @@
 import { isAbsolute, join } from "node:path";
 
 import { LruMap } from "@repo/core/libs/cache/lru-map";
+import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
+import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
 import { isRunnableFile } from "@repo/core/libs/fs/is-runnable-file";
 import {
   succeeded,
@@ -20,7 +22,10 @@ import type { ShellEnvironmentService } from "@repo/core/modules/shell-environme
 
 export interface GitExecutableOptions {
   processes: Pick<ProcessService, "run">;
-  shell: Pick<ShellEnvironmentService, "agentEnvironment" | "whenUsable">;
+  shell: Pick<
+    ShellEnvironmentService,
+    "agentEnvironment" | "earlyEnvironment" | "whenUsable"
+  >;
   logger: Pick<LoggerPort, "warn">;
   needsDeveloperTools: boolean;
 }
@@ -31,6 +36,16 @@ export interface GitInternalOptions {
   overrides?: string[];
   input?: Uint8Array;
   env?: Record<string, string>;
+}
+
+interface GitUserRun {
+  invocation: GitReadInvocation;
+  timeoutMs: number;
+}
+
+interface GitEarlyRead {
+  early: (inherited: Record<string, string>) => Promise<RunOutput>;
+  settled: (git: string) => Promise<RunOutput>;
 }
 
 export interface GitSnapshotStep {
@@ -67,6 +82,10 @@ const INTERNAL_ENV = {
   LC_ALL: "C",
 };
 
+function isAnswer({ exit, timedOut }: RunOutput): boolean {
+  return !timedOut && exit.code !== null && exit.code <= NO_MATCH_EXIT;
+}
+
 export class GitExecutableClient {
   private readonly told = new LruMap<true>(FAILURES_TOLD_MAX_LENGTH);
 
@@ -86,14 +105,14 @@ export class GitExecutableClient {
       return true;
     }
     const ran = await this.launched(
-      this.internal({ git: XCODE_SELECT, args: ["-p"], cwd: "/" }),
+      this.probed({ git: XCODE_SELECT, args: ["-p"], cwd: "/" }),
     );
     return ran !== null && succeeded(ran);
   }
 
   public async version(executable: string): Promise<string | null> {
     const ran = await this.launched(
-      this.internal({ git: executable, args: ["version"], cwd: "/" }),
+      this.probed({ git: executable, args: ["version"], cwd: "/" }),
     );
     return ran !== null && succeeded(ran) ? text(ran.output) : null;
   }
@@ -131,24 +150,22 @@ export class GitExecutableClient {
     return false;
   }
 
+  public async read(
+    invocation: GitReadInvocation,
+    options: GitInternalOptions = {},
+  ): Promise<RunOutput> {
+    return this.earlyFirst(invocation.git, {
+      early: (inherited) => this.inside(invocation, { ...options, inherited }),
+      settled: (git) => this.internal({ ...invocation, git }, options),
+    });
+  }
+
   public async internal(
     invocation: GitReadInvocation,
     options: GitInternalOptions = {},
   ): Promise<RunOutput> {
     await this.options.shell.whenUsable();
-    const inherited = this.options.shell.agentEnvironment({});
-    const env = Object.fromEntries(
-      Object.entries(inherited).filter(([name]) => !name.startsWith("GIT_")),
-    );
-    const config = invocation.git === XCODE_SELECT ? [] : INTERNAL_CONFIG;
-    return this.run({
-      invocation,
-      config: [...config, ...(options.overrides ?? [])],
-      env: { ...env, ...INTERNAL_ENV, ...options.env },
-      timeoutMs: options.timeoutMs ?? READ_TIMEOUT_MS,
-      maxBytes: options.maxBytes ?? MAX_BYTES,
-      ...(options.input === undefined ? {} : { input: options.input }),
-    });
+    return this.inside(invocation, { ...options, inherited: null });
   }
 
   public async uncrossed<T extends RunOutput | null>(
@@ -188,23 +205,19 @@ export class GitExecutableClient {
   }
 
   public async user({
-    invocation,
-    timeoutMs,
-  }: {
-    invocation: GitReadInvocation;
-    timeoutMs: number;
-  }): Promise<RunOutput> {
+    early = false,
+    ...input
+  }: GitUserRun & { early?: boolean }): Promise<RunOutput> {
+    if (early) {
+      const { invocation } = input;
+      return this.earlyFirst(invocation.git, {
+        early: (inherited) => this.asUser(input, inherited),
+        settled: (git) =>
+          this.user({ ...input, invocation: { ...invocation, git } }),
+      });
+    }
     await this.options.shell.whenUsable();
-    return this.run({
-      invocation,
-      config: [],
-      env: this.options.shell.agentEnvironment({
-        LANGUAGE: "C",
-        GIT_TERMINAL_PROMPT: "0",
-      }),
-      timeoutMs,
-      maxBytes: MAX_BYTES,
-    });
+    return this.asUser(input, null);
   }
 
   public async filterOverrides(
@@ -240,12 +253,96 @@ export class GitExecutableClient {
     return ran.exit.code === NO_MATCH_EXIT ? [] : null;
   }
 
+  private async earlyFirst(
+    git: string,
+    { early, settled }: GitEarlyRead,
+  ): Promise<RunOutput> {
+    const inherited = this.options.shell.earlyEnvironment();
+    if (inherited === null) {
+      return settled(git);
+    }
+    const ran = await this.startedEarly(early(inherited));
+    if (ran !== null && isAnswer(ran)) {
+      return ran;
+    }
+    await this.options.shell.whenUsable();
+    const { PATH = "" } = this.options.shell.agentEnvironment({});
+    return settled((await this.locate(PATH)) ?? git);
+  }
+
+  private async startedEarly(
+    running: Promise<RunOutput>,
+  ): Promise<RunOutput | null> {
+    try {
+      return await running;
+    } catch (error) {
+      if (
+        error instanceof ExceptionBase &&
+        error.code === EXCEPTION_CODES.PROCESS_CWD_INVALID
+      ) {
+        throw error;
+      }
+      this.options.logger.warn("git could not be launched", { err: error });
+      return null;
+    }
+  }
+
+  private asUser(
+    { invocation, timeoutMs }: GitUserRun,
+    inherited: Record<string, string> | null,
+  ): Promise<RunOutput> {
+    return this.run({
+      invocation,
+      config: [],
+      env: {
+        ...(inherited ?? this.options.shell.agentEnvironment({})),
+        LANGUAGE: "C",
+        GIT_TERMINAL_PROMPT: "0",
+      },
+      timeoutMs,
+      maxBytes: MAX_BYTES,
+      beforeShell: inherited !== null,
+    });
+  }
+
+  private async probed(invocation: GitReadInvocation): Promise<RunOutput> {
+    const inherited = this.options.shell.earlyEnvironment();
+    return inherited === null
+      ? this.internal(invocation)
+      : this.inside(invocation, { inherited });
+  }
+
+  private inside(
+    invocation: GitReadInvocation,
+    {
+      inherited,
+      ...options
+    }: GitInternalOptions & { inherited: Record<string, string> | null },
+  ): Promise<RunOutput> {
+    const env = Object.fromEntries(
+      Object.entries(
+        inherited ?? this.options.shell.agentEnvironment({}),
+      ).filter(([name]) => !name.startsWith("GIT_")),
+    );
+    const config = invocation.git === XCODE_SELECT ? [] : INTERNAL_CONFIG;
+    return this.run({
+      invocation,
+      config: [...config, ...(options.overrides ?? [])],
+      env: { ...env, ...INTERNAL_ENV, ...options.env },
+      timeoutMs: options.timeoutMs ?? READ_TIMEOUT_MS,
+      maxBytes: options.maxBytes ?? MAX_BYTES,
+      beforeShell: inherited !== null,
+      ...(options.input === undefined ? {} : { input: options.input }),
+    });
+  }
+
   private async run({
     invocation,
     config,
     env,
     timeoutMs,
     maxBytes,
+    beforeShell = false,
     input,
   }: {
     invocation: GitReadInvocation;
@@ -253,6 +350,7 @@ export class GitExecutableClient {
     env: Record<string, string>;
     timeoutMs: number;
     maxBytes: number;
+    beforeShell?: boolean;
     input?: Uint8Array;
   }): Promise<RunOutput> {
     return this.options.processes.run({
@@ -263,6 +361,7 @@ export class GitExecutableClient {
       env,
       timeoutMs,
       maxBytes,
+      ...(beforeShell ? { beforeShell } : {}),
       ...(input === undefined ? {} : { input }),
     });
   }

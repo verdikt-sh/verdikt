@@ -761,6 +761,21 @@ describe("ProcessService", () => {
       expect(port.spawned).toEqual([]);
     });
 
+    it("waits for the shell, unless its caller said the command goes before it", async () => {
+      const answer = Promise.withResolvers<ShellReadResult>();
+      await bootReadingShell([answer.promise]);
+      port.answerRun(RUN, {});
+      port.answerRun({ ...RUN, command: "/early" }, {});
+
+      const waiting = service.run(RUN);
+      await service.run({ ...RUN, command: "/early", beforeShell: true });
+
+      expect(port.spawned.map(({ command }) => command)).toEqual(["/early"]);
+      answer.resolve({ ok: true, env: { PATH: "/shell/bin" } });
+      await waiting;
+      expect(port.spawned).toHaveLength(2);
+    });
+
     it("gives the command the environment its caller chose and the registry marker, and nothing of the login shell", async () => {
       await bootReadingShell([
         Promise.resolve<ShellReadResult>({

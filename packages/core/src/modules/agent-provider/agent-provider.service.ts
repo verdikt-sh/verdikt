@@ -52,6 +52,7 @@ export type {
   AgentStatus,
   HookFacts,
   ReadyAgent,
+  SkillFolderOptions,
   UnhookedReport,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 

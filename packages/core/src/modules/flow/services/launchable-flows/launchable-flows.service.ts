@@ -35,6 +35,7 @@ import {
   RepoService,
   type StartRefAsk,
 } from "@repo/core/modules/repo/repo.service";
+import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import {
   SkillService,
   type SkillShelf,
@@ -45,6 +46,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 export interface LaunchableInput extends StartRefAsk {
   repoId: string;
   from: FlowLaunchFrom | FlowTaskRead;
+  early?: boolean;
 }
 
 export interface LaunchableFlows {
@@ -88,13 +90,18 @@ export class LaunchableFlowsService {
     private readonly mcp: McpServerService,
     private readonly skillSteps: SkillStepDomainService,
     private readonly taskChanges: TaskFlowChangesService,
+    private readonly shellEnvironment: ShellEnvironmentService,
   ) {}
 
   public async of({
     repoId,
     from,
+    early = false,
     ...start
   }: LaunchableInput): Promise<LaunchableFlows> {
+    if (!early) {
+      await this.shellEnvironment.whenUsable();
+    }
     const repo = await this.repos.get(repoId);
     const startRef = await this.repos.startRefOf(repo, start);
     if (typeof from !== "string") {

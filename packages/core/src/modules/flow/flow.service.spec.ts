@@ -37,6 +37,7 @@ import { CoreScriptModule } from "@repo/core/modules/script/script.module";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionTokensReachedEvent } from "@repo/core/modules/session/domain/session/session-tokens-reached.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import { SkillService } from "@repo/core/modules/skill/skill.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { LaneWorktreeReadyEvent } from "@repo/core/modules/worktree/domain/lane-worktree/lane-worktree-ready.event";
@@ -465,6 +466,32 @@ describe("FlowService", () => {
       },
       { token: "/ship", stepCount: 3, launchable: true, problem: null },
     ]);
+  });
+
+  it("lists the flows while the login shell is read, but launches one and answers an automation only after", async () => {
+    const usable = Promise.withResolvers<void>();
+    const shell = bed.module.get(ShellEnvironmentService);
+    vi.spyOn(shell, "whenUsable").mockReturnValue(usable.promise);
+    vi.spyOn(shell, "earlyEnvironment").mockReturnValue({ PATH: "/fake/bin" });
+    const listed = vi.spyOn(bed.skillDisk, "files");
+
+    const { flows } = await bed.queries.execute(
+      new ListFlowsQuery({ startRef: null, taskId: null, repoId: bed.repoId }),
+    );
+    expect(flows.map(({ token }) => token)).toContain("/ship");
+    listed.mockClear();
+    const named = bed.module
+      .get(FlowService)
+      .named({ repoId: bed.repoId, startRef: null }, [
+        { level: "project", name: "ship", inputs: {} },
+      ]);
+    const task = createTask("/ship it");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(listed).not.toHaveBeenCalled();
+    usable.resolve();
+    await expect(named).resolves.toHaveLength(1);
+    await task;
   });
 
   it("tells what each listed flow asks for before it starts", async () => {

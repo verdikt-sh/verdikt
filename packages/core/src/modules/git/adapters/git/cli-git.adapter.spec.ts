@@ -4,6 +4,8 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
+import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
 import { CliGitAdapter } from "@repo/core/modules/git/adapters/git/cli-git.adapter";
 import { UntrackedLinesClient } from "@repo/core/modules/git/adapters/git/untracked-lines.client";
 import type {
@@ -43,9 +45,9 @@ class RecordingProcesses {
   public readonly runs: RunInput[] = [];
   public answer: (input: RunInput) => RunOutput = () => output(0);
 
-  public run(input: RunInput): Promise<RunOutput> {
+  public async run(input: RunInput): Promise<RunOutput> {
     this.runs.push(input);
-    return Promise.resolve(this.answer(input));
+    return this.answer(input);
   }
 }
 
@@ -57,6 +59,7 @@ function adapterOn(
     processes,
     shell: {
       whenUsable: () => Promise.resolve(),
+      earlyEnvironment: () => null,
       agentEnvironment: (extra) => ({ ...INHERITED, ...extra }),
     },
     logger: new FakeLoggerAdapter(),
@@ -160,6 +163,7 @@ describe("CliGitAdapter's snapshot", () => {
       processes: bed.service,
       shell: {
         whenUsable: () => Promise.resolve(),
+        earlyEnvironment: () => null,
         agentEnvironment: (extra) => ({ ...env, ...extra }),
       },
       logger,
@@ -1028,6 +1032,7 @@ describe("CliGitAdapter's detached worktree add, while another git writes the en
       },
       shell: {
         whenUsable: () => Promise.resolve(),
+        earlyEnvironment: () => null,
         agentEnvironment: (extra) => ({ ...env, ...extra }),
       },
       logger: new FakeLoggerAdapter(),
@@ -1089,6 +1094,7 @@ describe("CliGitAdapter's developer tools", () => {
       processes: { run: () => Promise.reject(new Error("ENOENT")) },
       shell: {
         whenUsable: () => Promise.resolve(),
+        earlyEnvironment: () => null,
         agentEnvironment: (extra) => extra,
       },
       logger: new FakeLoggerAdapter(),
@@ -1111,6 +1117,7 @@ function unlaunchable(): { adapter: CliGitAdapter; runs: RunInput[] } {
     },
     shell: {
       whenUsable: () => Promise.resolve(),
+      earlyEnvironment: () => null,
       agentEnvironment: (extra) => extra,
     },
     logger: new FakeLoggerAdapter(),
@@ -1198,6 +1205,7 @@ describe("CliGitAdapter against an inherited GIT_DIR", () => {
       processes: bed.service,
       shell: {
         whenUsable: () => Promise.resolve(),
+        earlyEnvironment: () => null,
         agentEnvironment: (extra) => ({
           PATH: process.env.PATH ?? "/usr/bin:/bin",
           HOME: top,
@@ -1214,5 +1222,160 @@ describe("CliGitAdapter against an inherited GIT_DIR", () => {
     await expect(
       adapter.findRepository({ git, folder: plain }),
     ).resolves.toBeNull();
+  });
+});
+
+class FolderGone extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.PROCESS_CWD_INVALID;
+}
+
+describe("CliGitAdapter while the login shell is still read", () => {
+  const EARLY = { PATH: "/early/bin", GIT_DIR: "/elsewhere" };
+  const SETTLED = { PATH: "/shell/bin", FROM_SHELL: "yes" };
+  const repository = { git: "/early/bin/git", root: ROOT };
+
+  function reading(answer: (input: RunInput) => RunOutput): {
+    adapter: CliGitAdapter;
+    processes: RecordingProcesses;
+    settle: () => void;
+  } {
+    const processes = new RecordingProcesses();
+    processes.answer = answer;
+    const usable = Promise.withResolvers<void>();
+    let settled = false;
+    const adapter = new CliGitAdapter({
+      processes,
+      shell: {
+        whenUsable: () => usable.promise,
+        earlyEnvironment: () => (settled ? null : EARLY),
+        agentEnvironment: (extra) => ({ ...SETTLED, ...extra }),
+      },
+      logger: new FakeLoggerAdapter(),
+      needsDeveloperTools: false,
+    });
+    return {
+      adapter,
+      processes,
+      settle: () => {
+        settled = true;
+        usable.resolve();
+      },
+    };
+  }
+
+  it("runs a read at once, with the guards of every internal command", async () => {
+    const { adapter, processes } = reading(() =>
+      output(0, { printed: "abc\n" }),
+    );
+
+    await expect(adapter.head(repository)).resolves.toBe("abc");
+
+    expect(processes.runs).toHaveLength(1);
+    expect(processes.runs[0]).toMatchObject({
+      beforeShell: true,
+      env: { PATH: "/early/bin", GIT_TERMINAL_PROMPT: "0" },
+    });
+    expect(processes.runs[0]?.env.GIT_DIR).toBeUndefined();
+    expect(processes.runs[0]?.args).toContain("core.hooksPath=/dev/null");
+  });
+
+  it("reads the user's name early only when asked, with the user's own git config", async () => {
+    const { adapter, processes, settle } = reading(() =>
+      output(0, { printed: "Ada\n" }),
+    );
+
+    await expect(
+      adapter.userName({ ...repository, early: true }),
+    ).resolves.toBe("Ada");
+    expect(processes.runs[0]).toMatchObject({ beforeShell: true, env: EARLY });
+    const waiting = adapter.userName(repository);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(processes.runs).toHaveLength(1);
+    settle();
+    await waiting;
+
+    expect(processes.runs[1]?.env.FROM_SHELL).toBe("yes");
+  });
+
+  it("takes git's plain no for an answer", async () => {
+    const { adapter, processes } = reading(() => output(1));
+
+    await expect(adapter.head(repository)).resolves.toBeNull();
+
+    expect(processes.runs).toHaveLength(1);
+  });
+
+  it("does not ask again in a folder that is gone", async () => {
+    const { adapter, processes } = reading(() => {
+      throw new FolderGone("no such folder");
+    });
+
+    await expect(adapter.head(repository)).rejects.toThrow("no such folder");
+
+    expect(processes.runs).toHaveLength(1);
+  });
+
+  it.each([
+    { failure: "a fatal error", failed: () => output(128) },
+    {
+      failure: "a read out of time",
+      failed: () => output(0, { timedOut: true }),
+    },
+    {
+      failure: "a git that does not start",
+      failed: (): RunOutput => {
+        throw new Error("ENOENT");
+      },
+    },
+  ])("asks again with the shell's environment after $failure", async (at) => {
+    const { adapter, processes, settle } = reading((input) =>
+      input.beforeShell === true
+        ? at.failed()
+        : output(0, { printed: "abc\n" }),
+    );
+
+    const head = adapter.head(repository);
+    await vi.waitFor(() => expect(processes.runs).toHaveLength(1));
+    settle();
+
+    await expect(head).resolves.toBe("abc");
+    expect(processes.runs[1]?.env.FROM_SHELL).toBe("yes");
+    expect(processes.runs[1]?.beforeShell).toBeUndefined();
+  });
+
+  it.each([
+    {
+      command: "a fetch",
+      call: (adapter: CliGitAdapter) =>
+        adapter.fetch({ ...repository, remote: "origin" }),
+    },
+    {
+      command: "a new worktree",
+      call: (adapter: CliGitAdapter) =>
+        adapter.addWorktree({
+          ...repository,
+          path: "/w/fix",
+          branch: "ada/fix",
+          base: "main",
+          lockReason: "x",
+          create: true,
+          force: false,
+        }),
+    },
+    {
+      command: "a ref",
+      call: (adapter: CliGitAdapter) =>
+        adapter.setRef({ ...repository, ref: "refs/x", commit: "abc" }),
+    },
+  ])("runs $command only with the shell's environment", async ({ call }) => {
+    const { adapter, processes, settle } = reading(() => output(0));
+
+    const running = call(adapter);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(processes.runs).toEqual([]);
+    settle();
+    await running;
+
+    expect(processes.runs[0]?.env.FROM_SHELL).toBe("yes");
   });
 });

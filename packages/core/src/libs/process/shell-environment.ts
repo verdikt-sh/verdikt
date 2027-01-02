@@ -1,4 +1,4 @@
-import { isAbsolute, join } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 
 export const SHELL_READ_GUARDS = {
   VERDIKT_RESOLVING_ENVIRONMENT: "1",
@@ -52,6 +52,11 @@ const AGENT_SESSION_VARIABLES = new Set([
   "CLAUDE_JOB_DIR",
   "AI_AGENT",
 ]);
+const CONFIG_FOLDERS = {
+  HOME: "",
+  XDG_CONFIG_HOME: ".config",
+  CLAUDE_CONFIG_DIR: ".claude",
+};
 const MAX_PATH_ENTRY_CHARS = 1024;
 const SYSTEM_KNOWN_PATHS = [
   "/opt/homebrew/bin",
@@ -102,6 +107,24 @@ export function mergePaths(...lists: (string | undefined)[]): string {
     (list ?? "").split(":").filter((entry) => entry !== ""),
   );
   return [...new Set(entries)].join(":");
+}
+
+export function movesConfig(
+  launch: Record<string, string>,
+  { shell, home }: { shell: Record<string, string>; home: string },
+): boolean {
+  const movesFolder = Object.entries(CONFIG_FOLDERS).some(([name, usual]) => {
+    const folderIn = (env: Record<string, string>) =>
+      resolve(env[name] || join(home, usual));
+    return folderIn({ ...launch, ...shell }) !== folderIn(launch);
+  });
+  return (
+    movesFolder ||
+    Object.entries(shell).some(
+      ([name, value]) =>
+        name.startsWith("GIT_CONFIG") && launch[name] !== value,
+    )
+  );
 }
 
 export function cleanLaunchEnvironment(

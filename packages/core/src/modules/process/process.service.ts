@@ -308,7 +308,9 @@ export class ProcessService
     spawn: Spawner<T>,
   ): Promise<Launched<T>> {
     await this.ready;
-    await this.shellEnvironment.whenUsable();
+    if (input.beforeShell !== true) {
+      await this.shellEnvironment.whenUsable();
+    }
     await this.launcher.refuseInvalidCwd(input.cwd);
     await input.beforeSpawn?.();
     if (this.stopping) {

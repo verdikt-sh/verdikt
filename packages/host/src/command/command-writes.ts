@@ -13,6 +13,7 @@ interface Watcher {
 
 export class CommandWrites {
   private readonly watchers = new Set<Watcher>();
+  private readonly untold = new Set<string>();
 
   public wrote(modules: Iterable<string>): void {
     const written = [...modules];
@@ -27,11 +28,20 @@ export class CommandWrites {
     }
   }
 
+  public outdated(module: string): void {
+    if (this.watchers.size === 0) {
+      this.untold.add(module);
+      return;
+    }
+    this.wrote([module]);
+  }
+
   public watch({ signal }: WatchWritesOptions): AsyncGenerator<CommandWrite> {
     const watcher: Watcher = {
-      modules: new Set(),
+      modules: new Set(this.untold),
       wake: Promise.withResolvers<void>(),
     };
+    this.untold.clear();
     this.watchers.add(watcher);
     return this.told(watcher, signal);
   }

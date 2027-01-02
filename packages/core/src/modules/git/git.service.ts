@@ -139,6 +139,7 @@ function isTooOld({ major, minor }: Version): boolean {
 @Injectable()
 export class GitService {
   private probing: Promise<string> | null = null;
+  private earlyProbing: Promise<string | null> | null = null;
 
   public constructor(
     @Inject(GIT_PORT) private readonly port: GitPort,
@@ -151,8 +152,15 @@ export class GitService {
     return this.port.findRepository({ git: await this.probe(), folder });
   }
 
-  public async userName(root: string): Promise<string | null> {
-    return this.port.userName({ git: await this.probe(), root });
+  public async userName(
+    root: string,
+    { early = false }: { early?: boolean } = {},
+  ): Promise<string | null> {
+    return this.port.userName({
+      git: await (early ? this.probeToRead() : this.probe()),
+      root,
+      early,
+    });
   }
 
   public async remoteUrls(root: string): Promise<string[]> {
@@ -164,11 +172,11 @@ export class GitService {
   }
 
   public async head(path: string): Promise<string | null> {
-    return this.port.head({ git: await this.probe(), root: path });
+    return this.port.head({ git: await this.probeToRead(), root: path });
   }
 
   public async currentBranch(root: string): Promise<string | null> {
-    return this.port.currentBranch({ git: await this.probe(), root });
+    return this.port.currentBranch({ git: await this.probeToRead(), root });
   }
 
   public async restoreFiles(input: GitFilesRestoreInput): Promise<boolean> {
@@ -264,29 +272,29 @@ export class GitService {
   }
 
   public async baseRef(root: string): Promise<GitBaseRef | null> {
-    return this.port.baseRef({ git: await this.probe(), root });
+    return this.port.baseRef({ git: await this.probeToRead(), root });
   }
 
   public async refAt(root: string, ref: string): Promise<GitBaseRef | null> {
-    return this.port.refAt({ git: await this.probe(), root, ref });
+    return this.port.refAt({ git: await this.probeToRead(), root, ref });
   }
 
   public async branchRefs(root: string): Promise<GitBranchRef[]> {
-    return this.port.branchRefs({ git: await this.probe(), root });
+    return this.port.branchRefs({ git: await this.probeToRead(), root });
   }
 
   public async mergeBase(input: GitCommitsInput): Promise<string | null> {
-    return this.port.mergeBase({ ...input, git: await this.probe() });
+    return this.port.mergeBase({ ...input, git: await this.probeToRead() });
   }
 
   public async remoteRefsFolder(root: string): Promise<string | null> {
-    return this.port.remoteRefsFolder({ git: await this.probe(), root });
+    return this.port.remoteRefsFolder({ git: await this.probeToRead(), root });
   }
 
   public async treeFiles(
     input: GitCommitFilesInput,
   ): Promise<GitTreeFile[] | null> {
-    return this.port.treeFiles({ ...input, git: await this.probe() });
+    return this.port.treeFiles({ ...input, git: await this.probeToRead() });
   }
 
   public async ignoredPaths(
@@ -328,7 +336,7 @@ export class GitService {
   public async treeFile(
     input: GitCommitFileInput,
   ): Promise<GitTreeBlob | null> {
-    return this.port.treeFile({ ...input, git: await this.probe() });
+    return this.port.treeFile({ ...input, git: await this.probeToRead() });
   }
 
   public async fetch(root: string, remote: string): Promise<boolean> {
@@ -393,9 +401,23 @@ export class GitService {
     return this.probing;
   }
 
+  private async probeToRead(): Promise<string> {
+    const early = this.shellEnvironment.earlyEnvironment();
+    if (early === null) {
+      return this.probe();
+    }
+    this.earlyProbing ??= this.findGitOn(early.PATH ?? "").catch(() => null);
+    return (await this.earlyProbing) ?? this.probe();
+  }
+
   private async findGit(): Promise<string> {
     await this.shellEnvironment.whenUsable();
-    const searchPath = this.shellEnvironment.agentEnvironment({}).PATH ?? "";
+    return this.findGitOn(
+      this.shellEnvironment.agentEnvironment({}).PATH ?? "",
+    );
+  }
+
+  private async findGitOn(searchPath: string): Promise<string> {
     const git = await this.port.locate(searchPath);
     if (git === null) {
       throw new GitMissingException("no git on the PATH");

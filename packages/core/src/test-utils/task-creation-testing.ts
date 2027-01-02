@@ -166,6 +166,7 @@ export function realGitAndDisk({
     processes,
     shell: {
       whenUsable: () => Promise.resolve(),
+      earlyEnvironment: () => null,
       agentEnvironment: (extra: Record<string, string>) => ({
         PATH: path,
         ...env,

@@ -13,10 +13,20 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
+import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import { fakeGhOf } from "./fake-gh.js";
 import { withoutInstalledAgents } from "./fake-program.js";
+import { git } from "./git-repo.js";
 import { withApp } from "./launch-app.js";
 import { readLog, waitForLine } from "./log-files.js";
+import {
+  addGitRepository,
+  flowOption,
+  openNewTask,
+  pressNewTask,
+} from "./new-task-screen.js";
+import { commitAll, repoWithoutLaunch } from "./script-tasks.js";
+import { reopenApp } from "./server-screen.js";
 
 const RUN_COMMAND = 'for last; do :; done; eval "$last"';
 
@@ -312,5 +322,54 @@ ${RUN_COMMAND}`,
     const path = readAgentEnv(at).get("PATH");
     expect(path).toContain(withoutInstalledAgents(process.env.PATH ?? ""));
     expect(path?.split(":")[0]).toBe(fakeGhOf(at.userData).bin);
+  });
+
+  test("a shell that hangs hides no flow of a repo, and still holds the agent", async () => {
+    const at = scene();
+    const repo = repoWithoutLaunch();
+    const home = prepareTestHome();
+    try {
+      mkdirSync(join(repo.root, ".verdikt/flows"), { recursive: true });
+      writeFileSync(
+        join(repo.root, ".verdikt/flows/ship.yaml"),
+        "description: Ships\nsteps:\n  - skill: tidy\n",
+      );
+      mkdirSync(join(repo.root, ".claude/skills/tidy"), { recursive: true });
+      writeFileSync(
+        join(repo.root, ".claude/skills/tidy/SKILL.md"),
+        "---\nname: tidy\ndescription: Tidies\n---\nTidy.\n",
+      );
+      commitAll(repo.root, "a flow");
+      git(repo.root, "update-ref", "refs/remotes/origin/main", "HEAD");
+      await withApp(
+        at.userData,
+        async (app) => {
+          const page = await app.firstWindow();
+          await openNewTask(app, page);
+          await addGitRepository(app, page, repo.root);
+          await pressNewTask(app);
+          await expect(flowOption(page, "/ship")).toBeVisible();
+        },
+        { env: launchEnv(at, "skip"), home },
+      );
+
+      rmSync(at.agentEnv, { force: true });
+      writeShell(at, "/bin/sleep 300");
+
+      await withApp(
+        at.userData,
+        async (app) => {
+          const page = await reopenApp(app);
+          await pressNewTask(app);
+          await expect(flowOption(page, "/ship")).toBeVisible();
+          expect(shellPids(at).some((pid) => isAlive(pid))).toBe(true);
+          expect(existsSync(at.agentEnv)).toBe(false);
+        },
+        { env: launchEnv(at), home },
+      );
+    } finally {
+      repo.remove();
+      rmSync(home.home, { recursive: true, force: true });
+    }
   });
 });

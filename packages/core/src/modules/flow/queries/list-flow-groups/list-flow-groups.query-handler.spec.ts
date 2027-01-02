@@ -6,7 +6,7 @@ import {
   FLOW_BED_ROOT,
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const OTHER_ROOT = "/code/billing";
 
@@ -28,6 +28,33 @@ describe("ListFlowGroupsQuery", () => {
 
   afterEach(async () => {
     await bed.module.close();
+  });
+
+  it("asks git nothing of the working tree of a repo that holds what its base ref does", async () => {
+    const flow = "steps:\n  - skill: research\n";
+    bed.git.commitBase({
+      root: FLOW_BED_ROOT,
+      commit: "a".repeat(40),
+      tree: {
+        ".verdikt/flows/ship.yaml": flow,
+        ".claude/skills/research/SKILL.md": "",
+      },
+    });
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "ship", text: flow },
+    ]);
+    const asked = (
+      ["changedFiles", "heldFiles", "ignoredPaths", "setAsideFiles"] as const
+    ).map((read) => vi.spyOn(bed.git, read));
+
+    const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
+
+    expect(groups.flatMap(({ flows }) => flows)).toMatchObject([
+      { name: "ship", problem: null },
+    ]);
+    for (const read of asked) {
+      expect(read).not.toHaveBeenCalled();
+    }
   });
 
   it("gives a group per connected repo, even without a flow, then Personal, a project flow calling no personal skill", async () => {

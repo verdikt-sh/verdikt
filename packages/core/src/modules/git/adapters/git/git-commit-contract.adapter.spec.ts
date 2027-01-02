@@ -79,6 +79,7 @@ async function onDisk(): Promise<World> {
     processes: bed.service,
     shell: {
       whenUsable: () => Promise.resolve(),
+      earlyEnvironment: () => null,
       agentEnvironment: (extra: Record<string, string>) => ({
         PATH: SETUP_ENV.PATH,
         HOME: top,
