@@ -94,6 +94,12 @@ function typingAnswer(answer: PtyAnswer): AnswerReading<PtyTypingOutcome> {
     : MISMATCHED;
 }
 
+function handOverAnswer(answer: PtyAnswer): AnswerReading<boolean> {
+  return answer.type === "handed-over"
+    ? { kind: "answered", value: answer.handed }
+    : MISMATCHED;
+}
+
 export class ChannelPtyRuntimeAdapter
   implements PtyRuntimePort, PtyProcessLinkPort
 {
@@ -198,6 +204,7 @@ export class ChannelPtyRuntimeAdapter
         pid,
         exited: exited.promise,
         beforeStop: () => this.freeze(link, terminalId),
+        handOverScreen: () => this.handOver(link, terminalId),
         resize: (size) => {
           this.send(link, { type: "resize", terminalId, size });
         },
@@ -237,6 +244,20 @@ export class ChannelPtyRuntimeAdapter
     this.send(link, { type: "freeze", terminalId });
     await running.frozen.promise;
     clearTimeout(timer);
+  }
+
+  private handOver(link: PtyProcessLink, terminalId: string): Promise<boolean> {
+    if (link.closed) {
+      return Promise.resolve(false);
+    }
+    const requestId = randomUUID();
+    const answered = this.awaitAnswer(link, {
+      requestId,
+      request: "hand-over",
+      read: handOverAnswer,
+    });
+    this.send(link, { type: "hand-over", requestId, terminalId });
+    return answered;
   }
 
   private type(

@@ -14,6 +14,7 @@ import { AddSessionCommand } from "@repo/core/modules/task/commands/add-session/
 import type { AddSessionResponseDto } from "@repo/core/modules/task/commands/add-session/add-session.response.dto";
 import { GetSessionAdditionsQuery } from "@repo/core/modules/task/queries/get-session-additions/get-session-additions.query";
 import type { GetSessionAdditionsResponseDto } from "@repo/core/modules/task/queries/get-session-additions/get-session-additions.response.dto";
+import { KeepSessionScreenCommand } from "@repo/core/modules/terminal/commands/keep-session-screen/keep-session-screen.command";
 import { PressInSessionCommand } from "@repo/core/modules/terminal/commands/press-in-session/press-in-session.command";
 import { SendToSessionCommand } from "@repo/core/modules/terminal/commands/send-to-session/send-to-session.command";
 import { StartSessionCommand } from "@repo/core/modules/terminal/commands/start-session/start-session.command";
@@ -35,6 +36,7 @@ import type {
   SessionDone,
   SessionScreen,
   SessionScreenInput,
+  SessionScreenKept,
   TurnSessionInput,
   ViewSessionInput,
 } from "@repo/sdk";
@@ -241,4 +243,14 @@ export function toSessionScreen(
     return null;
   }
   return { screen: kept.screen };
+}
+
+export function toKeepSessionScreenCommand(
+  input: SessionScreenInput,
+): KeepSessionScreenCommand {
+  return new KeepSessionScreenCommand({ sessionId: input.sessionId });
+}
+
+export function toSessionScreenKept(kept: boolean): SessionScreenKept {
+  return { kept };
 }

@@ -15,6 +15,7 @@ import {
 import { PsForegroundCommandAdapter } from "@repo/core/modules/terminal/adapters/foreground-command/ps-foreground-command.adapter";
 import { AttachTerminalCommandHandler } from "@repo/core/modules/terminal/commands/attach-terminal/attach-terminal.command-handler";
 import { CloseTerminalCommandHandler } from "@repo/core/modules/terminal/commands/close-terminal/close-terminal.command-handler";
+import { KeepSessionScreenCommandHandler } from "@repo/core/modules/terminal/commands/keep-session-screen/keep-session-screen.command-handler";
 import { OpenTerminalCommandHandler } from "@repo/core/modules/terminal/commands/open-terminal/open-terminal.command-handler";
 import { PressInSessionCommandHandler } from "@repo/core/modules/terminal/commands/press-in-session/press-in-session.command-handler";
 import { ResizeTerminalCommandHandler } from "@repo/core/modules/terminal/commands/resize-terminal/resize-terminal.command-handler";
@@ -102,6 +103,7 @@ export class CoreTerminalModule {
         TaskCommandService,
         ListForegroundCommandsQueryHandler,
         PressInSessionCommandHandler,
+        KeepSessionScreenCommandHandler,
         SendToSessionCommandHandler,
         StartSessionCommandHandler,
         AwaitSessionStartQueryHandler,

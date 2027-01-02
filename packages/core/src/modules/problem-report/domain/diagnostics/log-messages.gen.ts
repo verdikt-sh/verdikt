@@ -411,6 +411,7 @@ export const GENERATED_LOG_MESSAGES: readonly string[] = [
   "the lanes of a step stayed out",
   "the last reply of a session could not be waited for",
   "the last reply of a session was not written in time",
+  "the last screen of a pty could not be handed over",
   "the last screen of a session could not be kept",
   "the last screen of a session is too long to keep",
   "the launch of a task that goes on could not be asked for",

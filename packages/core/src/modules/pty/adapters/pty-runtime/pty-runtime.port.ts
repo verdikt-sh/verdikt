@@ -70,6 +70,7 @@ export interface SpawnedPty {
   pid: number;
   exited: Promise<ProcessExit>;
   beforeStop(): Promise<void>;
+  handOverScreen(): Promise<boolean>;
   resize(size: PtySize): void;
   attach(terminalPort: TerminalPort): void;
   dispose(): void;

@@ -33,6 +33,10 @@ import {
   isAcknowledgement,
   isVisibility,
 } from "@repo/core/modules/pty/pty.config";
+import {
+  ptyAnswered,
+  screenHandedOver,
+} from "@repo/core/modules/pty/services/pty-runner/pty-answer.service";
 import { exitFrameOf } from "@repo/core/modules/pty/services/pty-runner/pty-exit-frame.service";
 import {
   describeError,
@@ -49,10 +53,7 @@ import {
   PtySnapshot,
 } from "@repo/core/modules/pty/services/pty-runner/pty-snapshot.service";
 import { PtyStatusFollower } from "@repo/core/modules/pty/services/pty-runner/pty-status-report.service";
-import {
-  PtyTypist,
-  typingAnswered,
-} from "@repo/core/modules/pty/services/pty-runner/pty-typing.service";
+import { PtyTypist } from "@repo/core/modules/pty/services/pty-runner/pty-typing.service";
 
 function post({ port }: PageOutput, frame: unknown): void {
   if (port !== null) {
@@ -140,6 +141,8 @@ export class PtyRunnerService {
       pid: pty.pid,
       exited,
       beforeStop: () => this.freeze(output),
+      handOverScreen: () =>
+        screenHandedOver(output, () => this.flows.isPaused(output)),
       resize: (size) => {
         this.resize(output, size);
       },
@@ -192,10 +195,8 @@ export class PtyRunnerService {
       this.spawnFor({ running, reply }, { request, ports });
     } else if (request.type === "attach") {
       this.attachFor(served, { attachId: request.attachId, ports });
-    } else if (request.type === "type") {
-      void typingAnswered(request, { spawned, logger: this.logger }).then(
-        reply,
-      );
+    } else if (request.type === "type" || request.type === "hand-over") {
+      void ptyAnswered(request, { spawned, logger: this.logger }).then(reply);
     } else if (request.type === "resize") {
       spawned?.resize(request.size);
     } else if (request.type === "dispose") {

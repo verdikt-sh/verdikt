@@ -377,6 +377,10 @@ export class SessionService implements OnApplicationBootstrap {
     return this.screens.kept(sessionId, screen);
   }
 
+  public screenSettled(sessionId: string): Promise<void> {
+    return this.screens.settled(sessionId);
+  }
+
   public lastScreen(sessionId: string): Promise<string | null> {
     return this.screens.last(sessionId);
   }

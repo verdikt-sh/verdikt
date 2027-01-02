@@ -41,6 +41,7 @@ export interface ManagedPty extends ManagedProcess {
   resize(size: PtySize): void;
   attach(terminalPort: TerminalPort): void;
   dispose(): void;
+  handOverScreen(): Promise<boolean>;
   type(typing: PtyTyping): Promise<PtyTypingOutcome>;
 }
 

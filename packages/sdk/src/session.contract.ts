@@ -204,6 +204,8 @@ export const sessionScreenSchema = z
   .strictObject({ screen: z.string() })
   .nullable();
 
+export const sessionScreenKeptSchema = z.strictObject({ kept: z.boolean() });
+
 export const sessionContract = {
   create: oc.input(createSessionInputSchema).output(sessionCreatedSchema),
   turn: oc.input(turnSessionInputSchema).output(sessionDoneSchema),
@@ -225,6 +227,9 @@ export const sessionContract = {
   agentInstruction: oc.output(agentInstructionSchema),
   additions: oc.output(sessionAdditionsSchema),
   lastScreen: oc.input(sessionScreenInputSchema).output(sessionScreenSchema),
+  keepScreen: oc
+    .input(sessionScreenInputSchema)
+    .output(sessionScreenKeptSchema),
 };
 
 export type SessionStatus = z.infer<typeof sessionStatusSchema>;
@@ -258,3 +263,4 @@ export type SessionAdditionPart = z.infer<typeof sessionAdditionPartSchema>;
 export type SessionAdditions = z.infer<typeof sessionAdditionsSchema>;
 export type SessionScreenInput = z.infer<typeof sessionScreenInputSchema>;
 export type SessionScreen = z.infer<typeof sessionScreenSchema>;
+export type SessionScreenKept = z.infer<typeof sessionScreenKeptSchema>;

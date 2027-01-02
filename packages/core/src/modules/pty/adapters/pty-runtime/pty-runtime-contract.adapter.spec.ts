@@ -260,6 +260,29 @@ describe.each([
       });
     });
 
+    it("has the last screen of a program that runs before it answers that it was handed over", async () => {
+      const ptys = ptyPort();
+      const screens: string[] = [];
+      const spawned = await runtimeOver(ptys).spawn({
+        ...spawnInput({
+          channel: null,
+          command: "/bin/sh",
+          args: ["-c", "printf 'the answer'; exec /bin/cat"],
+        }),
+        onLastScreen: (screen) => {
+          screens.push(screen);
+        },
+      });
+      running.push({ ptys, spawned });
+      if (ptys instanceof FakePtyAdapter) {
+        ptys.spawned[0]?.emit("the answer");
+      }
+
+      await expect(spawned.handOverScreen()).resolves.toBe(true);
+
+      expect(screens).toEqual(["the answer"]);
+    });
+
     it("sends an exit frame, then closes the port, when the program exits", async () => {
       const { page, spawned } = await open("/bin/sh", ["-c", "exit 3"]);
 

@@ -38,6 +38,11 @@ export const hostToPtyProcessSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("freeze"), terminalId: z.string() }),
   z.object({ type: z.literal("dispose"), terminalId: z.string() }),
   z.object({
+    type: z.literal("hand-over"),
+    requestId: z.string(),
+    terminalId: z.string(),
+  }),
+  z.object({
     type: z.literal("type"),
     requestId: z.string(),
     terminalId: z.string(),
@@ -86,6 +91,11 @@ export const ptyProcessToHostSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("frozen"), terminalId: z.string() }),
   z.object({ type: z.literal("beat") }),
   z.object({
+    type: z.literal("handed-over"),
+    requestId: z.string(),
+    handed: z.boolean(),
+  }),
+  z.object({
     type: z.literal("typed"),
     requestId: z.string(),
     outcome: z.enum(PTY_TYPING_OUTCOMES),
@@ -99,3 +109,8 @@ export type PtyProcessToHost = z.infer<typeof ptyProcessToHostSchema>;
 export type PtySpawnRequest = Extract<HostToPtyProcess, { type: "spawn" }>;
 
 export type PtyTypingRequest = Extract<HostToPtyProcess, { type: "type" }>;
+
+export type PtyHandOverRequest = Extract<
+  HostToPtyProcess,
+  { type: "hand-over" }
+>;

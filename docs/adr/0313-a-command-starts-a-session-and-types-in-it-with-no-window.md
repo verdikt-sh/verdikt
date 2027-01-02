@@ -20,4 +20,4 @@ A session used to start when the page opened its terminal, and only the user's k
 
 Set aside: `session answer <choice>`, since the host reads no choice from the screen and could only press a key and hope; a start that waits for the program before it answers, which would hold a command for as long as a worktree takes to be made; and typing without the bracketed paste when the program did not ask for it.
 
-Consequences: what a session shows is read with `session screen`, from the last screen kept, which follows the output by a second once it is quiet and by ten at most while it goes on (ADR-0257). A command that waited for a reply ends once that screen is kept.
+Consequences: what a session shows is read with `session screen`, from the last screen kept, which follows the output by a second once it is quiet and by ten at most while it goes on (ADR-0257). A command that waited for a reply asks for that screen and ends once it is kept: the PTY process hands it over after half a second with no output, 1.4 seconds at most. When the screen cannot be had that way, or the session ended otherwise than by a reply, the command leaves 1.5 seconds for it to be kept.
