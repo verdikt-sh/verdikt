@@ -18,6 +18,7 @@ import {
   Admission,
   type MigrationGate,
 } from "~/rpc/admission";
+import { AnswerCompression } from "~/rpc/answer-compression";
 import { RequestBodyLimit } from "~/rpc/request-body-limit";
 import type { ServerContext } from "~/rpc/server.context";
 
@@ -56,6 +57,8 @@ export class ServerRpcHandler {
 
   private readonly procedures = new StandardOpenAPIMatcher();
 
+  private readonly compression = new AnswerCompression();
+
   public constructor(private readonly options: ServerRpcHandlerOptions) {
     this.procedures.init(options.router);
     this.handler = new OpenAPIHandler<HandlerContext>(options.router, {
@@ -67,8 +70,19 @@ export class ServerRpcHandler {
           }
         }),
         async (call) => {
-          await this.admitBeforeReading(call);
-          return call.next();
+          const procedure = await this.admitBeforeReading(call);
+          const answer = await call.next();
+          if (!answer.matched || procedure === null) {
+            return answer;
+          }
+          return {
+            ...answer,
+            response: await this.compression.apply({
+              procedure,
+              acceptEncoding: call.context.headers.get("accept-encoding"),
+              response: answer.response,
+            }),
+          };
         },
       ],
     });
@@ -107,7 +121,9 @@ export class ServerRpcHandler {
     request,
     context,
     prefix,
-  }: StandardHandlerInterceptorOptions<HandlerContext>): Promise<void> {
+  }: StandardHandlerInterceptorOptions<HandlerContext>): Promise<
+    readonly string[] | null
+  > {
     const pathname =
       prefix === undefined
         ? request.url.pathname
@@ -117,7 +133,7 @@ export class ServerRpcHandler {
       `/${pathname.replace(/^\/|\/$/gu, "")}`,
     );
     if (match === undefined) {
-      return;
+      return null;
     }
     const declaration = new ProcedureDeclaration(match.procedure);
     try {
@@ -127,5 +143,6 @@ export class ServerRpcHandler {
       throw await declaration.asDeclared(refusal);
     }
     context.bodyLimit.limitTo(declaration.bodyLimitBytes);
+    return match.path;
   }
 }

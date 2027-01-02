@@ -352,6 +352,7 @@ The app learns that its organization moved through one WebSocket per signed-in M
 - **Keep an idle socket open for more than 75 seconds.** The server pings each socket every 30 seconds, and the app drops one that heard nothing for 75. A proxy that closes a quiet connection sooner makes every Mac open its socket again and again.
 - **Forward the `Authorization` header** unchanged, as for every other route.
 - **Accept a request body of up to 100 MiB.** The app sends each shared document in one request, and the server takes up to 100 MiB of it. nginx refuses anything over 1 MiB by default: set `client_max_body_size 100m;`, or a document over that size never reaches the server.
+- **Leave compression to the server.** It already sends the pages of shared work and the text documents as gzip, and leaves out the answers that hold a secret, such as a sign-in or an invitation. A proxy that compresses everything would compress those too, and a secret can be guessed from the size of a compressed answer.
 
 With nginx, for instance:
 

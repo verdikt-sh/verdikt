@@ -39,6 +39,15 @@ function json(status: number, body: unknown): Answer {
   };
 }
 
+async function gzipped(body: unknown): Promise<Uint8Array> {
+  const compressed = new Blob([JSON.stringify(body)])
+    .stream()
+    .pipeThrough(new CompressionStream("gzip"));
+  return new Uint8Array(await new Response(compressed).arrayBuffer());
+}
+
+const PAGE = { changes: [], cursor: 4, reached: 4, more: false };
+
 const ACCOUNT = {
   member: {
     id: "m1",
@@ -207,6 +216,45 @@ describe("HttpServerApiAdapter on the wire", () => {
         history: null,
       },
     });
+  });
+
+  it.each(["declares", "does not declare"])(
+    "refuses a pulled page cut in the middle of its gzip answer, when the server %s its length",
+    async (declared) => {
+      const page = await gzipped(PAGE);
+      answer = (_request, response) => {
+        response.writeHead(200, {
+          "content-type": "application/json",
+          "content-encoding": "gzip",
+          ...(declared === "declares"
+            ? { "content-length": String(page.length) }
+            : {}),
+        });
+        response.write(page.subarray(0, page.length - 12), () => {
+          response.destroy();
+        });
+      };
+
+      await expect(
+        api.pullChanges({ origin, token: TOKEN }, { after: 0, limit: 10 }),
+      ).resolves.toMatchObject({ ok: false });
+    },
+  );
+
+  it("reads a pulled page a server sends as gzip", async () => {
+    const page = await gzipped(PAGE);
+    answer = (request, response) => {
+      expect(request.headers["accept-encoding"]).toContain("gzip");
+      response.writeHead(200, {
+        "content-type": "application/json",
+        "content-encoding": "gzip",
+      });
+      response.end(page);
+    };
+
+    await expect(
+      api.pullChanges({ origin, token: TOKEN }, { after: 0, limit: 10 }),
+    ).resolves.toMatchObject({ ok: true, value: { cursor: 4 } });
   });
 
   it("signs in to an older server that still publishes a plugin repository, and leaves it out", async () => {
