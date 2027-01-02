@@ -2,7 +2,7 @@
 status: proposed
 ---
 
-# 0348 — A new task is fetched ahead while the user writes it
+# 0350 — A new task is fetched ahead while the user writes it
 
 [ADR-0290](0290-a-new-worktree-waits-ninety-seconds-at-most-for-the-remote-it-starts-from.md) has every new task fetch right before its worktree is made, and the agent waits for it. Over SSH, 100 ms away, that fetch is nine tenths of the wait, nearly all of it spent connecting, while the user has just spent seconds writing the prompt. This ADR proposes to fetch during those seconds. Until it is accepted, ADR-0190 and ADR-0290 stand.
 
