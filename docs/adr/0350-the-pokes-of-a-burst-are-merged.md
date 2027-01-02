@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0346 — The pokes of a burst are merged
+# 0350 — The pokes of a burst are merged
 
 The server poked every open app after each commit that moved the organisation. A device that sends 1,000 queued changes commits 1,000 times in a few seconds, and every other device pulled again and again for as long as that lasted, each pull costing the server about 17 queries, for rows one pull would have brought together.
 
