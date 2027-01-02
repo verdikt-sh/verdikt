@@ -72,6 +72,7 @@ function holdFreshStart(bed: AutomationBed): {
     async () => {
       reached.resolve();
       await released.promise;
+      return true;
     },
   );
   return { repos: reached.promise, resume: released.resolve };

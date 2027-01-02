@@ -1,3 +1,5 @@
+import { setImmediate } from "node:timers/promises";
+
 import {
   OCCURRENCE_REPOSITORY,
   type OccurrenceRepositoryPort,
@@ -24,13 +26,28 @@ import {
 } from "@repo/core/test-utils/flow-run-testing";
 import { FLOW_BED_ROOT } from "@repo/core/test-utils/flow-testing";
 import {
+  chooseStartBranch,
   cutBeforeTheTask,
   reopenTasks,
   retryWorktree,
 } from "@repo/core/test-utils/task-creation-testing";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from "vitest";
 
 const SECRET = "s3cret-value";
+
+function remotesOf(
+  fetch: MockInstance<AutomationBed["git"]["fetch"]>,
+): (string | undefined)[] {
+  return fetch.mock.calls.map(([input]) => input.remote);
+}
 
 describe("OccurrenceLaunchService", () => {
   let bed: AutomationBed;
@@ -67,6 +84,16 @@ describe("OccurrenceLaunchService", () => {
   async function playedBy(taskId = "") {
     const [run] = await bed.flows.taskRuns([taskId]);
     return (await storedRunOf(bed.module, run?.runId ?? "")).snapshot;
+  }
+
+  function fetched(): MockInstance<(typeof bed.git)["fetch"]> {
+    return vi.spyOn(bed.git, "fetch");
+  }
+
+  async function worktreeMade(taskId = ""): Promise<void> {
+    await vi.waitFor(async () => {
+      expect(await bed.worktreeRows.getById(taskId)).not.toBeNull();
+    });
   }
 
   const crashes: [string, () => void][] = [
@@ -398,7 +425,7 @@ describe("OccurrenceLaunchService", () => {
     const { id } = await createAutomation(bed);
     const older = await runAutomation(bed, id);
     const repos = bed.module.get(RepoService);
-    const release = Promise.withResolvers<undefined>();
+    const release = Promise.withResolvers<boolean>();
     vi.spyOn(repos, "freshStart").mockReturnValueOnce(release.promise);
     bed.clock.advance(1000);
     const newer = await bed.automations.runNow(id);
@@ -408,7 +435,7 @@ describe("OccurrenceLaunchService", () => {
       shownTools: [],
       shownFlowTrusts: [],
     });
-    release.resolve(undefined);
+    release.resolve(true);
 
     await vi.waitFor(async () => {
       expect(await occurrences.getById(older.id)).toMatchObject({
@@ -424,7 +451,7 @@ describe("OccurrenceLaunchService", () => {
   it("starts with the answer corrected while the base was fetched", async () => {
     const { id } = await createAutomation(bed);
     await trustScripts(bed);
-    const release = Promise.withResolvers<undefined>();
+    const release = Promise.withResolvers<boolean>();
     vi.spyOn(bed.module.get(RepoService), "freshStart").mockReturnValueOnce(
       release.promise,
     );
@@ -441,7 +468,7 @@ describe("OccurrenceLaunchService", () => {
       agent: null,
       cron: "0 8 * * *",
     });
-    release.resolve(undefined);
+    release.resolve(true);
     await runOnceLaunched(bed, run?.id ?? "");
 
     expect(create).toHaveBeenCalledExactlyOnceWith(
@@ -450,16 +477,113 @@ describe("OccurrenceLaunchService", () => {
     );
   });
 
+  describe("with a remote", () => {
+    const UPSTREAM = "refs/remotes/upstream/main";
+    let id: string;
+
+    beforeEach(async () => {
+      bed.git.addRepository({
+        root: FLOW_BED_ROOT,
+        userName: "Ada",
+        branches: ["main"],
+        remotes: { origin: ["main"], upstream: ["main"] },
+      });
+      bed.git.commitBranch({
+        root: FLOW_BED_ROOT,
+        ref: UPSTREAM,
+        commit: "b".repeat(40),
+        tree: {
+          ".verdikt/flows/report.yaml": REPORT,
+          "scripts/fetch.sh": "#!/bin/sh\necho fetch\n",
+        },
+      });
+      ({ id } = await createAutomation(bed));
+    });
+
+    it("fetches its repo once, for the flow it reads and the worktree it makes", async () => {
+      await trustScripts(bed);
+      const fetch = fetched();
+
+      const run = await runAutomation(bed, id);
+
+      await worktreeMade(run.task?.id);
+      expect(remotesOf(fetch)).toEqual(["origin"]);
+    });
+
+    it("fetches the remote of the start branch the user chose once, and origin only behind its worktree", async () => {
+      await trustScripts(bed);
+      await chooseStartBranch(bed, { repoId: bed.repoId, ref: UPSTREAM });
+      const fetch = fetched();
+
+      const run = await runAutomation(bed, id);
+
+      await worktreeMade(run.task?.id);
+      expect(remotesOf(fetch)).toEqual(["upstream", "origin"]);
+    });
+
+    it("fetches again a remote that failed, and starts even when it fails twice", async () => {
+      await trustScripts(bed);
+      const fetch = fetched().mockResolvedValue(false);
+
+      const run = await runAutomation(bed, id);
+
+      await worktreeMade(run.task?.id);
+      expect(run).toMatchObject({ status: "working" });
+      expect(remotesOf(fetch)).toEqual(["origin", "origin"]);
+    });
+
+    it("fetches again when it is approved later", async () => {
+      const held = await runAutomation(bed, id);
+      expect(held).toMatchObject({ status: "held" });
+      await trustScripts(bed);
+      const fetch = fetched();
+      bed.clock.advance(5 * 60 * 60 * 1000);
+
+      await bed.automations.approve({
+        id: held.id,
+        shown: [],
+        shownTools: [],
+        shownFlowTrusts: [],
+      });
+
+      const run = await runOnceLaunched(bed, held.id);
+      await worktreeMade(run.task?.id);
+      expect(remotesOf(fetch)).toEqual(["origin"]);
+    });
+
+    it("joins the fetch of its repo already under way", async () => {
+      await trustScripts(bed);
+      const release = Promise.withResolvers<boolean>();
+      const fetch = fetched().mockReturnValueOnce(release.promise);
+      const repos = bed.module.get(RepoService);
+      const repo = await repos.get(bed.repoId);
+      const fresh = vi.spyOn(repos, "freshStart");
+      const other = repos.freshStart(repo, null);
+      const run = await bed.automations.runNow(id);
+      await vi.waitFor(() => {
+        expect(fresh).toHaveBeenCalledTimes(2);
+      });
+      await setImmediate();
+      release.resolve(true);
+      await other;
+
+      const launched = await runOnceLaunched(bed, run?.id ?? "");
+
+      await worktreeMade(launched.task?.id);
+      expect(remotesOf(fetch)).toEqual(["origin"]);
+    });
+  });
+
   it("starts nothing for an automation removed while its run was starting", async () => {
     const { id } = await createAutomation(bed);
     await trustScripts(bed);
     const repos = bed.module.get(RepoService);
-    const release = Promise.withResolvers<undefined>();
+    const release = Promise.withResolvers<boolean>();
     vi.spyOn(repos, "freshStart").mockReturnValue(release.promise);
     const run = await bed.automations.runNow(id);
 
     await bed.automations.remove(id);
-    release.resolve(undefined);
+    release.resolve(true);
 
     await vi.waitFor(async () => {
       expect(await occurrences.getById(run?.id ?? "")).toMatchObject({

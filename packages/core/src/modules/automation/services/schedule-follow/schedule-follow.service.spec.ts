@@ -178,7 +178,7 @@ describe("ScheduleFollowService", () => {
       await createAutomation(bed, { name: "First" });
       await createAutomation(bed, { name: "Second" });
       await bed.automations.recovered();
-      const release = Promise.withResolvers<undefined>();
+      const release = Promise.withResolvers<boolean>();
       const fresh = vi
         .spyOn(bed.module.get(RepoService), "freshStart")
         .mockReturnValueOnce(release.promise);
@@ -189,7 +189,7 @@ describe("ScheduleFollowService", () => {
       });
       expect(await occurrences.findStarting()).toHaveLength(2);
 
-      release.resolve(undefined);
+      release.resolve(true);
       expect(await launched(2)).toMatchObject([
         { state: "started" },
         { state: "started" },
@@ -200,7 +200,7 @@ describe("ScheduleFollowService", () => {
       await createAutomation(bed, { name: "Slow", cron: "1 6 * * *" });
       const { id } = await createAutomation(bed, { cron: EVERY_MINUTE });
       await bed.automations.recovered();
-      const release = Promise.withResolvers<undefined>();
+      const release = Promise.withResolvers<boolean>();
       const fresh = vi
         .spyOn(bed.module.get(RepoService), "freshStart")
         .mockReturnValueOnce(release.promise);
@@ -211,7 +211,7 @@ describe("ScheduleFollowService", () => {
       await sleeps(MINUTE);
       expect(await occurrences.findStarting()).toHaveLength(3);
 
-      release.resolve(undefined);
+      release.resolve(true);
 
       const own = (await launched(3)).filter(
         ({ automationId }) => automationId === id,
@@ -610,7 +610,7 @@ describe("ScheduleFollowService", () => {
     it("keeps its hour to check when the app stops during the check", async () => {
       const id = await pausedAutomation();
       const before = await automations.getById(id);
-      const release = Promise.withResolvers<undefined>();
+      const release = Promise.withResolvers<boolean>();
       const fresh = vi
         .spyOn(bed.module.get(RepoService), "freshStart")
         .mockReturnValueOnce(release.promise);
@@ -623,7 +623,7 @@ describe("ScheduleFollowService", () => {
         before?.checkedUntil,
       );
 
-      release.resolve(undefined);
+      release.resolve(true);
       await vi.waitFor(async () => {
         expect((await automations.getById(id))?.checkedUntil).toEqual(
           bed.clock.now(),
@@ -634,7 +634,7 @@ describe("ScheduleFollowService", () => {
 
     it("starts nothing of the past when the user changes it during the check", async () => {
       const id = await pausedAutomation();
-      const release = Promise.withResolvers<undefined>();
+      const release = Promise.withResolvers<boolean>();
       const fresh = vi
         .spyOn(bed.module.get(RepoService), "freshStart")
         .mockReturnValueOnce(release.promise);
@@ -659,7 +659,7 @@ describe("ScheduleFollowService", () => {
         bed.module.get(ScheduleDueService),
         "takeAfterPause",
       );
-      release.resolve(undefined);
+      release.resolve(true);
 
       await vi.waitFor(() => {
         expect(due.mock.settledResults).toMatchObject([

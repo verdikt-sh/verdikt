@@ -173,7 +173,7 @@ describe("RepoService", () => {
     }
 
     it("waits for what was pushed, even right after another fetch, and counts as the repo's fetch", async () => {
-      await repos.freshStart(repo, null);
+      await expect(repos.freshStart(repo, null)).resolves.toBe(true);
       await expect(commit()).resolves.toBe(PUSHED);
       const pushedSince = "d".repeat(40);
       bed.git.pushToOrigin({ root: ROOT, commit: pushedSince, tree: {} });
@@ -227,7 +227,7 @@ describe("RepoService", () => {
     ])("ends when the fetch $how", async ({ fetch }) => {
       vi.spyOn(bed.git, "fetch").mockImplementation(fetch);
 
-      await expect(repos.freshStart(repo, null)).resolves.toBeUndefined();
+      await expect(repos.freshStart(repo, null)).resolves.toBe(false);
 
       await expect(commit()).resolves.not.toBe(PUSHED);
     });

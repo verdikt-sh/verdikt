@@ -38,7 +38,10 @@ import {
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
-import { RepoService } from "@repo/core/modules/repo/repo.service";
+import {
+  RepoService,
+  type RepoView,
+} from "@repo/core/modules/repo/repo.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { automationRunTitle } from "@repo/sdk/automation-title";
 
@@ -229,7 +232,7 @@ export class OccurrenceLaunchService {
     }
     const repo = await this.checks.repoOf(automation.repo.id);
     if (repo !== null) {
-      await this.repos.freshStart(repo, null);
+      await this.fetchedStart(repo);
     }
     if (await this.changedSince(automation)) {
       await this.launched(occurrence);
@@ -251,6 +254,12 @@ export class OccurrenceLaunchService {
       return;
     }
     await this.start(occurrence, { automation, launch: check.launch });
+  }
+
+  private async fetchedStart(repo: RepoView): Promise<void> {
+    if (!(await this.repos.freshStart(repo, repo.startRef))) {
+      await this.repos.freshStart(repo, repo.startRef);
+    }
   }
 
   private async start(
@@ -292,6 +301,7 @@ export class OccurrenceLaunchService {
           occurrence.automationName,
           occurrence.namedAt,
         ),
+        startFetched: true,
       },
     );
     await this.started(occurrence);
