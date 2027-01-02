@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0346 — Retry makes the worktree of a lane that has none
+# 0350 — Retry makes the worktree of a lane that has none
 
 [ADR-0226](0226-lanes-own-worktree.md) says that a lane worktree that could not be made fails its lane with the reason, and that Retry plays every failed lane again. [ADR-0244](0244-a-restart-finishes-what-a-flow-run-left-and-a-lane-loses-nothing.md) says the opposite in its consequences: a step that plays a lane whose worktree is gone fails, and says to restart the run from the step that started the lanes. Only the start of the step made lane worktrees, so one `git worktree add` that failed once, on a full disk or a lock, left a Retry button that could never work, and the only way on was to skip the lane or to play the good ones again.
 
