@@ -301,6 +301,7 @@ describe("FlowRunReadService", () => {
         { skill: "build", level: "personal", digest: "b1" },
       ],
       toolTrust: null,
+      outside: null,
     });
 
     interface StepRow {
