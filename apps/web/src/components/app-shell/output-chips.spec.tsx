@@ -1,8 +1,12 @@
-import type { OutputRefreshed, RefreshOutputInput } from "@repo/sdk";
+import type {
+  OutputRefreshAnswer,
+  OutputRefreshed,
+  RefreshOutputInput,
+} from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OutputChips } from "~/components/app-shell/output-chips";
 import type { OutputChipEntry } from "~/lib/output-chips";
@@ -247,4 +251,166 @@ it("leaves the focus where the user clicked outside a detail opened by keyboard"
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
   );
   expect(chip).not.toHaveFocus();
+});
+
+function stateOf(state: string): OutputRefreshed {
+  return {
+    answer: {
+      kind: "state",
+      state: { label: "#482", state, tone: "ok", checks: null, rows: [] },
+      at: new Date().toISOString(),
+    },
+  };
+}
+
+async function pass(ms: number): Promise<void> {
+  await act(() => vi.advanceTimersByTimeAsync(ms));
+}
+
+async function comeBack(): Promise<void> {
+  window.dispatchEvent(new Event("focus"));
+  await pass(0);
+}
+
+describe("when the window gets the focus back", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+
+  it("reads the state of a chip again, without waiting for its next minute", async () => {
+    host.refreshOutput.mockResolvedValue(stateOf("Open"));
+    const chips = showChips([entry("pr_url")]);
+    await pass(8000);
+    expect(chips).toHaveTextContent("Open");
+    host.refreshOutput.mockResolvedValue(stateOf("Merged"));
+
+    await comeBack();
+
+    expect(chips).toHaveTextContent("Merged");
+    expect(host.refreshOutput).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads at most once every 2 seconds however often it comes back, a script that fails included", async () => {
+    const failed: OutputRefreshAnswer = {
+      kind: "failed",
+      reason: "exited",
+      last: null,
+      lastAt: null,
+    };
+    host.refreshOutput.mockResolvedValue({ answer: failed });
+    showChips([entry("pr_url")]);
+    await pass(0);
+
+    for (let back = 0; back < 20; back += 1) {
+      await pass(500);
+      await comeBack();
+    }
+
+    expect(host.refreshOutput).toHaveBeenCalledTimes(1 + 5);
+  });
+
+  it("starts the minute again, so a return takes the place of a read instead of adding one", async () => {
+    host.refreshOutput.mockResolvedValue(stateOf("Open"));
+    showChips([entry("pr_url")]);
+    await pass(50_000);
+    await comeBack();
+    expect(host.refreshOutput).toHaveBeenCalledTimes(2);
+
+    await pass(59_000);
+    expect(host.refreshOutput).toHaveBeenCalledTimes(2);
+    await pass(1000);
+    expect(host.refreshOutput).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the last state when the read fails", async () => {
+    const open = stateOf("Open");
+    host.refreshOutput.mockResolvedValue(open);
+    const chips = showChips([entry("pr_url")]);
+    await pass(8000);
+    host.refreshOutput.mockResolvedValue({
+      answer: {
+        kind: "failed",
+        reason: "exited",
+        last: open.answer?.kind === "state" ? open.answer.state : null,
+        lastAt: NOW.toISOString(),
+      },
+    });
+    await comeBack();
+    expect(chips).toHaveTextContent("Open");
+
+    host.refreshOutput.mockRejectedValue(new Error("the host is gone"));
+    await pass(8000);
+    await comeBack();
+    expect(host.refreshOutput).toHaveBeenCalledTimes(3);
+    expect(chips).toHaveTextContent("Open");
+  });
+
+  it("waits for a read still under way instead of asking for another", async () => {
+    host.refreshOutput.mockResolvedValue(stateOf("Open"));
+    const chips = showChips([entry("pr_url")]);
+    await pass(8000);
+    host.refreshOutput.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => {
+            resolve(stateOf("Merged"));
+          }, 10_000);
+        }),
+    );
+    for (let back = 0; back < 3; back += 1) {
+      await comeBack();
+      await pass(3000);
+    }
+    expect(host.refreshOutput).toHaveBeenCalledTimes(2);
+    expect(chips).toHaveTextContent("Open");
+
+    await pass(2000);
+    expect(chips).toHaveTextContent("Merged");
+    expect(host.refreshOutput).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads each output once, one shown in two places included, and none without refresh:", async () => {
+    host.refreshOutput.mockResolvedValue(stateOf("Open"));
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        {["Header", "Steps"].map((label) => (
+          <OutputChips
+            key={label}
+            entries={[
+              entry("pr_url"),
+              entry("preview"),
+              entry("notes", { refresh: null }),
+            ]}
+            limit={4}
+            label={label}
+          />
+        ))}
+      </QueryClientProvider>,
+    );
+    await pass(8000);
+    host.refreshOutput.mockClear();
+
+    await comeBack();
+
+    expect(host.refreshOutput.mock.calls.map(([{ key }]) => key)).toEqual([
+      "pr_url",
+      "preview",
+    ]);
+  });
+
+  it("reads nothing for a task that left the screen", async () => {
+    host.refreshOutput.mockResolvedValue(stateOf("Open"));
+    const { unmount } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <OutputChips entries={[entry("pr_url")]} limit={4} label="Outputs" />
+      </QueryClientProvider>,
+    );
+    await pass(8000);
+    unmount();
+
+    await comeBack();
+
+    expect(host.refreshOutput).toHaveBeenCalledTimes(1);
+  });
 });
