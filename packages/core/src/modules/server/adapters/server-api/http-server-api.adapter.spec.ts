@@ -7,6 +7,9 @@ import {
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 
 import { CqrsModule } from "@nestjs/cqrs";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
@@ -71,6 +74,22 @@ const LONG_CALL_MS = 60_000;
 const SHORT_CALL_MS = 300;
 
 const UPLOAD_THAT_FITS = documentOf(128 * 1024);
+
+function readingOf(api: HttpServerApiAdapter, origin: string) {
+  return api.documents.read(
+    { origin, token: TOKEN },
+    "0190a3c2-7b1e-7c00-8000-0000000000d1",
+  );
+}
+
+function collectGarbage(): void {
+  setFlagsFromString("--expose-gc");
+  const collect: unknown = runInNewContext("gc");
+  if (typeof collect !== "function") {
+    throw new TypeError("This Node cannot collect garbage on demand");
+  }
+  Reflect.apply(collect, undefined, []);
+}
 
 describe("HttpServerApiAdapter on the wire", () => {
   let server: Server;
@@ -822,6 +841,121 @@ describe("HttpServerApiAdapter on the wire", () => {
         failure: "unreachable",
         cause: "stopped",
       });
+    });
+  });
+
+  it("gives a chunk of a conversation the time its size needs", async () => {
+    const done = json(200, {});
+    answer = (request, response) => {
+      setTimeout(() => {
+        done(request, response);
+      }, 500);
+    };
+
+    await expect(
+      api.conversationUploads.putChunk(
+        { origin, token: TOKEN },
+        {
+          copyId: "0190a3c2-7b1e-7c00-8000-0000000000c1",
+          conversationId: "0190a3c2-7b1e-7c00-8000-0000000000c2",
+          sessionId: "0190a3c2-7b1e-7c00-8000-0000000000c3",
+          taskId: "0190a3c2-7b1e-7c00-8000-0000000000c4",
+          seq: 0,
+          start: 0,
+          hash: "a".repeat(64),
+          gzip: new Uint8Array(128 * 1024),
+        },
+      ),
+    ).resolves.toEqual({ ok: true, value: null });
+  });
+
+  describe("an answer longer to read than a call may last", () => {
+    const PARTS = 8;
+    const PART_EVERY_MS = 100;
+    const PART = "x".repeat(1024);
+
+    let closed: Promise<void>;
+
+    function documentInParts(sent: number): Answer {
+      return (_request, response) => {
+        response.writeHead(200, {
+          "content-type": "application/octet-stream",
+          "content-disposition": 'attachment; filename="document"',
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "x-verdikt-document-type": "image",
+          "content-length": String(PARTS * PART.length),
+        });
+        response.flushHeaders();
+        closed = new Promise((resolve) => {
+          response.once("close", resolve);
+        });
+        void (async () => {
+          for (let part = 0; part < sent; part += 1) {
+            response.write(PART);
+            await sleep(PART_EVERY_MS);
+          }
+          if (sent === PARTS) {
+            response.end();
+          }
+        })();
+      };
+    }
+
+    it.each([{ collected: false }, { collected: true }])(
+      "arrives while its bytes keep coming (garbage collected: $collected)",
+      async ({ collected }) => {
+        answer = documentInParts(PARTS);
+        const reading = readingOf(api, origin);
+        await sleep(200);
+        if (collected) {
+          collectGarbage();
+        }
+
+        const outcome = await reading;
+        expect(outcome).toMatchObject({ ok: true, value: { kind: "image" } });
+        expect(outcome.ok && outcome.value.bytes.byteLength).toBe(
+          PARTS * PART.length,
+        );
+      },
+    );
+
+    it.each([
+      { when: "after the headers", sent: 0 },
+      { when: "in the middle", sent: 2 },
+    ])(
+      "is given up when the server goes silent $when, even once garbage is collected",
+      async ({ sent }) => {
+        answer = documentInParts(sent);
+        const reading = readingOf(api, origin);
+        await sleep(200);
+        collectGarbage();
+
+        await expect(reading).resolves.toEqual({
+          ok: false,
+          failure: "unreachable",
+        });
+        await closed;
+      },
+    );
+
+    it("ends at once when the sync stops, even once garbage is collected", async () => {
+      answer = documentInParts(PARTS);
+      const stop = new AbortController();
+      const pulling = api.pullChanges(
+        { origin, token: TOKEN },
+        { after: 0, limit: 10, signal: stop.signal },
+      );
+      await sleep(200);
+      collectGarbage();
+      stop.abort();
+
+      await expect(pulling).resolves.toEqual({
+        ok: false,
+        failure: "unreachable",
+        cause: "stopped",
+      });
+      await closed;
     });
   });
 
