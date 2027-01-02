@@ -52,6 +52,7 @@ import {
   type NewTask,
 } from "~/lib/task-cache";
 import { withNewTitle, withOldTitle } from "~/lib/title-cache";
+import { CHANGES_NOTHING, type UnsavedChange } from "~/lib/unsaved-changes";
 
 export type TaskPin = { taskId: string; pinned: boolean };
 
@@ -70,6 +71,36 @@ async function changeLabels(
   queryClient.setQueryData<LabelledTasks>(queryKey, (tasks) =>
     tasks === undefined ? tasks : change(tasks),
   );
+}
+
+function creationOf(
+  variables: unknown,
+): { id: string; labelled: boolean } | null {
+  return typeof variables === "object" &&
+    variables !== null &&
+    "id" in variables &&
+    typeof variables.id === "string" &&
+    "labels" in variables &&
+    Array.isArray(variables.labels)
+    ? { id: variables.id, labelled: variables.labels.length > 0 }
+    : null;
+}
+
+async function isListed(taskId: string, signal: AbortSignal): Promise<boolean> {
+  const { tasks } = await orpc.task.list.call(undefined, { signal });
+  return tasks.some(({ id }) => id === taskId);
+}
+
+function changesOfCreation(variables: unknown): UnsavedChange[] | null {
+  const creation = creationOf(variables);
+  if (creation === null) {
+    return null;
+  }
+  const row = {
+    queryKey: taskListQuery().queryKey,
+    isSaved: (signal: AbortSignal) => isListed(creation.id, signal),
+  };
+  return creation.labelled ? [row, { queryKey: orpc.label.key() }] : [row];
 }
 
 export function useCreateTask() {
@@ -113,6 +144,7 @@ export function useCreateTask() {
       }),
       revert: (list, { input }) => withoutTask(list, input.id),
     }),
+    meta: { unsavedChanges: changesOfCreation },
     onSuccess: (created) => {
       queryClient.setQueryData<TaskList>(queryKey, (list) =>
         list === undefined ? list : withWorktreeMade(list, created),
@@ -257,6 +289,7 @@ export function useArchiveSettled() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: orpc.task.archiveSettled.mutationKey(),
+    meta: CHANGES_NOTHING,
     mutationFn: ({ taskId }: ArchiveTaskInput) =>
       orpc.task.archiveSettled.call({ taskId }),
     onSettled: () => invalidateArchived(queryClient),
@@ -398,6 +431,7 @@ export function useRestoreSettled() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: orpc.task.restoreSettled.mutationKey(),
+    meta: CHANGES_NOTHING,
     mutationFn: ({ taskId }: RestoreTaskInput) =>
       orpc.task.restoreSettled.call({ taskId }),
     onSettled: () =>
