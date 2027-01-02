@@ -151,10 +151,17 @@ export class GitExecutableClient {
     });
   }
 
+  public onWorktrees(
+    invocation: GitReadInvocation,
+    options?: GitInternalOptions,
+  ): Promise<RunOutput> {
+    return this.uncrossed(() => this.internal(invocation, options));
+  }
+
   public async uncrossed<T extends RunOutput | null>(
-    run: () => Promise<T>,
+    run: (tried: number) => Promise<T>,
   ): Promise<T> {
-    let ran = await run();
+    let ran = await run(0);
     for (
       let tried = 1;
       tried < TRIES_WHEN_CROSSED &&
@@ -166,7 +173,7 @@ export class GitExecutableClient {
         "git runs again: it met the entry of a worktree another git was writing",
         { tried },
       );
-      ran = await run();
+      ran = await run(tried);
     }
     return ran;
   }

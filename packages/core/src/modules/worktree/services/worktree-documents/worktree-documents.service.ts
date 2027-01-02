@@ -149,22 +149,12 @@ export class WorktreeDocumentsService {
     }
   }
 
-  private async inLine<T>(
+  private inLine<T>(
     taskId: string,
     work: (worktree: string) => Promise<T>,
   ): Promise<T | null> {
-    const queued = await this.readyPath(taskId);
-    if (queued === null) {
-      return null;
-    }
-    return this.line.run(dirname(queued), async () => {
-      const worktree = await this.readyPath(taskId);
-      return worktree === null ? null : work(worktree);
-    });
-  }
-
-  private async readyPath(taskId: string): Promise<string | null> {
-    const worktree = await this.worktrees.getById(taskId);
-    return worktree?.ownsFolder() === true ? worktree.path : null;
+    return this.line.onWorktree(taskId, async (worktree) =>
+      worktree === null ? null : work(worktree.path),
+    );
   }
 }

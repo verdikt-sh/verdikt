@@ -15,6 +15,10 @@ export class KeyedQueue {
     return next;
   }
 
+  public keys(): string[] {
+    return [...this.#tails.keys()];
+  }
+
   public runAll<T>(
     keys: readonly string[],
     work: () => Promise<T>,

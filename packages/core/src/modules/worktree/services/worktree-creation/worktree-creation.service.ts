@@ -14,6 +14,7 @@ import {
 } from "@repo/core/modules/git/git.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import type { LockedCopiesFiles } from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
 import {
   type BroughtFile,
   WORKTREE_DISK_PORT,
@@ -31,6 +32,7 @@ import {
   type WorktreeFailure,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
 import { BroughtFilesService } from "@repo/core/modules/worktree/services/brought-files/brought-files.service";
+import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktree-line/worktree-line.service";
 import {
   type LockedCopiesProvider,
   WorktreeLockedCopiesService,
@@ -76,6 +78,16 @@ interface RepositoryRead {
   failure: WorktreeFailure | null;
 }
 
+interface NamedWorktree {
+  input: CreateWorktreeInput;
+  facts: RepositoryFacts;
+  unread: WorktreeFailure | null;
+  shared: Promise<LockedCopiesFiles | null> | null;
+  branch: string;
+  slug: string;
+  path: string;
+}
+
 const NO_FACTS: RepositoryFacts = {
   userName: null,
   branches: [],
@@ -103,6 +115,7 @@ export class WorktreeCreationService {
     private readonly lockedCopies: WorktreeLockedCopiesService,
     private readonly brought: BroughtFilesService,
     private readonly removals: WorktreeRemovalService,
+    private readonly line: WorktreeLineService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
@@ -159,6 +172,36 @@ export class WorktreeCreationService {
       },
     });
     const path = join(folder, slug);
+    return this.line.at(path, () =>
+      this.buildAt({ input, facts, unread, shared, branch, slug, path }),
+    );
+  }
+
+  public async onCheckout(
+    input: CheckoutTaskInput,
+  ): Promise<WorktreeAggregate> {
+    await input.beforeUse?.(input.folder);
+    const worktree = WorktreeAggregate.onCheckout({
+      taskId: input.taskId,
+      repoId: input.repoId,
+      path: input.folder,
+      branch: input.branch ?? DETACHED,
+      startRef: input.startRef ?? null,
+      at: this.clock.now(),
+    });
+    await this.worktrees.save(worktree);
+    return worktree;
+  }
+
+  private async buildAt({
+    input,
+    facts,
+    unread,
+    shared,
+    branch,
+    slug,
+    path,
+  }: NamedWorktree): Promise<WorktreeAggregate> {
     const worktree = WorktreeAggregate.start({
       taskId: input.taskId,
       repoId: input.repoId,
@@ -196,22 +239,6 @@ export class WorktreeCreationService {
     return worktree;
   }
 
-  public async onCheckout(
-    input: CheckoutTaskInput,
-  ): Promise<WorktreeAggregate> {
-    await input.beforeUse?.(input.folder);
-    const worktree = WorktreeAggregate.onCheckout({
-      taskId: input.taskId,
-      repoId: input.repoId,
-      path: input.folder,
-      branch: input.branch ?? DETACHED,
-      startRef: input.startRef ?? null,
-      at: this.clock.now(),
-    });
-    await this.worktrees.save(worktree);
-    return worktree;
-  }
-
   private async readRepository(root: string): Promise<RepositoryRead> {
     try {
       const [userName, branches, base, entries] = await Promise.all([
@@ -245,9 +272,12 @@ export class WorktreeCreationService {
       folder,
       real,
       onDisk,
-      kept: known
-        .filter((worktree) => worktree.taskId !== but)
-        .map((worktree) => worktree.path),
+      kept: [
+        ...known
+          .filter((worktree) => worktree.taskId !== but)
+          .map((worktree) => worktree.path),
+        ...this.line.busyPaths(),
+      ],
       held: entries.filter(({ main }) => !main).map(({ path }) => path),
     });
   }
@@ -297,7 +327,7 @@ export class WorktreeCreationService {
     } catch (error) {
       this.logger.error("the task file could not be written", { err: error });
       if (error instanceof ArgumentInvalidException) {
-        await this.removals.clearFailedTry(input);
+        await this.removals.clearInLine(input);
       }
       return "unknown";
     }

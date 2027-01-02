@@ -33,6 +33,19 @@ describe("KeyedQueue", () => {
     await held;
   });
 
+  it("names the keys that still have work, and no other", async () => {
+    const queue = new KeyedQueue();
+    const gate = Promise.withResolvers<void>();
+    const held = queue.run("a", () => gate.promise);
+    await queue.run("b", () => Promise.resolve());
+
+    expect(queue.keys()).toEqual(["a"]);
+
+    gate.resolve();
+    await held;
+    expect(queue.keys()).toEqual([]);
+  });
+
   it("goes on with a key after its work failed, and gives the failure to its caller only", async () => {
     const queue = new KeyedQueue();
 
