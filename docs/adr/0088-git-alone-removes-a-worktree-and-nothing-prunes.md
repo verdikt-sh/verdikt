@@ -6,7 +6,7 @@ status: accepted
 
 [ADR-0255](0255-an-archive-keeps-the-uncommitted-files-and-a-restore-puts-them-back.md) has an archive keep the uncommitted files under a ref before the removal.
 
-[ADR-0346](0346-a-worktree-waits-only-for-what-touches-it-and-a-name-for-the-other-additions.md) replaces the one line per repository: a creation or a recreation no longer waits for the removal of another worktree.
+[ADR-0350](0350-a-worktree-waits-only-for-what-touches-it-and-a-name-for-the-other-additions.md) replaces the one line per repository: a creation or a recreation no longer waits for the removal of another worktree.
 
 Archiving a task removes its worktree; restoring it makes the worktree again at the same path. A removal deletes a folder of the user's disk, so it must never delete more than the task's own worktree, never another task's, and never one git cannot see right now because its disk is unmounted. This ADR fixes how a worktree leaves the disk and git's books.
 

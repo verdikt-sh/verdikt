@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0346 — A worktree waits only for what touches it, and a name for the other additions
+# 0350 — A worktree waits only for what touches it, and a name for the other additions
 
 [ADR-0088](0088-git-alone-removes-a-worktree-and-nothing-prunes.md) ran everything that touches the worktrees of one repository in one line per worktrees folder. Git deletes a worktree file by file, so with an ordinary `node_modules` a removal lasts seconds, and a task created or restored right after an archive had no worktree, so no agent, until every removal of that repository had ended.
 
