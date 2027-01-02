@@ -5,6 +5,7 @@ import {
   type FlowDb,
 } from "@repo/core/modules/flow/database/flow.tables";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
+import { StepAttemptsVO } from "@repo/core/modules/flow/domain/flow-run/step-attempts/step-attempts.vo";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { flowSnapshotJson } from "@repo/core/modules/flow/mappers/flow-snapshot.mapper";
@@ -17,6 +18,7 @@ import {
   FLOW_BED_ROOT,
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
+import { forkSkill } from "@repo/core/test-utils/fork-run-testing";
 import { queriesOn } from "@repo/core/test-utils/query-count";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -219,6 +221,205 @@ describe("FlowRunReadService", () => {
 
       expect(names.size).toBe(TASKS.length);
       expect(seen.answeredBefore).toBe(true);
+    });
+  });
+
+  async function stepPlacesOf(sessionIds: readonly string[]) {
+    const steps = await reads.costStepsOf(sessionIds);
+    return [...steps].map(([sessionId, { runId, seq, attempt }]) => [
+      sessionId,
+      runId,
+      seq,
+      attempt,
+    ]);
+  }
+
+  describe("the step each of many sessions plays", () => {
+    const AT = new Date("2026-12-03T10:00:00.000Z");
+    const SNAPSHOT = flowSnapshotJson(new StepIdDomainService()).stringify({
+      name: "ship",
+      argument: "",
+      argumentSecret: false,
+      labels: [],
+      inputs: [],
+      steps: ["plan", "build", "check"].map(forkSkill),
+      launch: null,
+      skills: null,
+      brought: [],
+      skillVersions: [
+        { skill: "plan", level: "project", digest: "p1" },
+        { skill: "build", level: "personal", digest: "b1" },
+      ],
+      toolTrust: null,
+    });
+
+    interface StepRow {
+      step: string;
+      session: string | null;
+      parent?: number;
+      earlier?: (string | null)[];
+    }
+
+    async function haveRun(
+      steps: readonly StepRow[],
+      { index = 1, flow = "ship", personal = false } = {},
+    ): Promise<string> {
+      const db = bed.module.get<symbol, FlowDb>(FLOW_DB);
+      const id = idOf(index);
+      await db
+        .insertInto("flow_run")
+        .values({
+          id,
+          task_id: TASK_ID,
+          flow_name: flow,
+          flow_level: personal ? "personal" : "project",
+          flow_repo_path: personal ? null : FLOW_BED_ROOT,
+          flow_snapshot: SNAPSHOT,
+          status: "success",
+          started_at: AT,
+          updated_at: AT,
+        })
+        .execute();
+      await db
+        .insertInto("flow_run_step")
+        .values(
+          steps.map(({ step, session, parent = null, earlier = [] }, seq) => ({
+            run_id: id,
+            seq,
+            step_id: step,
+            round: 0,
+            parent_seq: parent,
+            attempt: earlier.length,
+            session_id: session,
+            status: "success" as const,
+            started_at: AT,
+            ended_at: AT,
+          })),
+        )
+        .execute();
+      const attempts = steps.flatMap(({ earlier = [] }, seq) =>
+        earlier.map((session, attempt) => ({
+          run_id: id,
+          seq,
+          attempt,
+          session_id: session,
+          status: "failed" as const,
+          started_at: AT,
+          ended_at: AT,
+        })),
+      );
+      if (attempts.length > 0) {
+        await db.insertInto("flow_step_attempt").values(attempts).execute();
+      }
+      return id;
+    }
+
+    it("is the one of the first run that has the session, in the order of their ids, whichever was written or asked first", async () => {
+      await haveRun([{ step: "plan", session: "shared" }], { index: 2 });
+      const first = await haveRun([
+        { step: "plan", session: "alone" },
+        { step: "build", session: null, earlier: ["shared"] },
+      ]);
+      await haveRun([{ step: "check", session: "shared" }], { index: 3 });
+      await haveRun([{ step: "check", session: "last" }], { index: 4 });
+
+      await expect(stepPlacesOf(["last", "shared", "alone"])).resolves.toEqual([
+        ["last", idOf(4), 0, 0],
+        ["shared", first, 1, 0],
+        ["alone", first, 0, 0],
+      ]);
+    });
+
+    it("is the first step of the run the session played, and in it the earliest attempt", async () => {
+      const run = await haveRun([
+        { step: "plan", session: null },
+        {
+          step: "plan",
+          session: "goes-on",
+          earlier: ["cut", null, "goes-on", "goes-on"],
+        },
+        { step: "build", session: "goes-on" },
+        { step: "check", session: "cut" },
+        { step: "check", session: "retried", earlier: ["other"] },
+      ]);
+
+      await expect(
+        stepPlacesOf(["cut", "goes-on", "retried", "other"]),
+      ).resolves.toEqual([
+        ["cut", run, 1, 0],
+        ["goes-on", run, 1, 2],
+        ["retried", run, 4, 1],
+        ["other", run, 4, 0],
+      ]);
+    });
+
+    it("is the item of the session when a step runs once per item, and tells the skill and where it and the flow come from", async () => {
+      const run = await haveRun(
+        [
+          { step: "build", session: null },
+          { step: "build", session: "one", parent: 0 },
+          { step: "build", session: "two", parent: 0 },
+          { step: "gone", session: "lost" },
+        ],
+        { flow: "mine", personal: true },
+      );
+      const common = {
+        runId: run,
+        attempt: 0,
+        flow: "mine",
+        flowPersonal: true,
+      };
+      const build = {
+        ...common,
+        name: "build",
+        skill: "build",
+        skillPersonal: true,
+      };
+
+      await expect(
+        reads.costStepsOf(["one", "two", "lost", "unknown", "two"]),
+      ).resolves.toEqual(
+        new Map([
+          ["one", { ...build, seq: 1 }],
+          ["two", { ...build, seq: 2 }],
+          [
+            "lost",
+            {
+              ...common,
+              seq: 3,
+              name: "gone",
+              skill: null,
+              skillPersonal: false,
+            },
+          ],
+        ]),
+      );
+      await expect(reads.costStepsOf([])).resolves.toEqual(new Map());
+    });
+
+    it("is found by looking at each step once, however many sessions are asked", async () => {
+      const RUNS = 40;
+      const sessions = Array.from({ length: RUNS }, (_, index) => [
+        `plan-${String(index)}`,
+        `build-${String(index)}`,
+      ]);
+      for (const [index, [plan = "", build = ""]] of sessions.entries()) {
+        await haveRun(
+          [
+            { step: "plan", session: plan },
+            { step: "build", session: build },
+          ],
+          { index: index + 1 },
+        );
+      }
+      const looks = vi.spyOn(StepAttemptsVO.prototype, "sessionIds");
+
+      const steps = await reads.costStepsOf(sessions.flat());
+      const looked = looks.mock.calls.length;
+      looks.mockRestore();
+
+      expect([...steps.keys()]).toEqual(sessions.flat());
+      expect(looked).toBeLessThanOrEqual(RUNS * 2);
     });
   });
 

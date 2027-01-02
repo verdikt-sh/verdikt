@@ -54,16 +54,35 @@ function playOf(run: FlowRunAggregate, seq: number): SessionPlayView {
   };
 }
 
-function costStepOf(
-  run: FlowRunAggregate,
-  sessionId: string,
-): FlowCostStep | null {
-  const played = run.runs().playedIn(sessionId);
-  if (played === null) {
-    return null;
+interface StepInRun {
+  run: FlowRunAggregate;
+  step: StepRunEntity;
+}
+
+function stepsBySession(
+  runs: readonly FlowRunAggregate[],
+  sessionIds: readonly string[],
+): ReadonlyMap<string, StepInRun> {
+  const asked = new Set(sessionIds);
+  const steps = new Map<string, StepInRun>();
+  for (const run of runs) {
+    for (const step of run.steps) {
+      for (const sessionId of step.sessionIds()) {
+        if (asked.has(sessionId) && !steps.has(sessionId)) {
+          steps.set(sessionId, { run, step });
+        }
+      }
+    }
   }
+  return steps;
+}
+
+function costStepOf(
+  { run, step: played }: StepInRun,
+  sessionId: string,
+): FlowCostStep {
   const { seq, stepId, earlier } = played;
-  const step = run.path().snapshotStep(seq);
+  const step = run.snapshot.steps.find(({ id }) => id === stepId) ?? null;
   const skill = step?.kind === "skill" ? step.skill : null;
   return {
     runId: run.id,
@@ -215,13 +234,16 @@ export class FlowRunReadService {
   public async costStepsOf(
     sessionIds: readonly string[],
   ): Promise<Map<string, FlowCostStep>> {
-    const runs = await this.runs.bySessionIds(sessionIds);
+    const steps = stepsBySession(
+      await this.runs.bySessionIds(sessionIds),
+      sessionIds,
+    );
     return new Map(
       sessionIds.flatMap((sessionId): [string, FlowCostStep][] => {
-        const [step = null] = runs.flatMap(
-          (run) => costStepOf(run, sessionId) ?? [],
-        );
-        return step === null ? [] : [[sessionId, step]];
+        const found = steps.get(sessionId) ?? null;
+        return found === null
+          ? []
+          : [[sessionId, costStepOf(found, sessionId)]];
       }),
     );
   }
