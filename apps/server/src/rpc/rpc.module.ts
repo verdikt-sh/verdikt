@@ -33,6 +33,7 @@ import { serverRouter } from "~/rpc/server.router";
           queryBus,
           commandBus,
           migrations: database,
+          slowReads: database,
           access,
           viewers: auth,
           rateLimiter: new RateLimiter(LINK_RATE_LIMIT, () =>

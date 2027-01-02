@@ -13,6 +13,7 @@ import {
   type DatabaseDialectPort,
 } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
 import { DatabaseService } from "@repo/core/modules/database/database.service";
+import { SlowLaneService } from "@repo/core/modules/database/services/slow-lane/slow-lane.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
   DatabaseMigrator,
@@ -188,8 +189,9 @@ export class CoreDatabaseModule {
   }): Promise<DatabaseService> {
     const { dialect, migrations, columns, logger, onMigrating, moment } =
       options;
+    const slowLane = new SlowLaneService();
     const db = new Kysely<unknown>({
-      dialect: dialect.createDialect(logger),
+      dialect: dialect.createDialect(logger, slowLane),
     });
     const plugin = new ColumnConversionPlugin(dialect.kind, {
       ...COLUMNS_BY_KIND[dialect.kind],
@@ -199,6 +201,7 @@ export class CoreDatabaseModule {
       db: db.withPlugin(plugin),
       kind: dialect.kind,
       logger,
+      slowLane,
       migrate:
         migrations === null
           ? null

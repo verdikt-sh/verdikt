@@ -202,6 +202,7 @@ export const GENERATED_LOG_MESSAGES: readonly string[] = [
   "could not read the latest release",
   "could not read the past releases",
   "database backed up",
+  "database connection lost",
   "database connections closed",
   "database file could not be made private",
   "database health check failed",

@@ -26,6 +26,7 @@ export interface ServerRpcHandlerOptions {
   queryBus: QueryBus;
   commandBus: CommandBus;
   migrations: MigrationGate;
+  slowReads: ServerContext["slowReads"];
   access: AccessDecider;
   viewers: ViewerResolver;
   rateLimiter: ServerContext["rateLimiter"];
@@ -61,7 +62,10 @@ export class ServerRpcHandler {
     this.handler = new OpenAPIHandler<HandlerContext>(options.router, {
       plugins: [new ResponseHeadersPlugin()],
       interceptors: [
-        onError((error) => {
+        onError((error, { request }) => {
+          if (error === request.signal?.reason) {
+            return;
+          }
           if (!(error instanceof ORPCError) || error.status >= 500) {
             options.logger.error("server procedure failed", { err: error });
           }
@@ -78,8 +82,15 @@ export class ServerRpcHandler {
     request: IncomingMessage,
     response: ServerResponse,
   ): Promise<boolean> {
-    const { queryBus, commandBus, migrations, access, viewers, rateLimiter } =
-      this.options;
+    const {
+      queryBus,
+      commandBus,
+      migrations,
+      slowReads,
+      access,
+      viewers,
+      rateLimiter,
+    } = this.options;
     const bodyLimit = new RequestBodyLimit(request, response);
     try {
       const { matched } = await this.handler.handle(request, response, {
@@ -88,6 +99,7 @@ export class ServerRpcHandler {
           queryBus,
           commandBus,
           migrations,
+          slowReads,
           access,
           viewers,
           rateLimiter,

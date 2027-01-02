@@ -1,3 +1,4 @@
+import type { SlowLaneService } from "@repo/core/modules/database/services/slow-lane/slow-lane.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type { DatabaseKind } from "@repo/db/table-columns/table-columns";
 import type { Dialect, Kysely } from "kysely";
@@ -12,7 +13,7 @@ export interface DatabaseBackupRequest {
 
 export interface DatabaseDialectPort {
   readonly kind: DatabaseKind;
-  createDialect(logger: LoggerPort): Dialect;
+  createDialect(logger: LoggerPort, slowLane?: SlowLaneService): Dialect;
   backUpBeforeMigrating(request: DatabaseBackupRequest): Promise<string | null>;
   assertRoomToMigrate(): Promise<void>;
 }

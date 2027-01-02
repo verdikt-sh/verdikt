@@ -20,11 +20,13 @@ import {
   toListInsightFrictionsQuery,
 } from "~/rpc/mappers/insights.mapper";
 import type { ServerContext } from "~/rpc/server.context";
+import { slowReadMiddleware } from "~/rpc/slow-read.middleware";
 
 const os = implement(serverContract.insights)
   .$context<ServerContext>()
   .use(exceptionMiddleware)
-  .use(accessMiddleware);
+  .use(accessMiddleware)
+  .use(slowReadMiddleware);
 
 export const insightsRouter = {
   filters: os.filters
