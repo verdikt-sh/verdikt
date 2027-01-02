@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-25",
-  "version": "0.8.0",
+  "updated": "2027-01-01",
+  "version": "0.9.0",
   "tracks": [
     {
       "id": "core",
@@ -60,12 +60,13 @@
         },
         {
           "id": "S4",
-          "h": "later",
+          "h": "now",
           "title": "Providers as plugins",
           "why": "Claude Code behind a port; Codex, OpenCode, Grok… added by the people who use them; several accounts to switch between.",
           "issues": [
             [227, "AgentProviderPort"],
-            [210, "Several Claude accounts"]
+            [210, "Several Claude accounts"],
+            [347, "Several Claude accounts on this device"]
           ],
           "needs": ["S3"]
         }
@@ -383,6 +384,7 @@
           "why": "Base a task on any branch of the project, local or remote, fetched first.",
           "issues": [
             [263, "Pick the base branch"],
+            [337, "Fetch the base before the worktree"],
             [257, "Read flows from the base branch"]
           ],
           "needs": ["U0"]
@@ -402,13 +404,15 @@
         },
         {
           "id": "U3",
-          "h": "next",
+          "h": "now",
           "title": "UX overhaul & onboarding",
           "why": "Rework the weak spots of the UX; a first launch that guides you to your first task.",
           "issues": [
             [270, "First-launch onboarding"],
             [172, "Visual design pass"],
-            [259, "Aligned task page rows"]
+            [259, "Aligned task page rows"],
+            [326, "Settings in the organisation menu"],
+            [390, "Settings from the sidebar footer"]
           ]
         },
         {
@@ -445,7 +449,7 @@
     },
     {
       "name": "CI & tooling",
-      "issues": [102, 104, 106, 107, 145, 187]
+      "issues": [102, 104, 106, 107, 145, 187, 601, 605, 617, 429]
     },
     {
       "name": "This roadmap",
